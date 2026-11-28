@@ -1,4 +1,4 @@
-import type { NormalizeSearchInput } from '@/domain/contracts/application/schedule-export-reader';
+import type { NormalizeSearchInput } from './text-normalizer.types';
 
 /** The text without accents ("Conceição" reads "Conceicao"). */
 export function stripAccents({ value }: NormalizeSearchInput): string {

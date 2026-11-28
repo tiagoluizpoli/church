@@ -10,6 +10,12 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useEventGroups } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
+import type {
+  ExportRange,
+  FormatChoice,
+  ScheduleExportProps,
+  SplitQueryInput,
+} from '@/features/scheduling/components/prepare/schedule-export.types';
 import {
   cycleSpan,
   ScheduleExportCyclePicker,
@@ -22,7 +28,6 @@ import {
   ScheduleExportPreview,
   useSettledExportSettings,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
-import type { ExportFormat } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import { ScheduleExportWorkbookPreview } from '@/features/scheduling/components/prepare/schedule-export-workbook-preview';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule-export-files';
@@ -33,24 +38,12 @@ import type { GetScheduleExportDataSplit } from '@/infrastructure/api/churchAPI.
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
 
-interface ScheduleExportProps {
-  ministryId: string;
-  cycleId: string;
-  /** Opens at once, as when the Event groups tab links back. */
-  initialOpen?: boolean;
-  /** Called once when it opened at once. */
-  onOpened?: () => void;
-}
-
 const FORMATS = [
   { format: 'cards', label: m.export_format_cards },
   { format: 'pdf', label: m.export_format_pdf },
   { format: 'png', label: m.export_format_table_image },
   { format: 'xlsx', label: m.export_format_excel },
 ] as const;
-
-/** Formato: a file the server renders, or the workbook built here. */
-type FormatChoice = ExportFormat | 'xlsx';
 
 const SPLITS = [
   { split: 'none', label: m.export_split_none },
@@ -59,15 +52,6 @@ const SPLITS = [
   { split: 'sector', label: m.export_split_sector },
   { split: 'role', label: m.export_split_role },
 ] as const;
-
-interface ExportRange {
-  from: string;
-  to: string;
-}
-
-interface SplitQueryInput {
-  split: GetScheduleExportDataSplit;
-}
 
 /** The split as a query: left out when it keeps one part, the server's default. */
 function splitQuery({ split }: SplitQueryInput) {

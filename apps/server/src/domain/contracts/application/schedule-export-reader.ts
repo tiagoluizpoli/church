@@ -1,14 +1,8 @@
 import type { CalendarDay, Locale } from '@church/time';
 import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
 import type { IScheduleChangeReader } from './schedule-change-reader';
-import type {
-  EventGroupRepository,
-  EventGroupSetup,
-} from '@/domain/contracts/infrastructure/event-group.repository';
-import type {
-  ScheduleExportRepository,
-  ScheduleExportRow,
-} from '@/domain/contracts/infrastructure/schedule-export.repository';
+import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';
+import type { ScheduleExportRepository } from '@/domain/contracts/infrastructure/schedule-export.repository';
 import type {
   TypstFormat,
   TypstRenderer,
@@ -181,83 +175,8 @@ export type ScheduleExportRenderContext = Pick<
   'creationTimestamp' | 'logoKey' | 'inputs'
 >;
 
-export interface BuildScheduleExportEventsInput {
-  rows: ScheduleExportRow[];
-  paletteIndexBySectorId: Map<string, number>;
-  withEmptySpots: boolean;
-  timeZone: string;
-}
-
-export interface ScheduleExportPartContext {
-  paletteIndexBySectorId: Map<string, number>;
-  withEmptySpots: boolean;
-  timeZone: string;
-  setup: EventGroupSetup;
-}
-
-export interface BuildScheduleExportPartInput {
-  rows: ScheduleExportRow[];
-  context: ScheduleExportPartContext;
-  kind: ScheduleExportPartKind;
-  name?: string | null;
-  week?: ScheduleExportRange | null;
-}
-
-export interface SplitScheduleExportInput {
-  split: ScheduleExportSplit;
-  /** The unsplit export's one part. */
-  whole: ScheduleExportPart;
-  rows: ScheduleExportRow[];
-  context: ScheduleExportPartContext;
-  range: ScheduleExportRange;
-  sectorIds: string[];
-  roleIds: string[];
-}
-
-export interface WeekOfInput {
-  day: CalendarDay;
-  range: ScheduleExportRange;
-}
-
-export interface RowsByInput {
-  rows: ScheduleExportRow[];
-  key: (row: ScheduleExportRow) => string | null;
-}
-
-export interface ScheduleExportSingles {
-  singleSector: string | null;
-  singleRole: string | null;
-}
-
-export interface ExportSinglesInput {
-  events: ScheduleExportEvent[];
-}
-
-export interface SingleValueInput {
-  values: string[];
-}
-
-export interface NormalizeSearchInput {
-  value: string;
-}
-
 export interface MonthNamesInput {
   locale: Locale;
-}
-
-export interface DuplicateNamesInput {
-  rows: ScheduleExportRow[];
-}
-
-export interface EventTemplateIdsInput {
-  rows: ScheduleExportRow[];
-}
-
-export interface GroupScheduleExportEventsInput {
-  events: ScheduleExportEvent[];
-  /** Each Event's EventTemplate, in the Events' order. */
-  templateIds: (string | null)[];
-  setup: EventGroupSetup;
 }
 
 export interface DbScheduleExportReaderDependencies {

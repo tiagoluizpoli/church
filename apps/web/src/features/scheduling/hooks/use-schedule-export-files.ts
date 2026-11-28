@@ -10,11 +10,11 @@ import type {
   ExportPage,
   ScheduleExportSettings,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
-import type { GetScheduleExportFileFormat } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  DownloadFormat,
+  UseScheduleExportFilesInput,
+} from '@/features/scheduling/hooks/use-schedule-export-files.types';
 import { exportApi } from '@/utils/api-instances';
-
-/** A downloaded file's format: a server-rendered file, or the workbook built here. */
-export type DownloadFormat = GetScheduleExportFileFormat | 'xlsx';
 
 /** Each format's MIME type; the share sheet takes the PDF as a document. */
 export const EXPORT_FILE_TYPE = {
@@ -68,12 +68,6 @@ async function readExportFiles({
         ...(part ? { part } : {}),
       }),
   });
-}
-
-interface UseScheduleExportFilesInput {
-  /** Settled settings, the same the preview shows. */
-  settings: ScheduleExportSettings;
-  enabled: boolean;
 }
 
 /**

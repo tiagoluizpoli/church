@@ -3,21 +3,12 @@ import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type { ExportPage } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
-import {
-  type DownloadFormat,
-  EXPORT_FILE_TYPE,
-} from '@/features/scheduling/hooks/use-schedule-export-files';
-
-interface ExportFilesInput {
-  files: ExportPage[];
-  format: DownloadFormat;
-  /** The localized "Escala - <Ministry> - <Cycle>". */
-  name: string;
-  isDraft: boolean;
-  /** Each split part's name, in order. */
-  partNames: (string | null)[];
-}
+import type {
+  ExportFilesInput,
+  ScheduleExportFooterProps,
+} from '@/features/scheduling/components/prepare/schedule-export-footer.types';
+import { EXPORT_FILE_TYPE } from '@/features/scheduling/hooks/use-schedule-export-files';
+import type { DownloadFormat } from '@/features/scheduling/hooks/use-schedule-export-files.types';
 
 /**
  * The files as the leader keeps or sends them: named, typed, a split's
@@ -70,25 +61,6 @@ function canShareFormat(format: DownloadFormat): boolean {
     type: EXPORT_FILE_TYPE[format],
   });
   return navigator.canShare({ files: [probe] });
-}
-
-interface ScheduleExportFooterProps {
-  format: DownloadFormat;
-  /** The files' "Escala - <Ministry> - <Cycle>" name, once known. */
-  name: string;
-  isDraft: boolean;
-  /** The prefetched files; undefined until ready. */
-  files: ExportPage[] | undefined;
-  /** Each split part's name, in order. */
-  partNames: (string | null)[];
-  isFetching: boolean;
-  /** Why the files could not be fetched. */
-  error: Error | null;
-  /** The footer summary: "1 arquivo · PDF para imprimir · <span>". */
-  formatLabel: string;
-  span: string;
-  /** The files were kept or sent. */
-  onDone: () => void;
 }
 
 /**

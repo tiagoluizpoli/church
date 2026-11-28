@@ -1,5 +1,5 @@
+import type { DuplicateNamesInput } from './duplicate-names.types';
 import { normalizeSearch } from './text-normalizer';
-import type { DuplicateNamesInput } from '@/domain/contracts/application/schedule-export-reader';
 
 /** Names of different Volunteers that read the same ignoring case, accents and spaces. */
 export function duplicateNames({ rows }: DuplicateNamesInput): string[][] {

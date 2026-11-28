@@ -30,12 +30,12 @@ import {
   ExportScheduleNotFoundError,
   InvalidDateRangeError,
 } from '../domain/errors';
-import { duplicateNames } from '../domain/services/schedule-export/duplicate-names';
+import { duplicateNames } from '@/domain/services/scheduling/schedule-export/duplicate-names';
 import {
   buildPart,
   splitParts,
-} from '../domain/services/schedule-export/schedule-export-tree';
-import { normalizeSearch } from '../domain/services/schedule-export/text-normalizer';
+} from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
+import { normalizeSearch } from '@/domain/services/scheduling/schedule-export/text-normalizer';
 
 /** The Grid Typst template: the A4 landscape PDF table. */
 const TEMPLATES = { grid: 'schedule-grid', cards: 'schedule-cards' } as const;

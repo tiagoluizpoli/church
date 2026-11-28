@@ -21,7 +21,7 @@ import type {
   ScheduleExportText,
   ScheduleExportTextInput,
 } from './schedule-export-render.types';
-import { stripAccents } from '@/domain/services/schedule-export/text-normalizer';
+import { stripAccents } from '@/domain/services/scheduling/schedule-export/text-normalizer';
 
 /**
  * A part's name in the locale: the group, Sector or Role as written, "Semana

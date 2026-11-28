@@ -12,6 +12,12 @@ const CHECKED_PATH_PATTERN =
 const EXEMPT_PATH_PATTERN =
   /\.types\.ts$|\.d\.ts$|^apps\/server\/src\/api\/dtos\//;
 
+// Domain rules are grouped by domain concept (docs/agents/backend.md); a new
+// concept is added here on purpose, never by a stray folder.
+const DOMAIN_SERVICES_PATTERN = /^apps\/server\/src\/domain\/services\//;
+const DOMAIN_CONCEPT_PATTERN =
+  /^apps\/server\/src\/domain\/services\/(?:church-identity|invitations|notifications|planning|scheduling)\//;
+
 const isChecked = ({ path }: SourceFile) =>
   CHECKED_PATH_PATTERN.test(path) && !EXEMPT_PATH_PATTERN.test(path);
 
@@ -45,6 +51,25 @@ export function getServerTypeDeclarations({
   return files.filter(isChecked).flatMap(declarationsOf);
 }
 
+export function getMisplacedDomainServices({
+  files,
+}: {
+  files: SourceFile[];
+}): string[] {
+  return files
+    .filter(
+      ({ path }) =>
+        DOMAIN_SERVICES_PATTERN.test(path) &&
+        !DOMAIN_CONCEPT_PATTERN.test(path),
+    )
+    .map(({ path }) => path)
+    .toSorted()
+    .map(
+      (path) =>
+        `${path}: domain rules live in a concept folder (church-identity, invitations, notifications, planning, scheduling)`,
+    );
+}
+
 // Lines grouped by folder, so each migrate batch can read its remaining work.
 function formatReport({ files }: { files: SourceFile[] }): string[] {
   const byFolder = new Map<string, string[]>();
@@ -76,7 +101,10 @@ if (import.meta.main) {
     paths.length > 0
       ? paths.map((path) => ({ path, source: readFileSync(path, 'utf8') }))
       : readApplicationSourceFiles();
-  const report = formatReport({ files });
+  const report = [
+    ...formatReport({ files }),
+    ...getMisplacedDomainServices({ files }),
+  ];
   if (report.length > 0 && failing) {
     console.error(report.join('\n'));
     process.exitCode = 1;

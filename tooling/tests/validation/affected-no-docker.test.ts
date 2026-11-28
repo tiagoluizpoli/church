@@ -56,6 +56,7 @@ describe('the no-docker tier', () => {
       'i18n-parity',
       'named-parameters',
       'server-types',
+      'web-types',
       'journey-map',
       'presentation-text',
       'date-time-seam',

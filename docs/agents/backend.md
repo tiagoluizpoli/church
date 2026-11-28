@@ -69,7 +69,9 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
 - Pure domain rules (`domain/services/`) are grouped by domain concept
   (`scheduling/`, `planning/`, `invitations/`, `notifications/`,
   `church-identity/`), and each rule's types sit in a sibling
-  `<rule>.types.ts`. A rule gets its own folder inside a concept only at three
+  `<rule>.types.ts`, never in an application contract. `validate:server-types`
+  fails a file outside those concept folders; a new concept is added to its
+  list on purpose. A rule gets its own folder inside a concept only at three
   or more files.
 - A rule takes the entities themselves. Behaviour that belongs to one entity is
   a method on it, such as `Shift.overlaps`; a type that only copies an

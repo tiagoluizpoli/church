@@ -23,6 +23,7 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager`) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
+| Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
 | E2E lane-list guard (no Playwright start) | `bun run validate:e2e-lanes` |
@@ -289,7 +290,20 @@ entities and errors sit outside those folders. `bun run lint` and every
 ([ADR-0010](../adr/0010-mechanical-rules-enforced-by-tooling.md)). Move a
 reported type to its home:
 [Contracts and composition](backend.md#contracts-and-composition). The guard
-checks only where types are declared; the rest of that section is review's job.
+checks only where types are declared, and that `domain/services/` files sit in
+a concept folder; the rest of that section is review's job.
+
+## Web types
+
+`bun run validate:web-types` (`tooling/validation/web-types-guard.ts`) fails a
+file under `apps/web/src/` that declares more than one `interface` or `type`,
+skipping `.types.ts`, `.d.ts`, `routeTree.gen.ts` and
+`infrastructure/api/`. Files that broke the rule when it turned on are listed in
+`tooling/validation/web-types-baseline.json`. A listed file passes while the
+branch leaves it untouched; once the branch changes it, move its types to a
+sibling `.types.ts` and delete its entry. Never add or raise an entry: the
+guard compares the baseline with the merge base
+([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)).
 
 ## Presentation text
 

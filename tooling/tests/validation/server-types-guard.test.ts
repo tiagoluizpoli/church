@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { getServerTypeDeclarations } from '../../validation/server-types-guard';
+import {
+  getMisplacedDomainServices,
+  getServerTypeDeclarations,
+} from '../../validation/server-types-guard';
 
 const SOURCE = `export interface CreateInput { id: string }
 export type CreateResult = { id: string };
@@ -59,5 +62,23 @@ describe('server types guard', () => {
         'apps/web/src/application/church/create-church.ts',
       ]),
     ).toEqual([]);
+  });
+});
+
+describe('getMisplacedDomainServices', () => {
+  it('reports domain rules outside a concept folder', () => {
+    const file = (path: string) => ({ path, source: '' });
+
+    expect(
+      getMisplacedDomainServices({
+        files: [
+          file('apps/server/src/domain/services/scheduling/shift-splitter.ts'),
+          file('apps/server/src/domain/services/schedule-export/tree.ts'),
+          file('apps/server/src/domain/entities/shift.ts'),
+        ],
+      }),
+    ).toEqual([
+      'apps/server/src/domain/services/schedule-export/tree.ts: domain rules live in a concept folder (church-identity, invitations, notifications, planning, scheduling)',
+    ]);
   });
 });

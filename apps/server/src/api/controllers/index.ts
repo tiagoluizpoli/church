@@ -4,6 +4,7 @@ export { CallerCapabilitiesController } from './caller-capabilities-controller';
 export { ChurchSettingsController } from './church-settings-controller';
 export { CycleAdminController } from './cycle-admin-controller';
 export { EventController } from './event-controller';
+export { EventGroupController } from './event-group-controller';
 export { EventTemplateAdminController } from './event-template-admin-controller';
 export { EventTimeBlockAdminController } from './event-time-block-admin-controller';
 export { InvitationController } from './invitation-controller';
@@ -16,6 +17,7 @@ export { PlanningEventAdminController } from './planning-event-admin-controller'
 export { PrepareController } from './prepare-controller';
 export { PublicChurchProfileController } from './public-church-profile-controller';
 export { RedemptionController } from './redemption-controller';
+export { ScheduleExportController } from './schedule-export-controller';
 export { SectorController } from './sector-controller';
 export { SwapRequestController } from './swap-request-controller';
 export { SwapRequestListController } from './swap-request-list-controller';

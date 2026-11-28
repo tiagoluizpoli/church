@@ -1,7 +1,6 @@
 import { NotFoundError } from '@church/core';
 import { m } from '@church/i18n/messages';
-import { z } from 'zod';
-import { ChurchId, CycleId, MinistryId } from '../../domain/branded-ids';
+import { CycleId, MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type {
@@ -9,20 +8,23 @@ import type {
   ScheduleExport,
   ScheduleExportLayout,
 } from '../../domain/contracts/application/schedule-export-reader';
+import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
-import { denyMinistryManagement } from '../auth/ministry-management-access';
+import { assertMinistryManagement } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
-  type ScheduleExportCyclesQuery,
-  type ScheduleExportFileQuery,
-  type ScheduleExportPreviewQuery,
-  type ScheduleExportRangeQuery,
+  authErrorResponses,
+  errorResponseSchema,
+} from '../dtos/error-response.dto';
+import { ministryParamsSchema } from '../dtos/id.dto';
+import {
   scheduleExportCyclesQuerySchema,
   scheduleExportCyclesSchema,
   scheduleExportDataSchema,
   scheduleExportFileQuerySchema,
   scheduleExportFileSchema,
+  scheduleExportParamsSchema,
   scheduleExportPreviewQuerySchema,
   scheduleExportPreviewSchema,
   scheduleExportRangeQuerySchema,
@@ -38,14 +40,8 @@ import type {
   ScheduleExportFilePart,
   ScheduleExportLayoutInput,
   ScheduleExportPartInput,
-  ScheduleExportRequestInput,
-  ScheduleExportRouteParams,
+  ScheduleExportReadInput,
 } from './schedule-export-controller.types';
-
-const errorResponseSchema = z.object({
-  error: z.string(),
-  message: z.string(),
-});
 
 /** The PDF prints A4 pages; the table PNG is one page as tall as the grid. */
 const MEDIA = { pdf: 'print', png: 'image' } as const;
@@ -66,13 +62,6 @@ function mediaOf({
   return layout === 'cards' ? 'cards' : MEDIA[format];
 }
 const CONTENT_TYPE = { pdf: 'application/pdf', png: 'image/png' } as const;
-
-const paramsSchema = z.object({
-  ministryId: z.string(),
-  cycleId: z.string(),
-});
-
-const ministryParamsSchema = z.object({ ministryId: z.string() });
 
 /**
  * What one file holds: the PDF every part, each starting on a new page; a
@@ -99,15 +88,18 @@ export class ScheduleExportController implements FastifyController {
 
   private readonly scheduleExportReader: IScheduleExportReader;
   private readonly activeChurchResolver: IActiveChurchResolver;
+  private readonly sessionGateway: SessionGateway;
   private readonly authorityGuard: IAuthorityGuard;
 
   constructor({
     scheduleExportReader,
     activeChurchResolver,
+    sessionGateway,
     authorityGuard,
   }: ScheduleExportControllerDependencies) {
     this.scheduleExportReader = scheduleExportReader;
     this.activeChurchResolver = activeChurchResolver;
+    this.sessionGateway = sessionGateway;
     this.authorityGuard = authorityGuard;
   }
 
@@ -120,13 +112,11 @@ export class ScheduleExportController implements FastifyController {
       'preValidation',
       createActiveChurchPreValidation({
         resolver: this.activeChurchResolver,
+        sessionGateway: this.sessionGateway,
       }),
     );
-    const errors = {
-      401: errorResponseSchema,
-      403: errorResponseSchema,
-      404: errorResponseSchema,
-    };
+    const authorityGuard = this.authorityGuard;
+    const errors = { ...authErrorResponses, 404: errorResponseSchema };
     const rangeErrors = {
       400: errorResponseSchema,
       422: errorResponseSchema,
@@ -147,11 +137,11 @@ export class ScheduleExportController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = await this.allowedMinistry({ request, reply });
-        if (!ministryId) return;
-        const { q } = request.query as ScheduleExportCyclesQuery;
+        const ministryId = MinistryId.from(request.params.ministryId);
+        await assertMinistryManagement({ authorityGuard, request, ministryId });
+        const { q } = request.query;
         const cycles = await this.scheduleExportReader.listCycles({
-          churchId: ChurchId.from(request.churchId),
+          churchId: request.churchId,
           ministryId,
           q,
           locale: request.locale,
@@ -169,7 +159,7 @@ export class ScheduleExportController implements FastifyController {
           summary: "A Ministry's Schedule for one Cycle as export data",
           description:
             "The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.",
-          params: paramsSchema,
+          params: scheduleExportParamsSchema,
           querystring: scheduleExportRangeQuerySchema,
           response: {
             200: scheduleExportDataSchema,
@@ -179,8 +169,11 @@ export class ScheduleExportController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const exported = await this.read({ request, reply });
-        if (!exported) return;
+        const exported = await this.read({
+          request,
+          params: request.params,
+          range: request.query,
+        });
         return reply.send(exported.data);
       },
     );
@@ -194,7 +187,7 @@ export class ScheduleExportController implements FastifyController {
           summary: "Download a Ministry's Schedule for one Cycle",
           description:
             'The Cycle or its `from`/`to` days as an A4 landscape text PDF table (`pdf`, whatever the layout), every `split` part starting on a new page; one part\'s (the 1-based `part`) whole grid in one PNG never cut by size (`png`); or with `layout=cards` the part\'s card image `page`: 1080 px wide, cut at most 1600 px tall only between cards, a taller card being an image of its own. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - <part>" for a PNG of a split and " - parte N de M" when the part\'s cards make several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
-          params: paramsSchema,
+          params: scheduleExportParamsSchema,
           querystring: scheduleExportFileQuerySchema,
           response: {
             200: scheduleExportFileSchema,
@@ -204,9 +197,12 @@ export class ScheduleExportController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const exported = await this.read({ request, reply });
-        if (!exported) return;
-        const query = request.query as ScheduleExportFileQuery;
+        const query = request.query;
+        const exported = await this.read({
+          request,
+          params: request.params,
+          range: query,
+        });
         const { format, part, page } = query;
         // The PDF holds every page in its one file.
         if (format === 'pdf' && page > 1)
@@ -263,7 +259,7 @@ export class ScheduleExportController implements FastifyController {
           summary: "One SVG page of a Ministry's Schedule export",
           description:
             'Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: an A4 page of the PDF, its pages running through every part, the one page of the table image of `part`, or card image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.',
-          params: paramsSchema,
+          params: scheduleExportParamsSchema,
           querystring: scheduleExportPreviewQuerySchema,
           response: {
             200: scheduleExportPreviewSchema,
@@ -273,9 +269,12 @@ export class ScheduleExportController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const exported = await this.read({ request, reply });
-        if (!exported) return;
-        const query = request.query as ScheduleExportPreviewQuery;
+        const query = request.query;
+        const exported = await this.read({
+          request,
+          params: request.params,
+          range: query,
+        });
         const { format, part, page } = query;
         const { data } = filePart({ data: exported.data, format, part });
         const layout = layoutOf(query);
@@ -300,34 +299,21 @@ export class ScheduleExportController implements FastifyController {
     );
   }
 
-  /** The route's Ministry when the caller may export it, or null once the refusal was sent. */
-  private async allowedMinistry({
-    request,
-    reply,
-  }: ScheduleExportRequestInput): Promise<MinistryId | null> {
-    const ministryId = MinistryId.from(
-      (request.params as ScheduleExportRouteParams).ministryId,
-    );
-    const denied = await denyMinistryManagement({
-      authorityGuard: this.authorityGuard,
-      request,
-      reply,
-      ministryId,
-    });
-    return denied ? null : ministryId;
-  }
-
-  /** The export, or null once the refusal was sent. */
+  /** The export, once the caller may export the route's Ministry. */
   private async read({
     request,
-    reply,
-  }: ScheduleExportRequestInput): Promise<ScheduleExport | null> {
-    const params = request.params as ScheduleExportRouteParams;
-    const { from, to, split } = request.query as ScheduleExportRangeQuery;
-    const ministryId = await this.allowedMinistry({ request, reply });
-    if (!ministryId) return null;
+    params,
+    range,
+  }: ScheduleExportReadInput): Promise<ScheduleExport> {
+    const ministryId = MinistryId.from(params.ministryId);
+    await assertMinistryManagement({
+      authorityGuard: this.authorityGuard,
+      request,
+      ministryId,
+    });
+    const { from, to, split } = range;
     return this.scheduleExportReader.read({
-      churchId: ChurchId.from(request.churchId),
+      churchId: request.churchId,
       ministryId,
       cycleId: CycleId.from(params.cycleId),
       from,

@@ -6,9 +6,9 @@ import {
   ChurchSettingsController,
   CycleAdminController,
   EventController,
+  EventGroupController,
   EventTemplateAdminController,
   EventTimeBlockAdminController,
-  EventGroupController,
   InvitationController,
   MinistryAdminController,
   MinistryController,
@@ -169,11 +169,13 @@ export function buildControllers({
     new ScheduleExportController({
       scheduleExportReader,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
     new EventGroupController({
       eventGroupManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
     new CallerCapabilitiesController({

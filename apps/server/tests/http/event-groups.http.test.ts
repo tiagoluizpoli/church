@@ -61,6 +61,7 @@ import {
   seedScheduleExport,
   seedTallBands,
 } from '@/tests/test-support/schedule-export-fixture';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -84,6 +85,7 @@ beforeAll(async () => {
   const ministryRepository = new DrizzleMinistryRepository({ db });
   const eventGroupRepository = new DrizzleEventGroupRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
+  const sessionGateway = testSessionGateway();
   const authorityGuard = new AuthorityGuard({
     manager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
@@ -99,6 +101,7 @@ beforeAll(async () => {
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,
+    sessionGateway,
     authorityGuard,
   });
   const exports = new ScheduleExportController({
@@ -128,6 +131,7 @@ beforeAll(async () => {
       }),
     }),
     activeChurchResolver: activeChurchResolver as never,
+    sessionGateway,
     authorityGuard,
   });
   await app.register(

@@ -2,10 +2,12 @@ import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EventController } from '@/api/controllers/event-controller';
+import { EventGroupController } from '@/api/controllers/event-group-controller';
 import { MinistryController } from '@/api/controllers/ministry-controller';
 import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
 import { PeopleController } from '@/api/controllers/people-controller';
 import { PrepareController } from '@/api/controllers/prepare-controller';
+import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
 import { SectorController } from '@/api/controllers/sector-controller';
 import { SwapRequestController } from '@/api/controllers/swap-request-controller';
 import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
@@ -174,6 +176,9 @@ const ROUTES = [
     `/people/user-1/ministry-memberships/${BAD}`,
     'membershipId',
   ],
+  ['event-group', 'GET', `/ministries/${BAD}/event-groups`, 'ministryId'],
+  ['event-group', 'PUT', `/ministries/${BAD}/event-groups`, 'ministryId'],
+  ['schedule-export', 'GET', `/export/ministries/${BAD}/cycles`, 'ministryId'],
 ] as const;
 
 /**
@@ -192,6 +197,42 @@ const ISSUELESS_ROUTES = [
     'PATCH',
     `/people/user-1/ministry-memberships/${BAD}/access`,
     { accessLevel: 'volunteer' },
+  ],
+  [
+    'schedule-export',
+    'GET',
+    `/export/ministries/${BAD}/cycles/${ID}/data`,
+    undefined,
+  ],
+  [
+    'schedule-export',
+    'GET',
+    `/export/ministries/${ID}/cycles/${BAD}/data`,
+    undefined,
+  ],
+  [
+    'schedule-export',
+    'GET',
+    `/export/ministries/${BAD}/cycles/${ID}/file?format=pdf`,
+    undefined,
+  ],
+  [
+    'schedule-export',
+    'GET',
+    `/export/ministries/${ID}/cycles/${BAD}/file?format=pdf`,
+    undefined,
+  ],
+  [
+    'schedule-export',
+    'GET',
+    `/export/ministries/${BAD}/cycles/${ID}/preview?format=pdf`,
+    undefined,
+  ],
+  [
+    'schedule-export',
+    'GET',
+    `/export/ministries/${ID}/cycles/${BAD}/preview?format=pdf`,
+    undefined,
   ],
 ] as const;
 
@@ -261,6 +302,16 @@ beforeAll(async () => {
       peopleListManager: none,
       churchAccessManager: none,
       ministryMembershipManager: none,
+    }),
+    new EventGroupController({
+      sessionGateway: testSessionGateway(),
+      ...deps,
+      eventGroupManager: none,
+    }),
+    new ScheduleExportController({
+      sessionGateway: testSessionGateway(),
+      ...deps,
+      scheduleExportReader: none,
     }),
   ];
   await app.register(

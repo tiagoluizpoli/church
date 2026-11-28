@@ -63,6 +63,7 @@ import {
   seedCardServices,
   seedScheduleExport,
 } from '@/tests/test-support/schedule-export-fixture';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -113,6 +114,7 @@ beforeAll(async () => {
       typstRenderer,
     }),
     activeChurchResolver: activeChurchResolver as never,
+    sessionGateway: testSessionGateway(),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
         actorRepository: new DrizzleAuthorityActorResolver({ db }),

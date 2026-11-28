@@ -62,6 +62,30 @@ _Avoid_: Superadmin, root user, system user
 The act of bringing a Church into existence: the Platform Operator atomically creates the Church and mints the Church Invitation that admits its first ChurchAdmin. It is the only origin of a Church; ordinary invite-only onboarding begins once that first ChurchAdmin has redeemed.
 _Avoid_: Church signup, tenant creation, onboarding
 
+**Owner** (pt-BR: Responsável):
+The one Church Member who holds every permission in a Church. The first ChurchAdmin admitted by Church Provisioning becomes the Owner; ownership moves only when the Owner hands it to another Church Member, and no ChurchAdmin can lower or remove the Owner.
+_Avoid_: Super admin, main admin, account holder
+
+**Module** (pt-BR: Módulo):
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it.
+_Avoid_: Feature, plan, add-on, package
+
+**Core** (pt-BR: Base):
+The Modules every Church has at no charge, such as Church Settings and Church Members.
+_Avoid_: Free plan, base plan
+
+**Member Range** (pt-BR: Faixa de membros):
+The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve.
+_Avoid_: Tier, plan size, seat count
+
+**Finance** (pt-BR: Financeiro):
+The role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
+_Avoid_: Billing admin, treasurer
+
+**Module Onboarding** (pt-BR: Implantação):
+The setup a Church goes through before it can use a Module that needs on-site or assisted preparation, such as Kids check-in printers.
+_Avoid_: Installation, setup fee, activation
+
 **Church Membership**:
 The Scoped Membership that grants a Person access to a Church. Its Access Level is `member` (pt-BR: Membro) or `admin` (UI: Admin · pt-BR: Administrador), and it is independent of whether the Person is a Volunteer. Only a ChurchAdmin raises a Church Member to `admin` or lowers one to `member`; a Church always keeps at least one ChurchAdmin, so the last one cannot be lowered.
 _Avoid_: Organization membership, tenant membership
@@ -239,7 +263,7 @@ _Avoid_: Leader (when the action may also be performed by volunteers or admins)
 
 **ChurchAdmin** (UI: Admin · pt-BR: Administrador):
 A Church Member whose Church Membership grants management authority across every subordinate scope in that Church. Participation still requires the relevant Scoped Membership.
-_Avoid_: Owner, superadmin, manager
+_Avoid_: superadmin, manager
 
 **AvailabilityCheck** (UI: Availability · pt-BR: Disponibilidade):
 The sheet a Volunteer answers and confirms — one per `(Cycle, Ministry Membership)`, so a Volunteer serving in two Ministries gets two checks. A Ministry **asks for availability** once per Schedule, covering every Shift it serves in that Cycle together, and only after no Shift is flagged. Only Volunteers holding a Role that some Shift in the Cycle needs get a check; one who becomes eligible later (joins the Ministry, or a Role they hold becomes needed) gets it with the next reminder. The ask may carry a **deadline** (UI: Deadline · pt-BR: Prazo), shown to the Volunteer and **past deadline** (pt-BR: Prazo vencido) once passed; answers are still accepted after it. A check is either **not confirmed yet** (pt-BR: Ainda não confirmada; the Volunteer hasn't looked, so nothing is known) or **confirmed** (pt-BR: Confirmada), even with no UnavailableShift: confirmed with none means available for every Shift. A reminder goes only to Volunteers whose check is not confirmed yet. A check shows only the Shifts that need a Role the Volunteer holds, and its answers stay changeable after confirming until the Shift is published. Being available for overlapping Shifts in two Ministries is allowed; what prevents double-booking is the Assignment, not availability.

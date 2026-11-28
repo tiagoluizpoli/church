@@ -8,6 +8,7 @@ const GUARD_LABELS = [
   'i18n-parity',
   'named-parameters',
   'server-types',
+  'web-types',
   'journey-map',
   'presentation-text',
   'date-time-seam',

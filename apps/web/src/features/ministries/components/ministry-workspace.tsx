@@ -22,6 +22,7 @@ import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 type MinistryTabPath =
   | '/app/ministries/$ministryId/operational'
   | '/app/ministries/$ministryId/usual-setup'
+  | '/app/ministries/$ministryId/event-groups'
   | '/app/ministries/$ministryId/settings';
 
 interface MinistryTab {
@@ -39,6 +40,10 @@ const MINISTRY_TABS: MinistryTab[] = [
   {
     to: '/app/ministries/$ministryId/usual-setup',
     label: m.ministry_tab_usual_setup,
+  },
+  {
+    to: '/app/ministries/$ministryId/event-groups',
+    label: m.ministry_tab_event_groups,
   },
   {
     to: '/app/ministries/$ministryId/settings',
@@ -69,12 +74,12 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const tabList = useRef<HTMLUListElement>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Keeps the active tab on screen in a narrow, scrolling bar. Instant, never smooth.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on navigation
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on navigation and when admin-only tabs appear
   useEffect(() => {
     tabList.current
       ?.querySelector('[data-status="active"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [pathname, ministryQuery.isSuccess]);
+  }, [pathname, ministryQuery.isSuccess, isChurchAdmin]);
 
   function reopenGuide() {
     try {
@@ -148,10 +153,9 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
       </div>
       <MinistrySetupGuide open={guideOpen} onDismiss={dismissGuide} />
       <nav aria-label={m.ministry_tabs_label()}>
-        {/* px-px + scroll-mx-px: scroll offsets are whole pixels, tab widths are not (#1213). */}
         <ul
           ref={tabList}
-          className="flex gap-1 overflow-x-auto border-border border-b px-px pb-px"
+          className="flex scroll-pe-1 gap-1 overflow-x-auto border-border border-b pe-1 pb-px"
         >
           {tabs.map((tab) => (
             <li key={tab.to}>
@@ -159,7 +163,7 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
                 to={tab.to}
                 params={{ ministryId }}
                 className={cn(
-                  '-mb-px inline-block scroll-mx-px whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-medium text-muted-foreground text-sm hover:text-foreground',
+                  '-mb-px inline-block whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-medium text-muted-foreground text-sm hover:text-foreground',
                   // Inset: the scroll container would clip an outer ring.
                   'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   'data-[status=active]:border-primary data-[status=active]:text-foreground',

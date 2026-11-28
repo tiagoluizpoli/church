@@ -120,7 +120,7 @@ export function checkConstitutionVersionBump({
  * base (never silently replaced), else `origin/$GITHUB_BASE_REF` in CI, else
  * develop. Each must be a commit this clone has: a missing base fails closed.
  */
-function readValidateBase(): string | undefined {
+export function readValidateBase(): string | undefined {
   const branch = execFileSync(
     'git',
     ['branch', '--show-current'],

@@ -29,6 +29,12 @@ const SERVER_TYPES_STEP = {
   label: 'server-types',
 };
 
+const WEB_TYPES_STEP = {
+  args: ['run', 'validate:web-types'],
+  command: 'bun',
+  label: 'web-types',
+};
+
 const JOURNEY_MAP_STEP = {
   args: ['run', 'validate:journey-map'],
   command: 'bun',
@@ -88,6 +94,7 @@ describe('buildValidationSteps', () => {
       I18N_PARITY_STEP,
       NAMED_PARAMETERS_STEP,
       SERVER_TYPES_STEP,
+      WEB_TYPES_STEP,
       JOURNEY_MAP_STEP,
       PRESENTATION_TEXT_STEP,
       DATE_TIME_SEAM_STEP,
@@ -99,6 +106,7 @@ describe('buildValidationSteps', () => {
     expect(steps.checkedLabels).toContain('i18n-parity');
     expect(steps.checkedLabels).toContain('named-parameters');
     expect(steps.checkedLabels).toContain('server-types');
+    expect(steps.checkedLabels).toContain('web-types');
     expect(steps.checkedLabels).toContain('journey-map');
     expect(steps.checkedLabels).toContain('presentation-text');
     expect(steps.checkedLabels).toContain('date-time-seam');
@@ -143,6 +151,7 @@ describe('buildValidationSteps', () => {
       I18N_PARITY_STEP,
       NAMED_PARAMETERS_STEP,
       SERVER_TYPES_STEP,
+      WEB_TYPES_STEP,
       JOURNEY_MAP_STEP,
       PRESENTATION_TEXT_STEP,
       DATE_TIME_SEAM_STEP,

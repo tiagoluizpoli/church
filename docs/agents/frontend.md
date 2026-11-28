@@ -21,7 +21,10 @@ Load for frontend or UI work.
 - Interfaces and types: a large interface, or several that serve one file, get
   their own file next to their domain concept. A single small one may stay at
   the top of its file. A split must make sense to a human reader: never split
-  just for the sake of splitting. Review enforces this; no guard checks the web.
+  just for the sake of splitting. `bun run validate:web-types` fails a file
+  with more than one type; a file in its baseline must be cleaned once a
+  branch touches it ([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md),
+  [tooling](tooling.md#web-types)).
   [Backend: Contracts and composition](backend.md#contracts-and-composition)
   holds the server's stricter rule.
 - A script that runs before the app (`apps/web/index.html`) reads each stored

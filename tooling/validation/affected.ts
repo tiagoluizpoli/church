@@ -482,6 +482,11 @@ export function buildValidationSteps({
       label: 'server-types',
     });
     checkLane.push({
+      args: ['run', 'validate:web-types'],
+      command: 'bun',
+      label: 'web-types',
+    });
+    checkLane.push({
       args: ['run', 'validate:journey-map'],
       command: 'bun',
       label: 'journey-map',
@@ -542,6 +547,7 @@ export function buildValidationSteps({
       'i18n-parity',
       'named-parameters',
       'server-types',
+      'web-types',
       'journey-map',
       'presentation-text',
       'date-time-seam',

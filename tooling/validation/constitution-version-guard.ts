@@ -123,7 +123,7 @@ function isRef({ ref }: { ref: string }): boolean {
   }
 }
 
-function readValidateBase(): string | undefined {
+export function readValidateBase(): string | undefined {
   // 1. Try branch.*.validateBase config
   try {
     const branch = execFileSync('git', ['branch', '--show-current'], {

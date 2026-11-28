@@ -119,7 +119,7 @@
     "lefthook": "^2.1.4",
     "orval": "~8.49.0",
     "turbo": "^2.11.13",
-    "typescript": "^5",
+    "typescript": "^7.0.0",
     "varlock": "^1.21.0"
   },
   "packageManager": "bun@1.4.5",

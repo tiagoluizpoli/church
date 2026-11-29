@@ -161,7 +161,7 @@ function writeHosts({ machines }: HostsInput): void {
   const content = {
     machines: machines.map(({ name, clonePath, services = 'local' }) => ({
       name,
-      ssh: `tester@${name}`,
+      ssh: `user@${name}`,
       clonePath,
       services,
       ...(services === 'tunnel' ? { tunnelPostgresPort: 5444 } : {}),
@@ -443,23 +443,23 @@ describe('wrapper:cleanup', () => {
 
   it('gives a machine reached over ssh the same treatment', () => {
     branch({ name: 'feat/901-merged', merged: true });
-    const laptop = remoteClone({ name: 'laptop-clone' });
+    const server = remoteClone({ name: 'example-server-clone' });
     const mergedTip = git({ args: ['rev-parse', 'feat/901-merged'] });
-    git({ cwd: laptop, args: ['branch', 'feat/901-merged', mergedTip] });
-    branch({ cwd: laptop, name: 'fix/902-unmerged' });
-    writeHosts({ machines: [{ name: 'laptop', clonePath: laptop }] });
+    git({ cwd: server, args: ['branch', 'feat/901-merged', mergedTip] });
+    branch({ cwd: server, name: 'fix/902-unmerged' });
+    writeHosts({ machines: [{ name: 'example-server', clonePath: server }] });
 
     const dry = run();
 
     expect(dry.status).toBe(0);
     expect(dry.stdout).toContain(
       [
-        'laptop (tester@laptop)',
+        'example-server (user@example-server)',
         '  would delete  feat/901-merged (merged into origin/develop)',
         '  keep          fix/902-unmerged (not merged into origin/develop)',
       ].join('\n'),
     );
-    expect(heads({ cwd: laptop })).toEqual([
+    expect(heads({ cwd: server })).toEqual([
       'develop',
       'feat/901-merged',
       'fix/902-unmerged',
@@ -478,7 +478,7 @@ describe('wrapper:cleanup', () => {
         '  deleted       feat/901-merged (merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
-        'laptop (tester@laptop)',
+        'example-server (user@example-server)',
         '  deleted       feat/901-merged (merged into origin/develop)',
         '  keep          fix/902-unmerged (not merged into origin/develop)',
         '  worktrees     none besides the clone',
@@ -487,9 +487,9 @@ describe('wrapper:cleanup', () => {
         '',
       ].join('\n'),
     );
-    expect(heads({ cwd: laptop })).toEqual(['develop', 'fix/902-unmerged']);
+    expect(heads({ cwd: server })).toEqual(['develop', 'fix/902-unmerged']);
     // Dry run: inventory and db:prune; --apply adds the deletion and its check.
-    expect(calls('ssh')).toEqual(Array(6).fill('tester@laptop'));
+    expect(calls('ssh')).toEqual(Array(6).fill('user@example-server'));
   });
 
   it('reports each machine’s extra worktrees and db:prune dry run, deleting neither', () => {
@@ -506,21 +506,21 @@ describe('wrapper:cleanup', () => {
     git({
       args: ['worktree', 'add', '-q', '--detach', join(sandbox, 'wt-probe')],
     });
-    const laptop = remoteClone({ name: 'laptop-clone' });
+    const server = remoteClone({ name: 'example-server-clone' });
     git({
-      cwd: laptop,
+      cwd: server,
       args: [
         'worktree',
         'add',
         '-q',
         '-b',
         'fix/902-unmerged',
-        join(sandbox, 'laptop-wt-902'),
+        join(sandbox, 'example-server-wt-902'),
       ],
     });
-    writeHosts({ machines: [{ name: 'laptop', clonePath: laptop }] });
+    writeHosts({ machines: [{ name: 'example-server', clonePath: server }] });
     writeFileSync(
-      join(sandbox, 'prune-laptop-clone'),
+      join(sandbox, 'prune-example-server-clone'),
       [
         'db:prune: 1 stale worktree database',
         '  church_old_ticket_dev',
@@ -542,9 +542,9 @@ describe('wrapper:cleanup', () => {
         '  worktree      <sandbox>/wt-901 (feat/901-merged)',
         '  worktree      <sandbox>/wt-probe (detached)',
         ...DB_PRUNE_LOCAL,
-        'laptop (tester@laptop)',
-        '  keep          fix/902-unmerged (checked out in <sandbox>/laptop-wt-902)',
-        '  worktree      <sandbox>/laptop-wt-902 (fix/902-unmerged)',
+        'example-server (user@example-server)',
+        '  keep          fix/902-unmerged (checked out in <sandbox>/example-server-wt-902)',
+        '  worktree      <sandbox>/example-server-wt-902 (fix/902-unmerged)',
         '  db:prune (dry run) exited 0:',
         '    db:prune: 1 stale worktree database',
         '      church_old_ticket_dev',
@@ -552,7 +552,7 @@ describe('wrapper:cleanup', () => {
         '',
       ].join('\n'),
     );
-    expect(calls('bun')).toEqual([local, laptop]);
+    expect(calls('bun')).toEqual([local, server]);
     expect(heads()).toEqual(['develop', 'feat/901-merged']);
     expect(
       git({ args: ['worktree', 'list', '--porcelain'] })
@@ -579,7 +579,7 @@ describe('wrapper:cleanup', () => {
         '  branches      none of the run',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
-        'shared (tester@shared)',
+        'shared (user@shared)',
         '  branches      none of the run',
         '  worktrees     none besides the clone',
         "  db:prune      skipped: tunnel mode shares PostgreSQL, so its dry run would list other machines' databases",
@@ -643,8 +643,10 @@ describe('wrapper:cleanup', () => {
 
   it('reports a machine it cannot reach, still cleans the others and exits 1', () => {
     branch({ name: 'feat/901-merged', merged: true });
-    writeHosts({ machines: [{ name: 'laptop', clonePath: '~/church' }] });
-    writeFileSync(join(sandbox, 'unreachable'), 'tester@laptop\n');
+    writeHosts({
+      machines: [{ name: 'example-server', clonePath: '~/church' }],
+    });
+    writeFileSync(join(sandbox, 'unreachable'), 'user@example-server\n');
 
     const result = run({ args: ['--apply'] });
 
@@ -658,8 +660,8 @@ describe('wrapper:cleanup', () => {
         '  deleted       feat/901-merged (merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
-        'laptop (tester@laptop)',
-        '  unreachable   ssh: Could not resolve hostname laptop: Name or service not known',
+        'example-server (user@example-server)',
+        '  unreachable   ssh: Could not resolve hostname example-server: Name or service not known',
         '',
       ].join('\n'),
     );

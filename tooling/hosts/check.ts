@@ -1,7 +1,12 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { HostsConfigError, type Machine, readHosts } from './hosts-config';
+import {
+  HOSTS_FILE,
+  HostsConfigError,
+  type Machine,
+  readHosts,
+} from './hosts-config';
 import { type ProbeLine, runProbes } from './probes';
 import { createRunner } from './runner';
 
@@ -111,7 +116,7 @@ async function main(): Promise<void> {
   } catch (error) {
     if (!(error instanceof HostsConfigError)) throw error;
     fail({
-      message: `${resolve(commonDir, 'church-hosts.json')}: ${error.message}`,
+      message: `${resolve(commonDir, HOSTS_FILE)}: ${error.message}`,
     });
   }
 

@@ -8,6 +8,16 @@ export const errorResponseSchema = z.object({
   message: z.string(),
 });
 
+/**
+ * Any refusal a route sends but has not declared for that status yet: the
+ * `{ error, message }` envelope plus whatever facts its code carries, kept
+ * as sent.
+ */
+export const refusalResponseSchema = z.looseObject({
+  error: z.string(),
+  message: z.string(),
+});
+
 /** What a session lookup refuses with: no session (401), auth backend down (503). */
 export const sessionErrorResponses = {
   401: errorResponseSchema,
@@ -37,4 +47,15 @@ export const activeChurchErrorResponses = {
 /** What the request validator refuses with; attached to every route it validates. */
 export const requestValidationErrorResponses = {
   422: requestValidationErrorResponseSchema,
+};
+
+/** The Origin check's 403: a browser request from an Origin this API doesn't allow. */
+export const forbiddenOriginResponseSchema = z.object({
+  error: z.enum(['FORBIDDEN']),
+  message: z.string(),
+});
+
+/** What the Origin check refuses a non-GET request with; routes without a 403 get it. */
+export const originErrorResponses = {
+  403: forbiddenOriginResponseSchema,
 };

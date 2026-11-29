@@ -27,3 +27,8 @@ export interface RefusalBodiesInput {
 export interface DeclaresRefusalInput
   extends UnionOptionsInput,
     RefusalBodiesInput {}
+
+export interface EncodedInput {
+  declared: z.ZodType;
+  body: unknown;
+}

@@ -123,7 +123,6 @@
   "apps/web/src/features/scheduling/components/planning-admin/planning-event-card.tsx": 2,
   "apps/web/src/features/scheduling/components/planning-admin/precedence-answer-radios.tsx": 2,
   "apps/web/src/features/scheduling/components/planning-admin/recurrence-editor.tsx": 8,
-  "apps/web/src/features/scheduling/components/planning-admin/template-collision-dialog.tsx": 2,
   "apps/web/src/features/scheduling/components/planning-admin/template-edit-dialog.tsx": 3,
   "apps/web/src/features/scheduling/components/planning-admin/template-editor-form.tsx": 5,
   "apps/web/src/features/scheduling/components/planning-admin/template-precedence-list.tsx": 2,

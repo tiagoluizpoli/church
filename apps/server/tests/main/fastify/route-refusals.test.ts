@@ -23,12 +23,29 @@ type Operation = {
   operationId: string;
   /** A path parameter is an id, so a non-UUID fails validation. */
   takesPathId: boolean;
+  /** Params, query, headers or a body: the validator checks the request. */
+  validated: boolean;
+  responses: Record<string, OpenApiResponse>;
 };
 
 type OpenApiOperation = {
   operationId?: string;
   parameters?: { in: string; schema: { format?: string } }[];
+  requestBody?: unknown;
+  responses: Record<string, OpenApiResponse>;
 };
+
+type OpenApiResponse = {
+  content?: { 'application/json'?: { schema: BodySchema } };
+};
+
+type BodySchema = {
+  anyOf?: BodySchema[];
+  properties?: { error?: { enum?: string[] } } & Record<string, unknown>;
+};
+
+type DeclaredBodiesQuery = { operation: Operation; status: string };
+type ListsCodeQuery = DeclaredBodiesQuery & { code: string; field?: string };
 
 type InjectInput = { operation: Operation; idValue: string };
 
@@ -101,6 +118,10 @@ function operations(): Operation[] {
                 (parameter) =>
                   parameter.in === 'path' && parameter.schema.format === 'uuid',
               ),
+              validated:
+                (operation.parameters ?? []).length > 0 ||
+                operation.requestBody !== undefined,
+              responses: operation.responses,
             },
           ],
     ),
@@ -138,6 +159,23 @@ async function mismatches(
     }
   }
   return found;
+}
+
+/** The bodies a status declares, one per member of a union. */
+function declaredBodies({ operation, status }: DeclaredBodiesQuery) {
+  const schema =
+    operation.responses[status]?.content?.['application/json']?.schema;
+  if (schema === undefined) return [];
+  return schema.anyOf ?? [schema];
+}
+
+/** A declared body names the code in its error enum (and has the field). */
+function listsCode({ operation, status, code, field }: ListsCodeQuery) {
+  return declaredBodies({ operation, status }).some(
+    (body) =>
+      (body.properties?.error?.enum ?? []).includes(code) &&
+      (field === undefined || body.properties?.[field] !== undefined),
+  );
 }
 
 function bodyIs(response: LightMyRequestResponse, body: unknown): boolean {
@@ -228,5 +266,70 @@ describe('the request validator', () => {
     );
 
     expect(found).toEqual([]);
+  });
+});
+
+describe('the declared contract', () => {
+  it('declares the Active Church hook’s 409 on every route the hook guards', async () => {
+    resolution = { status: 'selection_required' };
+    const guarded: Operation[] = [];
+    for (const operation of operations()) {
+      const response = await inject({ operation, idValue: ID });
+      if (response.json().error === 'ACTIVE_CHURCH_SELECTION_REQUIRED') {
+        guarded.push(operation);
+      }
+    }
+
+    expect(guarded.length).toBeGreaterThan(0);
+    expect(
+      guarded
+        .filter(
+          (operation) =>
+            !listsCode({
+              operation,
+              status: '409',
+              code: 'ACTIVE_CHURCH_SELECTION_REQUIRED',
+            }),
+        )
+        .map((operation) => operation.operationId),
+    ).toEqual([]);
+  });
+
+  // Both answer a refused body with their own 422 `fieldErrors` instead.
+  const OWN_VALIDATION = ['updateChurchSettings', 'uploadChurchLogo'];
+
+  it('declares the validator’s 422, with its issues, on every route it validates', () => {
+    const validated = operations().filter(
+      (operation) =>
+        operation.validated && !OWN_VALIDATION.includes(operation.operationId),
+    );
+
+    expect(validated.length).toBeGreaterThan(0);
+    expect(
+      validated
+        .filter(
+          (operation) =>
+            !listsCode({
+              operation,
+              status: '422',
+              code: 'VALIDATION_ERROR',
+              field: 'issues',
+            }),
+        )
+        .map((operation) => operation.operationId),
+    ).toEqual([]);
+  });
+
+  it('declares the Origin check’s 403 on every non-GET route', () => {
+    const unsafe = operations().filter(
+      (operation) => operation.method !== 'GET',
+    );
+
+    expect(unsafe.length).toBeGreaterThan(0);
+    expect(
+      unsafe
+        .filter((operation) => operation.responses['403'] === undefined)
+        .map((operation) => operation.operationId),
+    ).toEqual([]);
   });
 });

@@ -300,7 +300,12 @@ export class CycleAdminController implements FastifyController {
           summary: 'Delete a Draft Cycle',
           description:
             'Hard-delete a Draft Cycle with every Event, Time Block and participation it owns. Sent and Past Cycles are refused.',
-          response: { 204: z.null(), ...authErrorResponses },
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+          },
         },
       },
       async (request, reply) => {

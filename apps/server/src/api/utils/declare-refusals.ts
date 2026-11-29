@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { FastifySchema } from 'fastify';
 import { z } from 'zod';
+import { refusalResponseSchema } from '../dtos/error-response.dto';
 import type {
   DeclareRefusalsInput,
   DeclaresRefusalInput,
+  EncodedInput,
   RefusalBodiesInput,
   RefusalSchema,
   UnionOptionsInput,
@@ -22,21 +24,37 @@ function refusalBodies({ refusal }: RefusalBodiesInput) {
   );
 }
 
-/** The declared schema already sends every body of the refusal unchanged. */
+/** A code no refusal sends: a schema that admits it doesn't name its codes. */
+const UNDECLARED_CODE = 'UNDECLARED_CODE';
+
+/** The body as the schema serializes it, or undefined when the schema refuses it. */
+function encoded({ declared, body }: EncodedInput): unknown {
+  const result = declared.safeEncode(body);
+  return result.success ? result.data : undefined;
+}
+
+/**
+ * The declared schema already names every code of the refusal and sends its
+ * body unchanged: no 500, no stripped `issues`, and the code in its enum.
+ */
 function declaresRefusal({ declared, refusal }: DeclaresRefusalInput): boolean {
   if (unionOptions({ declared }).includes(refusal)) return true;
-  return refusalBodies({ refusal }).every((body) => {
-    const encoded = declared.safeEncode(body);
-    return encoded.success && isDeepStrictEqual(encoded.data, body);
-  });
+  return refusalBodies({ refusal }).every(
+    (body) =>
+      isDeepStrictEqual(encoded({ declared, body }), body) &&
+      encoded({ declared, body: { ...body, error: UNDECLARED_CODE } }) ===
+        undefined,
+  );
 }
 
 /**
  * The route's schema with each refusal a hook or the validator sends before
- * its handler runs. A declared status that would refuse or strip that body
- * (a 500, or lost `issues`) becomes a union with the refusal tried first; it
- * admits only its own codes, so every other body still reaches the route's
- * own schema.
+ * its handler runs. A status the route doesn't declare gets the refusal plus
+ * `refusalResponseSchema`, so a refusal the route sends there undeclared still
+ * goes out as sent. A declared status that doesn't name the refusal's code,
+ * or would refuse or strip its body, becomes a union with the refusal tried
+ * first; it admits only its own codes, so every other body still reaches the
+ * route's own schema.
  */
 export function declareRefusals({
   schema,
@@ -48,8 +66,7 @@ export function declareRefusals({
     string,
     RefusalSchema,
   ][]) {
-    const declared = response[status];
-    if (declared === undefined) continue;
+    const declared = response[status] ?? refusalResponseSchema;
     if (declaresRefusal({ declared, refusal })) continue;
     response[status] = z.union([refusal, ...unionOptions({ declared })]);
   }

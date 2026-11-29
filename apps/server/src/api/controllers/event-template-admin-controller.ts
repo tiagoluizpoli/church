@@ -8,7 +8,10 @@ import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
-import { authErrorResponses } from '../dtos/error-response.dto';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '../dtos/error-response.dto';
 import {
   changeTemplatePrecedenceBodySchema,
   createEventTemplateBodySchema,
@@ -276,7 +279,11 @@ export class EventTemplateAdminController implements FastifyController {
           operationId: 'deleteEventTemplate',
           summary: 'Delete an EventTemplate',
           description: 'Delete an EventTemplate from the Church.',
-          response: { 204: z.null(), ...authErrorResponses },
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
         },
       },
       async (request, reply) => {

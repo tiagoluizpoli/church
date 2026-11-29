@@ -17,7 +17,10 @@ import {
 } from 'fastify-type-provider-zod';
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
-import { requestValidationErrorResponses } from '../../api/dtos/error-response.dto';
+import {
+  originErrorResponses,
+  requestValidationErrorResponses,
+} from '../../api/dtos/error-response.dto';
 import { connectionErrorCode } from '../../api/utils/connection-error';
 import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
 import { declareRefusals } from '../../api/utils/declare-refusals';
@@ -195,6 +198,21 @@ export async function createFastify({
     const allowed = origin !== undefined && allowedOrigins.includes(origin);
     if (allowed || (origin === undefined && fetchSite !== 'cross-site')) return;
     throw new RefusalError({ code: 'FORBIDDEN' });
+  });
+
+  // A non-GET route without a 403 is public: the Origin check is its only
+  // 403. A guarded route already declares the session's `{ error, message }`.
+  app.addHook('onRoute', (routeOptions) => {
+    const methods = [routeOptions.method].flat();
+    if (methods.every((method) => SAFE_METHODS.has(method))) return;
+    const response = routeOptions.schema?.response as
+      | Record<string, unknown>
+      | undefined;
+    if (response?.[403] !== undefined) return;
+    routeOptions.schema = declareRefusals({
+      schema: routeOptions.schema,
+      refusals: originErrorResponses,
+    });
   });
 
   await app.register(swagger, {

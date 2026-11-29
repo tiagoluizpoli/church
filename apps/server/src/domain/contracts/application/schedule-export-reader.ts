@@ -11,10 +11,10 @@ import type {
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 
 /**
- * Separar: one part for everything (`none`), or one per Event group, per
- * Monday-to-Sunday week, per Sector or per Role.
+ * One way Separar cuts: per Event group, per Monday-to-Sunday week, per
+ * Sector or per Role.
  */
-export type ScheduleExportSplit = 'none' | 'group' | 'week' | 'sector' | 'role';
+export type ScheduleExportSplit = 'group' | 'week' | 'sector' | 'role';
 
 export interface ReadScheduleExportInput {
   churchId: ChurchId;
@@ -23,8 +23,11 @@ export interface ReadScheduleExportInput {
   /** Inclusive Church-local days inside the Cycle; an open side is the Cycle's own. */
   from?: CalendarDay;
   to?: CalendarDay;
-  /** `none` when left out. */
-  split?: ScheduleExportSplit;
+  /**
+   * Separar, in priority order: each part of a cut is cut again by the next
+   * one. Empty or left out: one part.
+   */
+  split?: ScheduleExportSplit[];
 }
 
 export interface ListScheduleExportCyclesInput {
@@ -108,7 +111,16 @@ export type ScheduleExportPartKind =
   | 'sector'
   | 'role';
 
+/** One cut on a part's way down Separar's order. */
+export interface ScheduleExportPartStep {
+  kind: Exclude<ScheduleExportPartKind, 'all'>;
+  /** As `ScheduleExportPart.name`, for this cut. */
+  name: string | null;
+  week: ScheduleExportRange | null;
+}
+
 export interface ScheduleExportPart {
+  /** The last cut's kind: `all` unsplit. `name` and `week` are the last cut's too. */
   kind: ScheduleExportPartKind;
   /**
    * The group, Sector or Role name as the church wrote it; null for `all`,
@@ -117,6 +129,8 @@ export interface ScheduleExportPart {
   name: string | null;
   /** A `week` part's Monday to Sunday, kept inside the exported range. */
   week: ScheduleExportRange | null;
+  /** Every cut that made the part, in Separar's order; empty unsplit. */
+  path: ScheduleExportPartStep[];
   singleSector: string | null;
   singleRole: string | null;
   /** In the Ministry's order, the catch-all last; never an empty group. */

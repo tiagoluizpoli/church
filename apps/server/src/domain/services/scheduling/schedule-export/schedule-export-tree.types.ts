@@ -1,8 +1,7 @@
 import type { CalendarDay } from '@church/time';
 import type {
   ScheduleExportEvent,
-  ScheduleExportPart,
-  ScheduleExportPartKind,
+  ScheduleExportPartStep,
   ScheduleExportRange,
   ScheduleExportSplit,
 } from '@/domain/contracts/application/schedule-export-reader';
@@ -26,15 +25,13 @@ export interface ScheduleExportPartContext {
 export interface BuildScheduleExportPartInput {
   rows: ScheduleExportRow[];
   context: ScheduleExportPartContext;
-  kind: ScheduleExportPartKind;
-  name?: string | null;
-  week?: ScheduleExportRange | null;
+  /** The cuts that made the part; empty for the whole export. */
+  path?: ScheduleExportPartStep[];
 }
 
 export interface SplitScheduleExportInput {
-  split: ScheduleExportSplit;
-  /** The unsplit export's one part. */
-  whole: ScheduleExportPart;
+  /** Separar's cuts, in priority order. */
+  split: ScheduleExportSplit[];
   rows: ScheduleExportRow[];
   context: ScheduleExportPartContext;
   range: ScheduleExportRange;
@@ -74,4 +71,25 @@ export interface GroupScheduleExportEventsInput {
   /** Each Event's EventTemplate, in the Events' order. */
   templateIds: (string | null)[];
   setup: EventGroupSetup;
+}
+
+export interface RowCut {
+  step: ScheduleExportPartStep;
+  rows: ScheduleExportRow[];
+}
+
+export interface CutRowsInput {
+  by: ScheduleExportSplit;
+  rows: ScheduleExportRow[];
+  context: ScheduleExportPartContext;
+  range: ScheduleExportRange;
+  sectorIds: string[];
+  roleIds: string[];
+}
+
+/** What is left to cut: the rows so far, the cuts that made them, the cuts still to make. */
+export interface SplitStepInput {
+  rows: ScheduleExportRow[];
+  path: ScheduleExportPartStep[];
+  rest: ScheduleExportSplit[];
 }

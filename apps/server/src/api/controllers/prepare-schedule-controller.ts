@@ -4,7 +4,7 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveLeadershipScope } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
@@ -60,13 +60,11 @@ export class PrepareScheduleController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.get(
       '/schedules',

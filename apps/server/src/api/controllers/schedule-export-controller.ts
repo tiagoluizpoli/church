@@ -10,7 +10,7 @@ import type {
 } from '../../domain/contracts/application/schedule-export-reader';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertMinistryManagement } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
@@ -108,13 +108,11 @@ export class ScheduleExportController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
     const authorityGuard = this.authorityGuard;
     const errors = { ...authErrorResponses, 404: errorResponseSchema };
     const rangeErrors = {

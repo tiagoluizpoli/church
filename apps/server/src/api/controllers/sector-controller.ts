@@ -6,7 +6,7 @@ import type { IMinistryManager } from '../../domain/contracts/application/minist
 import type { ISectorManager } from '../../domain/contracts/application/sector-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveManagedMinistry } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
@@ -53,13 +53,11 @@ export class SectorController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.get(
       '/',

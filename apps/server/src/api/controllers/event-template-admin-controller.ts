@@ -5,10 +5,13 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IEventTemplateManager } from '../../domain/contracts/application/event-template-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
-import { authErrorResponses } from '../dtos/error-response.dto';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '../dtos/error-response.dto';
 import {
   changeTemplatePrecedenceBodySchema,
   createEventTemplateBodySchema,
@@ -57,13 +60,11 @@ export class EventTemplateAdminController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.addHook(
       'preValidation',
@@ -278,7 +279,11 @@ export class EventTemplateAdminController implements FastifyController {
           operationId: 'deleteEventTemplate',
           summary: 'Delete an EventTemplate',
           description: 'Delete an EventTemplate from the Church.',
-          response: { 204: z.null(), ...authErrorResponses },
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
         },
       },
       async (request, reply) => {

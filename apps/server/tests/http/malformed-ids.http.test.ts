@@ -187,57 +187,65 @@ const ROUTES = [
 ] as const;
 
 /**
- * Routes whose declared 422 body is `{ error, message }`, so the issues are
- * not sent: each gets a valid body, leaving the id as the only thing wrong.
+ * Routes that once declared their 422 as `{ error, message }`, which dropped
+ * the issues: each gets a valid body, leaving the id as the only issue.
  */
-const ISSUELESS_ROUTES = [
+const VALID_BODY_ROUTES = [
   [
     'people',
     'PUT',
     `/people/user-1/ministry-memberships/${BAD}/roles`,
     { roleIds: [] },
+    'membershipId',
   ],
   [
     'people',
     'PATCH',
     `/people/user-1/ministry-memberships/${BAD}/access`,
     { accessLevel: 'volunteer' },
+    'membershipId',
   ],
   [
     'schedule-export',
     'GET',
     `/export/ministries/${BAD}/cycles/${ID}/data`,
     undefined,
+    'ministryId',
   ],
   [
     'schedule-export',
     'GET',
     `/export/ministries/${ID}/cycles/${BAD}/data`,
     undefined,
+    'cycleId',
   ],
   [
     'schedule-export',
     'GET',
     `/export/ministries/${BAD}/cycles/${ID}/file?format=pdf`,
     undefined,
+    'ministryId',
   ],
   [
     'schedule-export',
     'GET',
     `/export/ministries/${ID}/cycles/${BAD}/file?format=pdf`,
     undefined,
+    'cycleId',
   ],
   [
     'schedule-export',
     'GET',
     `/export/ministries/${BAD}/cycles/${ID}/preview?format=pdf`,
     undefined,
+    'ministryId',
   ],
   [
     'schedule-export',
     'GET',
     `/export/ministries/${ID}/cycles/${BAD}/preview?format=pdf`,
     undefined,
+    'cycleId',
   ],
 ] as const;
 
@@ -248,10 +256,10 @@ const NON_RFC_ROUTES = NON_RFC_IDS.flatMap(([kind, id]) =>
       [family, kind, method, url.replace(BAD, id), field] as const,
   ),
 );
-const NON_RFC_ISSUELESS_ROUTES = NON_RFC_IDS.flatMap(([kind, id]) =>
-  ISSUELESS_ROUTES.map(
-    ([family, method, url, payload]) =>
-      [family, kind, method, url.replace(BAD, id), payload] as const,
+const NON_RFC_VALID_BODY_ROUTES = NON_RFC_IDS.flatMap(([kind, id]) =>
+  VALID_BODY_ROUTES.map(
+    ([family, method, url, payload, field]) =>
+      [family, kind, method, url.replace(BAD, id), payload, field] as const,
   ),
 );
 
@@ -375,8 +383,8 @@ describe('malformed ids', () => {
   });
 
   it.each(
-    ISSUELESS_ROUTES,
-  )('%s: %s %s answers the validation error', async (_family, method, url, payload) => {
+    VALID_BODY_ROUTES,
+  )('%s: %s %s answers the validation error', async (_family, method, url, payload, field) => {
     const response = await app.inject({
       method,
       url: `/api/v1${url}`,
@@ -390,6 +398,7 @@ describe('malformed ids', () => {
         {},
         { locale: testLocale.defaultLocale },
       ),
+      issues: [expect.objectContaining({ instancePath: `/${field}` })],
     });
   });
 
@@ -417,8 +426,8 @@ describe('malformed ids', () => {
   });
 
   it.each(
-    NON_RFC_ISSUELESS_ROUTES,
-  )('%s: a %s id on %s %s answers the validation error', async (_family, _kind, method, url, payload) => {
+    NON_RFC_VALID_BODY_ROUTES,
+  )('%s: a %s id on %s %s answers the validation error', async (_family, _kind, method, url, payload, field) => {
     const response = await app.inject({
       method,
       url: `/api/v1${url}`,
@@ -432,6 +441,7 @@ describe('malformed ids', () => {
         {},
         { locale: testLocale.defaultLocale },
       ),
+      issues: [expect.objectContaining({ instancePath: `/${field}` })],
     });
   });
 });

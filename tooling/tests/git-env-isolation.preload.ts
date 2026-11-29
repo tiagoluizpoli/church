@@ -1,8 +1,10 @@
 // A git hook (lefthook pre-push → validate:affected → bun test tooling)
 // exports GIT_DIR and friends; tests that run git in temp dirs would
-// otherwise write to the repository the hook runs in.
+// otherwise write to the repository the hook runs in. GitHub Actions exports
+// CI and GITHUB_* (GITHUB_BASE_REF moves a guard's base), so a test that does
+// not set them would pass locally and fail in CI (#1278).
 for (const key of Object.keys(process.env)) {
-  if (key.startsWith('GIT_')) delete process.env[key];
+  if (key === 'CI' || /^(GIT|GITHUB)_/.test(key)) delete process.env[key];
 }
 
 // Fixtures create their own repositories and identities. Keep global/system

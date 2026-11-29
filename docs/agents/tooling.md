@@ -140,6 +140,13 @@ output to `$CHURCH_TEST_OUTPUT_LOG`, where `report-failure-phase.sh` finds
 the annotated tests for the summary. A new test step needs that shell too
 (`tooling/tests/ci/record-test-output.test.ts`).
 
+Tooling tests (`bun test`, through the `bunfig.toml` preload
+`tooling/tests/git-env-isolation.preload.ts`) start without `CI`, `GITHUB_*`
+and `GIT_*` variables, in `process.env` and in the children they spawn, so a
+test gives the same result locally, under a Git hook and in CI. A test of CI
+behaviour sets the variables it needs in the environment it passes
+(`tooling/tests/ci-env-isolation.test.ts`).
+
 Every command that reads configuration runs through Varlock from its
 package directory, so the root and the package directory resolve the same
 targets. Development commands declare `CHURCH_EXEC_PURPOSE=development`;
@@ -1034,6 +1041,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | User-facing copy comes from the `@church/i18n` catalog, never a literal | Spec #837, ADR-0010 | Mechanical | Validation guard | Enforced: `bun run validate:presentation-text`, part of `lint` and `validate:affected`. Copy reached only through calls or unrelated names stays with review (see Presentation text) |
 | Seed-relevant changes carry a seed decision | Tooling, ADR-0006 | Mechanical | Validation guard | Enforced: `tooling/validation/seed-impact.ts` in `validate:affected` |
 | A `Seed-Impact` acknowledgement comes from the branch's own commits | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/validation/seed-acknowledgements.ts` in `validate:affected` |
+| Tooling tests see no `CI`, `GITHUB_*` or `GIT_*` variable they did not set | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/ci-env-isolation.test.ts`, `tooling/tests/git-env-isolation.test.ts` (`test:validation`) |
 | A CI step that runs tests records its output for the failed-tests summary | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/tests/ci/record-test-output.test.ts` (`test:validation`) |
 | Annotations start their line through the gate's `[stage]` prefix and Playwright's `list` reporter | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/tests/validation/run-lanes.test.ts`, `apps/web/tests/fixtures/e2e-reporters.unit.test.ts` |
 | Destructive database commands refuse any target but their own | Tooling, ADR-0005 | Mechanical | Validation guard | Enforced: runtime preflight of the database resolver |

@@ -24,6 +24,8 @@ export interface ProbeContext {
   runner: Runner;
   /** The `name` in this repository's root package.json. */
   packageName: string;
+  /** The Bun version this repository pins (`packageManager` in package.json). */
+  bunPin: string;
 }
 
 export interface Probe {
@@ -299,7 +301,136 @@ const workingTree: Probe = {
   },
 };
 
-export const PROBES: Probe[] = [reachable, clone, develop, workingTree];
+/** Exit status of a shell command that isn't on PATH. */
+const NOT_FOUND = 127;
+const NOT_ON_PATH = "not on the login shell's PATH";
+
+interface ToolInput {
+  context: ProbeContext;
+  command: string;
+}
+
+/** A tool in the clone, so mise's per-directory versions apply, with its output on one stream. */
+function toolInClone({ context, command }: ToolInput): Promise<RunResult> {
+  return runScript({
+    context,
+    script: `cd ${cloneWord(context)} && ${command} 2>&1`,
+  });
+}
+
+function lastOutputLine({ result }: ErrorInput): string {
+  const lines = result.stdout.trim().split('\n');
+  return lines[lines.length - 1]?.trim() || `exit status ${result.status}`;
+}
+
+const bun: Probe = {
+  check: 'bun',
+  async run(context) {
+    const fix = `run mise install in ${context.machine.clonePath}`;
+    const result = await toolInClone({ context, command: 'bun --version' });
+    if (result.status === NOT_FOUND) {
+      return { status: 'fail', message: NOT_ON_PATH, fix };
+    }
+    const version = result.stdout.trim();
+    if (result.status !== 0) {
+      return { status: 'fail', message: lastOutputLine({ result }), fix };
+    }
+    if (version !== context.bunPin) {
+      return {
+        status: 'fail',
+        message: `${version}, but the repository pins ${context.bunPin}`,
+        fix,
+      };
+    }
+    return {
+      status: 'pass',
+      message: `${version} matches the repository's pin`,
+    };
+  },
+};
+
+const mise: Probe = {
+  check: 'mise',
+  async run(context) {
+    const result = await toolInClone({ context, command: 'mise --version' });
+    if (result.status !== 0) {
+      return {
+        status: 'fail',
+        message:
+          result.status === NOT_FOUND
+            ? NOT_ON_PATH
+            : lastOutputLine({ result }),
+        fix: "install mise and activate it in the login shell's profile (mise activate bash, or its shims on PATH)",
+      };
+    }
+    const [version = ''] = lastOutputLine({ result }).split(/\s/);
+    return { status: 'pass', message: `${version} is available` };
+  },
+};
+
+const gh: Probe = {
+  check: 'gh',
+  async run(context) {
+    const result = await toolInClone({ context, command: 'gh auth status' });
+    if (result.status === NOT_FOUND) {
+      return {
+        status: 'fail',
+        message: NOT_ON_PATH,
+        fix: 'install the GitHub CLI there, then run gh auth login',
+      };
+    }
+    if (result.status !== 0) {
+      return {
+        status: 'fail',
+        message: lastOutputLine({ result }),
+        fix: 'run gh auth login there',
+      };
+    }
+    return { status: 'pass', message: 'logged in' };
+  },
+};
+
+const DEFAULT_BRANCH = 'develop';
+
+// `wt config state default-branch get` caches what it detects in the git
+// config, so the probe reads that config entry itself.
+const worktrunk: Probe = {
+  check: 'worktrunk',
+  async run(context) {
+    const fix = `wt config state default-branch set ${DEFAULT_BRANCH}, in ${context.machine.clonePath}`;
+    const result = await gitInClone({
+      context,
+      args: ['config', '--get', 'worktrunk.default-branch'],
+    });
+    const branch = result.stdout.trim();
+    if (result.status !== 0 || branch === '') {
+      return {
+        status: 'fail',
+        message: 'no default branch is set, so worktrunk would detect one',
+        fix,
+      };
+    }
+    if (branch !== DEFAULT_BRANCH) {
+      return {
+        status: 'fail',
+        message: `default branch is ${branch}, not ${DEFAULT_BRANCH}`,
+        fix,
+      };
+    }
+    return { status: 'pass', message: `default branch is ${DEFAULT_BRANCH}` };
+  },
+};
+
+export const PROBES: Probe[] = [
+  reachable,
+  clone,
+  develop,
+  workingTree,
+  bun,
+  mise,
+  gh,
+  worktrunk,
+];
 
 export interface ProbeLine extends ProbeResult {
   check: string;

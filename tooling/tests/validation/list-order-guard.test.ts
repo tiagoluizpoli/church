@@ -169,6 +169,34 @@ describe('list order guard', () => {
     ).toEqual([missingOrder(11)]);
   });
 
+  it('accepts an opt-out directly on its own chain, through await, parentheses or a return', () => {
+    expect(
+      failuresFor(`export class Example {
+  async find() {
+    const [names, ids] = await Promise.all([
+      // list-order: read into a Map keyed by id
+      this.db.select().from(roles),
+      // list-order: read into a Map keyed by id
+      this.db.select().from(sectors),
+    ]);
+    const roleIds =
+      // list-order: a set of role ids; order unused
+      (await this.db.select({ id: roles.id }).from(roles)).map(({ id }) => id);
+    const [row] = byId
+      ? // list-order: one role by primary key
+        await this.db.select().from(roles).where(eq(roles.id, id))
+      : // list-order: one role by its unique code
+        await this.db.select().from(roles).where(eq(roles.code, code));
+    // list-order: one role by primary key
+    const [first] = await this.db.select().from(roles).where(eq(roles.id, id));
+    // list-order: read into a Set of ids
+    return this.db.select().from(sectors);
+  }
+}
+`),
+    ).toEqual([]);
+  });
+
   it('accepts an opt-out the formatter moved after a ternary or into parentheses', () => {
     expect(
       failuresFor(`export class Example {

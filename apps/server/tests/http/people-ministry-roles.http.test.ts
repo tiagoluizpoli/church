@@ -28,7 +28,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { PeopleController } from '@/api/controllers/people-controller';
 import { PrepareController } from '@/api/controllers/prepare-controller';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
@@ -85,6 +84,7 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -154,7 +154,7 @@ beforeAll(async () => {
   });
   const scheduling = createSchedulingManagers();
   // The Assign board's own authority is not under test here; its qualification locking is.
-  const assign = new AssignController({
+  const assign = new AssignControllers({
     sessionGateway: testSessionGateway(),
     ...scheduling.participationModules,
     assignmentManager: scheduling.assignmentManager,

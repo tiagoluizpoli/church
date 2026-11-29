@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -69,7 +69,7 @@ beforeAll(async () => {
     setupProgressManager: {} as never,
     authorityGuard: authorityGuard as never,
   });
-  const assign = new AssignController({
+  const assign = new AssignControllers({
     sessionGateway: testSessionGateway(),
     scheduleBuilderReader: {} as never,
     assignmentProposalManager: {} as never,

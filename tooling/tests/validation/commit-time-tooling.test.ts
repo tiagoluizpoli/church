@@ -21,7 +21,8 @@ interface LefthookJob {
 }
 
 interface LefthookConfig {
-  'pre-commit': { jobs: LefthookJob[] };
+  // The first pre-commit job is the fixing Biome job.
+  'pre-commit': { jobs: [LefthookJob, ...LefthookJob[]] };
   'pre-push': { jobs: LefthookJob[] };
   'commit-msg': { commands: { commitlint: LefthookJob } };
 }

@@ -193,7 +193,6 @@
   "apps/web/src/lib/primitive.ts": 2,
   "apps/web/src/main.tsx": 2,
   "apps/web/src/routes/app/_active-church.tsx": 5,
-  "apps/web/src/routes/app/_active-church/schedules/$ministryId/$cycleId/_prepare.tsx": 2,
   "apps/web/src/routes/app/invitations/church/$invitationId.review.tsx": 4,
   "apps/web/src/routes/app/invitations/ministry/$invitationId.tsx": 11,
   "apps/web/src/routes/app/select-church.tsx": 6,

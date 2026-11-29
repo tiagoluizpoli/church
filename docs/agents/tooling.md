@@ -1228,8 +1228,8 @@ checked.
 | `name` | both | unique; what the report prints and `hosts:check` takes |
 | `ssh` | `machines` | a destination (`user@host`) or an ssh-config `Host`; one word |
 | `clonePath` | `machines` | the primary checkout there, absolute or `~/…` |
-| `services` | both | which `services` check runs: `local` or `tunnel` |
-| `tunnelPostgresPort` | both, `tunnel` mode only | the port on `127.0.0.1` that check probes |
+| `services` | both | which `services` check runs: `local` (Docker there) or `tunnel` (a PostgreSQL port only); either way a machine [without Docker](#a-machine-without-docker) takes no workers |
+| `tunnelPostgresPort` | both, `tunnel` mode only | the port on `127.0.0.1` the `tunnel` check probes |
 | `workerCap` | both | positive integer: the most workers to run there at once |
 
 A malformed file or an unknown field is refused, naming the field.
@@ -1256,8 +1256,8 @@ so rerun after the fix.
 | `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
 | `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
 | `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
-| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket |
-| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | correct the entry; [without Docker](#a-machine-without-docker) the machine takes no workers |
+| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket; [without Docker](#a-machine-without-docker) the machine takes no workers until #1217 |
+| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | correct the entry; [without Docker](#a-machine-without-docker) the machine takes no workers until #1217 |
 | `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
 | | `ss` is missing or fails (warn) | install `iproute2` |
 | `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |

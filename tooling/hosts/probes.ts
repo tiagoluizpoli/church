@@ -436,8 +436,8 @@ const worktrunk: Probe = {
   },
 };
 
-const TUNNEL_FIX =
-  'or switch the machine to "services": "tunnel" in the hosts file';
+/** No tunnel stands in for local services: #1217 plans pointing at another machine's. */
+const NO_DOCKER = "a machine without Docker can't take workers until #1217";
 
 // `docker info` reads the daemon's state; nothing is started.
 async function dockerUsable(context: ProbeContext): Promise<ProbeResult> {
@@ -449,14 +449,14 @@ async function dockerUsable(context: ProbeContext): Promise<ProbeResult> {
     return {
       status: 'fail',
       message: "local mode, but docker is not on the login shell's PATH",
-      fix: `install Docker there, ${TUNNEL_FIX}`,
+      fix: `install Docker there; ${NO_DOCKER}`,
     };
   }
   if (result.status !== 0) {
     return {
       status: 'fail',
       message: `local mode, but Docker is not usable: ${lastOutputLine({ result })}`,
-      fix: `start Docker and let this user reach its socket, ${TUNNEL_FIX}`,
+      fix: `start Docker and let this user reach its socket; ${NO_DOCKER}`,
     };
   }
   const version = lastOutputLine({ result });
@@ -489,7 +489,7 @@ async function tunnelAnswers({
   return {
     status: 'fail',
     message: `tunnel mode, but nothing answers on 127.0.0.1:${port}`,
-    fix: `open the PostgreSQL tunnel on port ${port}, or correct tunnelPostgresPort in the hosts file`,
+    fix: `correct tunnelPostgresPort in the hosts file; ${NO_DOCKER}`,
   };
 }
 

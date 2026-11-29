@@ -834,13 +834,15 @@ describe('hosts:check', () => {
     try {
       const a = run({ args: ['machine-a'] });
       const b = run({ args: ['machine-b'] });
+      const noDocker =
+        "a machine without Docker can't take workers until #1217";
 
       expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
         `  pass  services: tunnel mode, and the tunnelled PostgreSQL port ${openPort} answers`,
       ]);
       expect(a.status).toBe(0);
       expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
-        `  fail  services: tunnel mode, but nothing answers on 127.0.0.1:${shutPort}; fix: open the PostgreSQL tunnel on port ${shutPort}, or correct tunnelPostgresPort in the hosts file`,
+        `  fail  services: tunnel mode, but nothing answers on 127.0.0.1:${shutPort}; fix: correct tunnelPostgresPort in the hosts file; ${noDocker}`,
       ]);
       expect(b.status).toBe(1);
       expect(b.stdout).toEndWith('not ready: machine-b\n');
@@ -868,15 +870,14 @@ describe('hosts:check', () => {
     const a = run({ args: ['machine-a'] });
     const b = run({ args: ['machine-b'] });
 
-    const tunnel =
-      'or switch the machine to "services": "tunnel" in the hosts file';
+    const noDocker = "a machine without Docker can't take workers until #1217";
     expect(a.status).toBe(1);
     expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
-      `  fail  services: local mode, but Docker is not usable: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?; fix: start Docker and let this user reach its socket, ${tunnel}`,
+      `  fail  services: local mode, but Docker is not usable: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?; fix: start Docker and let this user reach its socket; ${noDocker}`,
     ]);
     expect(b.status).toBe(1);
     expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
-      `  fail  services: local mode, but docker is not on the login shell's PATH; fix: install Docker there, ${tunnel}`,
+      `  fail  services: local mode, but docker is not on the login shell's PATH; fix: install Docker there; ${noDocker}`,
     ]);
   });
 

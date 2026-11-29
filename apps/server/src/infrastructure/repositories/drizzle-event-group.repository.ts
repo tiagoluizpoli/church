@@ -31,6 +31,7 @@ export class DrizzleEventGroupRepository implements EventGroupRepository {
       return { groups: [], catchAllName: null };
     }
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one row, the Ministry looked up by its id
     const [owner] = await db
       .select({ catchAllName: ministry.eventGroupCatchAllName })
       .from(ministry)

@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -95,6 +96,48 @@ interface MachineInput {
 
 function machine({ name, clonePath, ssh = `tester@${name}` }: MachineInput) {
   return { name, ssh, clonePath, services: 'local', workerCap: 2 };
+}
+
+interface ListenInput {
+  port?: number;
+}
+
+/** A TCP listener on 127.0.0.1; port 0 picks a free one. */
+function listen({ port = 0 }: ListenInput = {}): Promise<Server> {
+  return new Promise((resolvePromise, reject) => {
+    const server = createServer((socket) => socket.destroy());
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => resolvePromise(server));
+  });
+}
+
+function portOf(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('the listener has no TCP port');
+  }
+  return address.port;
+}
+
+/** A port nothing listens on: one a closed listener just held. */
+async function closedPort(): Promise<number> {
+  const server = await listen();
+  const port = portOf(server);
+  await new Promise((resolvePromise) => server.close(resolvePromise));
+  return port;
+}
+
+interface LinesInput {
+  stdout: string;
+  check: string;
+}
+
+/** Every machine's line for one check, in report order. */
+function checkLines({ stdout, check }: LinesInput): string[] {
+  return stdout
+    .split('\n')
+    .filter((line) => /^ {2}(pass|warn|fail) /.test(line))
+    .filter((line) => line.slice(8).startsWith(`${check}: `));
 }
 
 interface RemoteEnvInput {
@@ -693,6 +736,46 @@ describe('hosts:check', () => {
       spawnSync('git', ['config', 'worktrunk.default-branch'], { cwd: local })
         .status,
     ).toBe(1);
+  });
+
+  it('fails a tunnel-mode machine whose tunnelled PostgreSQL port does not answer', async () => {
+    const remote = cloneChurch({ name: 'remote' });
+    const open = await listen();
+    const openPort = portOf(open);
+    const shutPort = await closedPort();
+    writeHosts({
+      content: {
+        machines: [
+          {
+            ...machine({ name: 'machine-a', clonePath: remote }),
+            services: 'tunnel',
+            tunnelPostgresPort: openPort,
+          },
+          {
+            ...machine({ name: 'machine-b', clonePath: remote }),
+            services: 'tunnel',
+            tunnelPostgresPort: shutPort,
+          },
+        ],
+      },
+    });
+
+    try {
+      const a = run({ args: ['machine-a'] });
+      const b = run({ args: ['machine-b'] });
+
+      expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
+        `  pass  services: tunnel mode, and the tunnelled PostgreSQL port ${openPort} answers`,
+      ]);
+      expect(a.status).toBe(0);
+      expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
+        `  fail  services: tunnel mode, but nothing answers on 127.0.0.1:${shutPort}; fix: open the PostgreSQL tunnel on port ${shutPort}, or correct tunnelPostgresPort in the hosts file`,
+      ]);
+      expect(b.status).toBe(1);
+      expect(b.stdout).toEndWith('not ready: machine-b\n');
+    } finally {
+      open.close();
+    }
   });
 
   it('checks this machine alone when there is no hosts file', () => {

@@ -4,7 +4,7 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import { authErrorResponses } from '../dtos/error-response.dto';
@@ -39,13 +39,11 @@ export class MinistryAdminController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.addHook(
       'preValidation',

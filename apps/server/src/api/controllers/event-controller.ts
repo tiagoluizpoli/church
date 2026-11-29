@@ -6,7 +6,7 @@ import type { IEventManager } from '../../domain/contracts/application/event-man
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { EventStatus } from '../../domain/entities/event';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
   assertMinistryFunction,
   assertMinistryManagement,
@@ -50,13 +50,11 @@ export class EventController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.get(
       '/schedule-builder',

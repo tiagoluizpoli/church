@@ -17,28 +17,19 @@ import {
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
-import { invalidateMinistryReads } from '@/features/ministries/ministry-queries';
+import type { ArchiveBlocker } from '@/features/ministries/components/archive-blockers.types';
 import type {
-  ArchiveMinistry409,
-  ArchiveMinistry409BlockersItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+  ArchiveRefusal,
+  CycleBlocker,
+  MinistryArchiveProps,
+} from '@/features/ministries/components/ministry-archive.types';
+import { invalidateMinistryReads } from '@/features/ministries/ministry-queries';
+import type { ArchiveMinistry409 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
 
-interface MinistryArchiveProps {
-  ministryId: string;
-  name: string;
-}
-
-type CycleBlocker = Extract<ArchiveMinistry409BlockersItem, { kind: 'cycle' }>;
-
-interface ArchiveRefusal {
-  blockers: CycleBlocker[];
-}
-
-const isCycleBlocker = (
-  blocker: ArchiveMinistry409BlockersItem,
-): blocker is CycleBlocker => blocker.kind === 'cycle';
+const isCycleBlocker = (blocker: ArchiveBlocker): blocker is CycleBlocker =>
+  blocker.kind === 'cycle';
 
 /** Archive + confirmation; a 409 lists the blocking Cycles to resolve first. */
 export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {

@@ -196,6 +196,35 @@ describe('Notification routes refusals', () => {
     expect(notificationManager.markRead).not.toHaveBeenCalled();
   });
 
+  it('names the refused field in the issues of its 422', async () => {
+    const badRequests = [
+      {
+        request: {
+          method: 'PATCH' as const,
+          url: '/api/v1/notifications/not-a-uuid',
+        },
+        instancePath: '/notificationId',
+      },
+      {
+        request: {
+          method: 'GET' as const,
+          url: '/api/v1/notifications?limit=0',
+        },
+        instancePath: '/limit',
+      },
+    ];
+    for (const { request, instancePath } of badRequests) {
+      const response = await app.inject(request);
+
+      expect(response.statusCode, request.url).toBe(422);
+      expect(response.json(), request.url).toEqual({
+        error: 'VALIDATION_ERROR',
+        message: m.common_validation_error(),
+        issues: [expect.objectContaining({ instancePath })],
+      });
+    }
+  });
+
   it('returns the one generic 404 for a missing, foreign-User or foreign-Church item', async () => {
     notificationManager.markRead.mockRejectedValue(
       new NotFoundError('Notification not found'),

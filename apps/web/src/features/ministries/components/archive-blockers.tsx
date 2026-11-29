@@ -2,24 +2,14 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import type {
-  ArchiveMinistry409BlockersItem,
-  ArchiveMinistryRole409BlockersItem,
-  ArchiveSector409BlockersItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+  ArchiveBlockedBody,
+  ArchiveBlocker,
+  ArchiveBlockerListProps,
+  ArchiveErrorInput,
+  BlockerItemProps,
+} from '@/features/ministries/components/archive-blockers.types';
 
-/** The blocker shape is shared by every archive 409; orval emits one copy per route. */
-export type ArchiveBlocker =
-  | ArchiveMinistry409BlockersItem
-  | ArchiveMinistryRole409BlockersItem
-  | ArchiveSector409BlockersItem;
-
-interface ArchiveBlockedBody {
-  blockers?: ArchiveBlocker[];
-}
-
-interface ArchiveErrorInput {
-  error: unknown;
-}
+export type { ArchiveBlocker } from '@/features/ministries/components/archive-blockers.types';
 
 /** The typed locations of a refused archive, or undefined for any other failure. */
 export function archiveBlockersOf({
@@ -28,10 +18,6 @@ export function archiveBlockersOf({
   if (!isAxiosError<ArchiveBlockedBody>(error)) return undefined;
   if (error.response?.status !== 409) return undefined;
   return error.response.data?.blockers;
-}
-
-interface BlockerItemProps {
-  blocker: ArchiveBlocker;
 }
 
 /** Each location opens in a new tab, keeping this page's context. */
@@ -63,11 +49,6 @@ function BlockerItem({ blocker }: BlockerItemProps) {
       {newTab}
     </Link>
   );
-}
-
-interface ArchiveBlockerListProps {
-  heading: string;
-  blockers: ArchiveBlocker[];
 }
 
 /** Where current planning still uses an item, derived from IDs only. */

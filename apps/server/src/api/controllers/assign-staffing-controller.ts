@@ -14,7 +14,7 @@ import type { IScheduleBuilderReader } from '../../domain/contracts/application/
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import {
   assertAllowedDecision,
   assertParticipationScope,
@@ -83,13 +83,11 @@ export class AssignStaffingController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.get(
       '/shifts/:shiftId/eligible-volunteers',

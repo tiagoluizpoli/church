@@ -26,10 +26,25 @@ export interface ProbeContext {
   packageName: string;
   /** The Bun version this repository pins (`packageManager` in package.json). */
   bunPin: string;
+  /** The ports docker-compose.yml publishes on the host, and its project name. */
+  compose: ComposeFacts;
+}
+
+export interface DevPort {
+  port: number;
+  /** The Compose service that publishes it. */
+  service: string;
+}
+
+export interface ComposeFacts {
+  project: string;
+  ports: DevPort[];
 }
 
 export interface Probe {
   check: string;
+  /** False when the check means nothing for this machine; it is left out. */
+  applies?(context: ProbeContext): boolean;
   run(context: ProbeContext): Promise<ProbeResult>;
 }
 
@@ -487,6 +502,75 @@ const services: Probe = {
   },
 };
 
+interface PublishedInput {
+  context: ProbeContext;
+}
+
+/** The host ports the repository's own Compose containers publish here. */
+async function publishedByCompose({
+  context,
+}: PublishedInput): Promise<Set<number>> {
+  const label = shellQuote(
+    `label=com.docker.compose.project=${context.compose.project}`,
+  );
+  const result = await runScript({
+    context,
+    script: `docker ps --filter ${label} --format '{{.Ports}}' 2>/dev/null`,
+  });
+  const ports = new Set<number>();
+  if (result.status !== 0) return ports;
+  for (const [, port] of result.stdout.matchAll(/:(\d+)->/g)) {
+    ports.add(Number(port));
+  }
+  return ports;
+}
+
+/** The TCP ports something listens on, from `ss -Hltn`'s local addresses. */
+function listeningPorts({ result }: ErrorInput): Set<number> {
+  const ports = new Set<number>();
+  for (const line of result.stdout.split('\n')) {
+    const local = line.trim().split(/\s+/)[3];
+    const port = local?.slice(local.lastIndexOf(':') + 1);
+    if (port !== undefined && /^\d+$/.test(port)) ports.add(Number(port));
+  }
+  return ports;
+}
+
+// Only local mode starts the repository's containers (db:start), so only
+// there can another stack's listener keep them from binding a port.
+const devPorts: Probe = {
+  check: 'dev ports',
+  applies: ({ machine }) => machine.services === 'local',
+  async run(context) {
+    const result = await runScript({ context, script: 'ss -Hltn 2>&1' });
+    if (result.status !== 0) {
+      return {
+        status: 'warn',
+        message:
+          result.status === NOT_FOUND
+            ? "ss is not on the login shell's PATH, so the dev ports were not checked"
+            : `ss -Hltn failed: ${lastOutputLine({ result })}`,
+        fix: 'install iproute2 there',
+      };
+    }
+    const listening = listeningPorts({ result });
+    const ours = await publishedByCompose({ context });
+    const held = context.compose.ports.filter(
+      ({ port }) => listening.has(port) && !ours.has(port),
+    );
+    if (held.length === 0) {
+      return { status: 'pass', message: 'none is held by another stack' };
+    }
+    const named = held.map(({ port, service }) => `${port} (${service})`);
+    const ports = held.map(({ port }) => port).join(', ');
+    return {
+      status: 'warn',
+      message: `${named.join(', ')} held by another stack`,
+      fix: `stop what holds ${ports} (ss -ltnp names it), or db:start's containers can't bind there`,
+    };
+  },
+};
+
 export const PROBES: Probe[] = [
   reachable,
   clone,
@@ -497,6 +581,7 @@ export const PROBES: Probe[] = [
   gh,
   worktrunk,
   services,
+  devPorts,
 ];
 
 export interface ProbeLine extends ProbeResult {
@@ -515,6 +600,7 @@ export async function runProbes({
 }: ProbeAllInput): Promise<ProbeLine[]> {
   const lines: ProbeLine[] = [];
   for (const probe of PROBES) {
+    if (probe.applies?.(context) === false) continue;
     try {
       const result = await probe.run(context);
       lines.push({ check: probe.check, ...result });

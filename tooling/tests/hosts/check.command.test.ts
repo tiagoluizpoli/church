@@ -41,6 +41,7 @@ const TOOLCHAIN_PASS = [
 /** The services and load lines of a local-mode machine whose fakes all pass. */
 const SERVICES_PASS = [
   '  pass  services: local mode, and Docker 27.3.1 is usable',
+  '  pass  dev ports: none is held by another stack',
 ];
 
 let sandbox: string;
@@ -265,8 +266,16 @@ case "$1" in
       exit 1
     fi
     echo 27.3.1 ;;
+  ps) printf '%s\\n' "$FAKE_DOCKER_PS" ;;
   *) exit 2 ;;
 esac
+`;
+// Lists a listener on each port in FAKE_LISTENING, as ss -Hltn would.
+const FAKE_SS = `#!/bin/sh
+[ "$1" = -Hltn ] || exit 2
+for port in $FAKE_LISTENING; do
+  echo "LISTEN 0      4096         0.0.0.0:$port      0.0.0.0:*"
+done
 `;
 
 interface FakeInput {
@@ -293,6 +302,7 @@ beforeEach(() => {
   fake({ name: 'mise', script: FAKE_MISE });
   fake({ name: 'gh', script: FAKE_GH });
   fake({ name: 'docker', script: FAKE_DOCKER });
+  fake({ name: 'ss', script: FAKE_SS });
 
   const seed = join(sandbox, 'seed');
   execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origin]);
@@ -755,7 +765,7 @@ describe('hosts:check', () => {
     expect(result.status).toBe(1);
     const lines = result.stdout.split('\n');
     const fix = 'fix: wt config state default-branch set develop, in';
-    expect([lines[8], lines[19]]).toEqual([
+    expect([lines[8], lines[20]]).toEqual([
       `  fail  worktrunk: no default branch is set, so worktrunk would detect one; ${fix} <sandbox>/local`,
       `  fail  worktrunk: default branch is main, not develop; ${fix} <sandbox>/remote`,
     ]);
@@ -834,6 +844,44 @@ describe('hosts:check', () => {
     expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
       `  fail  services: local mode, but docker is not on the login shell's PATH; fix: install Docker there, ${tunnel}`,
     ]);
+  });
+
+  it('warns on a dev port another stack holds, naming the fix, in local mode only', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    remoteEnv({
+      target: 'tester@machine-a',
+      env: { FAKE_LISTENING: '22 1025 8025', FAKE_DOCKER_PS: '' },
+    });
+    writeHosts({
+      content: {
+        machines: [
+          machine({ name: 'machine-a', clonePath: remote }),
+          {
+            ...machine({ name: 'machine-b', clonePath: remote }),
+            services: 'tunnel',
+            tunnelPostgresPort: 1,
+          },
+        ],
+      },
+    });
+
+    // This machine runs the repository's own stack; its ports are not a clash.
+    const result = run({
+      env: {
+        FAKE_LISTENING: '22 5444 8025',
+        FAKE_DOCKER_PS:
+          '0.0.0.0:5444->5432/tcp, [::]:5444->5432/tcp\n0.0.0.0:8025->8025/tcp',
+      },
+    });
+
+    expect(checkLines({ stdout: result.stdout, check: 'dev ports' })).toEqual([
+      '  pass  dev ports: none is held by another stack',
+      "  warn  dev ports: 1025 (mailpit), 8025 (mailpit) held by another stack; fix: stop what holds 1025, 8025 (ss -ltnp names it), or db:start's containers can't bind there",
+    ]);
+    expect(result.stdout).toContain(
+      'machine-a (tester@machine-a)\n  pass  reachable',
+    );
+    expect(result.stdout).toContain('ready with warnings: machine-a\n');
   });
 
   it('checks this machine alone when there is no hosts file', () => {

@@ -216,4 +216,188 @@ describe('wrapper:frontier', () => {
     );
     expect(ghCalls().every((call) => call.startsWith('api repos/'))).toBe(true);
   });
+  it('keeps a dependent blocked by an unmerged blocker and names the blocker', () => {
+    serve({
+      children: [
+        { number: 901, title: 'Blocker A' },
+        { number: 902, title: 'Dependent B', blockedBy: [901, 950] },
+      ],
+    });
+    branch({ name: 'feat/901-blocker-a' });
+
+    const result = run();
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `Wrapper #${WRAPPER}, integration branch ${INTEGRATION}`,
+        'in progress  #901 Blocker A',
+        'blocked      #902 Dependent B (waiting on #901, #950)',
+        'ready: none',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('expands a spec child into its tickets, which inherit its blockers', () => {
+    serve({
+      children: [
+        { number: 901, title: 'Loose ticket' },
+        {
+          number: 910,
+          title: 'Spec: two tickets',
+          blockedBy: [901],
+          tickets: [
+            { number: 911, title: 'First spec ticket' },
+            { number: 912, title: 'Second spec ticket', blockedBy: [911] },
+          ],
+        },
+        { number: 920, title: 'After the spec', blockedBy: [910] },
+      ],
+    });
+
+    const result = run();
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `Wrapper #${WRAPPER}, integration branch ${INTEGRATION}`,
+        'ready        #901 Loose ticket',
+        'blocked      #911 First spec ticket (waiting on #901)',
+        'blocked      #912 Second spec ticket (waiting on #911, #901)',
+        'blocked      #920 After the spec (waiting on #910)',
+        'ready: #901',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('counts a spec child landed once all its tickets have', () => {
+    serve({
+      children: [
+        {
+          number: 910,
+          title: 'Spec: one ticket',
+          tickets: [{ number: 911, title: 'Spec ticket' }],
+        },
+        { number: 920, title: 'After the spec', blockedBy: [910] },
+      ],
+    });
+    branch({ name: 'fix/911-spec-ticket', originOnly: true });
+    git(['fetch', '-q', 'origin']);
+    mergeIntoIntegration({ name: 'origin/fix/911-spec-ticket' });
+
+    const result = run();
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `Wrapper #${WRAPPER}, integration branch ${INTEGRATION}`,
+        'landed       #911 Spec ticket',
+        'ready        #920 After the spec',
+        'ready: #920',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('shows an isolated child without letting it block all landed', () => {
+    serve({
+      body: [
+        'Wrapper intro.',
+        '- #901: a ticket;',
+        '- #930: a review. **Isolated, proposal first**.',
+        '',
+        '## Run instructions (orchestrator)',
+        '- #901 is isolated in prose here, which does not count.',
+      ].join('\n'),
+      children: [
+        { number: 901, title: 'Done ticket', state: 'closed' },
+        { number: 930, title: 'Isolated review' },
+      ],
+    });
+
+    const result = run();
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `Wrapper #${WRAPPER}, integration branch ${INTEGRATION}`,
+        'landed       #901 Done ticket',
+        'ready        #930 Isolated review (isolated)',
+        'all landed',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('counts a ticket whose branch exists here or on origin as in progress', () => {
+    serve({
+      children: [
+        { number: 901, title: 'Local branch' },
+        { number: 902, title: 'Origin branch' },
+        { number: 903, title: 'Just cut' },
+        { number: 904, title: 'No branch' },
+      ],
+    });
+    branch({ name: 'feat/901-local-branch' });
+    branch({ name: 'docs/902-origin-branch', originOnly: true });
+    // Cut from the integration branch with no commit yet: not merged work.
+    git(['branch', 'feat/903-just-cut', INTEGRATION]);
+
+    const result = run();
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      [
+        `Wrapper #${WRAPPER}, integration branch ${INTEGRATION}`,
+        'in progress  #901 Local branch',
+        'in progress  #902 Origin branch',
+        'in progress  #903 Just cut',
+        'ready        #904 No branch',
+        'ready: #904',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('takes the integration branch from --integration', () => {
+    serve({
+      children: [
+        { number: 901, title: 'Blocker A' },
+        { number: 902, title: 'Dependent B', blockedBy: [901] },
+      ],
+    });
+    git(['checkout', '-q', '-b', 'merge/other', INTEGRATION]);
+    branch({ name: 'feat/901-blocker-a' });
+    git(['checkout', '-q', 'merge/other']);
+    git(['merge', '-q', '--no-ff', '-m', 'Merge A', 'feat/901-blocker-a']);
+
+    const defaultRun = run();
+    const overridden = run({ args: ['--integration', 'merge/other'] });
+
+    expect(defaultRun.stdout).toContain('in progress  #901 Blocker A');
+    expect(overridden.status).toBe(0);
+    expect(overridden.stdout).toBe(
+      [
+        `Wrapper #${WRAPPER}, integration branch merge/other`,
+        'landed       #901 Blocker A',
+        'ready        #902 Dependent B',
+        'ready: #902',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('fails when the integration branch exists neither here nor on origin', () => {
+    serve({ children: [{ number: 901, title: 'Ticket' }] });
+
+    const result = run({ args: ['--integration', 'spec/1-missing'] });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe(
+      '✖ integration branch spec/1-missing exists neither here nor on origin\n',
+    );
+  });
 });

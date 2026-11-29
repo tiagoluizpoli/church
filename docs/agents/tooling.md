@@ -1153,9 +1153,11 @@ the combined PR merges: first as a dry run, then with `-- --apply`.
   is listed as `keep` with its reason: not merged, an open pull request, or no
   pull request.
 - **Report only.** For each machine it also lists the worktrees besides the
-  clone and prints the output of `bun run db:prune`, which is a dry run. It
-  deletes neither; `wt remove` and `db:prune -- --apply` stay the way to
-  remove them.
+  clone and, on a Docker (`"services": "local"`) machine, prints the output of
+  `bun run db:prune`, which is a dry run. On a `"services": "tunnel"` machine
+  it skips that dry run and says why: the PostgreSQL is shared, so the report
+  would list other machines' databases. It deletes neither; `wt remove`, and
+  `db:prune -- --apply` on a Docker machine only, stay the way to remove them.
 - **Exit 1** when a machine can't be reached (its section says
   `unreachable`; the others are still cleaned) or a deletion fails (`failed`,
   with git's error); also on a `gh` failure or a malformed hosts file.
@@ -1294,7 +1296,8 @@ alone, not its machine. So, among machines that share a PostgreSQL:
   `develop`, so a second one would use the same `church` database.
 - **Never run `db:prune`** (with or without `--apply`) on any of them. It
   knows only its own clone's worktrees, so it lists every other machine's
-  databases as stale, and `--apply` drops them.
+  databases as stale, and `--apply` drops them. `wrapper:cleanup` runs its
+  dry run only on Docker machines and skips it in `tunnel` mode.
 
 ## Rule inventory
 

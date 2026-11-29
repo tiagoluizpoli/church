@@ -5,7 +5,7 @@ import {
   shift,
   unavailableShift,
 } from '@church/db';
-import { and, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import type {
   ListUnavailableShiftsByCheckInput,
   ListUnavailableShiftsByChecksInput,
@@ -39,7 +39,6 @@ export class DrizzleUnavailableShiftRepository
     conditions,
     tx,
   }: RowsInput): Promise<UnavailableShift[]> {
-    // list-order: callers match marks by volunteer and shift (Sets and groups)
     const rows = await getClient({ db: this.db, tx })
       .select({
         unavailableShift,
@@ -63,7 +62,8 @@ export class DrizzleUnavailableShiftRepository
           actionable(),
           ...conditions,
         ),
-      );
+      )
+      .orderBy(asc(shift.startTime), asc(unavailableShift.id));
     return rows.map((row) =>
       mapUnavailableShift({ row: row.unavailableShift, joined: row }),
     );

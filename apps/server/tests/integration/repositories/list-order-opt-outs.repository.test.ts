@@ -202,3 +202,29 @@ describe('reads the list-order opt-out audit touches', () => {
     expect(roleIds).toEqual([]);
   });
 });
+
+// Each read's total ORDER BY, proven on rows inserted out of order with tied
+// sort values.
+describe('reads the list-order opt-out audit gave a total order', () => {
+  beforeEach(async () => {
+    await resetSchedulingPhase3Db();
+  });
+
+  // Marks 3 and 2 tie on their Shift's start; mark 4 starts first.
+  const tiedMarks: SeededMark[] = [
+    { n: 3, start: '09:00' },
+    { n: 1, start: '10:00' },
+    { n: 2, start: '09:00' },
+    { n: 4, start: '08:00' },
+  ];
+  const byStartThenId = [uuid(4), uuid(2), uuid(3), uuid(1)];
+
+  it('the unavailable-shift reads return marks by Shift start, then mark id', async () => {
+    const { byVolunteers, byParticipation, byCheck, byChecks } =
+      await seedMarks({ marks: tiedMarks });
+    for (const read of [byVolunteers, byParticipation, byCheck, byChecks]) {
+      const marks = await read();
+      expect(marks.map((mark) => mark.id)).toEqual(byStartThenId);
+    }
+  });
+});

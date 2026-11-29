@@ -1068,6 +1068,34 @@ branch into the integration branch with a merge commit (`git merge --no-ff`):
 a fast-forward puts its tip on the first-parent line, and it stays in
 progress.
 
+### Board
+
+`bun run wrapper:board <issue> <status>` (`tooling/wrapper/board.ts`) moves
+an issue on the Church System board and reads that one item's status back.
+It prints `#<issue> is <status> on Church System` and exits 0; it exits 1
+when the status read back differs, on an unknown status, or on a `gh`
+failure. Projects v2 has no REST API, so it uses GraphQL.
+
+- **Ids by name.** The board is the repository owner's project titled
+  `Church System`; its `Status` field and the field's options are looked up
+  by name on every run. Nothing is hard-coded.
+- **Statuses** are the board's own (Backlog, In progress, In review, Done),
+  matched ignoring case. An unknown status is refused before anything
+  changes, listing the board's statuses.
+- **A missing item** is added to the board first, then moved.
+- **Token scope.** The token needs the `project` scope
+  (`gh auth refresh -s project`).
+
+### Rate limits
+
+Every `wrapper:` command calls `gh` through `tooling/wrapper/gh.ts`. A call
+answered with GitHub's secondary rate limit or a 5xx is retried with
+exponential backoff (waits of 2 s, 4 s, 8 s and so on), capped at about 10
+minutes of waiting in total; then it fails with the last error. Any other
+failure fails at once. `CHURCH_GH_RETRY_BASE_MS` sets the first wait; the
+total budget stays 300 first waits, which is how the tests run the schedule
+in milliseconds.
+
 ## Multi-machine runs
 
 `bun run hosts:check [name]` (`tooling/hosts/check.ts`) checks this machine,

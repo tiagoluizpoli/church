@@ -1,8 +1,9 @@
-import { spawnSync } from 'node:child_process';
+import { gh } from './gh';
 
 /**
  * The shared wrapper-tree reader (#1288): resolves a wrapper issue into the
- * tickets a run must build, through GitHub's REST API only (`gh api`, with
+ * tickets a run must build, through GitHub's REST API only (`gh api` through
+ * the shared `gh` helper, which outlasts the secondary rate limit, with
  * `{owner}/{repo}` filled in by `gh` from the current clone). A child with
  * sub-issues of its own is a spec and is replaced by its tickets; a child the
  * wrapper body's intro list marks "isolated" stays in the tree, marked.
@@ -115,12 +116,7 @@ interface GhApiInput {
 }
 
 function ghApi({ endpoint }: GhApiInput): unknown {
-  const result = spawnSync('gh', ['api', endpoint], { encoding: 'utf8' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    throw new Error(`gh api ${endpoint} failed: ${result.stderr.trim()}`);
-  }
-  return JSON.parse(result.stdout);
+  return JSON.parse(gh({ args: ['api', endpoint] }));
 }
 
 function readIssue({ endpoint }: GhApiInput): RestIssue {

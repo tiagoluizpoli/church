@@ -85,6 +85,7 @@
     "validate:constitution-version": "bun tooling/validation/constitution-version-guard.ts",
     "validate:list-order": "bun tooling/validation/list-order-guard.ts",
     "wrapper:frontier": "bun tooling/wrapper/frontier.ts",
+    "wrapper:board": "bun tooling/wrapper/board.ts",
     "hosts:check": "bun tooling/hosts/check.ts",
     "perf:sign-in": "bun tooling/perf/sign-in.ts",
     "validate:bundle-budget": "bun tooling/validation/bundle-budget.ts",

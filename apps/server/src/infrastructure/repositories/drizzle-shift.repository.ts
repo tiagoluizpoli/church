@@ -323,7 +323,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
   ): Promise<ShiftRequirement[]> {
     if (input.shiftRequirementIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
-    // list-order: callers index the requirements by id; order unused
+    // list-order: callers read the requirements into a Map by id or a Set of Shift ids
     const rows = await db
       .select({ requirement: shiftRequirement, sectorName: sector.name })
       .from(shiftRequirement)

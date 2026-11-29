@@ -46,6 +46,7 @@ and task ordering.
 | Report databases and buckets of removed worktrees | `bun run db:prune` (`-- --apply` drops them) |
 | Start / stop this machine's opt-in URL resolver | `bun run dns:start` / `bun run dns:stop` |
 | Tickets of a wrapper: landed, in progress, ready or blocked ([wrapper runs](#wrapper-runs)) | `bun run wrapper:frontier <wrapper>` (`-- --integration <branch>` to override) |
+| Is each machine ready for a worker? ([multi-machine runs](#multi-machine-runs)) | `bun run hosts:check` (`-- <name>` for one machine) |
 
 Local validation has three tiers, all planned by the same
 `tooling/validation/affected.ts` module:
@@ -1066,6 +1067,37 @@ The first-parent rule keeps a branch just cut from the integration branch
 branch into the integration branch with a merge commit (`git merge --no-ff`):
 a fast-forward puts its tip on the first-parent line, and it stays in
 progress.
+
+## Multi-machine runs
+
+`bun run hosts:check [name]` (`tooling/hosts/check.ts`) checks this machine,
+without ssh, and every machine in the hosts file, over ssh in a login shell
+(`bash -lc`), so it sees the PATH a worker there would. Machines run in
+parallel, each within one deadline (60 s;
+`CHURCH_HOSTS_CHECK_TIMEOUT_SECONDS` overrides it). The coordinator runs it
+before placing workers.
+
+- **Hosts file.** `church-hosts.json` in the git common directory, beside
+  `church-shared.env`, so the repository names no machine.
+  `tooling/hosts/church-hosts.example.json` shows the shape: an optional
+  `local` entry for this machine (`name`, `services`, `workerCap`) and a
+  `machines` list, each with `name`, `ssh` (a destination or ssh-config
+  `Host`), `clonePath` (absolute or `~/`), `services` (`local` or `tunnel`),
+  `tunnelPostgresPort` (tunnel mode only) and `workerCap`. A malformed file is
+  refused, naming the field. Without the file only this machine is checked.
+- **Report.** One line per check, `pass`, `warn` or `fail` with its fix, then
+  each machine's verdict: `ready`, `ready with warnings` (warns only) or
+  `not ready` (any fail). It exits 1 when any machine is not ready.
+- **Read-only.** No probe fetches, pulls, writes or starts anything: git runs
+  with `--no-optional-locks`, and `develop` is compared with what
+  `git ls-remote origin develop` reports.
+
+| Check | Fails or warns when | Fix |
+| --- | --- | --- |
+| `reachable` | ssh can't connect or log in (fail) | the ssh target, its name resolution, the key it accepts |
+| `clone` | `clonePath` is missing, not a git clone, or not this repository (fail) | clone there, or correct `clonePath` |
+| `develop` | no `develop` (fail); behind, ahead of or diverged from origin's (warn) | `git pull` on `develop` |
+| `working tree` | uncommitted changes (warn) | commit or stash them |
 
 ## Rule inventory
 

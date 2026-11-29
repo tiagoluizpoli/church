@@ -1,0 +1,17 @@
+{
+  "local": {
+    "name": "this-machine",
+    "services": "local",
+    "workerCap": 4
+  },
+  "machines": [
+    {
+      "name": "example-server",
+      "ssh": "user@example-server",
+      "clonePath": "~/church",
+      "services": "tunnel",
+      "tunnelPostgresPort": 15432,
+      "workerCap": 2
+    }
+  ]
+}

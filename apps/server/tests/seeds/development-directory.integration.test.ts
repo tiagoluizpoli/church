@@ -209,6 +209,8 @@ interface WednesdayInput extends SundayInput {
 interface ServedBlocksInput {
   ministryName: string;
   headcounts: string[];
+  /** The 08:00 services' needs; null where the Ministry does not serve them. */
+  early?: string[] | null;
 }
 
 /** A `type`, not an interface: `execute` rows must be index-signature records. */
@@ -371,7 +373,7 @@ describe('development seed recipe', () => {
           eq(templateTimeBlock.isPublic, true),
         ),
       )
-      .orderBy(asc(templateTimeBlock.startTime));
+      .orderBy(asc(templateTimeBlock.startTime), asc(templateTimeBlock.label));
     const copiedWithoutAddress = await testDb
       .select({ id: eventTimeBlock.id })
       .from(eventTimeBlock)
@@ -392,9 +394,11 @@ describe('development seed recipe', () => {
 
     expect(templateRows).toEqual([
       { label: 'Culto 08:00', place: null, address: 'Templo' },
+      { label: 'Santa Ceia 08:00', place: null, address: 'Templo' },
       { label: 'Culto 10:30', place: null, address: 'Templo' },
       { label: 'Santa Ceia 10:30', place: null, address: 'Templo' },
       { label: 'Culto 18:30', place: null, address: 'Salão anexo' },
+      { label: 'Santa Ceia 18:30', place: null, address: 'Salão anexo' },
     ]);
     expect(copiedWithoutAddress).toEqual([]);
   });
@@ -754,16 +758,21 @@ describe('development seed recipe', () => {
         startTime: '07:00:00',
         endTime: '08:00:00',
       },
-      {
+      // On the 1st Sunday each service is the Santa Ceia, at the same times.
+      ...[
+        ['08:00:00', '09:30:00'],
+        ['10:30:00', '12:30:00'],
+        ['18:30:00', '20:30:00'],
+      ].map(([startTime, endTime]) => ({
         churchId: seeded.church.id,
         template: 'Santa Ceia (1º Domingo)',
         recurrence: {
           kind: 'monthly',
           entries: [{ kind: 'nthWeekday', ordinal: 1, weekday: 0 }],
         },
-        startTime: '10:30:00',
-        endTime: '12:30:00',
-      },
+        startTime,
+        endTime,
+      })),
     ]);
   });
 
@@ -822,35 +831,33 @@ describe('development seed recipe', () => {
       '1 Líder Maternal',
       '3 Auxiliar Maternal',
     ];
-    const blocks = [
-      'Culto de Domingo 08:00',
-      'Culto de Domingo 10:30',
-      'Culto de Domingo 18:30',
-      'Culto de Quarta 20:00',
-    ];
-    // The day-of-month and 1st-Sunday templates are declared for every Ministry, served by none.
-    const everyBlock = ({ ministryName, headcounts }: ServedBlocksInput) => [
-      ...blocks.map((block) => ({
-        ministry: ministryName,
-        block,
-        serves: true,
-        shiftSplit: oneShift,
-        headcounts,
-      })),
-      {
-        ministry: ministryName,
-        block: 'Oração do Dia 15 07:00',
-        serves: false,
-        shiftSplit: oneShift,
-        headcounts: [],
-      },
-      {
-        ministry: ministryName,
-        block: 'Santa Ceia (1º Domingo) 10:30',
-        serves: false,
-        shiftSplit: oneShift,
-        headcounts: [],
-      },
+    const served = (
+      ministryName: string,
+      block: string,
+      headcounts: string[] | null,
+    ) => ({
+      ministry: ministryName,
+      block,
+      serves: headcounts !== null,
+      shiftSplit: oneShift,
+      headcounts: headcounts ?? [],
+    });
+    // Each Sunday service, and the Santa Ceia that replaces it on the 1st
+    // Sunday, alike; the day-of-month template is declared for every
+    // Ministry, served by none. `early`: the 08:00 services' needs.
+    const everyBlock = ({
+      ministryName,
+      headcounts,
+      early = headcounts,
+    }: ServedBlocksInput) => [
+      served(ministryName, 'Culto de Domingo 08:00', early),
+      served(ministryName, 'Culto de Domingo 10:30', headcounts),
+      served(ministryName, 'Culto de Domingo 18:30', headcounts),
+      served(ministryName, 'Culto de Quarta 20:00', headcounts),
+      served(ministryName, 'Oração do Dia 15 07:00', null),
+      served(ministryName, 'Santa Ceia (1º Domingo) 08:00', early),
+      served(ministryName, 'Santa Ceia (1º Domingo) 10:30', headcounts),
+      served(ministryName, 'Santa Ceia (1º Domingo) 18:30', headcounts),
     ];
 
     expect(readable).toEqual([
@@ -862,28 +869,15 @@ describe('development seed recipe', () => {
         ministryName: 'Intercessão',
         headcounts: ['8 Intercessor Sala de Oração'],
       }),
-      {
-        ministry: 'Kids',
-        block: 'Culto de Domingo 08:00',
-        serves: false,
-        shiftSplit: oneShift,
-        headcounts: [],
-      },
-      ...everyBlock({ ministryName: 'Kids', headcounts: kids }).slice(1),
-      {
-        ministry: 'Projeção',
-        block: 'Culto de Domingo 08:00',
-        serves: true,
-        shiftSplit: oneShift,
-        headcounts: ['1 Operador de Projeção Templo'],
-      },
+      ...everyBlock({ ministryName: 'Kids', headcounts: kids, early: null }),
       ...everyBlock({
         ministryName: 'Projeção',
         headcounts: [
           '1 Operador de Projeção Templo',
           '1 Operador de Projeção Kids',
         ],
-      }).slice(1),
+        early: ['1 Operador de Projeção Templo'],
+      }),
     ]);
   });
 
@@ -913,7 +907,7 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it("materializes February's Sundays, Wednesdays, the 15th and one manual Encontro Teens, all past", async () => {
+  it("materializes February's Santa Ceia, Sundays, Wednesdays, the 15th and one manual Encontro Teens, all past", async () => {
     const events = await testDb
       .select({
         title: event.title,
@@ -946,14 +940,8 @@ describe('development seed recipe', () => {
         end: row.end.toISOString(),
       })),
     ).toEqual([
-      sunday({ day: '01' }),
-      {
-        title: 'Santa Ceia (1º Domingo)',
-        start: '2026-02-01T13:30:00.000Z',
-        end: '2026-02-01T15:30:00.000Z',
-        status: 'past',
-        fromTemplate: true,
-      },
+      // The 1st Sunday is the Santa Ceia alone: it wins every Culto block.
+      { ...sunday({ day: '01' }), title: 'Santa Ceia (1º Domingo)' },
       wednesday({ day: '04', next: '05' }),
       sunday({ day: '08' }),
       wednesday({ day: '11', next: '12' }),
@@ -983,7 +971,9 @@ describe('development seed recipe', () => {
         fromBlocks: sql<number>`count(${eventTimeBlock.sourceTemplateTimeBlockId})::int`,
       })
       .from(eventTimeBlock);
-    expect(eventTimeBlocks).toEqual({ total: 19, fromBlocks: 18 });
+    // Four Sundays of three blocks (the 1st the Santa Ceia's), four Wednesdays,
+    // the 15th and the manual Encontro Teens.
+    expect(eventTimeBlocks).toEqual({ total: 18, fromBlocks: 17 });
   });
 
   it('publishes one MinistryParticipation per serving Ministry and Event, Kids not on Sunday at 08:00', async () => {

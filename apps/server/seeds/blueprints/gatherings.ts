@@ -12,7 +12,9 @@ export type GatheringBlockKey =
   | 'sunday-18:30'
   | 'wednesday-20:00'
   | 'day15-07:00'
-  | 'first-sunday-10:30';
+  | 'first-sunday-08:00'
+  | 'first-sunday-10:30'
+  | 'first-sunday-18:30';
 
 export interface TemplateTimeBlockBlueprint {
   key: GatheringBlockKey;
@@ -181,7 +183,9 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
       ],
     },
     {
-      // Wins over the weekly Sunday template: on the 1st Sunday the 10:30 service is replaced.
+      // Wins over the weekly Sunday template: on the 1st Sunday each service is
+      // the Santa Ceia, at the same times and places, so the Culto de Domingo is
+      // not held; every Ministry serves each block as it serves that service.
       name: 'Santa Ceia (1º Domingo)',
       recurrence: {
         kind: 'monthly',
@@ -189,12 +193,28 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
       },
       blocks: [
         {
+          key: 'first-sunday-08:00',
+          label: 'Santa Ceia 08:00',
+          startTime: '08:00',
+          endTime: '09:30',
+          isPublic: true,
+          placeAddress: 'Templo',
+        },
+        {
           key: 'first-sunday-10:30',
           label: 'Santa Ceia 10:30',
           startTime: '10:30',
           endTime: '12:30',
           isPublic: true,
           placeAddress: 'Templo',
+        },
+        {
+          key: 'first-sunday-18:30',
+          label: 'Santa Ceia 18:30',
+          startTime: '18:30',
+          endTime: '20:30',
+          isPublic: true,
+          placeAddress: 'Salão anexo',
         },
       ],
     },
@@ -213,7 +233,11 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
         'sunday-18:30': PROJECAO_TWO_PLACEMENTS,
         'wednesday-20:00': PROJECAO_TWO_PLACEMENTS,
         'day15-07:00': null,
-        'first-sunday-10:30': null,
+        'first-sunday-08:00': [
+          { role: 'Operador de Projeção', sector: 'Templo', peopleNeeded: 1 },
+        ],
+        'first-sunday-10:30': PROJECAO_TWO_PLACEMENTS,
+        'first-sunday-18:30': PROJECAO_TWO_PLACEMENTS,
       },
     }),
     serveGatherings({
@@ -224,7 +248,9 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
         'sunday-18:30': KIDS_BLOCK,
         'wednesday-20:00': KIDS_BLOCK,
         'day15-07:00': null,
-        'first-sunday-10:30': null,
+        'first-sunday-08:00': null,
+        'first-sunday-10:30': KIDS_BLOCK,
+        'first-sunday-18:30': KIDS_BLOCK,
       },
     }),
     serveGatherings({
@@ -243,7 +269,15 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
           { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
         ],
         'day15-07:00': null,
-        'first-sunday-10:30': null,
+        'first-sunday-08:00': [
+          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
+        ],
+        'first-sunday-10:30': [
+          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
+        ],
+        'first-sunday-18:30': [
+          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
+        ],
       },
     }),
     serveGatherings({
@@ -278,7 +312,27 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
           },
         ],
         'day15-07:00': null,
-        'first-sunday-10:30': null,
+        'first-sunday-08:00': [
+          {
+            role: 'Orientador de Estacionamento',
+            sector: 'Pátio',
+            peopleNeeded: 4,
+          },
+        ],
+        'first-sunday-10:30': [
+          {
+            role: 'Orientador de Estacionamento',
+            sector: 'Pátio',
+            peopleNeeded: 4,
+          },
+        ],
+        'first-sunday-18:30': [
+          {
+            role: 'Orientador de Estacionamento',
+            sector: 'Pátio',
+            peopleNeeded: 4,
+          },
+        ],
       },
     }),
   ],

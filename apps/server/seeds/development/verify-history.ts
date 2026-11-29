@@ -31,6 +31,7 @@ import { sql } from 'drizzle-orm';
 import { recurrenceNamesDay } from '../../src/domain/recurrence';
 import type { DevelopmentBlueprint } from '../blueprints/development';
 import type { ChurchDirectoryBlueprint } from '../blueprints/directory/types';
+import { losingGatheringBlocks } from '../blueprints/gathering-precedence';
 import type { StaffingNeed } from '../blueprints/gatherings';
 import type { SeedWriter } from '../recipe';
 import type { DevelopmentRecipeResult } from '../recipes/development';
@@ -135,11 +136,19 @@ function expectedGatherings({
     for (const template of templates.filter((t) =>
       recurrenceNamesDay({ recurrence: t.recurrence, day }),
     )) {
+      const losing = losingGatheringBlocks({
+        gatherings: blueprint.gatherings,
+        templateName: template.name,
+        day,
+      });
+      const blocks = template.blocks.filter((block) => !losing.has(block.key));
+      // A template that lost every block that day holds no Event, as generated.
+      if (blocks.length === 0) continue;
       gatherings.push({
         title: template.name,
         day,
         week,
-        eventTimeBlocks: template.blocks.map((block) => ({
+        eventTimeBlocks: blocks.map((block) => ({
           blockKey: block.key,
           startTime: block.startTime,
           servers: servingRules.flatMap((rule) => {

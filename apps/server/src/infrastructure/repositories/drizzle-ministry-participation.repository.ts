@@ -656,6 +656,7 @@ export class DrizzleMinistryParticipationRepository
       .orderBy(
         asc(participationEventTimeBlockInclusion.participationId),
         asc(participationEventTimeBlockInclusion.eventTimeBlockId),
+        asc(participationEventTimeBlockInclusion.id),
       );
 
     return rows.map(mapParticipationEventTimeBlockInclusion);

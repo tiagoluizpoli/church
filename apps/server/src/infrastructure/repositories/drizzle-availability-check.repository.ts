@@ -785,6 +785,7 @@ export class DrizzleAvailabilityCheckRepository
       .orderBy(
         asc(ministryMembership.ministryId),
         asc(ministryMembership.volunteerId),
+        asc(ministryMembership.id),
       );
 
     return rows.map((row) => ({

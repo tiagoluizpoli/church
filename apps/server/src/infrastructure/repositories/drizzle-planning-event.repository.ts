@@ -324,6 +324,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         asc(event.cycleId),
         asc(event.id),
         asc(shiftRequirement.shiftId),
+        asc(shiftRequirement.id),
       );
     const byCycle = new Map<string, CycleCancellations>();
     for (const row of rows) {

@@ -227,4 +227,10 @@ describe('reads the list-order opt-out audit gave a total order', () => {
       expect(marks.map((mark) => mark.id)).toEqual(byStartThenId);
     }
   });
+
+  it("listByVolunteerForEvent returns the Volunteer's marks by Shift start, then mark id", async () => {
+    const { byVolunteerForEvent } = await seedMarks({ marks: tiedMarks });
+    const marks = await byVolunteerForEvent();
+    expect(marks.map((mark) => mark.id)).toEqual(byStartThenId);
+  });
 });

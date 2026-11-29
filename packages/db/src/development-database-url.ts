@@ -4,20 +4,27 @@ import {
   resolveDatabaseTarget,
 } from './database-target-resolver';
 import {
+  declaredScopedWorktree,
+  declaredSharedServices,
+} from './machine-scope';
+import {
   reportDatabaseTarget,
   requireDatabaseUrl,
   requireExecPurpose,
 } from './purpose-database-url-guard';
 
 // Every managed development database is published by the root Compose
-// project on loopback; anything else may be a shared or deployed server.
+// project on loopback, or in shared mode on the declared services host
+// (ADR-0018); anything else may be a deployed server.
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** `env:local` declares CHURCH_WORKTREE in every checkout, the primary
  * (`develop`) included; a checkout without one has no implicit identity. */
 function currentWorktree(): string {
   const declaredWorktree = process.env.CHURCH_WORKTREE;
-  if (declaredWorktree) return declaredWorktree;
+  if (declaredWorktree) {
+    return declaredScopedWorktree({ worktree: declaredWorktree });
+  }
 
   throw new Error(
     'CHURCH_WORKTREE is not set. Refusing to guess the development database; run `bun run env:local` to declare this worktree.',
@@ -41,7 +48,11 @@ function assertNotProductionLike({
     });
   }
 
-  if (!LOOPBACK_HOSTS.has(identity.host)) {
+  const isManagedHost =
+    LOOPBACK_HOSTS.has(identity.host) ||
+    identity.host === declaredSharedServices()?.host;
+
+  if (!isManagedHost) {
     throw new DatabaseTargetError({
       reason: 'production-like-target',
       message: `Refusing a production-like development target: host "${identity.host}" is not loopback.`,
@@ -58,7 +69,8 @@ function assertNotProductionLike({
  * Resolves through `resolveDatabaseTarget`, so a URL naming another
  * worktree's database, an integration/E2E database, or anything outside the
  * managed "church" namespace is refused, as is a production-like target (a
- * production runtime or a non-loopback host). Logs the redacted preflight
+ * production runtime or a host other than loopback or the shared-mode
+ * services host). Logs the redacted preflight
  * line before returning.
  */
 export function getDevelopmentDatabaseUrl(): string {

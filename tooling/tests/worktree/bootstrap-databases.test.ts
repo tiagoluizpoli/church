@@ -79,4 +79,20 @@ describe('db:bootstrap', () => {
     expect(result.status).toBe(1);
     expect(result.output).toContain('bun run env:local');
   });
+
+  it('names the unreachable services host in shared mode instead of suggesting db:start', () => {
+    writeFileSync(
+      join(checkout, '.git', 'church-shared.env'),
+      'CHURCH_SERVICES_HOST=church-services.invalid\nCHURCH_MACHINE=laptop\n',
+    );
+    execFileSync('bun', [LOCAL_ENV_SCRIPT], { cwd: checkout, stdio: 'ignore' });
+
+    const result = run();
+
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      'shared services host church-services.invalid',
+    );
+    expect(result.output).not.toContain('bun run db:start');
+  });
 });

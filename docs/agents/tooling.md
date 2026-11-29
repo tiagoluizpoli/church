@@ -690,6 +690,45 @@ the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
   loads it beneath `.env.local`, so delete it once `church-shared.env` holds
   its machine-shared values.
 
+## Shared services
+
+A machine can use one set of services on the homelab instead of its own
+Compose PostgreSQL, RustFS and Mailpit (ADR-0018). It opts in with two values
+in its ignored `church-shared.env` (`$(git rev-parse --git-common-dir)/church-shared.env`):
+
+```sh
+CHURCH_SERVICES_HOST=lunalabs-local.taild1f914.ts.net
+CHURCH_MACHINE=laptop
+```
+
+- `CHURCH_SERVICES_HOST` must be the full Tailscale name. The short name
+  resolves to `127.0.1.1` on the homelab itself and misses Mailpit, which
+  listens only on the Tailscale address; an IP or a dotless name is refused.
+- `CHURCH_MACHINE` is this machine's slug: 1-16 lowercase letters and digits.
+  A host without a slug fails `env:local`, naming the missing value.
+
+With both set, `env:local` points every `DATABASE_URL` purpose (dev,
+integration, E2E) at the host on port 5444, `S3_ENDPOINT` and
+`STORAGE_PUBLIC_URL` at its port 9000, and writes `SMTP_HOST`/`SMTP_PORT`
+(port 1025) for it, with the local stack's default credentials. Every name
+built from the worktree identity carries the slug: databases
+(`church_laptop_feature_a_dev`; the primary checkout gets
+`church_laptop_develop_dev`, not `church`), integration worker clones, per-run
+test databases and the bucket (`church-laptop-feature-a`). A prefixed identity
+over 46 characters falls back to a hashed one. The one place the prefix is
+applied is `packages/db/src/machine-scope.ts`. `db:bootstrap` creates and
+migrates the three databases and the bucket on the host, and the database
+safety preflight accepts the host for destructive development commands. In
+shared mode, `SMTP_HOST`/`SMTP_PORT` are generated, so `church-shared.env` may
+not set them.
+
+Without `CHURCH_SERVICES_HOST` the machine is in local mode and `.env.local`
+is exactly what it was before; `CHURCH_MACHINE` alone changes nothing. To
+switch, edit `church-shared.env`, then rerun `bun run env:local` and
+`bun run db:bootstrap` (back to local: remove the host value and run
+`bun run db:start` first). Switching gives the worktree fresh, empty
+databases; nothing is copied.
+
 ## Development email
 
 One server setting, `DEV_EMAIL_SENDER`, selects who sends email (Transactional

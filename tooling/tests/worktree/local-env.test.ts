@@ -85,7 +85,7 @@ interface ResolvedDatabaseInput extends WorktreeInput {
 
 /** The DATABASE_URL Varlock injects for `purpose` through the real root and
  * database-owned schemas, copied beside the generated `.env.local`. */
-function resolvedDatabaseName(input: ResolvedDatabaseInput): string {
+function resolvedDatabaseUrl(input: ResolvedDatabaseInput): string {
   const schemaDir = join(input.cwd, 'packages/db');
   mkdirSync(schemaDir, { recursive: true });
   for (const schema of ['.env.schema', 'packages/db/.env.schema']) {
@@ -95,7 +95,7 @@ function resolvedDatabaseName(input: ResolvedDatabaseInput): string {
     );
   }
 
-  const url = execFileSync(
+  return execFileSync(
     VARLOCK,
     ['printenv', '--path', schemaDir, 'DATABASE_URL'],
     {
@@ -103,8 +103,10 @@ function resolvedDatabaseName(input: ResolvedDatabaseInput): string {
       env: { PATH: process.env.PATH, CHURCH_EXEC_PURPOSE: input.purpose },
     },
   ).trim();
+}
 
-  return new URL(url).pathname.slice(1);
+function resolvedDatabaseName(input: ResolvedDatabaseInput): string {
+  return new URL(resolvedDatabaseUrl(input)).pathname.slice(1);
 }
 
 function generate(input: WorktreeInput): Record<string, string> {
@@ -627,5 +629,83 @@ describe('env:local values beyond the generated set', () => {
     expect(result.output).toContain('DATABASE_URL');
     expect(result.output).not.toContain('hunter2');
     expect(existsSync(localEnvPath({ cwd: featureA }))).toBe(false);
+  });
+});
+
+describe('env:local in shared mode', () => {
+  const SERVICES_HOST = 'lunalabs-local.taild1f914.ts.net';
+  const SERVER = `postgresql://postgres:postgres@${SERVICES_HOST}:5444`;
+
+  function writeSharedValues(input: SharedValuesInput): void {
+    writeFileSync(join(primary, '.git', 'church-shared.env'), input.content);
+  }
+
+  function useSharedMode(): void {
+    writeSharedValues({
+      content: `CHURCH_SERVICES_HOST=${SERVICES_HOST}\nCHURCH_MACHINE=laptop\n`,
+    });
+  }
+
+  it('points every database purpose at the services host with machine-prefixed names', () => {
+    useSharedMode();
+    generate({ cwd: featureA });
+
+    for (const [purpose, suffix] of [
+      ['development', 'dev'],
+      ['integration', 'int'],
+      ['e2e', 'e2e'],
+    ]) {
+      expect(resolvedDatabaseUrl({ cwd: featureA, purpose })).toBe(
+        `${SERVER}/church_laptop_feature_a_${suffix}`,
+      );
+    }
+  });
+
+  it('points storage and SMTP at the services host with a machine-prefixed bucket', () => {
+    useSharedMode();
+    const values = generate({ cwd: featureA });
+
+    expect(values.S3_ENDPOINT).toBe(`http://${SERVICES_HOST}:9000`);
+    expect(values.S3_BUCKET).toBe('church-laptop-feature-a');
+    expect(values.STORAGE_PUBLIC_URL).toBe(
+      `http://${SERVICES_HOST}:9000/church-laptop-feature-a`,
+    );
+    expect(values.S3_ACCESS_KEY_ID).toBe('rustfsadmin');
+    expect(values.S3_SECRET_ACCESS_KEY).toBe('rustfsadmin');
+    expect(values.SMTP_HOST).toBe(SERVICES_HOST);
+    expect(values.SMTP_PORT).toBe('1025');
+    expect(values.CHURCH_WORKTREE).toBe('feature_a');
+  });
+
+  it("prefixes the primary checkout's development database instead of church", () => {
+    useSharedMode();
+    generate({ cwd: primary });
+
+    expect(resolvedDatabaseUrl({ cwd: primary, purpose: 'development' })).toBe(
+      `${SERVER}/church_laptop_develop_dev`,
+    );
+  });
+
+  it('refuses a services host without a machine slug, naming the missing value', () => {
+    writeSharedValues({ content: `CHURCH_SERVICES_HOST=${SERVICES_HOST}\n` });
+
+    const result = run({ cwd: featureA });
+
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain('CHURCH_MACHINE');
+    expect(result.output).toContain('church-shared.env');
+    expect(existsSync(localEnvPath({ cwd: featureA }))).toBe(false);
+  });
+
+  it('writes no SMTP values and loopback services when only a machine slug is set', () => {
+    const local = probeFreshAllocation({ cwd: featureA });
+    writeSharedValues({ content: 'CHURCH_MACHINE=laptop\n' });
+
+    const values = generate({ cwd: featureA });
+
+    expect(values.SMTP_HOST).toBeUndefined();
+    expect(values.S3_ENDPOINT).toBe(local.S3_ENDPOINT);
+    expect(values.S3_BUCKET).toBe(local.S3_BUCKET);
+    expect(values.DATABASE_URL).toBe(local.DATABASE_URL);
   });
 });

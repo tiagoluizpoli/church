@@ -1,5 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  MACHINE_VARIABLE,
+  SERVICES_HOST_VARIABLE,
+  type SharedServices,
+  sharedServicesFrom,
+} from '../../packages/db/src/machine-scope';
 import { describeDevDomainProblem } from './dev-hostname';
 
 /**
@@ -101,4 +107,14 @@ export function sharedDevDomain(input: SharedInput): string | undefined {
   }
 
   return domain;
+}
+
+/** Shared mode's services host and machine slug (ADR-0018); undefined in
+ * local mode, when no services host is set. */
+export function sharedServices(input: SharedInput): SharedServices | undefined {
+  return sharedServicesFrom({
+    host: sharedValue({ ...input, key: SERVICES_HOST_VARIABLE }),
+    machine: sharedValue({ ...input, key: MACHINE_VARIABLE }),
+    source: input.shared.path,
+  });
 }

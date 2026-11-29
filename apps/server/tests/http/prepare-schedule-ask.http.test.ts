@@ -26,7 +26,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -88,6 +87,7 @@ import {
   releasePausedCalls,
   waitForLockWaiter,
 } from '@/tests/test-support/paused-calls';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -119,7 +119,7 @@ beforeAll(async () => {
   // Real managers, repositories, resolver and AuthorityService: only the
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
-  const controller = new PrepareController({
+  const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
     ...participationModules,

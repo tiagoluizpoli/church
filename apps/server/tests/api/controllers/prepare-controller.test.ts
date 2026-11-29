@@ -10,12 +10,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -70,7 +70,7 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new PrepareController({
+  const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
     prepareManager: participationManager as never,

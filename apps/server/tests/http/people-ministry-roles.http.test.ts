@@ -30,7 +30,6 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { AssignController } from '@/api/controllers/assign-controller';
 import { PeopleController } from '@/api/controllers/people-controller';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
@@ -88,6 +87,7 @@ import {
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -172,7 +172,7 @@ beforeAll(async () => {
     volunteerManager: scheduling.volunteerManager,
     activeChurchResolver: activeChurchResolver as never,
   });
-  const prepare = new PrepareController({
+  const prepare = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
     ...scheduling.participationModules,

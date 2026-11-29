@@ -71,6 +71,12 @@ const LIST_ORDER_STEP = {
   label: 'list-order',
 };
 
+const TOOLING_TYPECHECK_STEP = {
+  args: ['run', 'typecheck:tooling'],
+  command: 'bun',
+  label: 'typecheck:tooling',
+};
+
 describe('buildValidationSteps', () => {
   it('skips the test-placement guard for an E2E-only run', () => {
     const { checkLane } = buildValidationSteps({
@@ -116,6 +122,30 @@ describe('buildValidationSteps', () => {
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
     expect(steps.e2eSteps).toEqual([]);
+  });
+
+  it('typechecks the tooling after the guards when a tooling file changed', () => {
+    const steps = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({
+        toolingTestPaths: ['tooling/validation/list-order-guard.ts'],
+      }),
+      skipE2e: false,
+    });
+
+    expect(steps.checkLane.at(-1)).toEqual(TOOLING_TYPECHECK_STEP);
+    expect(steps.checkedLabels).toContain('typecheck:tooling');
+  });
+
+  it('does not typecheck the tooling when no tooling file changed', () => {
+    const steps = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({ workspaceNames: ['@church/core'] }),
+      skipE2e: false,
+    });
+
+    expect(steps.checkLane).not.toContainEqual(TOOLING_TYPECHECK_STEP);
+    expect(steps.checkedLabels).not.toContain('typecheck:tooling');
   });
 
   it('runs the journey-map guard for a Playwright-test-only change', () => {

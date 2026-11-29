@@ -110,7 +110,7 @@ beforeAll(() => {
   );
   const output = `${result.stdout.toString()}${result.stderr.toString()}`;
   flagged = [...output.matchAll(/^(\S+):\d+:\d+ plugin /gm)]
-    .map((match) => match[1])
+    .map((match) => match[1] ?? '')
     .sort();
 });
 

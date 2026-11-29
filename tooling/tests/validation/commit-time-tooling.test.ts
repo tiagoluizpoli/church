@@ -21,7 +21,8 @@ interface LefthookJob {
 }
 
 interface LefthookConfig {
-  'pre-commit': { jobs: LefthookJob[] };
+  // The first pre-commit job is the fixing Biome job.
+  'pre-commit': { jobs: [LefthookJob, ...LefthookJob[]] };
   'pre-push': { jobs: LefthookJob[] };
   'commit-msg': { commands: { commitlint: LefthookJob } };
 }
@@ -182,5 +183,14 @@ describe('lint scripts', () => {
     const [biome] = lefthook['pre-commit'].jobs;
     expect(biome.run).toBe('bun run lint:fix:files -- {staged_files}');
     expect(Object.entries(biome)).toContainEqual(['stage_fixed', true]);
+  });
+});
+
+describe('typecheck script', () => {
+  it('typechecks the tooling after the workspaces (#1270)', () => {
+    expect(scripts.typecheck).toBe(
+      'turbo typecheck && bun run typecheck:tooling',
+    );
+    expect(scripts['typecheck:tooling']).toBe('tsc -b tooling');
   });
 });

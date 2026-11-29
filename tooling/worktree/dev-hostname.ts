@@ -1,4 +1,4 @@
-import { MAX_IDENTITY_LENGTH } from './worktree-identity.ts';
+import { MAX_IDENTITY_LENGTH } from './worktree-identity';
 
 /**
  * Private hostnames for manual development (ADR-0005). Each machine names its

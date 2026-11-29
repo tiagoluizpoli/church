@@ -13,7 +13,8 @@ and task ordering.
 | --- | --- |
 | Lint + format | `bun run lint:fix` |
 | Lint (read-only: reports, never fixes) | `bun run lint` |
-| Typecheck | `bun run typecheck` |
+| Typecheck (workspaces, then [the tooling](#tooling-typecheck)) | `bun run typecheck` |
+| Typecheck only the tooling scripts | `bun run typecheck:tooling` |
 | Unit/component tests | `bun run test:unit` |
 | Integration tests | `bun run test:integration` |
 | Story E2E | `bun run test:e2e -- tests/[path].spec.ts` |
@@ -258,6 +259,27 @@ What the example already handles:
 - **Fonts**: the E2E config blocks Google Fonts, so no web font ever loads and
   the app renders in the system font. Wait for an element: a wait for a Google
   font never succeeds.
+
+## Tooling typecheck
+
+The validation tooling is typechecked: `bun run typecheck` runs each
+workspace's `typecheck`, then `typecheck:tooling` (`tsc -b tooling`), so
+`validate` and every gate that runs the typecheck fail on a type error in
+`tooling/`. `validate:affected` and `validate:no-docker` run
+`typecheck:tooling` whenever they select the tooling tests (a changed
+`tooling/` path or root `package.json`, `bun.lock`, `turbo.json` or
+`tsconfig.json`).
+
+- `tooling/tsconfig.json` extends `@church/config/tsconfig.base.json` with no
+  loosened option and covers every `tooling/**/*.ts`, tests and fixtures
+  included. Fix a type error in the code; never suppress it.
+- Code that runs in a browser page, such as the functions the
+  [sign-in harness](#sign-in-load-harness) hands to Playwright, lives in its
+  own file under `tooling/tsconfig.browser.json`, which adds the DOM globals and
+  drops Bun's. Add such a file to that project's `include`. Playwright sends
+  each of those functions' source to the page alone, so none may call another.
+- Both projects write only build info and the browser project's declarations,
+  under `node_modules/.cache/tooling-tsc/`.
 
 ## Test placement
 
@@ -982,6 +1004,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | IV. Never commit secrets | Constitution | Judgement | — | Review: a secret is not a fixed pattern |
 | V. Biome lints and formats; it passes before every commit | Constitution | Mechanical | Biome rule | Enforced: Lefthook `pre-commit` runs Biome on staged files (CSS read-only); `lint` in CI |
 | TypeScript type-checks before it is pushed | Tooling | Mechanical | tsc setting | Enforced: Lefthook `pre-push` `validate:no-docker` (typecheck) |
+| The tooling scripts are typechecked under the shared base config | Tooling | Mechanical | tsc setting | Enforced: `typecheck:tooling` in `bun run typecheck` and the affected gates (`tooling/tests/validation/affected-steps.test.ts`, `commit-time-tooling.test.ts`) |
 | V. Conventional commits | Constitution | Mechanical | Validation guard | Enforced: commitlint in Lefthook `commit-msg` |
 | `commit-msg` fails at once without `node_modules`; it never waits on an install prompt | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |
 | `lint` writes nothing; fixing stays in `lint:fix` and the pre-commit Biome job | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |

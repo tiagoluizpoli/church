@@ -29,7 +29,8 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "typecheck": "turbo typecheck",
+    "typecheck": "turbo typecheck && bun run typecheck:tooling",
+    "typecheck:tooling": "tsc -b tooling",
     "dev:web": "turbo -F @church/web dev",
     "dev:desktop": "turbo -F @church/desktop dev:hmr",
     "build:desktop": "turbo -F @church/desktop build:stable",

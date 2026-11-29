@@ -49,7 +49,7 @@ export function extractVersion({
   content: string;
 }): string | null {
   const match = content.match(VERSION_PATTERN);
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 /**

@@ -1,0 +1,11 @@
+{
+  "extends": "@church/config/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "lib": ["ESNext", "DOM"],
+    "outDir": "../node_modules/.cache/tooling-tsc/browser",
+    "types": []
+  },
+  "include": ["perf/sign-in-page.ts"]
+}

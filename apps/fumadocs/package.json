@@ -12,7 +12,7 @@
     "format": "biome format --write"
   },
   "dependencies": {
-    "@react-router/node": "^7.13.2",
+    "@react-router/node": "^8.0.0",
     "@react-router/serve": "^7.13.2",
     "@takumi-rs/image-response": "^0.73.1",
     "fumadocs-core": "16.19.7",

@@ -14,7 +14,7 @@ it('starts children without CI or GITHUB_* variables', () => {
   const names = Bun.spawnSync(['env'])
     .stdout.toString()
     .split('\n')
-    .map((line) => line.split('=')[0]);
+    .map((line) => line.slice(0, line.indexOf('=')));
   expect(
     names.filter((name) => name === 'CI' || name.startsWith('GITHUB_')),
   ).toEqual([]);

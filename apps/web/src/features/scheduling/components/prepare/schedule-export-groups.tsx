@@ -24,19 +24,17 @@ export function ScheduleExportGroups({
         ].join(' · ')
       : m.export_groups_none();
   return (
-    <div className="grid grid-cols-[auto_1fr] gap-x-4 text-sm">
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
       <span className="text-muted-foreground">{m.export_groups_label()}</span>
-      <div className="space-y-1">
-        <p className="font-medium">{data ? names : null}</p>
-        <Link
-          to="/app/ministries/$ministryId/event-groups"
-          params={{ ministryId }}
-          search={{ cycleId }}
-          className="text-sm underline underline-offset-2"
-        >
-          {m.export_groups_organize()}
-        </Link>
-      </div>
-    </div>
+      <span className="font-medium">{data ? names : null}</span>
+      <Link
+        to="/app/ministries/$ministryId/event-groups"
+        params={{ ministryId }}
+        search={{ cycleId }}
+        className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 md:min-h-0"
+      >
+        {m.export_groups_organize()}
+      </Link>
+    </p>
   );
 }

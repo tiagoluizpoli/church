@@ -7,11 +7,18 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useEventGroups } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
   ExportRange,
+  ExportSelectProps,
   FormatChoice,
   ScheduleExportProps,
   SplitQueryInput,
@@ -28,13 +35,15 @@ import {
   ScheduleExportPreview,
   useSettledExportSettings,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
+import type { ExportSplitBy } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
+import { ScheduleExportSplitPicker } from '@/features/scheduling/components/prepare/schedule-export-split-picker';
 import { ScheduleExportWorkbookPreview } from '@/features/scheduling/components/prepare/schedule-export-workbook-preview';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule-export-files';
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
 import { exportPartName } from '@/features/scheduling/utils/export/schedule-export-part-name';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
-import type { GetScheduleExportDataSplit } from '@/infrastructure/api/churchAPI.schemas';
+import { cn } from '@/lib/utils';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
 
@@ -45,17 +54,47 @@ const FORMATS = [
   { format: 'xlsx', label: m.export_format_excel },
 ] as const;
 
-const SPLITS = [
-  { split: 'none', label: m.export_split_none },
-  { split: 'group', label: m.export_split_group },
-  { split: 'week', label: m.export_split_week },
-  { split: 'sector', label: m.export_split_sector },
-  { split: 'role', label: m.export_split_role },
-] as const;
+/** Separar's ways in the list's resting order. */
+const SPLITS: readonly ExportSplitBy[] = ['group', 'week', 'sector', 'role'];
 
 /** The split as a query: left out when it keeps one part, the server's default. */
 function splitQuery({ split }: SplitQueryInput) {
-  return split === 'none' ? {} : { split };
+  return split.length === 0 ? {} : { split: split.join(',') };
+}
+
+/** One setting of the strip: a label over a select of its options. */
+function ExportSelect({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  className,
+}: ExportSelectProps) {
+  return (
+    <div className={cn('min-w-0 space-y-1', className)}>
+      <Label id={id}>{label}</Label>
+      <Select
+        value={value}
+        onValueChange={(next) => {
+          if (next) onChange(next);
+        }}
+      >
+        <SelectTrigger aria-labelledby={id} className="w-full">
+          <SelectValue>
+            {options.find((option) => option.value === value)?.label}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
 }
 
 /**
@@ -86,7 +125,7 @@ export function ScheduleExport({
   const [range, setRange] = useState<ExportRange | null>(null);
   const [format, setFormat] = useState<FormatChoice>('cards');
   // Null: the Ministry's default, never remembered between exports.
-  const [split, setSplit] = useState<GetScheduleExportDataSplit | null>(null);
+  const [split, setSplit] = useState<ExportSplitBy[] | null>(null);
   const online = useOnlineState();
   const { data } = useSchedule({ ministryId, cycleId });
   const groups = useEventGroups({ ministryId });
@@ -94,10 +133,12 @@ export function ScheduleExport({
   const hasGroups = (groups.data?.groups.length ?? 0) > 0;
   const splits = SPLITS.filter(
     (option) =>
-      (option.split !== 'group' || hasGroups) &&
-      (option.split !== 'role' || (roles?.roles.length ?? 0) > 1),
+      (option !== 'group' || hasGroups) &&
+      (option !== 'role' || (roles?.roles.length ?? 0) > 1),
   );
-  const chosenSplit = split ?? (hasGroups ? 'group' : 'none');
+  const chosenSplit = (split ?? (hasGroups ? ['group'] : [])).filter((option) =>
+    splits.includes(option),
+  );
   const selectedId = cycle?.id ?? cycleId;
   const query = { ...range, ...splitQuery({ split: chosenSplit }) };
   // The default split waits for the Ministry's Event groups.
@@ -155,6 +196,8 @@ export function ScheduleExport({
       <ResponsiveFormSurface
         open={open}
         onOpenChange={setOpen}
+        wide
+        fill
         title={m.export_dialog_title()}
         description={m.export_dialog_description()}
         footer={
@@ -178,96 +221,75 @@ export function ScheduleExport({
           />
         }
       >
-        <div className="space-y-4 text-sm">
-          <div className="space-y-1">
-            <p className="text-muted-foreground">{m.export_cycle_label()}</p>
-            <ScheduleExportCyclePicker
-              ministryId={ministryId}
-              value={selected}
-              onChange={(next) => {
-                setCycle(next);
-                setRange(null);
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <p className="text-muted-foreground">{m.export_dates_label()}</p>
-            <RadioGroup
-              aria-label={m.export_dates_label()}
+        {/* One compact row of settings; on a computer it stays in view while the preview scrolls. */}
+        <div className="space-y-3 text-sm md:sticky md:-top-4 md:z-10 md:-mx-6 md:-mt-4 md:border-b md:bg-popover md:px-6 md:pt-4 md:pb-3">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-start">
+            <div className="space-y-1">
+              <Label id="schedule-export-cycle">{m.export_cycle_label()}</Label>
+              <ScheduleExportCyclePicker
+                ministryId={ministryId}
+                value={selected}
+                onChange={(next) => {
+                  setCycle(next);
+                  setRange(null);
+                }}
+              />
+            </div>
+            <ExportSelect
+              id="schedule-export-dates"
+              label={m.export_dates_label()}
               value={range ? 'pick' : 'whole'}
-              onValueChange={(value) =>
+              options={[
+                { value: 'whole', label: m.export_whole_cycle({ span }) },
+                { value: 'pick', label: m.export_pick_dates() },
+              ]}
+              onChange={(value) =>
                 setRange(
                   value === 'pick'
                     ? { from: selected.startDate, to: selected.endDate }
                     : null,
                 )
               }
-            >
-              <Label className="font-normal">
-                <RadioGroupItem value="whole" />
-                {m.export_whole_cycle({ span })}
-              </Label>
-              <Label className="font-normal">
-                <RadioGroupItem value="pick" />
-                {m.export_pick_dates()}
-              </Label>
-            </RadioGroup>
-            {range ? (
-              <div className="grid grid-cols-2 gap-2">
-                {(['from', 'to'] as const).map((side) => (
-                  <div key={side} className="space-y-1">
-                    <Label id={`schedule-export-${side}`}>
-                      {side === 'from' ? m.export_from() : m.export_to()}
-                    </Label>
-                    <DatePickerField
-                      aria-labelledby={`schedule-export-${side}`}
-                      value={range[side]}
-                      onChange={(day) => setRange({ ...range, [side]: day })}
-                      minDate={selected.startDate}
-                      maxDate={selected.endDate}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          <div className="space-y-2">
-            <p className="text-muted-foreground">{m.export_format_label()}</p>
-            <RadioGroup
-              aria-label={m.export_format_label()}
+            />
+            <ExportSelect
+              id="schedule-export-format"
+              label={m.export_format_label()}
               value={format}
-              onValueChange={(value) => {
+              options={FORMATS.map((option) => ({
+                value: option.format,
+                label: option.label(),
+              }))}
+              onChange={(value) => {
                 const option = FORMATS.find((item) => item.format === value);
                 if (option) setFormat(option.format);
               }}
-            >
-              {FORMATS.map((option) => (
-                <Label key={option.format} className="font-normal">
-                  <RadioGroupItem value={option.format} />
-                  {option.label()}
-                </Label>
-              ))}
-            </RadioGroup>
-          </div>
-          <div className="space-y-2">
-            <p className="text-muted-foreground">{m.export_split_label()}</p>
-            <RadioGroup
-              aria-label={m.export_split_label()}
+            />
+            <ScheduleExportSplitPicker
+              options={splits}
               value={chosenSplit}
-              onValueChange={(value) => {
-                const option = SPLITS.find((item) => item.split === value);
-                if (option) setSplit(option.split);
-              }}
-            >
-              {splits.map((option) => (
-                <Label key={option.split} className="font-normal">
-                  <RadioGroupItem value={option.split} />
-                  {option.label()}
-                </Label>
-              ))}
-            </RadioGroup>
+              onChange={setSplit}
+              partCount={exported?.parts.length}
+            />
           </div>
-          <ScheduleExportGroups ministryId={ministryId} cycleId={cycleId} />
+          {range ? (
+            <div className="grid grid-cols-2 gap-3 md:max-w-md">
+              {(['from', 'to'] as const).map((side) => (
+                <div key={side} className="space-y-1">
+                  <Label id={`schedule-export-${side}`}>
+                    {side === 'from' ? m.export_from() : m.export_to()}
+                  </Label>
+                  <DatePickerField
+                    aria-labelledby={`schedule-export-${side}`}
+                    value={range[side]}
+                    onChange={(day) => setRange({ ...range, [side]: day })}
+                    minDate={selected.startDate}
+                    maxDate={selected.endDate}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <ScheduleExportGroups ministryId={ministryId} cycleId={selected.id} />
         </div>
         {refused ? (
           <Alert role="alert" variant="destructive" className="mt-4">
@@ -298,7 +320,7 @@ export function ScheduleExport({
             <AlertDescription>{m.export_table_image_notice()}</AlertDescription>
           </Alert>
         ) : null}
-        <div className="mt-4">
+        <div className="mt-4 min-w-0">
           {!online ? (
             <p className="text-muted-foreground text-sm">
               {m.export_offline()}
@@ -306,7 +328,11 @@ export function ScheduleExport({
           ) : refused || !ready ? null : isExcel ? (
             <ScheduleExportWorkbookPreview sheets={workbook.sheets} />
           ) : (
-            <ScheduleExportPreview settings={settled} partNames={partNames} />
+            <ScheduleExportPreview
+              settings={settled}
+              partNames={partNames}
+              busy={changing}
+            />
           )}
         </div>
       </ResponsiveFormSurface>

@@ -1,5 +1,3 @@
-import type { GetScheduleExportDataSplit } from '@/infrastructure/api/churchAPI.schemas';
-
 /** Formato: the card images, the PDF table or the table image. */
 export type ExportFormat = 'cards' | 'pdf' | 'png';
 
@@ -8,6 +6,9 @@ export interface PreviewRange {
   to: string;
 }
 
+/** One way Separar splits; several split in priority order. */
+export type ExportSplitBy = 'group' | 'week' | 'sector' | 'role';
+
 /** What one export is: the preview, the files and their summary follow it. */
 export interface ScheduleExportSettings {
   ministryId: string;
@@ -15,8 +16,8 @@ export interface ScheduleExportSettings {
   format: ExportFormat;
   /** Null: the whole Cycle. */
   range: PreviewRange | null;
-  /** Separar; left out for one part. */
-  split?: GetScheduleExportDataSplit;
+  /** Separar's ways, comma-separated in priority order; left out for one part. */
+  split?: string;
 }
 
 export interface ScheduleExportPreviewProps {
@@ -24,6 +25,8 @@ export interface ScheduleExportPreviewProps {
   settings: ScheduleExportSettings;
   /** Each part's name, in order, to label a split's table images. */
   partNames: (string | null)[];
+  /** The settings are still settling: the pages shown are the last ones. */
+  busy?: boolean;
 }
 
 /** One page or image of the export; `part` is set on a split's images. */

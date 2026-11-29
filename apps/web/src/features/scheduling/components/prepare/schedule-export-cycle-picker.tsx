@@ -11,6 +11,7 @@ import type {
 } from './schedule-export-cycle-picker.types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import type { ListScheduleExportCycles200CyclesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { exportApi } from '@/utils/api-instances';
@@ -57,6 +58,8 @@ export function ScheduleExportCyclePicker({
     onChange(cycle);
   };
   const years = new Map<string, ListScheduleExportCycles200CyclesItem[]>();
+  // 44px arrows in the phone sheet, like every other control there.
+  const iconSize = useFormControlSize() === 'touch' ? 'icon-touch' : 'icon';
   for (const cycle of found.data?.cycles ?? []) {
     const year = cycle.startDate.slice(0, 4);
     years.set(year, [...(years.get(year) ?? []), cycle]);
@@ -66,7 +69,7 @@ export function ScheduleExportCyclePicker({
       <div className="flex items-center gap-1">
         <Button
           variant="outline"
-          size="icon"
+          size={iconSize}
           aria-label={m.export_previous_cycle()}
           disabled={!previous}
           onClick={() => previous && choose(previous)}
@@ -84,7 +87,7 @@ export function ScheduleExportCyclePicker({
         </Button>
         <Button
           variant="outline"
-          size="icon"
+          size={iconSize}
           aria-label={m.export_next_cycle()}
           disabled={!next}
           onClick={() => next && choose(next)}

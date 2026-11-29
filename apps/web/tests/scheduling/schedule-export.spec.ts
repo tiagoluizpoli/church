@@ -27,8 +27,8 @@ test('a leader opens Exportar on a Schedule, sees the preview and downloads the 
     name: m.export_dialog_title({}, ptBR),
   });
   await expect(
-    dialog.getByRole('radio', { name: m.export_format_cards({}, ptBR) }),
-  ).toBeChecked();
+    dialog.getByRole('combobox', { name: m.export_format_label({}, ptBR) }),
+  ).toContainText(m.export_format_cards({}, ptBR));
   // The preview is the server's own render of the cards.
   await expect(
     dialog.getByRole('img', {

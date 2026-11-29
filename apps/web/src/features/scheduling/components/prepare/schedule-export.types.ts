@@ -1,5 +1,7 @@
-import type { ExportFormat } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
-import type { GetScheduleExportDataSplit } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  ExportFormat,
+  ExportSplitBy,
+} from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 
 export interface ScheduleExportProps {
   ministryId: string;
@@ -19,5 +21,15 @@ export interface ExportRange {
 }
 
 export interface SplitQueryInput {
-  split: GetScheduleExportDataSplit;
+  /** In priority order; empty keeps one part. */
+  split: ExportSplitBy[];
+}
+
+export interface ExportSelectProps {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+  className?: string;
 }

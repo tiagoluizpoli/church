@@ -58,6 +58,7 @@ export class DrizzleScheduleExportRepository
       return null;
     }
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one row, an aggregate grouped by the given Ministry and Cycle
     const [row] = await db
       .select({
         ministryName: ministry.name,

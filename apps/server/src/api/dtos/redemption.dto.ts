@@ -8,7 +8,11 @@ import type {
 } from '../../domain/contracts/application/redemption-manager';
 import type { TransferPreview } from '../../domain/contracts/application/volunteer-transfer-manager';
 import type { RedemptionBundleMinistry } from '../../domain/entities/redemption-bundle';
-import { idSchema } from './id.dto';
+import {
+  churchInvitationIdSchema,
+  idSchema,
+  ministryInvitationIdSchema,
+} from './id.dto';
 
 const ministryAccessLevelValues = ['volunteer', 'leader'] as const;
 const terminalFailureReasons = [
@@ -17,8 +21,14 @@ const terminalFailureReasons = [
   'IDENTITY_FAILED',
 ] as const;
 
-export const redemptionParamsSchema = z.object({
-  invitationId: idSchema,
+/** Every route under a Church Invitation's `/:invitationId`. */
+export const churchInvitationRedemptionParamsSchema = z.object({
+  invitationId: churchInvitationIdSchema,
+});
+
+/** Every route under a Ministry Invitation's `/:invitationId`. */
+export const ministryInvitationRedemptionParamsSchema = z.object({
+  invitationId: ministryInvitationIdSchema,
 });
 
 export const redeemNewUserBodySchema = z.object({

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AssignmentId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
@@ -80,7 +79,7 @@ export class SwapRequestController implements FastifyController {
             this.swapRequestManager.raise({
               churchId: request.churchId,
               userId: request.userId,
-              assignmentId: AssignmentId.from(assignmentId),
+              assignmentId,
               note: body.note,
             }),
         });
@@ -115,7 +114,7 @@ export class SwapRequestController implements FastifyController {
             this.swapRequestManager.withdraw({
               churchId: request.churchId,
               userId: request.userId,
-              assignmentId: AssignmentId.from(assignmentId),
+              assignmentId,
             }),
         });
         return reply.status(204).send(null);

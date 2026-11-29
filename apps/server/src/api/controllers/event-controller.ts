@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { EventId, MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IEventManager } from '../../domain/contracts/application/event-manager';
@@ -22,7 +21,7 @@ import {
   listEventsQuerySchema,
   scheduleBuilderDataResponseSchema,
 } from '../dtos/event.dto';
-import { idSchema } from '../dtos/id.dto';
+import { eventIdSchema, ministryIdSchema } from '../dtos/id.dto';
 import type { EventControllerDependencies } from './event-controller.types';
 
 export class EventController implements FastifyController {
@@ -66,8 +65,8 @@ export class EventController implements FastifyController {
           description:
             'Get the EventTimeBlocks, Shifts, and eligible Volunteers needed to build a schedule for an Event.',
           querystring: z.object({
-            eventId: idSchema,
-            ministryId: idSchema.optional(),
+            eventId: eventIdSchema,
+            ministryId: ministryIdSchema.optional(),
           }),
           response: {
             200: scheduleBuilderDataResponseSchema,
@@ -83,9 +82,9 @@ export class EventController implements FastifyController {
         const { eventId, ministryId } = request.query;
         const data = await this.eventManager.getScheduleBuilderData({
           churchId: request.churchId,
-          eventId: EventId.from(eventId),
+          eventId,
           userId: request.userId,
-          ministryId: ministryId ? MinistryId.from(ministryId) : undefined,
+          ministryId,
         });
         return reply.send(eventMapper.scheduleBuilderToResponse(data));
       },
@@ -113,12 +112,12 @@ export class EventController implements FastifyController {
         await assertMinistryManagement({
           authorityGuard: this.authorityGuard,
           request,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
 
         const events = await this.eventManager.listEvents({
           churchId: request.churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
           status: status as EventStatus | undefined,
         });
         return reply.send(eventMapper.listToResponse(events));

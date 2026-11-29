@@ -1,4 +1,3 @@
-import { CycleId, MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
@@ -99,7 +98,7 @@ export class PrepareScheduleController implements FastifyController {
           ministryIds: scope.kind === 'church' ? undefined : scope.ministryIds,
           filters: {
             ...filters,
-            ministryId: ministryId ? MinistryId.from(ministryId) : undefined,
+            ministryId,
           },
           cursor,
           limit,
@@ -164,8 +163,8 @@ export class PrepareScheduleController implements FastifyController {
         const schedule = await this.scheduleReadModel.getSchedule({
           churchId,
           ministryIds: scope.kind === 'church' ? undefined : scope.ministryIds,
-          ministryId: MinistryId.from(ministryId),
-          cycleId: CycleId.from(cycleId),
+          ministryId,
+          cycleId,
         });
         return reply.send(participationMapper.scheduleToResponse(schedule));
       },

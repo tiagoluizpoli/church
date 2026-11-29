@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { CycleId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ICycleManager } from '../../domain/contracts/application/cycle-manager';
@@ -198,7 +197,7 @@ export class CycleAdminController implements FastifyController {
         const { cycleId } = request.params;
         const details = await this.cycleManager.getCycle({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
         });
         return reply.send(cycleMapper.detailsToResponse(details));
       },
@@ -225,7 +224,7 @@ export class CycleAdminController implements FastifyController {
         const { cycleId } = request.params;
         const summary = await this.cycleManager.getSendSummary({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
         });
         return reply.send(summary);
       },
@@ -252,7 +251,7 @@ export class CycleAdminController implements FastifyController {
         const { cycleId } = request.params;
         await this.cycleManager.sendCycle({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
         });
         return reply.status(204).send(null);
       },
@@ -281,7 +280,7 @@ export class CycleAdminController implements FastifyController {
         const body = request.body;
         const cycle = await this.cycleManager.updateCycle({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
           name: body.name,
           startDate: dateFromCalendarDayString({ value: body.startDate }),
           endDate: dateFromCalendarDayString({ value: body.endDate }),
@@ -312,7 +311,7 @@ export class CycleAdminController implements FastifyController {
         const { cycleId } = request.params;
         await this.cycleManager.deleteCycle({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
         });
         return reply.status(204).send(null);
       },

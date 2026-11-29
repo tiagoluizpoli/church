@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { MinistryId, RoleId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryRoleManager } from '../../domain/contracts/application/ministry-role-manager';
@@ -77,7 +76,7 @@ export class MinistryRoleController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({
           authorityGuard,
           request,
@@ -111,7 +110,7 @@ export class MinistryRoleController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({
           authorityGuard,
           request,
@@ -148,7 +147,7 @@ export class MinistryRoleController implements FastifyController {
       },
       async (request, reply) => {
         const { params } = request;
-        const ministryId = MinistryId.from(params.ministryId);
+        const { ministryId } = params;
         await assertMinistryManagement({
           authorityGuard,
           request,
@@ -158,7 +157,7 @@ export class MinistryRoleController implements FastifyController {
         const role = await this.ministryRoleManager.rename({
           churchId: request.churchId,
           ministryId,
-          roleId: RoleId.from(params.roleId),
+          roleId: params.roleId,
           name,
         });
         return reply.send(roleMapper.toResponse(role));
@@ -185,7 +184,7 @@ export class MinistryRoleController implements FastifyController {
       },
       async (request, reply) => {
         const { params } = request;
-        const ministryId = MinistryId.from(params.ministryId);
+        const { ministryId } = params;
         await assertMinistryManagement({
           authorityGuard,
           request,
@@ -194,7 +193,7 @@ export class MinistryRoleController implements FastifyController {
         await this.ministryRoleManager.archive({
           churchId: request.churchId,
           ministryId,
-          roleId: RoleId.from(params.roleId),
+          roleId: params.roleId,
         });
         return reply.status(204).send(null);
       },

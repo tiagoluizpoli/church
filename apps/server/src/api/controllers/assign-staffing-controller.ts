@@ -1,9 +1,7 @@
 import { NotFoundError } from '@church/core';
 import { z } from 'zod';
 import {
-  AssignmentId,
-  MinistryParticipationId,
-  ShiftId,
+  type ShiftId,
   ShiftRequirementId,
   VolunteerId,
 } from '../../domain/branded-ids';
@@ -38,14 +36,20 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { assignmentParamsSchema, idSchema } from '../dtos/id.dto';
+import {
+  assignmentParamsSchema,
+  ministryParticipationIdSchema,
+  shiftIdSchema,
+} from '../dtos/id.dto';
 import type {
   AssertAssignmentScopeInput,
   AssignStaffingControllerDependencies,
 } from './assign-staffing-controller.types';
 
-const shiftParamsSchema = z.object({ shiftId: idSchema });
-const participationParamsSchema = z.object({ participationId: idSchema });
+const shiftParamsSchema = z.object({ shiftId: shiftIdSchema });
+const participationParamsSchema = z.object({
+  participationId: ministryParticipationIdSchema,
+});
 
 /**
  * Assign routes that staff Shifts, under `/assign`: eligible Volunteers,
@@ -117,7 +121,7 @@ export class AssignStaffingController implements FastifyController {
         const volunteers =
           await this.scheduleBuilderReader.listEligibleVolunteers({
             churchId: request.churchId,
-            shiftId: ShiftId.from(shiftId),
+            shiftId,
           });
         return reply.send(
           assignMapper.eligibleVolunteerListToResponse(volunteers),
@@ -154,7 +158,7 @@ export class AssignStaffingController implements FastifyController {
 
         const input = {
           churchId: request.churchId,
-          shiftId: ShiftId.from(shiftId),
+          shiftId,
           volunteerId: VolunteerId.from(body.volunteerId),
           actorId: request.userId,
           shiftRequirementId: ShiftRequirementId.from({
@@ -190,7 +194,7 @@ export class AssignStaffingController implements FastifyController {
         await this.assertAssignmentScope({ request, assignmentId });
 
         await this.assignmentManager.deleteAssignment({
-          assignmentId: AssignmentId.from(assignmentId),
+          assignmentId,
           churchId: request.churchId,
           actorId: request.userId,
         });
@@ -220,7 +224,7 @@ export class AssignStaffingController implements FastifyController {
         const body = request.body;
         const moved = await this.assignmentManager.moveParticipationAssignment({
           churchId: request.churchId,
-          assignmentId: AssignmentId.from(assignmentId),
+          assignmentId,
           shiftRequirementId: ShiftRequirementId.from({
             raw: body.shiftRequirementId,
           }),
@@ -256,7 +260,7 @@ export class AssignStaffingController implements FastifyController {
         const reassigned =
           await this.assignmentManager.reassignParticipationAssignment({
             churchId: request.churchId,
-            assignmentId: AssignmentId.from(assignmentId),
+            assignmentId,
             volunteerId: VolunteerId.from(body.volunteerId),
             actorId: request.userId,
           });
@@ -291,7 +295,7 @@ export class AssignStaffingController implements FastifyController {
 
         const completion = await this.scheduleReadModel.getCompletion({
           churchId: request.churchId,
-          participationId: MinistryParticipationId.from(participationId),
+          participationId,
         });
         return reply.send(assignMapper.completionToResponse(completion));
       },
@@ -311,7 +315,7 @@ export class AssignStaffingController implements FastifyController {
     try {
       const assignment = await this.assignmentManager.getAssignment({
         churchId: request.churchId,
-        assignmentId: AssignmentId.from(assignmentId),
+        assignmentId,
       });
       shiftId = assignment.shiftId;
     } catch (error) {

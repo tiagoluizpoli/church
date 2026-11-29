@@ -1,6 +1,5 @@
 import type { AppConfig } from '@church/app-config';
 import { z } from 'zod';
-import { CycleId, MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAssignmentManager } from '../../domain/contracts/application/assignment-manager';
 import type { IAssignmentProposalManager } from '../../domain/contracts/application/assignment-proposal-manager';
@@ -34,11 +33,11 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { idSchema } from '../dtos/id.dto';
+import { ministryIdSchema } from '../dtos/id.dto';
 import { requestCaller } from '../utils/request-caller';
 import type { AssignCycleControllerDependencies } from './assign-cycle-controller.types';
 
-const cycleMinistryQuerySchema = z.object({ ministryId: idSchema });
+const cycleMinistryQuerySchema = z.object({ ministryId: ministryIdSchema });
 
 /**
  * Assign routes for one Ministry's Schedule across a Cycle, under `/assign`:
@@ -114,7 +113,7 @@ export class AssignCycleController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -124,8 +123,8 @@ export class AssignCycleController implements FastifyController {
 
         const view = await this.scheduleBuilderReader.getCycleBuilderData({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          ministryId: MinistryId.from(ministryId),
+          cycleId,
+          ministryId,
           userId: request.userId,
         });
         return reply.send(cycleBuilderMapper.toResponse(view));
@@ -157,7 +156,7 @@ export class AssignCycleController implements FastifyController {
 
           const decision = await this.authorityGuard.decideManageMinistry({
             ...requestCaller({ request }),
-            ministryId: MinistryId.from(ministryId),
+            ministryId,
           });
           await assertAllowedDecision({
             authorityGuard: this.authorityGuard,
@@ -167,8 +166,8 @@ export class AssignCycleController implements FastifyController {
 
           const items = await this.assignmentManager.listAuditLogForCycle({
             churchId: request.churchId,
-            cycleId: CycleId.from(cycleId),
-            ministryId: MinistryId.from(ministryId),
+            cycleId,
+            ministryId,
           });
           return reply.send(assignmentMapper.auditListToResponse(items));
         },
@@ -200,7 +199,7 @@ export class AssignCycleController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -211,8 +210,8 @@ export class AssignCycleController implements FastifyController {
         const proposal =
           await this.assignmentProposalManager.getAssignmentProposal({
             churchId: request.churchId,
-            cycleId: CycleId.from(cycleId),
-            ministryId: MinistryId.from(ministryId),
+            cycleId,
+            ministryId,
           });
         return reply.send(assignMapper.proposalToResponse(proposal));
       },
@@ -246,7 +245,7 @@ export class AssignCycleController implements FastifyController {
         // Checked again on every attempt, recovery included.
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -258,8 +257,8 @@ export class AssignCycleController implements FastifyController {
         const outcome =
           await this.assignmentProposalManager.applyAssignmentProposal({
             churchId: request.churchId,
-            cycleId: CycleId.from(cycleId),
-            ministryId: MinistryId.from(ministryId),
+            cycleId,
+            ministryId,
             actorId: request.userId,
             applicationKey,
             reviewToken,
@@ -295,7 +294,7 @@ export class AssignCycleController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -306,8 +305,8 @@ export class AssignCycleController implements FastifyController {
         const body = request.body;
         const view = await this.schedulePublisher.publishCycle({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          ministryId: MinistryId.from(ministryId),
+          cycleId,
+          ministryId,
           userId: request.userId,
           confirmBelowFull: body.confirmBelowFull,
         });
@@ -337,7 +336,7 @@ export class AssignCycleController implements FastifyController {
         const { ministryId } = request.query;
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -346,8 +345,8 @@ export class AssignCycleController implements FastifyController {
         });
         const result = await this.schedulePublisher.sendScheduleUpdates({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          ministryId: MinistryId.from(ministryId),
+          cycleId,
+          ministryId,
           userId: request.userId,
         });
         return reply.send(result);

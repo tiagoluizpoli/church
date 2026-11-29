@@ -10,7 +10,11 @@ import {
   type Ministry,
 } from '../../domain/entities/ministry';
 import { decodeMinistryListCursor } from '../../domain/ministry-list-cursor';
-import { idSchema, ministryParamsSchema } from './id.dto';
+import {
+  idSchema,
+  ministryInvitationIdSchema,
+  ministryParamsSchema,
+} from './id.dto';
 
 /** The single trim point for Ministry names; uniqueness is the database's. */
 export const ministryNameBodySchema = z.object({
@@ -121,5 +125,5 @@ export const ministryMapper = {
 };
 
 export const ministryInvitationParamsSchema = ministryParamsSchema.extend({
-  invitationId: idSchema,
+  invitationId: ministryInvitationIdSchema,
 });

@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  CycleId,
-  EventId,
-  EventTemplateId,
-  EventTimeBlockId,
-} from '../../domain/branded-ids';
+import { EventTemplateId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IPlanningEventManager } from '../../domain/contracts/application/planning-event-manager';
@@ -108,7 +103,7 @@ export class PlanningEventAdminController implements FastifyController {
         const body = request.body;
         const result = await this.planningEventManager.generateFromTemplates({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
           templateIds: body.templateIds.map(EventTemplateId.from),
         });
         return reply
@@ -140,7 +135,7 @@ export class PlanningEventAdminController implements FastifyController {
         const graph = await this.planningEventManager.createEvent({
           churchId: request.churchId,
           actingUserId: request.userId,
-          cycleId: CycleId.from(cycleId),
+          cycleId,
           ...planningEventBodyMapper.create(request.body),
         });
         return reply.status(201).send(eventGraphMapper.toResponse(graph));
@@ -169,8 +164,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const graph = await this.planningEventManager.updateEvent({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           ...planningEventBodyMapper.update(request.body),
         });
         return reply.send(eventGraphMapper.toResponse(graph));
@@ -199,8 +194,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const details = {
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           ...planningEventBodyMapper.details(request.body),
         };
         const graph =
@@ -227,8 +222,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         await this.planningEventManager.deleteEvent({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
         });
         return reply.status(204).send(null);
       },
@@ -255,8 +250,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const impact = await this.planningEventManager.previewCancellation({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: { kind: 'event' },
         });
         return reply.send(impact);
@@ -288,8 +283,8 @@ export class PlanningEventAdminController implements FastifyController {
         const impact = await this.planningEventManager.confirmCancellation({
           hidden,
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: { kind: 'event' },
           actingUserId: request.userId,
         });
@@ -321,8 +316,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { hidden } = request.body;
         await this.planningEventManager.setHidden({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: { kind: 'event' },
           hidden,
         });
@@ -354,11 +349,11 @@ export class PlanningEventAdminController implements FastifyController {
         const { hidden } = request.body;
         await this.planningEventManager.setHidden({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: {
             kind: 'eventTimeBlock',
-            eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+            eventTimeBlockId,
           },
           hidden,
         });
@@ -389,8 +384,8 @@ export class PlanningEventAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: { kind: 'event' } as const,
           start: dateFromInstantString({ value: body.start }),
         };
@@ -423,8 +418,8 @@ export class PlanningEventAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: { kind: 'event' } as const,
           start: dateFromInstantString({ value: body.start }),
           actingUserId: request.userId,
@@ -458,8 +453,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const preview = await this.planningEventManager.previewEdit({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           ...planningEventBodyMapper.edit(request.body),
         });
         return reply.send(eventEditPreviewMapper.toResponse(preview));
@@ -489,8 +484,8 @@ export class PlanningEventAdminController implements FastifyController {
         const { cycleId, eventId } = request.params;
         const result = await this.planningEventManager.confirmEdit({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           ...planningEventBodyMapper.edit(request.body),
           actingUserId: request.userId,
         });

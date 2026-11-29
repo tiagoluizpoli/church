@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CycleId, MinistryId } from '../../domain/branded-ids';
+import { MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IAvailabilityCheckManager } from '../../domain/contracts/application/availability-check-manager';
@@ -112,7 +112,7 @@ export class PrepareAvailabilityController implements FastifyController {
         const result = await this.availabilityCheckManager.askSchedule({
           churchId: request.churchId,
           ministryId: MinistryId.from(ministryId),
-          cycleId: CycleId.from(cycleId),
+          cycleId,
           answerBy,
         });
         return reply.send(result);
@@ -156,7 +156,7 @@ export class PrepareAvailabilityController implements FastifyController {
         await this.availabilityCheckManager.setDeadline({
           churchId: request.churchId,
           ministryId: MinistryId.from(ministryId),
-          cycleId: CycleId.from(cycleId),
+          cycleId,
           answerBy,
         });
         return reply.send({ answerBy });
@@ -199,7 +199,7 @@ export class PrepareAvailabilityController implements FastifyController {
         const result = await this.availabilityCheckManager.remindSchedule({
           churchId: request.churchId,
           ministryId: MinistryId.from(ministryId),
-          cycleId: CycleId.from(cycleId),
+          cycleId,
         });
         return reply.send(result);
       },
@@ -232,7 +232,7 @@ export class PrepareAvailabilityController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -243,8 +243,8 @@ export class PrepareAvailabilityController implements FastifyController {
         const answers =
           await this.availabilityCheckManager.listCycleCheckStatuses({
             churchId: request.churchId,
-            cycleId: CycleId.from(cycleId),
-            ministryId: MinistryId.from(ministryId),
+            cycleId,
+            ministryId,
             status,
             q,
             cursor,

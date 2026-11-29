@@ -14,7 +14,7 @@ import {
   eventTimeBlockMapper,
   eventTimeBlockResponseSchema,
 } from './event-time-block.dto';
-import { idSchema } from './id.dto';
+import { cycleIdSchema, eventIdSchema, idSchema } from './id.dto';
 import { timeBlockPlaceFields, withOnePlace } from './time-block-place.dto';
 
 const planningEventTimeBlockFieldsSchema = z.object({
@@ -28,8 +28,8 @@ const planningEventTimeBlockFieldsSchema = z.object({
 /** A complete Draft Event: its fields and every Time block, saved together. */
 /** Path params of a route nested under one planning Event of a Cycle. */
 export const cycleEventParamsSchema = z.object({
-  cycleId: idSchema,
-  eventId: idSchema,
+  cycleId: cycleIdSchema,
+  eventId: eventIdSchema,
 });
 
 export const createPlanningEventBodySchema = z.object({

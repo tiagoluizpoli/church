@@ -11,7 +11,7 @@ import type {
   UsualSetupEntryInput,
   UsualSetupShiftSplit,
 } from '../../domain/entities/usual-setup';
-import { idSchema, ministryParamsSchema } from './id.dto';
+import { ministryParamsSchema, templateTimeBlockIdSchema } from './id.dto';
 
 const usualSetupHeadcountSchema = z.object({
   shiftIndex: z.number().int().min(0),
@@ -144,5 +144,5 @@ export const usualSetupMapper = {
 };
 
 export const usualSetupBlockParamsSchema = ministryParamsSchema.extend({
-  sourceTemplateTimeBlockId: idSchema,
+  sourceTemplateTimeBlockId: templateTimeBlockIdSchema,
 });

@@ -1,4 +1,3 @@
-import { MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IEventGroupManager } from '../../domain/contracts/application/event-group-manager';
@@ -69,7 +68,7 @@ export class EventGroupController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({ authorityGuard, request, ministryId });
         return reply.send(
           await this.eventGroupManager.read({
@@ -95,7 +94,7 @@ export class EventGroupController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({ authorityGuard, request, ministryId });
         const { groups, catchAllName } = request.body;
         return reply.send(

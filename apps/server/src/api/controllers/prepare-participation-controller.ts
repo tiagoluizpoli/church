@@ -1,10 +1,4 @@
 import { z } from 'zod';
-import {
-  CycleId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-} from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IAvailabilityCheckManager } from '../../domain/contracts/application/availability-check-manager';
@@ -23,7 +17,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { idSchema, ministryParamsSchema } from '../dtos/id.dto';
+import { ministryIdSchema, ministryParamsSchema } from '../dtos/id.dto';
 import {
   askPreviewResponseSchema,
   cycleParticipationQuerystringSchema,
@@ -42,7 +36,7 @@ import { requestCaller } from '../utils/request-caller';
 import type { PrepareParticipationControllerDependencies } from './prepare-participation-controller.types';
 
 const cycleParticipationQuerySchema = z.object({
-  ministryId: idSchema,
+  ministryId: ministryIdSchema,
 });
 
 /**
@@ -122,7 +116,7 @@ export class PrepareParticipationController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -132,8 +126,8 @@ export class PrepareParticipationController implements FastifyController {
 
         const view = await this.prepareManager.getCycleParticipation({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          ministryId: MinistryId.from(ministryId),
+          cycleId,
+          ministryId,
           filters: {
             day,
             q,
@@ -169,7 +163,7 @@ export class PrepareParticipationController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -179,8 +173,8 @@ export class PrepareParticipationController implements FastifyController {
 
         const preview = await this.availabilityCheckManager.getAskPreview({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          ministryId: MinistryId.from(ministryId),
+          cycleId,
+          ministryId,
         });
         return reply.send(preview);
       },
@@ -208,7 +202,7 @@ export class PrepareParticipationController implements FastifyController {
 
         const decision = await this.authorityGuard.decideManageMinistry({
           ...requestCaller({ request }),
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await assertAllowedDecision({
           authorityGuard: this.authorityGuard,
@@ -218,7 +212,7 @@ export class PrepareParticipationController implements FastifyController {
 
         const views = await this.scheduleReadModel.listScheduleSummaries({
           churchId: request.churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         return reply.send(
           participationMapper.scheduleSummaryListToResponse(views),
@@ -261,8 +255,8 @@ export class PrepareParticipationController implements FastifyController {
 
         const view = await this.prepareManager.savePreparation({
           churchId: request.churchId,
-          participationId: MinistryParticipationId.from(participationId),
-          eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+          participationId,
+          eventTimeBlockId,
           ...preparationMapper.fromBody(request.body),
         });
         return reply.send(

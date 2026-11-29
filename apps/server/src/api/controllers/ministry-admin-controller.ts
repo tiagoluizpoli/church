@@ -1,4 +1,3 @@
-import { MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
@@ -69,7 +68,7 @@ export class MinistryAdminController implements FastifyController {
         const body = request.body;
         const ministry = await this.ministryManager.setDefaultDirection({
           churchId: request.churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
           defaultDirection: body.defaultDirection,
         });
         return reply.send(ministryMapper.toResponse(ministry));

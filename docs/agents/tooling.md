@@ -1102,43 +1102,149 @@ in milliseconds.
 without ssh, and every machine in the hosts file, over ssh in a login shell
 (`bash -lc`), so it sees the PATH a worker there would. Machines run in
 parallel, each within one deadline (60 s;
-`CHURCH_HOSTS_CHECK_TIMEOUT_SECONDS` overrides it). The coordinator runs it
-before placing workers.
+`CHURCH_HOSTS_CHECK_TIMEOUT_SECONDS` overrides it).
 
-- **Hosts file.** `church-hosts.json` in the git common directory, beside
-  `church-shared.env`, so the repository names no machine.
-  `tooling/hosts/church-hosts.example.json` shows the shape: an optional
-  `local` entry for this machine (`name`, `services`, `workerCap`) and a
-  `machines` list, each with `name`, `ssh` (a destination or ssh-config
-  `Host`), `clonePath` (absolute or `~/`), `services` (`local` or `tunnel`),
-  `tunnelPostgresPort` (tunnel mode only) and `workerCap`. A malformed file is
-  refused, naming the field. Without the file only this machine is checked.
-- **Report.** One line per check, `pass`, `warn` or `fail` with its fix, then
-  each machine's verdict: `ready`, `ready with warnings` (warns only) or
-  `not ready` (any fail). It exits 1 when any machine is not ready.
-- **Read-only.** No probe fetches, pulls, writes or starts anything (Docker
-  is only asked `docker info` and `docker ps`): git runs
-  with `--no-optional-locks`, and `develop` is compared with what
-  `git ls-remote origin develop` reports. The `worktrunk` check reads the
-  git config entry itself, because `wt config state default-branch get`
-  caches what it detects.
+**Before placing workers**, the coordinator runs `bun run hosts:check` and
+places only on what it reports now, never on notes from an earlier run. A
+`not ready` machine takes no worker. Neither does one whose `load` warns or
+fails. Keep each machine at or under its `workerCap`: the command shows the
+cap but does not count running workers.
 
-| Check | Fails or warns when | Fix |
+### Add a machine
+
+On the new machine:
+
+1. Accept the coordinator's key for ssh. The check never prompts
+   (`BatchMode=yes`), so run `ssh <destination> true` from the coordinator
+   once to record the host key.
+2. Clone the repository.
+3. Install `mise` and put its shims on the login shell's PATH
+   (`eval "$(mise activate bash --shims)"` in `~/.profile`, or in
+   `~/.bash_profile` when that exists). Then run `mise trust && mise install`
+   in the clone.
+4. `gh auth login`.
+5. In the clone: `wt config state default-branch set develop`.
+6. Set up its services: Docker usable by that user (`local` mode), or a
+   [tunnel](#a-machine-without-docker) (`tunnel` mode).
+7. If Orca places workers there, point the Orca project at the same clone
+   path the hosts file will list. `hosts:check` can't see Orca's registrations,
+   and a project path that no longer exists fails every worker start with
+   `spawn git ENOENT`.
+
+On the coordinator's machine:
+
+8. Add the machine to `church-hosts.json` in the git common directory, beside
+   `church-shared.env`, so the repository names no machine. Create it from the
+   example, then replace every example value (delete the example entry):
+
+   ```sh
+   cp -n tooling/hosts/church-hosts.example.json \
+     "$(git rev-parse --git-common-dir)/church-hosts.json"
+   ```
+
+9. Run `bun run hosts:check -- <name>` and fix each line that isn't `pass`.
+
+The file holds an optional `local` entry for the coordinator's machine and a
+`machines` list. Without a `local` entry that machine is `this machine`, in
+`local` mode with a `workerCap` of 1. Without the file only that machine is
+checked.
+
+| Field | In | Value |
 | --- | --- | --- |
-| `reachable` | ssh can't connect or log in (fail) | the ssh target, its name resolution, the key it accepts |
-| `clone` | `clonePath` is missing, not a git clone, or not this repository (fail) | clone there, or correct `clonePath` |
-| `develop` | no `develop` (fail); behind, ahead of or diverged from origin's (warn) | `git pull` on `develop` |
+| `name` | both | unique; what the report prints and `hosts:check` takes |
+| `ssh` | `machines` | a destination (`user@host`) or an ssh-config `Host`; one word |
+| `clonePath` | `machines` | the primary checkout there, absolute or `~/…` |
+| `services` | both | `local` (Docker there) or `tunnel` |
+| `tunnelPostgresPort` | both, `tunnel` mode only | `5444`, the port every worktree connects to |
+| `workerCap` | both | positive integer: the most workers to run there at once |
+
+A malformed file or an unknown field is refused, naming the field.
+
+### Checks and fixes
+
+The report has one line per check, `pass`, `warn` or `fail` with its fix, then
+each machine's verdict: `ready`, `ready with warnings` (warns only) or
+`not ready` (any fail). It exits 1 when any machine is not ready. A failed
+`reachable` or `clone` ends that machine's checks, and so does the deadline,
+so rerun after the fix.
+
+| Check | What it checks; fails or warns when | Fix |
+| --- | --- | --- |
+| `reachable` | ssh connects and logs in, and a login shell runs (fail) | correct the ssh target, its name resolution or the key it accepts; make `bash -lc` start cleanly |
+| `clone` | `clonePath` exists and is a git clone of this repository (fail) | clone there, or correct `clonePath` |
+| `develop` | the clone's `develop` against origin's: missing (fail) | `git switch develop` |
+| | behind (warn) | `git pull` on `develop` |
+| | ahead or diverged (warn) | push those commits, or reconcile with `origin/develop` |
+| | origin can't be read (warn) | make `git ls-remote origin develop` work in the clone |
 | `working tree` | uncommitted changes (warn) | commit or stash them |
-| `bun` | `bun --version` in the clone isn't the `packageManager` pin, or bun is missing (fail) | `mise install` in the clone |
-| `mise` | `mise` isn't on the login shell's PATH (fail) | install it; `mise activate bash`, or its shims, in the login profile |
-| `gh` | `gh auth status` fails, or `gh` is missing (fail) | `gh auth login` there |
-| `worktrunk` | the clone's `worktrunk.default-branch` isn't `develop`, or is unset (fail) | `wt config state default-branch set develop` in the clone |
-| `services` | local mode: `docker info` fails or `docker` is missing; tunnel mode: nothing answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | start Docker and give the user its socket, or open the tunnel; or change `services` |
-| `dev ports` | local mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
-| `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: can't start a worker (warn); at or above 80% (fail). The line shows the machine's `workerCap` | wait, or move work elsewhere |
+| | `git status` fails (warn) | repair the clone |
+| `bun` | `bun --version` in the clone is the `packageManager` pin; another version or no bun (fail) | `mise install` in the clone |
+| `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
+| `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
+| `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
+| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket, or switch to `tunnel` |
+| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | open the tunnel, or correct `tunnelPostgresPort` |
+| `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
+| | `ss` is missing or fails (warn) | install `iproute2` |
+| `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |
+| | either at or above 80% (fail) | move or stop work there |
+| | `nproc`, `free` or `uptime` is missing or unreadable (fail) | install `procps` |
+| any | `no answer within <n>s` (fail) | check that the machine is up and not overloaded |
 
 The 70% start limit and 80% ceiling are the owner's run rules, written once in
-`tooling/hosts/probes.ts`. A warn on `load` still means no new worker there.
+`tooling/hosts/probes.ts`.
+
+Every check is read-only: nothing is fetched, pulled, written or started
+(Docker is only asked `docker info` and `docker ps`). git runs with
+`--no-optional-locks`, `develop` is compared with what
+`git ls-remote origin develop` reports, and `worktrunk` reads the git config
+entry itself, because `wt config state default-branch get` caches what it
+detects.
+
+### A machine without Docker
+
+It uses the PostgreSQL and storage of a machine that has Docker, through an
+ssh tunnel. `env:local` always writes `127.0.0.1:5444` (PostgreSQL) and
+`127.0.0.1:9000` (storage), so the tunnel listens on exactly those ports. Keep
+it open while workers run there:
+
+```sh
+ssh -N -L 5444:127.0.0.1:5444 -L 9000:127.0.0.1:9000 <docker-machine>
+```
+
+`hosts:check` probes only the PostgreSQL port. With the storage port closed,
+`db:bootstrap` fails at the bucket. Development email goes to
+`localhost:1025`: forward that port too, or set `DEV_EMAIL_SENDER=capture` in
+`church-shared.env`.
+
+Bootstrap each worktree there with these commands, in this order:
+
+```sh
+bun install --frozen-lockfile
+bun run typst:install
+bun run env:local
+bun run db:bootstrap
+```
+
+Never run `db:start` or `worktree:bootstrap` (which runs it) there: both need
+Docker. `wt switch --create` runs `worktree:bootstrap` in its `pre-start`
+hook, which fails at `postgres`; run the commands above in the new worktree.
+`db:sql` needs Docker too.
+
+### Sharing one PostgreSQL
+
+A worktree's databases and storage bucket are named from its branch name
+alone, not its machine. So, among machines that share a PostgreSQL:
+
+- **Give every worker worktree a distinct name.** Two worktrees with the same
+  branch name, on any two machines, share databases and a bucket: their test
+  runs overwrite each other, and `wt remove` of one drops the other's.
+- **Don't work in the primary checkout of a tunnel machine.** Every primary
+  checkout is `develop`, so bootstrapping there uses the Docker machine's own
+  `church` database.
+- **Never run `db:prune`** (with or without `--apply`) on a tunnel machine or
+  on the machine that serves it. It knows only its own clone's worktrees, so
+  it lists every other machine's databases as stale, and `--apply` drops them.
 
 ## Rule inventory
 
@@ -1170,6 +1276,8 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Commits run the Lefthook hooks (no `core.hooksPath` override, no `git commit --no-verify`) | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/block-hook-bypass.sh`, a PreToolUse hook in `.claude/settings.json` |
 | develop is PR-only: no tracked edits left uncommitted on a develop checkout | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/flag-dirty-develop.sh`, a Stop hook in `.claude/settings.json` that stops the agent once to branch and PR them |
 | Inside a wrapper run, a ticket merged into the integration branch counts as closed for blocked-by edges | Issue tracker | Mechanical | Validation guard | Enforced: `bun run wrapper:frontier` computes it (`tooling/tests/wrapper/frontier.command.test.ts`, `test:validation`); running it after every merge stays with the coordinator |
+| The coordinator runs `hosts:check` before placing workers | Tooling, spec #1289 | Judgement | — | Review: governs how a run is placed, leaves nothing in the repository to check |
+| Machines sharing one PostgreSQL use distinct worktree names and never run `db:prune` | Tooling, spec #1289 | Judgement | — | Review: no clone can see the other machines' worktrees |
 | Atomic commits are small and focused | Constitution | Judgement | — | Review: "focused" is a judgement about intent |
 | VI. Specifications traverse `specifications-list.md` | Constitution | Judgement | — | Review: a planning process, not repository content |
 | VII. Named object parameters: at most one parameter, named `interface`/`type` shapes, no inline object types | Constitution, backend, ADR-0010 | Mechanical | Validation guard | Enforced: `bun run validate:named-parameters`, part of `lint` ([#539](https://github.com/tiagoluizpoli/church/issues/539), turned on by [#547](https://github.com/tiagoluizpoli/church/issues/547)) |

@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { ministryInvitationRole, ministryMembership } from '@church/db';
+import { ministryInvitationRole, ministryMembership, role } from '@church/db';
 import { parseInstant } from '@church/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -124,8 +124,17 @@ async function seedMarks({ marks }: { marks: SeededMark[] }) {
   };
 }
 
-/** A pending Ministry Invitation of Church A offering Roles named as given, granted in that order. */
-async function seedInvitationRoles({ roleNames }: { roleNames: string[] }) {
+interface SeededRole {
+  name: string;
+  /** Archived right after it is granted, so a later Role may reuse the name. */
+  archived?: boolean;
+}
+
+/**
+ * A pending Ministry Invitation of Church A offering the given Roles, granted
+ * in that order. Ids descend in grant order: the first Role has the largest.
+ */
+async function seedInvitationRoles({ roles }: { roles: SeededRole[] }) {
   const seed = await seedSchedulingPhase3Base();
   const invitation = await buildMinistryInvitation({
     db,
@@ -137,20 +146,26 @@ async function seedInvitationRoles({ roleNames }: { roleNames: string[] }) {
     ministryAccessLevel: 'volunteer',
   });
   const roleIdsByName = new Map<string, string>();
-  for (const [index, name] of roleNames.entries()) {
-    const role = await buildRole({
+  for (const [index, { name, archived }] of roles.entries()) {
+    const granted = await buildRole({
       db,
       churchId: seed.churchAId,
       ministryId: seed.ministryAId,
-      id: uuid(100 + index),
+      id: uuid(200 - index),
       name,
     });
-    roleIdsByName.set(name, role.id);
+    roleIdsByName.set(name, granted.id);
     await db.insert(ministryInvitationRole).values({
       churchId: seed.churchAId,
       ministryInvitationId: invitation.id,
-      roleId: role.id,
+      roleId: granted.id,
     });
+    if (archived) {
+      await db
+        .update(role)
+        .set({ archivedAt: new Date('2026-07-01T00:00:00.000Z') })
+        .where(eq(role.id, granted.id));
+    }
   }
   const repo = new DrizzleMinistryInvitationRepository({
     db,
@@ -192,13 +207,13 @@ describe('reads the list-order opt-out audit touches', () => {
 
   it("findById returns the invitation's Role ids", async () => {
     const { roleIds, idOf } = await seedInvitationRoles({
-      roleNames: ['Acolyte', 'Bass', 'Camera'],
+      roles: [{ name: 'Acolyte' }, { name: 'Bass' }, { name: 'Camera' }],
     });
     expect(roleIds).toEqual([idOf('Acolyte'), idOf('Bass'), idOf('Camera')]);
   });
 
   it('findById returns no Role ids for an invitation without Roles', async () => {
-    const { roleIds } = await seedInvitationRoles({ roleNames: [] });
+    const { roleIds } = await seedInvitationRoles({ roles: [] });
     expect(roleIds).toEqual([]);
   });
 });
@@ -232,5 +247,24 @@ describe('reads the list-order opt-out audit gave a total order', () => {
     const { byVolunteerForEvent } = await seedMarks({ marks: tiedMarks });
     const marks = await byVolunteerForEvent();
     expect(marks.map((mark) => mark.id)).toEqual(byStartThenId);
+  });
+
+  it("findById returns the invitation's Role ids by Role name, case-insensitively, then id", async () => {
+    // Granted out of name order. The archived "bass" and the active "BASS"
+    // tie case-insensitively; "bass", granted first, has the larger id.
+    const { roleIds, idOf } = await seedInvitationRoles({
+      roles: [
+        { name: 'camera' },
+        { name: 'bass', archived: true },
+        { name: 'Acolyte' },
+        { name: 'BASS' },
+      ],
+    });
+    expect(roleIds).toEqual([
+      idOf('Acolyte'),
+      idOf('BASS'),
+      idOf('bass'),
+      idOf('camera'),
+    ]);
   });
 });

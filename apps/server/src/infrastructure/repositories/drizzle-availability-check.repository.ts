@@ -639,6 +639,7 @@ export class DrizzleAvailabilityCheckRepository
   async countByVolunteer(
     input: CountChecksByVolunteerInput,
   ): Promise<CheckStateCountRow[]> {
+    // list-order: one row per state: grouped and ordered by it
     return getClient({ db: this.db, tx: input.tx })
       .select({ state: availabilityCheck.state, checkCount: count() })
       .from(availabilityCheck)

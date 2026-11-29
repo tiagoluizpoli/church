@@ -32,6 +32,11 @@ vi.mock('@/main/di/server-auth', () => ({
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const ID = '22222222-2222-4222-8222-222222222222';
 const BAD = 'not-a-uuid';
+/** Well-formed 8-4-4-4-12 hex ids that are not RFC 9562 UUIDs. */
+const NON_RFC_IDS = [
+  ['wrong version digit', '22222222-2222-0222-8222-222222222222'],
+  ['wrong variant digit', '22222222-2222-4222-c222-222222222222'],
+] as const;
 const UNPROCESSABLE = 422;
 
 const activeChurchResolver = {
@@ -236,6 +241,20 @@ const ISSUELESS_ROUTES = [
   ],
 ] as const;
 
+/** Every route above again, with each non-RFC id in place of the malformed one. */
+const NON_RFC_ROUTES = NON_RFC_IDS.flatMap(([kind, id]) =>
+  ROUTES.map(
+    ([family, method, url, field]) =>
+      [family, kind, method, url.replace(BAD, id), field] as const,
+  ),
+);
+const NON_RFC_ISSUELESS_ROUTES = NON_RFC_IDS.flatMap(([kind, id]) =>
+  ISSUELESS_ROUTES.map(
+    ([family, method, url, payload]) =>
+      [family, kind, method, url.replace(BAD, id), payload] as const,
+  ),
+);
+
 interface ValidationIssue {
   instancePath: string;
 }
@@ -358,6 +377,48 @@ describe('malformed ids', () => {
   it.each(
     ISSUELESS_ROUTES,
   )('%s: %s %s answers the validation error', async (_family, method, url, payload) => {
+    const response = await app.inject({
+      method,
+      url: `/api/v1${url}`,
+      payload,
+    });
+
+    expect(response.statusCode).toBe(UNPROCESSABLE);
+    expect(response.json()).toEqual({
+      error: 'VALIDATION_ERROR',
+      message: m.common_validation_error(
+        {},
+        { locale: testLocale.defaultLocale },
+      ),
+    });
+  });
+
+  it.each(
+    NON_RFC_ROUTES,
+  )('%s: a %s id on %s %s answers the validation error', async (_family, _kind, method, url, field) => {
+    const response = await app.inject({
+      method,
+      url: `/api/v1${url}`,
+      payload: {} as never,
+    });
+
+    expect(response.statusCode).toBe(UNPROCESSABLE);
+    const body = response.json();
+    expect(body).toMatchObject({
+      error: 'VALIDATION_ERROR',
+      message: m.common_validation_error(
+        {},
+        { locale: testLocale.defaultLocale },
+      ),
+    });
+    expect(
+      (body.issues as ValidationIssue[]).map((issue) => issue.instancePath),
+    ).toContain(`/${field}`);
+  });
+
+  it.each(
+    NON_RFC_ISSUELESS_ROUTES,
+  )('%s: a %s id on %s %s answers the validation error', async (_family, _kind, method, url, payload) => {
     const response = await app.inject({
       method,
       url: `/api/v1${url}`,

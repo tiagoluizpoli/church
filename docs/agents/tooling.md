@@ -25,7 +25,7 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager` = Dockerfile images) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
-| List-order guard (list queries end in `ORDER BY`) | `bun run validate:list-order` (`-- <path>…` for files) |
+| List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
@@ -339,11 +339,22 @@ guard compares the baseline with the merge base
 ## List order
 
 `bun run validate:list-order` (`tooling/validation/list-order-guard.ts`) holds
-the backend's ordering rule ([List queries](backend.md#list-queries)). It fails
-on a Drizzle `.select()`, `.selectDistinct()` or `.selectDistinctOn()` chain, or
-a `union`/`intersect`/`except` call, in `apps/server/src/infrastructure/` that
-can return several rows and has no `.orderBy()`. `bun run lint` and every
-`validate:affected` run it. These pass without a comment:
+the backend's ordering rule ([List queries](backend.md#list-queries)): every
+list ends in a total `ORDER BY`. It checks each Drizzle `.select()`,
+`.selectDistinct()` or `.selectDistinctOn()` chain, and each
+`union`/`intersect`/`except` call, in `apps/server/src/infrastructure/`, and
+fails on one that:
+
+- can return several rows and has no `.orderBy()`; or
+- has an `.orderBy()` whose last key is not an `id` column, even with
+  `.limit(1)`, since a tie would pick an arbitrary row. End it with the id:
+  `.orderBy(asc(role.name), asc(role.id))`.
+
+An `id` key is `table.id`, bare or in `asc()`/`desc()`; a `sql` template that
+starts with one (`` sql`${member.id} COLLATE "C"` ``); `` sql`id` `` (a set
+operation's column); or a `const` holding one of these. The guard does not read
+the schema's unique constraints. `bun run lint` and every `validate:affected`
+run it. These pass without `.orderBy()` and without a comment:
 
 - a chain with `.limit(1)`;
 - a select of aggregates only (`count()`, `max(…)`, or a `sql` template that
@@ -353,11 +364,17 @@ can return several rows and has no `.orderBy()`. `bun run lint` and every
   only as call arguments.
 
 Any other read whose order does not matter carries a one-line
-`// list-order: <reason>` comment. The comment leads the statement or the chain,
-wherever Biome puts it (after a ternary's `?`, inside parentheses). An opt-out
-without a reason fails. The guard sees only chains, so a builder returned to
-the caller needs the comment or its callers' `.orderBy()`. It does not judge
-whether an `ORDER BY` is total: that, and filtering in SQL, stay with review.
+`// list-order: <reason>` comment. So does an `ORDER BY` that is total although
+its last key is not an id, because no id can be appended: grouped rows ordered
+by every group key, `DISTINCT` rows ordered by every selected column, or a
+table with no `id` ordered by its unique key. The reason names that key
+(`// list-order: one row per state: grouped and ordered by it`). Where an id
+can be appended, append it instead of opting out. The comment leads the
+statement or the chain, wherever Biome puts it (after a ternary's `?`, inside
+parentheses). An opt-out without a reason fails. The guard sees only chains,
+so a builder returned to the caller needs the comment or its callers'
+`.orderBy()`. Whether the keys before the id are the right sort, and filtering
+in SQL, stay with review.
 
 ## Presentation text
 

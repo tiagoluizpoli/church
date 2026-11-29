@@ -324,6 +324,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         asc(event.cycleId),
         asc(event.id),
         asc(shiftRequirement.shiftId),
+        asc(shiftRequirement.id),
       );
     const byCycle = new Map<string, CycleCancellations>();
     for (const row of rows) {
@@ -399,6 +400,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     // The Schedule's state over Events not cancelled, a cancelled block's
     // inclusion included: Ask moves every participation together, so a new
     // Event joins the state the others hold (the list's stage skips those blocks).
+    // list-order: distinct rows, ordered by every selected column
     const serving = await db
       .selectDistinct({
         ministryId: ministryParticipation.ministryId,

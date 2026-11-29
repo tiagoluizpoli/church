@@ -267,7 +267,12 @@ export class DrizzleRoleRepository implements RoleRepository {
           gt(event.end, toDate({ instant: now })),
         ),
       )
-      .orderBy(asc(event.start), asc(event.id), asc(shift.eventTimeBlockId));
+      .orderBy(
+        asc(event.start),
+        asc(event.id),
+        asc(shift.eventTimeBlockId),
+        asc(ministry.id),
+      );
     const usualSetups = await db
       .select({
         ministryId: ministry.id,

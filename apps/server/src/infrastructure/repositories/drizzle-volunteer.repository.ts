@@ -354,7 +354,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
-      .orderBy(asc(ministryMembership.ministryId));
+      .orderBy(asc(ministryMembership.ministryId), asc(ministryMembership.id));
     return rows.map((r) => r.ministryId as MinistryId);
   }
 
@@ -400,6 +400,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
         .orderBy(
           asc(ministryMembershipRole.ministryMembershipId),
           asc(ministryMembershipRole.roleId),
+          asc(ministryMembershipRole.id),
         ),
     ]);
 
@@ -433,7 +434,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.ministryAccessLevel, 'leader'),
         ),
       )
-      .orderBy(asc(volunteer.userId));
+      .orderBy(asc(volunteer.userId), asc(ministryMembership.id));
     return rows.map((r) => r.userId as UserId);
   }
 
@@ -460,7 +461,11 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.ministryAccessLevel, 'leader'),
         ),
       )
-      .orderBy(asc(volunteer.userId), asc(ministryMembership.ministryId));
+      .orderBy(
+        asc(volunteer.userId),
+        asc(ministryMembership.ministryId),
+        asc(ministryMembership.id),
+      );
     return rows.map((row) => ({
       userId: row.userId as UserId,
       ministryId: row.ministryId as MinistryId,

@@ -10,6 +10,9 @@ const failuresFor = (source: string, path = PATH) =>
 const missingOrder = (line: number) =>
   `${PATH}:${line}: list query has no .orderBy(): end it in a total ORDER BY, or add // list-order: <reason> above it`;
 
+const partialOrder = (line: number) =>
+  `${PATH}:${line}: list query's ORDER BY does not end in an id: end it with the id (…, asc(table.id)), or add // list-order: <reason> above it`;
+
 describe('list order guard', () => {
   it('flags a list query without .orderBy()', () => {
     expect(
@@ -34,6 +37,71 @@ describe('list order guard', () => {
   async first() {
     const [row] = await this.db.select().from(roles).where(eq(roles.id, id)).limit(1);
     return row;
+  }
+}
+`),
+    ).toEqual([]);
+  });
+
+  it('flags a list query whose ORDER BY does not end in an id', () => {
+    expect(
+      failuresFor(`export class Example {
+  async list() {
+    return this.db
+      .select()
+      .from(roles)
+      .orderBy(asc(roles.name));
+  }
+  async listByCode() {
+    return this.db.select().from(roles).orderBy(asc(roles.id), roles.code);
+  }
+}
+`),
+    ).toEqual([partialOrder(3), partialOrder(9)]);
+  });
+
+  it('flags an ordered single-row read whose ORDER BY does not end in an id', () => {
+    expect(
+      failuresFor(`export class Example {
+  async latest() {
+    const [row] = await this.db.select().from(cycle).orderBy(desc(cycle.startDate)).limit(1);
+    const [byId] = await this.db.select().from(cycle).orderBy(desc(cycle.startDate), desc(cycle.id)).limit(1);
+    return { row, byId };
+  }
+}
+`),
+    ).toEqual([partialOrder(3)]);
+  });
+
+  it('accepts an ORDER BY ending in an id column, bare, descending or through sql', () => {
+    expect(
+      failuresFor(`export class Example {
+  async list() {
+    const name = sql\`\${user.name} COLLATE "C"\`;
+    const id = sql\`\${member.id} COLLATE "C"\`;
+    const a = await this.db.select().from(roles).orderBy(asc(roles.name), roles.id);
+    const b = await this.db.select().from(roles).orderBy(desc(roles.name), desc(roles.id));
+    const c = await this.db.select().from(member).orderBy(name, id);
+    const d = await union(
+      this.db.select({ id: block.id }).from(block),
+      this.db.select({ id: event.id }).from(event),
+    ).orderBy(asc(sql\`id\`));
+    return { a, b, c, d };
+  }
+}
+`),
+    ).toEqual([]);
+  });
+
+  it('accepts a // list-order: <reason> opt-out on an ORDER BY that does not end in an id', () => {
+    expect(
+      failuresFor(`export class Example {
+  async list() {
+    // list-order: (ministry_id, position) is the primary key
+    return this.db
+      .select()
+      .from(roles)
+      .orderBy(asc(roles.ministryId), asc(roles.position));
   }
 }
 `),

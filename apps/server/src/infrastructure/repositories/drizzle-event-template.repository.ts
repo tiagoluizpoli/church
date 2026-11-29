@@ -281,7 +281,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
       .leftJoin(usualSetup, setupJoin)
       .where(scope)
       .groupBy(templateTimeBlock.id, templateTimeBlock.order)
-      .orderBy(asc(templateTimeBlock.order));
+      .orderBy(asc(templateTimeBlock.order), asc(templateTimeBlock.id));
     const [total] = await db
       .select({
         ministryCount: sql<number>`count(distinct ${usualSetup.ministryId})::int`,
@@ -412,7 +412,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
           input.templates.map((template) => template.id),
         ),
       )
-      .orderBy(asc(templateTimeBlock.order));
+      .orderBy(asc(templateTimeBlock.order), asc(templateTimeBlock.id));
 
     const blocksByTemplate = new Map<string, (typeof blockRows)[number][]>();
     for (const block of blockRows) {

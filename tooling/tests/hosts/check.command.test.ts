@@ -3,6 +3,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -24,6 +25,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
 const CHECK = resolve(REPO_ROOT, 'tooling/hosts/check.ts');
 const HOSTS_FILE = 'church-hosts.json';
+const BUN_PIN = (
+  JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8')) as {
+    packageManager: string;
+  }
+).packageManager.replace(/^bun@/, '');
+/** The toolchain and access lines of a machine whose fakes all pass. */
+const TOOLCHAIN_PASS = [
+  `  pass  bun: ${BUN_PIN} matches the repository's pin`,
+  '  pass  mise: 2026.9.0 is available',
+  '  pass  gh: logged in',
+  '  pass  worktrunk: default branch is develop',
+];
 
 let sandbox: string;
 let bin: string;
@@ -47,10 +60,11 @@ interface CloneInput {
   name: string;
 }
 
-/** A church clone of `origin` in the sandbox, on `develop`. */
+/** A church clone of `origin` in the sandbox, on `develop`, as worktrunk sets it up. */
 function cloneChurch({ name }: CloneInput): string {
   const path = join(sandbox, name);
   execFileSync('git', ['clone', '-q', '-b', 'develop', origin, path]);
+  git({ cwd: path, args: ['config', 'worktrunk.default-branch', 'develop'] });
   return path;
 }
 
@@ -81,6 +95,35 @@ interface MachineInput {
 
 function machine({ name, clonePath, ssh = `tester@${name}` }: MachineInput) {
   return { name, ssh, clonePath, services: 'local', workerCap: 2 };
+}
+
+interface RemoteEnvInput {
+  target: string;
+  env: Record<string, string>;
+}
+
+/** Variables the fake ssh exports before it runs a command for `target`. */
+function remoteEnv({ target, env }: RemoteEnvInput): void {
+  const dir = join(sandbox, 'env');
+  mkdirSync(dir, { recursive: true });
+  const lines = Object.entries(env).map(
+    ([key, value]) => `export ${key}='${value}'`,
+  );
+  writeFileSync(join(dir, target), `${lines.join('\n')}\n`);
+}
+
+interface WithoutInput {
+  tool: string;
+}
+
+/** A copy of the fake PATH without `tool`. */
+function binWithout({ tool }: WithoutInput): string {
+  const dir = join(sandbox, `bin-without-${tool}`);
+  mkdirSync(dir);
+  for (const entry of readdirSync(bin)) {
+    if (entry !== tool) symlinkSync(join(bin, entry), join(dir, entry));
+  }
+  return dir;
 }
 
 interface RunInput {
@@ -139,6 +182,7 @@ done
 target="$1"
 shift
 printf '%s %s\\0' "$target" "$*" >> "$dir/ssh.log"
+if [ -f "$dir/env/$target" ]; then . "$dir/env/$target"; fi
 if [ -f "$dir/unreachable" ] && grep -qxF "$target" "$dir/unreachable"; then
   echo "ssh: Could not resolve hostname \${target#*@}: Name or service not known" >&2
   exit 255
@@ -149,6 +193,34 @@ fi
 exec /bin/sh -c "$*"
 `;
 
+// The toolchain fakes answer as a ready machine unless a variable says otherwise.
+const FAKE_BUN = `#!/bin/sh
+[ "$1" = --version ] && echo "\${FAKE_BUN_VERSION:-${BUN_PIN}}"
+`;
+const FAKE_MISE = `#!/bin/sh
+[ "$1" = --version ] && echo "2026.9.0 linux-x64 (2026-09-01)"
+`;
+const FAKE_GH = `#!/bin/sh
+[ "$1 $2" = "auth status" ] || exit 2
+if [ "$FAKE_GH" = logged-out ]; then
+  echo "You are not logged into any GitHub hosts. To log in, run: gh auth login" >&2
+  exit 1
+fi
+echo "github.com"
+echo "  ✓ Logged in to github.com account tester (keyring)"
+`;
+
+interface FakeInput {
+  name: string;
+  script: string;
+}
+
+function fake({ name, script }: FakeInput): void {
+  const path = join(bin, name);
+  writeFileSync(path, script);
+  chmodSync(path, 0o755);
+}
+
 beforeEach(() => {
   sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'church-hosts-')));
   bin = join(sandbox, 'bin');
@@ -157,9 +229,10 @@ beforeEach(() => {
   for (const tool of ['git', 'bash', 'sh', 'cat', 'grep', 'sleep']) {
     symlinkSync(Bun.which(tool) as string, join(bin, tool));
   }
-  const fakeSsh = join(bin, 'ssh');
-  writeFileSync(fakeSsh, FAKE_SSH);
-  chmodSync(fakeSsh, 0o755);
+  fake({ name: 'ssh', script: FAKE_SSH });
+  fake({ name: 'bun', script: FAKE_BUN });
+  fake({ name: 'mise', script: FAKE_MISE });
+  fake({ name: 'gh', script: FAKE_GH });
 
   const seed = join(sandbox, 'seed');
   execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origin]);
@@ -198,6 +271,7 @@ describe('hosts:check', () => {
         '  pass  clone: <sandbox>/local is a church clone',
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  fail  reachable: ssh: Could not resolve hostname machine-a: Name or service not known; fix: check the ssh target, its name resolution and the key it accepts',
@@ -230,12 +304,14 @@ describe('hosts:check', () => {
         '  pass  clone: <sandbox>/local is a church clone',
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
         '  pass  clone: <sandbox>/remote is a church clone',
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready',
         '',
         'ready: this machine, machine-a',
@@ -277,12 +353,14 @@ describe('hosts:check', () => {
         '  pass  clone: <sandbox>/local is a church clone',
         '  warn  develop: develop is behind origin/develop, which has commits not fetched yet; fix: run git pull on develop in the clone',
         '  warn  working tree: 2 uncommitted changes; fix: commit or stash them in <sandbox>/local',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready with warnings',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
         '  pass  clone: <sandbox>/remote is a church clone',
         '  warn  develop: develop is 2 commits behind origin/develop; fix: run git pull on develop in the clone',
         '  pass  working tree: clean',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready with warnings',
         '',
         'ready with warnings: this machine, machine-a',
@@ -318,6 +396,7 @@ describe('hosts:check', () => {
         '  pass  clone: <sandbox>/local is a church clone',
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -449,6 +528,7 @@ describe('hosts:check', () => {
         '  pass  clone: <sandbox>/remote is a church clone',
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
+        ...TOOLCHAIN_PASS,
         '  verdict: ready',
         '',
         'ready: machine-a',
@@ -487,6 +567,132 @@ describe('hosts:check', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('fails a Bun version other than the repository pin, naming the fix', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    remoteEnv({
+      target: 'tester@machine-a',
+      env: { FAKE_BUN_VERSION: '1.0.0' },
+    });
+    writeHosts({
+      content: {
+        machines: [machine({ name: 'machine-a', clonePath: remote })],
+      },
+    });
+
+    const result = run({ args: ['machine-a'] });
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe(
+      [
+        'machine-a (tester@machine-a)',
+        '  pass  reachable: connected over ssh',
+        '  pass  clone: <sandbox>/remote is a church clone',
+        '  pass  develop: matches origin/develop',
+        '  pass  working tree: clean',
+        `  fail  bun: 1.0.0, but the repository pins ${BUN_PIN}; fix: run mise install in <sandbox>/remote`,
+        '  pass  mise: 2026.9.0 is available',
+        '  pass  gh: logged in',
+        '  pass  worktrunk: default branch is develop',
+        '  verdict: not ready',
+        '',
+        'not ready: machine-a',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('fails mise and bun missing from the login shell, naming the fix', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    remoteEnv({
+      target: 'tester@machine-a',
+      env: { PATH: binWithout({ tool: 'mise' }) },
+    });
+    remoteEnv({
+      target: 'tester@machine-b',
+      env: { PATH: binWithout({ tool: 'bun' }) },
+    });
+    writeHosts({
+      content: {
+        machines: [
+          machine({ name: 'machine-a', clonePath: remote }),
+          machine({ name: 'machine-b', clonePath: remote }),
+        ],
+      },
+    });
+
+    const a = run({ args: ['machine-a'] });
+    const b = run({ args: ['machine-b'] });
+
+    expect(a.status).toBe(1);
+    expect(a.stdout.split('\n').slice(5, 7)).toEqual([
+      `  pass  bun: ${BUN_PIN} matches the repository's pin`,
+      "  fail  mise: not on the login shell's PATH; fix: install mise and activate it in the login shell's profile (mise activate bash, or its shims on PATH)",
+    ]);
+    expect(b.status).toBe(1);
+    expect(b.stdout.split('\n').slice(5, 7)).toEqual([
+      "  fail  bun: not on the login shell's PATH; fix: run mise install in <sandbox>/remote",
+      '  pass  mise: 2026.9.0 is available',
+    ]);
+  });
+
+  it('fails gh logged out, or not installed, naming the fix', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    remoteEnv({ target: 'tester@machine-a', env: { FAKE_GH: 'logged-out' } });
+    remoteEnv({
+      target: 'tester@machine-b',
+      env: { PATH: binWithout({ tool: 'gh' }) },
+    });
+    writeHosts({
+      content: {
+        machines: [
+          machine({ name: 'machine-a', clonePath: remote }),
+          machine({ name: 'machine-b', clonePath: remote }),
+        ],
+      },
+    });
+
+    const a = run({ args: ['machine-a'] });
+    const b = run({ args: ['machine-b'] });
+
+    expect(a.status).toBe(1);
+    expect(a.stdout.split('\n')[7]).toBe(
+      '  fail  gh: You are not logged into any GitHub hosts. To log in, run: gh auth login; fix: run gh auth login there',
+    );
+    expect(b.status).toBe(1);
+    expect(b.stdout.split('\n')[7]).toBe(
+      "  fail  gh: not on the login shell's PATH; fix: install the GitHub CLI there, then run gh auth login",
+    );
+  });
+
+  it('fails a worktrunk default branch other than develop, or none, without setting it', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    git({ cwd: remote, args: ['config', 'worktrunk.default-branch', 'main'] });
+    git({
+      cwd: local,
+      args: ['config', '--unset', 'worktrunk.default-branch'],
+    });
+    writeHosts({
+      content: {
+        machines: [machine({ name: 'machine-a', clonePath: remote })],
+      },
+    });
+
+    const result = run();
+
+    expect(result.status).toBe(1);
+    const lines = result.stdout.split('\n');
+    const fix = 'fix: wt config state default-branch set develop, in';
+    expect([lines[8], lines[18]]).toEqual([
+      `  fail  worktrunk: no default branch is set, so worktrunk would detect one; ${fix} <sandbox>/local`,
+      `  fail  worktrunk: default branch is main, not develop; ${fix} <sandbox>/remote`,
+    ]);
+    expect(
+      spawnSync('git', ['config', 'worktrunk.default-branch'], { cwd: local })
+        .status,
+    ).toBe(1);
   });
 
   it('checks this machine alone when there is no hosts file', () => {

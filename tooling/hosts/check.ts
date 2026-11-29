@@ -105,11 +105,13 @@ async function main(): Promise<void> {
   const [only] = args;
 
   const { commonDir, clonePath } = localClone();
-  const packageName = (
-    JSON.parse(readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8')) as {
-      name: string;
-    }
-  ).name;
+  const { name: packageName, packageManager } = JSON.parse(
+    readFileSync(resolve(REPO_ROOT, 'package.json'), 'utf8'),
+  ) as { name: string; packageManager?: string };
+  const bunPin = packageManager?.match(/^bun@(.+)$/)?.[1];
+  if (bunPin === undefined) {
+    fail({ message: 'package.json has no packageManager "bun@<version>" pin' });
+  }
   let hosts: ReturnType<typeof readHosts>;
   try {
     hosts = readHosts({ commonDir, localClonePath: clonePath });
@@ -142,7 +144,7 @@ async function main(): Promise<void> {
         deadline: performance.now() + seconds * 1000,
       });
       const lines = await runProbes({
-        context: { machine, runner, packageName },
+        context: { machine, runner, packageName, bunPin },
         timeoutSeconds: seconds,
       });
       return { machine, lines, verdict: verdictOf({ lines }) };

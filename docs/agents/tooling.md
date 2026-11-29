@@ -1090,7 +1090,9 @@ before placing workers.
   `not ready` (any fail). It exits 1 when any machine is not ready.
 - **Read-only.** No probe fetches, pulls, writes or starts anything: git runs
   with `--no-optional-locks`, and `develop` is compared with what
-  `git ls-remote origin develop` reports.
+  `git ls-remote origin develop` reports. The `worktrunk` check reads the
+  git config entry itself, because `wt config state default-branch get`
+  caches what it detects.
 
 | Check | Fails or warns when | Fix |
 | --- | --- | --- |
@@ -1098,6 +1100,10 @@ before placing workers.
 | `clone` | `clonePath` is missing, not a git clone, or not this repository (fail) | clone there, or correct `clonePath` |
 | `develop` | no `develop` (fail); behind, ahead of or diverged from origin's (warn) | `git pull` on `develop` |
 | `working tree` | uncommitted changes (warn) | commit or stash them |
+| `bun` | `bun --version` in the clone isn't the `packageManager` pin, or bun is missing (fail) | `mise install` in the clone |
+| `mise` | `mise` isn't on the login shell's PATH (fail) | install it; `mise activate bash`, or its shims, in the login profile |
+| `gh` | `gh auth status` fails, or `gh` is missing (fail) | `gh auth login` there |
+| `worktrunk` | the clone's `worktrunk.default-branch` isn't `develop`, or is unset (fail) | `wt config state default-branch set develop` in the clone |
 
 ## Rule inventory
 

@@ -1,8 +1,5 @@
-import type { AppConfig } from '@church/app-config';
 import type { FastifyRequest } from 'fastify';
 import type { UserId } from '../../domain/branded-ids';
-import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
-import type { IVolunteerTransferManager } from '../../domain/contracts/application/volunteer-transfer-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 
 export interface AuthenticatedRedeemer {
@@ -12,12 +9,6 @@ export interface AuthenticatedRedeemer {
 }
 
 export interface RequireRedeemerInput {
-  request: FastifyRequest;
-}
-
-export interface RedemptionControllerDependencies {
-  redemptionManager: IRedemptionManager;
-  volunteerTransferManager: IVolunteerTransferManager;
   sessionGateway: SessionGateway;
-  config: AppConfig;
+  request: FastifyRequest;
 }

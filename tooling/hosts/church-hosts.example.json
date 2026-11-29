@@ -10,7 +10,7 @@
       "ssh": "user@example-server",
       "clonePath": "~/church",
       "services": "tunnel",
-      "tunnelPostgresPort": 15432,
+      "tunnelPostgresPort": 5444,
       "workerCap": 2
     }
   ]

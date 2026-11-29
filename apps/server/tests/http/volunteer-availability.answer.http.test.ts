@@ -20,7 +20,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
@@ -52,6 +51,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -81,7 +81,7 @@ beforeAll(async () => {
     volunteerManager: managers.volunteerManager,
     activeChurchResolver,
   });
-  const assignController = new AssignController({
+  const assignController = new AssignControllers({
     sessionGateway: testSessionGateway(),
     ...managers.participationModules,
     assignmentManager: managers.assignmentManager,

@@ -11,10 +11,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { Assignment } from '@/domain/entities/assignment';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -70,7 +70,7 @@ async function buildApp(config: typeof appConfig) {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new AssignController({
+  const controller = new AssignControllers({
     sessionGateway: testSessionGateway(),
     scheduleBuilderReader: participationManager as never,
     assignmentProposalManager: participationManager as never,

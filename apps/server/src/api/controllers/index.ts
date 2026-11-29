@@ -1,5 +1,6 @@
 export { ActiveChurchController } from './active-church-controller';
-export { AssignController } from './assign-controller';
+export { AssignCycleController } from './assign-cycle-controller';
+export { AssignStaffingController } from './assign-staffing-controller';
 export { CallerCapabilitiesController } from './caller-capabilities-controller';
 export { ChurchSettingsController } from './church-settings-controller';
 export { CycleAdminController } from './cycle-admin-controller';

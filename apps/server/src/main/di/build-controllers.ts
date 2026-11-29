@@ -1,7 +1,8 @@
 import type { FastifyController } from '../../api/contracts/fastify-controller';
 import {
   ActiveChurchController,
-  AssignController,
+  AssignCycleController,
+  AssignStaffingController,
   CallerCapabilitiesController,
   ChurchSettingsController,
   CycleAdminController,
@@ -155,16 +156,23 @@ export function buildControllers({
       authorityGuard,
       config,
     }),
-    new AssignController({
+    new AssignCycleController({
       scheduleBuilderReader,
       assignmentProposalManager,
       schedulePublisher,
-      scheduleReadModel,
       assignmentManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
       config,
+    }),
+    new AssignStaffingController({
+      scheduleBuilderReader,
+      scheduleReadModel,
+      assignmentManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
     }),
     new ScheduleExportController({
       scheduleExportReader,

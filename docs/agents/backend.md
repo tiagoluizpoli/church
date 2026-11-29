@@ -62,6 +62,11 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
   infrastructure contracts keep their names without the `I`
   (`ChurchRepository`, `EmailSender`). Controllers implement
   `FastifyController` (`api/contracts/fastify-controller.ts`).
+- A controller guards its routes with `registerActiveChurchPreValidation`,
+  never a bare `preValidation` hook: it also declares the hook's 409. A
+  refusal sent before a handler runs is declared through `declareRefusals`
+  and a shared set in `api/dtos/error-response.dto.ts`, where the hook or
+  check applies, never code by code on each route.
 - Build each class once in the composition root (`main/di/`) and inject it,
   typed by its contract. A class never constructs another injectable class.
   Reads that several modules share become a small injected reader with its own

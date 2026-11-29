@@ -6,7 +6,9 @@ import {
   parseArguments,
   readSeedImpactTrailers,
 } from '../../validation/affected';
+import type { TestLayer } from '../../validation/affected-plan';
 import { CRITICAL_SMOKE_SPEC_PATHS } from '../../validation/journey-map';
+import type { SeedImpactArea } from '../../validation/seed-impact';
 
 describe('parseArguments', () => {
   it('defaults to no base ref for a local working-tree diff', () => {
@@ -1125,7 +1127,7 @@ describe('explainPlan', () => {
 });
 
 describe('server test routing', () => {
-  it.each([
+  it.each<[string, TestLayer]>([
     [
       'apps/server/tests/seeds/minimal-church.integration.test.ts',
       'test:integration',
@@ -1202,7 +1204,7 @@ describe('deleted paths', () => {
 });
 
 describe('seed impact', () => {
-  it.each([
+  it.each<[SeedImpactArea, string]>([
     ['schema', 'packages/db/src/schema/volunteer.ts'],
     ['schema', 'packages/db/src/migrations/0099_next.sql'],
     [

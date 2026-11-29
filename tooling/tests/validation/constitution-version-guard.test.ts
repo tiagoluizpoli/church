@@ -96,7 +96,7 @@ describe('error cases', () => {
 describe('violation detection', () => {
   test('would fail if constitution changed but version did not', () => {
     // Simulate the violation scenario by testing the logic directly
-    const baseContent = `
+    const baseContent: string = `
 # Church Constitution
 
 **Version**: 1.9.0 | **Ratified**: 2026-05-03
@@ -104,7 +104,7 @@ describe('violation detection', () => {
 Some content.
 `;
 
-    const headContent = `
+    const headContent: string = `
 # Church Constitution
 
 **Version**: 1.9.0 | **Ratified**: 2026-05-03
@@ -126,7 +126,7 @@ Some content that was changed.
   });
 
   test('would pass if both constitution and version changed', () => {
-    const baseContent = `
+    const baseContent: string = `
 # Church Constitution
 
 **Version**: 1.9.0 | **Ratified**: 2026-05-03
@@ -134,7 +134,7 @@ Some content that was changed.
 Some content.
 `;
 
-    const headContent = `
+    const headContent: string = `
 # Church Constitution
 
 **Version**: 2.0.0 | **Ratified**: 2026-05-03

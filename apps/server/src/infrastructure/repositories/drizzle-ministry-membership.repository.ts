@@ -127,7 +127,7 @@ export class DrizzleMinistryMembershipRepository
       )
       .for('no key update', { of: ministryMembership });
     if (!membership) return undefined;
-    // list-order: a set of role ids; no reader relies on their order
+    // list-order: role ids, diffed as Sets and sorted in the audit
     const roleRows = await db
       .select({ roleId: ministryMembershipRole.roleId })
       .from(ministryMembershipRole)

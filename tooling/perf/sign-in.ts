@@ -5,6 +5,12 @@ import type { Browser, CDPSession, Page } from '@playwright/test';
 import { type DevTarget, devTarget, launchSystemChrome } from './browser';
 import { ensureApiServer } from './dev-servers';
 import { startDistServer } from './dist-server';
+import {
+  type PageMoments,
+  readFormReadyMs,
+  readPageMoments,
+  recordSignInMoments,
+} from './sign-in-page';
 import { formatSignInReport, type SignInTimings } from './sign-in-report';
 
 /**
@@ -22,10 +28,6 @@ interface Frame {
 interface ScreencastFrame {
   atEpochSeconds: number;
   data: string;
-}
-
-interface PageTimings extends SignInTimings {
-  timeOrigin: number;
 }
 
 interface SignInLoad {
@@ -80,39 +82,6 @@ const LOAD_TIMEOUT_MS = 60_000;
 const MS_PER_SECOND = 1000;
 const FRAMES_DIRECTORY = 'tmp/perf-sign-in';
 
-/** Runs in the page before any of its scripts. */
-function recordSignInMoments(): void {
-  const moments = { lcpMs: 0, formReadyMs: 0 };
-  Object.assign(window, { signInMoments: moments });
-
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) moments.lcpMs = entry.startTime;
-  }).observe({ type: 'largest-contentful-paint', buffered: true });
-
-  // Usable: React's submit button is on screen and enabled, and the boot
-  // shell's outline of the form is gone. Timed after the frame that shows it.
-  const observer = new MutationObserver(() => {
-    const button = document.querySelector<HTMLButtonElement>(
-      '#app form button[type="submit"]',
-    );
-    const isShellGone = !document.getElementById('boot-shell');
-    if (!button || button.disabled || !button.offsetParent || !isShellGone) {
-      return;
-    }
-    observer.disconnect();
-    requestAnimationFrame(() => {
-      setTimeout(() => {
-        moments.formReadyMs = performance.now();
-      });
-    });
-  });
-  observer.observe(document, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-  });
-}
-
 async function throttle(input: SessionInput): Promise<void> {
   const { session } = input;
   await session.send('Network.enable');
@@ -142,18 +111,8 @@ async function film(input: SessionInput): Promise<ScreencastFrame[]> {
   return frames;
 }
 
-async function readTimings(input: PageInput): Promise<PageTimings> {
-  return input.page.evaluate(() => {
-    const { signInMoments } = window as unknown as {
-      signInMoments: { lcpMs: number; formReadyMs: number };
-    };
-    const [paint] = performance.getEntriesByName('first-paint');
-    return {
-      ...signInMoments,
-      firstPaintMs: paint?.startTime ?? 0,
-      timeOrigin: performance.timeOrigin,
-    };
-  });
+async function readTimings(input: PageInput): Promise<PageMoments> {
+  return input.page.evaluate(readPageMoments);
 }
 
 async function loadSignIn(input: BrowserInput): Promise<SignInLoad> {
@@ -174,13 +133,9 @@ async function loadSignIn(input: BrowserInput): Promise<SignInLoad> {
   const screencast = await film({ session });
 
   await page.goto(url, { waitUntil: 'commit' });
-  await page.waitForFunction(
-    () =>
-      (window as unknown as { signInMoments?: { formReadyMs: number } })
-        .signInMoments?.formReadyMs,
-    undefined,
-    { timeout: LOAD_TIMEOUT_MS },
-  );
+  await page.waitForFunction(readFormReadyMs, undefined, {
+    timeout: LOAD_TIMEOUT_MS,
+  });
   await page.waitForTimeout(SETTLE_MS);
 
   const { timeOrigin, ...timings } = await readTimings({ page });

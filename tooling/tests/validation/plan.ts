@@ -9,6 +9,12 @@ export function makePlan(overrides: Partial<ValidationPlan>): ValidationPlan {
     lintPaths: [],
     missingJourneyMappings: [],
     requiresFullE2e: false,
+    seedImpact: {
+      acknowledgements: [],
+      changes: [],
+      contractsSelected: false,
+      decision: 'not-applicable',
+    },
     testLayerSelectionReasons: [],
     testLayers: [],
     testTargets: [],

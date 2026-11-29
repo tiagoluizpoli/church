@@ -56,7 +56,7 @@ let app: FastifyTypedInstance;
 function createActiveChurchResolution() {
   return {
     status: 'resolved' as const,
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   };
@@ -102,13 +102,13 @@ beforeEach(() => {
 
 describe('Church admin planning routes', () => {
   it('POST .../event-time-blocks: creates an event time block and returns 201, and returns 409 for a sent cycle', async () => {
-    const cycleId = '22222222-2222-2222-2222-222222222222';
-    const eventId = '66666666-6666-6666-6666-666666666666';
+    const cycleId = '22222222-2222-4222-8222-222222222222';
+    const eventId = '66666666-6666-4666-8666-666666666666';
     const eventTimeBlocksUrl = `/api/v1/admin/cycles/${cycleId}/events/${eventId}/event-time-blocks`;
 
     planningEventManager.createEventTimeBlock.mockResolvedValue({
-      id: '99999999-9999-9999-9999-999999999999',
-      churchId: '11111111-1111-1111-1111-111111111111',
+      id: '99999999-9999-4999-8999-999999999999',
+      churchId: '11111111-1111-4111-8111-111111111111',
       eventId,
       startTime: parseInstant({ value: '2026-08-02T09:00:00.000Z' }),
       endTime: parseInstant({ value: '2026-08-02T10:00:00.000Z' }),
@@ -145,14 +145,14 @@ describe('Church admin planning routes', () => {
   });
 
   it('PATCH/DELETE .../event-time-blocks/:eventTimeBlockId: happy paths, 404, 409 locked, 409 last remaining event time block', async () => {
-    const cycleId = '22222222-2222-2222-2222-222222222222';
-    const eventId = '66666666-6666-6666-6666-666666666666';
-    const eventTimeBlockId = '99999999-9999-9999-9999-999999999999';
+    const cycleId = '22222222-2222-4222-8222-222222222222';
+    const eventId = '66666666-6666-4666-8666-666666666666';
+    const eventTimeBlockId = '99999999-9999-4999-8999-999999999999';
     const eventTimeBlockUrl = `/api/v1/admin/cycles/${cycleId}/events/${eventId}/event-time-blocks/${eventTimeBlockId}`;
 
     planningEventManager.updateEventTimeBlock.mockResolvedValue({
       id: eventTimeBlockId,
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       eventId,
       startTime: parseInstant({ value: '2026-08-02T09:00:00.000Z' }),
       endTime: parseInstant({ value: '2026-08-02T10:00:00.000Z' }),
@@ -211,10 +211,10 @@ describe('Church admin planning routes', () => {
   });
 
   it('returns the same 404 for missing and cross-parent nested EventTimeBlocks', async () => {
-    const cycleId = '22222222-2222-2222-2222-222222222222';
-    const eventId = '66666666-6666-6666-6666-666666666666';
-    const missingTimeBlockId = '99999999-9999-9999-9999-999999999998';
-    const hiddenTimeBlockId = '99999999-9999-9999-9999-999999999997';
+    const cycleId = '22222222-2222-4222-8222-222222222222';
+    const eventId = '66666666-6666-4666-8666-666666666666';
+    const missingTimeBlockId = '99999999-9999-4999-8999-999999999998';
+    const hiddenTimeBlockId = '99999999-9999-4999-8999-999999999997';
     planningEventManager.updateEventTimeBlock.mockRejectedValueOnce(
       new NotFoundError(`EventTimeBlock not found: ${missingTimeBlockId}`),
     );
@@ -238,7 +238,7 @@ describe('Church admin planning routes', () => {
     expect(crossParent.json()).toEqual(missing.json());
     expect(planningEventManager.updateEventTimeBlock).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        churchId: '11111111-1111-1111-1111-111111111111',
+        churchId: '11111111-1111-4111-8111-111111111111',
         cycleId,
         eventId,
         eventTimeBlockId: hiddenTimeBlockId,
@@ -248,9 +248,9 @@ describe('Church admin planning routes', () => {
 });
 
 describe('Church admin request input and empty replies (#1222)', () => {
-  const cycleUrl = '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222';
-  const eventUrl = `${cycleUrl}/events/66666666-6666-6666-6666-666666666666`;
-  const blockUrl = `${eventUrl}/event-time-blocks/99999999-9999-9999-9999-999999999999`;
+  const cycleUrl = '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222';
+  const eventUrl = `${cycleUrl}/events/66666666-6666-4666-8666-666666666666`;
+  const blockUrl = `${eventUrl}/event-time-blocks/99999999-9999-4999-8999-999999999999`;
 
   it.each([
     ['delete an EventTimeBlock', 'DELETE', blockUrl, undefined],

@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  type VolunteerId,
-} from '../../domain/branded-ids';
+import { RoleId, type VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryInvitationManager } from '../../domain/contracts/application/ministry-invitation-manager';
@@ -205,7 +200,7 @@ export class MinistryController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         const { authorityGuard } = this;
         await assertMinistryManagement({
           authorityGuard,
@@ -245,7 +240,7 @@ export class MinistryController implements FastifyController {
         const { name } = request.body;
         const ministry = await this.ministryManager.rename({
           churchId: request.churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
           name,
         });
         return reply.send(ministryMapper.toResponse(ministry));
@@ -275,7 +270,7 @@ export class MinistryController implements FastifyController {
         const { ministryId } = request.params;
         await this.ministryManager.archive({
           churchId: request.churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
           callerId: request.userId,
         });
         return reply.status(204).send(null);
@@ -321,7 +316,7 @@ export class MinistryController implements FastifyController {
         } = requestCaller({ request });
         const invitation = await this.ministryInvitationManager.mint({
           churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
           inviterId,
           actor,
           email: body.email,
@@ -372,8 +367,8 @@ export class MinistryController implements FastifyController {
         } = requestCaller({ request });
         const invitation = await this.ministryInvitationManager.resend({
           churchId,
-          ministryId: MinistryId.from(ministryId),
-          ministryInvitationId: MinistryInvitationId.from(invitationId),
+          ministryId,
+          ministryInvitationId: invitationId,
           callerId,
           actor,
         });
@@ -417,8 +412,8 @@ export class MinistryController implements FastifyController {
         } = requestCaller({ request });
         await this.ministryInvitationManager.revoke({
           churchId,
-          ministryId: MinistryId.from(ministryId),
-          ministryInvitationId: MinistryInvitationId.from(invitationId),
+          ministryId,
+          ministryInvitationId: invitationId,
           callerId,
           actor,
         });

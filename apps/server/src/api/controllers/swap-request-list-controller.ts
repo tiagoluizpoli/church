@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { CycleId, MinistryId, SwapRequestId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
@@ -13,7 +12,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { idSchema } from '../dtos/id.dto';
+import { ministryIdSchema, swapRequestIdSchema } from '../dtos/id.dto';
 import {
   keepSwapRequestBodySchema,
   leaderSwapRequestsQuerySchema,
@@ -65,7 +64,7 @@ export class SwapRequestListController implements FastifyController {
           summary: 'List a Ministry’s open Swap requests per Schedule',
           description:
             'Open requests, and expired ones until their Shift ends, grouped by Schedule (Cycle) with the open count per Schedule. Includes the Volunteer’s note, so only the Ministry’s leaders and ChurchAdmins may read it; anyone else gets 404.',
-          params: z.object({ ministryId: idSchema }),
+          params: z.object({ ministryId: ministryIdSchema }),
           querystring: leaderSwapRequestsQuerySchema,
           response: {
             200: leaderSwapRequestsResponseSchema,
@@ -82,13 +81,13 @@ export class SwapRequestListController implements FastifyController {
         await assertManagedMinistry({
           authorityGuard: this.authorityGuard,
           request,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         return reply.send(
           await this.swapRequestListManager.listForLeader({
             churchId,
-            ministryId: MinistryId.from(ministryId),
-            cycleId: cycleId ? CycleId.from(cycleId) : undefined,
+            ministryId,
+            cycleId,
           }),
         );
       },
@@ -104,7 +103,10 @@ export class SwapRequestListController implements FastifyController {
             'Keep the Volunteer on the Assignment and answer the request',
           description:
             'Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.',
-          params: z.object({ ministryId: idSchema, swapRequestId: idSchema }),
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
           body: keepSwapRequestBodySchema,
           response: {
             204: z.null(),
@@ -121,13 +123,13 @@ export class SwapRequestListController implements FastifyController {
         await assertManagedMinistry({
           authorityGuard: this.authorityGuard,
           request,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
         });
         await this.swapRequestManager.keep({
           churchId,
           userId,
-          ministryId: MinistryId.from(ministryId),
-          swapRequestId: SwapRequestId.from(swapRequestId),
+          ministryId,
+          swapRequestId,
           reply: body.reply,
         });
         return reply.status(204).send(null);

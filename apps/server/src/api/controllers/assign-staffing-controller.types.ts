@@ -1,4 +1,5 @@
 import type { FastifyRequest } from 'fastify';
+import type { AssignmentId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAssignmentManager } from '../../domain/contracts/application/assignment-manager';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
@@ -8,7 +9,7 @@ import type { SessionGateway } from '../../domain/contracts/infrastructure';
 
 export interface AssertAssignmentScopeInput {
   request: FastifyRequest;
-  assignmentId: string;
+  assignmentId: AssignmentId;
 }
 
 export interface AssignStaffingControllerDependencies {

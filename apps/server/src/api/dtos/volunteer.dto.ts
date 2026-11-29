@@ -16,7 +16,11 @@ import {
   assignmentMapper,
   assignmentResponseSchema,
 } from './assignment.dto';
-import { idSchema } from './id.dto';
+import {
+  availabilityCheckIdSchema,
+  idSchema,
+  ministryIdSchema,
+} from './id.dto';
 import {
   memberNotificationMapper,
   memberNotificationResponseSchema,
@@ -177,7 +181,7 @@ export const volunteerScheduleQuerystringSchema = z.object({
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
     .optional(),
-  ministryId: idSchema.optional(),
+  ministryId: ministryIdSchema.optional(),
 });
 
 const volunteerScheduleAssignmentSchema = z.object({
@@ -457,4 +461,6 @@ export const volunteerMapper = {
   assignmentToResponse,
 };
 
-export const availabilityCheckParamsSchema = z.object({ checkId: idSchema });
+export const availabilityCheckParamsSchema = z.object({
+  checkId: availabilityCheckIdSchema,
+});

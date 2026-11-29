@@ -1,4 +1,3 @@
-import { MinistryInvitationId } from '../../domain/branded-ids';
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
@@ -9,8 +8,8 @@ import {
   authenticatedInvitationStatusResponseSchema,
   declineOutcomeResponseSchema,
   existingMemberOutcomeResponseSchema,
+  ministryInvitationRedemptionParamsSchema,
   redemptionMapper,
-  redemptionParamsSchema,
   unauthorizedResponseSchema,
 } from '../dtos/redemption.dto';
 import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
@@ -50,7 +49,7 @@ export class MinistryInvitationRedemptionController
           summary: 'Get a Ministry Invitation status',
           description:
             "Get an authenticated User's redeemable status and preview for a Ministry Invitation.",
-          params: redemptionParamsSchema,
+          params: ministryInvitationRedemptionParamsSchema,
           response: {
             200: authenticatedInvitationStatusResponseSchema,
             401: unauthorizedResponseSchema,
@@ -66,9 +65,7 @@ export class MinistryInvitationRedemptionController
         const params = request.params;
         const status =
           await this.redemptionManager.getAuthenticatedInvitationStatus({
-            ministryInvitationId: MinistryInvitationId.from(
-              params.invitationId,
-            ),
+            ministryInvitationId: params.invitationId,
             userId: redeemer.userId,
           });
         return reply.send(
@@ -86,7 +83,7 @@ export class MinistryInvitationRedemptionController
           summary: 'Accept a Ministry Invitation as an existing Church Member',
           description:
             'Accept a Ministry Invitation as an already-authenticated existing Church Member, granting the stated Ministry Access Level and Roles.',
-          params: redemptionParamsSchema,
+          params: ministryInvitationRedemptionParamsSchema,
           body: acceptExistingMemberBodySchema,
           response: {
             200: existingMemberOutcomeResponseSchema,
@@ -103,7 +100,7 @@ export class MinistryInvitationRedemptionController
         const params = request.params;
         const body = request.body;
         const outcome = await this.redemptionManager.acceptExistingMember({
-          ministryInvitationId: MinistryInvitationId.from(params.invitationId),
+          ministryInvitationId: params.invitationId,
           userId: redeemer.userId,
           sessionCookie: redeemer.sessionCookie,
           idempotencyKey: body.idempotencyKey,
@@ -122,7 +119,7 @@ export class MinistryInvitationRedemptionController
           summary: 'Decline a Ministry Invitation',
           description:
             'Decline a Ministry Invitation as its authenticated recipient, also declining a chained Church Invitation if one is paired with it.',
-          params: redemptionParamsSchema,
+          params: ministryInvitationRedemptionParamsSchema,
           response: {
             200: declineOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
@@ -138,9 +135,7 @@ export class MinistryInvitationRedemptionController
           request,
         });
         const outcome = await this.redemptionManager.declineInvitation({
-          ministryInvitationId: MinistryInvitationId.from(
-            request.params.invitationId,
-          ),
+          ministryInvitationId: request.params.invitationId,
           userId: redeemer.userId,
           sessionCookie: redeemer.sessionCookie,
         });

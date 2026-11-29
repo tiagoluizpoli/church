@@ -1,12 +1,11 @@
-import { ChurchInvitationId } from '../../domain/branded-ids';
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
+  churchInvitationRedemptionParamsSchema,
   debugInvitationLinkQuerystringSchema,
   debugInvitationLinkResponseSchema,
   debugVerificationCodeResponseSchema,
-  redemptionParamsSchema,
   unavailableRedemptionResponseSchema,
 } from '../dtos/redemption.dto';
 import { debugEndpointsEnabled } from '../utils/debug-endpoints';
@@ -41,7 +40,7 @@ export class RedemptionDebugController implements FastifyController {
             summary: 'Get a Church Invitation verification code (debug)',
             description:
               'Non-production only: read back the verification code sent for a Church Invitation, bypassing email delivery.',
-            params: redemptionParamsSchema,
+            params: churchInvitationRedemptionParamsSchema,
             response: {
               200: debugVerificationCodeResponseSchema,
               404: unavailableRedemptionResponseSchema,
@@ -51,7 +50,7 @@ export class RedemptionDebugController implements FastifyController {
         async (request, reply) => {
           const params = request.params;
           const code = await this.redemptionManager.getDebugVerificationCode({
-            churchInvitationId: ChurchInvitationId.from(params.invitationId),
+            churchInvitationId: params.invitationId,
           });
           if (!code) throw new RefusalError({ code: 'INVITATION_UNAVAILABLE' });
           return reply.send({ code });

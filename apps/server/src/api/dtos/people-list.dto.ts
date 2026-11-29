@@ -7,7 +7,7 @@ import { PEOPLE_ACCESS_OPTIONS } from '../../domain/entities/people-list-item';
 import { decodePeopleListCursor } from '../../domain/people-list-cursor';
 import { RefusalError } from '../utils/refusal-error';
 import { errorResponseSchema } from './error-response.dto';
-import { idSchema } from './id.dto';
+import { idSchema, ministryIdSchema } from './id.dto';
 
 export const peopleListResponseSchema = z.object({
   items: z.array(
@@ -43,7 +43,7 @@ export const peopleListResponseSchema = z.object({
 
 export const peopleListQuerystringSchema = z.object({
   search: z.string().trim().min(1).max(254).optional(),
-  ministryId: idSchema.optional(),
+  ministryId: ministryIdSchema.optional(),
   access: z.enum(PEOPLE_ACCESS_OPTIONS).optional(),
   /** `true` keeps only members in no visible Ministry; `false` or absent applies no filter. */
   withoutMinistry: z.stringbool().optional(),

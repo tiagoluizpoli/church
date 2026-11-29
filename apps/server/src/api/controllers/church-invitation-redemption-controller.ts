@@ -1,5 +1,4 @@
 import type { AppConfig } from '@church/app-config';
-import { ChurchInvitationId } from '../../domain/branded-ids';
 import type { IRedemptionManager } from '../../domain/contracts/application/redemption-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import { VerificationCodeError } from '../../domain/errors/verification-code-error';
@@ -9,13 +8,13 @@ import type { FastifyController } from '../contracts/fastify-controller';
 import {
   acceptExistingMemberBodySchema,
   churchInvitationAcceptOutcomeResponseSchema,
+  churchInvitationRedemptionParamsSchema,
   churchInvitationReviewStatusResponseSchema,
   publicDeclineResponseSchema,
   rateLimitedResponseSchema,
   redeemNewUserBodySchema,
   redemptionMapper,
   redemptionOutcomeResponseSchema,
-  redemptionParamsSchema,
   redemptionPreviewResponseSchema,
   unauthorizedResponseSchema,
   unavailableRedemptionResponseSchema,
@@ -62,7 +61,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           summary: 'Preview a Church Invitation',
           description:
             'Get the public, unauthenticated preview of a Church Invitation for an unregistered recipient.',
-          params: redemptionParamsSchema,
+          params: churchInvitationRedemptionParamsSchema,
           response: {
             200: redemptionPreviewResponseSchema,
             404: unavailableRedemptionResponseSchema,
@@ -78,7 +77,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         });
         const params = request.params;
         const preview = await this.redemptionManager.getPublicPreview({
-          churchInvitationId: ChurchInvitationId.from(params.invitationId),
+          churchInvitationId: params.invitationId,
         });
         if (!preview)
           throw new RefusalError({ code: 'INVITATION_UNAVAILABLE' });
@@ -95,7 +94,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           summary: 'Request a Church Invitation verification code',
           description:
             "Send a one-time verification code to the invited recipient's email so they can redeem their Church Invitation.",
-          params: redemptionParamsSchema,
+          params: churchInvitationRedemptionParamsSchema,
           response: {
             200: verificationCodeRequestedResponseSchema,
             404: unavailableRedemptionResponseSchema,
@@ -113,7 +112,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         let sent: boolean;
         try {
           sent = await this.redemptionManager.requestVerificationCode({
-            churchInvitationId: ChurchInvitationId.from(params.invitationId),
+            churchInvitationId: params.invitationId,
           });
         } catch (error) {
           if (error instanceof VerificationCodeError) {
@@ -135,7 +134,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           summary: 'Redeem a Church Invitation as a new User',
           description:
             'Verify the code and create a new User account that redeems a Church Invitation, admitting it as a Church Member.',
-          params: redemptionParamsSchema,
+          params: churchInvitationRedemptionParamsSchema,
           body: redeemNewUserBodySchema,
           response: {
             200: redemptionOutcomeResponseSchema,
@@ -152,7 +151,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         const params = request.params;
         const body = request.body;
         const outcome = await this.redemptionManager.redeemNewUser({
-          churchInvitationId: ChurchInvitationId.from(params.invitationId),
+          churchInvitationId: params.invitationId,
           name: body.name,
           password: body.password,
           code: body.code,
@@ -177,7 +176,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           summary: 'Decline a Church Invitation',
           description:
             'Publicly decline a pending Church Invitation and any paired Ministry Invitation. Possession of the link authorizes it; no User or session is created.',
-          params: redemptionParamsSchema,
+          params: churchInvitationRedemptionParamsSchema,
           response: {
             200: publicDeclineResponseSchema,
             404: unavailableRedemptionResponseSchema,
@@ -193,7 +192,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         });
         const params = request.params;
         const outcome = await this.redemptionManager.declineChurchInvitation({
-          churchInvitationId: ChurchInvitationId.from(params.invitationId),
+          churchInvitationId: params.invitationId,
         });
         if (outcome.kind === 'terminal-failure')
           throw new RefusalError({ code: 'INVITATION_UNAVAILABLE' });
@@ -210,7 +209,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           summary: 'Get a Church Invitation signed-in review status',
           description:
             "Get an authenticated User's review of a plain Church Invitation addressed to their email, or the Ministry Invitation whose review covers a paired offer.",
-          params: redemptionParamsSchema,
+          params: churchInvitationRedemptionParamsSchema,
           response: {
             200: churchInvitationReviewStatusResponseSchema,
             401: unauthorizedResponseSchema,
@@ -226,7 +225,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         const params = request.params;
         const status =
           await this.redemptionManager.getChurchInvitationReviewStatus({
-            churchInvitationId: ChurchInvitationId.from(params.invitationId),
+            churchInvitationId: params.invitationId,
             userId: redeemer.userId,
           });
         return reply.send(
@@ -244,7 +243,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           summary: 'Accept a Church Invitation as a signed-in User',
           description:
             'Accept the reviewed plain Church Invitation as the signed-in User it is addressed to, granting the Church Access Level and making that Church active.',
-          params: redemptionParamsSchema,
+          params: churchInvitationRedemptionParamsSchema,
           body: acceptExistingMemberBodySchema,
           response: {
             200: churchInvitationAcceptOutcomeResponseSchema,
@@ -261,7 +260,7 @@ export class ChurchInvitationRedemptionController implements FastifyController {
         const params = request.params;
         const body = request.body;
         const outcome = await this.redemptionManager.acceptChurchInvitation({
-          churchInvitationId: ChurchInvitationId.from(params.invitationId),
+          churchInvitationId: params.invitationId,
           userId: redeemer.userId,
           sessionCookie: redeemer.sessionCookie,
           idempotencyKey: body.idempotencyKey,

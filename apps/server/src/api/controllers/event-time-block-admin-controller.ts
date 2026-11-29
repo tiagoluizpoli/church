@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { CycleId, EventId, EventTimeBlockId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IPlanningEventManager } from '../../domain/contracts/application/planning-event-manager';
@@ -99,8 +98,8 @@ export class EventTimeBlockAdminController implements FastifyController {
         const eventTimeBlock =
           await this.planningEventManager.createEventTimeBlock({
             churchId: request.churchId,
-            cycleId: CycleId.from(cycleId),
-            eventId: EventId.from(eventId),
+            cycleId,
+            eventId,
             startTime: dateFromInstantString({ value: body.startTime }),
             endTime: dateFromInstantString({ value: body.endTime }),
             label: body.label,
@@ -135,11 +134,11 @@ export class EventTimeBlockAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: {
             kind: 'eventTimeBlock' as const,
-            eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+            eventTimeBlockId,
           },
           start: dateFromInstantString({ value: body.start }),
         };
@@ -173,11 +172,11 @@ export class EventTimeBlockAdminController implements FastifyController {
         const body = request.body;
         const move = {
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: {
             kind: 'eventTimeBlock' as const,
-            eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+            eventTimeBlockId,
           },
           start: dateFromInstantString({ value: body.start }),
           actingUserId: request.userId,
@@ -210,11 +209,11 @@ export class EventTimeBlockAdminController implements FastifyController {
         const { cycleId, eventId, eventTimeBlockId } = request.params;
         const impact = await this.planningEventManager.previewCancellation({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: {
             kind: 'eventTimeBlock',
-            eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+            eventTimeBlockId,
           },
         });
         return reply.send(impact);
@@ -246,11 +245,11 @@ export class EventTimeBlockAdminController implements FastifyController {
         assertCancelConfirmation({ confirmation, locale: request.locale });
         const impact = await this.planningEventManager.confirmCancellation({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
+          cycleId,
+          eventId,
           scope: {
             kind: 'eventTimeBlock',
-            eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+            eventTimeBlockId,
           },
           actingUserId: request.userId,
           hidden,
@@ -284,9 +283,9 @@ export class EventTimeBlockAdminController implements FastifyController {
         const eventTimeBlock =
           await this.planningEventManager.updateEventTimeBlock({
             churchId: request.churchId,
-            cycleId: CycleId.from(cycleId),
-            eventId: EventId.from(eventId),
-            eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+            cycleId,
+            eventId,
+            eventTimeBlockId,
             startTime: optionalDateFromInstantString({
               value: body.startTime,
             }),
@@ -317,9 +316,9 @@ export class EventTimeBlockAdminController implements FastifyController {
         const { cycleId, eventId, eventTimeBlockId } = request.params;
         await this.planningEventManager.deleteEventTimeBlock({
           churchId: request.churchId,
-          cycleId: CycleId.from(cycleId),
-          eventId: EventId.from(eventId),
-          eventTimeBlockId: EventTimeBlockId.from(eventTimeBlockId),
+          cycleId,
+          eventId,
+          eventTimeBlockId,
         });
         return reply.status(204).send(null);
       },

@@ -1,4 +1,3 @@
-import { NotificationId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
@@ -129,7 +128,7 @@ export class NotificationController implements FastifyController {
         await this.notificationManager.markRead({
           userId: request.userId,
           churchId: request.churchId,
-          notificationId: NotificationId.from(request.params.notificationId),
+          notificationId: request.params.notificationId,
         });
         return reply.status(200).send({ marked: true });
       },

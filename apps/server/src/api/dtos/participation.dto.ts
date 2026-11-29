@@ -40,7 +40,12 @@ import {
   eventTimeBlockMapper,
   eventTimeBlockResponseSchema,
 } from './event-time-block.dto';
-import { idSchema } from './id.dto';
+import {
+  cycleIdSchema,
+  eventTimeBlockIdSchema,
+  ministryIdSchema,
+  ministryParticipationIdSchema,
+} from './id.dto';
 
 export const participationResponseSchema = z.object({
   id: z.string(),
@@ -137,7 +142,7 @@ export const shiftHasResponsesResponseSchema = errorResponseSchema.extend({
 });
 
 export const cycleParticipationQuerystringSchema = z.object({
-  ministryId: idSchema,
+  ministryId: ministryIdSchema,
   day: calendarDaySchema.optional(),
   q: z.string().trim().min(1).max(100).optional(),
   timeMode: z.enum(TIME_WINDOW_MODE_OPTIONS).default('starts'),
@@ -380,18 +385,18 @@ export const scheduleInsightsResponseSchema = z.object({
 });
 
 export const scheduleRouteParamsSchema = z.object({
-  ministryId: idSchema,
-  cycleId: idSchema,
+  ministryId: ministryIdSchema,
+  cycleId: cycleIdSchema,
 });
 
 export const preparationRouteParamsSchema = z.object({
-  participationId: idSchema,
-  eventTimeBlockId: idSchema,
+  participationId: ministryParticipationIdSchema,
+  eventTimeBlockId: eventTimeBlockIdSchema,
 });
 
 export const scheduleListQuerystringSchema = z.object({
   period: z.enum(SCHEDULE_LIST_PERIOD_OPTIONS).default('current'),
-  ministryId: idSchema.optional(),
+  ministryId: ministryIdSchema.optional(),
   stage: z.enum(SCHEDULE_STAGE_OPTIONS).optional(),
   search: z.string().trim().min(1).max(100).optional(),
   attention: z.stringbool().optional(),
@@ -405,7 +410,7 @@ export const scheduleListQuerystringSchema = z.object({
 export type ScheduleListResponse = z.infer<typeof scheduleListResponseSchema>;
 
 export const answersQuerystringSchema = z.object({
-  ministryId: idSchema,
+  ministryId: ministryIdSchema,
   status: z.enum(ANSWER_STATUS_OPTIONS).optional(),
   q: z.string().trim().min(1).max(100).optional(),
   cursor: z

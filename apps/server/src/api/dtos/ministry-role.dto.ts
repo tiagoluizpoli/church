@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Role } from '../../domain/entities/role';
-import { idSchema, ministryParamsSchema } from './id.dto';
+import { ministryParamsSchema, roleIdSchema } from './id.dto';
 
 /** The single trim point for Role names; uniqueness is the database's. */
 export const roleNameBodySchema = z.object({
@@ -31,5 +31,5 @@ export const roleMapper = {
 };
 
 export const ministryRoleParamsSchema = ministryParamsSchema.extend({
-  roleId: idSchema,
+  roleId: roleIdSchema,
 });

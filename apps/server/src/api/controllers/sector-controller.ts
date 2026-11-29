@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { MinistryId, SectorId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
@@ -81,7 +80,7 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const sectors = await this.sectorManager.list({
           churchId: request.churchId,
@@ -115,7 +114,7 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { name } = request.body;
         const sector = await this.sectorManager.create({
@@ -151,14 +150,14 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { sectorId } = request.params;
         const { name } = request.body;
         const sector = await this.sectorManager.rename({
           churchId: request.churchId,
           ministryId,
-          sectorId: SectorId.from(sectorId),
+          sectorId,
           name,
         });
         return reply.send(sectorMapper.toResponse(sector));
@@ -188,13 +187,13 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { sectorId } = request.params;
         await this.sectorManager.archive({
           churchId: request.churchId,
           ministryId,
-          sectorId: SectorId.from(sectorId),
+          sectorId,
         });
         return reply.status(204).send(null);
       },

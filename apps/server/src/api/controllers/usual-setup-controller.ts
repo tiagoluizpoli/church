@@ -1,4 +1,3 @@
-import { MinistryId, TemplateTimeBlockId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
@@ -79,7 +78,7 @@ export class UsualSetupController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const blocks = await this.usualSetupManager.listUsualSetupBlocks({
           churchId: request.churchId,
@@ -112,16 +111,14 @@ export class UsualSetupController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { sourceTemplateTimeBlockId } = request.params;
         const block = await this.usualSetupManager.saveUsualSetupBlock({
           churchId: request.churchId,
           ministryId,
           entry: usualSetupMapper.toEntryInput({
-            sourceTemplateTimeBlockId: TemplateTimeBlockId.from(
-              sourceTemplateTimeBlockId,
-            ),
+            sourceTemplateTimeBlockId,
             body: request.body,
           }),
         });

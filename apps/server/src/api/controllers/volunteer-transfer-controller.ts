@@ -1,4 +1,3 @@
-import { MinistryInvitationId } from '../../domain/branded-ids';
 import type { IVolunteerTransferManager } from '../../domain/contracts/application/volunteer-transfer-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
@@ -7,8 +6,8 @@ import type { FastifyController } from '../contracts/fastify-controller';
 import {
   confirmTransferBodySchema,
   confirmTransferOutcomeResponseSchema,
+  ministryInvitationRedemptionParamsSchema,
   redemptionMapper,
-  redemptionParamsSchema,
   transferPreviewResponseSchema,
   unauthorizedResponseSchema,
 } from '../dtos/redemption.dto';
@@ -47,7 +46,7 @@ export class VolunteerTransferController implements FastifyController {
           summary: 'Preview a Volunteer Transfer',
           description:
             'Preview the effect of a Volunteer Transfer triggered by a cross-Church Ministry Invitation redemption: the Church Memberships that would end and the Assignments that would be withdrawn.',
-          params: redemptionParamsSchema,
+          params: ministryInvitationRedemptionParamsSchema,
           response: {
             200: transferPreviewResponseSchema,
             401: unauthorizedResponseSchema,
@@ -62,7 +61,7 @@ export class VolunteerTransferController implements FastifyController {
         });
         const params = request.params;
         const preview = await this.volunteerTransferManager.getTransferPreview({
-          ministryInvitationId: MinistryInvitationId.from(params.invitationId),
+          ministryInvitationId: params.invitationId,
           userId: redeemer.userId,
         });
         return reply.send(redemptionMapper.transferPreviewToResponse(preview));
@@ -78,7 +77,7 @@ export class VolunteerTransferController implements FastifyController {
           summary: 'Confirm a Volunteer Transfer',
           description:
             "Confirm the Volunteer Transfer, retiring the User's Volunteer profile in the source Church and creating a fresh one in the destination Church.",
-          params: redemptionParamsSchema,
+          params: ministryInvitationRedemptionParamsSchema,
           body: confirmTransferBodySchema,
           response: {
             200: confirmTransferOutcomeResponseSchema,
@@ -95,7 +94,7 @@ export class VolunteerTransferController implements FastifyController {
         const params = request.params;
         const body = request.body;
         const outcome = await this.volunteerTransferManager.confirmTransfer({
-          ministryInvitationId: MinistryInvitationId.from(params.invitationId),
+          ministryInvitationId: params.invitationId,
           userId: redeemer.userId,
           destinationChurchName: body.destinationChurchName,
           password: body.password,

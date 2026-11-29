@@ -192,6 +192,42 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     expect(toastSuccess).toHaveBeenCalledWith(m.event_groups_saved());
   });
 
+  it('adds templates one after another, the list opening under its button each time', async () => {
+    getEventGroups.mockResolvedValue({
+      groups: [],
+      catchAllName: null,
+      templates: TEMPLATES,
+    });
+    renderTab();
+    await userEvent.click(
+      await screen.findByRole('radio', { name: m.event_groups_mode_split() }),
+    );
+    const add = screen.getByRole('combobox', {
+      name: m.event_groups_add_template(),
+    });
+    const card = add.closest('fieldset') as HTMLElement;
+
+    for (const template of [SUNDAY, SUPPER]) {
+      await userEvent.click(add);
+      const option = await screen.findByRole('option', { name: template.name });
+      // Not lined up on the last pick, which the list has just dropped.
+      expect(option.closest('[data-slot="select-content"]')).toHaveAttribute(
+        'data-align-trigger',
+        'false',
+      );
+      await userEvent.click(option);
+      await waitFor(() =>
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+      );
+    }
+
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([SUNDAY.name, SUPPER.name]);
+  });
+
   it('moves a template out of its old group when added to another', async () => {
     renderTab();
     await groupNames();
@@ -279,7 +315,7 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     );
   });
 
-  it('saves an empty list for one plain list', async () => {
+  it('asks before one plain list deletes the saved groups, then saves an empty list', async () => {
     renderTab();
     await groupNames();
 
@@ -288,6 +324,16 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     );
     expect(screen.queryByRole('group', { name: /./ })).toBeNull();
     await save();
+
+    const confirm = await screen.findByRole('alertdialog', {
+      name: m.event_groups_clear_title(),
+    });
+    expect(saveEventGroups).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: m.event_groups_clear_confirm(),
+      }),
+    );
 
     await waitFor(() =>
       expect(saveEventGroups).toHaveBeenCalledExactlyOnceWith(MINISTRY_ID, {
@@ -325,6 +371,46 @@ describe('/app/ministries/$ministryId/event-groups', () => {
       `/app/schedules/${MINISTRY_ID}/cycle-1?export=true`,
     );
     expect(router.state.location.pathname).toContain('event-groups');
+  });
+
+  it('asks before leaving with unsaved changes, and stays on Continuar editando', async () => {
+    const { router } = renderTab('?cycleId=cycle-1');
+    await groupNames();
+    const name = within(groupCard('Quartas')).getByRole('textbox', {
+      name: m.event_groups_group_name_label(),
+    });
+    await userEvent.type(name, ' e sextas');
+
+    await userEvent.click(
+      screen.getByRole('link', { name: m.event_groups_back_to_schedule() }),
+    );
+    const leave = await screen.findByRole('alertdialog', {
+      name: m.event_groups_leave_title(),
+    });
+    await userEvent.click(
+      within(leave).getByRole('button', {
+        name: m.event_groups_leave_stay(),
+      }),
+    );
+
+    expect(router.state.location.pathname).toContain('event-groups');
+    expect(name).toHaveValue('Quartas e sextas');
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    const { router } = renderTab('?cycleId=cycle-1');
+    await groupNames();
+
+    await userEvent.click(
+      screen.getByRole('link', { name: m.event_groups_back_to_schedule() }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/schedules/${MINISTRY_ID}/cycle-1`,
+      ),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('has no back link when opened from the Ministry page', async () => {

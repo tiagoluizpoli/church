@@ -47,7 +47,7 @@ let app: FastifyTypedInstance;
 function createActiveChurchResolution() {
   return {
     status: 'resolved' as const,
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   };
@@ -121,13 +121,13 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666',
     });
 
     expect(response.statusCode).toBe(200);
     expect(eventManager.getScheduleBuilderData).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
-      eventId: '66666666-6666-6666-6666-666666666666',
+      churchId: '11111111-1111-4111-8111-111111111111',
+      eventId: '66666666-6666-4666-8666-666666666666',
       userId: 'admin-leader-user',
       ministryId: undefined,
     });
@@ -149,7 +149,7 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666',
     });
 
     expect(response.statusCode).toBe(200);
@@ -164,7 +164,7 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666',
     });
 
     expect(response.statusCode).toBe(403);
@@ -182,7 +182,7 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666&ministryId=99999999-9999-4999-8999-999999999999',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666&ministryId=99999999-9999-4999-8999-999999999999',
     });
 
     expect(response.statusCode).toBe(404);
@@ -202,11 +202,11 @@ describe('Event controller authorization wiring', () => {
 
     expect(response.statusCode).toBe(200);
     expect(authorityGuard.decideManageAnyMinistry).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       userId: 'admin-leader-user',
     });
     expect(authorityGuard.decideManageMinistry).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       ministryId: '22222222-2222-2222-8222-222222222222',
       userId: 'admin-leader-user',
     });

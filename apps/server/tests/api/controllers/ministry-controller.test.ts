@@ -58,7 +58,7 @@ let app: FastifyTypedInstance;
 function createActiveChurchResolution() {
   return {
     status: 'resolved' as const,
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   };
@@ -102,7 +102,7 @@ beforeEach(() => {
     createActiveChurchResolution(),
   );
   authorityGuard.resolveCallerCapabilities.mockResolvedValue({
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     isChurchAdmin: false,
     ledMinistries: [{ ministryId: 'ministry-1', name: 'Worship' }],
     hasVolunteerMembership: true,
@@ -133,7 +133,7 @@ describe('Ministry controller authorization wiring', () => {
     expect(allowed.statusCode).toBe(200);
 
     authorityGuard.resolveCallerCapabilities.mockResolvedValueOnce({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       isChurchAdmin: true,
       ledMinistries: [],
       hasVolunteerMembership: false,
@@ -155,7 +155,7 @@ describe('Ministry controller authorization wiring', () => {
     });
 
     authorityGuard.resolveCallerCapabilities.mockResolvedValueOnce({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       isChurchAdmin: false,
       ledMinistries: [],
       hasVolunteerMembership: false,
@@ -206,7 +206,7 @@ describe('Ministry Invitation minting routes', () => {
       deliveryStatus: 'pending',
     });
     expect(ministryInvitationManager.mint).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       ministryId,
       inviterId: 'admin-leader-user',
       email: 'outsider@example.com',
@@ -214,7 +214,7 @@ describe('Ministry Invitation minting routes', () => {
       roleIds: [],
     });
     expect(ministryInvitationManager.getDeliveryStatus).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       ministryInvitationId: 'ministry-invitation-1',
     });
   });
@@ -259,11 +259,11 @@ describe('Ministry Invitation minting routes', () => {
       deliveryStatus: 'pending',
     });
     expect(ministryInvitationManager.getDeliveryStatus).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       ministryInvitationId: '44444444-4444-4444-8444-444444444444',
     });
     expect(ministryInvitationManager.resend).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       ministryId,
       ministryInvitationId: '44444444-4444-4444-8444-444444444444',
       callerId: 'admin-leader-user',
@@ -347,7 +347,7 @@ describe('Ministry archive reply (#1222)', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/api/v1/ministries/33333333-3333-3333-3333-333333333333/archive',
+      url: '/api/v1/ministries/33333333-3333-4333-8333-333333333333/archive',
     });
 
     expect(response.statusCode).toBe(204);

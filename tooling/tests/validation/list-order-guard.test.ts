@@ -169,6 +169,36 @@ describe('list order guard', () => {
     ).toEqual([missingOrder(11)]);
   });
 
+  it('flags the other selects of a statement whose one opt-out sits above it', () => {
+    expect(
+      failuresFor(`export class Example {
+  async find() {
+    // list-order: read into Maps keyed by id
+    const [names, ids] = await Promise.all([
+      this.db.select().from(roles),
+      this.db.select().from(sectors),
+    ]);
+    // list-order: one role by primary key
+    const [row] = byId
+      ? await this.db.select().from(roles).where(eq(roles.id, id))
+      : await this.db.select().from(roles).where(eq(roles.code, code));
+    // list-order: one role by primary key
+    const [first] = await this.db.select().from(roles).where(eq(roles.id, id)),
+      rest = await this.db.select().from(sectors);
+    return { names, ids, row, first, rest };
+  }
+}
+`),
+    ).toEqual([
+      missingOrder(5),
+      missingOrder(6),
+      missingOrder(10),
+      missingOrder(11),
+      missingOrder(13),
+      missingOrder(14),
+    ]);
+  });
+
   it('accepts an opt-out directly on its own chain, through await, parentheses or a return', () => {
     expect(
       failuresFor(`export class Example {

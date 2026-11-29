@@ -223,18 +223,23 @@ function isSubquery(chain: ts.CallExpression): boolean {
   return references.length > 0 && references.every(isCallArgument);
 }
 
-// The statement or class member a chain belongs to: what an opt-out comment
-// sits directly above.
-function statementOf(node: ts.Node): ts.Node {
-  let statement = node;
-  while (
-    !ts.isSourceFile(statement.parent) &&
-    !ts.isStatement(statement) &&
-    !ts.isClassElement(statement)
-  ) {
-    statement = statement.parent;
-  }
-  return statement;
+// Whether `node` passes its one value through unchanged, so a comment on it
+// still sits on the chain inside: `await`, parentheses, `!`, `as`, a single
+// declaration, a return or an expression statement. A call, an array, a
+// ternary or a list of declarations can hold a second query, so it stops here.
+function isChainWrapper(node: ts.Node): boolean {
+  return (
+    ts.isAwaitExpression(node) ||
+    ts.isParenthesizedExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isAsExpression(node) ||
+    ts.isSatisfiesExpression(node) ||
+    ts.isVariableDeclaration(node) ||
+    (ts.isVariableDeclarationList(node) && node.declarations.length === 1) ||
+    ts.isVariableStatement(node) ||
+    ts.isReturnStatement(node) ||
+    ts.isExpressionStatement(node)
+  );
 }
 
 // `union(a, b)` and the other set operations read rows like a select.
@@ -282,10 +287,11 @@ export function getListOrderFailures({
         );
       }
     });
-    // The opt-out is a comment leading the chain or anything up to its
-    // statement, wherever the formatter puts it (`? // list-order: …`).
+    // The opt-out is a comment leading or trailing the chain's own expression:
+    // the chain and the wrappers that only pass its value on, wherever the
+    // formatter puts it (`? // list-order: …`). A comment on an enclosing
+    // expression or statement never excuses the chains inside it.
     const isOptedOut = (chain: ts.CallExpression) => {
-      const statement = statementOf(chain);
       for (let node: ts.Node = chain; ; node = node.parent) {
         const comments = [
           ...(ts.getTrailingCommentRanges(
@@ -304,7 +310,7 @@ export function getListOrderFailures({
         ) {
           return true;
         }
-        if (node === statement) return false;
+        if (!isChainWrapper(node.parent)) return false;
       }
     };
     const visit = (node: ts.Node) => {

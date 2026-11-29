@@ -1,4 +1,6 @@
+import { eventGroupTemplate } from '@church/db';
 import { parseInstant, parseTimeOfDay } from '@church/time';
+import { inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ChurchId,
@@ -209,6 +211,41 @@ describe('reads the total-order rule touches', () => {
         { name: 'Last', templates: [{ id: uuid(2), name: 'Template 2' }] },
       ],
     });
+  });
+
+  it('findSetup breaks tied template positions by id', async () => {
+    const { churchId, ministryId, seed } = await seedBase();
+    for (const n of [3, 2, 1]) {
+      await buildEventTemplate({
+        db,
+        churchId: seed.churchAId,
+        id: uuid(n),
+        name: `Template ${n}`,
+        recurrence: { kind: 'weekly', weekdays: [0] },
+        blocks: [],
+      });
+    }
+    const repo = new DrizzleEventGroupRepository({ db });
+    await new DrizzleUnitOfWork({ db }).run((tx) =>
+      repo.replaceSetup({
+        churchId,
+        ministryId,
+        catchAllName: null,
+        groups: [{ name: 'Tied', templateIds: [uuid(3), uuid(2), uuid(1)] }],
+        tx,
+      }),
+    );
+    // The schema lets templates share a position in a group: all three at 0.
+    await db
+      .update(eventGroupTemplate)
+      .set({ position: 0 })
+      .where(inArray(eventGroupTemplate.eventTemplateId, [uuid(2), uuid(1)]));
+    const setup = await repo.findSetup({ churchId, ministryId });
+    expect(setup.groups[0]?.templates.map((template) => template.id)).toEqual([
+      uuid(1),
+      uuid(2),
+      uuid(3),
+    ]);
   });
 
   describe('event template blocks', () => {

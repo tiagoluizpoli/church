@@ -1,4 +1,4 @@
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type {
@@ -7,21 +7,24 @@ import type {
   ScheduleExportLayout,
   ScheduleExportPart,
 } from '../../domain/contracts/application/schedule-export-reader';
-
-export interface ScheduleExportRouteParams {
-  ministryId: string;
-  cycleId: string;
-}
+import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type {
+  ScheduleExportParams,
+  ScheduleExportRangeQuery,
+} from '../dtos/schedule-export.dto';
 
 export interface ScheduleExportControllerDependencies {
   scheduleExportReader: IScheduleExportReader;
   activeChurchResolver: IActiveChurchResolver;
+  sessionGateway: SessionGateway;
   authorityGuard: IAuthorityGuard;
 }
 
-export interface ScheduleExportRequestInput {
+export interface ScheduleExportReadInput {
   request: FastifyRequest;
-  reply: FastifyReply;
+  params: ScheduleExportParams;
+  /** The route's range and split; the rest of its query is the route's own. */
+  range: ScheduleExportRangeQuery;
 }
 
 export interface ScheduleExportLayoutInput {

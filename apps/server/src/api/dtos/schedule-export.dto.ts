@@ -1,5 +1,6 @@
 import { calendarDaySchema } from '@church/time';
 import { z } from 'zod';
+import { idSchema, ministryParamsSchema } from './id.dto';
 
 const personSchema = z.object({
   /** Null for an empty spot, shown on a draft only. */
@@ -77,17 +78,24 @@ export const scheduleExportDataSchema = z.object({
   parts: z.array(partSchema),
 });
 
-/** The file's bytes; a Buffer skips serialization. */
-export const scheduleExportFileSchema = z
-  .string()
-  .meta({ format: 'binary' })
-  .describe('The PDF or one PNG image');
+/** Bytes sent as a Buffer, which skips serialization; a binary string in the contract. */
+const binarySchema = z
+  .custom<Buffer>((value) => Buffer.isBuffer(value))
+  .meta({ type: 'string', format: 'binary' });
 
-/** One SVG page; a Buffer skips serialization. */
-export const scheduleExportPreviewSchema = z
-  .string()
-  .meta({ format: 'binary' })
-  .describe('One SVG page');
+/** The file's bytes. */
+export const scheduleExportFileSchema = binarySchema.describe(
+  'The PDF or one PNG image',
+);
+
+/** One SVG page. */
+export const scheduleExportPreviewSchema =
+  binarySchema.describe('One SVG page');
+
+/** Every route under `/export/ministries/:ministryId/cycles/:cycleId`. */
+export const scheduleExportParamsSchema = ministryParamsSchema.extend({
+  cycleId: idSchema,
+});
 
 const exportFormatSchema = z.enum(['pdf', 'png']);
 
@@ -148,18 +156,8 @@ export const scheduleExportCyclesSchema = z.object({
   ),
 });
 
+export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
+
 export type ScheduleExportRangeQuery = z.infer<
   typeof scheduleExportRangeQuerySchema
->;
-
-export type ScheduleExportCyclesQuery = z.infer<
-  typeof scheduleExportCyclesQuerySchema
->;
-
-export type ScheduleExportFileQuery = z.infer<
-  typeof scheduleExportFileQuerySchema
->;
-
-export type ScheduleExportPreviewQuery = z.infer<
-  typeof scheduleExportPreviewQuerySchema
 >;

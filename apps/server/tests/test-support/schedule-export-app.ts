@@ -27,6 +27,7 @@ import { schedulingTestDb } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 interface ScheduleExportAppInput {
   activeChurchResolver: { resolve: ReturnType<typeof vi.fn> };
@@ -68,6 +69,7 @@ export async function buildScheduleExportApp({
       }),
     }),
     activeChurchResolver: activeChurchResolver as never,
+    sessionGateway: testSessionGateway(),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
         actorRepository: new DrizzleAuthorityActorResolver({ db }),

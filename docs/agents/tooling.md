@@ -45,6 +45,7 @@ and task ordering.
 | Make a worktree ready (all of the above) | `bun run worktree:bootstrap` |
 | Report databases and buckets of removed worktrees | `bun run db:prune` (`-- --apply` drops them) |
 | Start / stop this machine's opt-in URL resolver | `bun run dns:start` / `bun run dns:stop` |
+| Tickets of a wrapper: landed, in progress, ready or blocked ([wrapper runs](#wrapper-runs)) | `bun run wrapper:frontier <wrapper>` (`-- --integration <branch>` to override) |
 
 Local validation has three tiers, all planned by the same
 `tooling/validation/affected.ts` module:
@@ -1017,6 +1018,47 @@ format, and type errors directly—suppression directives require explicit user
 permission. Install Playwright's pinned Chromium with `bunx playwright install
 chromium` when its executable is absent.
 
+## Wrapper runs
+
+A wrapper run (see the [issue tracker guide](issue-tracker.md#wrapper-operations))
+has its bookkeeping in `wrapper:` commands under `tooling/wrapper/`. They call
+`gh` and `git` as child processes; git and GitHub are their only state.
+
+### Frontier
+
+`bun run wrapper:frontier <wrapper>` (`tooling/wrapper/frontier.ts`) prints
+one line per ticket of the wrapper, in wrapper order, then the ready tickets
+(`ready: #a, #b` or `ready: none`), or `all landed` once every ticket not
+marked isolated has landed. It exits 0; it exits 1 on a `gh` or `git` failure
+or a missing integration branch. The coordinator runs it after every merge
+and starts every ticket it lists as ready.
+
+- **Tickets** come from the shared wrapper-tree reader
+  (`tooling/wrapper/wrapper-tree.ts`), which uses GitHub's REST API only. A
+  wrapper's tickets are its sub-issues; a child with sub-issues of its own is a
+  spec and is replaced by its tickets, which also inherit the spec's
+  blocked-by edges. A child is isolated when its item in the wrapper body's
+  intro list (a `- #<n>` line before the first `## ` heading) says "isolated";
+  an isolated spec's tickets are all isolated. Isolated tickets are shown,
+  marked `(isolated)`, but never hold back `all landed`.
+- **Branches** follow `<type>/<ticket>-<slug>`, here or on origin. The command
+  fetches origin (`git fetch --prune`) first.
+- **The integration branch** is `spec/<wrapper>-ticket-batch`, here or on
+  origin; `--integration <branch>` overrides it.
+
+| Status | When |
+| --- | --- |
+| `landed` | The issue is closed, or a ticket branch's tip is merged into the integration branch: an ancestor of it, but not on its first-parent line. A spec has landed once it is closed or all its tickets have. |
+| `in progress` | Not landed, and a ticket branch exists here or on origin. |
+| `ready` | Neither, and every blocked-by edge points at a landed issue. |
+| `blocked` | The rest; `(waiting on #a, #b)` names the blockers not yet landed. |
+
+The first-parent rule keeps a branch just cut from the integration branch
+(it has no commit of its own yet) from counting as landed. So merge a ticket
+branch into the integration branch with a merge commit (`git merge --no-ff`):
+a fast-forward puts its tip on the first-parent line, and it stays in
+progress.
+
 ## Rule inventory
 
 Every rule in the [constitution](../../.specify/memory/constitution.md),
@@ -1046,6 +1088,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | The `@church/i18n` compile retries once on the Lix open timeout, and on no other error | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/i18n-compile.test.ts` (`test:validation`) |
 | Commits run the Lefthook hooks (no `core.hooksPath` override, no `git commit --no-verify`) | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/block-hook-bypass.sh`, a PreToolUse hook in `.claude/settings.json` |
 | develop is PR-only: no tracked edits left uncommitted on a develop checkout | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/flag-dirty-develop.sh`, a Stop hook in `.claude/settings.json` that stops the agent once to branch and PR them |
+| Inside a wrapper run, a ticket merged into the integration branch counts as closed for blocked-by edges | Issue tracker | Mechanical | Validation guard | Enforced: `bun run wrapper:frontier` computes it (`tooling/tests/wrapper/frontier.command.test.ts`, `test:validation`); running it after every merge stays with the coordinator |
 | Atomic commits are small and focused | Constitution | Judgement | — | Review: "focused" is a judgement about intent |
 | VI. Specifications traverse `specifications-list.md` | Constitution | Judgement | — | Review: a planning process, not repository content |
 | VII. Named object parameters: at most one parameter, named `interface`/`type` shapes, no inline object types | Constitution, backend, ADR-0010 | Mechanical | Validation guard | Enforced: `bun run validate:named-parameters`, part of `lint` ([#539](https://github.com/tiagoluizpoli/church/issues/539), turned on by [#547](https://github.com/tiagoluizpoli/church/issues/547)) |

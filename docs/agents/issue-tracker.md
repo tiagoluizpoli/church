@@ -63,4 +63,5 @@ A **wrapper** is how this repo batches work: one parent issue whose children are
 - **Branch and PR**: one integration branch, `spec/<n>-ticket-batch`, cut from `develop`, and one PR into `develop` that closes the wrapper and its children (and a child spec's tickets).
   - An isolated child (for example, a proposal-only review) is named as such in the wrapper body, with its own branch and, if it changes code, its own PR. The combined PR doesn't close it.
   - `develop` isn't the default branch, so closing keywords don't close issues when the PR merges. Close them with `gh issue close` and read their state back.
+- **Frontier**: tickets close only when the combined PR merges, so GitHub's blocked-by gate never clears mid-run. Inside a wrapper run, a ticket merged into the integration branch counts as closed for blocked-by edges. The coordinator runs `bun run wrapper:frontier <n>` after every merge and starts every ticket it lists as ready ([tooling guide](tooling.md#wrapper-runs)).
 - **Follow-ups**: an issue filed by a run becomes a sub-issue of the next wrapper. Never leave one without a parent.

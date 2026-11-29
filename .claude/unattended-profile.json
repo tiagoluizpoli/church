@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(gh *)",
+      "Bash(bun *)",
+      "Bash(mise *)",
+      "Bash(ssh *)",
+      "Bash(orca *)",
+      "Bash(orca-ide *)",
+      "Bash(basename *)",
+      "Bash(cat *)",
+      "Bash(cut *)",
+      "Bash(df *)",
+      "Bash(diff *)",
+      "Bash(dirname *)",
+      "Bash(du *)",
+      "Bash(free *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(jq *)",
+      "Bash(ls *)",
+      "Bash(nproc *)",
+      "Bash(pgrep *)",
+      "Bash(ps *)",
+      "Bash(pwd *)",
+      "Bash(readlink *)",
+      "Bash(realpath *)",
+      "Bash(rg *)",
+      "Bash(stat *)",
+      "Bash(tail *)",
+      "Bash(tr *)",
+      "Bash(uptime *)",
+      "Bash(wc *)",
+      "Bash(which *)"
+    ],
+    "additionalDirectories": [
+      "~/orca/workspaces",
+      "~/.local/state/agent-runs",
+      "~/.local/state/church"
+    ]
+  }
+}

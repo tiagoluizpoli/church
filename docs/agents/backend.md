@@ -84,18 +84,22 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
 
 Owner rules: the backend owns ordering and filtering.
 
-- Every list query ends in a total `ORDER BY`: its last key is unique, usually
-  `id`, so equal sort values still come back in one fixed order. Never sort on
-  the client or in application code. The only exception is one documented where
-  the sort happens.
+- Every list query ends in a total `ORDER BY`: its last key is the `id`
+  tiebreaker (`.orderBy(asc(role.name), asc(role.id))`), so equal sort values
+  still come back in one fixed order. An ordered `.limit(1)` read ends in the
+  id too. Never sort on the client or in application code. The only exception
+  is one documented where the sort happens.
 - List filters, search and counts are query parameters applied in SQL. Loading
   rows and then filtering them in memory is a smell.
 - `bun run lint` and `validate:affected` flag a Drizzle select in
-  `infrastructure/` that can return several rows and has no `.orderBy()`
+  `infrastructure/` that can return several rows and has no `.orderBy()`, or
+  whose `.orderBy()` does not end in an `id` column
   ([the list-order guard](tooling.md#list-order)). A read whose order does not
   matter says why on a one-line `// list-order: <reason>` comment. Examples: a
   lookup by a primary or unique key, a row lock, an aggregate, or rows read
-  into a `Set`, a `Map` or a write.
+  into a `Set`, a `Map` or a write. A total order that cannot take the id
+  (grouped by its keys, `DISTINCT` over its keys, a table with no `id`) names
+  its unique key the same way.
 
 ## Rollback-compatible migrations
 

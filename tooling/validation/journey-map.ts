@@ -324,7 +324,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/web/src/features/scheduling/components/prepare/schedule-ask.tsx',
     'apps/web/src/features/scheduling/components/availability-status-section.tsx',
     'apps/web/src/infrastructure/api/prepare.ts',
-    'apps/server/src/api/controllers/prepare-controller.ts',
+    'apps/server/src/api/controllers/prepare-',
     'apps/server/src/api/dtos/participation.dto.ts',
     'apps/server/src/application/db-availability-check-manager.ts',
     'apps/server/src/infrastructure/repositories/drizzle-availability-check.repository.ts',
@@ -1064,11 +1064,12 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix: 'apps/server/src/application/db-outbox-drainer.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
-  // #217 — the assign controller owns shift assignment, unassignment, and
+  // #217 — the assign controllers own shift assignment, unassignment, and
   // reassignment: qualification's team-boundary 403, builder-event-time-block-focus's
-  // focused commit, and us5-leader-reassign's mid-cycle reassign.
+  // focused commit, and us5-leader-reassign's mid-cycle reassign. #1264 split
+  // them into assign-cycle- and assign-staffing-controller; the prefix covers both.
   {
-    sourcePathPrefix: 'apps/server/src/api/controllers/assign-controller.ts',
+    sourcePathPrefix: 'apps/server/src/api/controllers/assign-',
     specPaths: [
       'tests/scheduling/qualification.spec.ts',
       'tests/scheduling/builder-event-time-block-focus.spec.ts',

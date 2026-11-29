@@ -11,10 +11,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { Assignment } from '@/domain/entities/assignment';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -70,7 +70,7 @@ async function buildApp(config: typeof appConfig) {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new AssignController({
+  const controller = new AssignControllers({
     sessionGateway: testSessionGateway(),
     scheduleBuilderReader: participationManager as never,
     assignmentProposalManager: participationManager as never,
@@ -113,7 +113,7 @@ beforeEach(() => {
   } as never);
   activeChurchResolver.resolve.mockResolvedValue({
     status: 'resolved',
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   });
@@ -338,7 +338,7 @@ describe('Assign routes', () => {
     assignmentManager.createParticipationAssignment.mockResolvedValue({
       assignment: new Assignment({
         props: {
-          churchId: '11111111-1111-1111-1111-111111111111',
+          churchId: '11111111-1111-4111-8111-111111111111',
           eventTimeBlockId: '77777777-7777-7777-8777-777777777777',
           participationId: '22222222-2222-2222-8222-222222222222',
           shiftId: '66666666-6666-6666-8666-666666666666',
@@ -370,7 +370,7 @@ describe('Assign routes', () => {
     expect(
       assignmentManager.createParticipationAssignment,
     ).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       shiftId: '66666666-6666-6666-8666-666666666666',
       volunteerId: 'vol-1',
       shiftRequirementId: '88888888-8888-8888-8888-888888888888',
@@ -379,7 +379,7 @@ describe('Assign routes', () => {
     expect(response.json()).toEqual({
       assignment: {
         id: 'assign-1',
-        churchId: '11111111-1111-1111-1111-111111111111',
+        churchId: '11111111-1111-4111-8111-111111111111',
         eventTimeBlockId: '77777777-7777-7777-8777-777777777777',
         participationId: '22222222-2222-2222-8222-222222222222',
         shiftId: '66666666-6666-6666-8666-666666666666',
@@ -517,13 +517,13 @@ describe('Assign routes', () => {
     assignmentManager.reassignParticipationAssignment.mockResolvedValue(
       new Assignment({
         props: {
-          churchId: '11111111-1111-1111-1111-111111111111',
+          churchId: '11111111-1111-4111-8111-111111111111',
           eventTimeBlockId: '77777777-7777-7777-8777-777777777777',
           participationId: '22222222-2222-2222-8222-222222222222',
           shiftId: '66666666-6666-6666-8666-666666666666',
           volunteerId: 'vol-2',
           roleId: 'role-1',
-          shiftRequirementId: '00000000-0000-0000-0000-000000000021' as never,
+          shiftRequirementId: '00000000-0000-4000-8000-000000000021' as never,
           status: 'pending',
         },
         id: 'assign-2',
@@ -541,13 +541,13 @@ describe('Assign routes', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       id: 'assign-2',
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       eventTimeBlockId: '77777777-7777-7777-8777-777777777777',
       participationId: '22222222-2222-2222-8222-222222222222',
       shiftId: '66666666-6666-6666-8666-666666666666',
       volunteerId: 'vol-2',
       roleId: 'role-1',
-      shiftRequirementId: '00000000-0000-0000-0000-000000000021',
+      shiftRequirementId: '00000000-0000-4000-8000-000000000021',
       status: 'pending',
       assignedAt: expect.any(String),
     });
@@ -713,7 +713,7 @@ describe('Assign routes', () => {
     });
     expect(allowed.statusCode).toBe(200);
     expect(assignmentManager.listAuditLogForCycle).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       cycleId: '11111111-1111-1111-8111-111111111111',
       ministryId: '22222222-2222-2222-8222-222222222222',
     });

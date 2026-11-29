@@ -63,7 +63,11 @@ export class DrizzleEventGroupRepository implements EventGroupRepository {
           withChurchIsolation({ table: eventGroup, churchId: input.churchId }),
         ),
       )
-      .orderBy(asc(eventGroup.position), asc(eventGroupTemplate.position));
+      .orderBy(
+        asc(eventGroup.position),
+        asc(eventGroupTemplate.position),
+        asc(eventTemplate.id),
+      );
     const groups = new Map<string, EventGroup>();
     for (const row of rows) {
       const group = groups.get(row.groupId) ?? {

@@ -54,7 +54,7 @@ let app: FastifyTypedInstance;
 function createActiveChurchResolution() {
   return {
     status: 'resolved' as const,
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   };
@@ -108,9 +108,9 @@ describe('Church admin planning routes', () => {
 
     const success = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222/apply-templates',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/apply-templates',
       payload: {
-        templateIds: ['33333333-3333-3333-3333-333333333333'],
+        templateIds: ['33333333-3333-4333-8333-333333333333'],
       },
     });
 
@@ -123,7 +123,7 @@ describe('Church admin planning routes', () => {
 
     const invalid = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222/apply-templates',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/apply-templates',
       payload: {
         templateIds: [],
       },
@@ -144,13 +144,13 @@ describe('Church admin planning routes', () => {
       eventTimeBlocks: [],
       event: new Event({
         props: {
-          churchId: '11111111-1111-1111-1111-111111111111',
-          cycleId: '22222222-2222-2222-2222-222222222222',
+          churchId: '11111111-1111-4111-8111-111111111111',
+          cycleId: '22222222-2222-4222-8222-222222222222',
           title: 'Domingo',
           start: parseInstant({ value: '2026-06-28T03:00:00.000Z' }),
           end: parseInstant({ value: '2026-06-29T02:59:59.999Z' }),
         },
-        id: '33333333-3333-3333-3333-333333333333',
+        id: '33333333-3333-4333-8333-333333333333',
         createdAt: new Date('2026-06-01T00:00:00.000Z'),
         updatedAt: new Date('2026-06-01T00:00:00.000Z'),
       }),
@@ -158,7 +158,7 @@ describe('Church admin planning routes', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222/events',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/events',
       payload: {
         title: 'Domingo',
         start: '2026-06-28T03:00:00.000Z',
@@ -196,9 +196,9 @@ describe('Church admin planning routes', () => {
 });
 
 describe('Church admin request input and empty replies (#1222)', () => {
-  const cycleUrl = '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222';
-  const eventUrl = `${cycleUrl}/events/66666666-6666-6666-6666-666666666666`;
-  const blockUrl = `${eventUrl}/event-time-blocks/99999999-9999-9999-9999-999999999999`;
+  const cycleUrl = '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222';
+  const eventUrl = `${cycleUrl}/events/66666666-6666-4666-8666-666666666666`;
+  const blockUrl = `${eventUrl}/event-time-blocks/99999999-9999-4999-8999-999999999999`;
 
   it('POST .../apply-templates answers the leftover blocks without their day, source or empty label', async () => {
     planningEventManager.generateFromTemplates.mockResolvedValue({
@@ -206,13 +206,13 @@ describe('Church admin request input and empty replies (#1222)', () => {
       generatedEventTimeBlockCount: 2,
       leftoverEventTimeBlocks: [
         {
-          eventId: '66666666-6666-6666-6666-666666666666',
+          eventId: '66666666-6666-4666-8666-666666666666',
           eventTitle: 'Culto',
           eventDate: parseCalendarDay({ value: '2026-08-02' }),
-          eventTimeBlockId: '99999999-9999-9999-9999-999999999999',
+          eventTimeBlockId: '99999999-9999-4999-8999-999999999999',
           startTime: parseInstant({ value: '2026-08-02T09:00:00.000Z' }),
           endTime: parseInstant({ value: '2026-08-02T10:00:00.000Z' }),
-          sourceTemplateTimeBlockId: '77777777-7777-7777-7777-777777777777',
+          sourceTemplateTimeBlockId: '77777777-7777-4777-8777-777777777777',
           loserTemplateName: 'Domingo',
           winnerTemplateName: 'Natal',
         },
@@ -222,7 +222,7 @@ describe('Church admin request input and empty replies (#1222)', () => {
     const response = await app.inject({
       method: 'POST',
       url: `${cycleUrl}/apply-templates`,
-      payload: { templateIds: ['33333333-3333-3333-3333-333333333333'] },
+      payload: { templateIds: ['33333333-3333-4333-8333-333333333333'] },
     });
 
     expect(response.statusCode).toBe(201);
@@ -231,9 +231,9 @@ describe('Church admin request input and empty replies (#1222)', () => {
       generatedEventTimeBlockCount: 2,
       leftoverEventTimeBlocks: [
         {
-          eventId: '66666666-6666-6666-6666-666666666666',
+          eventId: '66666666-6666-4666-8666-666666666666',
           eventTitle: 'Culto',
-          eventTimeBlockId: '99999999-9999-9999-9999-999999999999',
+          eventTimeBlockId: '99999999-9999-4999-8999-999999999999',
           label: null,
           startTime: '2026-08-02T09:00:00.000Z',
           endTime: '2026-08-02T10:00:00.000Z',

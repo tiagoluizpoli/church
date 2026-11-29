@@ -148,7 +148,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
       .select({ userId: member.userId })
       .from(member)
       .where(and(eq(member.organizationId, id), eq(member.role, 'admin')))
-      .orderBy(asc(member.userId));
+      .orderBy(asc(member.userId), asc(member.id));
     return rows.map((row) => row.userId as UserId);
   }
 

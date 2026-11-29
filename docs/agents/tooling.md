@@ -25,7 +25,7 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager` = Dockerfile images) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
-| List-order guard (list queries end in `ORDER BY`) | `bun run validate:list-order` (`-- <path>…` for files) |
+| List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
@@ -339,11 +339,22 @@ guard compares the baseline with the merge base
 ## List order
 
 `bun run validate:list-order` (`tooling/validation/list-order-guard.ts`) holds
-the backend's ordering rule ([List queries](backend.md#list-queries)). It fails
-on a Drizzle `.select()`, `.selectDistinct()` or `.selectDistinctOn()` chain, or
-a `union`/`intersect`/`except` call, in `apps/server/src/infrastructure/` that
-can return several rows and has no `.orderBy()`. `bun run lint` and every
-`validate:affected` run it. These pass without a comment:
+the backend's ordering rule ([List queries](backend.md#list-queries)): every
+list ends in a total `ORDER BY`. It checks each Drizzle `.select()`,
+`.selectDistinct()` or `.selectDistinctOn()` chain, and each
+`union`/`intersect`/`except` call, in `apps/server/src/infrastructure/`, and
+fails on one that:
+
+- can return several rows and has no `.orderBy()`; or
+- has an `.orderBy()` whose last key is not an `id` column, even with
+  `.limit(1)`, since a tie would pick an arbitrary row. End it with the id:
+  `.orderBy(asc(role.name), asc(role.id))`.
+
+An `id` key is `table.id`, bare or in `asc()`/`desc()`; a `sql` template that
+starts with one (`` sql`${member.id} COLLATE "C"` ``); `` sql`id` `` (a set
+operation's column); or a `const` holding one of these. The guard does not read
+the schema's unique constraints. `bun run lint` and every `validate:affected`
+run it. These pass without `.orderBy()` and without a comment:
 
 - a chain with `.limit(1)`;
 - a select of aggregates only (`count()`, `max(…)`, or a `sql` template that
@@ -353,11 +364,17 @@ can return several rows and has no `.orderBy()`. `bun run lint` and every
   only as call arguments.
 
 Any other read whose order does not matter carries a one-line
-`// list-order: <reason>` comment. The comment leads the statement or the chain,
-wherever Biome puts it (after a ternary's `?`, inside parentheses). An opt-out
-without a reason fails. The guard sees only chains, so a builder returned to
-the caller needs the comment or its callers' `.orderBy()`. It does not judge
-whether an `ORDER BY` is total: that, and filtering in SQL, stay with review.
+`// list-order: <reason>` comment. So does an `ORDER BY` that is total although
+its last key is not an id, because no id can be appended: grouped rows ordered
+by every group key, `DISTINCT` rows ordered by every selected column, or a
+table with no `id` ordered by its unique key. The reason names that key
+(`// list-order: one row per state: grouped and ordered by it`). Where an id
+can be appended, append it instead of opting out. The comment leads the
+statement or the chain, wherever Biome puts it (after a ternary's `?`, inside
+parentheses). An opt-out without a reason fails. The guard sees only chains,
+so a builder returned to the caller needs the comment or its callers'
+`.orderBy()`. Whether the keys before the id are the right sort, and filtering
+in SQL, stay with review.
 
 ## Presentation text
 
@@ -599,29 +616,40 @@ wrapper run (a spec with ticket branches that get no CI), workers run the
 per-ticket gate once each and the coordinator owns the single final
 `bun run validate` on the integration branch; workers do not run it.
 
-With no `--base`, `validate:affected` diffs against the branch's
-`validateBase` git setting, else `develop`. On a wrapper run the coordinator
-sets it when it creates each ticket worktree (nothing infers the integration
-branch), so the gate and the seed-impact trailer lookup see only the ticket's
-own commits:
+Every guard that compares HEAD with a base finds it the same way, through
+`resolveBase` in `tooling/validation/base-commit.ts` (#1273):
+`validate:affected`, the seed and journey trailer lookup
+(`tooling/validation/seed-acknowledgements.ts`, given the planner's base),
+`validate:constitution-version` and `validate:web-types`. The first that
+applies wins:
+
+1. an explicit `--base` (the affected and constitution guards);
+2. the branch's `validateBase` git setting;
+3. the CI pull request's base, `origin/$GITHUB_BASE_REF`;
+4. `origin/develop`, since CI compares with it;
+5. local `develop`.
+
+So a stale or unpushed local `develop` never moves the base while
+`origin/develop` exists. CI passes `--base "origin/<base>"` to
+`validate:affected`, and GitHub Actions sets `GITHUB_BASE_REF` on pull
+requests for lint's guards, so both compare with the pull request's base. On a wrapper run the coordinator sets
+`validateBase` when it creates each ticket worktree (nothing infers the
+integration branch), so the gate and the seed-impact trailer lookup see only
+the ticket's own commits:
 
 ```sh
 git config branch.<ticket-branch>.validateBase spec/<n>-<slug>
 ```
 
-`--base` still wins, a setting naming a missing ref fails the gate, and the
-dry run's `Base ref:` line shows the choice.
+The dry run's `Base ref:` line shows the choice.
 
-The guards that compare HEAD with a base commit fail closed when the clone
-lacks it (#1233): `validate:affected`, the seed and journey trailer lookup
-(`tooling/validation/seed-acknowledgements.ts`) and
-`validate:constitution-version`, which resolves its base the same way (else
-`origin/$GITHUB_BASE_REF` in CI). No base found or a base that is not a
-commit here exits 1, as does, for the two diffs, a base sharing no history
-with HEAD (a shallow checkout); each message names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
+These guards fail closed when the clone lacks the base (#1233). A `--base`,
+`validateBase` setting or CI base that is not a commit here exits 1 instead of
+falling through to `develop`, as does a clone with no base at all and, for the
+diffs, a base sharing no history with HEAD (a shallow checkout); each message
+names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
-CI job that runs them checks out with `fetch-depth: 0`
-(`tooling/validation/base-commit.ts`).
+CI job that runs them checks out with `fetch-depth: 0`.
 
 ## Validate slot
 

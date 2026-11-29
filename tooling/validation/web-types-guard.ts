@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
-import { getFileAtRef, readValidateBase } from './constitution-version-guard';
+import { resolveBase } from './base-commit';
+import { getFileAtRef } from './constitution-version-guard';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
@@ -142,11 +143,12 @@ function readBaseBaseline({ baseRef }: BaseRefInput): WebTypesBaseline | null {
 }
 
 if (import.meta.main) {
-  const baseRef = readValidateBase();
-  if (!baseRef) {
-    console.error(
-      'No base ref found: set branch.*.validateBase, or ensure origin/develop or develop exists',
-    );
+  let baseRef: string;
+  try {
+    // The shared base order (#1273); a missing base fails closed (#1233).
+    baseRef = resolveBase({ cwd: REPO_ROOT });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
   const baselineFile = resolve(REPO_ROOT, BASELINE_PATH);

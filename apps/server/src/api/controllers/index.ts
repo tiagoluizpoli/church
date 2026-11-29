@@ -1,5 +1,6 @@
 export { ActiveChurchController } from './active-church-controller';
-export { AssignController } from './assign-controller';
+export { AssignCycleController } from './assign-cycle-controller';
+export { AssignStaffingController } from './assign-staffing-controller';
 export { CallerCapabilitiesController } from './caller-capabilities-controller';
 export { ChurchInvitationRedemptionController } from './church-invitation-redemption-controller';
 export { ChurchSettingsController } from './church-settings-controller';
@@ -16,7 +17,9 @@ export { MinistryRoleController } from './ministry-role-controller';
 export { NotificationController } from './notification-controller';
 export { PeopleController } from './people-controller';
 export { PlanningEventAdminController } from './planning-event-admin-controller';
-export { PrepareController } from './prepare-controller';
+export { PrepareAvailabilityController } from './prepare-availability-controller';
+export { PrepareParticipationController } from './prepare-participation-controller';
+export { PrepareScheduleController } from './prepare-schedule-controller';
 export { PublicChurchProfileController } from './public-church-profile-controller';
 export { RedemptionDebugController } from './redemption-debug-controller';
 export { ScheduleExportController } from './schedule-export-controller';

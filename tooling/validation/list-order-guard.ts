@@ -3,7 +3,7 @@ import ts from 'typescript';
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
 
 // The backend owns ordering (backend.md, "List queries"): every Drizzle read
-// that returns several rows ends in a total ORDER BY.
+// that returns several rows ends in a total ORDER BY, whose last key is an id.
 const CHECKED_PATH_PATTERN = /^apps\/server\/src\/infrastructure\//;
 const SELECT_METHODS = new Set([
   'select',
@@ -12,6 +12,9 @@ const SELECT_METHODS = new Set([
 ]);
 const ORDER_FIX =
   'end it in a total ORDER BY, or add // list-order: <reason> above it';
+
+const TIEBREAKER_FIX =
+  'end it with the id (…, asc(table.id)), or add // list-order: <reason> above it';
 
 const OPT_OUT_PATTERN = /\/\/\s*list-order\b:?(.*)$/;
 
@@ -101,7 +104,7 @@ function isAggregateOnly(calls: ChainCall[]): boolean {
   );
 }
 
-// A chain that ends in ORDER BY, or reads at most one row.
+// A chain that has an ORDER BY, or reads at most one row.
 function isOrderedOrSingle(chain: ts.CallExpression): boolean {
   const calls = chainCalls(chain);
   return (
@@ -109,6 +112,71 @@ function isOrderedOrSingle(chain: ts.CallExpression): boolean {
     calls.some(isLimitOne) ||
     isAggregateOnly(calls)
   );
+}
+
+const SORT_DIRECTIONS = new Set(['asc', 'desc']);
+
+// The const a sort-key identifier names in its scope (`const id = sql…`).
+function constantOf(identifier: ts.Identifier): ts.Expression | undefined {
+  let initializer: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === identifier.text &&
+      node.initializer &&
+      ts.isVariableDeclarationList(node.parent) &&
+      (node.parent.flags & ts.NodeFlags.Const) !== 0
+    ) {
+      initializer = node.initializer;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(scopeOf(identifier));
+  return initializer;
+}
+
+// An id column: `t.id`, `asc(t.id)`, `desc(t.id)`, sql`${t.id} COLLATE "C"`,
+// sql`id` (a set operation's column), or a const holding one.
+function isIdKey(key: ts.Expression): boolean {
+  if (ts.isParenthesizedExpression(key)) return isIdKey(key.expression);
+  if (ts.isPropertyAccessExpression(key)) return key.name.text === 'id';
+  if (ts.isIdentifier(key)) {
+    const constant = constantOf(key);
+    return constant !== undefined && isIdKey(constant);
+  }
+  if (
+    ts.isCallExpression(key) &&
+    ts.isIdentifier(key.expression) &&
+    SORT_DIRECTIONS.has(key.expression.text)
+  ) {
+    const [column, ...rest] = key.arguments;
+    return column !== undefined && rest.length === 0 && isIdKey(column);
+  }
+  if (ts.isTaggedTemplateExpression(key) && key.tag.getText() === 'sql') {
+    const { template } = key;
+    if (ts.isNoSubstitutionTemplateLiteral(template)) {
+      return template.text.trim() === 'id';
+    }
+    const [span, ...rest] = template.templateSpans;
+    return (
+      template.head.text === '' &&
+      span !== undefined &&
+      rest.length === 0 &&
+      isIdKey(span.expression)
+    );
+  }
+  return false;
+}
+
+// Every ORDER BY in the chain ends in an id column, so ties have one order.
+function isTotallyOrdered(chain: ts.CallExpression): boolean {
+  return chainCalls(chain)
+    .filter(({ method }) => method === 'orderBy')
+    .every(({ call }) => {
+      const last = call.arguments.at(-1);
+      return last !== undefined && isIdKey(last);
+    });
 }
 
 const WRITE_METHODS = new Set(['insert', 'update', 'delete']);
@@ -242,14 +310,13 @@ export function getListOrderFailures({
     const visit = (node: ts.Node) => {
       if (isSelectCall(node)) {
         const chain = chainOf(node);
-        if (
-          !isOrderedOrSingle(chain) &&
-          !isSubquery(chain) &&
-          !isOptedOut(chain)
-        ) {
-          failures.push(
-            `${path}:${lineOf(chain)}: list query has no .orderBy(): ${ORDER_FIX}`,
-          );
+        const problem = !isOrderedOrSingle(chain)
+          ? `list query has no .orderBy(): ${ORDER_FIX}`
+          : !isTotallyOrdered(chain)
+            ? `list query's ORDER BY does not end in an id: ${TIEBREAKER_FIX}`
+            : undefined;
+        if (problem && !isSubquery(chain) && !isOptedOut(chain)) {
+          failures.push(`${path}:${lineOf(chain)}: ${problem}`);
         }
       }
       ts.forEachChild(node, visit);

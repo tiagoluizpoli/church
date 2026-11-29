@@ -49,7 +49,7 @@ let app: FastifyTypedInstance;
 function createActiveChurchResolution() {
   return {
     status: 'resolved' as const,
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   };
@@ -109,8 +109,8 @@ describe('Church admin planning routes', () => {
 
   it('POST /api/v1/admin/cycles returns 201 and 409 for overlap conflicts', async () => {
     cycleManager.createCycle.mockResolvedValue({
-      id: '22222222-2222-2222-2222-222222222222',
-      churchId: '11111111-1111-1111-1111-111111111111',
+      id: '22222222-2222-4222-8222-222222222222',
+      churchId: '11111111-1111-4111-8111-111111111111',
       name: 'August 2026',
       startDate: parseCalendarDay({ value: '2026-08-01' }),
       endDate: parseCalendarDay({ value: '2026-09-01' }),
@@ -150,7 +150,7 @@ describe('Church admin planning routes', () => {
   it('POST /api/v1/admin/cycles/:id/send returns 204 and 403 for non-admin users', async () => {
     const ok = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222/send',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/send',
     });
 
     expect(ok.statusCode).toBe(204);
@@ -159,7 +159,7 @@ describe('Church admin planning routes', () => {
 
     const forbidden = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222/send',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/send',
     });
 
     expect(forbidden.statusCode).toBe(403);
@@ -169,7 +169,7 @@ describe('Church admin planning routes', () => {
     );
     const conflict = await app.inject({
       method: 'POST',
-      url: '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222/send',
+      url: '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222/send',
     });
 
     expect(conflict.statusCode).toBe(409);
@@ -177,7 +177,7 @@ describe('Church admin planning routes', () => {
 });
 
 describe('Church admin request input and empty replies (#1222)', () => {
-  const cycleUrl = '/api/v1/admin/cycles/22222222-2222-2222-2222-222222222222';
+  const cycleUrl = '/api/v1/admin/cycles/22222222-2222-4222-8222-222222222222';
 
   it('GET /admin/cycles passes the parsed query filters to the manager', async () => {
     cycleManager.listCycles.mockResolvedValue({
@@ -196,7 +196,7 @@ describe('Church admin request input and empty replies (#1222)', () => {
 
     expect(response.statusCode).toBe(200);
     expect(cycleManager.listCycles).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       state: 'draft',
       period: 'past',
       search: 'Outubro',

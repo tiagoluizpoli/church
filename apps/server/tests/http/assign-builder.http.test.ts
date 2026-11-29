@@ -13,7 +13,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
@@ -48,6 +47,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -69,7 +69,7 @@ beforeAll(async () => {
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const ministryRepository = new DrizzleMinistryRepository({ db });
   const managers = createSchedulingManagers();
-  const controller = new AssignController({
+  const controller = new AssignControllers({
     sessionGateway: testSessionGateway(),
     ...managers.participationModules,
     assignmentManager: managers.assignmentManager,

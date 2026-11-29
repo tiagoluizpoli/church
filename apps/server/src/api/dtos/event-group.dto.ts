@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from '@/api/dtos/id.dto';
 
 const groupName = z.string().trim().min(1).max(255);
 
@@ -21,7 +22,7 @@ export const eventGroupsResponseSchema = z.object({
 export const eventGroupsBodySchema = z
   .object({
     groups: z.array(
-      z.object({ name: groupName, templateIds: z.array(z.uuid()) }),
+      z.object({ name: groupName, templateIds: z.array(idSchema) }),
     ),
     catchAllName: groupName.nullable(),
   })

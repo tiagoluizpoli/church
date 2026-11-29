@@ -421,6 +421,72 @@ const worktrunk: Probe = {
   },
 };
 
+const TUNNEL_FIX =
+  'or switch the machine to "services": "tunnel" in the hosts file';
+
+// `docker info` reads the daemon's state; nothing is started.
+async function dockerUsable(context: ProbeContext): Promise<ProbeResult> {
+  const result = await toolInClone({
+    context,
+    command: "docker info --format '{{.ServerVersion}}'",
+  });
+  if (result.status === NOT_FOUND) {
+    return {
+      status: 'fail',
+      message: "local mode, but docker is not on the login shell's PATH",
+      fix: `install Docker there, ${TUNNEL_FIX}`,
+    };
+  }
+  if (result.status !== 0) {
+    return {
+      status: 'fail',
+      message: `local mode, but Docker is not usable: ${lastOutputLine({ result })}`,
+      fix: `start Docker and let this user reach its socket, ${TUNNEL_FIX}`,
+    };
+  }
+  const version = lastOutputLine({ result });
+  return {
+    status: 'pass',
+    message: `local mode, and Docker ${version} is usable`,
+  };
+}
+
+interface TunnelInput {
+  context: ProbeContext;
+  port: number;
+}
+
+// Opening bash's /dev/tcp for reading connects, and closes at once.
+async function tunnelAnswers({
+  context,
+  port,
+}: TunnelInput): Promise<ProbeResult> {
+  const result = await runScript({
+    context,
+    script: `(: </dev/tcp/127.0.0.1/${port}) 2>/dev/null`,
+  });
+  if (result.status === 0) {
+    return {
+      status: 'pass',
+      message: `tunnel mode, and the tunnelled PostgreSQL port ${port} answers`,
+    };
+  }
+  return {
+    status: 'fail',
+    message: `tunnel mode, but nothing answers on 127.0.0.1:${port}`,
+    fix: `open the PostgreSQL tunnel on port ${port}, or correct tunnelPostgresPort in the hosts file`,
+  };
+}
+
+const services: Probe = {
+  check: 'services',
+  run(context) {
+    const { services: mode, tunnelPostgresPort: port } = context.machine;
+    if (mode === 'local' || port === undefined) return dockerUsable(context);
+    return tunnelAnswers({ context, port });
+  },
+};
+
 export const PROBES: Probe[] = [
   reachable,
   clone,
@@ -430,6 +496,7 @@ export const PROBES: Probe[] = [
   mise,
   gh,
   worktrunk,
+  services,
 ];
 
 export interface ProbeLine extends ProbeResult {

@@ -38,6 +38,10 @@ const TOOLCHAIN_PASS = [
   '  pass  gh: logged in',
   '  pass  worktrunk: default branch is develop',
 ];
+/** The services and load lines of a local-mode machine whose fakes all pass. */
+const SERVICES_PASS = [
+  '  pass  services: local mode, and Docker 27.3.1 is usable',
+];
 
 let sandbox: string;
 let bin: string;
@@ -253,6 +257,18 @@ echo "github.com"
 echo "  ✓ Logged in to github.com account tester (keyring)"
 `;
 
+const FAKE_DOCKER = `#!/bin/sh
+case "$1" in
+  info)
+    if [ "$FAKE_DOCKER" = down ]; then
+      echo "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?" >&2
+      exit 1
+    fi
+    echo 27.3.1 ;;
+  *) exit 2 ;;
+esac
+`;
+
 interface FakeInput {
   name: string;
   script: string;
@@ -276,6 +292,7 @@ beforeEach(() => {
   fake({ name: 'bun', script: FAKE_BUN });
   fake({ name: 'mise', script: FAKE_MISE });
   fake({ name: 'gh', script: FAKE_GH });
+  fake({ name: 'docker', script: FAKE_DOCKER });
 
   const seed = join(sandbox, 'seed');
   execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origin]);
@@ -315,6 +332,7 @@ describe('hosts:check', () => {
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  fail  reachable: ssh: Could not resolve hostname machine-a: Name or service not known; fix: check the ssh target, its name resolution and the key it accepts',
@@ -348,6 +366,7 @@ describe('hosts:check', () => {
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -355,6 +374,7 @@ describe('hosts:check', () => {
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready',
         '',
         'ready: this machine, machine-a',
@@ -397,6 +417,7 @@ describe('hosts:check', () => {
         '  warn  develop: develop is behind origin/develop, which has commits not fetched yet; fix: run git pull on develop in the clone',
         '  warn  working tree: 2 uncommitted changes; fix: commit or stash them in <sandbox>/local',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready with warnings',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -404,6 +425,7 @@ describe('hosts:check', () => {
         '  warn  develop: develop is 2 commits behind origin/develop; fix: run git pull on develop in the clone',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready with warnings',
         '',
         'ready with warnings: this machine, machine-a',
@@ -440,6 +462,7 @@ describe('hosts:check', () => {
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -534,7 +557,9 @@ describe('hosts:check', () => {
     expect(calls.length).toBeGreaterThan(0);
     const writes = [
       /\bgit\b[^;&|]*?'(fetch|pull|push|commit|checkout|switch|reset|stash|merge|rebase|gc)'/,
-      /\b(docker|rm|mv|mkdir|touch|tee)\b/,
+      // Docker is only asked about: `docker info` and `docker ps` read.
+      /\bdocker\s+(?!(info|ps)\b)/,
+      /\b(rm|mv|mkdir|touch|tee)\b/,
       />(?!&|\/dev\/null)/,
     ];
     const writing = calls.filter((call) =>
@@ -572,6 +597,7 @@ describe('hosts:check', () => {
         '  pass  develop: matches origin/develop',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
+        ...SERVICES_PASS,
         '  verdict: ready',
         '',
         'ready: machine-a',
@@ -639,6 +665,7 @@ describe('hosts:check', () => {
         '  pass  mise: 2026.9.0 is available',
         '  pass  gh: logged in',
         '  pass  worktrunk: default branch is develop',
+        ...SERVICES_PASS,
         '  verdict: not ready',
         '',
         'not ready: machine-a',
@@ -728,7 +755,7 @@ describe('hosts:check', () => {
     expect(result.status).toBe(1);
     const lines = result.stdout.split('\n');
     const fix = 'fix: wt config state default-branch set develop, in';
-    expect([lines[8], lines[18]]).toEqual([
+    expect([lines[8], lines[19]]).toEqual([
       `  fail  worktrunk: no default branch is set, so worktrunk would detect one; ${fix} <sandbox>/local`,
       `  fail  worktrunk: default branch is main, not develop; ${fix} <sandbox>/remote`,
     ]);
@@ -776,6 +803,37 @@ describe('hosts:check', () => {
     } finally {
       open.close();
     }
+  });
+
+  it('fails a local-mode machine whose Docker is not usable, or missing', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    remoteEnv({ target: 'tester@machine-a', env: { FAKE_DOCKER: 'down' } });
+    remoteEnv({
+      target: 'tester@machine-b',
+      env: { PATH: binWithout({ tool: 'docker' }) },
+    });
+    writeHosts({
+      content: {
+        machines: [
+          machine({ name: 'machine-a', clonePath: remote }),
+          machine({ name: 'machine-b', clonePath: remote }),
+        ],
+      },
+    });
+
+    const a = run({ args: ['machine-a'] });
+    const b = run({ args: ['machine-b'] });
+
+    const tunnel =
+      'or switch the machine to "services": "tunnel" in the hosts file';
+    expect(a.status).toBe(1);
+    expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
+      `  fail  services: local mode, but Docker is not usable: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?; fix: start Docker and let this user reach its socket, ${tunnel}`,
+    ]);
+    expect(b.status).toBe(1);
+    expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
+      `  fail  services: local mode, but docker is not on the login shell's PATH; fix: install Docker there, ${tunnel}`,
+    ]);
   });
 
   it('checks this machine alone when there is no hosts file', () => {

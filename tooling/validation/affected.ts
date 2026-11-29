@@ -528,6 +528,14 @@ export function buildValidationSteps({
         label: 'typecheck',
       });
     }
+    // The tooling's own TypeScript project (#1270), on the same trigger as its tests.
+    if (plan.toolingTestPaths.length > 0) {
+      checkLane.push({
+        args: ['run', 'typecheck:tooling'],
+        command: 'bun',
+        label: 'typecheck:tooling',
+      });
+    }
     if (plan.workspaceNames.includes('@church/web')) {
       checkLane.push(BUNDLE_BUDGET_STEP);
     }
@@ -571,7 +579,7 @@ export function buildValidationSteps({
         command: 'bun',
         label: 'test:tooling',
       });
-      checkedLabels.push('test:tooling');
+      checkedLabels.push('typecheck:tooling', 'test:tooling');
     }
   }
 

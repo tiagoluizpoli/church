@@ -185,3 +185,12 @@ describe('lint scripts', () => {
     expect(Object.entries(biome)).toContainEqual(['stage_fixed', true]);
   });
 });
+
+describe('typecheck script', () => {
+  it('typechecks the tooling after the workspaces (#1270)', () => {
+    expect(scripts.typecheck).toBe(
+      'turbo typecheck && bun run typecheck:tooling',
+    );
+    expect(scripts['typecheck:tooling']).toBe('tsc -b tooling');
+  });
+});

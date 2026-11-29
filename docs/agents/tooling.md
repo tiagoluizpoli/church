@@ -1168,8 +1168,8 @@ On the new machine:
    in the clone.
 4. `gh auth login`.
 5. In the clone: `wt config state default-branch set develop`.
-6. Set up its services: Docker usable by that user (`local` mode), or a
-   [tunnel](#a-machine-without-docker) (`tunnel` mode).
+6. Install Docker and let that user reach it
+   ([a machine without Docker](#a-machine-without-docker) takes no workers).
 7. If Orca places workers there, point the Orca project at the same clone
    path the hosts file will list. `hosts:check` can't see Orca's registrations,
    and a project path that no longer exists fails every worker start with
@@ -1198,8 +1198,8 @@ checked.
 | `name` | both | unique; what the report prints and `hosts:check` takes |
 | `ssh` | `machines` | a destination (`user@host`) or an ssh-config `Host`; one word |
 | `clonePath` | `machines` | the primary checkout there, absolute or `~/…` |
-| `services` | both | `local` (Docker there) or `tunnel` |
-| `tunnelPostgresPort` | both, `tunnel` mode only | `5444`, the port every worktree connects to |
+| `services` | both | which `services` check runs: `local` or `tunnel` |
+| `tunnelPostgresPort` | both, `tunnel` mode only | the port on `127.0.0.1` that check probes |
 | `workerCap` | both | positive integer: the most workers to run there at once |
 
 A malformed file or an unknown field is refused, naming the field.
@@ -1226,8 +1226,8 @@ so rerun after the fix.
 | `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
 | `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
 | `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
-| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket, or switch to `tunnel` |
-| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | open the tunnel, or correct `tunnelPostgresPort` |
+| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket |
+| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | correct the entry; [without Docker](#a-machine-without-docker) the machine takes no workers |
 | `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
 | | `ss` is missing or fails (warn) | install `iproute2` |
 | `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |
@@ -1247,33 +1247,10 @@ detects.
 
 ### A machine without Docker
 
-It uses the PostgreSQL and storage of a machine that has Docker, through an
-ssh tunnel. `env:local` always writes `127.0.0.1:5444` (PostgreSQL) and
-`127.0.0.1:9000` (storage), so the tunnel listens on exactly those ports. Keep
-it open while workers run there:
-
-```sh
-ssh -N -L 5444:127.0.0.1:5444 -L 9000:127.0.0.1:9000 <docker-machine>
-```
-
-`hosts:check` probes only the PostgreSQL port. With the storage port closed,
-`db:bootstrap` fails at the bucket. Development email goes to
-`localhost:1025`: forward that port too, or set `DEV_EMAIL_SENDER=capture` in
-`church-shared.env`.
-
-Bootstrap each worktree there with these commands, in this order:
-
-```sh
-bun install --frozen-lockfile
-bun run typst:install
-bun run env:local
-bun run db:bootstrap
-```
-
-Never run `db:start` or `worktree:bootstrap` (which runs it) there: both need
-Docker. `wt switch --create` runs `worktree:bootstrap` in its `pre-start`
-hook, which fails at `postgres`; run the commands above in the new worktree.
-`db:sql` needs Docker too.
+It can't take workers yet, whatever `hosts:check` reports for it. `env:local`
+points every worktree at services on its own machine. Pointing it at another
+machine's services by host name is planned in
+[#1217](https://github.com/tiagoluizpoli/church/issues/1217).
 
 ### Sharing one PostgreSQL
 
@@ -1283,12 +1260,11 @@ alone, not its machine. So, among machines that share a PostgreSQL:
 - **Give every worker worktree a distinct name.** Two worktrees with the same
   branch name, on any two machines, share databases and a bucket: their test
   runs overwrite each other, and `wt remove` of one drops the other's.
-- **Don't work in the primary checkout of a tunnel machine.** Every primary
-  checkout is `develop`, so bootstrapping there uses the Docker machine's own
-  `church` database.
-- **Never run `db:prune`** (with or without `--apply`) on a tunnel machine or
-  on the machine that serves it. It knows only its own clone's worktrees, so
-  it lists every other machine's databases as stale, and `--apply` drops them.
+- **Bootstrap only one primary checkout.** Every primary checkout is
+  `develop`, so a second one would use the same `church` database.
+- **Never run `db:prune`** (with or without `--apply`) on any of them. It
+  knows only its own clone's worktrees, so it lists every other machine's
+  databases as stale, and `--apply` drops them.
 
 ## Rule inventory
 

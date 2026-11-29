@@ -26,10 +26,25 @@ export interface ProbeContext {
   packageName: string;
   /** The Bun version this repository pins (`packageManager` in package.json). */
   bunPin: string;
+  /** The ports docker-compose.yml publishes on the host, and its project name. */
+  compose: ComposeFacts;
+}
+
+export interface DevPort {
+  port: number;
+  /** The Compose service that publishes it. */
+  service: string;
+}
+
+export interface ComposeFacts {
+  project: string;
+  ports: DevPort[];
 }
 
 export interface Probe {
   check: string;
+  /** False when the check means nothing for this machine; it is left out. */
+  applies?(context: ProbeContext): boolean;
   run(context: ProbeContext): Promise<ProbeResult>;
 }
 
@@ -421,6 +436,229 @@ const worktrunk: Probe = {
   },
 };
 
+const TUNNEL_FIX =
+  'or switch the machine to "services": "tunnel" in the hosts file';
+
+// `docker info` reads the daemon's state; nothing is started.
+async function dockerUsable(context: ProbeContext): Promise<ProbeResult> {
+  const result = await toolInClone({
+    context,
+    command: "docker info --format '{{.ServerVersion}}'",
+  });
+  if (result.status === NOT_FOUND) {
+    return {
+      status: 'fail',
+      message: "local mode, but docker is not on the login shell's PATH",
+      fix: `install Docker there, ${TUNNEL_FIX}`,
+    };
+  }
+  if (result.status !== 0) {
+    return {
+      status: 'fail',
+      message: `local mode, but Docker is not usable: ${lastOutputLine({ result })}`,
+      fix: `start Docker and let this user reach its socket, ${TUNNEL_FIX}`,
+    };
+  }
+  const version = lastOutputLine({ result });
+  return {
+    status: 'pass',
+    message: `local mode, and Docker ${version} is usable`,
+  };
+}
+
+interface TunnelInput {
+  context: ProbeContext;
+  port: number;
+}
+
+// Opening bash's /dev/tcp for reading connects, and closes at once.
+async function tunnelAnswers({
+  context,
+  port,
+}: TunnelInput): Promise<ProbeResult> {
+  const result = await runScript({
+    context,
+    script: `(: </dev/tcp/127.0.0.1/${port}) 2>/dev/null`,
+  });
+  if (result.status === 0) {
+    return {
+      status: 'pass',
+      message: `tunnel mode, and the tunnelled PostgreSQL port ${port} answers`,
+    };
+  }
+  return {
+    status: 'fail',
+    message: `tunnel mode, but nothing answers on 127.0.0.1:${port}`,
+    fix: `open the PostgreSQL tunnel on port ${port}, or correct tunnelPostgresPort in the hosts file`,
+  };
+}
+
+const services: Probe = {
+  check: 'services',
+  run(context) {
+    const { services: mode, tunnelPostgresPort: port } = context.machine;
+    if (mode === 'local' || port === undefined) return dockerUsable(context);
+    return tunnelAnswers({ context, port });
+  },
+};
+
+interface PublishedInput {
+  context: ProbeContext;
+}
+
+/** The host ports the repository's own Compose containers publish here. */
+async function publishedByCompose({
+  context,
+}: PublishedInput): Promise<Set<number>> {
+  const label = shellQuote(
+    `label=com.docker.compose.project=${context.compose.project}`,
+  );
+  const result = await runScript({
+    context,
+    script: `docker ps --filter ${label} --format '{{.Ports}}' 2>/dev/null`,
+  });
+  const ports = new Set<number>();
+  if (result.status !== 0) return ports;
+  for (const [, port] of result.stdout.matchAll(/:(\d+)->/g)) {
+    ports.add(Number(port));
+  }
+  return ports;
+}
+
+/** The TCP ports something listens on, from `ss -Hltn`'s local addresses. */
+function listeningPorts({ result }: ErrorInput): Set<number> {
+  const ports = new Set<number>();
+  for (const line of result.stdout.split('\n')) {
+    const local = line.trim().split(/\s+/)[3];
+    const port = local?.slice(local.lastIndexOf(':') + 1);
+    if (port !== undefined && /^\d+$/.test(port)) ports.add(Number(port));
+  }
+  return ports;
+}
+
+// Only local mode starts the repository's containers (db:start), so only
+// there can another stack's listener keep them from binding a port.
+const devPorts: Probe = {
+  check: 'dev ports',
+  applies: ({ machine }) => machine.services === 'local',
+  async run(context) {
+    const result = await runScript({ context, script: 'ss -Hltn 2>&1' });
+    if (result.status !== 0) {
+      return {
+        status: 'warn',
+        message:
+          result.status === NOT_FOUND
+            ? "ss is not on the login shell's PATH, so the dev ports were not checked"
+            : `ss -Hltn failed: ${lastOutputLine({ result })}`,
+        fix: 'install iproute2 there',
+      };
+    }
+    const listening = listeningPorts({ result });
+    const ours = await publishedByCompose({ context });
+    const held = context.compose.ports.filter(
+      ({ port }) => listening.has(port) && !ours.has(port),
+    );
+    if (held.length === 0) {
+      return { status: 'pass', message: 'none is held by another stack' };
+    }
+    const named = held.map(({ port, service }) => `${port} (${service})`);
+    const ports = held.map(({ port }) => port).join(', ');
+    return {
+      status: 'warn',
+      message: `${named.join(', ')} held by another stack`,
+      fix: `stop what holds ${ports} (ss -ltnp names it), or db:start's containers can't bind there`,
+    };
+  },
+};
+
+/** The owner's run rules: a worker may start below this load... */
+const START_LIMIT_PERCENT = 70;
+/** ...and no machine goes above this one. */
+const CEILING_PERCENT = 80;
+const LOAD_TOOLS = ['nproc', 'free', 'uptime'];
+
+// One call reads cores, memory and the load averages; LC_ALL=C keeps the
+// decimal point. A missing tool is named instead.
+const LOAD_SCRIPT = `
+for tool in ${LOAD_TOOLS.join(' ')}; do
+  command -v "$tool" >/dev/null || { echo "missing $tool"; exit 0; }
+done
+nproc
+LC_ALL=C free -b
+LC_ALL=C uptime
+`;
+
+interface Load {
+  cpuPercent: number;
+  memoryPercent: number;
+}
+
+interface LoadOutputInput {
+  output: string;
+}
+
+/** CPU: the 1-minute load average per core. Memory: total less available. */
+function parseLoad({ output }: LoadOutputInput): Load | undefined {
+  const [coresLine = ''] = output.split('\n');
+  const cores = Number(coresLine.trim());
+  const memory = output.match(/^Mem:\s+(\d+)(?:\s+\d+){4}\s+(\d+)/m);
+  const average = output.match(/load averages?: (\d+\.\d+)/);
+  if (!(cores > 0) || memory === null || average === null) return undefined;
+  const [, total, available] = memory.map(Number);
+  if (total === undefined || available === undefined || !(total > 0)) {
+    return undefined;
+  }
+  return {
+    cpuPercent: (Number(average[1]) / cores) * 100,
+    memoryPercent: ((total - available) / total) * 100,
+  };
+}
+
+const load: Probe = {
+  check: 'load',
+  async run(context) {
+    const result = await runScript({ context, script: LOAD_SCRIPT });
+    const output = result.stdout.trim();
+    const { workerCap } = context.machine;
+    if (output.startsWith('missing ')) {
+      const tool = output.slice('missing '.length);
+      return {
+        status: 'fail',
+        message: `${tool} is not on the login shell's PATH, so the load is unknown`,
+        fix: 'install procps there',
+      };
+    }
+    const measured = parseLoad({ output });
+    if (result.status !== 0 || measured === undefined) {
+      return {
+        status: 'fail',
+        message: `could not read the load: ${lastLine({ result })}`,
+        fix: 'check that nproc, free -b and uptime answer there',
+      };
+    }
+    const { cpuPercent, memoryPercent } = measured;
+    const highest = Math.max(cpuPercent, memoryPercent);
+    const cpu = Math.round(cpuPercent);
+    const memory = Math.round(memoryPercent);
+    const summary = `CPU ${cpu}%, memory ${memory}%, worker cap ${workerCap}`;
+    if (highest >= CEILING_PERCENT) {
+      return {
+        status: 'fail',
+        message: `${summary}: at or above the ${CEILING_PERCENT}% ceiling`,
+        fix: `move or stop work there until the load drops below ${CEILING_PERCENT}%`,
+      };
+    }
+    if (highest >= START_LIMIT_PERCENT) {
+      return {
+        status: 'warn',
+        message: `${summary}: can't start a worker at or above ${START_LIMIT_PERCENT}%`,
+        fix: `wait for the load to drop below ${START_LIMIT_PERCENT}% before placing a worker there`,
+      };
+    }
+    return { status: 'pass', message: `${summary}: can start a worker` };
+  },
+};
+
 export const PROBES: Probe[] = [
   reachable,
   clone,
@@ -430,6 +668,9 @@ export const PROBES: Probe[] = [
   mise,
   gh,
   worktrunk,
+  services,
+  devPorts,
+  load,
 ];
 
 export interface ProbeLine extends ProbeResult {
@@ -448,6 +689,7 @@ export async function runProbes({
 }: ProbeAllInput): Promise<ProbeLine[]> {
   const lines: ProbeLine[] = [];
   for (const probe of PROBES) {
+    if (probe.applies?.(context) === false) continue;
     try {
       const result = await probe.run(context);
       lines.push({ check: probe.check, ...result });

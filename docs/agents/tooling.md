@@ -1086,6 +1086,25 @@ failure. Projects v2 has no REST API, so it uses GraphQL.
 - **Token scope.** The token needs the `project` scope
   (`gh auth refresh -s project`).
 
+### CI wait
+
+`bun run wrapper:ci <sha>` (`tooling/wrapper/ci.ts`) waits for CI on a
+commit. It reads the commit's check runs through GitHub's REST API every 120
+seconds, and finishes once at least one check is not skipped and none is
+pending, so a commit whose checks have not started yet never passes. It then
+prints one `<result>  <name>  <link>` line per check.
+
+- **Exit 0** when every check passed: `success`, `neutral` or `skipped`. It
+  prints `CI on <sha> passed`.
+- **Exit 1** when any other result came back (`failure`, `cancelled`,
+  `timed_out`, or anything else), naming those checks; on a `gh` failure; or
+  when the time limit (60 minutes) passes first, which prints the checks still
+  pending.
+- **In the background.** Run it in the background after every push; a local
+  EXIT 0 is not acceptance.
+- `CHURCH_CI_POLL_MS` and `CHURCH_CI_TIMEOUT_MS` override the wait between
+  reads and the time limit; the tests use them to run in milliseconds.
+
 ### Rate limits
 
 Every `wrapper:` command calls `gh` through `tooling/wrapper/gh.ts`. A call
@@ -1116,7 +1135,8 @@ before placing workers.
 - **Report.** One line per check, `pass`, `warn` or `fail` with its fix, then
   each machine's verdict: `ready`, `ready with warnings` (warns only) or
   `not ready` (any fail). It exits 1 when any machine is not ready.
-- **Read-only.** No probe fetches, pulls, writes or starts anything: git runs
+- **Read-only.** No probe fetches, pulls, writes or starts anything (Docker
+  is only asked `docker info` and `docker ps`): git runs
   with `--no-optional-locks`, and `develop` is compared with what
   `git ls-remote origin develop` reports. The `worktrunk` check reads the
   git config entry itself, because `wt config state default-branch get`
@@ -1132,6 +1152,12 @@ before placing workers.
 | `mise` | `mise` isn't on the login shell's PATH (fail) | install it; `mise activate bash`, or its shims, in the login profile |
 | `gh` | `gh auth status` fails, or `gh` is missing (fail) | `gh auth login` there |
 | `worktrunk` | the clone's `worktrunk.default-branch` isn't `develop`, or is unset (fail) | `wt config state default-branch set develop` in the clone |
+| `services` | local mode: `docker info` fails or `docker` is missing; tunnel mode: nothing answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | start Docker and give the user its socket, or open the tunnel; or change `services` |
+| `dev ports` | local mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
+| `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: can't start a worker (warn); at or above 80% (fail). The line shows the machine's `workerCap` | wait, or move work elsewhere |
+
+The 70% start limit and 80% ceiling are the owner's run rules, written once in
+`tooling/hosts/probes.ts`. A warn on `load` still means no new worker there.
 
 ## Rule inventory
 

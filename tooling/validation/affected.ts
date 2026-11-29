@@ -1,7 +1,4 @@
-import {
-  type ExecFileSyncOptionsWithStringEncoding,
-  execFileSync,
-} from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
@@ -14,7 +11,7 @@ import {
   type ValidationPlan,
   WORKSPACES,
 } from './affected-plan';
-import { isCommit, MISSING_BASE_FIX, requireMergeBase } from './base-commit';
+import { requireMergeBase, resolveBase } from './base-commit';
 import { readE2eImportGraph } from './e2e-import-graph';
 import {
   findReusablePass,
@@ -163,61 +160,6 @@ const RELATED_UNIT_WORKSPACE_PATHS = new Map(
   ).map(({ name, path }) => [name, path]),
 );
 
-/** Per-branch git config naming the branch a ticket merges into. */
-const VALIDATE_BASE_CONFIG = 'validateBase';
-
-/**
- * A clean worktree with committed branch changes must not report nothing to
- * check — a working-tree-only diff sees no uncommitted changes and silently
- * skips them. With no explicit `--base`, use the branch's configured
- * integration branch (`git config branch.<branch>.validateBase <ref>`), so a
- * ticket that merged its spec branch diffs only its own commits; otherwise
- * fall back to `develop`. The diff uses the merge base (not the tip), so
- * changes landing on the target after the branch forked don't inflate the
- * local plan.
- */
-function resolveDefaultBaseRef(): string {
-  const configured = readConfiguredBaseRef();
-  if (configured !== undefined) {
-    // A silent develop fallback would bring back the whole-spec diff.
-    if (!isCommit({ ref: configured })) {
-      throw new Error(
-        `git config ${VALIDATE_BASE_CONFIG} names "${configured}", which does not resolve; fix it or pass --base, or ${MISSING_BASE_FIX}.`,
-      );
-    }
-    return configured;
-  }
-  const fallback = ['develop', 'origin/develop'].find((ref) =>
-    isCommit({ ref }),
-  );
-  if (fallback === undefined) {
-    // A working-tree-only diff of a clean clone would check nothing (#1233).
-    throw new Error(
-      `No base ref found: set git config branch.<branch>.${VALIDATE_BASE_CONFIG} or pass --base, or ${MISSING_BASE_FIX}.`,
-    );
-  }
-  return fallback;
-}
-
-const QUIET_GIT: ExecFileSyncOptionsWithStringEncoding = {
-  encoding: 'utf8',
-  stdio: ['ignore', 'pipe', 'ignore'],
-};
-
-function readConfiguredBaseRef(): string | undefined {
-  try {
-    const branch = execFileSync(
-      'git',
-      ['symbolic-ref', '--short', 'HEAD'],
-      QUIET_GIT,
-    ).trim();
-    const key = `branch.${branch}.${VALIDATE_BASE_CONFIG}`;
-    return execFileSync('git', ['config', '--get', key], QUIET_GIT).trim();
-  } catch {
-    return undefined; // detached HEAD or no setting
-  }
-}
-
 /** Undefined when either side is unavailable: the file stays root infrastructure. */
 function readBaseAndHead({
   baseRef,
@@ -241,9 +183,14 @@ function readBaseAndHead({
 function collectChangedPaths({
   baseRef,
 }: CollectChangedPathsInput): CollectChangedPathsResult {
-  const resolvedBaseRef = baseRef ?? resolveDefaultBaseRef();
-  // Fails closed, naming the fix, when the clone lacks the base or its
-  // shared history with HEAD (a shallow checkout).
+  // The shared base order (#1273): with no explicit `--base`, the branch's
+  // configured integration branch, so a ticket that merged its spec branch
+  // diffs only its own commits, then CI's base, then develop. The diff uses
+  // the merge base (not the tip), so changes landing on the target after the
+  // branch forked don't inflate the local plan. Fails closed, naming the
+  // fix, when the clone lacks the base or its shared history with HEAD (a
+  // shallow checkout).
+  const resolvedBaseRef = resolveBase({ explicit: baseRef });
   requireMergeBase({ ref: resolvedBaseRef });
 
   // CI checks out a merge commit with a clean tree, so the working-tree

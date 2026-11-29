@@ -24,6 +24,10 @@ const FRONTIER = resolve(REPO_ROOT, 'tooling/wrapper/frontier.ts');
 const WRAPPER = 900;
 const INTEGRATION = `spec/${WRAPPER}-ticket-batch`;
 const ISSUES = 'repos/{owner}/{repo}/issues';
+// GitHub's snake_case response fields.
+const SUB_ISSUES_SUMMARY = 'sub_issues_summary';
+const DEPENDENCIES_SUMMARY = 'issue_dependencies_summary';
+const TOTAL_BLOCKED_BY = 'total_blocked_by';
 
 let sandbox: string;
 let bin: string;
@@ -52,12 +56,9 @@ function restIssue(issue: Issue) {
     number: issue.number,
     title: issue.title,
     state: issue.state ?? 'open',
-    // biome-ignore lint/style/useNamingConvention: GitHub's response field
-    sub_issues_summary: { total: issue.tickets?.length ?? 0 },
-    // biome-ignore lint/style/useNamingConvention: GitHub's response field
-    issue_dependencies_summary: {
-      // biome-ignore lint/style/useNamingConvention: GitHub's response field
-      total_blocked_by: issue.blockedBy?.length ?? 0,
+    [SUB_ISSUES_SUMMARY]: { total: issue.tickets?.length ?? 0 },
+    [DEPENDENCIES_SUMMARY]: {
+      [TOTAL_BLOCKED_BY]: issue.blockedBy?.length ?? 0,
     },
   };
 }
@@ -72,7 +73,12 @@ function remember(issues: Issue[]): void {
 /** Records the REST answers for a wrapper whose sub-issues are `children`. */
 function serve({ body = '', children }: ServeInput): void {
   remember(children);
-  responses[`${ISSUES}/${WRAPPER}`] = { number: WRAPPER, body };
+  responses[`${ISSUES}/${WRAPPER}`] = {
+    number: WRAPPER,
+    title: 'Wrapper: test',
+    state: 'open',
+    body,
+  };
   responses[`${ISSUES}/${WRAPPER}/sub_issues?per_page=100`] =
     children.map(restIssue);
   for (const issue of allIssues.values()) {

@@ -39,17 +39,74 @@ export interface WrapperTree {
   specs: WrapperSpec[];
 }
 
-interface RestIssue {
-  number: number;
+/** GitHub's snake_case response fields, read by name. */
+const SUB_ISSUES_SUMMARY = 'sub_issues_summary';
+const DEPENDENCIES_SUMMARY = 'issue_dependencies_summary';
+const TOTAL_BLOCKED_BY = 'total_blocked_by';
+const TOTAL = 'total';
+
+/** An issue as this reader uses it, validated from a REST response. */
+interface RestIssue extends IssueRef {
   title: string;
-  state: IssueState;
-  body?: string | null;
-  // biome-ignore lint/style/useNamingConvention: GitHub's response field
-  sub_issues_summary?: { total: number };
-  // biome-ignore lint/style/useNamingConvention: GitHub's response field
-  issue_dependencies_summary?: {
-    // biome-ignore lint/style/useNamingConvention: GitHub's response field
-    total_blocked_by: number;
+  body: string;
+  subIssueCount: number;
+  /** Undefined when GitHub omits the summary: then the edges are read. */
+  blockerCount?: number;
+}
+
+type Json = Record<string, unknown>;
+
+function isObject(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+interface CountInput {
+  object: Json;
+  summaryKey: string;
+  countKey: string;
+}
+
+/** `object[summaryKey][countKey]` when it is a number. */
+function readCount({ object, summaryKey, countKey }: CountInput) {
+  const summary = object[summaryKey];
+  if (!isObject(summary)) return undefined;
+  const count = summary[countKey];
+  return typeof count === 'number' ? count : undefined;
+}
+
+interface ParseIssueInput {
+  value: unknown;
+  endpoint: string;
+}
+
+function parseIssue({ value, endpoint }: ParseIssueInput): RestIssue {
+  if (!isObject(value)) {
+    throw new Error(`gh api ${endpoint}: expected an issue object`);
+  }
+  const { number, title, state, body } = value;
+  const validState = state === 'open' || state === 'closed';
+  if (typeof number !== 'number' || typeof title !== 'string' || !validState) {
+    throw new Error(
+      `gh api ${endpoint}: an issue lacks number, title or state`,
+    );
+  }
+  const subIssueCount = readCount({
+    object: value,
+    summaryKey: SUB_ISSUES_SUMMARY,
+    countKey: TOTAL,
+  });
+  const blockerCount = readCount({
+    object: value,
+    summaryKey: DEPENDENCIES_SUMMARY,
+    countKey: TOTAL_BLOCKED_BY,
+  });
+  return {
+    number,
+    title,
+    state,
+    body: typeof body === 'string' ? body : '',
+    subIssueCount: subIssueCount ?? 0,
+    blockerCount,
   };
 }
 
@@ -57,13 +114,26 @@ interface GhApiInput {
   endpoint: string;
 }
 
-function ghApi<T>({ endpoint }: GhApiInput): T {
+function ghApi({ endpoint }: GhApiInput): unknown {
   const result = spawnSync('gh', ['api', endpoint], { encoding: 'utf8' });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     throw new Error(`gh api ${endpoint} failed: ${result.stderr.trim()}`);
   }
-  return JSON.parse(result.stdout) as T;
+  return JSON.parse(result.stdout);
+}
+
+function readIssue({ endpoint }: GhApiInput): RestIssue {
+  const value = ghApi({ endpoint });
+  return parseIssue({ value, endpoint });
+}
+
+function readIssues({ endpoint }: GhApiInput): RestIssue[] {
+  const value = ghApi({ endpoint });
+  if (!Array.isArray(value)) {
+    throw new Error(`gh api ${endpoint}: expected a list of issues`);
+  }
+  return value.map((item) => parseIssue({ value: item, endpoint }));
 }
 
 interface IssueNumberInput {
@@ -71,7 +141,7 @@ interface IssueNumberInput {
 }
 
 function subIssues({ number }: IssueNumberInput): RestIssue[] {
-  return ghApi({ endpoint: `${ISSUES}/${number}/sub_issues?${PAGE}` });
+  return readIssues({ endpoint: `${ISSUES}/${number}/sub_issues?${PAGE}` });
 }
 
 interface BlockersInput {
@@ -79,9 +149,8 @@ interface BlockersInput {
 }
 
 function blockersOf({ issue }: BlockersInput): IssueRef[] {
-  const summary = issue.issue_dependencies_summary;
-  if (summary !== undefined && summary.total_blocked_by === 0) return [];
-  const blockers = ghApi<RestIssue[]>({
+  if (issue.blockerCount === 0) return [];
+  const blockers = readIssues({
     endpoint: `${ISSUES}/${issue.number}/dependencies/blocked_by?${PAGE}`,
   });
   return blockers.map(({ number, state }) => ({ number, state }));
@@ -112,15 +181,15 @@ interface ReadInput {
 }
 
 export function readWrapperTree({ wrapper }: ReadInput): WrapperTree {
-  const { body } = ghApi<RestIssue>({ endpoint: `${ISSUES}/${wrapper}` });
-  const isolated = isolatedChildren({ body: body ?? '' });
+  const { body } = readIssue({ endpoint: `${ISSUES}/${wrapper}` });
+  const isolated = isolatedChildren({ body });
   const tickets: WrapperTicket[] = [];
   const specs: WrapperSpec[] = [];
 
   for (const child of subIssues({ number: wrapper })) {
     const childIsolated = isolated.has(child.number);
     const childBlockers = blockersOf({ issue: child });
-    const isSpec = (child.sub_issues_summary?.total ?? 0) > 0;
+    const isSpec = child.subIssueCount > 0;
     if (!isSpec) {
       tickets.push({
         number: child.number,

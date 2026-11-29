@@ -47,6 +47,7 @@ and task ordering.
 | Start / stop this machine's opt-in URL resolver | `bun run dns:start` / `bun run dns:stop` |
 | Tickets of a wrapper: landed, in progress, ready or blocked ([wrapper runs](#wrapper-runs)) | `bun run wrapper:frontier <wrapper>` (`-- --integration <branch>` to override) |
 | Apply the unattended allowlist, then restore your settings ([wrapper runs](#unattended-permissions)) | `bun run wrapper:unattended on`, `off` |
+| A run's leftover branches here, on origin and on every machine ([wrapper runs](#cleanup)) | `bun run wrapper:cleanup <wrapper>` (`-- --apply` deletes the merged ones) |
 | Is each machine ready for a worker? ([multi-machine runs](#multi-machine-runs)) | `bun run hosts:check` (`-- <name>` for one machine) |
 
 Local validation has three tiers, all planned by the same
@@ -1033,8 +1034,9 @@ chromium` when its executable is absent.
 A wrapper run (see the [issue tracker guide](issue-tracker.md#wrapper-operations))
 has its bookkeeping in `wrapper:` commands under `tooling/wrapper/`. The
 bookkeeping ones call `gh` and `git` as child processes, and git and GitHub are
-their only state; [`wrapper:unattended`](#unattended-permissions) edits only
-your Claude settings.
+their only state; [`wrapper:cleanup`](#cleanup) also reaches the machines in
+the hosts file over ssh, and [`wrapper:unattended`](#unattended-permissions)
+edits only your Claude settings.
 
 ### Frontier
 
@@ -1129,6 +1131,34 @@ unattended run ready; `bun run wrapper:unattended off` restores the settings.
   file `on` created. Changes made to the settings in between are discarded.
 - **Refusals** (exit 1, nothing written): `on` while a backup or marker exists,
   `off` without one, and `on` over settings it can't merge into.
+
+### Cleanup
+
+`bun run wrapper:cleanup <wrapper>` (`tooling/wrapper/cleanup.ts`) finds the
+branches a run left behind on origin, on this machine and on every machine in
+the [hosts file](#multi-machine-runs), over ssh in a login shell. Run it after
+the combined PR merges: first as a dry run, then with `-- --apply`.
+
+- **Candidates** are the wrapper tree's ticket branches
+  (`<type>/<ticket>-<slug>`, from the same reader as the frontier), the
+  integration branch (`spec/<wrapper>-ticket-batch`; `--integration <branch>`
+  overrides it), and every `tmp/` and `throwaway/` branch. Other branches
+  are not listed.
+- **The dry run** (the default) deletes nothing. Each candidate gets a line:
+  `would delete` or `keep`, with the reason in brackets.
+- **`--apply` deletes** a candidate that is an ancestor of `origin/develop`
+  (each machine fetches origin first and compares with its own
+  `origin/develop`), and a throwaway branch whose every pull request is
+  closed. A branch checked out in a worktree is kept. Every other candidate
+  is listed as `keep` with its reason: not merged, an open pull request, or no
+  pull request.
+- **Report only.** For each machine it also lists the worktrees besides the
+  clone and prints the output of `bun run db:prune`, which is a dry run. It
+  deletes neither; `wt remove` and `db:prune -- --apply` stay the way to
+  remove them.
+- **Exit 1** when a machine can't be reached (its section says
+  `unreachable`; the others are still cleaned) or a deletion fails (`failed`,
+  with git's error); also on a `gh` failure or a malformed hosts file.
 
 ### Rate limits
 

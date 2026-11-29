@@ -1086,6 +1086,25 @@ failure. Projects v2 has no REST API, so it uses GraphQL.
 - **Token scope.** The token needs the `project` scope
   (`gh auth refresh -s project`).
 
+### CI wait
+
+`bun run wrapper:ci <sha>` (`tooling/wrapper/ci.ts`) waits for CI on a
+commit. It reads the commit's check runs through GitHub's REST API every 120
+seconds, and finishes once at least one check is not skipped and none is
+pending, so a commit whose checks have not started yet never passes. It then
+prints one `<result>  <name>  <link>` line per check.
+
+- **Exit 0** when every check passed: `success`, `neutral` or `skipped`. It
+  prints `CI on <sha> passed`.
+- **Exit 1** when any other result came back (`failure`, `cancelled`,
+  `timed_out`, or anything else), naming those checks; on a `gh` failure; or
+  when the time limit (60 minutes) passes first, which prints the checks still
+  pending.
+- **In the background.** Run it in the background after every push; a local
+  EXIT 0 is not acceptance.
+- `CHURCH_CI_POLL_MS` and `CHURCH_CI_TIMEOUT_MS` override the wait between
+  reads and the time limit; the tests use them to run in milliseconds.
+
 ### Rate limits
 
 Every `wrapper:` command calls `gh` through `tooling/wrapper/gh.ts`. A call

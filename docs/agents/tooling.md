@@ -1153,9 +1153,11 @@ the combined PR merges: first as a dry run, then with `-- --apply`.
   is listed as `keep` with its reason: not merged, an open pull request, or no
   pull request.
 - **Report only.** For each machine it also lists the worktrees besides the
-  clone and prints the output of `bun run db:prune`, which is a dry run. It
-  deletes neither; `wt remove` and `db:prune -- --apply` stay the way to
-  remove them.
+  clone and, on a Docker (`"services": "local"`) machine, prints the output of
+  `bun run db:prune`, which is a dry run. On a `"services": "tunnel"` machine
+  it skips that dry run and says why: the PostgreSQL is shared, so the report
+  would list other machines' databases. It deletes neither; `wt remove`, and
+  `db:prune -- --apply` on a Docker machine only, stay the way to remove them.
 - **Exit 1** when a machine can't be reached (its section says
   `unreachable`; the others are still cleaned) or a deletion fails (`failed`,
   with git's error); also on a `gh` failure or a malformed hosts file.
@@ -1228,8 +1230,8 @@ checked.
 | `name` | both | unique; what the report prints and `hosts:check` takes |
 | `ssh` | `machines` | a destination (`user@host`) or an ssh-config `Host`; one word |
 | `clonePath` | `machines` | the primary checkout there, absolute or `~/…` |
-| `services` | both | which `services` check runs: `local` or `tunnel` |
-| `tunnelPostgresPort` | both, `tunnel` mode only | the port on `127.0.0.1` that check probes |
+| `services` | both | which `services` check runs: `local` (Docker there) or `tunnel` (a PostgreSQL port only); either way a machine [without Docker](#a-machine-without-docker) takes no workers |
+| `tunnelPostgresPort` | both, `tunnel` mode only | the port on `127.0.0.1` the `tunnel` check probes |
 | `workerCap` | both | positive integer: the most workers to run there at once |
 
 A malformed file or an unknown field is refused, naming the field.
@@ -1256,8 +1258,8 @@ so rerun after the fix.
 | `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
 | `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
 | `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
-| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket |
-| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | correct the entry; [without Docker](#a-machine-without-docker) the machine takes no workers |
+| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket; [without Docker](#a-machine-without-docker) the machine takes no workers until #1217 |
+| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | correct the entry; [without Docker](#a-machine-without-docker) the machine takes no workers until #1217 |
 | `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
 | | `ss` is missing or fails (warn) | install `iproute2` |
 | `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |
@@ -1294,7 +1296,8 @@ alone, not its machine. So, among machines that share a PostgreSQL:
   `develop`, so a second one would use the same `church` database.
 - **Never run `db:prune`** (with or without `--apply`) on any of them. It
   knows only its own clone's worktrees, so it lists every other machine's
-  databases as stale, and `--apply` drops them.
+  databases as stale, and `--apply` drops them. `wrapper:cleanup` runs its
+  dry run only on Docker machines and skips it in `tunnel` mode.
 
 ## Rule inventory
 
@@ -1334,7 +1337,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Business logic is separated from framework code | Constitution, backend | Judgement | — | Review: what counts as business logic is a judgement; the import shape is the row below |
 | Server layers import inward only (`api`/`application`/`infrastructure` → `domain`) | Backend | Mechanical | Biome rule | Enforced: `noRestrictedImports` overrides in `biome.json` |
 | Server implementation files declare no `interface`/`type`; each lives in its contract | Backend | Mechanical | Validation guard | Report-only: `bun run validate:server-types` ([#1180](https://github.com/tiagoluizpoli/church/issues/1180)); fails in `lint` after [#1191](https://github.com/tiagoluizpoli/church/issues/1191) |
-| Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)); whether the last key is unique stays with review |
+| Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)), including that the last key is an `id` column ([#1271](https://github.com/tiagoluizpoli/church/issues/1271)); whether a `// list-order:` reason holds, such as the unique key it names, stays with review |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
 | Server classes are built in `main/di/` and injected, never `new`-ed inside another class | Backend | Mechanical | Validation guard | Follow-up [#1129](https://github.com/tiagoluizpoli/church/issues/1129) |
 | Web interfaces get their own file when large or several | Frontend | Judgement | — | Review: "large" and whether a split makes sense are judgements |

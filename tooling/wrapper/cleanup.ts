@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   HOSTS_FILE,
   HostsConfigError,
@@ -7,6 +6,7 @@ import {
 } from '../hosts/hosts-config';
 import { createRunner, type Runner, shellQuote } from '../hosts/runner';
 import { gh } from './gh';
+import { git, parseWrapperArguments, TICKET_BRANCH } from './run-conventions';
 import { readWrapperTree } from './wrapper-tree';
 
 /**
@@ -22,7 +22,8 @@ import { readWrapperTree } from './wrapper-tree';
  *   request is closed. A branch checked out in a worktree is never deleted.
  *   The rest are listed with the reason each was kept.
  * - Reported, never deleted: each machine's extra worktrees and the output of
- *   `bun run db:prune`, which is a dry run without `--apply`.
+ *   `bun run db:prune`, which is a dry run without `--apply`; skipped on a
+ *   `"services": "tunnel"` machine, whose PostgreSQL is shared.
  *
  * It exits 1 when a machine can't be reached or a deletion fails.
  */
@@ -30,9 +31,7 @@ import { readWrapperTree } from './wrapper-tree';
 const USAGE =
   'usage: bun run wrapper:cleanup <wrapper> [--apply] [--integration <branch>]';
 const APPLY_FLAG = '--apply';
-const INTEGRATION_FLAG = '--integration';
 const DEVELOP = 'origin/develop';
-const TICKET_BRANCH = /^[a-z]+\/(\d+)-/;
 const THROWAWAY_PREFIXES = ['tmp/', 'throwaway/'];
 const PULLS = 'repos/{owner}/{repo}/pulls';
 const LABEL_WIDTH = 14;
@@ -49,51 +48,6 @@ interface FailInput {
 function fail({ message }: FailInput): never {
   console.error(`✖ ${message}`);
   process.exit(1);
-}
-
-interface Arguments {
-  wrapper: number;
-  apply: boolean;
-  integration: string;
-}
-
-interface ParseInput {
-  argv: string[];
-}
-
-function parseArguments({ argv }: ParseInput): Arguments {
-  const [first, ...rest] = argv;
-  const wrapper = Number(first);
-  if (!Number.isInteger(wrapper) || wrapper <= 0) fail({ message: USAGE });
-  let apply = false;
-  let integration = `spec/${wrapper}-ticket-batch`;
-  for (let index = 0; index < rest.length; index += 1) {
-    const flag = rest[index];
-    if (flag === APPLY_FLAG && !apply) {
-      apply = true;
-      continue;
-    }
-    const value = rest[index + 1];
-    if (flag !== INTEGRATION_FLAG || value === undefined) {
-      fail({ message: USAGE });
-    }
-    integration = value;
-    index += 1;
-  }
-  return { wrapper, apply, integration };
-}
-
-interface GitInput {
-  args: string[];
-}
-
-function git({ args }: GitInput): string {
-  const result = spawnSync('git', args, { encoding: 'utf8' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    fail({ message: `git ${args.join(' ')} failed: ${result.stderr.trim()}` });
-  }
-  return result.stdout;
 }
 
 /** The git common directory, and the primary checkout this machine is cleaned in. */
@@ -440,8 +394,18 @@ interface PruneInput {
   context: MachineContext;
 }
 
-/** `bun run db:prune` without `--apply`: its dry-run report. */
+const PRUNE_SKIPPED =
+  "skipped: tunnel mode shares PostgreSQL, so its dry run would list other machines' databases";
+
+/**
+ * `bun run db:prune` without `--apply`: its dry-run report. Skipped in tunnel
+ * mode: db:prune knows only its own clone's worktrees, so on a shared
+ * PostgreSQL it would list every other machine's databases as stale.
+ */
 async function pruneReport({ context }: PruneInput): Promise<string[]> {
+  if (context.machine.services === 'tunnel') {
+    return [line({ label: 'db:prune', text: PRUNE_SKIPPED })];
+  }
   const result = await context.runner.run(
     `cd ${cloneWord(context.machine)} && bun run db:prune 2>&1`,
   );
@@ -463,9 +427,12 @@ function header({ machine }: HeaderInput): string {
 }
 
 async function main(): Promise<void> {
-  const { wrapper, apply, integration } = parseArguments({
+  const { wrapper, integration, switches } = parseWrapperArguments({
     argv: process.argv.slice(2),
+    usage: USAGE,
+    switches: [APPLY_FLAG],
   });
+  const apply = switches.has(APPLY_FLAG);
   const { commonDir, clonePath } = localClone();
   let machines: Machine[];
   try {

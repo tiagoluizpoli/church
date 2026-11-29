@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { git, parseWrapperArguments, TICKET_BRANCH } from './run-conventions';
 import {
   type IssueRef,
   readWrapperTree,
@@ -22,10 +22,8 @@ import {
 
 const USAGE =
   'usage: bun run wrapper:frontier <wrapper> [--integration <branch>]';
-const INTEGRATION_FLAG = '--integration';
 const LOCAL = 'refs/heads/';
 const ORIGIN = 'refs/remotes/origin/';
-const TICKET_BRANCH = /^[a-z]+\/(\d+)-/;
 const STATUS_WIDTH = 13;
 
 type Status = 'landed' | 'in progress' | 'ready' | 'blocked';
@@ -39,49 +37,12 @@ function fail({ message }: FailInput): never {
   process.exit(1);
 }
 
-interface GitInput {
-  args: string[];
-}
-
-function git({ args }: GitInput): string {
-  const result = spawnSync('git', args, { encoding: 'utf8' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    fail({ message: `git ${args.join(' ')} failed: ${result.stderr.trim()}` });
-  }
-  return result.stdout;
-}
-
 interface LinesInput {
   text: string;
 }
 
 function lines({ text }: LinesInput): string[] {
   return text.split('\n').filter((line) => line !== '');
-}
-
-interface Arguments {
-  wrapper: number;
-  integration: string;
-}
-
-interface ParseInput {
-  argv: string[];
-}
-
-function parseArguments({ argv }: ParseInput): Arguments {
-  const [first, ...rest] = argv;
-  const wrapper = Number(first);
-  if (!Number.isInteger(wrapper) || wrapper <= 0) fail({ message: USAGE });
-  let integration = `spec/${wrapper}-ticket-batch`;
-  if (rest.length > 0) {
-    const [flag, value] = rest;
-    if (flag !== INTEGRATION_FLAG || value === undefined || rest.length !== 2) {
-      fail({ message: USAGE });
-    }
-    integration = value;
-  }
-  return { wrapper, integration };
 }
 
 /** What git knows about the run's branches, read once. */
@@ -161,8 +122,9 @@ interface Row {
 }
 
 function main(): void {
-  const { wrapper, integration } = parseArguments({
+  const { wrapper, integration } = parseWrapperArguments({
     argv: process.argv.slice(2),
+    usage: USAGE,
   });
   const tree = readWrapperTree({ wrapper });
   const branches = readBranches({ integration });

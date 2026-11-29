@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   HOSTS_FILE,
   HostsConfigError,
@@ -7,6 +6,7 @@ import {
 } from '../hosts/hosts-config';
 import { createRunner, type Runner, shellQuote } from '../hosts/runner';
 import { gh } from './gh';
+import { git, parseWrapperArguments, TICKET_BRANCH } from './run-conventions';
 import { readWrapperTree } from './wrapper-tree';
 
 /**
@@ -31,9 +31,7 @@ import { readWrapperTree } from './wrapper-tree';
 const USAGE =
   'usage: bun run wrapper:cleanup <wrapper> [--apply] [--integration <branch>]';
 const APPLY_FLAG = '--apply';
-const INTEGRATION_FLAG = '--integration';
 const DEVELOP = 'origin/develop';
-const TICKET_BRANCH = /^[a-z]+\/(\d+)-/;
 const THROWAWAY_PREFIXES = ['tmp/', 'throwaway/'];
 const PULLS = 'repos/{owner}/{repo}/pulls';
 const LABEL_WIDTH = 14;
@@ -50,51 +48,6 @@ interface FailInput {
 function fail({ message }: FailInput): never {
   console.error(`✖ ${message}`);
   process.exit(1);
-}
-
-interface Arguments {
-  wrapper: number;
-  apply: boolean;
-  integration: string;
-}
-
-interface ParseInput {
-  argv: string[];
-}
-
-function parseArguments({ argv }: ParseInput): Arguments {
-  const [first, ...rest] = argv;
-  const wrapper = Number(first);
-  if (!Number.isInteger(wrapper) || wrapper <= 0) fail({ message: USAGE });
-  let apply = false;
-  let integration = `spec/${wrapper}-ticket-batch`;
-  for (let index = 0; index < rest.length; index += 1) {
-    const flag = rest[index];
-    if (flag === APPLY_FLAG && !apply) {
-      apply = true;
-      continue;
-    }
-    const value = rest[index + 1];
-    if (flag !== INTEGRATION_FLAG || value === undefined) {
-      fail({ message: USAGE });
-    }
-    integration = value;
-    index += 1;
-  }
-  return { wrapper, apply, integration };
-}
-
-interface GitInput {
-  args: string[];
-}
-
-function git({ args }: GitInput): string {
-  const result = spawnSync('git', args, { encoding: 'utf8' });
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    fail({ message: `git ${args.join(' ')} failed: ${result.stderr.trim()}` });
-  }
-  return result.stdout;
 }
 
 /** The git common directory, and the primary checkout this machine is cleaned in. */
@@ -474,9 +427,12 @@ function header({ machine }: HeaderInput): string {
 }
 
 async function main(): Promise<void> {
-  const { wrapper, apply, integration } = parseArguments({
+  const { wrapper, integration, switches } = parseWrapperArguments({
     argv: process.argv.slice(2),
+    usage: USAGE,
+    switches: [APPLY_FLAG],
   });
+  const apply = switches.has(APPLY_FLAG);
   const { commonDir, clonePath } = localClone();
   let machines: Machine[];
   try {

@@ -7,7 +7,7 @@ import {
   type Machine,
   readHosts,
 } from './hosts-config';
-import { type ProbeLine, runProbes } from './probes';
+import { type ComposeFacts, type ProbeLine, runProbes } from './probes';
 import { createRunner } from './runner';
 
 /**
@@ -69,6 +69,38 @@ function timeoutSeconds(): number {
     });
   }
   return value;
+}
+
+const COMPOSE_FILE = 'docker-compose.yml';
+// `"8025:8025"`: a host port published on every interface.
+const PUBLISHED_PORT = /^(\d+):\d+(\/tcp)?$/;
+
+interface ComposeService {
+  ports?: unknown[];
+  profiles?: unknown[];
+}
+
+/**
+ * The host ports docker-compose.yml publishes for the services db:start
+ * starts: those without a profile.
+ */
+function composeFacts(): ComposeFacts {
+  const text = readFileSync(resolve(REPO_ROOT, COMPOSE_FILE), 'utf8');
+  const { name, services } = Bun.YAML.parse(text) as {
+    name: string;
+    services: Record<string, ComposeService>;
+  };
+  const ports = Object.entries(services).flatMap(
+    ([service, { ports, profiles }]) => {
+      if (profiles !== undefined) return [];
+      return (ports ?? []).flatMap((entry) => {
+        const match =
+          typeof entry === 'string' ? entry.match(PUBLISHED_PORT) : null;
+        return match ? [{ port: Number(match[1]), service }] : [];
+      });
+    },
+  );
+  return { project: name, ports };
 }
 
 interface VerdictInput {
@@ -136,6 +168,7 @@ async function main(): Promise<void> {
     );
   }
 
+  const compose = composeFacts();
   const seconds = timeoutSeconds();
   const results = await Promise.all(
     machines.map(async (machine) => {
@@ -144,7 +177,7 @@ async function main(): Promise<void> {
         deadline: performance.now() + seconds * 1000,
       });
       const lines = await runProbes({
-        context: { machine, runner, packageName, bunPin },
+        context: { machine, runner, packageName, bunPin, compose },
         timeoutSeconds: seconds,
       });
       return { machine, lines, verdict: verdictOf({ lines }) };

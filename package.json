@@ -88,6 +88,7 @@
     "wrapper:board": "bun tooling/wrapper/board.ts",
     "wrapper:ci": "bun tooling/wrapper/ci.ts",
     "wrapper:unattended": "bun tooling/wrapper/unattended.ts",
+    "wrapper:cleanup": "bun tooling/wrapper/cleanup.ts",
     "hosts:check": "bun tooling/hosts/check.ts",
     "perf:sign-in": "bun tooling/perf/sign-in.ts",
     "validate:bundle-budget": "bun tooling/validation/bundle-budget.ts",

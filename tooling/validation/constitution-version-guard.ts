@@ -2,7 +2,7 @@ import {
   type ExecFileSyncOptionsWithStringEncoding,
   execFileSync,
 } from 'node:child_process';
-import { isCommit, MISSING_BASE_FIX, requireBaseCommit } from './base-commit';
+import { resolveBase } from './base-commit';
 
 const CONSTITUTION_PATH = '.specify/memory/constitution.md';
 const VERSION_PATTERN = /^\*\*Version\*\*:\s*(\d+\.\d+\.\d+)/m;
@@ -115,58 +115,18 @@ export function checkConstitutionVersionBump({
   };
 }
 
-/**
- * The base to compare with: `--base`, else the branch's configured validate
- * base (never silently replaced), else `origin/$GITHUB_BASE_REF` in CI, else
- * develop. Each must be a commit this clone has: a missing base fails closed.
- */
-export function readValidateBase(): string | undefined {
-  const branch = execFileSync(
-    'git',
-    ['branch', '--show-current'],
-    QUIET,
-  ).trim();
-  if (branch) {
-    const configured = readGitConfig({
-      key: `branch.${branch}.validateBase`,
-    });
-    if (configured) return configured;
-  }
-
-  const githubBaseRef = process.env.GITHUB_BASE_REF;
-  if (githubBaseRef) return `origin/${githubBaseRef}`;
-
-  return ['origin/develop', 'develop'].find((ref) => isCommit({ ref }));
-}
-
-function readGitConfig({ key }: { key: string }): string | undefined {
-  try {
-    return execFileSync('git', ['config', '--get', key], QUIET).trim();
-  } catch {
-    return undefined;
-  }
-}
-
+/** The base to compare with: `--base`, else the shared base order (#1273). */
 function readBaseRef(): string {
   const baseRefIndex = process.argv.indexOf('--base');
-  if (baseRefIndex !== -1) {
-    const baseRefArg = process.argv[baseRefIndex + 1];
-    if (!baseRefArg) throw new Error('--base needs a ref');
-    return baseRefArg;
-  }
-  const baseRef = readValidateBase();
-  if (!baseRef) {
-    throw new Error(
-      `No base ref found: set branch.*.validateBase or pass --base, or ${MISSING_BASE_FIX}.`,
-    );
-  }
-  return baseRef;
+  if (baseRefIndex === -1) return resolveBase();
+  const baseRefArg = process.argv[baseRefIndex + 1];
+  if (!baseRefArg) throw new Error('--base needs a ref');
+  return resolveBase({ explicit: baseRefArg });
 }
 
 if (import.meta.main) {
   try {
     const baseRef = readBaseRef();
-    requireBaseCommit({ ref: baseRef });
     const result = checkConstitutionVersionBump({ baseRef });
     if (!result.valid && result.failure) {
       console.error(result.failure);

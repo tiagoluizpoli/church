@@ -214,7 +214,21 @@ describe.each([
   });
 });
 
-describe('the base every guard picks with no explicit or configured base, today', () => {
+describe('the base every guard picks with no explicit or configured base', () => {
+  it("is the CI pull request's base in CI", () => {
+    placeCandidates({ ci: expected, originDevelop: older, develop: older });
+
+    expect(picks({ githubBaseRef: 'spec/9-ci' })).toEqual(
+      allPick({ ref: 'origin/spec/9-ci' }),
+    );
+  });
+
+  it('is origin/develop outside CI, ahead of a local develop that differs', () => {
+    placeCandidates({ ci: older, originDevelop: expected, develop: older });
+
+    expect(picks({})).toEqual(allPick({ ref: 'origin/develop' }));
+  });
+
   it('is local develop when origin/develop is absent', () => {
     placeCandidates({ ci: older, develop: expected });
 

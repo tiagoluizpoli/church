@@ -599,29 +599,40 @@ wrapper run (a spec with ticket branches that get no CI), workers run the
 per-ticket gate once each and the coordinator owns the single final
 `bun run validate` on the integration branch; workers do not run it.
 
-With no `--base`, `validate:affected` diffs against the branch's
-`validateBase` git setting, else `develop`. On a wrapper run the coordinator
-sets it when it creates each ticket worktree (nothing infers the integration
-branch), so the gate and the seed-impact trailer lookup see only the ticket's
-own commits:
+Every guard that compares HEAD with a base finds it the same way, through
+`resolveBase` in `tooling/validation/base-commit.ts` (#1273):
+`validate:affected`, the seed and journey trailer lookup
+(`tooling/validation/seed-acknowledgements.ts`, given the planner's base),
+`validate:constitution-version` and `validate:web-types`. The first that
+applies wins:
+
+1. an explicit `--base` (the affected and constitution guards);
+2. the branch's `validateBase` git setting;
+3. the CI pull request's base, `origin/$GITHUB_BASE_REF`;
+4. `origin/develop`, since CI compares with it;
+5. local `develop`.
+
+So a stale or unpushed local `develop` never moves the base while
+`origin/develop` exists. CI passes `--base "origin/<base>"` to
+`validate:affected`, and GitHub Actions sets `GITHUB_BASE_REF` on pull
+requests for lint's guards, so both compare with the pull request's base. On a wrapper run the coordinator sets
+`validateBase` when it creates each ticket worktree (nothing infers the
+integration branch), so the gate and the seed-impact trailer lookup see only
+the ticket's own commits:
 
 ```sh
 git config branch.<ticket-branch>.validateBase spec/<n>-<slug>
 ```
 
-`--base` still wins, a setting naming a missing ref fails the gate, and the
-dry run's `Base ref:` line shows the choice.
+The dry run's `Base ref:` line shows the choice.
 
-The guards that compare HEAD with a base commit fail closed when the clone
-lacks it (#1233): `validate:affected`, the seed and journey trailer lookup
-(`tooling/validation/seed-acknowledgements.ts`) and
-`validate:constitution-version`, which resolves its base the same way (else
-`origin/$GITHUB_BASE_REF` in CI). No base found or a base that is not a
-commit here exits 1, as does, for the two diffs, a base sharing no history
-with HEAD (a shallow checkout); each message names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
+These guards fail closed when the clone lacks the base (#1233). A `--base`,
+`validateBase` setting or CI base that is not a commit here exits 1 instead of
+falling through to `develop`, as does a clone with no base at all and, for the
+diffs, a base sharing no history with HEAD (a shallow checkout); each message
+names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
-CI job that runs them checks out with `fetch-depth: 0`
-(`tooling/validation/base-commit.ts`).
+CI job that runs them checks out with `fetch-depth: 0`.
 
 ## Validate slot
 

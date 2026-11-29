@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { m } from '@church/i18n/messages';
 import { expect, test } from '@playwright/test';
 import {
-  assignPreparePath,
+  assignBuilderPath,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
 import { loadSchedulePublishJourney } from '@/tests/fixtures/journeys/schedule-publish';
@@ -11,7 +11,7 @@ import { loadSchedulePublishJourney } from '@/tests/fixtures/journeys/schedule-p
 const ptBR = { locale: 'pt-BR' } as const;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-test('a leader opens Exportar on a Schedule, sees the preview and downloads the card image', async ({
+test('a leader opens Exportar on the schedule builder, sees the preview and downloads the card image', async ({
   page,
 }, testInfo) => {
   // The never-published Schedule of the recipe: the file is a draft.
@@ -19,7 +19,7 @@ test('a leader opens Exportar on a Schedule, sees the preview and downloads the 
   const ministry = journey.ministries.worship;
   await signInPersonaPage({ page, persona: journey.personas.leader });
   await page.goto(
-    assignPreparePath({ ministryId: ministry.id, cycleId: journey.cycle.id }),
+    assignBuilderPath({ ministryId: ministry.id, cycleId: journey.cycle.id }),
   );
 
   await page.getByRole('button', { name: m.export_open({}, ptBR) }).click();

@@ -368,7 +368,7 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     });
     expect(back).toHaveAttribute(
       'href',
-      `/app/schedules/${MINISTRY_ID}/cycle-1?export=true`,
+      `/app/schedules/${MINISTRY_ID}/cycle-1/assign?export=true`,
     );
     expect(router.state.location.pathname).toContain('event-groups');
   });
@@ -407,7 +407,7 @@ describe('/app/ministries/$ministryId/event-groups', () => {
 
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
-        `/app/schedules/${MINISTRY_ID}/cycle-1`,
+        `/app/schedules/${MINISTRY_ID}/cycle-1/assign`,
       ),
     );
     expect(screen.queryByRole('alertdialog')).toBeNull();

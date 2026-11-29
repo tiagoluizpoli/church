@@ -61,7 +61,7 @@ export function EventGroupsEditor({
   const isMobile = useMediaQuery('(max-width: 767px)');
   const back = cycleId ? (
     <Link
-      to="/app/schedules/$ministryId/$cycleId"
+      to="/app/schedules/$ministryId/$cycleId/assign"
       params={{ ministryId, cycleId }}
       search={{ export: true }}
       className="inline-flex min-h-11 items-center text-primary text-sm underline underline-offset-2 md:min-h-0"

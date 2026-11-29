@@ -831,7 +831,9 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // confirmation layers live in the ministry-invitation route and the
   // volunteer-transfer feature; the server side is the redemption
   // controller's transfer preview/confirm endpoints (which also serve plain
-  // redemption, hence both spec sets) and the transfer manager.
+  // redemption, hence both spec sets) and the transfer manager. The
+  // `/redemption` resource controllers and their shared redeemer check were
+  // one controller (#1266), so each keeps both spec sets.
   {
     sourcePathPrefix: 'apps/web/src/routes/app/invitations/ministry/',
     specPaths: VOLUNTEER_TRANSFER_SPEC_PATHS,
@@ -840,14 +842,19 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix: 'apps/web/src/features/volunteer-transfer/',
     specPaths: VOLUNTEER_TRANSFER_SPEC_PATHS,
   },
-  {
-    sourcePathPrefix:
-      'apps/server/src/api/controllers/redemption-controller.ts',
+  ...[
+    'apps/server/src/api/auth/require-redeemer.ts',
+    'apps/server/src/api/controllers/church-invitation-redemption-controller.ts',
+    'apps/server/src/api/controllers/ministry-invitation-redemption-controller.ts',
+    'apps/server/src/api/controllers/volunteer-transfer-controller.ts',
+    'apps/server/src/api/controllers/redemption-debug-controller.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
     specPaths: [
       ...CHURCH_INVITATION_SPEC_PATHS,
       ...VOLUNTEER_TRANSFER_SPEC_PATHS,
     ],
-  },
+  })),
   {
     sourcePathPrefix:
       'apps/server/src/application/db-volunteer-transfer-manager.ts',

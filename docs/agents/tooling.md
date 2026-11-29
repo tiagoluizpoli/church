@@ -46,6 +46,7 @@ and task ordering.
 | Report databases and buckets of removed worktrees | `bun run db:prune` (`-- --apply` drops them) |
 | Start / stop this machine's opt-in URL resolver | `bun run dns:start` / `bun run dns:stop` |
 | Tickets of a wrapper: landed, in progress, ready or blocked ([wrapper runs](#wrapper-runs)) | `bun run wrapper:frontier <wrapper>` (`-- --integration <branch>` to override) |
+| Apply the unattended allowlist, then restore your settings ([wrapper runs](#unattended-permissions)) | `bun run wrapper:unattended on`, `off` |
 | Is each machine ready for a worker? ([multi-machine runs](#multi-machine-runs)) | `bun run hosts:check` (`-- <name>` for one machine) |
 
 Local validation has three tiers, all planned by the same
@@ -1030,8 +1031,10 @@ chromium` when its executable is absent.
 ## Wrapper runs
 
 A wrapper run (see the [issue tracker guide](issue-tracker.md#wrapper-operations))
-has its bookkeeping in `wrapper:` commands under `tooling/wrapper/`. They call
-`gh` and `git` as child processes; git and GitHub are their only state.
+has its bookkeeping in `wrapper:` commands under `tooling/wrapper/`. The
+bookkeeping ones call `gh` and `git` as child processes, and git and GitHub are
+their only state; [`wrapper:unattended`](#unattended-permissions) edits only
+your Claude settings.
 
 ### Frontier
 
@@ -1104,6 +1107,28 @@ prints one `<result>  <name>  <link>` line per check.
   EXIT 0 is not acceptance.
 - `CHURCH_CI_POLL_MS` and `CHURCH_CI_TIMEOUT_MS` override the wait between
   reads and the time limit; the tests use them to run in milliseconds.
+
+### Unattended permissions
+
+`bun run wrapper:unattended on` (`tooling/wrapper/unattended.ts`) gets an
+unattended run ready; `bun run wrapper:unattended off` restores the settings.
+**Run `off` at cleanup**, so the run leaves no permissions behind.
+
+- **Settings file.** Your personal Claude settings: `settings.json` in
+  `CLAUDE_CONFIG_DIR`, or in `~/.claude`. It covers every worktree on this
+  machine only; run `on` on each machine that has unattended workers.
+- **Profile.** `.claude/unattended-profile.json`, checked in beside the
+  project's Claude settings: allow rules for git, gh, bun, mise, ssh, the Orca
+  CLI and read-only shell tools, and the extra directories of a run. Review it
+  before leaving a run: git, bun, mise and ssh can run other programs.
+- **`on`** copies the settings to `settings.json.unattended-backup`, then adds
+  the profile's allow rules and extra directories. Deny rules and every other
+  key keep their values, and a deny rule still wins over an allow rule. Without
+  a settings file it writes one, marked by `settings.json.unattended-absent`.
+- **`off`** writes the backup back byte for byte and deletes it, or removes the
+  file `on` created. Changes made to the settings in between are discarded.
+- **Refusals** (exit 1, nothing written): `on` while a backup or marker exists,
+  `off` without one, and `on` over settings it can't merge into.
 
 ### Rate limits
 

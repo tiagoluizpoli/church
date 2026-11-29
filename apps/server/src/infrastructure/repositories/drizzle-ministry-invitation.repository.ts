@@ -1020,11 +1020,13 @@ export class DrizzleMinistryInvitationRepository
   }
 
   private async hydrate({ row, tx }: HydrateMinistryInvitationInput) {
-    // list-order: a set of role ids; no reader relies on their order
+    // The invitation emails list the Roles in this order.
     const roleRows = await getClient({ db: this.db, tx })
       .select({ roleId: ministryInvitationRole.roleId })
       .from(ministryInvitationRole)
-      .where(eq(ministryInvitationRole.ministryInvitationId, row.id));
+      .innerJoin(role, eq(role.id, ministryInvitationRole.roleId))
+      .where(eq(ministryInvitationRole.ministryInvitationId, row.id))
+      .orderBy(asc(sql`lower(${role.name})`), asc(role.id));
     return mapMinistryInvitation({
       row,
       roleIds: roleRows.map((r) => r.roleId as RoleId),

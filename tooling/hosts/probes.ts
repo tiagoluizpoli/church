@@ -571,6 +571,94 @@ const devPorts: Probe = {
   },
 };
 
+/** The owner's run rules: a worker may start below this load... */
+const START_LIMIT_PERCENT = 70;
+/** ...and no machine goes above this one. */
+const CEILING_PERCENT = 80;
+const LOAD_TOOLS = ['nproc', 'free', 'uptime'];
+
+// One call reads cores, memory and the load averages; LC_ALL=C keeps the
+// decimal point. A missing tool is named instead.
+const LOAD_SCRIPT = `
+for tool in ${LOAD_TOOLS.join(' ')}; do
+  command -v "$tool" >/dev/null || { echo "missing $tool"; exit 0; }
+done
+nproc
+LC_ALL=C free -b
+LC_ALL=C uptime
+`;
+
+interface Load {
+  cpuPercent: number;
+  memoryPercent: number;
+}
+
+interface LoadOutputInput {
+  output: string;
+}
+
+/** CPU: the 1-minute load average per core. Memory: total less available. */
+function parseLoad({ output }: LoadOutputInput): Load | undefined {
+  const [coresLine = ''] = output.split('\n');
+  const cores = Number(coresLine.trim());
+  const memory = output.match(/^Mem:\s+(\d+)(?:\s+\d+){4}\s+(\d+)/m);
+  const average = output.match(/load averages?: (\d+\.\d+)/);
+  if (!(cores > 0) || memory === null || average === null) return undefined;
+  const [, total, available] = memory.map(Number);
+  if (total === undefined || available === undefined || !(total > 0)) {
+    return undefined;
+  }
+  return {
+    cpuPercent: (Number(average[1]) / cores) * 100,
+    memoryPercent: ((total - available) / total) * 100,
+  };
+}
+
+const load: Probe = {
+  check: 'load',
+  async run(context) {
+    const result = await runScript({ context, script: LOAD_SCRIPT });
+    const output = result.stdout.trim();
+    const { workerCap } = context.machine;
+    if (output.startsWith('missing ')) {
+      const tool = output.slice('missing '.length);
+      return {
+        status: 'fail',
+        message: `${tool} is not on the login shell's PATH, so the load is unknown`,
+        fix: 'install procps there',
+      };
+    }
+    const measured = parseLoad({ output });
+    if (result.status !== 0 || measured === undefined) {
+      return {
+        status: 'fail',
+        message: `could not read the load: ${lastLine({ result })}`,
+        fix: 'check that nproc, free -b and uptime answer there',
+      };
+    }
+    const { cpuPercent, memoryPercent } = measured;
+    const highest = Math.max(cpuPercent, memoryPercent);
+    const cpu = Math.round(cpuPercent);
+    const memory = Math.round(memoryPercent);
+    const summary = `CPU ${cpu}%, memory ${memory}%, worker cap ${workerCap}`;
+    if (highest >= CEILING_PERCENT) {
+      return {
+        status: 'fail',
+        message: `${summary}: at or above the ${CEILING_PERCENT}% ceiling`,
+        fix: `move or stop work there until the load drops below ${CEILING_PERCENT}%`,
+      };
+    }
+    if (highest >= START_LIMIT_PERCENT) {
+      return {
+        status: 'warn',
+        message: `${summary}: can't start a worker at or above ${START_LIMIT_PERCENT}%`,
+        fix: `wait for the load to drop below ${START_LIMIT_PERCENT}% before placing a worker there`,
+      };
+    }
+    return { status: 'pass', message: `${summary}: can start a worker` };
+  },
+};
+
 export const PROBES: Probe[] = [
   reachable,
   clone,
@@ -582,6 +670,7 @@ export const PROBES: Probe[] = [
   worktrunk,
   services,
   devPorts,
+  load,
 ];
 
 export interface ProbeLine extends ProbeResult {

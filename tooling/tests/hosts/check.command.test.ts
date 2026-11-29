@@ -44,6 +44,15 @@ const SERVICES_PASS = [
   '  pass  dev ports: none is held by another stack',
 ];
 
+interface LoadPassInput {
+  workerCap: number;
+}
+
+/** The load line of a machine whose load fakes answer as idle. */
+function loadPass({ workerCap }: LoadPassInput): string {
+  return `  pass  load: CPU 10%, memory 25%, worker cap ${workerCap}: can start a worker`;
+}
+
 let sandbox: string;
 let bin: string;
 let origin: string;
@@ -271,6 +280,20 @@ case "$1" in
 esac
 `;
 // Lists a listener on each port in FAKE_LISTENING, as ss -Hltn would.
+// 4 cores, a 1-minute load of 0.40 and a quarter of 16 GB in use, unless
+// FAKE_CORES, FAKE_LOAD or FAKE_MEM_AVAILABLE say otherwise.
+const FAKE_NPROC = `#!/bin/sh
+echo "\${FAKE_CORES:-4}"
+`;
+const FAKE_FREE = `#!/bin/sh
+[ "$1" = -b ] || exit 2
+echo "               total        used        free      shared  buff/cache   available"
+echo "Mem:     16000000000  3000000000  9000000000   100000000  4000000000 \${FAKE_MEM_AVAILABLE:-12000000000}"
+echo "Swap:     2000000000           0  2000000000"
+`;
+const FAKE_UPTIME = `#!/bin/sh
+echo " 10:00:00 up 3 days,  2:00,  1 user,  load average: \${FAKE_LOAD:-0.40}, 0.58, 0.59"
+`;
 const FAKE_SS = `#!/bin/sh
 [ "$1" = -Hltn ] || exit 2
 for port in $FAKE_LISTENING; do
@@ -303,6 +326,9 @@ beforeEach(() => {
   fake({ name: 'gh', script: FAKE_GH });
   fake({ name: 'docker', script: FAKE_DOCKER });
   fake({ name: 'ss', script: FAKE_SS });
+  fake({ name: 'nproc', script: FAKE_NPROC });
+  fake({ name: 'free', script: FAKE_FREE });
+  fake({ name: 'uptime', script: FAKE_UPTIME });
 
   const seed = join(sandbox, 'seed');
   execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origin]);
@@ -343,6 +369,7 @@ describe('hosts:check', () => {
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 1 }),
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  fail  reachable: ssh: Could not resolve hostname machine-a: Name or service not known; fix: check the ssh target, its name resolution and the key it accepts',
@@ -377,6 +404,7 @@ describe('hosts:check', () => {
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 1 }),
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -385,6 +413,7 @@ describe('hosts:check', () => {
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 2 }),
         '  verdict: ready',
         '',
         'ready: this machine, machine-a',
@@ -428,6 +457,7 @@ describe('hosts:check', () => {
         '  warn  working tree: 2 uncommitted changes; fix: commit or stash them in <sandbox>/local',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 1 }),
         '  verdict: ready with warnings',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -436,6 +466,7 @@ describe('hosts:check', () => {
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 2 }),
         '  verdict: ready with warnings',
         '',
         'ready with warnings: this machine, machine-a',
@@ -473,6 +504,7 @@ describe('hosts:check', () => {
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 1 }),
         '  verdict: ready',
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
@@ -608,6 +640,7 @@ describe('hosts:check', () => {
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
+        loadPass({ workerCap: 2 }),
         '  verdict: ready',
         '',
         'ready: machine-a',
@@ -676,6 +709,7 @@ describe('hosts:check', () => {
         '  pass  gh: logged in',
         '  pass  worktrunk: default branch is develop',
         ...SERVICES_PASS,
+        loadPass({ workerCap: 2 }),
         '  verdict: not ready',
         '',
         'not ready: machine-a',
@@ -765,7 +799,7 @@ describe('hosts:check', () => {
     expect(result.status).toBe(1);
     const lines = result.stdout.split('\n');
     const fix = 'fix: wt config state default-branch set develop, in';
-    expect([lines[8], lines[20]]).toEqual([
+    expect([lines[8], lines[21]]).toEqual([
       `  fail  worktrunk: no default branch is set, so worktrunk would detect one; ${fix} <sandbox>/local`,
       `  fail  worktrunk: default branch is main, not develop; ${fix} <sandbox>/remote`,
     ]);
@@ -882,6 +916,44 @@ describe('hosts:check', () => {
       'machine-a (tester@machine-a)\n  pass  reachable',
     );
     expect(result.stdout).toContain('ready with warnings: machine-a\n');
+  });
+
+  it('says a machine at 75% load cannot start a worker, fails one at 85%, and prints the cap', () => {
+    const remote = cloneChurch({ name: 'remote' });
+    remoteEnv({ target: 'tester@machine-a', env: { FAKE_LOAD: '3.00' } });
+    remoteEnv({
+      target: 'tester@machine-b',
+      env: { FAKE_MEM_AVAILABLE: '2400000000' },
+    });
+    remoteEnv({ target: 'tester@machine-c', env: { FAKE_LOAD: '3.40' } });
+    writeHosts({
+      content: {
+        local: { name: 'desk', services: 'local', workerCap: 3 },
+        machines: [
+          machine({ name: 'machine-a', clonePath: remote }),
+          machine({ name: 'machine-b', clonePath: remote }),
+          machine({ name: 'machine-c', clonePath: remote }),
+        ],
+      },
+    });
+
+    const result = run();
+
+    expect(result.status).toBe(1);
+    expect(checkLines({ stdout: result.stdout, check: 'load' })).toEqual([
+      loadPass({ workerCap: 3 }),
+      "  warn  load: CPU 75%, memory 25%, worker cap 2: can't start a worker at or above 70%; fix: wait for the load to drop below 70% before placing a worker there",
+      '  fail  load: CPU 10%, memory 85%, worker cap 2: at or above the 80% ceiling; fix: move or stop work there until the load drops below 80%',
+      '  fail  load: CPU 85%, memory 25%, worker cap 2: at or above the 80% ceiling; fix: move or stop work there until the load drops below 80%',
+    ]);
+    expect(result.stdout).toEndWith(
+      [
+        'ready: desk',
+        'ready with warnings: machine-a',
+        'not ready: machine-b, machine-c',
+        '',
+      ].join('\n'),
+    );
   });
 
   it('checks this machine alone when there is no hosts file', () => {

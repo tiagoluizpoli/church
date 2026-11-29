@@ -8,6 +8,9 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
 - Preserve the Clean Architecture boundary between domain, persistence, and
   infrastructure. Use Fastify/OpenAPI/orval at API boundaries, Zod for runtime
   validation, and Drizzle for database access.
+- When a strict and a loose validation rule both work, use the strict one and
+  make fixtures realistic (real RFC UUIDs). Review flags any weakening "because
+  the strict rule would break existing fixtures".
 - Outbox delivery facts are frozen at enqueue and rendered later. When you add
   or rename a field in a delivery-facts or email payload shape, rows enqueued
   before the deploy still carry the old shape: treat a missing required fact as

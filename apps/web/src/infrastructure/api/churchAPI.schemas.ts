@@ -212,19 +212,20 @@ export type CreateCycle403 = {
   message: string;
 };
 
-export type CreateCycle409ConflictingCyclesItem = {
+export type CreateCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  conflictingCycles: ({
   id: string;
   name: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   startDate: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   endDate: string;
-};
-
-export type CreateCycle409 = {
-  error: string;
-  message: string;
-  conflictingCycles: CreateCycle409ConflictingCyclesItem[];
+})[];
 };
 
 export type CreateCycle503Error = typeof CreateCycle503Error[keyof typeof CreateCycle503Error];
@@ -5162,6 +5163,10 @@ export type RestoreChurchLogo409 = {
 };
 
 export type RestoreChurchLogo422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -5764,7 +5769,13 @@ export type ArchiveMinistry404 = {
   message: string;
 };
 
-export type ArchiveMinistry409BlockersItem = {
+export type ArchiveMinistry409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  blockers: ({
   kind: 'cycle';
   ministryId: string;
   ministryName: string;
@@ -5783,12 +5794,7 @@ export type ArchiveMinistry409BlockersItem = {
   ministryId: string;
   ministryName: string;
   templateTimeBlockId: string;
-};
-
-export type ArchiveMinistry409 = {
-  error: string;
-  message: string;
-  blockers: ArchiveMinistry409BlockersItem[];
+})[];
 };
 
 export type ArchiveMinistry503Error = typeof ArchiveMinistry503Error[keyof typeof ArchiveMinistry503Error];
@@ -6188,7 +6194,13 @@ export type ArchiveMinistryRole404 = {
   message: string;
 };
 
-export type ArchiveMinistryRole409BlockersItem = {
+export type ArchiveMinistryRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  blockers: ({
   kind: 'cycle';
   ministryId: string;
   ministryName: string;
@@ -6207,12 +6219,7 @@ export type ArchiveMinistryRole409BlockersItem = {
   ministryId: string;
   ministryName: string;
   templateTimeBlockId: string;
-};
-
-export type ArchiveMinistryRole409 = {
-  error: string;
-  message: string;
-  blockers: ArchiveMinistryRole409BlockersItem[];
+})[];
 };
 
 export type ArchiveMinistryRole503Error = typeof ArchiveMinistryRole503Error[keyof typeof ArchiveMinistryRole503Error];
@@ -6368,7 +6375,13 @@ export type ArchiveSector404 = {
   message: string;
 };
 
-export type ArchiveSector409BlockersItem = {
+export type ArchiveSector409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  blockers: ({
   kind: 'cycle';
   ministryId: string;
   ministryName: string;
@@ -6387,12 +6400,7 @@ export type ArchiveSector409BlockersItem = {
   ministryId: string;
   ministryName: string;
   templateTimeBlockId: string;
-};
-
-export type ArchiveSector409 = {
-  error: string;
-  message: string;
-  blockers: ArchiveSector409BlockersItem[];
+})[];
 };
 
 export type ArchiveSector503Error = typeof ArchiveSector503Error[keyof typeof ArchiveSector503Error];
@@ -8287,6 +8295,10 @@ export type ApplyAssignmentProposal409 = {
 };
 
 export type ApplyAssignmentProposal422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -8949,6 +8961,10 @@ export type GetScheduleExportData404 = {
 };
 
 export type GetScheduleExportData422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9033,6 +9049,10 @@ export type GetScheduleExportFile404 = {
 };
 
 export type GetScheduleExportFile422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9117,6 +9137,10 @@ export type GetScheduleExportPreview404 = {
 };
 
 export type GetScheduleExportPreview422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9695,6 +9719,10 @@ export type GetNotifications409 = {
 };
 
 export type GetNotifications422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9736,6 +9764,10 @@ export type MarkNotificationRead409 = {
 };
 
 export type MarkNotificationRead422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -10359,6 +10391,10 @@ export type SetMinistryRoles409 = {
 };
 
 export type SetMinistryRoles422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -10455,6 +10491,10 @@ export type ChangeMinistryAccess409 = {
 };
 
 export type ChangeMinistryAccess422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };

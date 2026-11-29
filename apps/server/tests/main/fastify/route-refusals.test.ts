@@ -187,6 +187,20 @@ describe('the Active Church hook', () => {
 
     expect(found).toEqual([]);
   });
+
+  // A route's own 409 schema that refuses the hook's body (one requiring
+  // `conflictingCycles` or `blockers`) turns the refusal into a 500.
+  it('never turns its refusal into a 500', async () => {
+    resolution = { status: 'selection_required' };
+
+    const found = await mismatches(
+      () => true,
+      (operation) => inject({ operation, idValue: ID }),
+      (response) => response.statusCode !== 500,
+    );
+
+    expect(found).toEqual([]);
+  });
 });
 
 describe('the request validator', () => {
@@ -197,6 +211,20 @@ describe('the request validator', () => {
       (response) =>
         response.statusCode === 422 &&
         response.json().error === 'VALIDATION_ERROR',
+    );
+
+    expect(found).toEqual([]);
+  });
+
+  // A route that declares its 422 as `{ error, message }` drops the issues
+  // that name the refused field (#1262, user story 17).
+  it('keeps the issues of its 422 on every route that takes a path id', async () => {
+    const found = await mismatches(
+      (operation) => operation.takesPathId,
+      (operation) => inject({ operation, idValue: 'not-a-uuid' }),
+      (response) =>
+        Array.isArray(response.json().issues) &&
+        response.json().issues.length > 0,
     );
 
     expect(found).toEqual([]);

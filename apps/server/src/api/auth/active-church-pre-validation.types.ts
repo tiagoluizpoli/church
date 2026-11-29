@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { FastifyTypedInstance } from '../../main/fastify/types';
 
 export interface CreateActiveChurchPreValidationInput {
   resolver: IActiveChurchResolver;
@@ -19,3 +20,9 @@ export type ActiveChurchPreValidation = (
   request: FastifyRequest,
   reply: FastifyReply,
 ) => Promise<FastifyReply | undefined>;
+
+export interface RegisterActiveChurchPreValidationInput
+  extends CreateActiveChurchPreValidationInput {
+  /** The controller's plugin instance: the hook guards every route registered after. */
+  app: FastifyTypedInstance;
+}

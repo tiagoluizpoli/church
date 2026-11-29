@@ -3,7 +3,7 @@ import type { IActiveChurchResolver } from '../../domain/contracts/application/a
 import type { IVolunteerManager } from '../../domain/contracts/application/volunteer-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
 import { authErrorResponses } from '../dtos/error-response.dto';
 import {
@@ -34,14 +34,12 @@ export class VolunteerScheduleController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-        requireVolunteer: true,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+      requireVolunteer: true,
+    });
 
     app.get(
       '/schedule',

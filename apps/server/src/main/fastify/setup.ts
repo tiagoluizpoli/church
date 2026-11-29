@@ -17,8 +17,10 @@ import {
 } from 'fastify-type-provider-zod';
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
+import { requestValidationErrorResponses } from '../../api/dtos/error-response.dto';
 import { connectionErrorCode } from '../../api/utils/connection-error';
 import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
+import { declareRefusals } from '../../api/utils/declare-refusals';
 import { registerE2eTargetHeader } from '../../api/utils/e2e-target-header';
 import {
   archiveBlockers,
@@ -156,6 +158,20 @@ export async function createFastify({
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  // The validator refuses a route's params, query, body or headers with 422
+  // before its handler runs: every validated route declares that refusal. A
+  // route with `attachValidation` answers its own 422 instead.
+  app.addHook('onRoute', (routeOptions) => {
+    const { schema } = routeOptions;
+    const validated =
+      schema?.params ?? schema?.querystring ?? schema?.body ?? schema?.headers;
+    if (validated === undefined || routeOptions.attachValidation) return;
+    routeOptions.schema = declareRefusals({
+      schema,
+      refusals: requestValidationErrorResponses,
+    });
+  });
 
   app.decorateRequest('userId', UserId.from(''));
   app.decorateRequest('volunteerId', VolunteerId.from(''));

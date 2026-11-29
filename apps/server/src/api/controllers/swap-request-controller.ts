@@ -5,7 +5,7 @@ import type { ISwapRequestManager } from '../../domain/contracts/application/swa
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
   authErrorResponses,
@@ -44,14 +44,12 @@ export class SwapRequestController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-        requireVolunteer: true,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+      requireVolunteer: true,
+    });
 
     app.post(
       '/assignments/:assignmentId/swap-requests',

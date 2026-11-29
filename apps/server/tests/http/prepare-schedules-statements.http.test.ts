@@ -11,7 +11,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import type { AssignmentStatus } from '@/domain/entities/assignment';
@@ -46,6 +45,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -69,7 +69,7 @@ beforeAll(async () => {
   // Real managers, repositories, resolver and AuthorityService: only the
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
-  const controller = new PrepareController({
+  const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
     ...createSchedulingManagers().participationModules,

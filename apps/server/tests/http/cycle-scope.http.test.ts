@@ -12,7 +12,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { DbAvailabilityCheckManager } from '@/application';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -34,6 +33,7 @@ import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -80,7 +80,7 @@ beforeAll(async () => {
     authorityGuard: authorityGuard as never,
     config: withAllParkedOn(appConfig),
   });
-  const prepare = new PrepareController({
+  const prepare = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
     ...managers.participationModules,

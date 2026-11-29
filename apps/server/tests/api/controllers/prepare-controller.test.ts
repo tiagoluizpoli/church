@@ -10,12 +10,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -70,7 +70,7 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new PrepareController({
+  const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
     prepareManager: participationManager as never,
@@ -485,5 +485,86 @@ describe('Prepare participation routes', () => {
       message: m.error_forbidden(),
     });
     expect(participationManager.listScheduleSummaries).not.toHaveBeenCalled();
+  });
+});
+
+const everyPrepareRoute: Pick<ScopedPrepareRoute, 'method' | 'url'>[] = [
+  { method: 'GET', url: '/api/v1/prepare/schedules' },
+  { method: 'GET', url: '/api/v1/prepare/insights' },
+  { method: 'GET', url: `/api/v1/prepare/schedules/${MINISTRY}/${CYCLE}` },
+  {
+    method: 'GET',
+    url: `/api/v1/prepare/cycles/${CYCLE}/participation?ministryId=${MINISTRY}`,
+  },
+  {
+    method: 'GET',
+    url: `/api/v1/prepare/cycles/${CYCLE}/ask-preview?ministryId=${MINISTRY}`,
+  },
+  {
+    method: 'GET',
+    url: `/api/v1/prepare/ministries/${MINISTRY}/cycles-summary`,
+  },
+  {
+    method: 'PUT',
+    url: `/api/v1/prepare/participations/${PARTICIPATION}/event-time-blocks/${BLOCK}/preparation`,
+  },
+  { method: 'POST', url: `/api/v1/prepare/cycles/${CYCLE}/ask-availability` },
+  {
+    method: 'PUT',
+    url: `/api/v1/prepare/cycles/${CYCLE}/availability-deadline`,
+  },
+  {
+    method: 'POST',
+    url: `/api/v1/prepare/cycles/${CYCLE}/remind-availability`,
+  },
+  {
+    method: 'GET',
+    url: `/api/v1/prepare/cycles/${CYCLE}/availability-status?ministryId=${MINISTRY}`,
+  },
+];
+
+describe('Prepare Active Church guard', () => {
+  it('documents every Prepare route', () => {
+    const { paths } = app.swagger();
+    const prepareOperations = Object.entries(paths ?? {})
+      .filter(([path]) => path.startsWith('/api/v1/prepare/'))
+      .flatMap(([, operations]) => Object.keys(operations ?? {}));
+
+    expect(prepareOperations).toHaveLength(everyPrepareRoute.length);
+  });
+
+  it.each(
+    everyPrepareRoute,
+  )('$method $url returns 401 without a session', async ({ method, url }) => {
+    mockGetSession.mockResolvedValue(null as never);
+
+    const response = await app.inject({ method, url, payload: {} });
+
+    expect(response.statusCode).toBe(401);
+    expect(activeChurchResolver.resolve).not.toHaveBeenCalled();
+    expectNoPrepareWork();
+  });
+
+  it.each(
+    everyPrepareRoute,
+  )('$method $url returns 409 until an Active Church is chosen', async ({
+    method,
+    url,
+  }) => {
+    activeChurchResolver.resolve.mockResolvedValue({
+      status: 'selection_required',
+    });
+
+    const response = await app.inject({ method, url, payload: {} });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      error: 'ACTIVE_CHURCH_SELECTION_REQUIRED',
+      message: m.error_active_church_selection_required(),
+    });
+    for (const decision of Object.values(authorityGuard)) {
+      expect(decision).not.toHaveBeenCalled();
+    }
+    expectNoPrepareWork();
   });
 });

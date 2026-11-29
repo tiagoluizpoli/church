@@ -369,9 +369,17 @@ its last key is not an id, because no id can be appended: grouped rows ordered
 by every group key, `DISTINCT` rows ordered by every selected column, or a
 table with no `id` ordered by its unique key. The reason names that key
 (`// list-order: one row per state: grouped and ordered by it`). Where an id
-can be appended, append it instead of opting out. The comment leads the
-statement or the chain, wherever Biome puts it (after a ternary's `?`, inside
-parentheses). An opt-out without a reason fails. The guard sees only chains,
+can be appended, append it instead of opting out.
+
+An opt-out excuses only the chain it sits on. It leads or trails that chain's
+own expression: the chain and what only passes its value on (`await`,
+parentheses, `!`, `as`, a single declaration, a `return`), wherever Biome puts
+it (after a ternary's `?`, inside parentheses). So a comment above
+`const [row] = await db.select()…` counts, but one on an enclosing
+expression or statement that holds other queries does not: in
+`Promise.all([…])`, a ternary or a multi-declaration `const`, each select needs
+its own comment (on its array element, after the `?` or `:`). An opt-out
+without a reason fails. The guard sees only chains,
 so a builder returned to the caller needs the comment or its callers'
 `.orderBy()`. Whether the keys before the id are the right sort, and filtering
 in SQL, stay with review.

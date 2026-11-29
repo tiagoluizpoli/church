@@ -1,0 +1,336 @@
+import type { Machine } from './hosts-config';
+import { type Runner, type RunResult, SSH_FAILED, shellQuote } from './runner';
+
+/**
+ * The read-only probes of `hosts:check`. Each gets the machine and its
+ * runner and returns pass, warn or fail, with the fix for anything that
+ * isn't a pass. A probe never fetches, pulls, writes or starts anything:
+ * git runs with `--no-optional-locks`, and `develop` is compared with what
+ * `git ls-remote` says origin holds.
+ */
+
+export type ProbeStatus = 'pass' | 'warn' | 'fail';
+
+export interface ProbeResult {
+  status: ProbeStatus;
+  message: string;
+  fix?: string;
+  /** The later probes need what this one found missing. */
+  stop?: boolean;
+}
+
+export interface ProbeContext {
+  machine: Machine;
+  runner: Runner;
+  /** The `name` in this repository's root package.json. */
+  packageName: string;
+}
+
+export interface Probe {
+  check: string;
+  run(context: ProbeContext): Promise<ProbeResult>;
+}
+
+class TimedOut extends Error {}
+
+/** The clone path as a shell word, keeping a leading `~/` to the user's home. */
+function cloneWord({ machine }: ProbeContext): string {
+  const path = machine.clonePath;
+  return path.startsWith('~/')
+    ? `"$HOME"/${shellQuote(path.slice(2))}`
+    : shellQuote(path);
+}
+
+interface ScriptInput {
+  context: ProbeContext;
+  script: string;
+}
+
+async function runScript({ context, script }: ScriptInput): Promise<RunResult> {
+  const result = await context.runner.run(script);
+  if (result.timedOut) throw new TimedOut();
+  return result;
+}
+
+interface GitInput {
+  context: ProbeContext;
+  args: string[];
+}
+
+/** git in the clone, without optional locks and without prompting. */
+function gitInClone({ context, args }: GitInput): Promise<RunResult> {
+  const words = args.map(shellQuote).join(' ');
+  return runScript({
+    context,
+    script: `cd ${cloneWord(context)} && GIT_TERMINAL_PROMPT=0 git --no-optional-locks ${words}`,
+  });
+}
+
+interface ErrorInput {
+  result: RunResult;
+}
+
+function lastLine({ result }: ErrorInput): string {
+  const lines = result.stderr.trim().split('\n');
+  return lines[lines.length - 1]?.trim() || `exit status ${result.status}`;
+}
+
+const reachable: Probe = {
+  check: 'reachable',
+  async run(context) {
+    if (!context.runner.remote) {
+      return { status: 'pass', message: 'checked here, without ssh' };
+    }
+    const result = await runScript({ context, script: 'exit 0' });
+    if (result.status === 0)
+      return { status: 'pass', message: 'connected over ssh' };
+    const fix =
+      result.status === SSH_FAILED
+        ? 'check the ssh target, its name resolution and the key it accepts'
+        : 'make a non-interactive login shell (bash -lc) start cleanly there';
+    return { status: 'fail', message: lastLine({ result }), fix, stop: true };
+  },
+};
+
+const CLONE_STATE = `
+cd "$1" 2>/dev/null || { echo missing; exit 0; }
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo not-git; exit 0; }
+echo clone
+cat package.json 2>/dev/null
+`;
+
+const clone: Probe = {
+  check: 'clone',
+  async run(context) {
+    const path = context.machine.clonePath;
+    const fix = `clone the repository at ${path}, or correct clonePath in the hosts file`;
+    const script = `set -- ${cloneWord(context)}\n${CLONE_STATE}`;
+    const result = await runScript({ context, script });
+    const [state = '', ...rest] = result.stdout.split('\n');
+    if (result.status !== 0) {
+      return { status: 'fail', message: lastLine({ result }), fix, stop: true };
+    }
+    if (state === 'missing') {
+      return {
+        status: 'fail',
+        message: `${path} does not exist`,
+        fix,
+        stop: true,
+      };
+    }
+    if (state === 'not-git') {
+      return {
+        status: 'fail',
+        message: `${path} is not a git clone`,
+        fix,
+        stop: true,
+      };
+    }
+    let name: unknown;
+    try {
+      name = (JSON.parse(rest.join('\n')) as { name?: unknown }).name;
+    } catch {
+      name = undefined;
+    }
+    if (name !== context.packageName) {
+      return {
+        status: 'fail',
+        message: `${path} is not a ${context.packageName} clone`,
+        fix,
+        stop: true,
+      };
+    }
+    return {
+      status: 'pass',
+      message: `${path} is a ${context.packageName} clone`,
+    };
+  },
+};
+
+const DEVELOP = 'refs/heads/develop';
+const PULL = 'run git pull on develop in the clone';
+
+interface ShaInput {
+  context: ProbeContext;
+  ref: string;
+}
+
+async function revParse({
+  context,
+  ref,
+}: ShaInput): Promise<string | undefined> {
+  const result = await gitInClone({
+    context,
+    args: ['rev-parse', '-q', '--verify', ref],
+  });
+  return result.status === 0 ? result.stdout.trim() : undefined;
+}
+
+interface AncestorInput {
+  context: ProbeContext;
+  ancestor: string;
+  descendant: string;
+}
+
+async function isAncestor({
+  context,
+  ancestor,
+  descendant,
+}: AncestorInput): Promise<boolean> {
+  const result = await gitInClone({
+    context,
+    args: ['merge-base', '--is-ancestor', ancestor, descendant],
+  });
+  return result.status === 0;
+}
+
+interface CountInput {
+  context: ProbeContext;
+  range: string;
+}
+
+async function countCommits({ context, range }: CountInput): Promise<string> {
+  const result = await gitInClone({
+    context,
+    args: ['rev-list', '--count', range],
+  });
+  return result.stdout.trim();
+}
+
+interface PluralInput {
+  count: string;
+  noun: string;
+}
+
+function plural({ count, noun }: PluralInput): string {
+  return `${count} ${noun}${count === '1' ? '' : 's'}`;
+}
+
+const develop: Probe = {
+  check: 'develop',
+  async run(context) {
+    const local = await revParse({ context, ref: DEVELOP });
+    if (local === undefined) {
+      return {
+        status: 'fail',
+        message: 'the clone has no develop branch',
+        fix: 'create it from origin: git switch develop',
+      };
+    }
+    const listed = await gitInClone({
+      context,
+      args: ['ls-remote', 'origin', DEVELOP],
+    });
+    const upstream = listed.stdout.split(/\s/)[0];
+    if (listed.status !== 0 || !upstream) {
+      return {
+        status: 'warn',
+        message: `could not read develop on origin: ${lastLine({ result: listed })}`,
+        fix: "check the clone's access to origin (git ls-remote origin develop)",
+      };
+    }
+    if (local === upstream)
+      return { status: 'pass', message: 'matches origin/develop' };
+
+    const known = await gitInClone({
+      context,
+      args: ['cat-file', '-e', `${upstream}^{commit}`],
+    });
+    if (known.status !== 0) {
+      return {
+        status: 'warn',
+        message:
+          'develop is behind origin/develop, which has commits not fetched yet',
+        fix: PULL,
+      };
+    }
+    if (await isAncestor({ context, ancestor: local, descendant: upstream })) {
+      const count = await countCommits({
+        context,
+        range: `${local}..${upstream}`,
+      });
+      return {
+        status: 'warn',
+        message: `develop is ${plural({ count, noun: 'commit' })} behind origin/develop`,
+        fix: PULL,
+      };
+    }
+    if (await isAncestor({ context, ancestor: upstream, descendant: local })) {
+      const count = await countCommits({
+        context,
+        range: `${upstream}..${local}`,
+      });
+      return {
+        status: 'warn',
+        message: `develop is ${plural({ count, noun: 'commit' })} ahead of origin/develop`,
+        fix: 'push those commits, or reset develop to origin/develop',
+      };
+    }
+    return {
+      status: 'warn',
+      message: 'develop has diverged from origin/develop',
+      fix: 'reconcile develop with origin/develop before workers branch from it',
+    };
+  },
+};
+
+const workingTree: Probe = {
+  check: 'working tree',
+  async run(context) {
+    const result = await gitInClone({
+      context,
+      args: ['status', '--porcelain'],
+    });
+    if (result.status !== 0) {
+      return {
+        status: 'warn',
+        message: `git status failed: ${lastLine({ result })}`,
+        fix: 'run git status in the clone and repair it',
+      };
+    }
+    const changes = result.stdout.split('\n').filter((line) => line !== '');
+    if (changes.length === 0) return { status: 'pass', message: 'clean' };
+    const count = String(changes.length);
+    return {
+      status: 'warn',
+      message: `${plural({ count, noun: 'uncommitted change' })}`,
+      fix: `commit or stash them in ${context.machine.clonePath}`,
+    };
+  },
+};
+
+export const PROBES: Probe[] = [reachable, clone, develop, workingTree];
+
+export interface ProbeLine extends ProbeResult {
+  check: string;
+}
+
+interface ProbeAllInput {
+  context: ProbeContext;
+  timeoutSeconds: number;
+}
+
+/** Runs the probes in order, stopping after one that marks itself `stop`. */
+export async function runProbes({
+  context,
+  timeoutSeconds,
+}: ProbeAllInput): Promise<ProbeLine[]> {
+  const lines: ProbeLine[] = [];
+  for (const probe of PROBES) {
+    try {
+      const result = await probe.run(context);
+      lines.push({ check: probe.check, ...result });
+      if (result.stop) break;
+    } catch (error) {
+      if (!(error instanceof TimedOut)) throw error;
+      lines.push({
+        check: probe.check,
+        status: 'fail',
+        message: `no answer within ${timeoutSeconds}s`,
+        fix: 'check that the machine is up and not overloaded',
+      });
+      break;
+    }
+  }
+  return lines;
+}

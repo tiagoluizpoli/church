@@ -324,7 +324,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/web/src/features/scheduling/components/prepare/schedule-ask.tsx',
     'apps/web/src/features/scheduling/components/availability-status-section.tsx',
     'apps/web/src/infrastructure/api/prepare.ts',
-    'apps/server/src/api/controllers/prepare-controller.ts',
+    'apps/server/src/api/controllers/prepare-',
     'apps/server/src/api/dtos/participation.dto.ts',
     'apps/server/src/application/db-availability-check-manager.ts',
     'apps/server/src/infrastructure/repositories/drizzle-availability-check.repository.ts',

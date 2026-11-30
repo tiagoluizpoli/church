@@ -19,6 +19,7 @@ const toastSuccess = vi.fn();
 const toastWarning = vi.fn();
 const publishCycle = vi.fn();
 const remindSchedule = vi.fn();
+const sendScheduleUpdates = vi.fn();
 const setAvailabilityDeadline = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
@@ -34,6 +35,7 @@ vi.mock('@/utils/api-instances', async () => ({
     getCycleParticipation: (...args: unknown[]) =>
       getCycleParticipation(...args),
     remindSchedule: (...args: unknown[]) => remindSchedule(...args),
+    sendScheduleUpdates: (...args: unknown[]) => sendScheduleUpdates(...args),
     setAvailabilityDeadline: (...args: unknown[]) =>
       setAvailabilityDeadline(...args),
     // Read by the Exportar button on the board.
@@ -679,6 +681,8 @@ describe('Assign board route: publish', () => {
     expect(within(dialog).getByText(m.builder_ui_publish_full())).toBeVisible();
     const boardReads = getCycleBuilderData.mock.calls.length;
     const summaryReads = getSchedule.mock.calls.length;
+    await waitFor(() => expect(getCycleParticipation).toHaveBeenCalled());
+    const blockReads = getCycleParticipation.mock.calls.length;
     await userEvent.click(
       within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
     );
@@ -696,6 +700,8 @@ describe('Assign board route: publish', () => {
     // One fresh read of each: publishing invalidates the board and the summary once.
     expect(getCycleBuilderData).toHaveBeenCalledTimes(boardReads + 1);
     expect(getSchedule).toHaveBeenCalledTimes(summaryReads + 1);
+    // The block list's coverage, read by the footers, follows too.
+    expect(getCycleParticipation).toHaveBeenCalledTimes(blockReads + 1);
     expect(toastWarning).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -824,9 +830,15 @@ describe('Assign board route: publish', () => {
     expect(
       within(dialog).getByText(m.prepare_publish_unanswered_one({ count: 1 })),
     ).toBeVisible();
+    expect(m.prepare_publish_gaps_one({ count: 1 }, { locale: 'en' })).toBe(
+      '1 place still needs people. Publish anyway?',
+    );
     expect(m.prepare_publish_gaps_one({ count: 1 }, { locale: 'pt-BR' })).toBe(
       '1 vaga ainda precisa de pessoas. Publicar mesmo assim?',
     );
+    expect(
+      m.prepare_publish_unanswered_one({ count: 1 }, { locale: 'en' }),
+    ).toBe('1 person has not answered availability yet.');
     expect(
       m.prepare_publish_unanswered_one({ count: 1 }, { locale: 'pt-BR' }),
     ).toBe('1 pessoa ainda não respondeu à disponibilidade.');
@@ -928,6 +940,37 @@ describe('Assign board route: publish', () => {
       ),
     ).toBeVisible();
     expect(publishCycle).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Assign board route: send updates', () => {
+  it('sends the unsent changes of a published Schedule from Enviar atualizações', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({
+        assignedVolunteerIds: ['ana'],
+        state: 'published',
+      }),
+      affectedVolunteerCount: 2,
+    });
+    sendScheduleUpdates.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.builder_send_updates({ count: 2 }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(sendScheduleUpdates).toHaveBeenCalledExactlyOnceWith('cycle-1', {
+        ministryId: 'ministry-1',
+      }),
+    );
   });
 });
 

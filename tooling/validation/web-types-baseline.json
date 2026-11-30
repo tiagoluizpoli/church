@@ -78,7 +78,6 @@
   "apps/web/src/features/public-church/components/public-addresses-section.tsx": 3,
   "apps/web/src/features/public-church/components/public-contacts-section.tsx": 4,
   "apps/web/src/features/public-church/components/public-events-section.tsx": 3,
-  "apps/web/src/features/scheduling/components/availability-status-section.tsx": 4,
   "apps/web/src/features/scheduling/components/builder/assignment-proposal-preview.tsx": 10,
   "apps/web/src/features/scheduling/components/builder/assignment/assignment-chip.tsx": 3,
   "apps/web/src/features/scheduling/components/builder/assignment/assignment-picker.tsx": 4,

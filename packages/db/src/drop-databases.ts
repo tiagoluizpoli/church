@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { markedMachine } from './machine-scope';
 
 /**
  * Drops worktree databases (ADR-0005 removal and pruning). Only names of the
@@ -127,6 +128,37 @@ export function listWorktreeDatabases(
           return result.rows
             .map((row) => row.datname)
             .filter((database) => isWorktreeDatabaseName({ database }));
+        },
+      }),
+  });
+}
+
+interface DatabaseCommentRow extends DatabaseNameRow {
+  comment: string | null;
+}
+
+/** The machine each marked worktree database belongs to (shared-mode
+ * bootstrap's `COMMENT ON DATABASE` mark), by database name. */
+export function listMachineMarks(
+  input: DatabaseServerInput,
+): Promise<Map<string, string>> {
+  return withAdminSession({
+    serverUrl: input.serverUrl,
+    run: ({ admin }) =>
+      withStep({
+        step: 'list',
+        run: async () => {
+          const result = await admin.query<DatabaseCommentRow>(
+            "select datname, shobj_description(oid, 'pg_database') as comment from pg_database",
+          );
+          const marks = new Map<string, string>();
+          for (const { datname: database, comment } of result.rows) {
+            const machine = markedMachine({ comment });
+            if (machine && isWorktreeDatabaseName({ database })) {
+              marks.set(database, machine);
+            }
+          }
+          return marks;
         },
       }),
   });

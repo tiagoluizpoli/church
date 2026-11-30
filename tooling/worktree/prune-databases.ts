@@ -1,6 +1,7 @@
 import {
   dropDatabases,
   isWorktreeDatabaseName,
+  listMachineMarks,
   listWorktreeDatabases,
 } from '../../packages/db/src/drop-databases';
 import {
@@ -43,7 +44,10 @@ import {
  * active worktree is gone too.
  *
  * Shared mode (ADR-0018) limits selection to this machine's prefix first;
- * `--machine <slug>` targets another machine's leftovers instead.
+ * `--machine <slug>` targets another machine's leftovers instead. Both also
+ * require the machine mark shared-mode bootstrap writes; local mode never
+ * selects a marked database (on the services host, local mode's PostgreSQL
+ * holds every machine's), and a marked database keeps its bucket.
  */
 
 const APPLY_FLAG = '--apply';
@@ -66,7 +70,37 @@ function scopedIdentities(input: ScopedIdentitiesInput): string[] {
   );
 }
 
-export interface SelectStaleDatabasesInput extends ServicesInput {
+interface MachineMarksInput extends ServicesInput {
+  /** The machine each marked database's comment names (shared-mode
+   * bootstrap marks every database it creates). */
+  machineMarks?: ReadonlyMap<string, string>;
+}
+
+interface MarkedInput extends MachineMarksInput {
+  database: string;
+}
+
+/** Whether a database's machine mark puts it in this mode's scope: local
+ * mode only unmarked databases, shared mode only its own machine's. On the
+ * services host, local mode's PostgreSQL holds every machine's databases. */
+function isMarkInScope(input: MarkedInput): boolean {
+  const { machineMarks, database, services } = input;
+  return machineMarks?.get(database) === services?.machine;
+}
+
+export interface MarkedOutDatabasesInput extends MachineMarksInput {
+  databases: string[];
+}
+
+/** The databases a machine mark keeps out of this mode's scope; their
+ * buckets are kept too. */
+export function markedOutDatabases(input: MarkedOutDatabasesInput): string[] {
+  return input.databases.filter(
+    (database) => !isMarkInScope({ ...input, database }),
+  );
+}
+
+export interface SelectStaleDatabasesInput extends MachineMarksInput {
   databases: string[];
   activeIdentities: Set<string>;
 }
@@ -87,6 +121,7 @@ export function selectStaleDatabases(
     (database) =>
       isWorktreeDatabaseName({ database }) &&
       database.startsWith(scopePrefix) &&
+      isMarkInScope({ ...input, database }) &&
       !ownedPrefixes.some((prefix) => database.startsWith(prefix)),
   );
 }
@@ -96,6 +131,26 @@ export interface SelectStaleBucketsInput extends ServicesInput {
   activeIdentities: Set<string>;
   /** The stale worktree databases: evidence a readable-name bucket was a worktree's. */
   staleDatabases: string[];
+  /** Databases a machine mark keeps out of scope (`markedOutDatabases`):
+   * their buckets are never selected, hashed or not. */
+  markedOutDatabases?: string[];
+}
+
+interface DatabasesInput {
+  databases: string[];
+}
+
+/** The bucket names of these databases' worktrees. */
+function worktreeBuckets(input: DatabasesInput): Set<string> {
+  return new Set(
+    input.databases.map((database) =>
+      worktreeBucketName({
+        worktree: database
+          .replace(/^church_/, '')
+          .replace(/_(dev|int|e2e)$/, ''),
+      }),
+    ),
+  );
 }
 
 // `church-<words>` or `church-<words>--<8 hex>`: the only shapes
@@ -121,15 +176,12 @@ export function selectStaleBuckets(input: SelectStaleBucketsInput): string[] {
   const scopePrefix = machinePrefix
     ? worktreeBucketName({ worktree: machinePrefix })
     : BUCKET_PREFIX;
-  const staleWorktreeBuckets = new Set(
-    input.staleDatabases.map((database) =>
-      worktreeBucketName({
-        worktree: database
-          .replace(/^church_/, '')
-          .replace(/_(dev|int|e2e)$/, ''),
-      }),
-    ),
-  );
+  const staleWorktreeBuckets = worktreeBuckets({
+    databases: input.staleDatabases,
+  });
+  const markedOutBuckets = worktreeBuckets({
+    databases: input.markedOutDatabases ?? [],
+  });
 
   return input.buckets.filter(
     (bucket) =>
@@ -137,6 +189,7 @@ export function selectStaleBuckets(input: SelectStaleBucketsInput): string[] {
       bucket.startsWith(scopePrefix) &&
       !RESERVED_BUCKETS.has(bucket) &&
       !owned.has(bucket) &&
+      !markedOutBuckets.has(bucket) &&
       (HASHED_BUCKET_NAME.test(bucket) || staleWorktreeBuckets.has(bucket)),
   );
 }
@@ -226,8 +279,11 @@ export function pruneScope(input: PruneScopeInput): PruneScope {
 async function prune(input: PruneScopeInput): Promise<void> {
   const { apply, services, activeIdentities } = pruneScope(input);
   const serverUrl = databaseServerUrl({ services }).toString();
+  const databases = await listWorktreeDatabases({ serverUrl });
+  const machineMarks = await listMachineMarks({ serverUrl });
   const stale = selectStaleDatabases({
-    databases: await listWorktreeDatabases({ serverUrl }),
+    databases,
+    machineMarks,
     activeIdentities,
     services,
   });
@@ -238,6 +294,11 @@ async function prune(input: PruneScopeInput): Promise<void> {
     buckets: await listBuckets({ client }),
     activeIdentities,
     staleDatabases: stale,
+    markedOutDatabases: markedOutDatabases({
+      databases,
+      machineMarks,
+      services,
+    }),
     services,
   });
 

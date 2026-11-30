@@ -24,6 +24,11 @@ const SERVICES_HOST = 'services.example.ts.net';
 const LAPTOP = { host: SERVICES_HOST, machine: 'laptop' };
 const PC = { host: SERVICES_HOST, machine: 'pc' };
 
+/** The machine marks shared-mode bootstrap writes, by database. */
+function marks(machine: string, ...databases: string[]): Map<string, string> {
+  return new Map(databases.map((database) => [database, machine]));
+}
+
 describe('selectStaleDatabases', () => {
   const activeIdentities = new Set(['develop', 'feature_a']);
 
@@ -94,6 +99,22 @@ describe('selectStaleDatabases', () => {
   });
 });
 
+describe('selectStaleDatabases on a shared services host in local mode', () => {
+  it('never selects a database a shared-mode machine marked', () => {
+    expect(
+      selectStaleDatabases({
+        databases: [
+          'church_pc_foo_dev',
+          'church_pc_foo_int',
+          'church_gone_dev',
+        ],
+        machineMarks: marks('pc', 'church_pc_foo_dev', 'church_pc_foo_int'),
+        activeIdentities: new Set(['develop']),
+      }),
+    ).toEqual(['church_gone_dev']);
+  });
+});
+
 describe('selectStaleDatabases in shared mode', () => {
   const activeIdentities = new Set(['develop', 'feature_a']);
 
@@ -107,6 +128,14 @@ describe('selectStaleDatabases in shared mode', () => {
           'church_laptop_gone_dev',
           'church_laptop_gone__w1_int',
         ],
+        machineMarks: marks(
+          'laptop',
+          'church_laptop_develop_dev',
+          'church_laptop_feature_a_dev',
+          'church_laptop_feature_a__w1_int',
+          'church_laptop_gone_dev',
+          'church_laptop_gone__w1_int',
+        ),
         activeIdentities,
         services: LAPTOP,
       }),
@@ -123,10 +152,29 @@ describe('selectStaleDatabases in shared mode', () => {
           'church_gone__w1_int',
           'church',
         ],
+        machineMarks: marks('pc', 'church_pc_gone_dev'),
         activeIdentities,
         services: LAPTOP,
       }),
     ).toEqual([]);
+  });
+
+  it("never selects an unmarked look-alike of this machine's prefix or another machine's mark", () => {
+    expect(
+      selectStaleDatabases({
+        databases: [
+          'church_laptop_local_dev',
+          'church_laptop_moved_dev',
+          'church_laptop_gone_dev',
+        ],
+        machineMarks: new Map([
+          ['church_laptop_moved_dev', 'pc'],
+          ['church_laptop_gone_dev', 'laptop'],
+        ]),
+        activeIdentities,
+        services: LAPTOP,
+      }),
+    ).toEqual(['church_laptop_gone_dev']);
   });
 
   it("selects only the named machine's prefix for --machine", () => {
@@ -137,7 +185,13 @@ describe('selectStaleDatabases in shared mode', () => {
           'church_pc_gone_int',
           'church_laptop_gone_dev',
           'church_gone_dev',
+          'church_pc_unmarked_dev',
         ],
+        machineMarks: new Map([
+          ['church_pc_develop_dev', 'pc'],
+          ['church_pc_gone_int', 'pc'],
+          ['church_laptop_gone_dev', 'pc'],
+        ]),
         activeIdentities: new Set(),
         services: PC,
       }),
@@ -198,6 +252,22 @@ describe('selectStaleBuckets', () => {
         staleDatabases: ['church_feature_b_int'],
       }),
     ).toEqual(['church-feature-b']);
+  });
+});
+
+describe('selectStaleBuckets on a shared services host in local mode', () => {
+  it("keeps the buckets of a shared-mode machine's marked databases, hashed or not", () => {
+    expect(
+      selectStaleBuckets({
+        buckets: ['church-pc-foo', 'church-pc-long--1a2b3c4d', 'church-gone'],
+        activeIdentities: new Set(),
+        staleDatabases: ['church_gone_dev'],
+        markedOutDatabases: [
+          'church_pc_foo_dev',
+          'church_pc_long__1a2b3c4d_dev',
+        ],
+      }),
+    ).toEqual(['church-gone']);
   });
 });
 

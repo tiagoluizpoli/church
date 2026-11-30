@@ -1,6 +1,7 @@
 import { dropDatabases } from './drop-databases';
 import { getIntegrationDatabaseUrl } from './integration-database-url';
 import { integrationWorkerDatabaseName } from './integration-worker-database-name';
+import { declaredSharedServices } from './machine-scope';
 import { cloneDatabasesFromTemplate } from './provision-databases';
 import { worktreeOrUnspecified } from './purpose-database-url-guard';
 
@@ -22,7 +23,13 @@ export async function setupPerRunIntegrationDatabase(): Promise<
     workerId: process.pid,
   });
 
-  await cloneDatabasesFromTemplate({ templateUrl, databaseNames: [database] });
+  const services = declaredSharedServices();
+
+  await cloneDatabasesFromTemplate({
+    templateUrl,
+    databaseNames: [database],
+    machine: services?.machine,
+  });
 
   const url = new URL(templateUrl);
   url.pathname = `/${database}`;

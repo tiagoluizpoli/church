@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { isIntegrationWorkerDatabaseName } from './integration-worker-database-name';
+import { machineMark } from './machine-scope';
 
 /**
  * Creates and migrates managed databases (ADR-0005 bootstrap): rerunnable,
@@ -67,7 +68,13 @@ export class DatabaseProvisioningError extends Error {
   }
 }
 
-export interface ProvisionDatabasesInput {
+interface MachineInput {
+  /** Shared mode's machine slug (ADR-0018): every database created or
+   * reused is marked with it, so cleanup can tell its databases apart. */
+  machine?: string;
+}
+
+export interface ProvisionDatabasesInput extends MachineInput {
   /** Targets on one PostgreSQL server, provisioned in order. */
   databaseUrls: string[];
 }
@@ -77,7 +84,7 @@ export interface ProvisionedDatabase {
   created: boolean;
 }
 
-export interface CloneDatabasesFromTemplateInput {
+export interface CloneDatabasesFromTemplateInput extends MachineInput {
   /** Migrated database on the local PostgreSQL server. */
   templateUrl: string;
   /** New managed database names on that same server. */
@@ -188,6 +195,21 @@ async function cloneDatabase(
   return { database, replaced: existing.rowCount === 1 };
 }
 
+interface MarkDatabaseInput extends MachineInput {
+  admin: pg.Client;
+  database: string;
+}
+
+/** Idempotent; nothing in local mode. */
+async function markDatabase(input: MarkDatabaseInput): Promise<void> {
+  const { admin, database, machine } = input;
+  if (!machine) return;
+
+  // Safe to interpolate: managed names are [a-z0-9_], marks [a-z0-9:-].
+  const mark = machineMark({ machine });
+  await admin.query(`comment on database "${database}" is '${mark}'`);
+}
+
 interface LockInput {
   admin: pg.Client;
 }
@@ -248,7 +270,15 @@ export async function cloneDatabasesFromTemplate(
         await withStep({
           step: 'create',
           database,
-          run: () => cloneDatabase({ admin, templateDatabase, database }),
+          run: async () => {
+            const clone = await cloneDatabase({
+              admin,
+              templateDatabase,
+              database,
+            });
+            await markDatabase({ ...input, admin, database });
+            return clone;
+          },
         }),
       );
     }
@@ -406,10 +436,15 @@ export async function provisionDatabases(
     const provisioned: ProvisionedDatabase[] = [];
 
     for (const target of targets) {
+      const { database } = target;
       const created = await withStep({
         step: 'create',
-        database: target.database,
-        run: () => createDatabase({ admin, target }),
+        database,
+        run: async () => {
+          const isNew = await createDatabase({ admin, target });
+          await markDatabase({ ...input, admin, database });
+          return isNew;
+        },
       });
       await withStep({
         step: 'migrate',

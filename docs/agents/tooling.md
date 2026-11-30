@@ -757,10 +757,17 @@ integration and E2E runs, `validate`) fail with their own connection errors,
 which are an outage, not a code failure. Wait for the host to answer, or
 switch this machine to local.
 
-Cleanup never touches another machine's work. `db:prune` first limits its
-selection to this machine's prefix (`church_<slug>_…` databases,
-`church-<slug>-…` buckets), never another machine's names and never an
+Cleanup never touches another machine's work. In shared mode `db:bootstrap`
+marks every database it creates or reuses, and integration runs mark their
+worker and per-run clones, with `COMMENT ON DATABASE … IS
+'church-machine:<slug>'`. `db:prune` first limits its selection to this
+machine's prefix (`church_<slug>_…` databases, `church-<slug>-…` buckets) and
+its mark, never another machine's names, an unmarked look-alike or an
 unprefixed one, and only then compares them with this machine's worktrees.
+In local mode it never selects a marked database, so a local-mode prune on
+the services host itself leaves every machine's databases, and a marked
+database keeps its bucket. A shared-mode database created before the mark
+existed is marked on the next `db:bootstrap`; until then prune leaves it.
 `bun run db:prune -- --machine <slug>` targets another machine's prefix
 instead, to remove the leftovers of a machine that is gone: its worktrees are
 not visible here, so every one of its prefixed names is listed (naming this

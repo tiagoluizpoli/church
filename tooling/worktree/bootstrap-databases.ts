@@ -51,6 +51,7 @@ async function bootstrapDatabases(input: BootstrapInput): Promise<void> {
 
   const provisioned = await provisionDatabases({
     databaseUrls: PROVISIONING_ORDER.map((purpose) => urls[purpose]),
+    machine: services?.machine,
   });
 
   for (const { database, created } of provisioned) {

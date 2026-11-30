@@ -124,3 +124,32 @@ export function declaredScopedWorktree(
     services: declaredSharedServices(),
   });
 }
+
+const MACHINE_MARK_PREFIX = 'church-machine:';
+
+export interface MachineMarkInput {
+  machine: string;
+}
+
+/** The `COMMENT ON DATABASE` text shared-mode bootstrap marks each database
+ * it creates with, so cleanup on any mode can tell a machine's databases from
+ * a look-alike name. Refuses a malformed slug, so the mark is safe to inline. */
+export function machineMark(input: MachineMarkInput): string {
+  if (!MACHINE_SLUG.test(input.machine)) {
+    throw new Error(
+      `"${input.machine}" is not a machine slug; use 1-16 lowercase letters and digits.`,
+    );
+  }
+  return `${MACHINE_MARK_PREFIX}${input.machine}`;
+}
+
+export interface MarkedMachineInput {
+  comment: string | null | undefined;
+}
+
+/** The machine a database comment marks; undefined for any other comment. */
+export function markedMachine(input: MarkedMachineInput): string | undefined {
+  const { comment } = input;
+  if (!comment?.startsWith(MACHINE_MARK_PREFIX)) return undefined;
+  return comment.slice(MACHINE_MARK_PREFIX.length);
+}

@@ -3,24 +3,34 @@ import type { SharedServices } from '../../packages/db/src/machine-scope';
 /**
  * The worktree's storage target on the root Compose RustFS (docker-compose.yml
  * `storage`, ADR-0005): fixed published port and local-only root credentials.
- * Shared mode (ADR-0018) uses the same on the services host.
+ * Shared mode (ADR-0018) uses the configured endpoint and key instead.
  * Dependency-free, so env:local loads before dependencies are installed.
  */
 export const STORAGE_PORT = 9000;
 export const LOCAL_STORAGE_ENDPOINT = `http://127.0.0.1:${STORAGE_PORT}`;
-export const LOCAL_STORAGE_CREDENTIAL = 'rustfsadmin';
+const LOCAL_STORAGE_CREDENTIAL = 'rustfsadmin';
 export const BUCKET_PREFIX = 'church-';
 
-export interface StorageEndpointInput {
+export interface StorageTarget {
+  endpoint: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+export const LOCAL_STORAGE_TARGET: StorageTarget = {
+  endpoint: LOCAL_STORAGE_ENDPOINT,
+  accessKeyId: LOCAL_STORAGE_CREDENTIAL,
+  secretAccessKey: LOCAL_STORAGE_CREDENTIAL,
+};
+
+export interface StorageTargetInput {
   /** Shared mode; loopback when undefined. */
   services?: SharedServices;
 }
 
-export function storageEndpoint(input: StorageEndpointInput): string {
-  const { services } = input;
-  return services
-    ? `http://${services.host}:${STORAGE_PORT}`
-    : LOCAL_STORAGE_ENDPOINT;
+/** The storage service and key every worktree bucket of this mode uses. */
+export function storageTarget(input: StorageTargetInput): StorageTarget {
+  return input.services?.storage ?? LOCAL_STORAGE_TARGET;
 }
 
 export interface WorktreeBucketNameInput {

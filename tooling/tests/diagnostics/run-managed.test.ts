@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { sharedValuesContent } from '../worktree/shared-values-fixture';
 
 /**
  * Drives the real `run-managed.ts` wrapper from a throwaway repository's
@@ -207,10 +208,10 @@ describe('run-managed', () => {
     'integration',
     'e2e',
   ])('stops a shared-mode %s run with the outage message before the command touches PostgreSQL', (purpose) => {
-    // `.invalid` never resolves, so the host cannot answer.
+    // `.invalid` never resolves, so no shared service can answer.
     writeFileSync(
       join(primary, '.git', 'church-shared.env'),
-      'CHURCH_SERVICES_HOST=outage.invalid\nCHURCH_MACHINE=laptop\n',
+      sharedValuesContent(),
     );
 
     const result = run({
@@ -223,15 +224,15 @@ describe('run-managed', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).not.toContain('ran');
     expect(result.stderr).toContain(
-      '✖ The shared services host outage.invalid does not answer on PostgreSQL (5444) and storage (9000).',
+      '✖ The shared services do not answer: PostgreSQL at db.shared.invalid:6543 and storage at storage.shared.invalid:443.',
     );
-    expect(result.stderr).toContain('remove CHURCH_SERVICES_HOST');
+    expect(result.stderr).toContain('remove CHURCH_SHARED_DATABASE_URL');
   });
 
   it('runs a shared-mode command of another purpose without the check', () => {
     writeFileSync(
       join(primary, '.git', 'church-shared.env'),
-      'CHURCH_SERVICES_HOST=outage.invalid\nCHURCH_MACHINE=laptop\n',
+      sharedValuesContent(),
     );
 
     const result = run({

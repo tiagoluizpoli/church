@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { runWithPurpose } from '../../env/run-with-purpose';
+import { SHARED_VALUES } from './shared-values-fixture';
 
 /**
  * Uses the real root `.env.schema` beneath a service schema that imports it,
@@ -114,10 +115,7 @@ describe('root .env.schema', () => {
   });
 
   it('forwards the machine-shared shared-mode values env:local copies', () => {
-    const shared = {
-      CHURCH_SERVICES_HOST: 'lunalabs-local.taild1f914.ts.net',
-      CHURCH_MACHINE: 'laptop',
-    };
+    const shared = SHARED_VALUES;
     writeFileSync(
       join(rootDir, '.env.local'),
       Object.entries({ ...GENERATED_VALUES, ...shared })

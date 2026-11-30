@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { addCalendarDays, now, today } from '@church/time';
+import { addCalendarDays, compareCalendarDays, now, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { InfoIcon, UsersIcon } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -66,7 +66,10 @@ export function CycleBuilderAnswers({
   const overdue = Boolean(progress?.deadlinePassed && pendingCount > 0);
   const dueSoon = Boolean(
     answerBy &&
-      answerBy <= addCalendarDays({ day: churchDay, days: DUE_SOON_DAYS }) &&
+      compareCalendarDays({
+        left: answerBy,
+        right: addCalendarDays({ day: churchDay, days: DUE_SOON_DAYS }),
+      }) <= 0 &&
       pendingCount > (data?.asked ?? 0) / 2,
   );
   const deadlineDate = answerBy

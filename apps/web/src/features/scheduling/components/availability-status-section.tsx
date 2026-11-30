@@ -35,6 +35,7 @@ import {
   availabilityStatusQueryKey,
 } from '@/features/scheduling/components/availability-status-query';
 import { useAnswersRemind } from '@/features/scheduling/hooks/use-answers-remind';
+import { answersProgress } from '@/features/scheduling/utils/answers-progress';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetCycleAvailabilityStatus200StatusesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
@@ -138,7 +139,9 @@ function AvailabilityStatusSectionView({
     remindAvailableAt: data?.remindAvailableAt,
   });
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
-  const overdue = data?.answerBy && data.answerBy < churchDay;
+  const overdue =
+    data !== undefined &&
+    answersProgress({ answers: data, churchDay }).deadlinePassed;
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [activeGroup, setActiveGroup] = useState<
     'all' | 'pending' | 'available' | 'unavailable'

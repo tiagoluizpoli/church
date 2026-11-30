@@ -73,7 +73,9 @@ export function useAnswersRemind({
   ]
     .filter((value) => value != null)
     .map((value) => parseInstant({ value }));
-  const remindAvailableAt = cooldownInstants.sort().at(-1);
+  const remindAvailableAt = cooldownInstants
+    .sort((left, right) => compareInstants({ left, right }))
+    .at(-1);
   const [currentInstant, setCurrentInstant] = useState(now);
   useEffect(() => {
     if (!remindAvailableAt) return;

@@ -9,7 +9,7 @@ Everything here runs on the VPS, in the Dokploy compose **observability**
 (Products project), built from
 [deployment/observability/compose.yml](../../deployment/observability/compose.yml).
 The error tracker, logs and Grafana live on the homelab
-([#920](https://github.com/tiagoluizpoli/church/issues/920)). Their alert
+([observability.md](observability.md)). Their alert
 rules are [#923](https://github.com/tiagoluizpoli/church/issues/923).
 
 | Piece | Where | Reached from |
@@ -93,7 +93,7 @@ it the rest of the observability stack, is offline.
 | church production | `https://church.lunalabs.com.br/api/health`, keyword `"status":"ok"` | paused until production is deployed |
 | n8n | `https://n8n.lunalabs.com.br/healthz` | the Telegram relay |
 | ntfy | `https://ntfy.lunalabs.com.br/v1/health` | |
-| homelab Grafana | Grafana's tailnet URL, `/api/health` | added with [#920](https://github.com/tiagoluizpoli/church/issues/920) |
+| homelab Grafana | `http://100.82.30.95:3300/api/health`, keyword `"database": "ok"` | the observability stack ([observability.md](observability.md)); not added yet, needs the Kuma admin login |
 
 Checks run every 60 s and alert after 3 failures, then repeat at most every
 hour while down, so an outage sends one alert per monitor, not one per check.

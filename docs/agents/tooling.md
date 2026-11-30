@@ -637,7 +637,7 @@ Creating a Worktrunk worktree runs the checked-in, blocking `pre-start` hook
 (`.config/wt.toml`): `bun run worktree:bootstrap`. It installs from the frozen
 lockfile, runs `db:start` (starts or verifies the shared services and waits
 for their healthchecks), runs `env:local`, then `db:bootstrap`. In shared
-mode it checks the services host first and skips `db:start` (see "Shared
+mode it checks the shared services first and skips `db:start` (see "Shared
 services").
 `wt switch --create -x <task>` starts the task only after it succeeds.
 
@@ -697,51 +697,70 @@ the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
 A machine can use one set of services on the homelab instead of its own
 Compose PostgreSQL, RustFS and Mailpit
 ([ADR-0018](../adr/0018-machines-may-share-one-homelab-service-host.md), amending
-[ADR-0005](../adr/0005-worktree-scoped-development-and-test-environments.md)). It opts in with two values
-in its ignored `church-shared.env` (`$(git rev-parse --git-common-dir)/church-shared.env`):
+[ADR-0005](../adr/0005-worktree-scoped-development-and-test-environments.md)). It opts in by naming each
+service in its ignored `church-shared.env` (`$(git rev-parse --git-common-dir)/church-shared.env`).
+The homelab's values, with the secrets left out:
 
 ```sh
-CHURCH_SERVICES_HOST=lunalabs-local.taild1f914.ts.net
 CHURCH_MACHINE=laptop
+CHURCH_SHARED_DATABASE_URL=postgresql://church_worktrees:<password>@lunalabs-local.taild1f914.ts.net:5432
+CHURCH_SHARED_S3_ENDPOINT=https://storage.lunalabs.duckdns.org
+CHURCH_SHARED_S3_ACCESS_KEY_ID=church-worktrees
+CHURCH_SHARED_S3_SECRET_ACCESS_KEY=<secret>
+CHURCH_SHARED_SMTP_HOST=lunalabs-local.taild1f914.ts.net
+CHURCH_SHARED_SMTP_PORT=1025
 ```
 
-- `CHURCH_SERVICES_HOST` must be the full Tailscale name. The short name
-  resolves to `127.0.1.1` on the homelab itself and misses Mailpit, which
-  listens only on the Tailscale address; an IP or a dotless name is refused.
+- **The switch** is `CHURCH_SHARED_DATABASE_URL`: shared mode is on when it is
+  set. Every other value is then required; a missing or malformed one fails
+  `env:local` (and every command that reads the values), naming it without
+  echoing a secret. Never commit the password or secret; they live only in
+  this file.
+- `CHURCH_SHARED_DATABASE_URL` is a PostgreSQL server URL (user, password,
+  host, port; 5432 when no port is given) without a database name. URL-encode
+  a password with special characters.
+- `CHURCH_SHARED_S3_ENDPOINT` is `http(s)://host[:port]` without a path.
 - `CHURCH_MACHINE` is this machine's slug: 1-16 lowercase letters and digits.
-  A host without a slug fails `env:local`, naming the missing value.
+- The role is not a superuser: it has `CREATEDB` and owns only the databases
+  it creates (`btree_gist` is trusted, so migrations install it as the
+  owner). The storage key reaches only `church-*` buckets and lists buckets
+  with `ListAllMyBuckets`.
 
-With both set, `env:local` points every `DATABASE_URL` purpose (dev,
-integration, E2E) at the host on port 5444, `S3_ENDPOINT` and
-`STORAGE_PUBLIC_URL` at its port 9000, and writes `SMTP_HOST`/`SMTP_PORT`
-(port 1025) for it, with the local stack's default credentials. Every name
-built from the worktree identity carries the slug: databases
-(`church_laptop_feature_a_dev`; the primary checkout gets
-`church_laptop_develop_dev`, not `church`), integration worker clones, per-run
-test databases and the bucket (`church-laptop-feature-a`). A prefixed identity
-over 46 characters falls back to a hashed one. The one place the prefix is
-applied is `packages/db/src/machine-scope.ts`. `db:bootstrap` creates and
-migrates the three databases and the bucket on the host, and the database
-safety preflight accepts the host for destructive development commands. In
-shared mode, `SMTP_HOST`/`SMTP_PORT` are generated, so `church-shared.env` may
-not set them.
+In shared mode, `env:local` points every `DATABASE_URL` purpose (dev,
+integration, E2E) at the configured server with its user, password, host and
+port; `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and
+`STORAGE_PUBLIC_URL` (`<endpoint>/<bucket>`) at the storage values; and writes
+`SMTP_HOST`/`SMTP_PORT` from the SMTP values. Every name built from the
+worktree identity carries the slug: databases (`church_laptop_feature_a_dev`;
+the primary checkout gets `church_laptop_develop_dev`, not `church`),
+integration worker clones, per-run test databases and the bucket
+(`church-laptop-feature-a`). A prefixed identity over 46 characters falls back
+to a hashed one. The one place the prefix is applied is
+`packages/db/src/machine-scope.ts`. `db:bootstrap` creates and migrates the
+three databases and the bucket with the configured role and key, `db:sql`
+connects as the role (password in `PGPASSWORD`), and the database safety
+preflight accepts the configured database host for destructive development
+commands. In shared mode, `SMTP_HOST`/`SMTP_PORT` are generated, so
+`church-shared.env` may not set them.
 
-Without `CHURCH_SERVICES_HOST` the machine is in local mode and `.env.local`
-is exactly what it was before; `CHURCH_MACHINE` alone changes nothing.
+Without `CHURCH_SHARED_DATABASE_URL` the machine is in local mode and
+`.env.local` is exactly what it was before; the other values alone change
+nothing. The retired `CHURCH_SERVICES_HOST` (#1325) no longer selects shared
+mode; `env:local` warns while it is still set.
 
 In shared mode no command starts local containers. `worktree:bootstrap`
 leaves out `db:start` and its first step, `shared services`, checks that the
-host answers on 5444 (PostgreSQL) and 9000 (storage). `db:start` exits 0,
-prints that shared services are in use and starts nothing; it reads the values
-through the same parser as `env:local`, so a host without a slug fails it too,
-naming `CHURCH_MACHINE`. `db:stop`,
+database server's host:port and the storage endpoint's host:port (443 or 80
+by scheme unless given) answer. `db:start` exits 0, prints that shared
+services are in use and starts nothing; it reads the values through the same
+parser as `env:local`, so a missing value fails it too, naming it. `db:stop`,
 `db:down` and `db:watch` still drive the local stack, so after switching to
 shared, `bun run db:down` stops the local containers.
 
 **Switching a worktree's mode** is regenerate, then a fresh bootstrap:
 
-1. Edit `church-shared.env`: set both values for shared, remove
-   `CHURCH_SERVICES_HOST` for local.
+1. Edit `church-shared.env`: set every shared value for shared, remove
+   `CHURCH_SHARED_DATABASE_URL` for local.
 2. Back to local only: `bun run db:start`.
 3. `bun run env:local`, then `bun run db:bootstrap`.
 
@@ -752,16 +771,17 @@ one you use.
 
 **An outage** (homelab off, Tailscale down, away from home) fails fast and
 never falls back to local on its own. `worktree:bootstrap` stops at its first
-step with `✖ The shared services host <host> does not answer on PostgreSQL
-(5444) and storage (9000)`, before `.env.local` or any database is generated,
-and names the switch: remove `CHURCH_SERVICES_HOST` from `church-shared.env`,
-then `bun run db:start`, `bun run env:local` and `bun run db:bootstrap`.
-Integration and E2E runs, and so `validate` and `validate:affected`, run the
-same check before they touch PostgreSQL and stop with the same message
-(`The run did not start`). Other commands that reach the database or storage
-(dev server, `db:*`) fail with their own connection errors, which are an
-outage, not a code failure. Wait for the host to answer, or switch this
-machine to local.
+step with `✖ The shared services do not answer: PostgreSQL at <host>:<port>
+and storage at <host>:<port>` (naming only what failed), before `.env.local`
+or any database is generated, and names the switch: remove
+`CHURCH_SHARED_DATABASE_URL` from `church-shared.env`, then `bun run
+db:start`, `bun run env:local` and `bun run db:bootstrap`. Integration and E2E
+runs, and so `validate` and `validate:affected`, run the same check before
+they touch PostgreSQL and stop with the same message (`The run did not
+start`). Other commands that reach the database or storage (dev server,
+`db:*`) fail with their own connection errors, which are an outage, not a
+code failure. Wait for the services to answer, or switch this machine to
+local.
 
 Cleanup never touches another machine's work. In shared mode `db:bootstrap`
 marks every database it creates or reuses, and integration runs mark their
@@ -770,8 +790,8 @@ worker and per-run clones, with `COMMENT ON DATABASE … IS
 machine's prefix (`church_<slug>_…` databases, `church-<slug>-…` buckets) and
 its mark, never another machine's names, an unmarked look-alike or an
 unprefixed one, and only then compares them with this machine's worktrees.
-In local mode it never selects a marked database, so a local-mode prune on
-the services host itself leaves every machine's databases, and a marked
+In local mode it never selects a marked database, so a local-mode prune whose
+PostgreSQL is also the shared server leaves every machine's databases, and a marked
 database keeps its bucket. A shared-mode database created before the mark
 existed is marked on the next `db:bootstrap`; until then prune leaves it.
 `bun run db:prune -- --machine <slug>` targets another machine's prefix
@@ -781,7 +801,7 @@ machine's own slug behaves like no `--machine`). It still only reports;
 `-- --machine <slug> --apply` drops them. `--machine` in local mode, or with
 a malformed slug, is refused before PostgreSQL is reached. The `wt remove`
 hook drops only the removed worktree's prefixed databases, worker clones and
-bucket on the services host.
+bucket on the shared services.
 
 ## Development email
 

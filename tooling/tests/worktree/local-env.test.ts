@@ -654,7 +654,7 @@ describe('env:local in shared mode', () => {
       ['development', 'dev'],
       ['integration', 'int'],
       ['e2e', 'e2e'],
-    ]) {
+    ] as const) {
       expect(resolvedDatabaseUrl({ cwd: featureA, purpose })).toBe(
         `${SERVER}/church_laptop_feature_a_${suffix}`,
       );

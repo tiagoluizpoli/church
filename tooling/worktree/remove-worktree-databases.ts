@@ -97,8 +97,11 @@ export interface SelectWorktreeDatabasesInput {
 export function selectWorktreeDatabases(
   input: SelectWorktreeDatabasesInput,
 ): string[] {
-  const { databases } = input;
-  const worktree = machineScopedWorktree(input);
+  const { databases, services } = input;
+  const worktree = machineScopedWorktree({
+    worktree: input.worktree,
+    services,
+  });
   const standardDatabases = DATABASE_PURPOSES.map((purpose) =>
     expectedDatabaseName({ purpose, worktree }),
   );

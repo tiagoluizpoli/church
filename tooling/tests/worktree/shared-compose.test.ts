@@ -167,6 +167,21 @@ describe('db:start', () => {
     );
   });
 
+  it('refuses a services host without a machine slug, naming CHURCH_MACHINE', () => {
+    writeSharedValues({ content: 'CHURCH_SERVICES_HOST=services.invalid\n' });
+
+    const result = runScript({
+      cwd: feature,
+      args: [],
+      script: START_SERVICES,
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(dockerCall()).toBeUndefined();
+    expect(result.output).toContain('CHURCH_MACHINE');
+    expect(result.output).not.toContain('Shared services are in use');
+  });
+
   it('treats an empty services host as local mode', () => {
     writeSharedValues({ content: 'CHURCH_SERVICES_HOST=\n' });
 

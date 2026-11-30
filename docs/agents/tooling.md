@@ -730,7 +730,9 @@ is exactly what it was before; `CHURCH_MACHINE` alone changes nothing.
 In shared mode no command starts local containers. `worktree:bootstrap`
 leaves out `db:start` and its first step, `shared services`, checks that the
 host answers on 5444 (PostgreSQL) and 9000 (storage). `db:start` exits 0,
-prints that shared services are in use and starts nothing. `db:stop`,
+prints that shared services are in use and starts nothing; it reads the values
+through the same parser as `env:local`, so a host without a slug fails it too,
+naming `CHURCH_MACHINE`. `db:stop`,
 `db:down` and `db:watch` still drive the local stack, so after switching to
 shared, `bun run db:down` stops the local containers.
 

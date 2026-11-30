@@ -8,11 +8,8 @@ set -eu
 
 here="$(dirname "$0")"
 shared_values="$(git rev-parse --path-format=absolute --git-common-dir)/church-shared.env"
-host=""
-if [ -f "$shared_values" ]; then
-  host="$(sed -n 's/^CHURCH_SERVICES_HOST=//p' "$shared_values" | tail -n 1)"
-  host="$(printf '%s' "$host" | sed -e "s/^\(['\"]\)\(.*\)\1\$/\2/")"
-fi
+# Parsed and validated like env:local; invalid values stop db:start here.
+host="$(bun "$here/shared-services-host.ts")"
 
 if [ -n "$host" ]; then
   echo "Shared services are in use on $host (CHURCH_SERVICES_HOST in $shared_values); db:start starts no local services."

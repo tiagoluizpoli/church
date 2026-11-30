@@ -42,7 +42,7 @@ and task ordering.
 | Revalidate its ports before launch | `bun run env:local -- --revalidate` |
 | Create + migrate its dev/int/E2E databases and its `church-<worktree>` storage bucket | `bun run db:bootstrap` |
 | Make a worktree ready (all of the above) | `bun run worktree:bootstrap` |
-| Report databases and buckets of removed worktrees | `bun run db:prune` (`-- --apply` drops them) |
+| Report databases and buckets of removed worktrees | `bun run db:prune` (`-- --apply` drops them; `-- --machine <slug>` another machine's, shared mode) |
 | Start / stop this machine's opt-in URL resolver | `bun run dns:start` / `bun run dns:stop` |
 
 Local validation has three tiers, all planned by the same
@@ -756,6 +756,19 @@ Other commands that reach the database or storage (dev server, `db:*`,
 integration and E2E runs, `validate`) fail with their own connection errors,
 which are an outage, not a code failure. Wait for the host to answer, or
 switch this machine to local.
+
+Cleanup never touches another machine's work. `db:prune` first limits its
+selection to this machine's prefix (`church_<slug>_…` databases,
+`church-<slug>-…` buckets), never another machine's names and never an
+unprefixed one, and only then compares them with this machine's worktrees.
+`bun run db:prune -- --machine <slug>` targets another machine's prefix
+instead, to remove the leftovers of a machine that is gone: its worktrees are
+not visible here, so every one of its prefixed names is listed (naming this
+machine's own slug behaves like no `--machine`). It still only reports;
+`-- --machine <slug> --apply` drops them. `--machine` in local mode, or with
+a malformed slug, is refused before PostgreSQL is reached. The `wt remove`
+hook drops only the removed worktree's prefixed databases, worker clones and
+bucket on the services host.
 
 ## Development email
 

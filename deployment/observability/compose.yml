@@ -37,7 +37,8 @@ services:
       - uptime-kuma-data:/app/data
   # Ships staging and production logs to Loki on the homelab over the tailnet.
   # Host networking, like Kuma: FORWARD drops tailnet traffic from compose networks.
-  # Same config as the homelab's (homelab.compose.yml); keep the two in step.
+  # Same config as the homelab's (homelab.compose.yml), held equal by
+  # tooling/tests/deployment/observability-compose.test.ts.
   alloy:
     image: grafana/alloy:v1.22.0
     restart: unless-stopped

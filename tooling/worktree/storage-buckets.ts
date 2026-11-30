@@ -130,14 +130,17 @@ export function storageClient({
 
 // CI has no db:bootstrap: `bun tooling/worktree/storage-buckets.ts <bucket>`
 // creates the job's bucket on its RustFS service container (at S3_ENDPOINT
-// when set, as in the container-based E2E jobs).
+// with the S3_* key when set, as in the E2E jobs and shared-mode reseeds).
 if (import.meta.main) {
   const [bucket] = process.argv.slice(2);
   if (!bucket) throw new Error('Usage: storage-buckets.ts <bucket>');
-  const endpoint = process.env.S3_ENDPOINT ?? LOCAL_STORAGE_TARGET.endpoint;
-  await ensurePublicReadBucket({
-    client: storageClient({ target: { ...LOCAL_STORAGE_TARGET, endpoint } }),
-    bucket,
-  });
+  const { S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = process.env;
+  const target = {
+    endpoint: S3_ENDPOINT ?? LOCAL_STORAGE_TARGET.endpoint,
+    accessKeyId: S3_ACCESS_KEY_ID ?? LOCAL_STORAGE_TARGET.accessKeyId,
+    secretAccessKey:
+      S3_SECRET_ACCESS_KEY ?? LOCAL_STORAGE_TARGET.secretAccessKey,
+  };
+  await ensurePublicReadBucket({ client: storageClient({ target }), bucket });
   console.log(`storage bucket ${bucket}: ready, public/* readable`);
 }

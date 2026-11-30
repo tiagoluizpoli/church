@@ -10,13 +10,15 @@ import {
 /**
  * The worktree's three database targets (ADR-0005), all on the one root
  * Compose PostgreSQL (docker-compose.yml: fixed published port, default local
- * credentials), or in shared mode on the services host's (ADR-0018: same
- * port and credentials, machine-prefixed names). Names come from
+ * credentials), or in shared mode on the configured database server
+ * (ADR-0018: its own user, password, host and port, machine-prefixed
+ * names). Names come from
  * `expectedDatabaseName`, so every target is exactly what the purpose
  * resolver accepts for this worktree.
  */
 
 export const DATABASE_PORT = 5444;
+const DEFAULT_POSTGRES_PORT = 5432;
 
 // Loopback IPv4: Compose may publish only on 127.0.0.1, which `localhost`
 // can miss when it resolves to ::1 first.
@@ -35,9 +37,26 @@ export interface DatabaseServerUrlInput {
 
 /** The PostgreSQL server every worktree database of this mode lives on. */
 export function databaseServerUrl(input: DatabaseServerUrlInput): URL {
-  const url = new URL(LOCAL_DATABASE_SERVER_URL);
-  if (input.services) url.hostname = input.services.host;
-  return url;
+  const { services } = input;
+  return new URL(services?.databaseServerUrl ?? LOCAL_DATABASE_SERVER_URL);
+}
+
+export interface SharedDatabaseAddressInput {
+  services: SharedServices;
+}
+
+export interface ServerAddress {
+  host: string;
+  port: number;
+}
+
+/** The shared database server's host and port (5432 unless given): what
+ * probes and messages name, never its credentials. */
+export function sharedDatabaseAddress(
+  input: SharedDatabaseAddressInput,
+): ServerAddress {
+  const { hostname, port } = new URL(input.services.databaseServerUrl);
+  return { host: hostname, port: Number(port) || DEFAULT_POSTGRES_PORT };
 }
 
 export type WorktreeDatabaseUrls = Record<DatabasePurpose, string>;

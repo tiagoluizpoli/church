@@ -14,7 +14,7 @@ import {
 } from './purpose-database-url-guard';
 
 // Every managed development database is published by the root Compose
-// project on loopback, or in shared mode on the declared services host
+// project on loopback, or in shared mode on the configured database server
 // (ADR-0018); anything else may be a deployed server.
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -48,9 +48,10 @@ function assertNotProductionLike({
     });
   }
 
+  const services = declaredSharedServices();
+  const sharedHost = services && new URL(services.databaseServerUrl).hostname;
   const isManagedHost =
-    LOOPBACK_HOSTS.has(identity.host) ||
-    identity.host === declaredSharedServices()?.host;
+    LOOPBACK_HOSTS.has(identity.host) || identity.host === sharedHost;
 
   if (!isManagedHost) {
     throw new DatabaseTargetError({
@@ -70,7 +71,7 @@ function assertNotProductionLike({
  * worktree's database, an integration/E2E database, or anything outside the
  * managed "church" namespace is refused, as is a production-like target (a
  * production runtime or a host other than loopback or the shared-mode
- * services host). Logs the redacted preflight
+ * database server). Logs the redacted preflight
  * line before returning.
  */
 export function getDevelopmentDatabaseUrl(): string {

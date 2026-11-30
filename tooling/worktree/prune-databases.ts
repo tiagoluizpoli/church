@@ -5,23 +5,20 @@ import {
   listWorktreeDatabases,
 } from '../../packages/db/src/drop-databases';
 import {
+  assertMachineSlug,
+  type MachineScope,
   machineIdentityPrefix,
   machineScopedWorktree,
-  SERVICES_HOST_VARIABLE,
+  SHARED_DATABASE_URL_VARIABLE,
   type SharedServices,
-  sharedServicesFrom,
 } from '../../packages/db/src/machine-scope';
 import { databaseServerUrl } from './database-targets';
 import { activeWorktreeIdentities } from './local-env';
 import { checkoutSharedServices, SHARED_VALUES_FILE } from './shared-values';
-import {
-  deleteBucket,
-  listBuckets,
-  localStorageClient,
-} from './storage-buckets';
+import { deleteBucket, listBuckets, storageClient } from './storage-buckets';
 import {
   BUCKET_PREFIX,
-  storageEndpoint,
+  storageTarget,
   worktreeBucketName,
 } from './storage-targets';
 
@@ -42,8 +39,8 @@ import {
  * Shared mode (ADR-0018) limits selection to this machine's prefix first;
  * `--machine <slug>` targets another machine's leftovers instead. Both also
  * require the machine mark shared-mode bootstrap writes; local mode never
- * selects a marked database (on the services host, local mode's PostgreSQL
- * holds every machine's), and a marked database keeps its bucket.
+ * selects a marked database (local mode's PostgreSQL may be the shared server,
+ * holding every machine's), and a marked database keeps its bucket.
  */
 
 const APPLY_FLAG = '--apply';
@@ -52,7 +49,7 @@ const MACHINE_FLAG = '--machine';
 interface ServicesInput {
   /** Shared mode: the machine whose prefixed names are in scope; the active
    * identities are scoped with it. Local mode when undefined. */
-  services?: SharedServices;
+  services?: MachineScope;
 }
 
 interface ScopedIdentitiesInput extends ServicesInput {
@@ -77,8 +74,8 @@ interface MarkedInput extends MachineMarksInput {
 }
 
 /** Whether a database's machine mark puts it in this mode's scope: local
- * mode only unmarked databases, shared mode only its own machine's. On the
- * services host, local mode's PostgreSQL holds every machine's databases. */
+ * mode only unmarked databases, shared mode only its own machine's. Local
+ * mode's PostgreSQL may be the shared server, holding every machine's. */
 function isMarkInScope(input: MarkedInput): boolean {
   const { machineMarks, database, services } = input;
   return machineMarks?.get(database) === services?.machine;
@@ -248,18 +245,16 @@ export function pruneScope(input: PruneScopeInput): PruneScope {
 
   if (machine !== undefined && !own) {
     throw new Error(
-      `${MACHINE_FLAG} needs shared mode; set ${SERVICES_HOST_VARIABLE} in ${SHARED_VALUES_FILE}.`,
+      `${MACHINE_FLAG} needs shared mode; set ${SHARED_DATABASE_URL_VARIABLE} in ${SHARED_VALUES_FILE}.`,
     );
   }
+  if (machine !== undefined) {
+    assertMachineSlug({ machine, source: MACHINE_FLAG });
+  }
 
-  const services =
-    own && machine !== undefined
-      ? sharedServicesFrom({
-          host: own.host,
-          machine,
-          source: MACHINE_FLAG,
-        })
-      : own;
+  // The same services and key; only the machine whose names are in scope
+  // changes.
+  const services = own && machine !== undefined ? { ...own, machine } : own;
   const isOtherMachine = services?.machine !== own?.machine;
 
   return {
@@ -282,9 +277,8 @@ async function prune(input: PruneScopeInput): Promise<void> {
     activeIdentities,
     services,
   });
-  const client = localStorageClient({
-    endpoint: storageEndpoint({ services }),
-  });
+  // Listing needs only ListAllMyBuckets; selection keeps to `church-*`.
+  const client = storageClient({ target: storageTarget({ services }) });
   const staleBuckets = selectStaleBuckets({
     buckets: await listBuckets({ client }),
     activeIdentities,
@@ -339,7 +333,7 @@ async function main(): Promise<void> {
       `✖ db:prune failed: ${error instanceof Error ? error.message : String(error)}`,
     );
     console.error(
-      'Nothing past the failure was dropped; fix the cause (`bun run db:start` if PostgreSQL or the storage service is down, or in shared mode check that the services host is reachable), then rerun.',
+      'Nothing past the failure was dropped; fix the cause (`bun run db:start` if PostgreSQL or the storage service is down, or in shared mode check that the shared database server and storage are reachable), then rerun.',
     );
     process.exit(1);
   }

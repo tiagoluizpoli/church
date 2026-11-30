@@ -12,6 +12,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  SHARED_DATABASE_PASSWORD,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * Drives the real `db:sql` script from a linked worktree, with `docker`, `sg`
@@ -195,18 +199,22 @@ describe('db:sql in shared mode', () => {
   beforeEach(() => {
     writeFileSync(
       join(primary, '.git', 'church-shared.env'),
-      'CHURCH_SERVICES_HOST=services.example.ts.net\nCHURCH_MACHINE=laptop\n',
+      sharedValuesContent(),
     );
   });
 
-  it("runs this machine's psql on the slug-prefixed development database on the services host", () => {
-    fake({ name: 'psql', script: `printf '%s\\n' "$@" > "${psqlLog}"` });
+  it("runs this machine's psql as the configured role on the slug-prefixed development database, the password outside its arguments", () => {
+    fake({
+      name: 'psql',
+      script: `printf '%s\\n' "$PGPASSWORD" "$@" > "${psqlLog}"`,
+    });
 
     const result = run({ args: ['--', '-c', 'select 1'] });
 
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(psqlLog, 'utf8').trimEnd().split('\n')).toEqual([
-      'postgresql://postgres:postgres@services.example.ts.net:5444/church_laptop_feature__0000_dev',
+      SHARED_DATABASE_PASSWORD,
+      'postgresql://church_worktrees@db.shared.invalid:6543/church_laptop_feature__0000_dev',
       '-c',
       'select 1',
     ]);

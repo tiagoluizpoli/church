@@ -10,6 +10,14 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  SHARED_DATABASE_PASSWORD,
+  SHARED_DATABASE_SERVER,
+  SHARED_SMTP_HOST,
+  SHARED_STORAGE_ENDPOINT,
+  SHARED_STORAGE_SECRET,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * Drives the real `env:local` command against a throwaway repository with a
@@ -633,20 +641,15 @@ describe('env:local values beyond the generated set', () => {
 });
 
 describe('env:local in shared mode', () => {
-  const SERVICES_HOST = 'lunalabs-local.taild1f914.ts.net';
-  const SERVER = `postgresql://postgres:postgres@${SERVICES_HOST}:5444`;
-
   function writeSharedValues(input: SharedValuesInput): void {
     writeFileSync(join(primary, '.git', 'church-shared.env'), input.content);
   }
 
   function useSharedMode(): void {
-    writeSharedValues({
-      content: `CHURCH_SERVICES_HOST=${SERVICES_HOST}\nCHURCH_MACHINE=laptop\n`,
-    });
+    writeSharedValues({ content: sharedValuesContent() });
   }
 
-  it('points every database purpose at the services host with machine-prefixed names', () => {
+  it('points every database purpose at the configured server, with its user, password and port, and machine-prefixed names', () => {
     useSharedMode();
     generate({ cwd: featureA });
 
@@ -656,25 +659,39 @@ describe('env:local in shared mode', () => {
       ['e2e', 'e2e'],
     ] as const) {
       expect(resolvedDatabaseUrl({ cwd: featureA, purpose })).toBe(
-        `${SERVER}/church_laptop_feature_a_${suffix}`,
+        `${SHARED_DATABASE_SERVER}/church_laptop_feature_a_${suffix}`,
       );
     }
   });
 
-  it('points storage and SMTP at the services host with a machine-prefixed bucket', () => {
+  it('points storage at the configured endpoint and key, and SMTP at the configured host and port', () => {
     useSharedMode();
     const values = generate({ cwd: featureA });
 
-    expect(values.S3_ENDPOINT).toBe(`http://${SERVICES_HOST}:9000`);
+    expect(values.S3_ENDPOINT).toBe(SHARED_STORAGE_ENDPOINT);
     expect(values.S3_BUCKET).toBe('church-laptop-feature-a');
     expect(values.STORAGE_PUBLIC_URL).toBe(
-      `http://${SERVICES_HOST}:9000/church-laptop-feature-a`,
+      `${SHARED_STORAGE_ENDPOINT}/church-laptop-feature-a`,
     );
-    expect(values.S3_ACCESS_KEY_ID).toBe('rustfsadmin');
-    expect(values.S3_SECRET_ACCESS_KEY).toBe('rustfsadmin');
-    expect(values.SMTP_HOST).toBe(SERVICES_HOST);
-    expect(values.SMTP_PORT).toBe('1025');
+    expect(values.S3_ACCESS_KEY_ID).toBe('church-worktrees');
+    expect(values.S3_SECRET_ACCESS_KEY).toBe(SHARED_STORAGE_SECRET);
+    expect(values.SMTP_HOST).toBe(SHARED_SMTP_HOST);
+    expect(values.SMTP_PORT).toBe('2525');
     expect(values.CHURCH_WORKTREE).toBe('feature_a');
+  });
+
+  it('keeps a configured endpoint without a trailing slash in the public URL', () => {
+    writeSharedValues({
+      content: sharedValuesContent({
+        overrides: { CHURCH_SHARED_S3_ENDPOINT: `${SHARED_STORAGE_ENDPOINT}/` },
+      }),
+    });
+    const values = generate({ cwd: featureA });
+
+    expect(values.S3_ENDPOINT).toBe(SHARED_STORAGE_ENDPOINT);
+    expect(values.STORAGE_PUBLIC_URL).toBe(
+      `${SHARED_STORAGE_ENDPOINT}/church-laptop-feature-a`,
+    );
   });
 
   it("prefixes the primary checkout's development database instead of church", () => {
@@ -682,29 +699,86 @@ describe('env:local in shared mode', () => {
     generate({ cwd: primary });
 
     expect(resolvedDatabaseUrl({ cwd: primary, purpose: 'development' })).toBe(
-      `${SERVER}/church_laptop_develop_dev`,
+      `${SHARED_DATABASE_SERVER}/church_laptop_develop_dev`,
     );
   });
 
-  it('refuses a services host without a machine slug, naming the missing value', () => {
-    writeSharedValues({ content: `CHURCH_SERVICES_HOST=${SERVICES_HOST}\n` });
+  for (const missing of [
+    'CHURCH_MACHINE',
+    'CHURCH_SHARED_S3_ENDPOINT',
+    'CHURCH_SHARED_S3_ACCESS_KEY_ID',
+    'CHURCH_SHARED_S3_SECRET_ACCESS_KEY',
+    'CHURCH_SHARED_SMTP_HOST',
+    'CHURCH_SHARED_SMTP_PORT',
+  ]) {
+    it(`refuses shared mode without ${missing}, naming it`, () => {
+      writeSharedValues({ content: sharedValuesContent({ omit: [missing] }) });
+
+      const result = run({ cwd: featureA });
+
+      expect(result.status).not.toBe(0);
+      expect(result.output).toContain(missing);
+      expect(result.output).toContain('church-shared.env');
+      expect(existsSync(localEnvPath({ cwd: featureA }))).toBe(false);
+    });
+  }
+
+  it('refuses a shared database URL that names a database, without echoing its password', () => {
+    writeSharedValues({
+      content: sharedValuesContent({
+        overrides: {
+          CHURCH_SHARED_DATABASE_URL: `${SHARED_DATABASE_SERVER}/church`,
+        },
+      }),
+    });
 
     const result = run({ cwd: featureA });
 
     expect(result.status).not.toBe(0);
-    expect(result.output).toContain('CHURCH_MACHINE');
-    expect(result.output).toContain('church-shared.env');
+    expect(result.output).toContain('CHURCH_SHARED_DATABASE_URL');
+    expect(result.output).not.toContain(SHARED_DATABASE_PASSWORD);
     expect(existsSync(localEnvPath({ cwd: featureA }))).toBe(false);
   });
 
-  it('writes no SMTP values and loopback services when only a machine slug is set', () => {
+  it('refuses a malformed SMTP port, naming it', () => {
+    writeSharedValues({
+      content: sharedValuesContent({
+        overrides: { CHURCH_SHARED_SMTP_PORT: 'mailpit' },
+      }),
+    });
+
+    const result = run({ cwd: featureA });
+
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain('CHURCH_SHARED_SMTP_PORT');
+  });
+
+  it('warns that a retired CHURCH_SERVICES_HOST no longer selects shared mode', () => {
     const local = probeFreshAllocation({ cwd: featureA });
-    writeSharedValues({ content: 'CHURCH_MACHINE=laptop\n' });
+    writeSharedValues({
+      content: 'CHURCH_SERVICES_HOST=lunalabs-local.taild1f914.ts.net\n',
+    });
+
+    const result = run({ cwd: featureA });
+    const values = generate({ cwd: featureA });
+
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).toContain('CHURCH_SERVICES_HOST');
+    expect(result.output).toContain('CHURCH_SHARED_DATABASE_URL');
+    expect(values.DATABASE_URL).toBe(local.DATABASE_URL);
+  });
+
+  it('writes no SMTP values and loopback services when the shared database URL is unset', () => {
+    const local = probeFreshAllocation({ cwd: featureA });
+    writeSharedValues({
+      content: sharedValuesContent({ omit: ['CHURCH_SHARED_DATABASE_URL'] }),
+    });
 
     const values = generate({ cwd: featureA });
 
     expect(values.SMTP_HOST).toBeUndefined();
     expect(values.S3_ENDPOINT).toBe(local.S3_ENDPOINT);
+    expect(values.S3_ACCESS_KEY_ID).toBe(local.S3_ACCESS_KEY_ID);
     expect(values.S3_BUCKET).toBe(local.S3_BUCKET);
     expect(values.DATABASE_URL).toBe(local.DATABASE_URL);
   });

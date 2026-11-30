@@ -25,8 +25,12 @@ import {
   readGeneratedWorktreeIdentity,
 } from './local-env';
 import { checkoutSharedServices } from './shared-values';
-import { deleteBucket, localStorageClient } from './storage-buckets';
-import { storageEndpoint, worktreeBucketName } from './storage-targets';
+import { deleteBucket, storageClient } from './storage-buckets';
+import {
+  type StorageTarget,
+  storageTarget,
+  worktreeBucketName,
+} from './storage-targets';
 import { PRIMARY_WORKTREE_IDENTITY } from './worktree-identity';
 
 /**
@@ -38,7 +42,9 @@ import { PRIMARY_WORKTREE_IDENTITY } from './worktree-identity';
  * worktree holds the same identity, or the drop fails, it warns, keeps the
  * databases, points to `db:prune`, and leaves a diagnostic bundle in the
  * shared Git directory, which outlives the removed worktree. In shared mode
- * (ADR-0018) it drops only this machine's prefixed names on the services host.
+ * (ADR-0018) it drops only this machine's prefixed names on the configured
+ * database server and storage, as their non-superuser role and key: the
+ * forced drop ends only that role's own sessions.
  */
 
 const PRUNE_HINT =
@@ -68,12 +74,12 @@ export interface RemovalTargets {
   /** Shared mode (ADR-0018); undefined in local mode. */
   services: SharedServices | undefined;
   serverUrl: string;
-  storageEndpoint: string;
+  storage: StorageTarget;
   bucket: string;
 }
 
 /** Where this worktree's databases and bucket live, and the bucket's name:
- * machine-prefixed on the services host in shared mode. */
+ * machine-prefixed on the configured services in shared mode. */
 export function removalTargets(input: RemovalTargetsInput): RemovalTargets {
   const services = checkoutSharedServices(input);
   const scoped = machineScopedWorktree({ worktree: input.worktree, services });
@@ -81,7 +87,7 @@ export function removalTargets(input: RemovalTargetsInput): RemovalTargets {
   return {
     services,
     serverUrl: databaseServerUrl({ services }).toString(),
-    storageEndpoint: storageEndpoint({ services }),
+    storage: storageTarget({ services }),
     bucket: worktreeBucketName({ worktree: scoped }),
   };
 }
@@ -252,13 +258,13 @@ async function removeWorktreeBucket(
 ): Promise<void> {
   const worktree = readGeneratedWorktreeIdentity({ cwd: input.cwd });
   if (worktree === undefined) return;
-  const { bucket, storageEndpoint: endpoint } = removalTargets({
+  const { bucket, storage } = removalTargets({
     cwd: input.cwd,
     worktree,
   });
   try {
     const existed = await deleteBucket({
-      client: localStorageClient({ endpoint }),
+      client: storageClient({ target: storage }),
       bucket,
     });
     console.log(

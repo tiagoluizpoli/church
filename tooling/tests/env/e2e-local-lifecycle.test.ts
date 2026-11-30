@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { sharedValuesContent } from '../worktree/shared-values-fixture';
 
 /**
  * Drives the real local E2E lifecycle wrapper with no-op shell commands in a
@@ -201,10 +202,10 @@ describe('local E2E lifecycle', () => {
   });
 
   it('stops a shared-mode run with the outage message before the command starts', () => {
-    // `.invalid` never resolves, so the host cannot answer.
+    // `.invalid` never resolves, so no shared service can answer.
     writeFileSync(
       join(primary, '.git', 'church-shared.env'),
-      'CHURCH_SERVICES_HOST=outage.invalid\nCHURCH_MACHINE=laptop\n',
+      sharedValuesContent(),
     );
 
     const result = runLifecycle({
@@ -216,7 +217,7 @@ describe('local E2E lifecycle', () => {
     expect(result.status).toBe(1);
     expect(existsSync(log)).toBe(false);
     expect(result.stderr).toContain(
-      '✖ The shared services host outage.invalid does not answer on PostgreSQL (5444) and storage (9000).',
+      '✖ The shared services do not answer: PostgreSQL at db.shared.invalid:6543 and storage at storage.shared.invalid:443.',
     );
   });
 

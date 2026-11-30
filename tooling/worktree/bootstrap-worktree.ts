@@ -12,7 +12,8 @@ import { checkoutSharedServices } from './shared-values';
  * a worktree removed after the failure.
  *
  * In shared mode (ADR-0018) it starts no local services: its first step
- * checks that the services host answers, and nothing falls back to local.
+ * checks that the configured database server and storage answer, and
+ * nothing falls back to local.
  */
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');

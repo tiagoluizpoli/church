@@ -9,14 +9,13 @@ import {
   S3Client,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
-import {
-  LOCAL_STORAGE_CREDENTIAL,
-  LOCAL_STORAGE_ENDPOINT,
-} from './storage-targets';
+import { LOCAL_STORAGE_TARGET, type StorageTarget } from './storage-targets';
 
 /**
  * Bucket lifecycle on the root Compose RustFS (docker-compose.yml `storage`,
- * ADR-0005) for worktree bootstrap, prune and removal, and CI.
+ * ADR-0005) or shared mode's storage (ADR-0018) for worktree bootstrap,
+ * prune and removal, and CI. Only ever `church-*` buckets; listing uses
+ * `ListAllMyBuckets`, which a shared-mode key scoped to them is granted.
  */
 
 export interface BucketInput {
@@ -111,23 +110,21 @@ export async function listBuckets(
   return Buckets.flatMap(({ Name }) => (Name ? [Name] : []));
 }
 
-/** The root Compose RustFS's admin client (path-style, local credentials). */
-interface LocalStorageClientInput {
-  /** Defaults to the local RustFS; CI container jobs reach their service by name. */
-  endpoint?: string;
+interface StorageClientInput {
+  /** Defaults to the root Compose RustFS and its local credentials. */
+  target?: StorageTarget;
 }
 
-export function localStorageClient({
-  endpoint = LOCAL_STORAGE_ENDPOINT,
-}: LocalStorageClientInput = {}): S3Client {
+/** A path-style client for the target's endpoint, with its key. */
+export function storageClient({
+  target = LOCAL_STORAGE_TARGET,
+}: StorageClientInput = {}): S3Client {
+  const { endpoint, accessKeyId, secretAccessKey } = target;
   return new S3Client({
     endpoint,
     region: 'us-east-1',
     forcePathStyle: true,
-    credentials: {
-      accessKeyId: LOCAL_STORAGE_CREDENTIAL,
-      secretAccessKey: LOCAL_STORAGE_CREDENTIAL,
-    },
+    credentials: { accessKeyId, secretAccessKey },
   });
 }
 
@@ -137,8 +134,9 @@ export function localStorageClient({
 if (import.meta.main) {
   const [bucket] = process.argv.slice(2);
   if (!bucket) throw new Error('Usage: storage-buckets.ts <bucket>');
+  const endpoint = process.env.S3_ENDPOINT ?? LOCAL_STORAGE_TARGET.endpoint;
   await ensurePublicReadBucket({
-    client: localStorageClient({ endpoint: process.env.S3_ENDPOINT }),
+    client: storageClient({ target: { ...LOCAL_STORAGE_TARGET, endpoint } }),
     bucket,
   });
   console.log(`storage bucket ${bucket}: ready, public/* readable`);

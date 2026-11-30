@@ -1,5 +1,9 @@
 import pg from 'pg';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createNonSuperuserRole,
+  type NonSuperuserRole,
+} from './non-superuser-role';
 import {
   DatabaseDropError,
   dropDatabases,
@@ -186,6 +190,63 @@ describe('dropDatabases', () => {
     expect(failure).toBeInstanceOf(DatabaseDropError);
     expect((failure as DatabaseDropError).step).toBe('connect');
     expect((failure as Error).message).not.toContain('postgres:postgres@');
+  });
+});
+
+describe('as a non-superuser role that owns only what it creates', () => {
+  let role: NonSuperuserRole;
+
+  beforeEach(async () => {
+    await dropScratchDatabases();
+    role = await createNonSuperuserRole({
+      admin: adminPool,
+      serverUrl,
+      suite: 'drop',
+    });
+    const roleAdmin = new pg.Client({ connectionString: role.serverUrl });
+    await roleAdmin.connect();
+    try {
+      for (const database of SCRATCH_DATABASES) {
+        await roleAdmin.query(`create database "${database}"`);
+        await roleAdmin.query(
+          `comment on database "${database}" is 'church-machine:laptop'`,
+        );
+      }
+    } finally {
+      await roleAdmin.end();
+    }
+  });
+
+  afterEach(async () => {
+    await dropScratchDatabases();
+    await role.drop();
+  });
+
+  it('lists and reads the marks of its databases, then drops one its own session holds open', async () => {
+    const [target = ''] = SCRATCH_DATABASES;
+    const sessionUrl = new URL(role.serverUrl);
+    sessionUrl.pathname = `/${target}`;
+    const session = new pg.Client({ connectionString: sessionUrl.toString() });
+    session.on('error', () => {});
+    await session.connect();
+
+    try {
+      const databases = await listWorktreeDatabases({
+        serverUrl: role.serverUrl,
+      });
+      const marks = await listMachineMarks({ serverUrl: role.serverUrl });
+      const dropped = await dropDatabases({
+        serverUrl: role.serverUrl,
+        databases: [target],
+      });
+
+      expect(databases).toEqual(expect.arrayContaining(SCRATCH_DATABASES));
+      expect(marks.get(target)).toBe('laptop');
+      expect(dropped).toEqual([{ database: target, existed: true }]);
+      expect(await databaseExists({ database: target })).toBe(false);
+    } finally {
+      await session.end().catch(() => {});
+    }
   });
 });
 

@@ -15,8 +15,9 @@ import { checkoutSharedServices } from './shared-values';
  * development database, inside the shared `db` Compose service, so the host
  * needs Docker and no `psql`. A shell that has not picked up its account's
  * `docker` group yet goes through `sg docker`. In shared mode (ADR-0018) the
- * database is the slug-prefixed one on the services host, reached with this
- * machine's own `psql`.
+ * database is the slug-prefixed one on the configured database server,
+ * reached as its role with this machine's own `psql`; the password goes in
+ * `PGPASSWORD`, never on the command line.
  */
 
 const SHARED_COMPOSE = join(import.meta.dir, 'shared-compose.sh');
@@ -106,8 +107,14 @@ interface SharedPsqlInput extends PsqlInput {
   services: SharedServices;
 }
 
-/** This machine's psql on the services host's development database. */
-function sharedPsqlCommand(input: SharedPsqlInput): string[] {
+interface PsqlCommand {
+  command: string[];
+  /** Added to this process's environment. */
+  env: Record<string, string>;
+}
+
+/** This machine's psql on the shared server's development database. */
+function sharedPsqlCommand(input: SharedPsqlInput): PsqlCommand {
   const { worktree, services, psqlArguments } = input;
   if (!Bun.which('psql')) {
     fail({
@@ -117,7 +124,13 @@ function sharedPsqlCommand(input: SharedPsqlInput): string[] {
   }
 
   const { development } = worktreeDatabaseUrls({ worktree, services });
-  return ['psql', development, ...psqlArguments];
+  const url = new URL(development);
+  const password = decodeURIComponent(url.password);
+  url.password = '';
+  return {
+    command: ['psql', url.toString(), ...psqlArguments],
+    env: { PGPASSWORD: password },
+  };
 }
 
 function main(): void {
@@ -134,12 +147,14 @@ function main(): void {
   }
 
   const services = checkoutSharedServices({ cwd });
-  const [program = '', ...programArguments] = services
+  const { command, env } = services
     ? sharedPsqlCommand({ worktree, services, psqlArguments })
-    : localPsqlCommand({ worktree, psqlArguments });
+    : { command: localPsqlCommand({ worktree, psqlArguments }), env: {} };
+  const [program = '', ...programArguments] = command;
 
   const { status } = spawnSync(program, programArguments, {
     stdio: 'inherit',
+    env: { ...process.env, ...env },
   });
   process.exit(status ?? 1);
 }

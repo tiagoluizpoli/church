@@ -2,7 +2,9 @@
 
 ## Status
 
-accepted
+accepted; amended 2026-11-30 by
+[#1334](https://github.com/tiagoluizpoli/church/issues/1334): a machine names
+each shared service, instead of one host on the local stack's ports.
 
 ## Context
 
@@ -17,12 +19,24 @@ agreed plan.
 ## Decision
 
 - **Local stays the default.** A machine opts in by setting
-  `CHURCH_SERVICES_HOST` (the homelab's full Tailscale name) in
-  `church-shared.env`. If it is unset, behaviour is exactly what ADR-0005
-  describes, and CI is unaffected. Removing the value is the way back.
-  `docker-compose.yml` and `db:start`/`db:stop`/`db:down` stay.
+  `CHURCH_SHARED_DATABASE_URL` in `church-shared.env`. If it is unset,
+  behaviour is exactly what ADR-0005 describes, and CI is unaffected.
+  Removing the value is the way back. `docker-compose.yml` and
+  `db:start`/`db:stop`/`db:down` stay.
 - **Shared mode covers all three services and every database purpose**
-  (`dev`, `int`, `e2e`), on the same ports as the local stack.
+  (`dev`, `int`, `e2e`). The machine names each service with its own host,
+  port and credentials: a PostgreSQL server URL, a storage endpoint and key,
+  and an SMTP host and port. In shared mode every one of them is required.
+  Nothing assumes the local stack's ports (5444, 9000) or its default
+  credentials. #1325 first pointed one host at those ports, which on the
+  homelab reached the repository's own Compose containers rather than its
+  real dev services.
+- **The shared credentials are not administrative.** The database role has
+  `CREATEDB` and owns only the databases it creates, so no command may rely on
+  superuser rights: a forced drop ends only that role's sessions, and
+  `btree_gist` is a trusted extension that a database owner can install. The
+  storage key reaches only `church-*` buckets, and listing them for prune
+  needs only `ListAllMyBuckets`.
 - **In shared mode, no command starts local containers.**
 - **Names carry the machine.** In shared mode, database and bucket names include
   `CHURCH_MACHINE` (for example `church_pc_develop_dev`). Without it, the same
@@ -32,15 +46,20 @@ agreed plan.
   touch another machine's databases or buckets, because a machine cannot see
   the other machines' worktrees. Removing another machine's leftovers takes an
   explicit `--machine` flag.
-- **No automatic fallback.** When the host is unreachable, commands fail and
-  name the host and the switch command. Going local is the owner's choice. A
+- **No automatic fallback.** When the database server or storage is
+  unreachable, commands fail, name what failed, and give the switch
+  command. Going local is the owner's choice. A
   silent fallback would create a second, diverging set of databases.
-- **The repository does not own the shared stack.** It only points at a host.
-  The homelab keeps running its stack, and its dev Mailpit publishes SMTP on
-  the Tailscale address. One inbox serves every machine.
-- **The services are reachable only on the LAN and the tailnet, never
-  publicly.** They keep the default credentials because the data is
-  disposable.
+- **The repository does not own the shared services.** It only points at
+  them. On the homelab they are `pg-shared-db` (role `church_worktrees`,
+  port 5432 on `lunalabs-local.taild1f914.ts.net`), RustFS at
+  `https://storage.lunalabs.duckdns.org` (user `church-worktrees`), and the
+  dev Mailpit's SMTP on `lunalabs-local.taild1f914.ts.net:1025`. One inbox
+  serves every machine.
+- **Credentials live only in each machine's ignored `church-shared.env`,**
+  never in the repository. The data is disposable, but the role and key are
+  scoped so that a leaked one reaches only worktree databases and `church-*`
+  buckets.
 
 ## Considered Options
 

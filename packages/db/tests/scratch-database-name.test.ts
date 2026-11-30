@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubSharedServices } from './shared-services-env';
 import { isWorktreeDatabaseName } from '@/drop-databases';
 import { scratchDatabaseName } from '@/scratch-database-name';
 
@@ -127,8 +128,7 @@ describe('scratchDatabaseName', () => {
 
   it("prefixes a shared-mode machine's scratch databases with its slug", () => {
     vi.stubEnv('CHURCH_WORKTREE', 'feature_x');
-    vi.stubEnv('CHURCH_SERVICES_HOST', 'lunalabs-local.taild1f914.ts.net');
-    vi.stubEnv('CHURCH_MACHINE', 'laptop');
+    stubSharedServices();
 
     expect(scratchDatabaseName({ purpose: 'reseed', kind: 'int' })).toBe(
       'church_laptop_feature_x__reseed_int',

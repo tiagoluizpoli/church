@@ -695,7 +695,9 @@ the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
 ## Shared services
 
 A machine can use one set of services on the homelab instead of its own
-Compose PostgreSQL, RustFS and Mailpit (ADR-0018). It opts in with two values
+Compose PostgreSQL, RustFS and Mailpit
+([ADR-0018](../adr/0018-machines-may-share-one-homelab-service-host.md), amending
+[ADR-0005](../adr/0005-worktree-scoped-development-and-test-environments.md)). It opts in with two values
 in its ignored `church-shared.env` (`$(git rev-parse --git-common-dir)/church-shared.env`):
 
 ```sh

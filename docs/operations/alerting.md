@@ -142,7 +142,10 @@ point `church-alerts`, which has two integrations:
 | Rule | Fires when |
 | --- | --- |
 | Production error-log spike | more than 10 server lines at level `error` or above (pino `level >= 50`) in 5 minutes |
-| Production outbox drain failing | any `[OutboxPoller] drain tick failed` line in 10 minutes |
+| Production outbox drain failing | any server line at level `error` (pino `level >= 50`) saying `[OutboxPoller] drain tick failed` in 10 minutes |
+
+The poller writes that line through the server's pino logger, so it also
+counts toward the error-log spike.
 
 Undeliverable outbox messages reach GlitchTip as `OutboxDeliveryFailedError`
 and alert there.

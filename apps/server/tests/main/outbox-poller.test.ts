@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OutboxPoller } from '@/main/outbox-poller';
 
 const drainer = { drainOnce: vi.fn() };
+const logError = vi.fn();
 
 beforeEach(() => {
   vi.useFakeTimers();
   drainer.drainOnce.mockReset();
+  logError.mockReset();
   drainer.drainOnce.mockResolvedValue({ claimed: 0, sent: 0, failed: 0 });
 });
 
@@ -23,6 +25,7 @@ function createPoller(overrides: CreatePollerOverrides = {}) {
     drainer: drainer as never,
     intervalMs: overrides.intervalMs ?? 5000,
     batchSize: overrides.batchSize ?? 10,
+    logError,
   });
 }
 
@@ -87,22 +90,21 @@ describe('OutboxPoller', () => {
     poller.stop();
   });
 
-  it('logs and continues when a drain tick throws', async () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
+  it('logs the failure at error level and continues when a drain tick throws', async () => {
     drainer.drainOnce.mockRejectedValueOnce(new Error('boom'));
 
     const poller = createPoller({ intervalMs: 1000 });
     poller.start();
 
     await vi.advanceTimersByTimeAsync(1000);
-    expect(consoleError).toHaveBeenCalledWith(
+    expect(logError).toHaveBeenCalledExactlyOnceWith(
       '[OutboxPoller] drain tick failed: Error',
     );
 
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(drainer.drainOnce).toHaveBeenCalledTimes(2);
+
     poller.stop();
-    consoleError.mockRestore();
   });
 });
 

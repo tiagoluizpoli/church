@@ -291,7 +291,7 @@ configs:
                   model:
                     refId: A
                     queryType: instant
-                    expr: sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" [10m]))
+                    expr: sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" | json | level >= 50 [10m]))
                 - refId: B
                   datasourceUid: __expr__
                   model: { refId: B, type: reduce, expression: A, reducer: last }

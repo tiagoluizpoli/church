@@ -12,6 +12,7 @@ const getCycleBuilderData = vi.fn();
 const listMinistrySwapRequests = vi.fn();
 const getSchedule = vi.fn();
 const getCycleAvailabilityStatus = vi.fn();
+const getCycleParticipation = vi.fn();
 const toastError = vi.fn();
 const toastSuccess = vi.fn();
 const toastWarning = vi.fn();
@@ -27,6 +28,8 @@ vi.mock('@/utils/api-instances', async () => ({
     getCycleAvailabilityStatus: (...args: unknown[]) =>
       getCycleAvailabilityStatus(...args),
     publishCycle: (...args: unknown[]) => publishCycle(...args),
+    getCycleParticipation: (...args: unknown[]) =>
+      getCycleParticipation(...args),
     // Read by the Exportar button on the board.
     getEventGroups: async () => ({ groups: [] }),
     listMinistryRoles: async () => ({ roles: [] }),
@@ -80,6 +83,7 @@ beforeEach(() => {
   listMinistrySwapRequests.mockResolvedValue({ schedules: [] });
   getSchedule.mockResolvedValue(SCHEDULE);
   getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
+  getCycleParticipation.mockResolvedValue(participationRead({ available: 0 }));
   getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
   getCycleBuilderData.mockResolvedValue({
     cycle: {
@@ -863,5 +867,224 @@ describe('Assign board route: publish', () => {
       ),
     ).toBeVisible();
     expect(publishCycle).toHaveBeenCalledOnce();
+  });
+});
+
+interface ParticipationReadInput {
+  /** Volunteers who answered available for every Shift of block-1. */
+  available: number;
+}
+
+/** The Schedule page's block read, as far as the board reads it: block-1's coverage. */
+function participationRead({ available }: ParticipationReadInput) {
+  return {
+    events: [
+      {
+        eventTimeBlocks: [
+          {
+            eventTimeBlock: { id: 'block-1' },
+            answerCoverage: { available, needed: 1 },
+          },
+        ],
+      },
+    ],
+    dayMarkers: [],
+    totals: { blocks: 1, needsAttention: 0 },
+  };
+}
+
+interface FooterOnBoardInput {
+  stage: string;
+  available: number;
+  /** Who has answered; the asked count is 2. */
+  confirmed?: number;
+  assignedVolunteerIds?: string[];
+  cycleState?: string;
+}
+
+/** Opens a board with one Shift needing one person; resolves to its footer. */
+async function footerOnBoard({
+  stage,
+  available,
+  confirmed = 2,
+  assignedVolunteerIds = [],
+  cycleState = 'sent',
+}: FooterOnBoardInput) {
+  getSchedule.mockResolvedValue({
+    ...SCHEDULE,
+    stage,
+    cycle: { ...SCHEDULE.cycle, state: cycleState },
+  });
+  getCycleAvailabilityStatus.mockResolvedValue(
+    answersRead({ asked: 2, confirmed }),
+  );
+  getCycleParticipation.mockResolvedValue(participationRead({ available }));
+  getCycleBuilderData.mockResolvedValue(
+    publishableBoard({ assignedVolunteerIds }),
+  );
+  renderRoute({
+    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    churchTimezone: 'UTC',
+  });
+  return screen.findByTestId('cycle-shift-footer-shift-1');
+}
+
+describe('Assign board route: each Shift says who is placed and who is available', () => {
+  it('shows only who is placed before availability is asked', async () => {
+    const footer = await footerOnBoard({ stage: 'to_prepare', available: 3 });
+
+    expect(footer).toHaveTextContent(
+      m.builder_ui_shift_assigned({ assigned: 0, needed: 1 }),
+    );
+    // The participation read would say 3; before asking nobody was asked.
+    await waitFor(() => expect(getSchedule).toHaveBeenCalled());
+    expect(footer).not.toHaveTextContent(
+      m.builder_ui_shift_available_many({ count: 3 }),
+    );
+    expect(getCycleParticipation).not.toHaveBeenCalled();
+  });
+
+  it('adds how many answered available once availability is asked', async () => {
+    const footer = await footerOnBoard({ stage: 'asking', available: 3 });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        `${m.builder_ui_shift_assigned({ assigned: 0, needed: 1 })} · ${m.builder_ui_shift_available_many({ count: 3 })}`,
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+
+  it('words a single available person in the singular', async () => {
+    const footer = await footerOnBoard({ stage: 'assigning', available: 1 });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(m.builder_ui_shift_available_one()),
+    );
+  });
+
+  it('warns, beyond colour, when answers are closed and fewer are available than needed', async () => {
+    const footer = await footerOnBoard({ stage: 'assigning', available: 0 });
+
+    expect(
+      await within(footer).findByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeVisible();
+    expect(footer).toHaveTextContent(
+      m.builder_ui_shift_available_many({ count: 0 }),
+    );
+  });
+
+  it('stays neutral while unanswered people could still cover the Shift', async () => {
+    const footer = await footerOnBoard({
+      stage: 'asking',
+      available: 0,
+      confirmed: 1,
+    });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        m.builder_ui_shift_available_many({ count: 0 }),
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+
+  it('does not warn about a Shift already full', async () => {
+    const footer = await footerOnBoard({
+      stage: 'assigning',
+      available: 0,
+      assignedVolunteerIds: ['ana'],
+    });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        `${m.builder_ui_shift_assigned({ assigned: 1, needed: 1 })} · ${m.builder_ui_shift_available_many({ count: 0 })}`,
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+
+  it('stays neutral on a past Cycle', async () => {
+    const footer = await footerOnBoard({
+      stage: 'published',
+      available: 0,
+      cycleState: 'past',
+    });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        m.builder_ui_shift_available_many({ count: 0 }),
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('Assign board route: header badges', () => {
+  it('shows no swap or unsent badge while there is nothing to say', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      within(header).queryByText(m.builder_header_swap_requests()),
+    ).toBeNull();
+    expect(within(header).queryByText(m.builder_header_unsent())).toBeNull();
+  });
+
+  it('counts the open Swap requests and the volunteers with unsent updates, as information only', async () => {
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({ assignedVolunteerIds: ['ana'] }),
+      affectedVolunteerCount: 3,
+    });
+    listMinistrySwapRequests.mockResolvedValue({
+      schedules: [
+        {
+          requests: [
+            swapRequest,
+            { ...swapRequest, id: 'request-2', assignmentId: 'assignment-2' },
+            { ...swapRequest, id: 'request-3', status: 'resolved' },
+          ],
+        },
+      ],
+    });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      await within(header).findByTestId('cycle-builder-swap-request-count'),
+    ).toHaveTextContent('2');
+    expect(
+      within(header).getByTestId('cycle-builder-unsent-count'),
+    ).toHaveTextContent('3');
+    expect(
+      within(header).getByText(m.builder_header_swap_requests()),
+    ).toBeVisible();
+    expect(within(header).getByText(m.builder_header_unsent())).toBeVisible();
+    expect(within(header).queryByRole('button')).toBeNull();
+    expect(within(header).queryByRole('link')).toBeNull();
   });
 });

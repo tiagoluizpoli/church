@@ -74,6 +74,7 @@ import type { FailedAssignmentWrite } from './cycle-builder-cell-parts';
 import { CycleBuilderDateFilters } from './cycle-builder-date-filters';
 import { CycleBuilderDateStrip } from './cycle-builder-date-strip';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
+import type { BlockAvailability } from '@/features/scheduling/hooks/use-block-availability.types';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
@@ -96,6 +97,8 @@ interface Props {
   failedWrites?: FailedAssignmentWrite[];
   onRetryFailedWrite?: (failedWriteId: string) => void;
   onDismissFailedWrite?: (failedWriteId: string) => void;
+  /** Who answered available per block; absent before asking. */
+  blockAvailability?: BlockAvailability;
 }
 
 export function CycleBuilderMatrix(props: Props) {
@@ -560,6 +563,7 @@ export function CycleBuilderMatrix(props: Props) {
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
               <CycleBuilderBoardGrid
                 currentInstant={currentInstant}
+                blockAvailability={props.blockAvailability}
                 data={props.data}
                 timeZone={churchTimezone}
                 columns={columns}

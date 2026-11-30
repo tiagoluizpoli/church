@@ -43,6 +43,8 @@ export function CycleBuilderHeader({
   cycleStartDate,
   cycleEndDate,
   counts,
+  openSwapRequestCount = 0,
+  unsentCount = 0,
   syncedAt,
   isRefreshing,
 }: CycleBuilderHeaderProps) {
@@ -91,6 +93,24 @@ export function CycleBuilderHeader({
             label={m.builder_header_assigned()}
             value={counts.assignedCount}
           />
+          {/* Information only: the requests open on the board, and Enviar
+              atualizações sits in the work bar. */}
+          {openSwapRequestCount > 0 ? (
+            <HeaderStatChip
+              testIdOnValue
+              testId="cycle-builder-swap-request-count"
+              label={m.builder_header_swap_requests()}
+              value={openSwapRequestCount}
+            />
+          ) : null}
+          {unsentCount > 0 ? (
+            <HeaderStatChip
+              testIdOnValue
+              testId="cycle-builder-unsent-count"
+              label={m.builder_header_unsent()}
+              value={unsentCount}
+            />
+          ) : null}
         </div>
       </WorkspaceIntroPanel>
     </div>

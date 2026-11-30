@@ -1,14 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import type { now } from '@church/time';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { useBoardDragScroll } from '../../../hooks/use-cycle-board-drag-scroll';
-import type {
-  CycleBuilderData,
-  CycleBuilderEventSummary,
-} from '../../../hooks/use-cycle-builder';
-import type { CellDerived } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
   dateLabel,
   eventTimeBlocksOnDay,
@@ -16,23 +9,19 @@ import {
 } from '../../../utils/builder/cycle-builder-date.utils';
 import {
   buildFocusLabel,
-  type FocusedShift,
   focusKey,
 } from '../../../utils/builder/cycle-builder-shift-lookup.utils';
-import {
-  countCoveredPlaces,
-  staffingStatusClasses,
-} from '../../../utils/builder/cycle-builder-staffing.utils';
+import { staffingStatusClasses } from '../../../utils/builder/cycle-builder-staffing.utils';
 import {
   isActiveAssignment,
   isCancelledEvent,
 } from '../../../utils/scheduling-rules';
-import {
-  CycleBuilderCell,
-  type CycleBuilderCellSelectInput,
-  type MoveAssignmentInput,
-} from './cycle-builder-cell';
-import type { FailedAssignmentWrite } from './cycle-builder-cell-parts';
+import type {
+  BoardEmptyStateProps,
+  CycleBuilderBoardGridProps,
+} from './cycle-builder-board-grid.types';
+import { CycleBuilderCell } from './cycle-builder-cell';
+import { CycleBuilderShiftFooter } from './cycle-builder-shift-footer';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,11 +30,6 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
-
-interface BoardEmptyStateProps {
-  isFiltered: boolean;
-  onClearFilters: () => void;
-}
 
 /**
  * Filtering the board down to nothing used to leave one empty 320px column in a
@@ -78,30 +62,6 @@ function BoardEmptyState({ isFiltered, onClearFilters }: BoardEmptyStateProps) {
   );
 }
 
-interface CycleBuilderBoardGridProps {
-  currentInstant: ReturnType<typeof now>;
-  data: CycleBuilderData;
-  /** Church Timezone from the active-church status — never the browser's. */
-  timeZone: string;
-  columns: string[];
-  eventsForDate: Map<string, CycleBuilderEventSummary[]>;
-  cellDerivedByKey: Map<string, CellDerived>;
-  failedWritesByCell: Map<string, FailedAssignmentWrite[]>;
-  selectedVolunteerId?: string;
-  selectedVolunteerName?: string;
-  focusedKey?: string;
-  onFocusRequirement: (focused: FocusedShift) => void;
-  onClearFocus: () => void;
-  onSelectAssignment: (input: CycleBuilderCellSelectInput) => void;
-  onRemoveAssignment: (id: string) => void;
-  onMoveAssignment?: (input: MoveAssignmentInput) => void;
-  onRetryFailedWrite?: (failedWriteId: string) => void;
-  onDismissFailedWrite?: (failedWriteId: string) => void;
-  filtersAreDefault: boolean;
-  onClearFilters: () => void;
-  dragScroll: ReturnType<typeof useBoardDragScroll>;
-}
-
 /**
  * The board's own scroll surface: a grid of date columns, each holding its
  * events → included time blocks → shifts → role cells. Drag-to-scroll comes from
@@ -130,6 +90,7 @@ export function CycleBuilderBoardGrid({
   filtersAreDefault,
   onClearFilters,
   dragScroll,
+  blockAvailability,
 }: CycleBuilderBoardGridProps) {
   // Read once for every cell: below xl the rail is stacked under the board.
   const railIsBeside = useMediaQuery(XL_MEDIA_QUERY);
@@ -455,29 +416,13 @@ export function CycleBuilderBoardGrid({
                                       ))}
                                     </div>
                                     {shift.cancelled ? null : (
-                                      <p
-                                        className="border-t pt-2 text-right font-medium text-muted-foreground"
-                                        data-testid={`cycle-shift-footer-${shift.shiftId}`}
-                                      >
-                                        {(() => {
-                                          const needed =
-                                            shift.requirements.reduce(
-                                              (total, requirement) =>
-                                                total +
-                                                requirement.peopleNeeded,
-                                              0,
-                                            );
-                                          const empty =
-                                            needed - countCoveredPlaces(shift);
-                                          return empty === 0
-                                            ? m.builder_ui_full()
-                                            : empty === 1
-                                              ? m.builder_ui_empty_one()
-                                              : m.builder_ui_empty_many({
-                                                  count: empty,
-                                                });
-                                        })()}
-                                      </p>
+                                      <CycleBuilderShiftFooter
+                                        shift={shift}
+                                        available={blockAvailability?.availableByBlock.get(
+                                          eventTimeBlock.eventTimeBlockId,
+                                        )}
+                                        blockAvailability={blockAvailability}
+                                      />
                                     )}
                                   </section>
                                 ))}

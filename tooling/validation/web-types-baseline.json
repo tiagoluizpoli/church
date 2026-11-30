@@ -82,7 +82,6 @@
   "apps/web/src/features/scheduling/components/builder/assignment/assignment-chip.tsx": 3,
   "apps/web/src/features/scheduling/components/builder/assignment/assignment-picker.tsx": 4,
   "apps/web/src/features/scheduling/components/builder/assignment/suggestion-list.tsx": 3,
-  "apps/web/src/features/scheduling/components/builder/board/cycle-builder-board-grid.tsx": 2,
   "apps/web/src/features/scheduling/components/builder/board/cycle-builder-cell-parts.tsx": 7,
   "apps/web/src/features/scheduling/components/builder/board/cycle-builder-cell.tsx": 5,
   "apps/web/src/features/scheduling/components/builder/board/cycle-builder-date-strip.tsx": 5,

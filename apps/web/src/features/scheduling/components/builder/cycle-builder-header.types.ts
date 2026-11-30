@@ -10,6 +10,10 @@ export interface CycleBuilderHeaderProps {
   cycleStartDate?: string;
   cycleEndDate?: string;
   counts: CycleCountsSummary;
+  /** Open Swap requests on this Schedule; a badge only when above 0. */
+  openSwapRequestCount?: number;
+  /** Volunteers whose changes were not sent yet; a badge only when above 0. */
+  unsentCount?: number;
   /** Epoch ms of the last successful read of the builder query. */
   syncedAt?: number;
   isRefreshing?: boolean;

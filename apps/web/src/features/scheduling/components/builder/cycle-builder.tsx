@@ -58,6 +58,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { WorkspacePage } from '@/components/workspace-page';
+import type { BlockAvailability } from '@/features/scheduling/hooks/use-block-availability.types';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { randomId } from '@/shared/utils/id';
@@ -94,6 +95,8 @@ interface CycleBuilderProps {
   screenSwitch?: ReactNode;
   /** Publicar, owned by the route; shown while an Event can be published. */
   publishAction?: ReactNode;
+  /** Who answered available per block, for each Shift's footer; absent before asking. */
+  blockAvailability?: BlockAvailability;
 }
 
 const EMPTY_SWAP_REQUESTS: LeaderSwapRequest[] = [];
@@ -122,6 +125,7 @@ export function CycleBuilder({
   onOpenExport,
   screenSwitch,
   publishAction,
+  blockAvailability,
 }: CycleBuilderProps) {
   const { auditPanel } = appConfig.parked;
   // Below `lg` the work bar keeps its primary inline and folds the rest into "Mais ações".
@@ -297,6 +301,9 @@ export function CycleBuilder({
   // The Escala column of the work bar, in bar order; one primary at its end.
   const hasPublish = publishableEvents.length > 0 && Boolean(publishAction);
   const unsentCount = data.affectedVolunteerCount ?? 0;
+  const openSwapRequestCount = swapRequests.filter(
+    ({ status }) => status === 'open',
+  ).length;
   const sendUpdatesButton =
     unsentCount > 0 ? (
       <Button
@@ -364,6 +371,8 @@ export function CycleBuilder({
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
             counts={counts}
+            openSwapRequestCount={openSwapRequestCount}
+            unsentCount={unsentCount}
             syncedAt={syncedAt}
             isRefreshing={isRefreshing}
           />
@@ -379,6 +388,7 @@ export function CycleBuilder({
 
           <CycleBuilderMatrix
             data={data}
+            blockAvailability={blockAvailability}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
             selectedDates={selectedDates}

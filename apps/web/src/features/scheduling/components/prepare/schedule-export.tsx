@@ -1,6 +1,7 @@
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
+import { DownloadIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DatePickerField } from '@/components/date-picker-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -43,6 +44,7 @@ import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
 import { exportPartName } from '@/features/scheduling/utils/export/schedule-export-part-name';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
@@ -127,6 +129,8 @@ export function ScheduleExport({
   // Null: the Ministry's default, never remembered between exports.
   const [split, setSplit] = useState<ExportSplitBy[] | null>(null);
   const online = useOnlineState();
+  // Sized like the builder toolbar it sits in.
+  const isMobile = useMediaQuery('(max-width: 767px)');
   const { data } = useSchedule({ ministryId, cycleId });
   const groups = useEventGroups({ ministryId });
   const { data: roles } = useMinistryRoles({ ministryId });
@@ -182,8 +186,9 @@ export function ScheduleExport({
   return (
     <>
       <Button
+        type="button"
         variant="outline"
-        className="min-h-11 md:min-h-8"
+        size={isMobile ? 'touch' : 'sm'}
         onClick={() => {
           setCycle(null);
           setRange(null);
@@ -191,6 +196,7 @@ export function ScheduleExport({
           setOpen(true);
         }}
       >
+        <DownloadIcon />
         {m.export_open()}
       </Button>
       <ResponsiveFormSurface

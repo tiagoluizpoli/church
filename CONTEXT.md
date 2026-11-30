@@ -173,7 +173,7 @@ A Guardian known only by name and phone, with no login, as registered at the des
 _Avoid_: Visitor account, guest user
 
 **Check-in** (pt-BR: Check-in):
-A Child's stay in Kids at one Church, from the moment it is checked in until a volunteer releases it at check-out. A Guardian starts it by scanning a Check-in point with their own phone, or a desk volunteer starts it for them; it is never started before the Child is there. One scan may check in several Children of the same Family. A Child has at most one open Check-in, but once checked out it may be checked in again at once, as many times a day as needed, each time with a new Pickup code. A Check-in belongs to the EventTimeBlock it starts in; one still open when that block's last Shift in its Room ends is an anomaly for the Kids leaders, never taken as picked up.
+A Child's stay in Kids at one Church, from the moment it is checked in until a volunteer releases it at check-out. A Guardian starts it by scanning a Check-in point with their own phone, or a desk volunteer starts it for a Guardian or an Authorised adult who brought the Child; it is never started before the Child is there. One scan may check in several Children of the same Family. A Child has at most one open Check-in, but once checked out it may be checked in again at once, as many times a day as needed, each time with a new Pickup code. A Check-in belongs to the EventTimeBlock it starts in; one still open when its Ministry's Wrap-up time after the block's last Shift ends is an anomaly for the Kids leaders, never taken as picked up. A new Check-in of the same Child at that Church closes a forgotten one, recorded as never checked out.
 _Avoid_: Attendance (for the open stay), session, drop-off
 
 **Check-in point** (pt-BR: Ponto de check-in):
@@ -181,11 +181,11 @@ A place at the venue where Guardians check Children in, shown as a printed QR co
 _Avoid_: Station, kiosk, totem, room QR
 
 **Tag output** (pt-BR: Saída de etiquetas):
-How one Check-in point produces its Child tags and Guardian tags. A point with none still checks Children in, and they wait "sem etiqueta" until a tag is produced. Each point chooses its own, so a Church never depends on one kind of printer.
+How one Check-in point produces its Child tags and Guardian tags. A point with none still checks Children in, and they wait "sem etiqueta" until a tag is produced. Each tag is produced once: a Child tag may be produced again, a Guardian tag never once it has been produced. Each point chooses its own, so a Church never depends on one kind of printer.
 _Avoid_: Printer setting, print config
 
 **Virtual printer** (pt-BR: Impressora virtual):
-A Tag output that shows each tag on a page opened at the Check-in point, at label size, where the team may print it themselves. It needs no installed printer, and a real printer later replaces it at the same point.
+A Tag output that shows the tags still to be produced on a page opened at the Check-in point, at label size, where the team may print them themselves; it keeps no history of past tags. It needs no installed printer, and a real printer later replaces it at the same point.
 _Avoid_: Print preview, printer emulator (an emulator is a test tool, not this)
 
 **Room** (pt-BR: Sala):
@@ -193,7 +193,7 @@ A Sector where Children are checked in, in a Ministry that has check-in turned o
 _Avoid_: Classroom, area, check-in point
 
 **Room placement** (pt-BR: Sala fixa):
-A Kids leader's standing choice of the Room one Child goes to at their Church, whatever the Child's age, such as a five-year-old who stays in the nursery. It belongs to the Church, never to the Family, and lasts until a leader removes it. Without one, the app places the Child by age in an open Room; a Child that fits no open Room is still checked in, but as an anomaly the room's people must resolve at once.
+A Kids leader's standing choice of the Room one Child goes to at their Church, whatever the Child's age, such as a five-year-old who stays in the nursery. It belongs to the Church, never to the Family, and lasts until a leader removes it. Without one, the app places the Child by age in an open Room; a Child that fits no open Room is still checked in, into the first Room its Check-in point serves, marked as outside that Room's range, and raises a Kids alert until someone Moves it or accepts it there. A Child has one Room placement per Church, not one per weekday.
 _Avoid_: Room override, exception, preferred room
 
 **Move** (pt-BR: Mudança de sala):
@@ -201,7 +201,7 @@ A volunteer's or Kids leader's transfer of a checked-in Child to another Room. T
 _Avoid_: Transfer, re-check-in
 
 **Awaiting drop-off** (pt-BR: A caminho):
-A Child included in a Check-in made at a Check-in point that does not serve the Child's Room. The Child is not yet checked in: that happens when a Guardian scans a point serving the Room, where its Child tag prints. The Guardian is sent to that point by its name, never to the Room. A Child still awaiting when the Church's **drop-off window** runs out leaves the Check-in, and the Guardian is told.
+A Child included in a Check-in made at a Check-in point that does not serve the Child's Room. The Child is not yet checked in: that happens when a Guardian scans a point serving the Room, or the team at that point scans the Check-in's Pickup code or Guardian tag, and its Child tag prints there. The Guardian is sent to that point by its name, never to the Room. A Child still awaiting when the Church's **drop-off window** runs out leaves the Check-in and is shown as not arrived, worked out when read rather than by a timed job; the Guardian is told.
 _Avoid_: Pending check-in, reserved
 
 **Pickup code** (pt-BR: Código de retirada):
@@ -217,7 +217,7 @@ The label an adult keeps after a Check-in, carrying its Pickup code and naming t
 _Avoid_: Parent receipt, claim ticket, security tag
 
 **Authorised adult** (pt-BR: Autorizado para retirada):
-An adult who is not a Guardian, such as a babysitter or an aunt, whom a Guardian allows to pick up the Family's Children for one Check-in or until a chosen date, never indefinitely. Any Guardian may revoke it. An authorised adult has no login, cannot check Children in on their own phone, and is always checked against an identity document at pickup.
+An adult who is not a Guardian, such as a babysitter or an aunt, whom a Guardian allows to bring and pick up the Family's Children at one Church until a chosen date, never indefinitely. Any Guardian may revoke it. The authorisation has one link that always shows the Family's open Check-in there, if any. An authorised adult has no login and cannot check Children in on their own phone; the desk checks the Children in as brought by them. They are always checked against an identity document at pickup.
 _Avoid_: Delegate, pickup person, secondary guardian
 
 **Care stamp** (pt-BR: Selo de cuidado):
@@ -229,19 +229,19 @@ One short line a Guardian writes to print beside the Care stamps, saying how to 
 _Avoid_: Sticker note, care summary
 
 **Pickup restriction** (pt-BR: Restrição de retirada):
-A Church's own record that a named adult, Guardian or not, must not take a Child away from it, set by its Kids leadership after seeing a court order in person. A restricted Guardian stays in the Family but cannot check that Child in or out at that Church, and is told only to speak to the Kids leadership. It belongs to the Church, never to the Family, so it does not follow the Child to another Church.
+A Church's own record that a named Guardian must not take a Child away from it, set by its Kids leadership after seeing a court order in person; the reason is seen by Kids leaders only. A restricted Guardian stays in the Family but cannot check that Child in or out at that Church, receives no Calls or Notices about that Child there, cannot authorise another adult for it, and is told only to speak to the Kids leadership. An adult who is not a Guardian needs no restriction: without a Pickup code only a Release override lets them take a Child. It belongs to the Church, never to the Family, so it does not follow the Child to another Church.
 _Avoid_: Custody block, ban, removing a Guardian
 
 **Release override** (pt-BR: Liberação manual):
-A Kids leader's release of a Child to an adult who cannot show its pickup code, after checking that adult against the Family's Guardians. It records who released the Child, to whom and why. A plain volunteer cannot give one.
+A Kids leader's release of a Child to an adult who cannot show its pickup code, after checking that adult against the Family's Guardians. It records who released the Child, to whom, that an identity document was checked (never its number) and why. A plain volunteer cannot give one.
 _Avoid_: Manual checkout, bypass, forced checkout
 
 **Call** (pt-BR: Chamada):
-A request for a Child's Guardians to come to the Child's Room, meeting at the Check-in point that serves it, sent by the room's people or a Kids leader while the Child is checked in. It reaches every Guardian with an account who wants calls for that Check-in, and always the Guardian who made it. The reason stays inside the app; the lock screen only says the Child needs them. A Guardian answers "on my way" or "can't come"; a call nobody answers in the Church's set time is unanswered, and the room may call again or show it on the big screen. A volunteer closes it as resolved, with an optional note. A Child has one open call at a time, but may be called for again after that one is resolved, and every call stays in the Check-in's history.
+A request for a Child's Guardians to come to the Child's Room, meeting at the Check-in point that serves it, sent by the room's people or a Kids leader while the Child is checked in. It reaches every Guardian with an account who wants calls, and always the Guardian who made the Check-in; when an Authorised adult brought the Child, it reaches every Guardian, whatever they chose. While a call is open the room sees the Guardians' phone numbers. The reason stays inside the app; the lock screen only says the Child needs them. A Guardian answers "on my way" or "can't come"; a call nobody answers in the Church's set time is unanswered, and the room may call again or show it on the big screen. A volunteer closes it as resolved, with an optional note. A Child has one open call at a time, but may be called for again after that one is resolved, and every call stays in the Check-in's history.
 _Avoid_: Page, pager, summon, alert, notification (for a call), phone call (a volunteer ringing a Guardian contact is a phone call, not a Call)
 
 **Notice** (pt-BR: Aviso):
-A message telling a Guardian about a change to a Check-in that asks nothing of them, such as a Move or a Child leaving Awaiting drop-off. Each Guardian chooses whether to receive notices for every Check-in of the Family, only those they made, or none.
+A message telling a Guardian about a change to a Check-in that asks nothing of them, such as a Move or a Child leaving Awaiting drop-off. It goes to the Guardians who receive Calls for that Check-in.
 _Avoid_: Call, alert
 
 **Call number** (pt-BR: Número de chamada):
@@ -261,7 +261,7 @@ Everyone with an Assignment in the running Shift of a Ministry with check-in tur
 _Avoid_: Desk volunteer (as a separate role), staff
 
 **Kids alert** (pt-BR: Alerta do Kids):
-Something on a service day that needs a Kids leader now, such as a Child no open Room fits, a Check-in still open after the service, or a volunteer asking for the leadership at the door. It reaches the Kids leaders with an Assignment in the running Shift, or every Kids leader when none has one, and stays listed until one of them resolves it with a note.
+Something on a service day that needs a Kids leader now, such as a Child placed outside its Room's range, a Check-in still open after the service, or a volunteer asking for the leadership at the door. It reaches the Kids leaders with an Assignment in the running Shift, or every Kids leader when none has one, and stays listed until one of them resolves it with a note.
 _Avoid_: Anomaly, error, notification (for an alert), Call
 
 ## Time

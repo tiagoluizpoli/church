@@ -81,6 +81,8 @@ services:
     configs:
       - source: grafana-datasources
         target: /etc/grafana/provisioning/datasources/datasources.yaml
+      - source: grafana-alerting
+        target: /etc/grafana/provisioning/alerting/church.yaml
     ports:
       - target: 3000
         published: 3300
@@ -214,6 +216,92 @@ configs:
               spanEndTimeShift: 5m
               customQuery: true
               query: '{service="server"} |= "$$$${__trace.traceId}"'
+
+  # #923: production alerts to Telegram and ntfy (docs/operations/alerting.md).
+  # One group per rule and a 4 h repeat, so an outage can't flood either channel.
+  grafana-alerting:
+    content: |
+      apiVersion: 1
+      contactPoints:
+        - orgId: 1
+          name: church-alerts
+          receivers:
+            - uid: church-telegram
+              type: telegram
+              settings:
+                bottoken: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN is required}
+                chatid: "${TELEGRAM_CHAT_ID:?TELEGRAM_CHAT_ID is required}"
+                disable_web_page_preview: true
+            - uid: church-ntfy
+              type: webhook
+              settings:
+                url: https://ntfy.lunalabs.com.br/alerts-critical?template=grafana&auth=${NTFY_ALERTS_AUTH:?NTFY_ALERTS_AUTH is required}
+                httpMethod: POST
+      policies:
+        - orgId: 1
+          receiver: church-alerts
+          group_by: [alertname]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 4h
+      groups:
+        - orgId: 1
+          name: church-production
+          folder: Church
+          interval: 1m
+          rules:
+            - uid: church-error-log-spike
+              title: Production error-log spike
+              condition: C
+              for: 0s
+              noDataState: OK
+              execErrState: Error
+              annotations:
+                summary: More than 10 error lines from the production server in 5 minutes.
+              data:
+                - refId: A
+                  datasourceUid: loki
+                  relativeTimeRange: { from: 300, to: 0 }
+                  model:
+                    refId: A
+                    queryType: instant
+                    expr: sum(count_over_time({environment="production", service="server"} | json | level >= 50 [5m]))
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { refId: B, type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: B
+                    conditions: [{ evaluator: { type: gt, params: [10] } }]
+            - uid: church-outbox-drain-failing
+              title: Production outbox drain failing
+              condition: C
+              for: 0s
+              noDataState: OK
+              execErrState: Error
+              annotations:
+                summary: The production outbox poller's drain tick failed; notifications are not going out.
+              data:
+                - refId: A
+                  datasourceUid: loki
+                  relativeTimeRange: { from: 600, to: 0 }
+                  model:
+                    refId: A
+                    queryType: instant
+                    expr: sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" [10m]))
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { refId: B, type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: B
+                    conditions: [{ evaluator: { type: gt, params: [0] } }]
 
   alloy:
     content: |

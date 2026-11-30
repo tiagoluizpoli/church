@@ -1,0 +1,596 @@
+{
+  "journeys": [
+    {
+      "id": "t-antes",
+      "side": "team",
+      "title": "Antes das portas abrirem",
+      "about": "A sala abre no horário de antecedência da primeira escala. Quem está escalado no Kids vê um cartão no Início durante a sua janela (V4, V6); a liderança confere salas e voluntários e reforça a equipe se faltar gente; cada aparelho do balcão escolhe o seu ponto uma vez por culto. Daqui saem o Balcão, a Sala e a Liderança ao vivo.",
+      "steps": [
+        {
+          "key": "lider-inicio",
+          "shots": [["kids-equipe", "lider-inicio", "A"]],
+          "title": "Início da liderança",
+          "why": "Cartão \"Kids agora\" só para quem é Liderança do Kids (líder de um ministério com check-in, ou ChurchAdmin, V1). Leva à visão ao vivo.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "lider-escala",
+          "shots": [["kids-equipe", "lider-escala", "A"]],
+          "title": "Reforçar a equipe da sala",
+          "why": "Faltou gente: a liderança põe qualquer voluntário do ministério numa sala da escala em andamento; a pessoa vê a lista na hora. Quem não é voluntário precisa antes de um convite para o ministério (V16).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "sala-inicio",
+          "shots": [
+            ["kids-equipe", "sala-inicio", "A"],
+            ["kids-equipe", "sala-inicio", "B"],
+            ["kids-equipe", "sala-inicio", "C"]
+          ],
+          "title": "Início do voluntário da sala (3 variantes)",
+          "why": "\"Você está no Maternal · 9 crianças\": só aparece para quem tem escala na sala, da antecedência até o fim do tempo de encerramento (V4, V6). Atalhos para a Lista da sala e a Retirada.",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "inicio-balcao",
+          "shots": [["kids-equipe", "inicio-balcao", "A"]],
+          "title": "Início do voluntário do balcão",
+          "why": "Escalado num setor que não é sala (ex.: Recepção Kids): o cartão oferece \"Check-in no balcão\" e Retirada. Não existe flag de balcão, é só um setor da escala (V2).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "balcao-ponto",
+          "shots": [["kids-equipe", "balcao-ponto", "A"]],
+          "title": "Escolher o ponto do aparelho",
+          "why": "O aparelho do balcão lembra o seu ponto de check-in durante o culto, para não perguntar a cada família (V8).",
+          "col": 2,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["lider-inicio", "lider-escala", "falta gente"],
+        ["inicio-balcao", "balcao-ponto", "primeiro uso"]
+      ],
+      "links": [
+        {
+          "to": "t-balcao",
+          "label": "balcão pronto"
+        },
+        {
+          "to": "t-sala",
+          "label": "sala aberta"
+        },
+        {
+          "to": "t-lider",
+          "label": "liderança acompanha"
+        }
+      ]
+    },
+    {
+      "id": "t-balcao",
+      "side": "team",
+      "title": "Balcão: check-in de quem não escaneou",
+      "about": "Segunda chance, nunca o normal: a família sem celular, sem sinal ou sem bateria, e a família visitante. O voluntário busca famílias ligadas a esta igreja pelo nome do responsável ou da criança, marca as crianças e quem está entregando (quem fez o check-in é sempre chamado, D18). A etiqueta do responsável sai sempre. O balcão nunca cria vínculo de família. Depois daqui, a criança aparece na Lista da sala.",
+      "steps": [
+        {
+          "key": "inicio",
+          "shots": [
+            ["kids-equipe", "balcao-inicio", "A"],
+            ["kids-equipe", "balcao-inicio", "B"],
+            ["kids-equipe", "balcao-inicio", "C"]
+          ],
+          "title": "Quem chegou? (3 variantes)",
+          "why": "Busca por responsável ou criança, só famílias ligadas a esta igreja (V8). A: passo a passo; B: tudo numa página; C: cartões das famílias que costumam vir (precisa de histórico de presença, ainda em aberto no mapa).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "familia",
+          "shots": [
+            ["kids-equipe", "balcao-familia", "A"],
+            ["kids-equipe", "balcao-familia", "B"],
+            ["kids-equipe", "balcao-familia", "C"]
+          ],
+          "title": "Crianças e responsável (3 variantes)",
+          "why": "Marca as crianças e quem está entregando. Quem entrega é quem fez o check-in e será chamado (D18).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "feito",
+          "shots": [
+            ["kids-equipe", "balcao-feito", "A"],
+            ["kids-equipe", "balcao-feito", "B"],
+            ["kids-equipe", "balcao-feito", "C"]
+          ],
+          "title": "Check-in feito (3 variantes)",
+          "why": "Etiquetas produzidas neste ponto. Na v1 a saída é a Impressora virtual na tela; a impressão é um módulo plugável, feito por último.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "sem-resultado",
+          "shots": [["kids-equipe", "balcao-sem-resultado", "A"]],
+          "title": "Busca sem resultado",
+          "why": "Primeiro empurra para criar conta pelo QR do ponto (sem conta não há chamada no celular); só então \"Cadastrar visitante\".",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "visitante",
+          "shots": [["kids-equipe", "balcao-visitante", "A"]],
+          "title": "Cadastrar visitante",
+          "why": "Só nome e telefone do responsável, nome e nascimento das crianças. Sem consentimento, cuidados ou foto (LGPD); apagado em 30 dias se ninguém resgatar.",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "visitante-feito",
+          "shots": [["kids-equipe", "balcao-visitante-feito", "A"]],
+          "title": "Visitante: etiquetas",
+          "why": "A etiqueta do responsável traz código de retirada, número da chamada e o QR para resgatar o cadastro criando a conta. Visitante não recebe chamada no celular: a sala liga.",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "outro-ponto",
+          "shots": [["kids-equipe", "balcao-outro-ponto", "A"]],
+          "title": "Criança de outro ponto",
+          "why": "O balcão pode fazer check-in em qualquer sala; a criança aparece \"a caminho\" na sala dela até chegar lá.",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "restrita",
+          "shots": [["kids-equipe", "balcao-restrita", "A"]],
+          "title": "Criança com restrição",
+          "why": "Família com restrição para esta criança nesta igreja: a criança fica desabilitada, \"fale com a liderança do Kids\".",
+          "col": 3,
+          "row": 1
+        },
+        {
+          "key": "ausente",
+          "shots": [["kids-equipe", "balcao-responsavel-ausente", "A"]],
+          "title": "Responsável não está aqui",
+          "why": "Não há check-in no balcão em nome de um responsável ausente. Também não oferece cadastrar como visitante, que duplicaria a criança.",
+          "col": 4,
+          "row": 0
+        },
+        {
+          "key": "sem-etiqueta",
+          "shots": [["kids-equipe", "balcao-sem-etiqueta", "A"]],
+          "title": "Etiqueta não saiu",
+          "why": "O check-in continua; a criança fica \"sem etiqueta\" na lista, escreve-se nome e número à mão, e \"produzir etiqueta\" segue disponível (V10).",
+          "col": 4,
+          "row": 1
+        },
+        {
+          "key": "reimprimir",
+          "shots": [["kids-equipe", "balcao-reimprimir", "A"]],
+          "title": "Produzir etiqueta de novo",
+          "why": "A etiqueta da criança pode sair de novo, igual. A do responsável nunca: mesmo código = um papel perdido ainda vale; código novo = quebra a cópia offline do outro responsável (V9).",
+          "col": 5,
+          "row": 0
+        },
+        {
+          "key": "fora-do-ar",
+          "shots": [["kids-equipe", "balcao-fora-do-ar", "A"]],
+          "title": "App fora do ar",
+          "why": "Papel, nada é digitado depois. Os códigos de retirada offline dos responsáveis continuam aparecendo. Sem modo offline no balcão na v1 (V10).",
+          "col": 5,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["inicio", "familia", "escolheu a família"],
+        ["familia", "feito", "check-in"],
+        ["inicio", "sem-resultado", "não achou"],
+        ["sem-resultado", "visitante", "sem conta"],
+        ["visitante", "visitante-feito", "check-in"],
+        ["familia", "outro-ponto"],
+        ["familia", "restrita"],
+        ["familia", "ausente"],
+        ["feito", "sem-etiqueta", "impressora falhou"],
+        ["feito", "reimprimir", "etiqueta perdida"]
+      ],
+      "links": [
+        {
+          "to": "t-sala",
+          "label": "a criança entra na Lista da sala"
+        }
+      ]
+    },
+    {
+      "id": "t-sala",
+      "side": "team",
+      "title": "Sala: entrega e Lista da sala",
+      "about": "Sem passo de recebimento: o check-in já significa que a criança está ali, e ela aparece na Lista da sala na hora (V7). Quem está na sala vê, por criança, nome, idade, foto, cuidados consentidos, observação da etiqueta, responsáveis com foto e o estado da chamada (V4). A lista também mostra quem está \"a caminho\". É o ponto de partida da Chamada e da Retirada.",
+      "steps": [
+        {
+          "key": "lista",
+          "shots": [
+            ["kids-equipe", "sala-lista", "A"],
+            ["kids-equipe", "sala-lista", "B"],
+            ["kids-equipe", "sala-lista", "C"]
+          ],
+          "title": "Lista da sala (3 variantes)",
+          "why": "A: abas Lista / Retirada / Chamadas. B: Porta primeiro, a barra do código fixa embaixo, ao alcance do polegar. C: Rostos, cartões grandes porque o voluntário reconhece rostos.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "crianca",
+          "shots": [["kids-equipe", "crianca", "A"]],
+          "title": "Criança (detalhe)",
+          "why": "Tudo o que a sala pode ver (V4). Telefones só aparecem quando a chamada fica sem resposta ou para contato de visitante. Ações: chamar responsável, mudar de sala, etiqueta de novo.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "mudar",
+          "shots": [["kids-equipe", "mudar-sala", "A"]],
+          "title": "Mudar de sala",
+          "why": "Escolhe outra sala aberta e leva a criança até lá. Resolve sala cheia ou criança sem sala (V14).",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "mudar-feito",
+          "shots": [["kids-equipe", "mudar-sala-feito", "A"]],
+          "title": "Mudou de sala",
+          "why": "Os responsáveis recebem um aviso com o novo \"ponto X · sala Y\".",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "etiqueta",
+          "shots": [["kids-equipe", "etiqueta-de-novo", "A"]],
+          "title": "Etiqueta de novo",
+          "why": "Qualquer pessoa da equipe em serviço pode produzir de novo a etiqueta da criança, com o mesmo conteúdo (V9).",
+          "col": 1,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["lista", "crianca", "toca na criança"],
+        ["crianca", "mudar"],
+        ["mudar", "mudar-feito"],
+        ["crianca", "etiqueta"]
+      ],
+      "links": [
+        {
+          "to": "t-chamada",
+          "label": "chamar o responsável"
+        },
+        {
+          "to": "t-retirada",
+          "label": "responsável chega à porta"
+        },
+        {
+          "to": "g-culto",
+          "label": "aviso de mudança de sala"
+        }
+      ]
+    },
+    {
+      "id": "t-chamada",
+      "side": "team",
+      "title": "Chamada: a sala chama o responsável",
+      "about": "A sala escolhe um motivo e chama. Quem fez o check-in é sempre chamado, por notificação, sino e alerta no app (sem e-mail). A sala acompanha a resposta (\"Estou indo\" / \"Não posso ir\"). Sem resposta depois do tempo da igreja (padrão 2 min), ou ninguém pode vir: chamar de novo ou mostrar o número no telão. Uma chamada aberta por criança; encerra com uma nota opcional.",
+      "steps": [
+        {
+          "key": "chamar",
+          "shots": [["kids-equipe", "chamar", "A"]],
+          "title": "Chamar: motivo",
+          "why": "O motivo vai junto na notificação. Os motivos desta tela são um rascunho, nenhum ticket decidiu a lista.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "aguardando",
+          "shots": [["kids-equipe", "chamada-aguardando", "A"]],
+          "title": "Aguardando resposta",
+          "why": "A chamada fica na criança, na Lista da sala e na visão da liderança.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "indo",
+          "shots": [["kids-equipe", "chamada-indo", "A"]],
+          "title": "\"Estou indo\"",
+          "why": "O responsável respondeu; só resta encerrar quando ele chegar.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "resolver",
+          "shots": [["kids-equipe", "chamada-resolver", "A"]],
+          "title": "Encerrar chamada",
+          "why": "Encerra com uma nota opcional; o histórico fica guardado.",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "nao-pode",
+          "shots": [["kids-equipe", "chamada-nao-pode", "A"]],
+          "title": "\"Não posso ir\"",
+          "why": "Todos os responsáveis não podem vir: mesmas saídas da falta de resposta, e o telefone aparece.",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "sem-resposta",
+          "shots": [["kids-equipe", "chamada-sem-resposta", "A"]],
+          "title": "Sem resposta",
+          "why": "Passou o tempo da igreja: aparecem os telefones e as saídas \"Chamar de novo\" e \"Mostrar na tela\" (V4, V17).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "tela-enviada",
+          "shots": [["kids-equipe", "chamada-tela-enviada", "A"]],
+          "title": "Mostrada na tela",
+          "why": "Vai uma notificação silenciosa para quem está escalado na projeção: \"enviado para Carlos (Projeção)\" (V17).",
+          "col": 1,
+          "row": 2
+        },
+        {
+          "key": "tela-ninguem",
+          "shots": [["kids-equipe", "chamada-tela-ninguem", "A"]],
+          "title": "Ninguém na projeção",
+          "why": "Ninguém escalado no setor do telão: \"avise a projeção por outro meio\".",
+          "col": 2,
+          "row": 2
+        },
+        {
+          "key": "visitante",
+          "shots": [["kids-equipe", "chamada-visitante", "A"]],
+          "title": "Visitante: ligar",
+          "why": "Visitante não tem conta nem notificação: o número aparece para tocar e ligar, ao lado de \"Mostrar na tela\".",
+          "col": 0,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["chamar", "aguardando", "enviou"],
+        ["aguardando", "indo"],
+        ["indo", "resolver", "chegou"],
+        ["aguardando", "sem-resposta", "2 min"],
+        ["aguardando", "nao-pode"],
+        ["sem-resposta", "tela-enviada", "mostrar na tela"],
+        ["sem-resposta", "tela-ninguem"],
+        ["chamar", "visitante", "sem conta"]
+      ],
+      "links": [
+        {
+          "to": "t-tela",
+          "label": "número no telão"
+        },
+        {
+          "to": "t-lider",
+          "label": "sem resposta aparece ao vivo"
+        }
+      ]
+    },
+    {
+      "id": "t-retirada",
+      "side": "team",
+      "title": "Retirada: entregar na porta",
+      "about": "A Retirada é do ponto: as pessoas de todas as salas que um ponto atende dividem a porta e podem entregar qualquer criança delas (V11). Escaneia ou digita o código de retirada (ou a etiqueta do responsável), confere rosto, nome e documento contra os responsáveis e autorizados com foto, e entrega criança por criança. O check-in fecha na última entrega. Sem código, sem correspondência ou responsável com restrição: recusa e chama a liderança (V12).",
+      "steps": [
+        {
+          "key": "retirada",
+          "shots": [
+            ["kids-equipe", "retirada", "A"],
+            ["kids-equipe", "retirada", "B"],
+            ["kids-equipe", "retirada", "C"]
+          ],
+          "title": "Retirada (3 variantes)",
+          "why": "Escanear ou digitar o código. A: aba da sala; B: a mesma tela da lista; C: abre como folha de baixo. A criança \"sem sala\" do ponto aparece no topo (V14).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "lista",
+          "shots": [["kids-equipe", "retirada-lista", "A"]],
+          "title": "Conferir e entregar",
+          "why": "Responsáveis e autorizados com foto (\"conferir documento\"). \"Entregar Ana\" por criança; criança de outro ponto mostra onde está, sem botão (V11).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "entregue",
+          "shots": [["kids-equipe", "retirada-entregue", "A"]],
+          "title": "Ana entregue",
+          "why": "Fica registrado quem entregou, para quem e quando.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "fechada",
+          "shots": [["kids-equipe", "retirada-fechada", "A"]],
+          "title": "Check-in encerrado",
+          "why": "Fecha na última entrega; uma criança que nunca chegou ao ponto sai do check-in.",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "restrita",
+          "shots": [["kids-equipe", "retirada-restrita", "A"]],
+          "title": "Responsável com restrição",
+          "why": "Faixa vermelha \"não pode retirar a Ana · chame a liderança\", sem motivo. Outro responsável que pode retirar ainda entrega (V12).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "sem-par",
+          "shots": [["kids-equipe", "retirada-sem-par", "A"]],
+          "title": "Código não encontrado",
+          "why": "Sem código ou sem correspondência: recusa e chama a liderança.",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "lideranca",
+          "shots": [["kids-equipe", "lideranca-chamada", "A"]],
+          "title": "Liderança chamada",
+          "why": "Vira um Alerta do Kids para a liderança em serviço (V13); ela decide a liberação sem código.",
+          "col": 3,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["retirada", "lista", "código lido"],
+        ["lista", "entregue", "entregar"],
+        ["entregue", "fechada", "última criança"],
+        ["lista", "restrita"],
+        ["retirada", "sem-par", "não achou"],
+        ["restrita", "lideranca"],
+        ["sem-par", "lideranca"]
+      ],
+      "links": [
+        {
+          "to": "t-lider",
+          "label": "chamar liderança → alerta"
+        }
+      ]
+    },
+    {
+      "id": "t-lider",
+      "side": "team",
+      "title": "Liderança: Kids agora",
+      "about": "Uma visão ao vivo para a liderança do Kids: Alertas do Kids primeiro (criança sem sala, check-in não encerrado, \"chamaram a liderança\"), depois cada sala aberta com crianças contra a capacidade e voluntários, e as chamadas abertas e sem resposta. A capacidade mede, nunca bloqueia. Cada alerta fica listado até um líder resolver com uma nota (V13).",
+      "steps": [
+        {
+          "key": "ao-vivo",
+          "shots": [
+            ["kids-equipe", "lider-ao-vivo", "A"],
+            ["kids-equipe", "lider-ao-vivo", "B"],
+            ["kids-equipe", "lider-ao-vivo", "C"]
+          ],
+          "title": "Kids agora no celular (3 variantes)",
+          "why": "A: Lista (alertas, salas, chamadas). B: Salas em blocos com medidor de capacidade. C: Caixa de alertas, que também põe as chamadas sem resposta na caixa da liderança, ao contrário de V13.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "alerta",
+          "shots": [["kids-equipe", "lider-alerta", "A"]],
+          "title": "Alerta: chamaram a liderança",
+          "why": "Detalhe do alerta, resolvido com uma nota.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "liberar",
+          "shots": [["kids-equipe", "lider-liberar", "A"]],
+          "title": "Liberar sem código",
+          "why": "Confere o adulto contra os responsáveis da família (foto, nome, documento) e registra para quem e por quê. O protótipo guarda o número do documento: decidir.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "sem-sala",
+          "shots": [["kids-equipe", "lider-sem-sala", "A"]],
+          "title": "Criança sem sala",
+          "why": "Nenhuma sala aberta serve a idade: mover para uma sala aberta, abrir uma sala na hora ou fixar a sala da criança (V14).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "crianca",
+          "shots": [["kids-equipe", "lider-crianca", "A"]],
+          "title": "Sala fixa e restrição",
+          "why": "Definidas na criança nesta igreja: sala por dia da semana e quem não pode retirar (motivo só para administradores).",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "desktop",
+          "shots": [
+            ["kids-equipe", "lider-ao-vivo-desktop", "A"],
+            ["kids-equipe", "lider-ao-vivo-desktop", "B"],
+            ["kids-equipe", "lider-ao-vivo-desktop", "C"]
+          ],
+          "title": "Kids agora no computador (3 variantes)",
+          "why": "As mesmas três variantes na tela larga, com o cabeçalho padrão do app.",
+          "col": 0,
+          "row": 2,
+          "wide": true
+        }
+      ],
+      "edges": [
+        ["ao-vivo", "alerta", "toca no alerta"],
+        ["alerta", "liberar", "sem código"],
+        ["ao-vivo", "sem-sala"],
+        ["sem-sala", "crianca", "fixar sala"]
+      ],
+      "links": [
+        {
+          "to": "t-pos-culto",
+          "label": "fim da última escala"
+        },
+        {
+          "to": "t-sala",
+          "label": "toca numa sala"
+        }
+      ]
+    },
+    {
+      "id": "t-tela",
+      "side": "team",
+      "title": "Telão: a projeção mostra o número",
+      "about": "Por enquanto o telão é alcançado por notificação para quem está escalado no setor do telão (ex.: Mídia › Projeção), escolhido pelo ChurchAdmin. A pessoa digita o número no ProPresenter à mão; automatizar fica no futuro do mapa. Postos compartilhados (Stations) são outro esforço (V17).",
+      "steps": [
+        {
+          "key": "push",
+          "shots": [["kids-equipe", "tela-push", "A"]],
+          "title": "Notificações da projeção",
+          "why": "Notificação silenciosa \"Mostrar na tela: 23 · Ana\" e depois \"Pode tirar: 23\" quando a chamada é resolvida ou o responsável diz \"Estou indo\".",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "tela",
+          "shots": [["kids-equipe", "tela", "A"]],
+          "title": "Página Tela",
+          "why": "Para se atualizar: números abertos, há quanto tempo, e \"já está na tela\".",
+          "col": 1,
+          "row": 0
+        }
+      ],
+      "edges": [["push", "tela", "abre o app"]],
+      "links": []
+    },
+    {
+      "id": "t-pos-culto",
+      "side": "team",
+      "title": "Depois do culto",
+      "about": "No fim da última escala as salas param de receber check-in, mas a retirada continua durante o tempo de encerramento do ministério (V5). Quando ele acaba, cada check-in ainda aberto vira um Alerta do Kids. Nunca fecha sozinho: a liderança fecha com um motivo (V15). Não existe \"encerrar culto\".",
+      "steps": [
+        {
+          "key": "pos",
+          "shots": [["kids-equipe", "lider-pos-culto", "A"]],
+          "title": "Depois do culto",
+          "why": "\"Retirada até 12:30\" e quantas crianças faltam por sala.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "nao-encerrado",
+          "shots": [["kids-equipe", "lider-nao-encerrado", "A"]],
+          "title": "Check-in não encerrado",
+          "why": "Fechar com motivo: \"retirado sem registro\", \"confirmado com o responsável por telefone\" ou \"outro\" + nota. Fica registrado.",
+          "col": 1,
+          "row": 0
+        }
+      ],
+      "edges": [["pos", "nao-encerrado", "fim do encerramento"]],
+      "links": []
+    }
+  ]
+}

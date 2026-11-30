@@ -673,6 +673,48 @@ describe('Assign board route: publish', () => {
     );
   });
 
+  it('reads the open places afresh when the confirmation opens, after places were filled', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: ['ana'] }),
+    );
+    let gapCount = 1;
+    getSchedule.mockImplementation(async () => ({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount,
+    }));
+    publishCycle.mockResolvedValue({ published: true });
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    const publish = await screen.findByRole('button', {
+      name: m.builder_ui_publish(),
+    });
+    await waitFor(() => expect(getSchedule).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The leader filled the last place after the summary was read.
+    gapCount = 0;
+    await user.click(publish);
+    const dialog = await screen.findByRole('dialog', {
+      name: m.builder_ui_publish_title(),
+    });
+    expect(
+      await within(dialog).findByText(m.builder_ui_publish_full()),
+    ).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    expect(publishCycle).toHaveBeenCalledExactlyOnceWith(
+      'cycle-1',
+      { confirmBelowFull: false },
+      { ministryId: 'ministry-1' },
+    );
+  });
+
   it('does not count a started Shift below its headcount as below full', async () => {
     // The Shift started an hour before now; nobody is on it.
     getCycleBuilderData.mockResolvedValue(

@@ -40,7 +40,8 @@ export function SchedulePublish({
     setOpen(false);
     setRefusedGapCount(undefined);
   };
-  const { data } = useSchedule({ ministryId, cycleId });
+  const schedule = useSchedule({ ministryId, cycleId });
+  const { data } = schedule;
   // The answers panel's own read: who was asked and who answered.
   const answers = useQuery({
     queryKey: ['availability-status', cycleId, ministryId],
@@ -86,6 +87,14 @@ export function SchedulePublish({
         builderErrorMessage({ error, fallback: m.common_publish_failed() }),
       ),
   });
+  // The board changes the open places as the leader works; the summary does not
+  // follow it, so the confirmation reads it again and waits for that read.
+  const openConfirmation = () => {
+    setOpen(true);
+    void schedule.refetch();
+    if (answers.isEnabled) void answers.refetch();
+  };
+  const reading = schedule.isFetching || answers.isFetching;
   if (!data) return null;
   const pending = answers.data
     ? answers.data.asked - answers.data.confirmed
@@ -97,7 +106,7 @@ export function SchedulePublish({
         type="button"
         className={className}
         disabled={publish.isPending}
-        onClick={() => setOpen(true)}
+        onClick={openConfirmation}
       >
         {publish.isPending ? <Spinner /> : null}
         {m.builder_ui_publish()}
@@ -125,7 +134,7 @@ export function SchedulePublish({
               {m.builder_ui_cancel()}
             </Button>
             <Button
-              disabled={publish.isPending}
+              disabled={publish.isPending || reading}
               onClick={() => publish.mutate()}
             >
               {publish.isPending ? <Spinner /> : null}

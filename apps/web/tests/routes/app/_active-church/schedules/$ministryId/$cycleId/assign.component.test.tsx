@@ -11,6 +11,7 @@ import { renderRoute } from '@/tests/setup/render-route';
 const getCycleBuilderData = vi.fn();
 const listMinistrySwapRequests = vi.fn();
 const getSchedule = vi.fn();
+const getCycleAvailabilityStatus = vi.fn();
 const toastError = vi.fn();
 const toastSuccess = vi.fn();
 const toastWarning = vi.fn();
@@ -23,6 +24,8 @@ vi.mock('@/utils/api-instances', async () => ({
     listMinistrySwapRequests: (...args: unknown[]) =>
       listMinistrySwapRequests(...args),
     getSchedule: (...args: unknown[]) => getSchedule(...args),
+    getCycleAvailabilityStatus: (...args: unknown[]) =>
+      getCycleAvailabilityStatus(...args),
     publishCycle: (...args: unknown[]) => publishCycle(...args),
     // Read by the Exportar button on the board.
     getEventGroups: async () => ({ groups: [] }),
@@ -76,6 +79,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listMinistrySwapRequests.mockResolvedValue({ schedules: [] });
   getSchedule.mockResolvedValue(SCHEDULE);
+  getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
   getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
   getCycleBuilderData.mockResolvedValue({
     cycle: {
@@ -486,13 +490,27 @@ it('preserves the current board destination when the session expires after switc
   expect(router.state.location.search).toEqual({ redirect: path });
 });
 
-interface PublishableBoardInput {
-  assignedVolunteerIds: string[];
+interface AnswersReadInput {
+  asked: number;
+  confirmed?: number;
 }
 
-/** One assigning Event with one future Shift asking for a single person. */
-function publishableBoard({ assignedVolunteerIds }: PublishableBoardInput) {
-  const start = '2030-08-02T09:00:00.000Z';
+/** The answers panel's read: how many were asked and how many answered. */
+function answersRead({ asked, confirmed = asked }: AnswersReadInput) {
+  return { asked, confirmed, volunteers: [], answerBy: null };
+}
+
+interface PublishableBoardInput {
+  assignedVolunteerIds: string[];
+  /** The Shift's start; it lies ahead unless a test says otherwise. */
+  start?: string;
+}
+
+/** One assigning Event with one Shift asking for a single person. */
+function publishableBoard({
+  assignedVolunteerIds,
+  start = '2030-08-02T09:00:00.000Z',
+}: PublishableBoardInput) {
   const end = '2030-08-02T11:00:00.000Z';
   const assignments = assignedVolunteerIds.map((volunteerId) => ({
     id: `assignment-${volunteerId}`,
@@ -553,8 +571,8 @@ function publishableBoard({ assignedVolunteerIds }: PublishableBoardInput) {
   };
 }
 
-/** Opens the board, then Publish and the dialog's own Publish. */
-async function publishFromBoard() {
+/** Opens the board, then Publish; resolves to the confirmation. */
+async function openPublishConfirmation() {
   const user = userEvent.setup();
   renderRoute({
     initialPath: '/app/schedules/ministry-1/cycle-1/assign',
@@ -563,7 +581,15 @@ async function publishFromBoard() {
   await user.click(
     await screen.findByRole('button', { name: m.builder_ui_publish() }),
   );
-  const dialog = await screen.findByRole('dialog');
+  const dialog = await screen.findByRole('dialog', {
+    name: m.builder_ui_publish_title(),
+  });
+  return { user, dialog };
+}
+
+/** Opens the board, then Publish and the dialog's own Publish. */
+async function publishFromBoard() {
+  const { user, dialog } = await openPublishConfirmation();
   await user.click(
     within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
   );
@@ -571,13 +597,27 @@ async function publishFromBoard() {
 }
 
 describe('Assign board route: publish', () => {
-  it('publishes a fully staffed board without confirming below the target', async () => {
+  beforeEach(() => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount: 0,
+    });
+  });
+
+  it('publishes a full Schedule unconfirmed, refreshes the board and the summary, and closes', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),
     );
     publishCycle.mockResolvedValue({ published: true });
 
-    await publishFromBoard();
+    const { dialog } = await openPublishConfirmation();
+    expect(within(dialog).getByText(m.builder_ui_publish_full())).toBeVisible();
+    const boardReads = getCycleBuilderData.mock.calls.length;
+    const summaryReads = getSchedule.mock.calls.length;
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
@@ -589,17 +629,41 @@ describe('Assign board route: publish', () => {
       { confirmBelowFull: false },
       { ministryId: 'ministry-1' },
     );
+    expect(getCycleBuilderData.mock.calls.length).toBeGreaterThan(boardReads);
+    expect(getSchedule.mock.calls.length).toBeGreaterThan(summaryReads);
     expect(toastWarning).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('confirms below the target when the board has an empty place', async () => {
+  it("confirms the summary's open places and the unanswered people, and says publishing notifies and can't be undone", async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: [] }),
     );
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount: 2,
+    });
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 9, confirmed: 2 }),
+    );
     publishCycle.mockResolvedValue({ published: true });
 
-    await publishFromBoard();
+    const { user, dialog } = await openPublishConfirmation();
+    expect(
+      within(dialog).getByText(m.prepare_publish_gaps_other({ count: 2 })),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        m.prepare_publish_unanswered_other({ count: 7 }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(m.prepare_publish_notifications()),
+    ).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
     expect(publishCycle).toHaveBeenCalledExactlyOnceWith(
@@ -609,7 +673,59 @@ describe('Assign board route: publish', () => {
     );
   });
 
-  it('says publishing failed when the request is refused with an error', async () => {
+  it('does not count a started Shift below its headcount as below full', async () => {
+    // The Shift started an hour before now; nobody is on it.
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({
+        assignedVolunteerIds: [],
+        start: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      }),
+    );
+    publishCycle.mockResolvedValue({ published: true });
+
+    const { user, dialog } = await openPublishConfirmation();
+    expect(within(dialog).getByText(m.builder_ui_publish_full())).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    expect(publishCycle).toHaveBeenCalledExactlyOnceWith(
+      'cycle-1',
+      { confirmBelowFull: false },
+      { ministryId: 'ministry-1' },
+    );
+  });
+
+  it('words one open place and one unanswered person in the singular', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [] }),
+    );
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'asking',
+      gapCount: 1,
+    });
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 2 }),
+    );
+
+    const { dialog } = await openPublishConfirmation();
+    expect(
+      within(dialog).getByText(m.prepare_publish_gaps_one({ count: 1 })),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(m.prepare_publish_unanswered_one({ count: 1 })),
+    ).toBeVisible();
+    expect(m.prepare_publish_gaps_one({ count: 1 }, { locale: 'pt-BR' })).toBe(
+      '1 vaga ainda precisa de pessoas. Publicar mesmo assim?',
+    );
+    expect(
+      m.prepare_publish_unanswered_one({ count: 1 }, { locale: 'pt-BR' }),
+    ).toBe('1 pessoa ainda não respondeu à disponibilidade.');
+  });
+
+  it('keeps the confirmation open and says publishing failed when the request errors', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),
     );
@@ -622,10 +738,27 @@ describe('Assign board route: publish', () => {
         m.common_publish_failed(),
       ),
     );
+    expect(screen.getByRole('dialog')).toBeVisible();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
-  it('asks to confirm with the server gap count when publish is refused', async () => {
+  it('publishes nothing when the confirmation is cancelled', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: ['ana'] }),
+    );
+
+    const { user, dialog } = await openPublishConfirmation();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_cancel() }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(publishCycle).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog open with the server gap count when publish is refused', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),
     );
@@ -637,12 +770,12 @@ describe('Assign board route: publish', () => {
 
     const confirmation = await screen.findByRole('dialog');
     expect(
-      within(confirmation).getByText(
+      await within(confirmation).findByText(
         m.prepare_publish_gaps_other({ count: 2 }),
       ),
     ).toBeVisible();
-    expect(getCycleBuilderData).toHaveBeenCalledTimes(2);
     expect(toastWarning).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
     await user.click(
       within(confirmation).getByRole('button', {
         name: m.builder_ui_publish(),
@@ -656,7 +789,9 @@ describe('Assign board route: publish', () => {
       { confirmBelowFull: true },
       { ministryId: 'ministry-1' },
     );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 
   it('forgets the refusal when the leader cancels the confirmation', async () => {

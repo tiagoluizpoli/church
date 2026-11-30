@@ -899,7 +899,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/application/db-outbox-drainer.ts',
     'apps/web/src/features/notifications/lib/notification-render.ts',
     'apps/web/src/features/notifications/lib/notification-navigation.ts',
-    'apps/web/src/features/scheduling/components/prepare/schedule-publish.tsx',
+    'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: ['tests/scheduling/us4-schedule-publish.spec.ts'],

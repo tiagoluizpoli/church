@@ -42,7 +42,6 @@ import type {
 } from '@/features/scheduling/components/prepare/prepare-panel.types';
 import { prepareParticipationQuery } from '@/features/scheduling/components/prepare/prepare-participation-query';
 import { ScheduleAsk } from '@/features/scheduling/components/prepare/schedule-ask';
-import { SchedulePublish } from '@/features/scheduling/components/prepare/schedule-publish';
 import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
 import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
@@ -272,13 +271,6 @@ function PrepareWorkspaceRoute() {
           {!readOnly && (stage === 'to_prepare' || stage === 'not_serving') ? (
             <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
           ) : null}
-          {!pastCycle ? (
-            <SchedulePublish
-              ministryId={ministryId}
-              cycleId={cycleId}
-              unanswered={pendingAnswers}
-            />
-          ) : null}
           {openSwapRequestCount > 0 ? (
             <Link
               to="/app/schedules/$ministryId/$cycleId/assign"
@@ -293,15 +285,7 @@ function PrepareWorkspaceRoute() {
           ) : null}
         </div>
       ) : null,
-    [
-      stage,
-      readOnly,
-      pastCycle,
-      pendingAnswers,
-      openSwapRequestCount,
-      ministryId,
-      cycleId,
-    ],
+    [stage, readOnly, openSwapRequestCount, ministryId, cycleId],
   );
 
   // First in the action bar, ahead of the Respostas bar's own actions.

@@ -213,6 +213,32 @@ it('keeps a published Schedule preparable without asking again, so an added Even
   ).not.toBeInTheDocument();
 });
 
+it.each([
+  'asking',
+  'assigning',
+  'published',
+] as const)('offers no Publicar and no Enviar atualizações while %s: both live on Montar escala', async (stage) => {
+  api.getSchedule.mockResolvedValue({
+    ...SCHEDULE,
+    stage,
+    gapCount: 1,
+    affectedVolunteerCount: 2,
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  await screen.findByTestId('availability-status-actions');
+  expect(
+    screen.queryByRole('button', { name: m.builder_ui_publish() }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', {
+      name: m.builder_send_updates({ count: 2 }),
+    }),
+  ).not.toBeInTheDocument();
+});
+
 it('puts the screen switch first in the Respostas row once availability is asked', async () => {
   api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
   renderRoute({

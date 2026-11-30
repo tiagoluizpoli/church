@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+/** Tailwind's `lg` breakpoint, for the layout choices JS makes alongside `lg:` classes. */
+export const LG_MEDIA_QUERY = '(min-width: 64rem)';
+
 /** Tailwind's `xl` breakpoint, for the layout choices JS makes alongside `xl:` classes. */
 export const XL_MEDIA_QUERY = '(min-width: 80rem)';
 

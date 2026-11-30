@@ -10,6 +10,9 @@ export interface ScheduleExportProps {
   initialOpen?: boolean;
   /** Called once when it opened at once. */
   onOpened?: () => void;
+  /** Opened from outside (a work bar button or menu row): no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Formato: a file the server renders, or the workbook built here. */

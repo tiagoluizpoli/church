@@ -111,8 +111,15 @@ export function ScheduleExport({
   cycleId,
   initialOpen = false,
   onOpened,
+  open: controlledOpen,
+  onOpenChange,
 }: ScheduleExportProps) {
-  const [open, setOpen] = useState(initialOpen);
+  const [ownOpen, setOwnOpen] = useState(initialOpen);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the first render opens at once
   useEffect(() => {
     if (initialOpen) onOpened?.();
@@ -155,9 +162,22 @@ export function ScheduleExport({
   // The server renders only what the leader asked to see: the first preview
   // on opening, then each Atualizar prévia; settings changes alone send nothing.
   const [applied, setApplied] = useState<AppliedExport | null>(null);
+  // Each opening starts over at the whole Cycle and the Ministry's default split.
+  const [wasOpen, setWasOpen] = useState(open);
+  const opening = open && !wasOpen;
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (opening) {
+      setCycle(null);
+      setRange(null);
+      setSplit(null);
+      setApplied(null);
+    }
+  }
   const shown = applied ?? current;
   // Set while rendering, so the first preview's requests start with this render.
-  if (ready && !applied) setApplied(current);
+  // An opening render still holds the last settings: the next one applies.
+  if (ready && !applied && !opening) setApplied(current);
   const changing =
     applied !== null && JSON.stringify(applied) !== JSON.stringify(current);
   const query = {
@@ -201,21 +221,17 @@ export function ScheduleExport({
   const formatOption = FORMATS.find((item) => item.format === shown.choice);
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size={isMobile ? 'touch' : 'sm'}
-        onClick={() => {
-          setCycle(null);
-          setRange(null);
-          setSplit(null);
-          setApplied(null);
-          setOpen(true);
-        }}
-      >
-        <DownloadIcon />
-        {m.export_open()}
-      </Button>
+      {controlledOpen === undefined ? (
+        <Button
+          type="button"
+          variant="outline"
+          size={isMobile ? 'touch' : 'sm'}
+          onClick={() => setOpen(true)}
+        >
+          <DownloadIcon />
+          {m.export_open()}
+        </Button>
+      ) : null}
       <ResponsiveFormSurface
         open={open}
         onOpenChange={setOpen}

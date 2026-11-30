@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -16,14 +16,21 @@ import { adminApi } from '@/utils/api-instances';
 interface SchedulePublishProps {
   ministryId: string;
   cycleId: string;
-  unanswered?: number;
+  /** Touch-sized below `lg`, filling its row beside "Mais ações". */
+  className?: string;
 }
 
-/** Publishing needs the Schedule summary, not the full assignment board. */
+/**
+ * Montar escala's Publicar, the Schedule's one way to publish. Its rules come
+ * from the Schedule summary, not the board: the open places are the server's
+ * `gapCount`, which leaves out started Shifts, and the unanswered warning is
+ * the answers panel's count of people asked who have not answered. The board decides whether
+ * it shows.
+ */
 export function SchedulePublish({
   ministryId,
   cycleId,
-  unanswered,
+  className,
 }: SchedulePublishProps) {
   const [open, setOpen] = useState(false);
   // The server refused the publish as below target, with this many places open.
@@ -34,6 +41,16 @@ export function SchedulePublish({
     setRefusedGapCount(undefined);
   };
   const { data } = useSchedule({ ministryId, cycleId });
+  // The answers panel's own read: who was asked and who answered.
+  const answers = useQuery({
+    queryKey: ['availability-status', cycleId, ministryId],
+    enabled:
+      data !== undefined &&
+      data.stage !== 'to_prepare' &&
+      data.stage !== 'not_serving',
+    queryFn: () =>
+      adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
+  });
   const queryClient = useQueryClient();
   async function refreshSchedule() {
     await Promise.all([
@@ -69,38 +86,16 @@ export function SchedulePublish({
         builderErrorMessage({ error, fallback: m.common_publish_failed() }),
       ),
   });
-  const sendUpdates = useMutation({
-    mutationFn: () => adminApi.sendScheduleUpdates(cycleId, { ministryId }),
-    onSuccess: async () => {
-      await refreshSchedule();
-      toast.success(m.schedule_updates_sent());
-    },
-    onError: (error) =>
-      toast.error(
-        builderErrorMessage({ error, fallback: m.schedule_updates_failed() }),
-      ),
-  });
-  if (!data || data.cycle.state === 'past') return null;
-  if (data.stage === 'published')
-    return data.affectedVolunteerCount > 0 ? (
-      <Button
-        className="min-h-11 md:min-h-8"
-        disabled={sendUpdates.isPending}
-        onClick={() => sendUpdates.mutate()}
-      >
-        {sendUpdates.isPending ? <Spinner /> : null}
-        {m.builder_send_updates({ count: data.affectedVolunteerCount })}
-      </Button>
-    ) : null;
-  if (data.stage !== 'asking' && data.stage !== 'assigning') return null;
-  const pending =
-    unanswered ?? (data.asking ? data.asking.asked - data.asking.confirmed : 0);
+  if (!data) return null;
+  const pending = answers.data
+    ? answers.data.asked - answers.data.confirmed
+    : 0;
   const openPlaces = refusedGapCount ?? data.gapCount;
   return (
     <>
       <Button
-        className="min-h-11 md:min-h-8"
-        variant={data.stage === 'asking' ? 'outline' : 'default'}
+        type="button"
+        className={className}
         disabled={publish.isPending}
         onClick={() => setOpen(true)}
       >

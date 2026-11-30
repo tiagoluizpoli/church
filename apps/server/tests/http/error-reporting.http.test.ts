@@ -1,4 +1,6 @@
 // biome-ignore-all lint/style/useNamingConvention: Sentry event fields are snake_case on the wire
+import { appConfig } from '@church/app-config';
+import { m } from '@church/i18n/messages';
 import {
   afterAll,
   beforeAll,
@@ -11,6 +13,7 @@ import {
 import { z } from 'zod';
 import { ChurchId, UserId } from '@/domain/branded-ids';
 import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
+import { registerErrorReportTunnel } from '@/main/fastify/error-report-tunnel';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import {
@@ -151,6 +154,86 @@ describe('server error reporting', () => {
   it('never reports a database connection failure', async () => {
     const res = await inject('GET', '/boom/connection');
     expect(res.statusCode).toBe(503);
+    expect(await reports.settle()).toEqual([]);
+  });
+});
+
+describe('a Fastify client error', () => {
+  const tunnelPath = appConfig.errorReportTunnel.path;
+  const lines: string[] = [];
+  let clientApp: FastifyTypedInstance;
+
+  beforeAll(async () => {
+    clientApp = await createFastify({
+      locale: testLocale,
+      errorReporter: testErrorReporter,
+      logStream: { write: (line: string) => lines.push(line) },
+    });
+    registerErrorReportTunnel({
+      app: clientApp,
+      dsn: 'http://public@127.0.0.1:9/1',
+      environment: REPORT_ENVIRONMENT,
+      settings: {
+        path: tunnelPath,
+        windowMs: 60_000,
+        maxRequests: 100,
+        forwardTimeoutMs: 1000,
+      },
+    });
+    await clientApp.ready();
+  });
+
+  afterAll(async () => clientApp.close());
+
+  beforeEach(() => {
+    lines.length = 0;
+  });
+
+  it.each([
+    {
+      name: 'an unsupported content type',
+      status: 415,
+      contentType: 'application/x-sentry-envelope',
+      payload: '{}',
+    },
+    {
+      name: 'a body over the route limit',
+      status: 413,
+      contentType: 'text/plain;charset=UTF-8',
+      payload: 'x'.repeat(256 * 1024 + 1),
+    },
+    {
+      name: 'malformed JSON',
+      status: 400,
+      contentType: 'application/json',
+      payload: '{"not json',
+    },
+  ])('answers $status for $name, logs a warning and never reports it', async ({
+    status,
+    contentType,
+    payload,
+  }) => {
+    const res = await clientApp.inject({
+      method: 'POST',
+      url: tunnelPath,
+      headers: { 'content-type': contentType },
+      payload,
+    });
+
+    expect(res.statusCode).toBe(status);
+    expect(res.json()).toEqual({
+      error: 'CLIENT_ERROR',
+      message: m.common_generic_error({}, { locale: testLocale.defaultLocale }),
+    });
+    const entries = lines.map((line) => JSON.parse(line));
+    expect(entries.filter((entry) => entry.level >= 50)).toEqual([]);
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        level: 40,
+        msg: 'Client error',
+        statusCode: status,
+      }),
+    );
     expect(await reports.settle()).toEqual([]);
   });
 });

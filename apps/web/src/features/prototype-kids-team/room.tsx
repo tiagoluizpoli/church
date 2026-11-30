@@ -1,5 +1,5 @@
 // PROTOTYPE (wayfinder #1094). Room and door: the room's people on a service day.
-// Three variants of the Room hub (Home card, Lista da sala, Retirada); single screens for the rest.
+// As decided on #1094: the tabbed Room hub (Lista / Retirada / Chamadas) with one "Escanear" on top.
 import {
   BellRing,
   Check as CheckIcon,
@@ -7,7 +7,6 @@ import {
   MapPin,
   MonitorUp,
   Phone as PhoneIcon,
-  QrCode,
   ScanLine,
   ShieldAlert,
   TagIcon,
@@ -28,12 +27,10 @@ import {
   Row,
   Stamps,
   useGo,
-  type VariantKey,
 } from './kit';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -99,7 +96,7 @@ function Facts({ kid }: { kid: Kid }) {
   );
 }
 
-function KidRow({ kid }: { kid: Kid }) {
+function KidRow({ kid, outOfRange }: { kid: Kid; outOfRange?: boolean }) {
   const go = useGo();
   return (
     <button
@@ -115,6 +112,14 @@ function KidRow({ kid }: { kid: Kid }) {
       <span className="flex flex-col items-end gap-1">
         <CallChip kid={kid} />
         {kid.noTag ? <NoTag /> : null}
+        {outOfRange ? (
+          <Badge
+            variant="outline"
+            className="border-amber-600/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+          >
+            fora da faixa · {kid.age}
+          </Badge>
+        ) : null}
       </span>
       <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
     </button>
@@ -133,81 +138,84 @@ function AwaitingRow({ kid }: { kid: Kid }) {
   );
 }
 
+/** No open Room fits his age, so he went to the point's first Room with a Kids alert. */
+const lucas: Kid = {
+  id: 'lucas',
+  name: 'Lucas Pereira',
+  age: '5 anos',
+  n: 61,
+  care: [],
+  guardians: ['Renata Pereira'],
+};
+
 function RoomList() {
   return (
-    <div className="divide-y">
-      {present.map((k) => (
-        <KidRow key={k.id} kid={k} />
-      ))}
-      {awaiting.map((k) => (
-        <AwaitingRow key={k.id} kid={k} />
-      ))}
+    <div className="space-y-3">
+      <Notice tone="warn">
+        <p>
+          <strong>Lucas (5 anos)</strong> ficou no Maternal: nenhuma sala aberta
+          é da idade dele. A liderança foi avisada e pode mudá-lo de sala.
+        </p>
+      </Notice>
+      <div className="divide-y">
+        {present.map((k) => (
+          <KidRow key={k.id} kid={k} />
+        ))}
+        <KidRow kid={lucas} outOfRange />
+        {awaiting.map((k) => (
+          <AwaitingRow key={k.id} kid={k} />
+        ))}
+      </div>
     </div>
   );
 }
 
-/** Scan or type the Pickup code (or the Guardian tag). */
-function CodeBar({ compact }: { compact?: boolean }) {
+/** Type the Pickup code when the camera can't read it. */
+function CodeBar() {
   const go = useGo();
   return (
     <div className="flex gap-2">
       <Input
         aria-label="Código de retirada"
-        placeholder={compact ? 'Código' : 'Digite o código de retirada'}
-        inputMode="numeric"
+        placeholder="Digite o código (ex.: H7K 4MX)"
+        autoCapitalize="characters"
         className="min-w-0 flex-1"
       />
-      <Button onClick={() => go('retirada-lista')}>
-        <ScanLine data-icon="inline-start" /> Escanear
+      <Button variant="outline" onClick={() => go('retirada-lista')}>
+        Conferir
       </Button>
     </div>
   );
 }
 
-/** A Child no Room fits: stays at the point, heads its Retirada (V14). */
-function NoRoom() {
-  return (
-    <Notice tone="warn">
-      <Row
-        lead={<Initials name="Lucas Pereira" />}
-        title="Lucas Pereira · sem sala"
-        detail="5 anos · fica no ponto até a liderança escolher a sala"
-      />
-    </Notice>
-  );
-}
-
-function RoomCard({ onlyOpen }: { onlyOpen?: boolean }) {
+function RoomCard() {
   return (
     <Panel>
       <h2 className="font-bold text-base">
-        Você está no Maternal · {present.length} crianças
+        Você está no Maternal · {present.length + 1} crianças
       </h2>
       <p className="text-muted-foreground">
         Ponto Kids 0-4 · {awaiting.length} a caminho · culto das 10h
       </p>
-      {onlyOpen ? (
-        <Go to="sala-lista">Abrir a sala</Go>
-      ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Go to="sala-lista">Lista da sala</Go>
-          <Go to="retirada" variant="outline">
-            Retirada
-          </Go>
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Go to="sala-lista">Lista da sala</Go>
+        <Go to="retirada" variant="outline">
+          Retirada
+        </Go>
+      </div>
     </Panel>
   );
 }
 
-// ── A · Abas ───────────────────────────────────────────────────────────────
-
 function HubTabs({ tab }: { tab: 'lista' | 'retirada' }) {
   return (
     <Phone title="Maternal" back="sala-inicio">
+      <Go to="escanear" className="h-12 text-base">
+        <ScanLine data-icon="inline-start" /> Escanear
+      </Go>
       <Tabs defaultValue={tab}>
         <TabsList className="h-11! w-full">
-          <TabsTrigger value="lista">Lista ({present.length})</TabsTrigger>
+          <TabsTrigger value="lista">Lista ({present.length + 1})</TabsTrigger>
           <TabsTrigger value="retirada">Retirada</TabsTrigger>
           <TabsTrigger value="chamadas">Chamadas ({calls.length})</TabsTrigger>
         </TabsList>
@@ -215,8 +223,11 @@ function HubTabs({ tab }: { tab: 'lista' | 'retirada' }) {
           <RoomList />
         </TabsContent>
         <TabsContent value="retirada" className="space-y-4 pt-2">
+          <p>
+            Escaneie o código de retirada ou a etiqueta do responsável. Se a
+            câmera não ler, digite:
+          </p>
           <CodeBar />
-          <NoRoom />
           <p className="text-muted-foreground">
             Retirada do ponto Kids 0-4: vale para o Berçário e o Maternal.
           </p>
@@ -231,116 +242,10 @@ function HubTabs({ tab }: { tab: 'lista' | 'retirada' }) {
   );
 }
 
-// ── B · Porta primeiro ─────────────────────────────────────────────────────
-
-function DoorFirst() {
-  return (
-    <Phone
-      title="Maternal · ponto Kids 0-4"
-      back="sala-inicio"
-      footer={
-        <>
-          <CodeBar compact />
-          <p className="text-muted-foreground text-xs">
-            Retirada do ponto Kids 0-4 (Berçário e Maternal)
-          </p>
-        </>
-      }
-    >
-      <NoRoom />
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-bold text-base">
-          {present.length} na sala · {awaiting.length} a caminho
-        </h2>
-        <span className="text-muted-foreground text-xs">
-          {calls.length} chamadas
-        </span>
-      </div>
-      <RoomList />
-    </Phone>
-  );
-}
-
-// ── C · Rostos ─────────────────────────────────────────────────────────────
-
-function FaceCard({ kid }: { kid: Kid }) {
-  const go = useGo();
-  return (
-    <button
-      type="button"
-      onClick={() => go('crianca')}
-      className={cn(
-        'surface-subtle flex flex-col items-center gap-2 p-3 text-center',
-        kid.awaiting && 'opacity-60',
-      )}
-    >
-      <Initials name={kid.name} className="size-20 text-2xl" />
-      <span className="font-bold leading-tight">{kid.name}</span>
-      {kid.awaiting ? (
-        <span className="text-muted-foreground text-xs">a caminho</span>
-      ) : (
-        <Facts kid={kid} />
-      )}
-      <CallChip kid={kid} />
-      {kid.noTag ? <NoTag /> : null}
-    </button>
-  );
-}
-
-function Faces({ sheet }: { sheet?: boolean }) {
-  const [open, setOpen] = useState(!!sheet);
-  return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <Phone
-        title="Maternal"
-        back="sala-inicio"
-        footer={
-          <Button className="h-14 text-base" onClick={() => setOpen(true)}>
-            <QrCode data-icon="inline-start" /> Retirada
-          </Button>
-        }
-      >
-        <p className="text-muted-foreground">
-          {present.length} na sala · {awaiting.length} a caminho ·{' '}
-          {calls.length} chamadas
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          {MATERNAL.map((k) => (
-            <FaceCard key={k.id} kid={k} />
-          ))}
-        </div>
-      </Phone>
-      {open ? (
-        <div className="absolute inset-0 flex flex-col justify-end bg-black/40">
-          <button
-            type="button"
-            aria-label="Fechar"
-            className="flex-1"
-            onClick={() => setOpen(false)}
-          />
-          <section
-            aria-label="Retirada"
-            className="radius-surface space-y-4 rounded-b-none bg-popover p-4 pb-6"
-          >
-            <div className="mx-auto h-1.5 w-12 rounded-full bg-muted" />
-            <Heading sub="Ponto Kids 0-4 · Berçário e Maternal">
-              Retirada
-            </Heading>
-            <CodeBar />
-            <NoRoom />
-          </section>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-// ── Core screens per variant ───────────────────────────────────────────────
-
-function HomeRoom({ v }: { v: VariantKey }) {
+function HomeRoom() {
   return (
     <Phone>
-      <RoomCard onlyOpen={v === 'B'} />
+      <RoomCard />
       <Panel>
         <h2 className="font-bold">Suas próximas escalas</h2>
         <p className="text-muted-foreground">Domingo, 14 dez · Maternal</p>
@@ -349,16 +254,53 @@ function HomeRoom({ v }: { v: VariantKey }) {
   );
 }
 
-function RoomListScreen({ v }: { v: VariantKey }) {
-  if (v === 'A') return <HubTabs tab="lista" />;
-  if (v === 'B') return <DoorFirst />;
-  return <Faces />;
+/** One scanner for every code: Pickup code, Guardian tag or Child tag. */
+function Scan() {
+  return (
+    <Phone title="Escanear" back="sala-lista">
+      <div className="radius-surface grid aspect-square place-items-center bg-neutral-900 text-white/70">
+        <ScanLine aria-hidden className="size-24" />
+      </div>
+      <p>
+        Aponte para o código de retirada, a etiqueta do responsável ou a
+        etiqueta da criança.
+      </p>
+      <CodeBar />
+      <Panel>
+        <h2 className="font-bold">Simular leitura (protótipo)</h2>
+        <Go to="retirada-lista" variant="outline">
+          Código de retirada da família Souza
+        </Go>
+        <Go to="escanear-crianca" variant="outline">
+          Etiqueta da criança: Ana
+        </Go>
+        <Go to="escanear-a-caminho" variant="outline">
+          No ponto Kids 5-13: código dos Souza (João a caminho)
+        </Go>
+      </Panel>
+    </Phone>
+  );
 }
 
-function PickupScreen({ v }: { v: VariantKey }) {
-  if (v === 'A') return <HubTabs tab="retirada" />;
-  if (v === 'B') return <DoorFirst />;
-  return <Faces sheet />;
+/** The team at the second point scans the code: the Awaiting drop-off Child is checked in here. */
+function ScanAwaiting() {
+  return (
+    <Phone title="Exploradores · ponto Kids 5-13" back="escanear">
+      <Notice>
+        <p className="flex items-center gap-2 font-bold">
+          <CheckIcon aria-hidden className="size-4" /> João Souza entrou no
+          Exploradores
+        </p>
+        <p>
+          Check-in nº 23 · código H7K 4MX. A etiqueta do João saiu aqui, no
+          ponto Kids 5-13. Ele já está na lista da sala.
+        </p>
+      </Notice>
+      <Go to="sala-lista" variant="outline">
+        Voltar para a lista
+      </Go>
+    </Phone>
+  );
 }
 
 // ── Single screens ─────────────────────────────────────────────────────────
@@ -384,11 +326,11 @@ function HomeDesk() {
   );
 }
 
-function ChildDetail() {
+function ChildDetail({ back = 'sala-lista' }: { back?: string }) {
   return (
     <Phone
       title={ana.name}
-      back="sala-lista"
+      back={back}
       footer={
         <>
           <Go to="chamar">
@@ -429,16 +371,18 @@ function ChildDetail() {
       </Panel>
       <Panel>
         <h2 className="font-bold">Responsáveis</h2>
-        {ana.guardians.map((g) => (
-          <Row
-            key={g}
-            lead={<Initials name={g} className="size-12" />}
-            title={g}
-            detail={g === 'Marcos Souza' ? 'Fez o check-in' : 'Responsável'}
-          />
-        ))}
+        <GuardianLine
+          name="Marcos Souza"
+          status="Fez o check-in"
+          phone="(11) 98765-4321"
+        />
+        <GuardianLine
+          name="Júlia Souza"
+          status="Responsável"
+          phone="(11) 91234-5678"
+        />
         <p className="text-muted-foreground text-xs">
-          O telefone aparece se a chamada ficar sem resposta.
+          Os telefones aparecem enquanto há uma chamada aberta.
         </p>
       </Panel>
     </Phone>
@@ -569,7 +513,8 @@ type CallState =
   | 'nao-pode'
   | 'sem-resposta'
   | 'tela-enviada'
-  | 'tela-ninguem';
+  | 'tela-ninguem'
+  | 'sem-celular';
 
 function GuardianLine({
   name,
@@ -603,6 +548,7 @@ function CallFollowUp({ state }: { state: CallState }) {
   const unanswered = ['sem-resposta', 'tela-enviada', 'tela-ninguem'].includes(
     state,
   );
+  const noPush = state === 'sem-celular';
   const status = {
     aguardando: 'Enviada há 40 s · aguardando resposta',
     indo: 'Marcos respondeu: "Estou indo"',
@@ -610,6 +556,7 @@ function CallFollowUp({ state }: { state: CallState }) {
     'sem-resposta': 'Sem resposta há 2 min',
     'tela-enviada': 'Sem resposta há 2 min',
     'tela-ninguem': 'Sem resposta há 2 min',
+    'sem-celular': 'Nenhum responsável recebe chamada no celular',
   }[state];
   return (
     <Phone
@@ -640,13 +587,24 @@ function CallFollowUp({ state }: { state: CallState }) {
       }
     >
       <Heading sub="Motivo: está chorando e não acalma">{status}</Heading>
+      {noPush ? (
+        <Notice tone="warn">
+          <p>
+            Ninguém está com as notificações ligadas. Ligue para um responsável
+            ou mostre o número no telão agora.
+          </p>
+        </Notice>
+      ) : null}
       {state === 'tela-enviada' ? (
         <Notice>
           <p className="flex items-center gap-2 font-bold">
             <CheckIcon aria-hidden className="size-4" /> Enviado para Carlos
             (Projeção)
           </p>
-          <p>Na tela: 23 · Ana. Sai da tela quando a chamada acabar.</p>
+          <p>
+            Na tela: 23 · Ana. O número sai da página Tela quando a chamada
+            acabar.
+          </p>
         </Notice>
       ) : null}
       {state === 'tela-ninguem' ? (
@@ -664,22 +622,26 @@ function CallFollowUp({ state }: { state: CallState }) {
               ? 'Estou indo · há 30 s'
               : state === 'nao-pode'
                 ? 'Não posso ir'
-                : unanswered
-                  ? 'Não respondeu'
-                  : 'Recebeu'
+                : noPush
+                  ? 'Notificações desligadas'
+                  : unanswered
+                    ? 'Não respondeu'
+                    : 'Recebeu'
           }
-          phone={unanswered || state === 'nao-pode' ? '(11) 98765-4321' : ''}
+          phone="(11) 98765-4321"
         />
         <GuardianLine
           name="Júlia Souza"
           status={
             state === 'nao-pode'
               ? 'Não posso ir'
-              : unanswered
-                ? 'Não respondeu'
-                : 'Recebeu'
+              : noPush
+                ? 'Notificações desligadas'
+                : unanswered
+                  ? 'Não respondeu'
+                  : 'Recebeu'
           }
-          phone={unanswered || state === 'nao-pode' ? '(11) 91234-5678' : ''}
+          phone="(11) 91234-5678"
         />
       </Panel>
     </Phone>
@@ -729,6 +691,13 @@ function CallResolve() {
 }
 
 // Retirada after a scan: Souza family, Ana here, João at the other point.
+// The volunteer picks the adult at the door first; only then "Entregar" appears.
+const ADULTS = [
+  { name: 'Marcos Souza', detail: 'Pai' },
+  { name: 'Júlia Souza', detail: 'Mãe' },
+  { name: 'Teresa Lima', detail: 'Autorizada até 31/12 · conferir documento' },
+];
+
 function PickupList({
   restricted,
   delivered,
@@ -736,9 +705,13 @@ function PickupList({
   restricted?: boolean;
   delivered?: boolean;
 }) {
+  const [adult, setAdult] = useState<string | null>(
+    delivered ? 'Marcos Souza' : null,
+  );
+  const first = adult?.split(' ')[0];
   return (
     <Phone
-      title="Retirada · código 4821"
+      title="Retirada · código H7K 4MX"
       back="retirada"
       footer={
         restricted ? (
@@ -747,7 +720,7 @@ function PickupList({
           </Go>
         ) : (
           <Go to="lideranca-chamada" variant="ghost">
-            Não confere? Chamar liderança
+            Ninguém confere? Chamar liderança
           </Go>
         )
       }
@@ -760,53 +733,66 @@ function PickupList({
         </div>
       ) : null}
       <Panel>
-        <h2 className="font-bold">Quem pode retirar</h2>
+        <h2 className="font-bold">Quem está na porta?</h2>
         <p className="text-muted-foreground">
-          Confira o rosto e o nome de quem está na porta.
+          Confira rosto e nome e toque na pessoa. Autorizados mostram documento.
         </p>
-        <Row
-          lead={<Initials name="Marcos Souza" className="size-14 text-lg" />}
-          title="Marcos Souza"
-          detail="Pai"
-        />
-        <Row
-          lead={<Initials name="Júlia Souza" className="size-14 text-lg" />}
-          title="Júlia Souza"
-          detail={
-            restricted ? (
-              <span className="font-bold text-destructive">
-                Não pode retirar a Ana
-              </span>
-            ) : (
-              'Mãe'
-            )
-          }
-        />
-        <Row
-          lead={<Initials name="Teresa Lima" className="size-14 text-lg" />}
-          title="Teresa Lima"
-          detail={
-            <span className="inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
-              <UserCheck aria-hidden className="size-4" /> Autorizada hoje ·
-              conferir documento
-            </span>
-          }
-        />
+        {ADULTS.map((a) => {
+          const blocked = restricted && a.name === 'Júlia Souza';
+          return (
+            <Row
+              key={a.name}
+              lead={<Initials name={a.name} className="size-14 text-lg" />}
+              title={a.name}
+              detail={
+                blocked ? (
+                  <span className="font-bold text-destructive">
+                    Não pode retirar a Ana
+                  </span>
+                ) : a.name === 'Teresa Lima' ? (
+                  <span className="inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300">
+                    <UserCheck aria-hidden className="size-4" /> {a.detail}
+                  </span>
+                ) : (
+                  a.detail
+                )
+              }
+              action={
+                blocked ? null : adult === a.name ? (
+                  <CheckIcon
+                    aria-label="Escolhida"
+                    className="size-6 text-primary"
+                  />
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled={delivered}
+                    onClick={() => setAdult(a.name)}
+                  >
+                    É esta pessoa
+                  </Button>
+                )
+              }
+            />
+          );
+        })}
       </Panel>
       <Panel>
         <h2 className="font-bold">Crianças deste check-in</h2>
         <Row
           lead={<Initials name={ana.name} />}
           title={`${ana.name} · nº ${ana.n}`}
-          detail={delivered ? 'Entregue às 11:42 para Marcos' : 'Maternal'}
+          detail={
+            delivered ? 'Entregue às 11:42 para Marcos Souza' : 'Maternal'
+          }
           action={
             delivered ? (
               <CheckIcon aria-label="Entregue" className="size-5" />
-            ) : (
+            ) : adult ? (
               <Go to="retirada-entregue" className="w-auto">
-                Entregar Ana
+                Entregar Ana a {first}
               </Go>
-            )
+            ) : null
           }
         />
         <Row
@@ -819,6 +805,11 @@ function PickupList({
             </span>
           }
         />
+        {adult || delivered ? null : (
+          <p className="text-muted-foreground">
+            Escolha quem está na porta para entregar.
+          </p>
+        )}
       </Panel>
       {delivered ? (
         <Notice>
@@ -831,7 +822,7 @@ function PickupList({
 
 function PickupClosed() {
   return (
-    <Phone title="Retirada · código 7310" back="retirada">
+    <Phone title="Retirada · código R3D 9PK" back="retirada">
       <Notice>
         <p className="flex items-center gap-2 font-bold">
           <CheckIcon aria-hidden className="size-4" /> Bento entregue para Paula
@@ -886,10 +877,7 @@ function ScreenPush() {
     <div className="flex flex-1 flex-col gap-3 bg-neutral-900 p-4 pt-16 text-white">
       <p className="text-center font-bold text-5xl tabular-nums">10:47</p>
       <p className="mb-6 text-center text-white/70">domingo, 14 de dezembro</p>
-      {[
-        ['Mostrar na tela: 23 · Ana', 'agora'],
-        ['Pode tirar: 18', 'há 1 min'],
-      ].map(([text, when]) => (
+      {[['Mostrar na tela: 23 · Ana', 'agora']].map(([text, when]) => (
         <div
           key={text}
           className="radius-surface flex gap-3 bg-white/12 p-3 backdrop-blur"
@@ -914,32 +902,28 @@ function ScreenPush() {
 
 function ScreenPage() {
   const open = [
-    { n: 23, name: 'Ana', since: 'há 2 min', shown: true },
-    { n: 39, name: 'Gabriela', since: 'agora', shown: false },
+    { n: 23, name: 'Ana', since: 'há 2 min' },
+    { n: 39, name: 'Gabriela', since: 'agora' },
   ];
   return (
     <Phone title="Tela" back="sala-inicio">
-      <Heading sub="Você está na Projeção. Números para mostrar no telão.">
+      <Heading sub="Você está na Projeção. Números para mostrar no telão agora.">
         Na tela agora
       </Heading>
       <div className="divide-y">
         {open.map((c) => (
-          // biome-ignore lint/a11y/noLabelWithoutControl: the Switch is the control
-          <label key={c.n} className="flex min-h-16 items-center gap-3 py-2">
+          <div key={c.n} className="flex min-h-16 items-center gap-3 py-2">
             <span className="w-16 font-bold text-3xl tabular-nums">{c.n}</span>
             <span className="min-w-0 flex-1">
               <span className="block font-bold">{c.name}</span>
               <span className="text-muted-foreground">{c.since}</span>
             </span>
-            <span className="text-muted-foreground text-xs">
-              já está na tela
-            </span>
-            <Switch defaultChecked={c.shown} />
-          </label>
+          </div>
         ))}
       </div>
       <p className="text-muted-foreground">
-        Pode tirar: <strong className="text-foreground">18</strong> (há 1 min)
+        A lista se atualiza sozinha. Quando a chamada acaba, o número some
+        daqui: tire do telão.
       </p>
     </Phone>
   );
@@ -949,11 +933,21 @@ const screen = (node: ReactNode) => () => node;
 
 export const ROOM: Area = {
   group: 'Sala e porta',
-  variants: { A: 'Abas', B: 'Porta primeiro', C: 'Rostos' },
   screens: [
-    ['sala-inicio', 'Início: voluntário da sala (3 variantes)', HomeRoom],
-    ['sala-lista', 'Lista da sala (3 variantes)', RoomListScreen],
-    ['retirada', 'Retirada (3 variantes)', PickupScreen],
+    ['sala-inicio', 'Início: voluntário da sala', screen(<HomeRoom />)],
+    ['sala-lista', 'Lista da sala', screen(<HubTabs tab="lista" />)],
+    ['retirada', 'Retirada', screen(<HubTabs tab="retirada" />)],
+    ['escanear', 'Escanear', screen(<Scan />)],
+    [
+      'escanear-crianca',
+      'Escanear: etiqueta da criança',
+      screen(<ChildDetail back="escanear" />),
+    ],
+    [
+      'escanear-a-caminho',
+      'Escanear: criança a caminho chegou',
+      screen(<ScanAwaiting />),
+    ],
     ['inicio-balcao', 'Início: voluntário do balcão', screen(<HomeDesk />)],
     ['crianca', 'Criança (detalhe)', screen(<ChildDetail />)],
     ['etiqueta-de-novo', 'Etiqueta de novo', screen(<Reprint />)],
@@ -994,6 +988,11 @@ export const ROOM: Area = {
       'chamada-visitante',
       'Chamada: visitante (ligar)',
       screen(<CallVisitor />),
+    ],
+    [
+      'chamada-sem-celular',
+      'Chamada: ninguém recebe no celular',
+      screen(<CallFollowUp state="sem-celular" />),
     ],
     ['chamada-resolver', 'Chamada: encerrar', screen(<CallResolve />)],
     ['retirada-lista', 'Retirada: conferir e entregar', screen(<PickupList />)],

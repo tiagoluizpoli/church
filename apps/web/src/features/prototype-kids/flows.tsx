@@ -186,17 +186,15 @@ function Children() {
 function Match() {
   return (
     <Phone back="criancas" title="Seus filhos" plain>
-      <Heading sub="O nome e a data de nascimento são iguais.">
-        Parece que a Ana já está cadastrada por Maria S.
+      <Heading sub="Outra família tem uma criança com o mesmo nome e data de nascimento.">
+        Talvez a Ana já esteja em outra família
       </Heading>
       <p>
-        Se vocês são da mesma família, peça para Maria confirmar. Aí ninguém
-        cadastra duas vezes.
+        Você já pode fazer o check-in. Depois, os responsáveis daquela família
+        recebem um pedido e decidem se você entra nela. Ninguém vê o nome de
+        ninguém.
       </p>
-      <Primary to="pedido-enviado">Pedir para Maria confirmar</Primary>
-      <Secondary to="escolher-novos">
-        Não é a mesma: continuar assim mesmo
-      </Secondary>
+      <Primary to="escolher-novos">Continuar para o check-in</Primary>
     </Phone>
   );
 }
@@ -204,14 +202,14 @@ function Match() {
 function JoinSent() {
   return (
     <Phone back="match" title="Pedido enviado" plain>
-      <Heading sub="Qualquer responsável da família pode confirmar.">
-        Pedido enviado para Maria
+      <Heading sub="Qualquer responsável daquela família pode aceitar. Você recebe a resposta.">
+        Pedido enviado para a outra família
       </Heading>
       <p>
-        Enquanto isso, você já pode fazer o check-in. Se ninguém responder, seu
-        cadastro continua valendo.
+        Se ninguém responder, seu cadastro continua valendo e seus check-ins
+        seguem normais.
       </p>
-      <Primary to="escolher-novos">Fazer o check-in agora</Primary>
+      <Primary to="checkin">Ver check-in</Primary>
     </Phone>
   );
 }
@@ -522,6 +520,10 @@ function SecondScan({ done }: { done?: boolean }) {
           Entregar o João aqui?
         </Heading>
         <Primary to="segundo-feito">Confirmar entrada do João</Primary>
+        <p className="text-muted-foreground">
+          Sem celular? A equipe do ponto escaneia o código de retirada ou a
+          etiqueta do responsável.
+        </p>
       </Phone>
     );
   return (

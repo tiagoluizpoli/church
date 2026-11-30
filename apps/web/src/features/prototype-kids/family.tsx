@@ -134,7 +134,7 @@ function Family({ noChurch, left }: { noChurch?: boolean; left?: boolean }) {
       <Panel>
         <Row
           title="Joana Lima"
-          detail="Até 31/12"
+          detail="Até 31/12 · pode levar e buscar"
           action={
             <Go to="remover-autorizado" variant="ghost">
               Remover
@@ -166,25 +166,11 @@ function Family({ noChurch, left }: { noChurch?: boolean; left?: boolean }) {
       </Panel>
       <Title>Chamadas e mensagens</Title>
       <Panel>
-        <Toggle label="Receber chamadas" on />
-        <fieldset className="space-y-1">
-          <legend className="mb-1">
-            Me avisar quando mudar algo (como troca de sala)
-          </legend>
-          {['Todos os check-ins da família', 'Só os que eu fiz', 'Nenhum'].map(
-            (o, i) => (
-              <label key={o} className="flex min-h-11 items-center gap-3">
-                <input
-                  type="radio"
-                  name="avisos"
-                  defaultChecked={!i}
-                  className="size-5 accent-primary"
-                />{' '}
-                {o}
-              </label>
-            ),
-          )}
-        </fieldset>
+        <Toggle
+          label="Receber chamadas"
+          hint="Vale para todos os check-ins da família. Avisos, como troca de sala, vêm junto. Quem fez o check-in sempre recebe."
+          on
+        />
       </Panel>
       <p className="flex gap-2 text-muted-foreground text-xs">
         <Lock className="size-4 shrink-0" /> Você fez o check-in da Ana; poderá
@@ -422,49 +408,51 @@ function JoinRequest() {
 }
 
 function Authorise() {
-  const [period, setPeriod] = useState('hoje');
   return (
     <Phone
       back="checkin"
       title="Autorizar retirada"
-      footer={<Go to="autorizado-enviado">Enviar código de retirada</Go>}
+      footer={<Go to="autorizado-enviado">Criar e enviar o link</Go>}
     >
-      <Heading sub="Para quem não é responsável, como uma tia ou babá.">
-        Quem vai retirar?
+      <Heading sub="Para quem não é responsável, como uma tia ou babá. Pode levar e buscar as crianças nesta igreja.">
+        Quem vai levar ou buscar?
       </Heading>
       <Field label="Nome completo" defaultValue="Joana Lima" />
-      <fieldset>
-        <legend className="mb-1 font-bold">Vale até quando?</legend>
-        {[
-          ['hoje', 'Só este check-in'],
-          ['data', 'Até uma data'],
-        ].map(([id, label]) => (
-          <label key={id} className="flex min-h-11 items-center gap-3">
-            <input
-              type="radio"
-              name="periodo"
-              checked={period === id}
-              onChange={() => setPeriod(id ?? 'hoje')}
-              className="size-5 accent-primary"
-            />{' '}
-            {label}
-          </label>
-        ))}
-      </fieldset>
-      {period === 'data' ? <Field label="Data final" type="date" /> : null}
+      <Field label="Vale até" type="date" defaultValue="2026-12-31" />
       <p className="text-muted-foreground">
-        Na porta, a equipe vai pedir um documento com foto.
+        Um link só: ele sempre mostra o check-in aberto da família nesta igreja,
+        até a data ou até alguém da família cancelar.
+      </p>
+      <p className="text-muted-foreground">
+        Se ela trouxer as crianças, o check-in é feito na mesa do Kids e todos
+        os responsáveis recebem as chamadas.
+      </p>
+      <p className="text-muted-foreground">
+        Na porta, a equipe pede um documento com foto.
       </p>
     </Phone>
   );
 }
 
-function Authorised({ revoked }: { revoked?: boolean }) {
+function Authorised({ revoked, none }: { revoked?: boolean; none?: boolean }) {
+  if (none)
+    return (
+      <Phone bare>
+        <Heading sub="Enviado por Carla Souza · Igreja Semente · vale até 31/12">
+          Nenhum check-in aberto
+        </Heading>
+        <p>
+          Quando alguém da família fizer o check-in da Ana ou do João, o código
+          de retirada aparece aqui. Para deixar as crianças, vá à mesa do Kids
+          com um documento com foto.
+        </p>
+      </Phone>
+    );
   if (revoked)
     return (
       <Phone bare>
         <Heading sub="Foi cancelado ou o prazo acabou.">
-          Este código não vale mais
+          Este link não vale mais
         </Heading>
         <p>
           Peça um novo para quem te enviou, ou fale com a liderança do Kids.
@@ -478,10 +466,13 @@ function Authorised({ revoked }: { revoked?: boolean }) {
       </Heading>
       <Qr className="mx-auto w-full max-w-72" />
       <p className="text-center font-bold font-mono text-3xl tracking-widest">
-        K7Q-4MX
+        H7K 4MX
       </p>
       <Notice tone="warn">
         <p className="font-bold">Joana Lima, leve um documento com foto.</p>
+        <p>
+          Este link mostra sempre o check-in aberto da família nesta igreja.
+        </p>
         <p>Ana: ponto Kids 0-4 · sala Berçário</p>
         <p>João: ponto Kids 5-13 · sala Exploradores</p>
       </Notice>
@@ -634,7 +625,11 @@ function HomeState({
       {state === 'nao-encerrado' ? (
         <Notice tone="warn">
           <p className="font-bold">Ana e João: check-in não encerrado</p>
-          <p>A liderança do Kids vai entrar em contato.</p>
+          <p>
+            Ninguém registrou a retirada. A liderança do Kids pode entrar em
+            contato. No próximo check-in deles aqui, este fecha sozinho como
+            “sem registro de retirada”.
+          </p>
           <Go to="codigo-retirada">Código de retirada</Go>
         </Notice>
       ) : null}
@@ -777,8 +772,8 @@ export const FAMILY: Record<string, React.ReactNode> = {
   ),
   'autorizado-enviado': (
     <Sent
-      title="Código enviado para Joana"
-      detail="Ela mostra o código e um documento com foto na hora de buscar."
+      title="Link enviado para Joana"
+      detail="Vale até 31/12 e mostra sempre o check-in aberto da família. Na hora de buscar, ela mostra o código e um documento com foto."
       preview="autorizado"
       back="checkin"
     />
@@ -794,7 +789,7 @@ export const FAMILY: Record<string, React.ReactNode> = {
   'remover-autorizado': (
     <Confirm
       title="Remover Joana Lima?"
-      detail="O código enviado para ela deixa de valer."
+      detail="O link dela deixa de valer na hora."
       action="Remover"
       back="familia"
     />
@@ -813,6 +808,7 @@ export const FAMILY: Record<string, React.ReactNode> = {
   pedido: <JoinRequest />,
   autorizar: <Authorise />,
   autorizado: <Authorised />,
+  'autorizado-sem-checkin': <Authorised none />,
   resgatar: <Claim />,
   conta: <Account />,
   'inicio-sem-familia': <HomeState state="sem-familia" />,

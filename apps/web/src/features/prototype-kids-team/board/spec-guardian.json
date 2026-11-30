@@ -74,7 +74,7 @@
           "key": "match",
           "shots": [["kids", "match", "F"]],
           "title": "Criança já cadastrada",
-          "why": "Mesmo nome e nascimento de uma criança já cadastrada: pergunta aos responsáveis dela em vez de duplicar, mas nunca trava (D10, #1079).",
+          "why": "Mesmo nome e nascimento de uma criança já cadastrada: o app não diz de quem é (LGPD) e não pergunta nada na fila. O check-in segue com o cadastro novo e o pedido vai depois para a outra família, que decide (D10 alterado).",
           "col": 4,
           "row": 1
         },
@@ -82,7 +82,7 @@
           "key": "pedido-enviado",
           "shots": [["kids", "pedido-enviado", "F"]],
           "title": "Pedido enviado",
-          "why": "Qualquer responsável da família pode confirmar; enquanto isso o check-in segue com o cadastro próprio.",
+          "why": "Depois do check-in: o pedido foi para a outra família; qualquer responsável dela pode confirmar e juntar os cadastros.",
           "col": 5,
           "row": 1
         }
@@ -246,13 +246,13 @@
       "id": "g-dois-pontos",
       "side": "guardian",
       "title": "Dois pontos e duas famílias",
-      "about": "Quando os filhos ficam em salas de pontos diferentes, o check-in é um só: a criança do outro ponto fica 'a caminho' até o responsável escanear o segundo ponto. Quem é de duas famílias faz dois check-ins de uma vez, com dois números e dois códigos.",
+      "about": "Quando os filhos ficam em salas de pontos diferentes, o check-in é um só: a criança do outro ponto fica 'a caminho' até o responsável escanear o segundo ponto, ou a equipe de lá ler o código de retirada. Fora da janela de entrega, sai do check-in. Quem é de duas famílias faz dois check-ins de uma vez, com dois números e dois códigos.",
       "steps": [
         {
           "key": "inicio-caminho",
           "shots": [["kids", "inicio-a-caminho", "F"]],
           "title": "Início: João a caminho",
-          "why": "O cartão diz 'Ana está no Kids, João a caminho' e quanto tempo falta para entregar o João (D6).",
+          "why": "O cartão diz 'Ana está no Kids, João a caminho' e quanto tempo falta para entregar o João (D6). No segundo ponto, a equipe também pode ler o código de retirada ou a etiqueta do responsável.",
           "col": 0,
           "row": 0
         },
@@ -332,7 +332,7 @@
           "key": "checkin",
           "shots": [["kids", "checkin", "F"]],
           "title": "Check-in aberto",
-          "why": "Crianças, número, ponto e sala de cada uma (D17), código de retirada, 'Receber chamadas' e 'Autorizar retirada' (D8, D20).",
+          "why": "Crianças, número, ponto e sala de cada uma (D17), código de retirada e 'Autorizar retirada'. Quem fez o check-in sempre recebe as chamadas; os outros responsáveis seguem o seu único 'Receber chamadas'.",
           "col": 0,
           "row": 0
         },
@@ -396,7 +396,7 @@
           "key": "mudou",
           "shots": [["kids", "checkin-mudou", "F"]],
           "title": "Mudou de sala",
-          "why": "Aviso de mudança de sala: o lugar de buscar passa a ser o ponto da nova sala (D17).",
+          "why": "Aviso de mudança de sala: o lugar de buscar passa a ser o ponto da nova sala (D17). Avisos vão para quem recebe chamadas.",
           "col": 4,
           "row": 1
         }
@@ -429,7 +429,7 @@
       "id": "g-retirada",
       "side": "guardian",
       "title": "Retirada: código, autorizado e check-in esquecido",
-      "about": "No fim do culto o responsável vai ao ponto e mostra o código de retirada, que abre mesmo sem internet. Pode autorizar outro adulto, como uma tia, mandando um link pelo WhatsApp. Do lado da equipe é a jornada 'Retirada'.",
+      "about": "No fim do culto o responsável vai ao ponto e mostra o código de retirada (6 caracteres), que abre mesmo sem internet. Pode autorizar outro adulto, como uma tia ou babá, com um link pelo WhatsApp que vale até uma data e serve para levar e buscar. Do lado da equipe é a jornada 'Retirada'.",
       "steps": [
         {
           "key": "offline",
@@ -459,7 +459,7 @@
           "key": "autorizar",
           "shots": [["kids", "autorizar", "F"]],
           "title": "Autorizar retirada",
-          "why": "Para quem não é responsável (tia, babá): nome completo, só hoje ou até uma data (D8).",
+          "why": "Para quem não é responsável (tia, babá): nome completo e 'vale até' uma data; pode levar e buscar. Um link só, que sempre mostra o check-in aberto da família nesta igreja. Se o autorizado trouxer as crianças, todos os responsáveis recebem as chamadas.",
           "col": 0,
           "row": 1
         },
@@ -467,7 +467,7 @@
           "key": "autorizado-enviado",
           "shots": [["kids", "autorizado-enviado", "F"]],
           "title": "Código enviado",
-          "why": "O link vai pelo WhatsApp; nada é enviado automaticamente nos próximos check-ins (D8).",
+          "why": "O link vai pelo WhatsApp uma vez; ele vale até a data e sempre mostra o check-in aberto, sem reenviar (D8 alterado).",
           "col": 1,
           "row": 1
         },
@@ -475,7 +475,7 @@
           "key": "autorizado",
           "shots": [["kids", "autorizado", "F"]],
           "title": "O que o autorizado vê",
-          "why": "O adulto abre o link e mostra o QR mais um documento com foto; a porta o marca 'conferir documento'.",
+          "why": "O adulto abre o link e mostra o QR do check-in aberto mais um documento com foto; a porta o marca 'conferir documento'. Sem check-in aberto, o link diz isso.",
           "col": 2,
           "row": 1
         },
@@ -491,8 +491,16 @@
           "key": "nao-encerrado",
           "shots": [["kids", "checkin-nao-encerrado", "F"]],
           "title": "Check-in não encerrado",
-          "why": "Foi embora sem a retirada registrada: o check-in continua aberto e a liderança do Kids entra em contato; o responsável não fecha sozinho (D11).",
+          "why": "Foi embora sem a retirada registrada: o check-in continua aberto e a liderança do Kids fecha com um motivo. Se ninguém fechar, o próximo check-in da criança nesta igreja fecha este como 'sem registro de retirada' (D11).",
           "col": 2,
+          "row": 2
+        },
+        {
+          "key": "autorizado-sem-checkin",
+          "shots": [["kids", "autorizado-sem-checkin", "F"]],
+          "title": "Link sem check-in aberto",
+          "why": "O link do autorizado abre a qualquer hora, mas só mostra um código quando a família tem um check-in aberto nesta igreja.",
+          "col": 0,
           "row": 2
         }
       ],
@@ -502,7 +510,8 @@
         ["autorizar", "autorizado-enviado", ""],
         ["autorizado-enviado", "autorizado", "WhatsApp"],
         ["autorizado", "autorizado-cancelado", "removido ou vencido"],
-        ["codigo", "nao-encerrado", "saiu sem retirada"]
+        ["codigo", "nao-encerrado", "saiu sem retirada"],
+        ["autorizado", "autorizado-sem-checkin", "nenhum check-in aberto"]
       ],
       "links": [
         {
@@ -579,7 +588,7 @@
           "key": "familia",
           "shots": [["kids", "familia", "F"]],
           "title": "Família",
-          "why": "Crianças, responsáveis e convites, autorizados, igrejas vinculadas e preferências de aviso; várias famílias viram seções da mesma página (D21).",
+          "why": "Crianças, responsáveis e convites, autorizados, igrejas vinculadas e um só 'Receber chamadas'; várias famílias viram seções da mesma página (D21).",
           "col": 1,
           "row": 0
         },
@@ -745,7 +754,7 @@
           "key": "remover-autorizado",
           "shots": [["kids", "remover-autorizado", "F"]],
           "title": "Remover autorizado",
-          "why": "O código enviado ao autorizado deixa de valer na hora.",
+          "why": "O link do autorizado deixa de valer na hora.",
           "col": 2,
           "row": 2
         }

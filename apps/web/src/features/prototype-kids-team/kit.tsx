@@ -30,8 +30,6 @@ export type VariantKey = 'A' | 'B' | 'C';
 /** One area of the prototype: its screens, and names for its three variants. */
 export interface Area {
   group: string;
-  /** What A/B/C mean on this area's core screens. */
-  variants: Record<VariantKey, string>;
   /** [id, label, screen, wide?]: a wide screen is drawn at desktop width. */
   screens: [
     string,

@@ -1,27 +1,17 @@
-// PROTOTYPE (wayfinder #1093). Three variants of the service-day core, switchable via ?v=,
-// every other Guardian screen via ?tela=. Fake data, nothing is saved.
+// PROTOTYPE (wayfinder #1093, locked to the decisions on #1094). The chosen Guardian design
+// (variant F) only; every screen via ?tela=. Fake data, nothing is saved.
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, SunMoon } from 'lucide-react';
+import { SunMoon } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useEffect } from 'react';
 import { CORE } from './core';
 import { CoreAbc } from './core-abc';
 import { FAMILY } from './family';
 import { FLOWS } from './flows';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 
-const VARIANTS = {
-  F: 'Final',
-  A: 'Passe',
-  B: 'Hoje no Kids',
-  C: 'Linha do culto',
-} as const;
-type Key = keyof typeof VARIANTS;
-const KEYS = Object.keys(VARIANTS) as Key[];
-
 const SCREENS: [string, [string, string][]][] = [
   [
-    'No culto (3 variantes)',
+    'No culto',
     [
       ['inicio', 'Início com check-in'],
       ['checkin', 'Check-in aberto'],
@@ -91,6 +81,7 @@ const SCREENS: [string, [string, string][]][] = [
       ['pedido', 'Pedido de entrada'],
       ['autorizar', 'Autorizar retirada'],
       ['autorizado', 'Link do autorizado'],
+      ['autorizado-sem-checkin', 'Link: sem check-in aberto'],
       ['resgatar', 'Resgatar cadastro'],
       ['conta', 'Minha conta'],
       ['sair-igreja', 'Sair da igreja'],
@@ -119,28 +110,10 @@ export function GuardianPrototype() {
   const { tela, v } = useSearch({ from: '/prototype/kids' });
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
-  const set = (next: { tela?: string; v?: Key }) =>
+  const set = (next: { tela?: string }) =>
     navigate({ to: '/prototype/kids', search: { tela, v, ...next } });
-  const cycle = (step: number) =>
-    set({ v: KEYS[(KEYS.indexOf(v) + step + KEYS.length) % KEYS.length] });
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        (e.target as HTMLElement).closest(
-          'input, textarea, select, [contenteditable]',
-        )
-      )
-        return;
-      if (e.key === 'ArrowLeft') cycle(-1);
-      if (e.key === 'ArrowRight') cycle(1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  const other =
-    FLOWS[tela] ?? FAMILY[tela] ?? (v === 'F' ? CORE[tela] : undefined);
+  const other = FLOWS[tela] ?? FAMILY[tela] ?? CORE[tela];
 
   return (
     <div className="flex h-dvh flex-col items-center">
@@ -148,25 +121,6 @@ export function GuardianPrototype() {
         aria-label="Controles do protótipo"
         className="flex w-full shrink-0 items-center gap-1 bg-black px-2 py-1 text-white text-xs"
       >
-        <button
-          type="button"
-          className="grid size-9 place-items-center"
-          aria-label="Variante anterior"
-          onClick={() => cycle(-1)}
-        >
-          <ChevronLeft className="size-5" />
-        </button>
-        <span className="w-28 text-center">
-          {v} · {VARIANTS[v]}
-        </span>
-        <button
-          type="button"
-          className="grid size-9 place-items-center"
-          aria-label="Próxima variante"
-          onClick={() => cycle(1)}
-        >
-          <ChevronRight className="size-5" />
-        </button>
         <select
           aria-label="Tela"
           className="h-9 min-w-0 flex-1 bg-neutral-800 px-1"
@@ -195,8 +149,8 @@ export function GuardianPrototype() {
       </nav>
       <div className="flex min-h-0 w-full max-w-[430px] flex-1 flex-col border-x bg-background">
         <FormControlSizeProvider size="touch">
-          <div key={`${tela}-${v}`} className="flex min-h-0 flex-1 flex-col">
-            {other ?? <CoreAbc screen={tela} v={v === 'F' ? 'A' : v} />}
+          <div key={tela} className="flex min-h-0 flex-1 flex-col">
+            {other ?? <CoreAbc screen={tela} v="A" />}
           </div>
         </FormControlSizeProvider>
       </div>

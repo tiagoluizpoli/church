@@ -1,5 +1,5 @@
-// PROTOTYPE (wayfinder #1094). Balcão: desk check-in by the Kids team on duty (journeys §2, V8-V10).
-// Three variants of the core flow (balcao-inicio → balcao-familia → balcao-feito) plus single screens.
+// PROTOTYPE (wayfinder #1094). Balcão: desk check-in by the Kids team on duty (journeys §2, V8-V10),
+// as decided on #1094: one decision per screen (balcao-inicio → balcao-familia → balcao-feito).
 import {
   Ban,
   Check as CheckIcon,
@@ -26,9 +26,7 @@ import {
   Row,
   Stamps,
   useGo,
-  type VariantKey,
 } from './kit';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -39,64 +37,35 @@ interface DeskKid {
   name: string;
   age: string;
   room: string;
-  n: number;
   care: CareKey[];
   tagNote?: string;
 }
 
+/** One Check-in: one Call number and one Pickup code for all its Children. */
 const SOUZA = {
   name: 'Família Souza',
   guardians: ['Marcos Souza', 'Júlia Souza'],
+  authorised: 'Rosa Lima',
+  n: 23,
+  code: 'H7K 4MX',
   kids: [
     {
       name: 'Ana Souza',
       age: '3 anos',
       room: 'Maternal',
-      n: 23,
       care: ['alergia'],
       tagNote: 'Sem amendoim',
     },
-    { name: 'Lucas Souza', age: '1 ano', room: 'Berçário', n: 25, care: [] },
+    { name: 'Lucas Souza', age: '1 ano', room: 'Berçário', care: [] },
   ] as DeskKid[],
 };
 
-const EXPECTED = [
-  SOUZA,
-  {
-    name: 'Família Ramos',
-    guardians: ['Tiago Ramos', 'Rita Ramos'],
-    kids: [
-      {
-        name: 'Cecília Ramos',
-        age: '3 anos',
-        room: 'Maternal',
-        n: 12,
-        care: ['neuro'],
-      },
-    ] as DeskKid[],
-  },
-  {
-    name: 'Família Lima',
-    guardians: ['Paula Lima'],
-    kids: [
-      { name: 'Bento Lima', age: '4 anos', room: 'Maternal', n: 31, care: [] },
-    ] as DeskKid[],
-  },
-  {
-    name: 'Família Prado',
-    guardians: ['Laura Prado'],
-    kids: [
-      {
-        name: 'Heitor Prado',
-        age: '4 anos',
-        room: 'Maternal',
-        n: 24,
-        care: ['mobilidade'],
-      },
-      { name: 'Nina Prado', age: '2 anos', room: 'Berçário', n: 26, care: [] },
-    ] as DeskKid[],
-  },
-];
+const JOAO: DeskKid = {
+  name: 'João Souza',
+  age: '7 anos',
+  room: 'Exploradores',
+  care: [],
+};
 
 const POINT = 'Ponto Kids 0-4';
 const first = (name: string) => name.split(' ')[0];
@@ -155,63 +124,76 @@ function KidCheck({
   );
 }
 
-/** One big choice per Guardian; the one present makes the Check-in (D18). */
-function GuardianChoice({
-  names,
+/** Who is handing the Children over: a Guardian (the maker, D18) or an active Authorised adult. */
+function AdultChoice({
   value,
   onChange,
 }: {
-  names: string[];
   value?: string;
   onChange: (n: string) => void;
 }) {
+  const options: [string, string][] = [
+    ...SOUZA.guardians.map((n): [string, string] => [n, 'Responsável']),
+    [SOUZA.authorised, 'Autorizada até 31/12 · conferir documento'],
+  ];
   return (
     <div className="space-y-2">
-      {names.map((n) => (
+      {options.map(([n, detail]) => (
         <button
           key={n}
           type="button"
           aria-pressed={value === n}
           onClick={() => onChange(n)}
           className={cn(
-            'radius-control flex min-h-14 w-full items-center gap-3 border px-3 text-left',
+            'radius-control flex min-h-14 w-full items-center gap-3 border px-3 py-2 text-left',
             value === n ? 'border-primary bg-primary/8' : 'bg-background',
           )}
         >
           <Initials name={n} />
-          <span className="flex-1 font-bold">{n}</span>
+          <span className="flex-1">
+            <span className="block font-bold">{n}</span>
+            <span className="block text-muted-foreground text-sm">
+              {detail}
+            </span>
+          </span>
           {value === n ? <CheckIcon className="size-5 text-primary" /> : null}
         </button>
       ))}
       <Go to="balcao-responsavel-ausente" variant="ghost">
-        O responsável não está aqui
+        Quem trouxe não está na lista
       </Go>
     </div>
   );
 }
 
-/** Virtual printer: tags render on screen until the printing module plugs in. */
+/** Virtual printer: shows only tags still to be produced, never a history. */
 function VirtualPrinter({ children }: { children: ReactNode }) {
   return (
     <section className="surface-subtle radius-surface space-y-3 p-3">
       <p className="flex items-center gap-2 text-muted-foreground text-xs">
-        <Printer aria-hidden className="size-4" /> Impressora virtual · {POINT}
+        <Printer aria-hidden className="size-4" /> Impressora virtual · {POINT}{' '}
+        · etiquetas a produzir
       </p>
       {children}
+      <p className="text-muted-foreground text-xs">
+        Cada etiqueta sai daqui quando for produzida.
+      </p>
     </section>
   );
 }
 
 function ChildTag({
   kid,
+  n = SOUZA.n,
   guardians = SOUZA.guardians,
 }: {
   kid: DeskKid;
+  n?: number;
   guardians?: readonly string[];
 }) {
   return (
     <div className="radius-control flex aspect-[5/1] items-center gap-3 border border-neutral-300 bg-white px-4 text-black">
-      <span className="font-bold text-2xl tabular-nums">{kid.n}</span>
+      <span className="font-bold text-2xl tabular-nums">{n}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold text-base">{kid.name}</span>
         <span className="block truncate text-xs">
@@ -227,18 +209,22 @@ function ChildTag({
 
 function GuardianTag({
   kids,
+  n = SOUZA.n,
+  code = SOUZA.code,
   claim,
 }: {
-  kids: { name: string; n: number }[];
+  kids: { name: string }[];
+  n?: number;
+  code?: string;
   claim?: boolean;
 }) {
   return (
     <div className="radius-control flex items-center gap-3 border border-neutral-300 bg-white p-3 text-black">
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-xs">Código de retirada</p>
-        <p className="font-bold text-3xl tracking-widest">K7M4</p>
+        <p className="font-bold text-3xl tracking-widest">{code}</p>
         <p className="text-xs">
-          {kids.map((k) => `${first(k.name)} · nº ${k.n}`).join('  ·  ')}
+          nº {n} · {kids.map((k) => first(k.name)).join(', ')}
         </p>
       </div>
       {claim ? (
@@ -251,19 +237,55 @@ function GuardianTag({
   );
 }
 
-function Done({
-  kids,
-  guardian,
-  next = 'balcao-inicio',
+/** Always shown on a done screen, so the code exists on paper even with no printer. */
+function CodeToWrite({
+  n = SOUZA.n,
+  code = SOUZA.code,
+  who,
 }: {
-  kids: DeskKid[];
-  guardian: string;
-  next?: string;
+  n?: number;
+  code?: string;
+  who: string;
 }) {
   return (
+    <Panel>
+      <p className="text-muted-foreground">
+        Se a etiqueta não sair, escreva à mão para {who}:
+      </p>
+      <div className="flex gap-6">
+        <div>
+          <p className="text-muted-foreground text-xs">Código de retirada</p>
+          <p className="font-bold text-3xl tracking-widest">{code}</p>
+        </div>
+        <div>
+          <p className="text-muted-foreground text-xs">Número</p>
+          <p className="font-bold text-3xl tabular-nums">{n}</p>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+function Done({
+  kids,
+  maker,
+  broughtBy,
+}: {
+  kids: DeskKid[];
+  maker: string;
+  broughtBy?: string;
+}) {
+  const handedTo = broughtBy ?? maker;
+  return (
     <>
-      <Heading sub={`Feito por ${guardian}. Já aparece na lista da sala.`}>
-        Check-in feito
+      <Heading
+        sub={
+          broughtBy
+            ? `Trazido por ${broughtBy} (autorizada). Já aparece na lista da sala.`
+            : `Feito por ${maker}. Já aparece na lista da sala.`
+        }
+      >
+        Check-in feito · nº {SOUZA.n}
       </Heading>
       <Panel>
         {kids.map((k) => (
@@ -271,28 +293,29 @@ function Done({
             key={k.name}
             lead={<Initials name={k.name} />}
             title={k.name}
-            detail={`Levar para a sala ${k.room} · nº ${k.n}`}
+            detail={`Levar para a sala ${k.room}`}
           />
         ))}
       </Panel>
+      <CodeToWrite who={first(handedTo)} />
       <VirtualPrinter>
         {kids.map((k) => (
           <ChildTag key={k.name} kid={k} />
         ))}
         <GuardianTag kids={kids} />
-        <p className="text-muted-foreground text-xs">
-          Entregue a etiqueta do responsável a {first(guardian)}. Ela não é
-          impressa de novo.
-        </p>
       </VirtualPrinter>
-      <Go to={next}>Próxima família</Go>
+      <p className="text-muted-foreground">
+        Entregue a etiqueta do responsável a {first(handedTo)}. Ela não é
+        produzida de novo.
+      </p>
+      <Go to="balcao-inicio">Próxima família</Go>
     </>
   );
 }
 
-// ── Variant A: one decision per screen ─────────────────────────────────────
+// ── Core flow: one decision per screen ─────────────────────────────────────
 
-function StartA() {
+function Start() {
   const go = useGo();
   return (
     <Phone title="Check-in no balcão" back="sala-inicio">
@@ -319,18 +342,30 @@ function StartA() {
   );
 }
 
-function FamilyA() {
-  const go = useGo();
-  const [step, setStep] = useState<'kids' | 'who'>('kids');
+function Family({ preset }: { preset?: string }) {
+  const [step, setStep] = useState<'kids' | 'who' | 'done'>(
+    preset ? 'who' : 'kids',
+  );
   const [kids, setKids] = useState([true, true]);
-  const [who, setWho] = useState<string>();
-  const count = kids.filter(Boolean).length;
+  const [who, setWho] = useState<string | undefined>(preset);
+  const picked = SOUZA.kids.filter((_, i) => kids[i]);
+  const authorised = who === SOUZA.authorised;
+  if (step === 'done')
+    return (
+      <Phone title="Check-in no balcão" back="balcao-inicio">
+        <Done
+          kids={picked}
+          maker={who ?? ''}
+          broughtBy={authorised ? who : undefined}
+        />
+      </Phone>
+    );
   return step === 'kids' ? (
     <Phone
       title="Família Souza"
       back="balcao-inicio"
       footer={
-        <Button disabled={!count} onClick={() => setStep('who')}>
+        <Button disabled={!picked.length} onClick={() => setStep('who')}>
           Continuar
         </Button>
       }
@@ -352,228 +387,32 @@ function FamilyA() {
       title="Família Souza"
       back="balcao-familia"
       footer={
-        <Button disabled={!who} onClick={() => go('balcao-feito')}>
-          Fazer check-in de {count} {count === 1 ? 'criança' : 'crianças'}
+        <Button disabled={!who} onClick={() => setStep('done')}>
+          Fazer check-in de {picked.length}{' '}
+          {picked.length === 1 ? 'criança' : 'crianças'}
         </Button>
       }
     >
-      <Heading sub="Passo 2 de 2">Quem está entregando?</Heading>
-      <GuardianChoice names={SOUZA.guardians} value={who} onChange={setWho} />
-    </Phone>
-  );
-}
-
-// ── Variant B: one scrolling form, sticky confirm ──────────────────────────
-
-function FormB({ open, done }: { open?: boolean; done?: boolean }) {
-  const go = useGo();
-  const [kids, setKids] = useState([true, true]);
-  const [who, setWho] = useState<string>();
-  const count = kids.filter(Boolean).length;
-  return (
-    <Phone
-      title="Check-in no balcão"
-      back="sala-inicio"
-      footer={
-        open ? (
-          <Button disabled={!who || !count} onClick={() => go('balcao-feito')}>
-            Fazer check-in de {count} {count === 1 ? 'criança' : 'crianças'}
-            {who ? ` · ${first(who)}` : ''}
-          </Button>
-        ) : null
-      }
-    >
-      <PointLine />
-      {done ? (
+      <Heading sub="Passo 2 de 2">Quem trouxe?</Heading>
+      <AdultChoice value={who} onChange={setWho} />
+      {authorised ? (
         <Notice>
-          <p className="flex items-center gap-2 font-bold">
-            <CheckIcon aria-hidden className="size-4 text-primary" /> Família
-            Souza: Ana e Lucas entraram
-          </p>
-          <ChildTag kid={SOUZA.kids[0]} />
-          <GuardianTag kids={SOUZA.kids} />
-          <p className="text-muted-foreground text-xs">
-            Etiquetas na impressora virtual do {POINT}.
+          <p>
+            A Rosa é autorizada pela família: confira o documento. As chamadas
+            vão para todos os responsáveis,{' '}
+            {SOUZA.guardians.map(first).join(' e ')}, mesmo quem desligou as
+            chamadas.
           </p>
         </Notice>
       ) : null}
-      <SearchBox value={open ? 'souza' : ''} />
-      {EXPECTED.slice(0, open ? 1 : 4).map((f) => (
-        <Panel key={f.name}>
-          <button
-            type="button"
-            className="w-full text-left"
-            onClick={() => go('balcao-familia')}
-          >
-            <Row
-              lead={<Initials name={f.name} />}
-              title={f.name}
-              detail={`${f.guardians.map(first).join(', ')} · ${f.kids.map((k) => first(k.name)).join(', ')}`}
-            />
-          </button>
-          {open ? (
-            <>
-              <h2 className="pt-2 font-bold">Crianças</h2>
-              {SOUZA.kids.map((k, i) => (
-                <KidCheck
-                  key={k.name}
-                  kid={k}
-                  checked={kids[i]}
-                  onChange={(v) =>
-                    setKids(kids.map((x, j) => (j === i ? v : x)))
-                  }
-                />
-              ))}
-              <h2 className="pt-2 font-bold">Quem está entregando?</h2>
-              <GuardianChoice
-                names={SOUZA.guardians}
-                value={who}
-                onChange={setWho}
-              />
-            </>
-          ) : null}
-        </Panel>
-      ))}
-      {open ? null : (
-        <Go to="balcao-sem-resultado" variant="ghost">
-          Não encontrou? Cadastrar visitante
-        </Go>
-      )}
     </Phone>
   );
 }
 
-// ── Variant C: family cards with child chips, guardian in a sheet ──────────
-
-function Chip({
-  kid,
-  on,
-  onToggle,
-}: {
-  kid: DeskKid;
-  on: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onToggle}
-      className={cn(
-        'radius-control flex min-h-11 items-center gap-2 border px-3 font-bold',
-        on ? 'border-primary bg-primary/12 text-primary' : 'bg-background',
-      )}
-    >
-      {on ? <CheckIcon aria-hidden className="size-4" /> : null}
-      {first(kid.name)} <span className="font-normal text-xs">{kid.age}</span>
-    </button>
-  );
-}
-
-function CardsC({ sheet, done }: { sheet?: boolean; done?: boolean }) {
-  const go = useGo();
-  const [on, setOn] = useState<Record<string, boolean>>(
-    sheet || done ? { 'Ana Souza': true, 'Lucas Souza': true } : {},
-  );
-  const [who, setWho] = useState<string>();
-  const picked = (f: (typeof EXPECTED)[number]) =>
-    f.kids.filter((k) => on[k.name]).length;
-  return (
-    <Phone title="Check-in no balcão" back="sala-inicio">
-      <PointLine />
-      <SearchBox />
-      <h2 className="font-bold">Costumam vir neste culto</h2>
-      {EXPECTED.map((f, fi) => (
-        <Panel key={f.name}>
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-bold">{f.name}</p>
-            {done && fi === 0 ? (
-              <Badge variant="secondary">
-                <CheckIcon data-icon="inline-start" /> Feito · nº 23, 25
-              </Badge>
-            ) : (
-              <span className="text-muted-foreground text-xs">
-                {f.guardians.map(first).join(', ')}
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {f.kids.map((k) => (
-              <Chip
-                key={k.name}
-                kid={k}
-                on={!!on[k.name]}
-                onToggle={() => setOn({ ...on, [k.name]: !on[k.name] })}
-              />
-            ))}
-          </div>
-          {picked(f) && !(done && fi === 0) ? (
-            <Button onClick={() => go('balcao-familia')}>
-              Entrar com {picked(f)} · escolher responsável
-            </Button>
-          ) : null}
-        </Panel>
-      ))}
-      {done ? (
-        <VirtualPrinter>
-          {SOUZA.kids.map((k) => (
-            <ChildTag key={k.name} kid={k} />
-          ))}
-          <GuardianTag kids={SOUZA.kids} />
-        </VirtualPrinter>
-      ) : null}
-      <Go to="balcao-sem-resultado" variant="ghost">
-        Não encontrou? Cadastrar visitante
-      </Go>
-      {sheet ? (
-        <div className="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-[430px]">
-          <div className="absolute inset-x-0 bottom-full h-dvh bg-black/40" />
-          <div className="radius-sheet relative space-y-3 border-t bg-popover p-4">
-            <span className="mx-auto block h-1.5 w-12 rounded-full bg-muted" />
-            <Heading sub="Ana e Lucas · Família Souza">
-              Quem está entregando?
-            </Heading>
-            <GuardianChoice
-              names={SOUZA.guardians}
-              value={who}
-              onChange={setWho}
-            />
-            <Button
-              className="w-full"
-              disabled={!who}
-              onClick={() => go('balcao-feito')}
-            >
-              Fazer check-in
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </Phone>
-  );
-}
-
-// ── Core screens by variant ────────────────────────────────────────────────
-
-function Start({ v }: { v: VariantKey }) {
-  return v === 'A' ? <StartA /> : v === 'B' ? <FormB /> : <CardsC />;
-}
-
-function Family({ v }: { v: VariantKey }) {
-  return v === 'A' ? (
-    <FamilyA />
-  ) : v === 'B' ? (
-    <FormB open />
-  ) : (
-    <CardsC sheet />
-  );
-}
-
-function Finished({ v }: { v: VariantKey }) {
-  if (v === 'B') return <FormB done />;
-  if (v === 'C') return <CardsC done />;
+function Finished() {
   return (
     <Phone title="Check-in no balcão" back="balcao-inicio">
-      <Done kids={SOUZA.kids} guardian="Júlia Souza" />
+      <Done kids={SOUZA.kids} maker="Júlia Souza" />
     </Phone>
   );
 }
@@ -696,60 +535,84 @@ function VisitorDone() {
     name: 'Gabriela Alves',
     age: '3 anos',
     room: 'Maternal',
-    n: 39,
     care: [],
   };
   return (
     <Phone title="Visitante" back="balcao-inicio">
       <Heading sub="Sônia Alves · sem conta. Não recebe chamada no celular: se precisar, a sala liga para ela.">
-        Check-in feito
+        Check-in feito · nº 39
       </Heading>
+      <CodeToWrite n={39} code="R4T 9KW" who="Sônia" />
       <VirtualPrinter>
-        <ChildTag kid={gabi} guardians={['Sônia Alves']} />
-        <GuardianTag kids={[gabi]} claim />
-        <p className="text-muted-foreground text-xs">
-          Mostre o QR da etiqueta à Sônia: com ele ela cria a conta e guarda o
-          cadastro da Gabriela.
-        </p>
+        <ChildTag kid={gabi} n={39} guardians={['Sônia Alves']} />
+        <GuardianTag kids={[gabi]} n={39} code="R4T 9KW" claim />
       </VirtualPrinter>
+      <p className="text-muted-foreground">
+        Mostre o QR da etiqueta à Sônia: com ele ela cria a conta e guarda o
+        cadastro da Gabriela.
+      </p>
       <Go to="balcao-inicio">Próxima família</Go>
     </Phone>
   );
 }
 
 function OtherPoint() {
-  const go = useGo();
   const [ana, setAna] = useState(true);
   const [joao, setJoao] = useState(true);
+  const [done, setDone] = useState(false);
+  if (done)
+    return (
+      <Phone title="Check-in no balcão" back="balcao-inicio">
+        <Heading sub="Feito por Marcos Souza.">
+          Check-in feito · nº {SOUZA.n}
+        </Heading>
+        <Panel>
+          <Row
+            lead={<Initials name="Ana Souza" />}
+            title="Ana Souza"
+            detail="Levar para a sala Maternal"
+          />
+          <Row
+            lead={<Initials name="João Souza" />}
+            title="João Souza · a caminho"
+            detail="O Marcos leva até o ponto Kids 5-13"
+          />
+        </Panel>
+        <Notice tone="warn">
+          <p>
+            A etiqueta do João não sai aqui. No ponto Kids 5-13 a equipe
+            escaneia a etiqueta do responsável (ou o código no app) e a etiqueta
+            dele sai lá. Se ele não chegar dentro do prazo da igreja, sai do
+            check-in e a família é avisada.
+          </p>
+        </Notice>
+        <CodeToWrite who="Marcos" />
+        <VirtualPrinter>
+          <ChildTag kid={SOUZA.kids[0]} />
+          <GuardianTag kids={[SOUZA.kids[0], JOAO]} />
+        </VirtualPrinter>
+        <Go to="balcao-inicio">Próxima família</Go>
+      </Phone>
+    );
   return (
     <Phone
       title="Família Souza"
       back="balcao-inicio"
       footer={
-        <Button onClick={() => go('balcao-feito')}>
-          Fazer check-in de 2 crianças
+        <Button onClick={() => setDone(true)}>
+          Fazer check-in de {[ana, joao].filter(Boolean).length} crianças
         </Button>
       }
     >
+      <Heading>Quais crianças vão entrar?</Heading>
       <Panel>
         <KidCheck kid={SOUZA.kids[0]} checked={ana} onChange={setAna} />
-        <KidCheck
-          kid={{
-            name: 'João Souza',
-            age: '7 anos',
-            room: 'Exploradores',
-            n: 28,
-            care: [],
-          }}
-          checked={joao}
-          onChange={setJoao}
-        />
+        <KidCheck kid={JOAO} checked={joao} onChange={setJoao} />
       </Panel>
       <Notice tone="warn">
         <p>
           <strong>João</strong> fica na sala Exploradores, do ponto Kids 5-13.
-          Pode fazer o check-in aqui: a etiqueta sai neste ponto e a família
-          leva o João até lá. Ele aparece como "a caminho" na sala dele.
+          Ele entra no check-in como "a caminho" até chegar lá.
         </p>
       </Notice>
     </Phone>
@@ -757,17 +620,8 @@ function OtherPoint() {
 }
 
 function Restricted() {
-  const go = useGo();
   return (
-    <Phone
-      title="Família Ramos"
-      back="balcao-inicio"
-      footer={
-        <Button onClick={() => go('balcao-feito')}>
-          Fazer check-in de 1 criança
-        </Button>
-      }
-    >
+    <Phone title="Família Ramos" back="balcao-inicio">
       <Heading>Quais crianças vão entrar?</Heading>
       <Panel>
         <KidCheck
@@ -775,7 +629,6 @@ function Restricted() {
             name: 'Cecília Ramos',
             age: '3 anos',
             room: 'Maternal',
-            n: 12,
             care: ['neuro'],
           }}
           checked
@@ -794,28 +647,25 @@ function Restricted() {
       <Button variant="outline" className="w-full">
         Chamar liderança
       </Button>
+      <Go to="balcao-feito">Fazer check-in de 1 criança</Go>
     </Phone>
   );
 }
 
-function GuardianAway() {
+function AdultNotListed() {
   return (
-    <Phone title="Família Lima" back="balcao-familia">
-      <Heading>A Paula não está aqui?</Heading>
+    <Phone title="Família Souza" back="balcao-familia">
+      <Heading>Quem trouxe não está na lista</Heading>
       <Notice tone="warn">
         <p>
-          O check-in no balcão é feito em nome de um responsável que está
-          presente. Quem trouxe o Bento não está na família, então não dá para
-          fazer por aqui.
+          O check-in no balcão é feito por um responsável ou por um adulto que a
+          família autorizou. Quem não é nenhum dos dois não faz check-in aqui.
         </p>
       </Notice>
-      <Panel>
-        <h2 className="font-bold">O que fazer</h2>
-        <p>
-          A Paula pode fazer o check-in pelo app, de onde estiver. Se não der,
-          chame a liderança.
-        </p>
-      </Panel>
+      <p className="text-muted-foreground">
+        A família pode autorizar essa pessoa pelo app. Enquanto isso, chame a
+        liderança.
+      </p>
       <Button variant="outline" className="w-full">
         Chamar liderança
       </Button>
@@ -838,9 +688,10 @@ function Reprint() {
       <Notice>
         <p className="font-bold">E a etiqueta do responsável?</p>
         <p>
-          Essa não sai de novo. Se a família perdeu, o código de retirada está
-          no app de cada responsável. Sem app, a liderança libera na retirada
-          conferindo o documento.
+          Essa não sai de novo depois de produzida. Duas etiquetas com o mesmo
+          código seriam duas chaves soltas para a mesma criança. Se a família
+          perdeu, o código está no app de cada responsável; sem app, a liderança
+          libera na retirada conferindo o documento.
         </p>
       </Notice>
     </Phone>
@@ -850,30 +701,31 @@ function Reprint() {
 function NoTag() {
   return (
     <Phone title="Check-in no balcão" back="balcao-inicio">
-      <Heading sub="O check-in valeu. Só a etiqueta não saiu.">
-        Ana e Lucas entraram
+      <Heading sub="O check-in valeu. Só as etiquetas não saíram.">
+        Ana e Lucas entraram · nº {SOUZA.n}
       </Heading>
       <Notice tone="warn">
         <p className="flex items-center gap-2 font-bold">
-          <CircleAlert aria-hidden className="size-4" /> Etiqueta não saiu no{' '}
-          {POINT}
+          <CircleAlert aria-hidden className="size-4" /> Etiquetas ainda a
+          produzir no {POINT}
         </p>
-        <p>Escreva à mão e cole na criança:</p>
+        <p>Escreva à mão e cole em cada criança:</p>
         <ul className="space-y-1 font-bold">
-          <li>Ana Souza · nº 23</li>
-          <li>Lucas Souza · nº 25</li>
+          <li>Ana Souza · nº {SOUZA.n}</li>
+          <li>Lucas Souza · nº {SOUZA.n}</li>
         </ul>
-        <p>
-          Código de retirada para a família: <strong>K7M4</strong> (também está
-          no app deles).
-        </p>
       </Notice>
+      <CodeToWrite who="Júlia" />
       <p className="text-muted-foreground">
         Na lista da sala elas aparecem como "sem etiqueta" até alguém produzir.
       </p>
       <Button className="w-full">
         <Printer data-icon="inline-start" /> Tentar produzir de novo
       </Button>
+      <p className="text-muted-foreground text-sm">
+        Sai só o que ainda não foi produzido. A etiqueta do responsável entra
+        apenas se nunca saiu.
+      </p>
       <Go to="balcao-inicio" variant="outline">
         Próxima família
       </Go>
@@ -915,22 +767,26 @@ function Down() {
 
 export const DESK: Area = {
   group: 'Balcão',
-  variants: {
-    A: 'Passo a passo',
-    B: 'Formulário único',
-    C: 'Cartões de família',
-  },
   screens: [
-    ['balcao-inicio', 'Balcão: quem chegou (3 variantes)', Start],
-    ['balcao-familia', 'Balcão: crianças e responsável (3 variantes)', Family],
-    ['balcao-feito', 'Balcão: check-in feito (3 variantes)', Finished],
+    ['balcao-inicio', 'Balcão: quem chegou', Start],
+    ['balcao-familia', 'Balcão: crianças e quem trouxe', () => <Family />],
+    [
+      'balcao-autorizado',
+      'Balcão: trazido por autorizada',
+      () => <Family preset={SOUZA.authorised} />,
+    ],
+    ['balcao-feito', 'Balcão: check-in feito', Finished],
     ['balcao-ponto', 'Escolher o ponto do aparelho', PickPoint],
     ['balcao-sem-resultado', 'Busca sem resultado', NoResult],
     ['balcao-visitante', 'Cadastrar visitante', Visitor],
     ['balcao-visitante-feito', 'Visitante: etiquetas', VisitorDone],
-    ['balcao-outro-ponto', 'Criança de outro ponto', OtherPoint],
+    ['balcao-outro-ponto', 'Criança de outro ponto (a caminho)', OtherPoint],
     ['balcao-restrita', 'Criança com restrição', Restricted],
-    ['balcao-responsavel-ausente', 'Responsável não está aqui', GuardianAway],
+    [
+      'balcao-responsavel-ausente',
+      'Quem trouxe não está na lista',
+      AdultNotListed,
+    ],
     ['balcao-reimprimir', 'Produzir etiqueta de novo', Reprint],
     ['balcao-sem-etiqueta', 'Etiqueta não saiu', NoTag],
     ['balcao-fora-do-ar', 'App fora do ar', Down],

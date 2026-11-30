@@ -1,4 +1,4 @@
-// PROTOTYPE (wayfinder #1094). Kids leader screens: live view in three variants (phone and
+// PROTOTYPE (wayfinder #1094). Kids leader screens as decided: live view as one list (phone and
 // desktop), Home card, and the single screens a leader acts from. Fake data, nothing is saved.
 import {
   AlertTriangle,
@@ -28,12 +28,9 @@ import {
   Row,
   Stamps,
   useGo,
-  type VariantKey,
 } from './kit';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
@@ -41,11 +38,12 @@ import { cn } from '@/lib/utils';
 
 const ALERTS = [
   {
-    id: 'sem-sala',
-    title: 'Lia Rocha está sem sala',
-    detail: '5 anos · ponto Kids 0-4 · nenhuma sala aberta serve a idade',
+    id: 'fora-da-faixa',
+    title: 'Lia Rocha está fora da faixa no Maternal',
+    detail:
+      '5 anos · nenhuma sala aberta serve a idade · ficou na 1ª sala do ponto',
     when: 'há 4 min',
-    to: 'lider-sem-sala',
+    to: 'lider-fora-da-faixa',
   },
   {
     id: 'chamar',
@@ -76,20 +74,6 @@ const CALLS = MATERNAL.filter((k) => k.call).map((k) => ({
 
 const AWAITING = 4;
 
-function load(r: (typeof ROOMS)[number]) {
-  return r.kids / r.capacity;
-}
-
-/** Staffing Meter vocabulary, read as room load: over capacity is the loud case. */
-function meterFill(r: (typeof ROOMS)[number]) {
-  const l = load(r);
-  return l > 1
-    ? 'bg-meter-danger'
-    : l >= 0.85
-      ? 'bg-meter-warning'
-      : 'bg-meter-success';
-}
-
 function RoomLine({ r }: { r: (typeof ROOMS)[number] }) {
   const over = r.kids > r.capacity;
   return (
@@ -100,17 +84,6 @@ function RoomLine({ r }: { r: (typeof ROOMS)[number] }) {
       </span>{' '}
       · {r.volunteers} {r.volunteers === 1 ? 'voluntário' : 'voluntários'}
     </span>
-  );
-}
-
-function Meter({ r }: { r: (typeof ROOMS)[number] }) {
-  return (
-    <div className="radius-control h-2.5 overflow-hidden bg-muted">
-      <div
-        className={cn('h-full', meterFill(r))}
-        style={{ width: `${Math.min(load(r), 1) * 100}%` }}
-      />
-    </div>
   );
 }
 
@@ -201,9 +174,19 @@ function AwaitingLine() {
   );
 }
 
-// ── Live view: three variants ──────────────────────────────────────────────
+// ── Live view: one ordered list, alerts then rooms then calls ─────────────────
 
-/** A: one ordered list, alerts then rooms then calls. */
+/** Calls stay with the Room (V13): shown here as information, never as leader alerts. */
+function CallsSection() {
+  return (
+    <Section title="Chamadas abertas · a sala acompanha">
+      {CALLS.map((c) => (
+        <CallRow key={c.id} c={c} />
+      ))}
+    </Section>
+  );
+}
+
 function LiveList() {
   return (
     <>
@@ -220,11 +203,7 @@ function LiveList() {
           <AwaitingLine />
         </div>
       </Section>
-      <Section title="Chamadas abertas">
-        {CALLS.map((c) => (
-          <CallRow key={c.id} c={c} />
-        ))}
-      </Section>
+      <CallsSection />
       <Go to="lider-escala" variant="outline">
         Mudar a equipe de uma sala
       </Go>
@@ -232,142 +211,7 @@ function LiveList() {
   );
 }
 
-function AlertBand() {
-  const go = useGo();
-  return (
-    <button
-      type="button"
-      onClick={() => go('lider-alerta')}
-      className="radius-surface flex w-full items-center gap-3 border border-amber-600/40 bg-amber-500/8 p-3 text-left"
-    >
-      <AlertTriangle
-        aria-hidden
-        className="size-5 shrink-0 text-amber-700 dark:text-amber-400"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block font-bold">
-          {ALERTS.length} alertas pedem a liderança
-        </span>
-        <span className="block truncate text-sm">{ALERTS[0].title}</span>
-      </span>
-      <ChevronRight aria-hidden className="size-4" />
-    </button>
-  );
-}
-
-function RoomTile({ r }: { r: (typeof ROOMS)[number] }) {
-  const go = useGo();
-  const over = r.kids > r.capacity;
-  const calls = r.name === 'Maternal' ? CALLS.length : 0;
-  return (
-    <button
-      type="button"
-      onClick={() => go('sala-lista')}
-      className="surface-panel flex flex-col gap-2 p-4 text-left"
-    >
-      <span className="font-bold text-base">{r.name}</span>
-      <span className="text-muted-foreground text-sm">
-        {r.point} · {r.ages}
-      </span>
-      <span className={cn('font-bold', over && 'text-destructive')}>
-        {r.kids}/{r.capacity} crianças
-      </span>
-      <Meter r={r} />
-      <span className="text-sm">
-        {r.volunteers} {r.volunteers === 1 ? 'voluntário' : 'voluntários'} ·{' '}
-        {Math.round(r.kids / r.volunteers)} por voluntário
-      </span>
-      {calls ? (
-        <Badge variant="destructive">{calls} chamadas abertas</Badge>
-      ) : null}
-    </button>
-  );
-}
-
-/** B: rooms as tiles with load against capacity, alerts as a band on top. */
-function LiveTiles({ wide }: { wide?: boolean }) {
-  return (
-    <>
-      <AlertBand />
-      <div className={cn('grid gap-3', wide ? 'grid-cols-4' : 'grid-cols-2')}>
-        {ROOMS.map((r) => (
-          <RoomTile key={r.name} r={r} />
-        ))}
-      </div>
-      <AwaitingLine />
-      <Go to="lider-escala" variant="outline">
-        Mudar a equipe de uma sala
-      </Go>
-      <Section title="Chamadas abertas">
-        {CALLS.map((c) => (
-          <CallRow key={c.id} c={c} />
-        ))}
-      </Section>
-    </>
-  );
-}
-
-/** C: an inbox of things to act on; rooms are secondary. */
-function Inbox() {
-  const items = [
-    ...ALERTS.map((a) => ({ key: a.id, node: <AlertRow a={a} /> })),
-    ...CALLS.filter((c) => c.call === 'sem-resposta').map((c) => ({
-      key: c.id,
-      node: <CallRow c={c} />,
-    })),
-  ];
-  return (
-    <Section title={`Para resolver (${items.length})`}>
-      {items.map((i) => (
-        <div key={i.key}>{i.node}</div>
-      ))}
-    </Section>
-  );
-}
-
-function RoomsAside() {
-  return (
-    <Section title="Salas">
-      {ROOMS.map((r) => (
-        <RoomRow key={r.name} r={r} />
-      ))}
-      <div className="space-y-1 pt-2">
-        <AwaitingLine />
-        <p className="text-muted-foreground">
-          {CALLS.length} chamadas abertas, 1 sem resposta
-        </p>
-      </div>
-    </Section>
-  );
-}
-
-function LiveInbox({ wide }: { wide?: boolean }) {
-  if (wide)
-    return (
-      <div className="grid grid-cols-[2fr_1fr] items-start gap-4">
-        <Inbox />
-        <RoomsAside />
-      </div>
-    );
-  return (
-    <Tabs defaultValue="resolver">
-      <TabsList variant="line" className="w-full">
-        <TabsTrigger value="resolver">Para resolver</TabsTrigger>
-        <TabsTrigger value="salas">Salas</TabsTrigger>
-      </TabsList>
-      <TabsContent value="resolver" className="pt-3">
-        <Inbox />
-      </TabsContent>
-      <TabsContent value="salas" className="pt-3">
-        <RoomsAside />
-      </TabsContent>
-    </Tabs>
-  );
-}
-
-function Live({ v, wide }: { v: VariantKey; wide?: boolean }) {
-  if (v === 'B') return <LiveTiles wide={wide} />;
-  if (v === 'C') return <LiveInbox wide={wide} />;
+function Live({ wide }: { wide?: boolean }) {
   return wide ? (
     <div className="grid grid-cols-2 items-start gap-4">
       <Section title={`Alertas do Kids (${ALERTS.length})`}>
@@ -384,11 +228,10 @@ function Live({ v, wide }: { v: VariantKey; wide?: boolean }) {
             <AwaitingLine />
           </div>
         </Section>
-        <Section title="Chamadas abertas">
-          {CALLS.map((c) => (
-            <CallRow key={c.id} c={c} />
-          ))}
-        </Section>
+        <CallsSection />
+        <Go to="lider-escala" variant="outline">
+          Mudar a equipe de uma sala
+        </Go>
       </div>
     </div>
   ) : (
@@ -396,17 +239,17 @@ function Live({ v, wide }: { v: VariantKey; wide?: boolean }) {
   );
 }
 
-function LivePhone({ v }: { v: VariantKey }) {
+function LivePhone() {
   return (
     <Phone title="Kids agora" back="lider-inicio">
       <Heading sub="Culto das 10h · atualizado agora">Kids agora</Heading>
-      <Live v={v} />
+      <Live />
     </Phone>
   );
 }
 
 /** Desktop: sidebar strip + top header, page left-aligned full width. */
-function LiveDesktop({ v }: { v: VariantKey }) {
+function LiveDesktop() {
   return (
     <div className="flex min-h-0 flex-1">
       <aside className="flex w-16 shrink-0 flex-col items-center gap-2 border-sidebar-border border-r bg-sidebar py-3">
@@ -435,7 +278,7 @@ function LiveDesktop({ v }: { v: VariantKey }) {
               Kids agora
             </Heading>
           </Panel>
-          <Live v={v} wide />
+          <Live wide />
         </main>
       </div>
     </div>
@@ -498,26 +341,34 @@ function AlertDetail() {
   );
 }
 
-function NoRoom() {
-  const open = ROOMS.filter((r) => r.point === 'Kids 0-4');
+function OutOfRange() {
+  const go = useGo();
+  const others = ROOMS.filter((r) => r.name !== 'Maternal');
   return (
-    <Phone title="Criança sem sala" back="lider-ao-vivo">
-      <Heading sub="5 anos · ficou no ponto Kids 0-4">Lia Rocha</Heading>
+    <Phone title="Criança fora da faixa" back="lider-ao-vivo">
+      <Heading sub="5 anos · check-in no ponto Kids 0-4 · está no Maternal (3-4 anos)">
+        Lia Rocha
+      </Heading>
       <Notice tone="warn">
         <p>
-          Nenhuma sala aberta serve 5 anos neste ponto. A Lia está com a equipe
-          da Retirada Kids 0-4.
+          Nenhuma sala aberta serve 5 anos neste ponto, então a Lia entrou na
+          primeira sala do ponto e já está na lista do Maternal. Mova para outra
+          sala ou deixe onde está.
         </p>
       </Notice>
       <Panel className="divide-y">
-        <h2 className="pb-1 font-bold">Levar para uma sala aberta</h2>
-        {[...open, ROOMS[2]].map((r) => (
+        <h2 className="pb-1 font-bold">Mover para outra sala</h2>
+        {others.map((r) => (
           <Row
             key={r.name}
             title={r.name}
             detail={`${r.point} · ${r.ages} · ${r.kids}/${r.capacity}`}
             action={
-              <Button variant="outline" size="touch">
+              <Button
+                variant="outline"
+                size="touch"
+                onClick={() => go('lider-ao-vivo')}
+              >
                 Mover
               </Button>
             }
@@ -525,11 +376,12 @@ function NoRoom() {
         ))}
       </Panel>
       <Go to="lider-ao-vivo" variant="outline">
-        Abrir outra sala agora
+        Deixar no Maternal
       </Go>
-      <Go to="lider-crianca" variant="ghost">
-        Definir a sala da Lia nesta igreja
-      </Go>
+      <p className="text-muted-foreground">
+        As duas opções resolvem o alerta. Quem precisa sempre de outra sala
+        ganha uma sala fixa na página da criança.
+      </p>
     </Phone>
   );
 }
@@ -552,9 +404,15 @@ function Unclosed() {
         Theo Dias
       </Heading>
       <p>
-        Ninguém registrou a retirada até o fim do horário da equipe (9h45).
-        Responsáveis: Ana Dias, Caio Dias.
+        Ninguém registrou a retirada até o fim do tempo de encerramento do Kids
+        (9h45). Responsáveis: Ana Dias, Caio Dias.
       </p>
+      <Notice>
+        <p>
+          Se não for encerrado, o próximo check-in do Theo encerra este como
+          "sem registro de retirada". O alerta fica no histórico.
+        </p>
+      </Notice>
       <Panel>
         <h2 className="font-bold">Por que encerrar</h2>
         <RadioGroup value={reason} onValueChange={(r) => setReason(String(r))}>
@@ -581,8 +439,8 @@ function Unclosed() {
 function Release() {
   const [who, setWho] = useState<string>();
   const people = [
-    ['Paula Lima', 'Responsável · na família desde 2024'],
-    ['Rogério Lima', 'Autorizado até 18h de hoje · conferir documento'],
+    ['Paula Lima', 'Responsável · (11) 98765-1122'],
+    ['Rogério Lima', 'Autorizado até 31/12 · conferir documento'],
   ];
   return (
     <Phone
@@ -620,11 +478,9 @@ function Release() {
           />
         ))}
       </Panel>
-      <Field
-        label="Documento conferido"
-        placeholder="Ex.: RG final 4521"
-        hint="Fica no registro da retirada, junto com o seu nome."
-      />
+      <Check hint="O número do documento não é guardado.">
+        Documento conferido
+      </Check>
       <Field
         label="Por que sem código"
         placeholder="Ex.: celular sem bateria"
@@ -671,7 +527,7 @@ function Staffing() {
           <Row
             lead={<Initials name="Lucas Ferreira" />}
             title="Lucas Ferreira"
-            detail="Está no culto · sem escala hoje"
+            detail="Sem escala hoje"
             action={
               <Button
                 variant="outline"
@@ -695,8 +551,10 @@ function Staffing() {
         />
       </Panel>
       <p className="text-muted-foreground">
-        Alguém que ainda não é voluntário do Kids precisa primeiro de um convite
-        para o ministério. Quem você põe aqui vê a lista da sala na hora.
+        O app não sabe quem está no culto: ponha quem você encontrou ou chamou.
+        A pessoa recebe o aviso de escala de sempre e vê a lista da sala na
+        hora. Quem ainda não é voluntário do Kids precisa antes de um convite
+        para o ministério.
       </p>
       <Go to="lider-ao-vivo" variant="ghost">
         Convidar para o Kids
@@ -704,8 +562,6 @@ function Staffing() {
     </Phone>
   );
 }
-
-const DAYS = ['Domingo', 'Quarta'];
 
 function ChildAtChurch() {
   const ana = MATERNAL[0];
@@ -723,26 +579,21 @@ function ChildAtChurch() {
       </Heading>
       <Panel className="divide-y">
         <h2 className="pb-1 font-bold">Sala fixa</h2>
+        <Row
+          title="Berçário"
+          detail="Fica com o irmão · vale em todo culto nesta igreja"
+          action={
+            <Button variant="outline" size="touch">
+              Mudar
+            </Button>
+          }
+        />
         <p className="pt-2 text-muted-foreground">
           Sem sala fixa, o app escolhe pela idade.
         </p>
-        {DAYS.map((d) => (
-          <Row
-            key={d}
-            title={d}
-            detail={
-              d === 'Domingo' ? 'Berçário (fica com o irmão)' : 'Pela idade'
-            }
-            action={
-              <Button variant="outline" size="touch">
-                Mudar
-              </Button>
-            }
-          />
-        ))}
       </Panel>
       <Panel className="divide-y">
-        <h2 className="pb-1 font-bold">Quem não pode retirar</h2>
+        <h2 className="pb-1 font-bold">Responsável que não pode retirar</h2>
         {ana.guardians.map((g) => (
           <Check
             key={g}
@@ -752,7 +603,7 @@ function ChildAtChurch() {
             }
             hint={
               g === 'Marcos Souza' && restricted
-                ? 'Na porta aparece "não pode retirar a Ana · chame a liderança". O app dele esconde o código.'
+                ? 'Na porta aparece "não pode retirar a Ana · chame a liderança". Aqui, ele não recebe o código, chamadas nem avisos da Ana e não pode autorizar ninguém a retirá-la.'
                 : undefined
             }
           >
@@ -760,7 +611,7 @@ function ChildAtChurch() {
           </Check>
         ))}
         <Field
-          label="Motivo (só a liderança vê)"
+          label="Motivo (visível só para a liderança do Kids)"
           placeholder="Ex.: decisão judicial de 10/2026"
         />
       </Panel>
@@ -778,7 +629,8 @@ function AfterService() {
         </p>
         <p>
           As salas não recebem mais check-in. A equipe da última escala continua
-          entregando as crianças até 12:30; depois, quem ficou vira alerta.
+          entregando as crianças até 12:30; depois, cada check-in ainda aberto
+          vira alerta para a liderança encerrar com um motivo.
         </p>
       </Notice>
       <Section title="Ainda nas salas (9)">
@@ -807,18 +659,12 @@ function AfterService() {
 
 export const LEADER: Area = {
   group: 'Liderança',
-  variants: { A: 'Lista', B: 'Salas', C: 'Caixa de alertas' },
   screens: [
-    ['lider-ao-vivo', 'Kids agora (3 variantes)', LivePhone],
-    [
-      'lider-ao-vivo-desktop',
-      'Kids agora no computador (3 variantes)',
-      LiveDesktop,
-      true,
-    ],
+    ['lider-ao-vivo', 'Kids agora', LivePhone],
+    ['lider-ao-vivo-desktop', 'Kids agora no computador', LiveDesktop, true],
     ['lider-inicio', 'Início da liderança', LeaderHome],
     ['lider-alerta', 'Alerta: chamaram a liderança', AlertDetail],
-    ['lider-sem-sala', 'Criança sem sala', NoRoom],
+    ['lider-fora-da-faixa', 'Criança fora da faixa', OutOfRange],
     ['lider-nao-encerrado', 'Check-in não encerrado', Unclosed],
     ['lider-liberar', 'Liberar sem código', Release],
     ['lider-escala', 'Equipe da sala agora', Staffing],

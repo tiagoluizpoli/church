@@ -198,11 +198,11 @@ def draw_journey(j, x, y):
 X0, Y0 = 0, 0
 text(X0, Y0, "Kids: check-in, chamada e retirada · jornadas", 64)
 text(X0, Y0 + 100,
-     "Todas as telas dos protótipos, organizadas por jornada. Verde: o responsável (protótipo escolhido, variante F, "
-     "ticket 1093). Azul: equipe e liderança no dia do culto (ticket 1094, três variantes ainda em escolha nas telas "
-     "principais). Cada cartão diz o que a pessoa vê ali e por que está ali; os códigos D1-D21 e V1-V18 são as "
-     "decisões das notas de jornada (guardian-journeys.md e volunteer-journeys.md). Dados fictícios. As telas de "
-     "configuração do Kids (ticket 1095) ainda não existem.", 24, 2200, color="#343a40")
+     "Todas as telas dos protótipos, já com as decisões finais, organizadas por jornada. Verde: o responsável "
+     "(ticket 1093). Azul: equipe e liderança no dia do culto (ticket 1094, que também alterou algumas decisões do "
+     "responsável). Cada cartão diz o que a pessoa vê ali e por que está ali; os códigos D1-D21 e V1-V18 são as "
+     "decisões das notas de jornada (guardian-journeys.md e volunteer-journeys.md), e as alterações estão no ticket "
+     "1094. Dados fictícios. As telas de configuração do Kids (ticket 1095) ainda não existem.", 24, 2200, color="#343a40")
 
 oy = Y0 + 330
 text(X0, oy, "Mapa: como as jornadas se ligam", 40)

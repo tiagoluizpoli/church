@@ -1,43 +1,23 @@
-// PROTOTYPE (wayfinder #1094). Volunteer and leader service-day screens. Each area has three
-// variants of its core screens (?v=A|B|C) and single screens for the rest (?tela=). Fake data.
+// PROTOTYPE (wayfinder #1094). Volunteer and leader service-day screens as decided (one version
+// per screen, ?tela=). Fake data. The decisions live on issue #1094.
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, SunMoon } from 'lucide-react';
+import { SunMoon } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useEffect } from 'react';
 import { DESK } from './desk';
-import type { Area, VariantKey } from './kit';
+import type { Area } from './kit';
 import { LEADER } from './leader';
 import { ROOM } from './room';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { cn } from '@/lib/utils';
 
 const AREAS: Area[] = [ROOM, DESK, LEADER];
-const KEYS: VariantKey[] = ['A', 'B', 'C'];
 
 export function TeamPrototype() {
   const { tela, v } = useSearch({ from: '/prototype/kids-equipe' });
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
-  const set = (next: { tela?: string; v?: VariantKey }) =>
+  const set = (next: { tela?: string }) =>
     navigate({ to: '/prototype/kids-equipe', search: { tela, v, ...next } });
-  const cycle = (step: number) =>
-    set({ v: KEYS[(KEYS.indexOf(v) + step + KEYS.length) % KEYS.length] });
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (
-        (e.target as HTMLElement).closest(
-          'input, textarea, select, [contenteditable]',
-        )
-      )
-        return;
-      if (e.key === 'ArrowLeft') cycle(-1);
-      if (e.key === 'ArrowRight') cycle(1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   const area =
     AREAS.find((a) => a.screens.some(([id]) => id === tela)) ?? AREAS[0];
   const [, , Screen, wide] =
@@ -49,25 +29,6 @@ export function TeamPrototype() {
         aria-label="Controles do protótipo"
         className="flex w-full shrink-0 items-center gap-1 bg-black px-2 py-1 text-white text-xs"
       >
-        <button
-          type="button"
-          className="grid size-9 place-items-center"
-          aria-label="Variante anterior"
-          onClick={() => cycle(-1)}
-        >
-          <ChevronLeft className="size-5" />
-        </button>
-        <span className="w-36 text-center">
-          {v} · {area.variants[v]}
-        </span>
-        <button
-          type="button"
-          className="grid size-9 place-items-center"
-          aria-label="Próxima variante"
-          onClick={() => cycle(1)}
-        >
-          <ChevronRight className="size-5" />
-        </button>
         <select
           aria-label="Tela"
           className="h-9 min-w-0 flex-1 bg-neutral-800 px-1"

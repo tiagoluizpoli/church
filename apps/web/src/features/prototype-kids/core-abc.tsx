@@ -29,7 +29,6 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from '@/components/ui/drawer';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
 const KIDS = [CHILDREN.ana, CHILDREN.joao];
@@ -51,16 +50,9 @@ function PushBanner() {
 
 function CallsSwitch() {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: the Switch is the control
-    <label className="flex min-h-11 items-center justify-between gap-3">
-      <span>
-        <span className="block font-bold">Receber chamadas</span>
-        <span className="block text-muted-foreground text-xs">
-          Você fez o check-in, então fica sempre ligado.
-        </span>
-      </span>
-      <Switch defaultChecked disabled />
-    </label>
+    <p className="text-muted-foreground">
+      Você fez o check-in, então sempre recebe as chamadas.
+    </p>
   );
 }
 
@@ -80,7 +72,7 @@ function CodeCard({ big }: { big?: boolean }) {
   return (
     <div className="space-y-3 text-center">
       <Qr className={cn('mx-auto', big ? 'max-w-72' : 'max-w-56')} />
-      <p className="font-bold font-mono text-2xl tracking-widest">K7Q-4MX</p>
+      <p className="font-bold font-mono text-2xl tracking-widest">H7K 4MX</p>
       <p className="text-muted-foreground">
         Mostre para a equipe na hora de buscar.
       </p>

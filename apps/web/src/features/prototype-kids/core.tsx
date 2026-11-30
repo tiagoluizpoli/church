@@ -14,7 +14,6 @@ import {
   useGo,
 } from './kit';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
 
 const { ana, joao } = CHILDREN;
 
@@ -189,6 +188,11 @@ export function Checkin({
             Escanear o ponto Kids 5-13
           </Button>
         ) : null}
+        {awaiting ? (
+          <p className="text-muted-foreground text-sm">
+            Ou mostre o código de retirada para a equipe de lá.
+          </p>
+        ) : null}
       </Panel>
       <BoardNumber />
       <Notice>
@@ -201,28 +205,14 @@ export function Checkin({
         </Button>
       </Notice>
       <Panel>
-        {/* biome-ignore lint/a11y/noLabelWithoutControl: the Switch is the control */}
-        <label className="flex min-h-11 items-center justify-between gap-3">
-          <span>
-            <span className="block font-bold">
-              Receber chamadas deste check-in
-            </span>
-            <span className="block text-muted-foreground text-sm">
-              {maker !== 'other'
-                ? 'Quem fez o check-in sempre recebe.'
-                : 'Pode desligar: quem fez o check-in continua recebendo.'}
-            </span>
-          </span>
-          <Switch defaultChecked disabled={maker !== 'other'} />
-        </label>
+        <p className="text-muted-foreground">
+          {maker === 'me'
+            ? 'Você fez o check-in, então sempre recebe as chamadas.'
+            : 'Você recebe as chamadas se “Receber chamadas” estiver ligado na página Família.'}
+        </p>
         <Row
           title="Joana Lima"
-          detail="Autorizada até 31/12"
-          action={
-            <Button variant="outline" onClick={() => go('autorizado')}>
-              Enviar código
-            </Button>
-          }
+          detail="Autorizada até 31/12 · o link dela já mostra este check-in"
         />
         <Button
           variant="outline"
@@ -246,7 +236,7 @@ export function PickupCode() {
       </Heading>
       <Qr className="mx-auto w-full max-w-72" />
       <p className="text-center font-bold font-mono text-3xl tracking-widest">
-        K7Q-4MX
+        H7K 4MX
       </p>
       <p className="flex items-center justify-center gap-2 text-muted-foreground text-xs">
         <WifiOff aria-hidden className="size-4" /> Funciona sem internet ·

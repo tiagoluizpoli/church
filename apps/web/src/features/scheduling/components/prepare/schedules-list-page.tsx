@@ -23,12 +23,15 @@ import {
 } from '@/components/workspace-page';
 import { formatCycleDateRange } from '@/features/scheduling/components/builder/cycle-builder-header';
 import { ScheduleStatus } from '@/features/scheduling/components/prepare/schedule-rows';
+import type {
+  FilterBarProps,
+  SchedulesListPageProps,
+} from '@/features/scheduling/components/prepare/schedules-list-page.types';
 import {
   type ScheduleFilters,
   useScheduleList,
 } from '@/features/scheduling/hooks/use-schedule';
 import {
-  type ListSchedules200Options,
   type ListSchedules200SchedulesItem,
   ListSchedulesPeriod,
   ListSchedulesStage,
@@ -102,12 +105,6 @@ function OpenAction(row: ListSchedules200SchedulesItem) {
       {m.schedules_open()}
     </Link>
   );
-}
-
-interface FilterBarProps {
-  filters: ScheduleFilters;
-  options?: ListSchedules200Options;
-  onChange: (filters: ScheduleFilters) => void;
 }
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
@@ -253,11 +250,6 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
       </div>
     </form>
   );
-}
-
-interface SchedulesListPageProps {
-  filters: ScheduleFilters;
-  onFiltersChange: (filters: ScheduleFilters) => void;
 }
 
 /** The caller's Schedules in server order: actionable stages first, Past behind the Period filter. */

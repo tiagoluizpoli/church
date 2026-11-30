@@ -144,7 +144,6 @@
   "apps/web/src/features/scheduling/components/prepare/prepare-participation-query.ts": 2,
   "apps/web/src/features/scheduling/components/prepare/schedule-ask.tsx": 2,
   "apps/web/src/features/scheduling/components/prepare/schedule-rows.tsx": 3,
-  "apps/web/src/features/scheduling/components/prepare/schedules-list-page.tsx": 2,
   "apps/web/src/features/scheduling/components/shift-split-editor/shift-split-editor.tsx": 4,
   "apps/web/src/features/scheduling/components/shift-split-editor/shift-split.utils.ts": 16,
   "apps/web/src/features/scheduling/hooks/use-auto-save.ts": 2,

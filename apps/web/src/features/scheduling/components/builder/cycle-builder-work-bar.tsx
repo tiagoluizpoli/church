@@ -76,11 +76,7 @@ export function CycleBuilderWorkBar({
   };
   return (
     <div className="flex flex-col gap-3" data-testid="cycle-builder-work-bar">
-      {screenSwitch ? (
-        <div className="flex max-lg:*:w-full max-lg:[&_a]:flex-1 max-lg:[&_a]:justify-center">
-          {screenSwitch}
-        </div>
-      ) : null}
+      {screenSwitch}
       <div
         className={cn(
           'surface-panel grid overflow-hidden p-0',

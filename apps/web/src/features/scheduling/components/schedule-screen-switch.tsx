@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 interface ScheduleScreenSwitchProps {
   ministryId: string;
   cycleId: string;
+  className?: string;
 }
 
 const option = cn(
@@ -12,10 +13,15 @@ const option = cn(
   'data-[status=active]:bg-background data-[status=active]:text-foreground data-[status=active]:shadow-sm',
 );
 
-/** "O que servir · Montar escala": each side is its own address, like tabs, the current one marked. */
+/**
+ * "O que servir · Montar escala": each side is its own address, like tabs, the
+ * current one marked. Both screens show it in the same place: alone on a
+ * left-aligned row under the header, spanning the width below `lg`.
+ */
 export function ScheduleScreenSwitch({
   ministryId,
   cycleId,
+  className,
 }: ScheduleScreenSwitchProps) {
   const params = { ministryId, cycleId };
   const onAssign = Boolean(
@@ -25,27 +31,35 @@ export function ScheduleScreenSwitch({
     }),
   );
   return (
-    <nav
-      aria-label={m.schedule_switch_label()}
-      className="radius-control inline-flex shrink-0 gap-0.5 bg-muted p-[3px]"
+    <div
+      className={cn(
+        'flex max-lg:*:w-full max-lg:[&_a]:flex-1 max-lg:[&_a]:justify-center',
+        className,
+      )}
+      data-testid="schedule-screen-switch-row"
     >
-      <Link
-        to="/app/schedules/$ministryId/$cycleId"
-        params={params}
-        // Fuzzy keeps an open block (`/slots/…`) current, but would also match `/assign`.
-        activeOptions={{ exact: onAssign, includeSearch: false }}
-        className={option}
+      <nav
+        aria-label={m.schedule_switch_label()}
+        className="radius-control inline-flex shrink-0 gap-0.5 bg-muted p-[3px]"
       >
-        {m.schedule_switch_prepare()}
-      </Link>
-      <Link
-        to="/app/schedules/$ministryId/$cycleId/assign"
-        params={params}
-        activeOptions={{ includeSearch: false }}
-        className={option}
-      >
-        {m.schedule_switch_assign()}
-      </Link>
-    </nav>
+        <Link
+          to="/app/schedules/$ministryId/$cycleId"
+          params={params}
+          // Fuzzy keeps an open block (`/slots/…`) current, but would also match `/assign`.
+          activeOptions={{ exact: onAssign, includeSearch: false }}
+          className={option}
+        >
+          {m.schedule_switch_prepare()}
+        </Link>
+        <Link
+          to="/app/schedules/$ministryId/$cycleId/assign"
+          params={params}
+          activeOptions={{ includeSearch: false }}
+          className={option}
+        >
+          {m.schedule_switch_assign()}
+        </Link>
+      </nav>
+    </div>
   );
 }

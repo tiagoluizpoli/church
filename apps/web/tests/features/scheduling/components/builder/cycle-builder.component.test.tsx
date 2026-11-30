@@ -605,7 +605,7 @@ describe('CycleBuilder header (B-4)', () => {
 });
 
 describe('Montar escala work bar', () => {
-  it('puts the switch on its own row above the Escala column', () => {
+  it('puts the switch, which brings its own row, above the Escala column', () => {
     renderBuilder();
 
     const bar = screen.getByTestId('cycle-builder-work-bar');
@@ -613,7 +613,7 @@ describe('Montar escala work bar', () => {
       name: m.schedule_switch_label(),
     });
     const panel = within(bar).getByTestId('cycle-builder-work-panel');
-    expect(screens.parentElement?.nextElementSibling).toBe(panel);
+    expect(screens.nextElementSibling).toBe(panel);
     expect(panel).not.toContainElement(screens);
   });
 

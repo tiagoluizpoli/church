@@ -91,7 +91,7 @@ beforeEach(() => {
   });
 });
 
-it('puts the Schedule actions at the end of the Respostas row with 44px touch targets on phones and desktop density elsewhere', async () => {
+it('puts the screen switch on its own left-aligned row under the header, as Montar escala does', async () => {
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
@@ -99,10 +99,30 @@ it('puts the Schedule actions at the end of the Respostas row with 44px touch ta
   const screens = await screen.findByRole('navigation', {
     name: m.schedule_switch_label(),
   });
-  const row = screens.parentElement as HTMLElement;
-  // The switch comes first in the action bar.
-  expect(row.firstElementChild).toBe(screens);
-  const actions = screens.nextElementSibling as HTMLElement;
+  const switchRow = screen.getByTestId('schedule-screen-switch-row');
+  expect(switchRow).toContainElement(screens);
+  expect(switchRow).not.toHaveClass('justify-end');
+  // Its own row: nothing else sits beside it, and the actions follow below.
+  expect(switchRow.children).toHaveLength(1);
+  expect(
+    within(screen.getByTestId('prepare-action-row')).queryByRole('navigation', {
+      name: m.schedule_switch_label(),
+    }),
+  ).toBeNull();
+  expect(
+    switchRow.compareDocumentPosition(
+      screen.getByTestId('prepare-action-row'),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it('puts the Schedule actions at the end of their row with 44px touch targets on phones and desktop density elsewhere', async () => {
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const row = await screen.findByTestId('prepare-action-row');
+  const actions = row.firstElementChild as HTMLElement;
   // No box of its own: the actions join the row they sit in, flush right, wrapping as one group.
   expect(actions).toHaveClass('contents');
   expect(row).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-end');
@@ -228,7 +248,7 @@ it.each([
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  await screen.findByTestId('prepare-action-row');
+  await screen.findByTestId('schedule-screen-switch-row');
   expect(
     screen.queryByRole('button', { name: m.builder_ui_publish() }),
   ).not.toBeInTheDocument();
@@ -239,18 +259,28 @@ it.each([
   ).not.toBeInTheDocument();
 });
 
-it('puts the screen switch first in the action row once availability is asked', async () => {
+it('leaves out the action row once availability is asked: it has nothing to offer', async () => {
   api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  const actions = await screen.findByTestId('prepare-action-row');
-  expect(actions.firstElementChild).toBe(
-    within(actions).getByRole('navigation', {
+  await screen.findByTestId('schedule-screen-switch-row');
+  expect(screen.queryByTestId('prepare-action-row')).toBeNull();
+});
+
+it('keeps the screen switch on its own row once availability is asked', async () => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const switchRow = await screen.findByTestId('schedule-screen-switch-row');
+  expect(
+    within(switchRow).getByRole('navigation', {
       name: m.schedule_switch_label(),
     }),
-  );
+  ).toBeInTheDocument();
 });
 
 it('shows only the stage and "precisa de atenção" chips: every people count lives on Montar escala', async () => {
@@ -303,9 +333,9 @@ it('offers no link to the swap requests: they open on Montar escala', async () =
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  const actions = await screen.findByTestId('prepare-action-row');
+  await screen.findByTestId('schedule-screen-switch-row');
   expect(screen.queryByTestId('swap-requests-link')).not.toBeInTheDocument();
-  expect(within(actions).queryByText(/Pedidos de troca/)).toBeNull();
+  expect(screen.queryByText(/Pedidos de troca/)).toBeNull();
 });
 
 it.each([
@@ -335,7 +365,7 @@ it.each([
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  await screen.findByTestId('prepare-action-row');
+  await screen.findByTestId('schedule-screen-switch-row');
   const page = screen.getByTestId('prepare-workspace-page');
   expect(
     within(page).getByText(`01/01/2027 – 31/01/2027 · ${description}`),

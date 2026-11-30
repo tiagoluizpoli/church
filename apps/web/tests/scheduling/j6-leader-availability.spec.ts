@@ -202,7 +202,7 @@ for (const viewport of [
       .click();
     await expect(dialog).not.toBeVisible();
     // Answers and the reminder live on Montar escala, not on the Schedule page.
-    await expect(page.getByTestId('prepare-action-row')).toBeVisible();
+    await expect(page.getByTestId('schedule-screen-switch-row')).toBeVisible();
     await expect(page.getByTestId('availability-status-list')).toHaveCount(0);
     await expect(page.getByTestId('prepare-stat-deadline')).toHaveCount(0);
     await page

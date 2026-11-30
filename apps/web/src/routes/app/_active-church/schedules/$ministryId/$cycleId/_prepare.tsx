@@ -228,25 +228,19 @@ function PrepareWorkspaceRoute() {
     : undefined;
 
   const stage = schedule?.stage;
-  // The page's actions, after the screen switch in the action row.
+  // A Schedule with nothing live reads as `not_serving`; Ask says why it can't.
+  const canAsk =
+    !readOnly && (stage === 'to_prepare' || stage === 'not_serving');
+  // The page's actions, on their own row under the screen switch; once asked there are none.
   const pageActions = useMemo(
     () =>
-      stage ? (
+      canAsk ? (
         // No box of its own: these join the action row they are placed in.
         <div className="contents max-md:[&_a]:min-h-11 max-md:[&_a]:text-sm max-md:[&_button]:min-h-11 max-md:[&_button]:text-sm">
-          {/* A Schedule with nothing live reads as `not_serving`; Ask says why it can't. */}
-          {!readOnly && (stage === 'to_prepare' || stage === 'not_serving') ? (
-            <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
-          ) : null}
+          <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
         </div>
       ) : null,
-    [stage, readOnly, ministryId, cycleId],
-  );
-
-  // First in the action row, ahead of the page's actions.
-  const screenSwitch = useMemo(
-    () => <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />,
-    [ministryId, cycleId],
+    [canAsk, ministryId, cycleId],
   );
 
   const retryAlert = (
@@ -336,16 +330,22 @@ function PrepareWorkspaceRoute() {
       ) : (
         <>
           {/* Full width above the split: opening a block reflows nothing already read. */}
-          <div
-            className={cn(
-              'flex flex-wrap items-center justify-end gap-2',
-              selectedBlockId && 'max-xl:hidden',
-            )}
-            data-testid="prepare-action-row"
-          >
-            {screenSwitch}
-            {pageActions}
-          </div>
+          <ScheduleScreenSwitch
+            ministryId={ministryId}
+            cycleId={cycleId}
+            className={selectedBlockId ? 'max-xl:hidden' : undefined}
+          />
+          {pageActions ? (
+            <div
+              className={cn(
+                'flex flex-wrap items-center justify-end gap-2',
+                selectedBlockId && 'max-xl:hidden',
+              )}
+              data-testid="prepare-action-row"
+            >
+              {pageActions}
+            </div>
+          ) : null}
           <div
             className={cn(
               'relative',

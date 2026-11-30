@@ -19,7 +19,14 @@ import {
 } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { CheckIcon, CircleIcon } from 'lucide-react';
-import { memo, type ReactNode, useEffect, useId, useState } from 'react';
+import {
+  memo,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { z } from 'zod';
 import { DatePickerField } from '@/components/date-picker-field';
 import { Button } from '@/components/ui/button';
@@ -74,12 +81,21 @@ function AnswerDetailsChip({
   children,
 }: AnswerDetailsChipProps) {
   const [open, setOpen] = useState(false);
+  // A press opens it on click; opening on its focus too would let the click toggle it shut.
+  const pressing = useRef(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         openOnHover
+        onPointerDown={(event) => {
+          // Pressing an already focused chip fires no focus to clear the flag.
+          pressing.current = document.activeElement !== event.currentTarget;
+        }}
         onFocus={(event) => {
-          if (event.currentTarget.matches(':focus-visible')) setOpen(true);
+          const pressed = pressing.current;
+          pressing.current = false;
+          if (!pressed && event.currentTarget.matches(':focus-visible'))
+            setOpen(true);
         }}
         aria-label={`${name}: ${details}`}
         className="radius-control relative outline-none after:absolute after:inset-x-0 after:-inset-y-2 after:min-h-11 focus-visible:ring-2 focus-visible:ring-ring"

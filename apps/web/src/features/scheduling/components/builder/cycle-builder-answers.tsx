@@ -22,7 +22,8 @@ const DUE_SOON_DAYS = 2;
  * The work bar's Respostas column: "X de Y confirmaram", who is still to
  * answer and the deadline, then Ver respostas (the answers panel in a sheet)
  * and Lembrar while someone hasn't answered. Before availability is asked it
- * is a muted empty meter with a line saying so.
+ * is a muted empty meter with a line saying so; an ask that reached no one
+ * says so in place of the count.
  */
 export function CycleBuilderAnswers({
   cycleId,
@@ -46,11 +47,12 @@ export function CycleBuilderAnswers({
     remindAvailableAt: data?.remindAvailableAt,
   });
   const size = compact ? 'touch' : 'sm';
+  // The ask went out but reached no one: nothing to count, so no meter.
+  const nobodyAsked = data?.asked === 0;
+  const measured = asked && !nobodyAsked;
   const pendingCount = data ? data.asked - data.confirmed : 0;
   const percent =
-    data && data.asked > 0
-      ? Math.round((data.confirmed / data.asked) * 100)
-      : 0;
+    data && !nobodyAsked ? Math.round((data.confirmed / data.asked) * 100) : 0;
   const countText = data
     ? m.answers_confirmed_count({
         confirmed: data.confirmed,
@@ -86,15 +88,19 @@ export function CycleBuilderAnswers({
             {m.answers_title()}
           </span>
           <span className="text-muted-foreground tabular-nums">
-            {asked ? countText : m.builder_answers_not_asked()}
+            {!asked
+              ? m.builder_answers_not_asked()
+              : nobodyAsked
+                ? m.answers_empty()
+                : countText}
           </span>
-          {data ? (
+          {data && !nobodyAsked ? (
             <span className="ml-auto font-semibold tabular-nums">
               {percent}%
             </span>
           ) : null}
         </p>
-        {asked ? (
+        {measured ? (
           <Progress
             aria-labelledby={titleId}
             aria-valuetext={countText}
@@ -125,7 +131,7 @@ export function CycleBuilderAnswers({
               {m.schedules_retry()}
             </Button>
           </p>
-        ) : data ? (
+        ) : data && !nobodyAsked ? (
           <p className="flex flex-wrap gap-x-1.5 text-muted-foreground text-xs">
             <span>
               {pendingCount > 0
@@ -149,7 +155,7 @@ export function CycleBuilderAnswers({
           </p>
         ) : null}
       </div>
-      {data ? (
+      {data && !nobodyAsked ? (
         <div
           className="flex flex-wrap items-center gap-2 max-lg:*:flex-1"
           data-testid="cycle-builder-answers-actions"

@@ -1077,6 +1077,24 @@ describe('Assign board route: answers', () => {
     expect(within(column).queryByTestId('answers-remind')).toBeNull();
   });
 
+  it('says nobody was asked, with no count, percentage or reminder, when the ask reached no one', async () => {
+    getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
+    const { column } = await openAnswersColumn();
+
+    expect(await within(column).findByText(m.answers_empty())).toBeVisible();
+    expect(
+      within(column).queryByText(
+        m.answers_confirmed_count({ confirmed: 0, asked: 0 }),
+      ),
+    ).toBeNull();
+    expect(
+      within(column).queryByText(m.builder_answers_all_answered()),
+    ).toBeNull();
+    expect(within(column).queryByText('0%')).toBeNull();
+    expect(within(column).queryByRole('progressbar')).toBeNull();
+    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+  });
+
   it('says availability has not been asked yet, with no answers or reminder', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: [], state: 'preparing' }),

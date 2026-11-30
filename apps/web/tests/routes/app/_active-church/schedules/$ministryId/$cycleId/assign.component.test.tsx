@@ -693,8 +693,9 @@ describe('Assign board route: publish', () => {
       { confirmBelowFull: false },
       { ministryId: 'ministry-1' },
     );
-    expect(getCycleBuilderData.mock.calls.length).toBeGreaterThan(boardReads);
-    expect(getSchedule.mock.calls.length).toBeGreaterThan(summaryReads);
+    // One fresh read of each: publishing invalidates the board and the summary once.
+    expect(getCycleBuilderData).toHaveBeenCalledTimes(boardReads + 1);
+    expect(getSchedule).toHaveBeenCalledTimes(summaryReads + 1);
     expect(toastWarning).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

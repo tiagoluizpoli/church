@@ -37,7 +37,7 @@ and task ordering.
 | Affected validation | `bun run validate:affected` |
 | Final validation | `bun run validate` |
 | Rebuild + seed this worktree's development DB | `bun run db:reseed:dev` (`-- --anchor=YYYY-MM-DD` to reproduce a day) |
-| SQL on this worktree's development DB (Docker, no host `psql`) | `bun run db:sql -- -c 'select 1'` (psql arguments; none opens a prompt) |
+| SQL on this worktree's development DB (local: Docker, no host `psql`; shared: host `psql`) | `bun run db:sql -- -c 'select 1'` (psql arguments; none opens a prompt) |
 | Generate worktree `.env.local` | `bun run env:local` |
 | Revalidate its ports before launch | `bun run env:local -- --revalidate` |
 | Create + migrate its dev/int/E2E databases and its `church-<worktree>` storage bucket | `bun run db:bootstrap` |

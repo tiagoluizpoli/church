@@ -29,6 +29,7 @@ let primary: string;
 let feature: string;
 let dockerLog: string;
 let sgLog: string;
+let psqlLog: string;
 
 interface FakeInput {
   name: string;
@@ -95,6 +96,7 @@ beforeEach(() => {
   feature = join(sandbox, 'church.feature');
   dockerLog = join(sandbox, 'docker.log');
   sgLog = join(sandbox, 'sg.log');
+  psqlLog = join(sandbox, 'psql.log');
   execFileSync('mkdir', [bin]);
   for (const tool of ['sh', 'git', 'dirname']) {
     symlinkSync(Bun.which(tool) as string, join(bin, tool));
@@ -184,6 +186,45 @@ describe('db:sql', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
       '✖ db:sql: this worktree has no generated .env.local identity. Run `bun run env:local` first.',
+    );
+    expect(existsSync(dockerLog)).toBe(false);
+  });
+});
+
+describe('db:sql in shared mode', () => {
+  beforeEach(() => {
+    writeFileSync(
+      join(primary, '.git', 'church-shared.env'),
+      'CHURCH_SERVICES_HOST=services.example.ts.net\nCHURCH_MACHINE=laptop\n',
+    );
+  });
+
+  it("runs this machine's psql on the slug-prefixed development database on the services host", () => {
+    fake({ name: 'psql', script: `printf '%s\\n' "$@" > "${psqlLog}"` });
+
+    const result = run({ args: ['--', '-c', 'select 1'] });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(psqlLog, 'utf8').trimEnd().split('\n')).toEqual([
+      'postgresql://postgres:postgres@services.example.ts.net:5444/church_laptop_feature__0000_dev',
+      '-c',
+      'select 1',
+    ]);
+    expect(existsSync(dockerLog)).toBe(false);
+  });
+
+  it("exits with psql's status", () => {
+    fake({ name: 'psql', script: 'exit 3' });
+
+    expect(run({ args: ['-c', 'nope'] }).status).toBe(3);
+  });
+
+  it('says that shared mode needs a local psql on a machine without one', () => {
+    const result = run({ args: ['-c', 'select 1'] });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      '✖ db:sql in shared mode needs a local `psql`: there is no `psql` command on this machine.',
     );
     expect(existsSync(dockerLog)).toBe(false);
   });

@@ -12,12 +12,8 @@ import {
   sharedServicesFrom,
 } from '../../packages/db/src/machine-scope';
 import { databaseServerUrl } from './database-targets';
-import { activeWorktreeIdentities, worktreeContext } from './local-env';
-import {
-  readSharedValues,
-  SHARED_VALUES_FILE,
-  sharedServices,
-} from './shared-values';
+import { activeWorktreeIdentities } from './local-env';
+import { checkoutSharedServices, SHARED_VALUES_FILE } from './shared-values';
 import {
   deleteBucket,
   listBuckets,
@@ -248,8 +244,7 @@ export interface PruneScope {
  */
 export function pruneScope(input: PruneScopeInput): PruneScope {
   const { apply, machine } = parseArguments(input);
-  const { commonDir } = worktreeContext(input);
-  const own = sharedServices({ shared: readSharedValues({ commonDir }) });
+  const own = checkoutSharedServices(input);
 
   if (machine !== undefined && !own) {
     throw new Error(
@@ -288,7 +283,7 @@ async function prune(input: PruneScopeInput): Promise<void> {
     services,
   });
   const client = localStorageClient({
-    endpoint: storageEndpoint({ host: services?.host }),
+    endpoint: storageEndpoint({ services }),
   });
   const staleBuckets = selectStaleBuckets({
     buckets: await listBuckets({ client }),

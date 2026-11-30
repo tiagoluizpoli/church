@@ -23,9 +23,8 @@ import { databaseServerUrl } from './database-targets';
 import {
   activeWorktreeIdentities,
   readGeneratedWorktreeIdentity,
-  worktreeContext,
 } from './local-env';
-import { readSharedValues, sharedServices } from './shared-values';
+import { checkoutSharedServices } from './shared-values';
 import { deleteBucket, localStorageClient } from './storage-buckets';
 import { storageEndpoint, worktreeBucketName } from './storage-targets';
 import { PRIMARY_WORKTREE_IDENTITY } from './worktree-identity';
@@ -76,14 +75,13 @@ export interface RemovalTargets {
 /** Where this worktree's databases and bucket live, and the bucket's name:
  * machine-prefixed on the services host in shared mode. */
 export function removalTargets(input: RemovalTargetsInput): RemovalTargets {
-  const { commonDir } = worktreeContext(input);
-  const services = sharedServices({ shared: readSharedValues({ commonDir }) });
+  const services = checkoutSharedServices(input);
   const scoped = machineScopedWorktree({ worktree: input.worktree, services });
 
   return {
     services,
     serverUrl: databaseServerUrl({ services }).toString(),
-    storageEndpoint: storageEndpoint({ host: services?.host }),
+    storageEndpoint: storageEndpoint({ services }),
     bucket: worktreeBucketName({ worktree: scoped }),
   };
 }

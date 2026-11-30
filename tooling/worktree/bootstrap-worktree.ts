@@ -1,7 +1,6 @@
-import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { runManaged } from '../diagnostics/run-managed';
-import { readSharedValues, sharedServices } from './shared-values';
+import { checkoutSharedServices } from './shared-values';
 
 /**
  * `bun run worktree:bootstrap`: makes a worktree ready to run (ADR-0005).
@@ -52,18 +51,10 @@ const SHARED_STEPS: BootstrapStep[] = [
   ...PROVISIONING_STEPS,
 ];
 
-function commonDir(): string {
-  return spawnSync(
-    'git',
-    ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-    { cwd: REPO_ROOT, encoding: 'utf8' },
-  ).stdout.trim();
-}
-
 function bootstrapSteps(): BootstrapStep[] {
-  const shared = readSharedValues({ commonDir: commonDir() });
+  const services = checkoutSharedServices({ cwd: REPO_ROOT });
 
-  return sharedServices({ shared }) ? SHARED_STEPS : LOCAL_STEPS;
+  return services ? SHARED_STEPS : LOCAL_STEPS;
 }
 
 interface StepInput {

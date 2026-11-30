@@ -31,8 +31,7 @@ import {
 } from './shared-values';
 import {
   LOCAL_STORAGE_CREDENTIAL,
-  LOCAL_STORAGE_PORT,
-  SHARED_SMTP_PORT,
+  STORAGE_PORT,
   storageEndpoint,
   worktreeBucketName,
 } from './storage-targets';
@@ -83,6 +82,8 @@ const OVERRIDABLE_VALUES_HEADER = `# Local defaults, then values from the shared
 const LOCK_HELD_VARIABLE = 'CHURCH_LOCAL_ENV_LOCK_HELD';
 const REVALIDATE_FLAG = '--revalidate';
 const AUTH_SECRET_BYTES = 32;
+// Shared mode (ADR-0018): the services host's Mailpit SMTP port.
+const SHARED_SMTP_PORT = 1025;
 
 const PORT_VARIABLES: Record<PortService, string> = {
   server: 'CHURCH_SERVER_PORT',
@@ -222,12 +223,12 @@ function generatedValues(input: LocalEnvInput): Map<string, string> {
   const bucket = worktreeBucketName({
     worktree: machineScopedWorktree({ worktree, services }),
   });
-  const s3Endpoint = storageEndpoint({ host: services?.host });
+  const s3Endpoint = storageEndpoint({ services });
   // Local mode: the dev hostname, so a phone on the tailnet loads public
   // objects too. Shared mode: the services host, reachable the same way.
   const publicStorage = services
     ? s3Endpoint
-    : `http://${host}:${LOCAL_STORAGE_PORT}`;
+    : `http://${host}:${STORAGE_PORT}`;
   // Local mode writes no SMTP values; the server schema's defaults apply.
   const smtp: [string, string][] = services
     ? [

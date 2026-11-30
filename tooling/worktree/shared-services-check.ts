@@ -6,7 +6,7 @@ import {
   checkoutSharedServices,
   sharedValuesPath,
 } from './shared-values';
-import { LOCAL_STORAGE_PORT } from './storage-targets';
+import { STORAGE_PORT } from './storage-targets';
 
 /**
  * `worktree:bootstrap`'s first step in shared mode (ADR-0018): fails fast,
@@ -21,7 +21,7 @@ const CONNECT_TIMEOUT_MS = 3000;
 
 const SERVICE_PORTS = [
   { service: 'PostgreSQL', port: DATABASE_PORT },
-  { service: 'storage', port: LOCAL_STORAGE_PORT },
+  { service: 'storage', port: STORAGE_PORT },
 ];
 
 interface PortInput {

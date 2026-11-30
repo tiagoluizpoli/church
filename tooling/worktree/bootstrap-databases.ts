@@ -11,8 +11,8 @@ import {
   WORKTREE_DATABASE_PURPOSES,
   worktreeDatabaseUrls,
 } from './database-targets';
-import { readGeneratedWorktreeIdentity, worktreeContext } from './local-env';
-import { readSharedValues, sharedServices } from './shared-values';
+import { readGeneratedWorktreeIdentity } from './local-env';
+import { checkoutSharedServices } from './shared-values';
 import { ensurePublicReadBucket, localStorageClient } from './storage-buckets';
 import { storageEndpoint, worktreeBucketName } from './storage-targets';
 
@@ -63,7 +63,7 @@ async function bootstrapDatabases(input: BootstrapInput): Promise<void> {
   const bucket = worktreeBucketName({ worktree });
   const created = await ensurePublicReadBucket({
     client: localStorageClient({
-      endpoint: storageEndpoint({ host: services?.host }),
+      endpoint: storageEndpoint({ services }),
     }),
     bucket,
   });
@@ -102,8 +102,7 @@ async function main(): Promise<void> {
       );
     }
 
-    const { commonDir } = worktreeContext({ cwd });
-    services = sharedServices({ shared: readSharedValues({ commonDir }) });
+    services = checkoutSharedServices({ cwd });
     await bootstrapDatabases({ worktree, services });
   } catch (error) {
     reportFailure({ error, services });

@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PrototypeKidsEquipeRouteImport } from './routes/prototype.kids-equipe'
 import { Route as PrototypeKidsRouteImport } from './routes/prototype.kids'
 import { Route as AppSwitchChurchConfirmRouteImport } from './routes/app/switch-church-confirm'
 import { Route as AppSelectChurchRouteImport } from './routes/app/select-church'
@@ -87,6 +88,11 @@ const SlugRoute = SlugRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrototypeKidsEquipeRoute = PrototypeKidsEquipeRouteImport.update({
+  id: '/prototype/kids-equipe',
+  path: '/prototype/kids-equipe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrototypeKidsRoute = PrototypeKidsRouteImport.update({
@@ -354,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/prototype/kids': typeof PrototypeKidsRoute
+  '/prototype/kids-equipe': typeof PrototypeKidsEquipeRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
@@ -403,6 +410,7 @@ export interface FileRoutesByTo {
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/prototype/kids': typeof PrototypeKidsRoute
+  '/prototype/kids-equipe': typeof PrototypeKidsEquipeRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
@@ -450,6 +458,7 @@ export interface FileRoutesById {
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/prototype/kids': typeof PrototypeKidsRoute
+  '/prototype/kids-equipe': typeof PrototypeKidsEquipeRoute
   '/app/_active-church/_planning-admin': typeof AppActiveChurchPlanningAdminRouteWithChildren
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/_active-church/church-settings': typeof AppActiveChurchChurchSettingsRoute
@@ -502,6 +511,7 @@ export interface FileRouteTypes {
     | '/app/select-church'
     | '/app/switch-church-confirm'
     | '/prototype/kids'
+    | '/prototype/kids-equipe'
     | '/app/availability'
     | '/app/church-settings'
     | '/app/dashboard'
@@ -551,6 +561,7 @@ export interface FileRouteTypes {
     | '/app/select-church'
     | '/app/switch-church-confirm'
     | '/prototype/kids'
+    | '/prototype/kids-equipe'
     | '/app/availability'
     | '/app/church-settings'
     | '/app/dashboard'
@@ -597,6 +608,7 @@ export interface FileRouteTypes {
     | '/app/select-church'
     | '/app/switch-church-confirm'
     | '/prototype/kids'
+    | '/prototype/kids-equipe'
     | '/app/_active-church/_planning-admin'
     | '/app/_active-church/availability'
     | '/app/_active-church/church-settings'
@@ -645,6 +657,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   PrototypeKidsRoute: typeof PrototypeKidsRoute
+  PrototypeKidsEquipeRoute: typeof PrototypeKidsEquipeRoute
   InvitationsChurchInvitationIdRoute: typeof InvitationsChurchInvitationIdRoute
 }
 
@@ -690,6 +703,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype/kids-equipe': {
+      id: '/prototype/kids-equipe'
+      path: '/prototype/kids-equipe'
+      fullPath: '/prototype/kids-equipe'
+      preLoaderRoute: typeof PrototypeKidsEquipeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/prototype/kids': {
@@ -1189,6 +1209,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   PrototypeKidsRoute: PrototypeKidsRoute,
+  PrototypeKidsEquipeRoute: PrototypeKidsEquipeRoute,
   InvitationsChurchInvitationIdRoute: InvitationsChurchInvitationIdRoute,
 }
 export const routeTree = rootRouteImport

@@ -6,12 +6,18 @@
 x-database-url: &database-url
   DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
 
+# The log shipper (Grafana Alloy, docs/operations/observability.md) ships only
+# containers with this label and tags their lines with its environment.
+x-log-shipping: &log-shipping
+  church.environment: ${CHURCH_ENVIRONMENT:?CHURCH_ENVIRONMENT must be development, staging or production}
+
 services:
   # Applies pending migrations once, before the new server starts. Never seeds.
   migrate:
     image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
     command: ["bun", "run", "--cwd", "/app/packages/db", "db:migrate:deployment"]
     restart: "no"
+    labels: *log-shipping
     environment:
       <<: *database-url
     networks: [database]
@@ -19,6 +25,7 @@ services:
   server:
     image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
     restart: unless-stopped
+    labels: *log-shipping
     depends_on:
       migrate:
         condition: service_completed_successfully

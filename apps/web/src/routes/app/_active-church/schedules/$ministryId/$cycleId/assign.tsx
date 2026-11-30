@@ -9,6 +9,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
+import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
@@ -156,6 +157,9 @@ function EventBuilderRoute() {
         selectedSwapRequestId={selectedSwapRequestId}
         onSelectSwapRequest={setSelectedSwapRequestId}
         selectedDates={selectedDates}
+        screenSwitch={
+          <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />
+        }
         exportAction={
           <ScheduleExport
             ministryId={ministryId}

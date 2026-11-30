@@ -96,10 +96,12 @@ it('puts the Schedule actions at the end of the Respostas row with 44px touch ta
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  const builder = await screen.findByRole('link', {
-    name: m.prepare_open_builder(),
+  const screens = await screen.findByRole('navigation', {
+    name: m.schedule_switch_label(),
   });
-  const actions = builder.parentElement as HTMLElement;
+  const actions = screens.parentElement as HTMLElement;
+  // The switch comes first in the action bar.
+  expect(actions.firstElementChild).toBe(screens);
   // No box of its own: the actions join the row they sit in, flush right, wrapping as one group.
   expect(actions).toHaveClass('contents');
   expect(actions.parentElement).toHaveClass(
@@ -141,9 +143,27 @@ it('shows a leader-callable Schedule with a link to edit one Time block and no i
   expect(
     screen.queryByTestId('save-and-ask-availability-button'),
   ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole('link', { name: m.prepare_open_builder() }),
-  ).toHaveAttribute('href', `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`);
+  const screens = screen.getByRole('navigation', {
+    name: m.schedule_switch_label(),
+  });
+  const prepare = within(screens).getByRole('link', {
+    name: m.schedule_switch_prepare(),
+  });
+  const assign = within(screens).getByRole('link', {
+    name: m.schedule_switch_assign(),
+  });
+  expect(prepare).toHaveAttribute(
+    'href',
+    `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+  );
+  expect(prepare).toHaveAttribute('aria-current', 'page');
+  expect(assign).toHaveAttribute(
+    'href',
+    `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`,
+  );
+  expect(assign).not.toHaveAttribute('aria-current');
+  // The switch replaced the old one-way link to Montar escala.
+  expect(screen.queryByTestId('open-assign-link')).not.toBeInTheDocument();
   expect(api.listMinistries).not.toHaveBeenCalled();
   expect(api.listScheduleSummaries).not.toHaveBeenCalled();
 });
@@ -252,6 +272,12 @@ it('opens the nested block page with no page-level leave confirmation', async ()
     `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/slots/${BLOCK.eventTimeBlock.id}`,
   );
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  // An open block is still the Schedule page: O que servir stays current.
+  expect(
+    within(
+      screen.getByRole('navigation', { name: m.schedule_switch_label() }),
+    ).getByRole('link', { name: m.schedule_switch_prepare() }),
+  ).toHaveAttribute('aria-current', 'page');
 });
 
 it('queries name and day filters on the server and retains unfiltered day markers and totals', async () => {
@@ -970,7 +996,7 @@ it('refreshes the stage after another tab has already Asked so the dialog cannot
 it('restores validated URL filters on entry and clears them without losing unrelated search state', async () => {
   const user = userEvent.setup();
   const { router } = renderRoute({
-    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}?q=Sunday&needsAttention=true&timeFrom=09%3A00&timeTo=invalid&swapRequest=request`,
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}?q=Sunday&needsAttention=true&timeFrom=09%3A00&timeTo=invalid&from=home`,
     churchTimezone: 'America/Sao_Paulo',
   });
   await screen.findByTestId(
@@ -991,7 +1017,7 @@ it('restores validated URL filters on entry and clears them without losing unrel
     }),
   );
   await waitFor(() =>
-    expect(router.state.location.search).toEqual({ swapRequest: 'request' }),
+    expect(router.state.location.search).toEqual({ from: 'home' }),
   );
   expect(api.getCycleParticipation).toHaveBeenLastCalledWith(CYCLE_ID, {
     ministryId: MINISTRY_ID,

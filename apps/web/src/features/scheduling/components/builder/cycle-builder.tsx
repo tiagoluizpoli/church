@@ -95,6 +95,8 @@ interface CycleBuilderProps {
   onSelectedDatesChange: (dates: string[]) => void;
   /** Exportar, owned by the route because its URL can open it. */
   exportAction?: ReactNode;
+  /** The Schedule page / Montar escala switch, first in the action bar. */
+  screenSwitch?: ReactNode;
 }
 
 const EMPTY_SWAP_REQUESTS: LeaderSwapRequest[] = [];
@@ -124,6 +126,7 @@ export function CycleBuilder({
   selectedDates,
   onSelectedDatesChange,
   exportAction,
+  screenSwitch,
 }: CycleBuilderProps) {
   const { auditPanel } = appConfig.parked;
   const isMobile = useMediaQuery('(max-width: 767px)');
@@ -331,6 +334,7 @@ export function CycleBuilder({
   // instead of stretching a panel that otherwise only carries title + stats.
   const toolbarActions = (
     <>
+      {screenSwitch}
       {auditPanel ? (
         <Button
           type="button"

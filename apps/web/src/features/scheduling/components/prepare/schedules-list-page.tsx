@@ -85,7 +85,12 @@ function CycleCell({ cycle }: ListSchedules200SchedulesItem) {
 function OpenAction(row: ListSchedules200SchedulesItem) {
   return (
     <Link
-      to="/app/schedules/$ministryId/$cycleId"
+      // Opens where the Schedule's next work is: picking before the ask, people after.
+      to={
+        row.stage === 'to_prepare' || row.stage === 'not_serving'
+          ? '/app/schedules/$ministryId/$cycleId'
+          : '/app/schedules/$ministryId/$cycleId/assign'
+      }
       params={{ ministryId: row.ministry.id, cycleId: row.cycle.id }}
       aria-label={m.schedules_open_label({ name: titleOf(row) })}
       className={buttonVariants({

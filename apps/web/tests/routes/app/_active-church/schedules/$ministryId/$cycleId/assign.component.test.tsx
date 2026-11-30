@@ -122,6 +122,33 @@ describe('Assign board route', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows the screen switch with Montar escala as the current screen and O que servir one click away', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign?days=2026-07-12',
+      churchTimezone: 'UTC',
+    });
+
+    const screens = await screen.findByRole('navigation', {
+      name: m.schedule_switch_label(),
+    });
+    const prepare = within(screens).getByRole('link', {
+      name: m.schedule_switch_prepare(),
+    });
+    const assign = within(screens).getByRole('link', {
+      name: m.schedule_switch_assign(),
+    });
+    expect(prepare).toHaveAttribute(
+      'href',
+      '/app/schedules/ministry-1/cycle-1',
+    );
+    expect(prepare).not.toHaveAttribute('aria-current');
+    expect(assign).toHaveAttribute(
+      'href',
+      '/app/schedules/ministry-1/cycle-1/assign',
+    );
+    expect(assign).toHaveAttribute('aria-current', 'page');
+  });
+
   it('offers Exportar on the board', async () => {
     renderRoute({
       initialPath: '/app/schedules/ministry-1/cycle-1/assign',

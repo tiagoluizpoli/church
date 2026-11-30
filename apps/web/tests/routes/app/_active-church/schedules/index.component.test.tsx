@@ -224,6 +224,24 @@ describe('Schedules list', () => {
     ]);
   });
 
+  it.each([
+    { stage: 'to_prepare', target: '/app/schedules/ministry-1/cycle-1' },
+    { stage: 'not_serving', target: '/app/schedules/ministry-1/cycle-1' },
+    { stage: 'asking', target: '/app/schedules/ministry-1/cycle-1/assign' },
+    { stage: 'assigning', target: '/app/schedules/ministry-1/cycle-1/assign' },
+    { stage: 'published', target: '/app/schedules/ministry-1/cycle-1/assign' },
+  ] as const)('opens a $stage Schedule at $target', async ({
+    stage,
+    target,
+  }) => {
+    listSchedules.mockResolvedValue(page([schedule({ stage })]));
+    renderPrepareIndex();
+    const row = await scheduleItem(/Kids · Outubro/);
+    expect(
+      within(row).getByRole('link', { name: /Kids · Outubro 2026/ }),
+    ).toHaveAttribute('href', target);
+  });
+
   it('shows a late-mark count on the Schedule row', async () => {
     listSchedules.mockResolvedValue(page([schedule({ lateMarkCount: 2 })]));
     renderPrepareIndex();
@@ -566,7 +584,7 @@ describe('Schedules list', () => {
     expect(row).toHaveTextContent('32/40');
     expect(
       within(row).getByRole('link', { name: /Kids · Outubro 2026/ }),
-    ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1');
+    ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1/assign');
     expect(listCycles).not.toHaveBeenCalled();
     expect(listEvents).not.toHaveBeenCalled();
   });

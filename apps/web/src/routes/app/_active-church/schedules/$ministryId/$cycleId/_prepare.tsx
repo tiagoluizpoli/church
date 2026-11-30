@@ -44,6 +44,7 @@ import { prepareParticipationQuery } from '@/features/scheduling/components/prep
 import { ScheduleAsk } from '@/features/scheduling/components/prepare/schedule-ask';
 import { SchedulePublish } from '@/features/scheduling/components/prepare/schedule-publish';
 import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
+import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
@@ -55,7 +56,6 @@ import { adminApi } from '@/utils/api-instances';
 
 const DUE_SOON_DAYS = 2;
 const prepareSearchSchema = z.object({
-  swapRequest: z.string().optional(),
   day: z.iso.date().optional().catch(undefined),
   q: z.string().optional(),
   timeMode: z.enum(['starts', 'ends', 'within']).optional().catch(undefined),
@@ -268,6 +268,7 @@ function PrepareWorkspaceRoute() {
       stage ? (
         // No box of its own: these join the row they are placed in (the Respostas bar's actions).
         <div className="contents max-md:[&_a]:min-h-11 max-md:[&_a]:text-sm max-md:[&_button]:min-h-11 max-md:[&_button]:text-sm">
+          <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />
           {/* A Schedule with nothing live reads as `not_serving`; Ask says why it can't. */}
           {!readOnly && (stage === 'to_prepare' || stage === 'not_serving') ? (
             <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
@@ -291,15 +292,6 @@ function PrepareWorkspaceRoute() {
               })}
             </Link>
           ) : null}
-          {/* Never the primary: while answers are open the decision is remind or wait. */}
-          <Link
-            to="/app/schedules/$ministryId/$cycleId/assign"
-            params={{ ministryId, cycleId }}
-            data-testid="open-assign-link"
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            {m.prepare_open_builder()}
-          </Link>
         </div>
       ) : null,
     [

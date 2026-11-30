@@ -527,11 +527,11 @@ describe('Event groups in the export', () => {
     });
     expect(response.statusCode).toBe(200);
     const text = pdfText(response.rawPayload);
-    // The group bar names the group and its shared Event title once.
-    expect(text).toContain('Domingos Culto da Família');
-    expect(text.match(/Culto da Família/g)).toHaveLength(1);
-    // Dates are the group table's columns: weekdays over the days.
-    expect(text).toContain('dom dom 4 out 11 out');
+    // The group bar names the group alone: a title every Event of the group
+    // shares is the EventTemplate's name, so it is never printed. Dates are
+    // the group table's columns: weekdays over the days.
+    expect(text).toContain('Domingos dom dom 4 out 11 out');
+    expect(text).not.toContain('Culto da Família');
     expect(text).toContain('Não haverá culto');
     // The catch-all, by its default name, is the list table.
     expect(text).toContain('Outros');
@@ -555,28 +555,40 @@ describe('Event groups in the export', () => {
     });
     expect(response.statusCode).toBe(200);
     const pages = pdfPages(response.rawPayload);
-    expect(pages).toHaveLength(4);
-    // Manhã fits under the header; Tarde then fits only on a fresh page and
-    // moves there whole, under the repeated bar and date header.
-    expect(pages[0]).toContain('Manhã Sala 1 Voluntário 01 Conceição');
+    expect(pages).toHaveLength(5);
+    // The page header prints once; the parts then run on, page after page.
+    expect(pages[0]).toMatch(
+      /^Escala Fevereiro 2027 Kids 01\/02\/2027 – 28\/02\/2027 Todos servem como Monitor Domingos dom 7 fev Manhã Sala 1 Voluntário 01 Conceição 09h00–12h00 /,
+    );
+    for (const page of pages.slice(1)) {
+      expect(page).not.toContain('Escala Fevereiro 2027');
+    }
+    // Manhã fits under the header; Tarde fits only on a fresh page and moves
+    // there whole, under the repeated bar and date header.
+    expect(pages[0]).toMatch(/Sala 4 .*Voluntário 20 Conceição$/);
     expect(pages[0]).not.toContain('Tarde');
     expect(pages[1]).toMatch(
-      /^Domingos Culto da Família dom 7 fev Tarde Sala 1 Voluntário 01 Conceição 14h00–17h00 /,
+      /^Domingos dom 7 fev Tarde Sala 1 Voluntário 01 Conceição 14h00–17h00 .*Sala 4 .*Voluntário 28 Conceição Noite /,
     );
-    // Noite is taller than a page: it breaks after Sala 2's last person, and
-    // the next page repeats the bar, the date header and the time label as is.
+    // Noite is taller than a page: it starts under Tarde and breaks only
+    // between Sector rows, and each next page repeats the bar, the date
+    // header and the time label as is.
     expect(pages[1]).toMatch(
-      /Sala 2 Voluntário 09 Conceição .*Voluntário 16 Conceição$/,
+      /Noite Sala 1 Voluntário 01 Conceição 18h00–21h00 .*Voluntário 08 Conceição$/,
     );
     expect(pages[2]).toMatch(
-      /^Domingos Culto da Família dom 7 fev Noite Sala 3 Voluntário 17 Conceição 18h00–21h00 /,
-    );
-    // The catch-all list table breaks the same way and repeats Data · Evento · Horário.
-    expect(pages[2]).toMatch(
-      /Outros Data Evento Horário Setor Quem serve sáb 13 fev Retiro 08h00–12h00 Sala 1 .*Voluntário 08 Conceição$/,
+      /^Domingos dom 7 fev Noite Sala 2 Voluntário 09 Conceição 18h00–21h00 .*Sala 5 .*Voluntário 40 Conceição$/,
     );
     expect(pages[3]).toMatch(
-      /^Outros Data Evento Horário Setor Quem serve sáb 13 fev Retiro 08h00–12h00 Sala 2 Voluntário 09 Conceição /,
+      /^Domingos dom 7 fev Noite Sala 6 Voluntário 41 Conceição 18h00–21h00 .*Voluntário 48 Conceição Outros /,
+    );
+    // The catch-all list table runs on under the group and breaks the same
+    // way, repeating Data · Evento · Horário.
+    expect(pages[3]).toMatch(
+      /Outros Data Evento Horário Setor Quem serve sáb 13 fev Retiro 08h00–12h00 Sala 1 .*Sala 3 .*Voluntário 24 Conceição$/,
+    );
+    expect(pages[4]).toMatch(
+      /^Outros Data Evento Horário Setor Quem serve sáb 13 fev Retiro 08h00–12h00 Sala 4 Voluntário 25 Conceição .*Voluntário 48 Conceição$/,
     );
     // Nobody is cut: 20 in Manhã, 28 in Tarde, 48 in Noite and 48 in Retiro.
     expect(pages.join(' ').match(/Conceição/g)).toHaveLength(144);
@@ -606,21 +618,24 @@ describe('Event groups in the export', () => {
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
     expect(response.statusCode).toBe(200);
-    const sundays = pdfPages(response.rawPayload).filter((page) =>
-      page.startsWith(
-        'Domingos Culto da Família dom dom dom 7 fev 14 fev 21 fev',
-      ),
+    const pages = pdfPages(response.rawPayload);
+    const sundays = pages.filter((page) =>
+      page.includes('Domingos dom dom dom 7 fev 14 fev 21 fev'),
     );
     const noite = sundays.filter((page) => page.includes('Noite'));
 
-    expect(sundays.length).toBeGreaterThan(1);
-    expect(noite.length).toBeGreaterThan(1);
+    // The group runs over the first four pages, Noite over the last three of them.
+    expect(pages).toHaveLength(5);
+    expect(sundays).toEqual(pages.slice(0, 4));
+    expect(noite).toEqual(pages.slice(1, 4));
     for (const page of sundays) {
       expect(page.match(/Não haverá culto/g)).toHaveLength(1);
     }
     for (const page of noite) {
       expect(page.match(/Cancelado/g)).toHaveLength(1);
     }
+    // The catch-all's last page carries neither.
+    expect(pages[4]).not.toMatch(/Não haverá culto|Cancelado/);
   });
 });
 

@@ -7,7 +7,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   useBoardDragScroll,
   useDateStripDragScroll,
@@ -96,8 +96,6 @@ interface Props {
   failedWrites?: FailedAssignmentWrite[];
   onRetryFailedWrite?: (failedWriteId: string) => void;
   onDismissFailedWrite?: (failedWriteId: string) => void;
-  /** Audit/publish controls, rendered on the filter toolbar's own row. */
-  actions?: ReactNode;
 }
 
 export function CycleBuilderMatrix(props: Props) {
@@ -454,7 +452,6 @@ export function CycleBuilderMatrix(props: Props) {
           onClearFilters={clearFilters}
           visibleDateCount={columns.length}
           totalDateCount={dates.length}
-          actions={props.actions}
         />
         <CycleBuilderDateStrip
           selectedDates={selectedDates}

@@ -9,7 +9,6 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
-  Link,
   Outlet,
   useLocation,
   useParams,
@@ -20,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -228,7 +227,6 @@ function PrepareWorkspaceRoute() {
     ? `${formatCalendarDateOnly({ value: schedule.cycle.startDate })} – ${formatCalendarDateOnly({ value: schedule.cycle.endDate })}`
     : undefined;
 
-  const openSwapRequestCount = schedule?.openSwapRequestCount ?? 0;
   const stage = schedule?.stage;
   // The page's actions, after the screen switch in the action row.
   const pageActions = useMemo(
@@ -240,21 +238,9 @@ function PrepareWorkspaceRoute() {
           {!readOnly && (stage === 'to_prepare' || stage === 'not_serving') ? (
             <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
           ) : null}
-          {openSwapRequestCount > 0 ? (
-            <Link
-              to="/app/schedules/$ministryId/$cycleId/assign"
-              params={{ ministryId, cycleId }}
-              data-testid="swap-requests-link"
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              {m.schedules_swap_requests_link({
-                count: openSwapRequestCount,
-              })}
-            </Link>
-          ) : null}
         </div>
       ) : null,
-    [stage, readOnly, openSwapRequestCount, ministryId, cycleId],
+    [stage, readOnly, ministryId, cycleId],
   );
 
   // First in the action row, ahead of the page's actions.
@@ -293,7 +279,7 @@ function PrepareWorkspaceRoute() {
         }
         description={
           dateSpan
-            ? `${dateSpan} · ${schedule?.stage === 'asking' ? m.prepare_description_asking() : schedule?.stage === 'assigning' ? m.prepare_description_assigning() : schedule?.stage === 'published' ? m.prepare_description_published() : m.prepare_description_to_prepare()}`
+            ? `${dateSpan} · ${schedule?.stage === 'published' ? m.prepare_description_published() : schedule?.stage === 'asking' || schedule?.stage === 'assigning' ? m.prepare_description_asked() : m.prepare_description_to_prepare()}`
             : m.prepare_schedule_description()
         }
         autoFocusTitle

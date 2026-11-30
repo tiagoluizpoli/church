@@ -4,7 +4,6 @@ import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
 import { loadAdminCancelJourney } from '@/tests/fixtures/journeys/admin-cancel';
 import {
   assignBuilderPath,
-  assignPreparePath,
   newPersonaContext,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
@@ -69,8 +68,10 @@ test('J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest
       .getByRole('region', { name: m.home_next_assignment({}, locale) })
       .locator(`a[href="/app/my-schedule/${journey.assignmentId}"]`),
   ).toBeVisible();
-  await leaderPage.goto(assignPreparePath({ ministryId, cycleId }));
-  await expect(leaderPage.getByTestId('swap-requests-link')).toBeVisible();
+  await leaderPage.goto(assignBuilderPath({ ministryId, cycleId }));
+  await expect(
+    leaderPage.getByTestId('cycle-builder-swap-request-count'),
+  ).toHaveText('1');
 
   // The admin previews the impact and passes the typed gate.
   await page.goto(`/app/cycles/${cycleId}/events/${journey.event.id}`);
@@ -113,12 +114,13 @@ test('J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest
   // The leader is told (N10); the SwapRequest is closed without an answer.
   await expectBellNotice(leaderPage, 'event_changed');
   expect(await kindsOf(volunteerPage)).not.toContain('swap_request_answered');
-  await leaderPage.goto(assignPreparePath({ ministryId, cycleId }));
-  await expect(leaderPage.getByTestId('swap-requests-link')).toHaveCount(0);
-
-  // Send updates has no cancellation change left to tell.
   await leaderPage.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(leaderPage.getByTestId('cycle-builder')).toBeVisible();
+  await expect(
+    leaderPage.getByTestId('cycle-builder-swap-request-count'),
+  ).toHaveCount(0);
+
+  // Send updates has no cancellation change left to tell.
   await expect(
     leaderPage.getByRole('button', {
       name: m.builder_send_updates({ count: 1 }, locale).split(' (')[0],

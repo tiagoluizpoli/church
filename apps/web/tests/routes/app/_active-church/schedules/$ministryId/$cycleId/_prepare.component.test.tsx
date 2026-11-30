@@ -253,43 +253,97 @@ it('puts the screen switch first in the action row once availability is asked', 
   );
 });
 
-it('shows the swap request count on the badge and links to the Assign board', async () => {
-  api.getSchedule.mockResolvedValue({
-    ...SCHEDULE,
-    stage: 'published',
-    openSwapRequestCount: 2,
-  });
-  api.getCycleParticipation.mockResolvedValue({
-    events: [],
-    dayMarkers: [],
-    totals: { blocks: 0, needsAttention: 0 },
-  });
-  renderRoute({
-    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
-    churchTimezone: 'America/Sao_Paulo',
-  });
-  expect(await screen.findByText(m.schedules_published())).toBeVisible();
-  expect(
-    screen.getByRole('link', {
-      name: m.schedules_swap_requests_link({ count: 2 }),
-    }),
-  ).toHaveAttribute('href', `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`);
-});
-
-it('leaves the open swaps and unsent updates to Montar escala: no chip counts them here', async () => {
+it('shows only the stage and "precisa de atenção" chips: every people count lives on Montar escala', async () => {
   api.getSchedule.mockResolvedValue({
     ...SCHEDULE,
     stage: 'published',
     openSwapRequestCount: 2,
     affectedVolunteerCount: 3,
   });
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    asked: 18,
+    confirmed: 12,
+    counts: { pending: 6, available: 10, unavailable: 2 },
+    answerBy: '2027-01-02',
+    remindAvailableAt: null,
+    statuses: [],
+    nextCursor: null,
+  });
+  api.getCycleParticipation.mockResolvedValue({
+    events: [EVENT],
+    dayMarkers: ['2027-01-03'],
+    totals: { blocks: 1, needsAttention: 2 },
+  });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  expect(await screen.findByTestId('prepare-stat-stage')).toBeVisible();
+  const stage = await screen.findByTestId('prepare-stat-stage');
+  expect(stage).toHaveTextContent('Publicada');
+  const attention = screen.getByTestId('prepare-stat-attention');
+  expect(attention).toHaveTextContent('2');
+  const chips = stage.parentElement as HTMLElement;
+  // The attention chip sits in its toggle button: two chips, nothing else.
+  expect(chips.children).toHaveLength(2);
+  expect(within(chips).queryByText(m.answers_title())).toBeNull();
+  expect(within(chips).queryByText(m.answers_deadline())).toBeNull();
+  expect(screen.queryByTestId('prepare-stat-answers')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('prepare-stat-deadline')).not.toBeInTheDocument();
   expect(screen.queryByTestId('prepare-stat-swaps')).not.toBeInTheDocument();
   expect(screen.queryByTestId('prepare-stat-unsent')).not.toBeInTheDocument();
+});
+
+it('offers no link to the swap requests: they open on Montar escala', async () => {
+  api.getSchedule.mockResolvedValue({
+    ...SCHEDULE,
+    stage: 'published',
+    openSwapRequestCount: 2,
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const actions = await screen.findByTestId('prepare-action-row');
+  expect(screen.queryByTestId('swap-requests-link')).not.toBeInTheDocument();
+  expect(within(actions).queryByText(/Pedidos de troca/)).toBeNull();
+});
+
+it.each([
+  [
+    'to_prepare',
+    'Escolha os horários em que o ministério serve e quantas pessoas cada um precisa. Depois, peça a disponibilidade.',
+  ],
+  [
+    'not_serving',
+    'Escolha os horários em que o ministério serve e quantas pessoas cada um precisa. Depois, peça a disponibilidade.',
+  ],
+  [
+    'asking',
+    'A disponibilidade já foi pedida. Aqui você ainda pode mudar quais horários o ministério serve.',
+  ],
+  [
+    'assigning',
+    'A disponibilidade já foi pedida. Aqui você ainda pode mudar quais horários o ministério serve.',
+  ],
+  [
+    'published',
+    'A escala já foi publicada. Aqui você ainda pode incluir horários, como os de um evento novo.',
+  ],
+] as const)('describes the %s Schedule page by picking and asking only', async (stage, description) => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  await screen.findByTestId('prepare-action-row');
+  const page = screen.getByTestId('prepare-workspace-page');
+  expect(
+    within(page).getByText(`01/01/2027 – 31/01/2027 · ${description}`),
+  ).toBeVisible();
+  // Nothing that moved to Montar escala.
+  expect(
+    within(page).queryByText(/cobertura|lembre|publicar|atualizações/i),
+  ).toBeNull();
 });
 
 it('shows no availability coverage on a block: Montar escala counts who is available', async () => {

@@ -27,6 +27,18 @@ export const WORKTREE_DATABASE_PURPOSES: DatabasePurpose[] = [
   'e2e',
 ];
 
+export interface DatabaseServerUrlInput {
+  /** Shared mode; loopback when undefined. */
+  services?: SharedServices;
+}
+
+/** The PostgreSQL server every worktree database of this mode lives on. */
+export function databaseServerUrl(input: DatabaseServerUrlInput): URL {
+  const url = new URL(LOCAL_DATABASE_SERVER_URL);
+  if (input.services) url.hostname = input.services.host;
+  return url;
+}
+
 export type WorktreeDatabaseUrls = Record<DatabasePurpose, string>;
 
 export interface WorktreeDatabaseUrlsInput {
@@ -45,8 +57,7 @@ export function worktreeDatabaseUrls(
   });
 
   for (const purpose of WORKTREE_DATABASE_PURPOSES) {
-    const url = new URL(LOCAL_DATABASE_SERVER_URL);
-    if (input.services) url.hostname = input.services.host;
+    const url = databaseServerUrl(input);
     url.pathname = `/${expectedDatabaseName({ purpose, worktree })}`;
     urls[purpose] = url.toString();
   }

@@ -7,13 +7,13 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { AnswersRemindButton } from '@/features/scheduling/components/answers-remind-button';
+import { availabilityStatusQuery } from '@/features/scheduling/components/availability-status-query';
 import { AvailabilityStatusSection } from '@/features/scheduling/components/availability-status-section';
 import type { CycleBuilderAnswersProps } from '@/features/scheduling/components/builder/cycle-builder-answers.types';
 import { useAnswersRemind } from '@/features/scheduling/hooks/use-answers-remind';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
-import { adminApi } from '@/utils/api-instances';
 
 /** The deadline turns amber this many days ahead while most haven't answered. */
 const DUE_SOON_DAYS = 2;
@@ -36,10 +36,8 @@ export function CycleBuilderAnswers({
   const [sheetOpen, setSheetOpen] = useState(false);
   const { churchTimezone } = useTimezone();
   const { data, isError, refetch } = useQuery({
-    queryKey: ['availability-status', cycleId, ministryId],
+    ...availabilityStatusQuery({ cycleId, ministryId }),
     enabled: asked,
-    queryFn: () =>
-      adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
   });
   const remind = useAnswersRemind({
     cycleId,

@@ -30,6 +30,10 @@ import {
 } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  availabilityStatusQuery,
+  availabilityStatusQueryKey,
+} from '@/features/scheduling/components/availability-status-query';
 import { useAnswersRemind } from '@/features/scheduling/hooks/use-answers-remind';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetCycleAvailabilityStatus200StatusesItem } from '@/infrastructure/api/churchAPI.schemas';
@@ -117,17 +121,15 @@ function AvailabilityStatusSectionView({
 }: AvailabilityStatusSectionProps) {
   const queryClient = useQueryClient();
   const deadlineLabelId = useId();
-  const queryKey = ['availability-status', cycleId, ministryId];
+  const queryKey = availabilityStatusQueryKey({ cycleId, ministryId });
   const deadlineMutation = useMutation({
     mutationFn: (answerBy: string | null) =>
       adminApi.setAvailabilityDeadline(cycleId, { ministryId, answerBy }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
-  const statusQuery = useQuery({
-    queryKey,
-    queryFn: () =>
-      adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
-  });
+  const statusQuery = useQuery(
+    availabilityStatusQuery({ cycleId, ministryId }),
+  );
   const { churchTimezone } = useTimezone();
   const { data } = statusQuery;
   const remind = useAnswersRemind({

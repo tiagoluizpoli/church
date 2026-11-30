@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { availabilityStatusQuery } from '@/features/scheduling/components/availability-status-query';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { builderErrorMessage } from '@/features/scheduling/utils/builder/cycle-builder-error.utils';
 import {
@@ -44,13 +45,11 @@ export function SchedulePublish({
   const { data } = schedule;
   // The answers panel's own read: who was asked and who answered.
   const answers = useQuery({
-    queryKey: ['availability-status', cycleId, ministryId],
+    ...availabilityStatusQuery({ cycleId, ministryId }),
     enabled:
       data !== undefined &&
       data.stage !== 'to_prepare' &&
       data.stage !== 'not_serving',
-    queryFn: () =>
-      adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
   });
   const queryClient = useQueryClient();
   async function refreshSchedule() {

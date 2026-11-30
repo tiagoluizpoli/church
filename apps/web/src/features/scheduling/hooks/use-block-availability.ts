@@ -2,12 +2,12 @@ import { now, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { prepareParticipationQuery } from '../components/prepare/prepare-participation-query';
+import { availabilityStatusQuery } from '@/features/scheduling/components/availability-status-query';
 import type {
   BlockAvailability,
   UseBlockAvailabilityInput,
 } from '@/features/scheduling/hooks/use-block-availability.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import { adminApi } from '@/utils/api-instances';
 
 /**
  * The Schedule page's per-block coverage, for the board: who answered available
@@ -28,10 +28,8 @@ export function useBlockAvailability({
     enabled: asked,
   });
   const answers = useQuery({
-    queryKey: ['availability-status', cycleId, ministryId],
+    ...availabilityStatusQuery({ cycleId, ministryId }),
     enabled: asked,
-    queryFn: () =>
-      adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
   });
   const availableByBlock = useMemo(
     () =>

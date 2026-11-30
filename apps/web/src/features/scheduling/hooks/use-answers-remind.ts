@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import { availabilityStatusQueryKey } from '@/features/scheduling/components/availability-status-query';
 import type { ScheduleScope } from '@/features/scheduling/components/availability-status-section.types';
 import type {
   AnswersRemind,
@@ -41,7 +42,7 @@ export function useAnswersRemind({
   const { churchTimezone } = useTimezone();
   function refreshAnswers({ cycleId, ministryId }: ScheduleScope) {
     return queryClient.invalidateQueries({
-      queryKey: ['availability-status', cycleId, ministryId],
+      queryKey: availabilityStatusQueryKey({ cycleId, ministryId }),
     });
   }
   const remindMutation = useMutation({

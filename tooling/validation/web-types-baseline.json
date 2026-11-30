@@ -133,7 +133,6 @@
   "apps/web/src/features/scheduling/components/planning-admin/use-template-form.ts": 6,
   "apps/web/src/features/scheduling/components/prepare/cycle-list-filters-bar.tsx": 3,
   "apps/web/src/features/scheduling/components/prepare/cycle-list.utils.ts": 12,
-  "apps/web/src/features/scheduling/components/prepare/preparation-block-editor.tsx": 9,
   "apps/web/src/features/scheduling/components/prepare/preparation-block-refusal.tsx": 2,
   "apps/web/src/features/scheduling/components/prepare/preparation-block.utils.ts": 12,
   "apps/web/src/features/scheduling/components/prepare/prepare-calendar.tsx": 6,

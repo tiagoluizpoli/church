@@ -9,7 +9,7 @@ Everything here runs on the VPS, in the Dokploy compose **observability**
 (Products project), built from
 [deployment/observability/compose.yml](../../deployment/observability/compose.yml).
 The error tracker, logs and Grafana live on the homelab
-([#920](https://github.com/tiagoluizpoli/church/issues/920)). Their alert
+([observability.md](observability.md)). Their alert
 rules are [#923](https://github.com/tiagoluizpoli/church/issues/923).
 
 | Piece | Where | Reached from |
@@ -93,10 +93,69 @@ it the rest of the observability stack, is offline.
 | church production | `https://church.lunalabs.com.br/api/health`, keyword `"status":"ok"` | paused until production is deployed |
 | n8n | `https://n8n.lunalabs.com.br/healthz` | the Telegram relay |
 | ntfy | `https://ntfy.lunalabs.com.br/v1/health` | |
-| homelab Grafana | Grafana's tailnet URL, `/api/health` | added with [#920](https://github.com/tiagoluizpoli/church/issues/920) |
+| homelab Grafana | `http://100.82.30.95:3300/api/health`, keyword `"database":"ok"` | the observability stack ([observability.md](observability.md)) |
 
 Checks run every 60 s and alert after 3 failures, then repeat at most every
 hour while down, so an outage sends one alert per monitor, not one per check.
 
 Test: stop the staging compose in Dokploy. A *down* alert arrives on both
 channels within about 3 minutes. Start it again, and an *up* alert follows.
+
+## Alert rules
+
+Only production raises alerts. Each alert reaches Telegram and the ntfy topic
+`alerts-critical`.
+
+### Error tracker (GlitchTip)
+
+The rules live in the `church-production` project under Alerts, and are
+filtered to the `production` environment. Each rule has two recipients:
+
+- the built-in *ntfy* recipient, with
+  `https://ntfy.lunalabs.com.br/alerts-critical?auth=<token param>`;
+- a *webhook* recipient pointing at the n8n relay.
+
+The `auth` parameter is the `alerts` token written as
+`base64("Bearer <token>")` with the `=` padding removed. GlitchTip's ntfy
+recipient can't send an `Authorization` header.
+
+| Rule | Fires when |
+| --- | --- |
+| New production error | an issue gets its first event (1 event in 1 minute) |
+| Production error spike | one issue gets 25 events within 5 minutes |
+
+GlitchTip notifies each rule at most once per issue, ever. A new error type
+sends one alert, a spike on it sends one more, and further events send
+nothing. A recurring problem therefore shows up as a new alert only when it
+creates a new issue. Watch the issue list for the rest.
+
+### Logs (Grafana)
+
+These rules are provisioned from
+[homelab.compose.yml](../../deployment/observability/homelab.compose.yml)
+(`grafana-alerting`), in the Grafana folder *Church*. They send to the contact
+point `church-alerts`, which has two integrations:
+
+- *Telegram*, using the bot token and chat id from the Dokploy environment;
+- a *webhook* to ntfy with `?template=grafana` and the same `auth` parameter.
+
+| Rule | Fires when |
+| --- | --- |
+| Production error-log spike | more than 10 server lines at level `error` or above (pino `level >= 50`) in 5 minutes |
+| Production outbox drain failing | any `[OutboxPoller] drain tick failed` line in 10 minutes |
+
+Undeliverable outbox messages reach GlitchTip as `OutboxDeliveryFailedError`
+and alert there.
+
+Alerts are grouped by rule name and repeat at most every 4 hours while they
+fire, so an outage sends one alert and one *resolved* message per rule.
+
+Test (2026-11-30): the alert test sent synthetic production events and log
+lines.
+
+- One new issue sent one alert, then 30 events sent one spike alert, on both
+  channels.
+- 15 error lines sent one Grafana alert on each channel.
+
+The test issue (`AlertPipelineTestError`) and the test lines (revision
+`alert-test`) are left in place. Delete the issue in GlitchTip when you like.

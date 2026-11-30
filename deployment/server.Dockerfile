@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends xz-utils \
     && rm -rf /var/lib/apt/lists/* && bun run typst:install
 ARG APP_REVISION
 RUN test -n "$APP_REVISION"
+# The log shipper tags each line with it (docs/operations/observability.md).
+LABEL church.revision=$APP_REVISION
 ENV APP_REVISION=$APP_REVISION \
     NODE_ENV=production \
     CHURCH_EXEC_PURPOSE=deployment

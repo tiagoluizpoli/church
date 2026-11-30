@@ -103,11 +103,10 @@ From a trace span, *Logs for this span* searches Loki for the same id.
 | Error events (GlitchTip) | 30 days | 30 days | `GLITCHTIP_RETENTION_DAYS` |
 | Traces (Tempo) | 7 days | 7 days | `block_retention` |
 
-GlitchTip retention applies to the whole instance, so it can't keep
-development for 30 days and the other environments for 90. ADR 0014 says a
-tool that can't match a number is set lower, never higher, so every
-environment keeps 30 days. To keep 90 days in production and staging, run a
-second GlitchTip for development. Tempo also has a single retention setting.
+ADR 0014 keeps error events 30 days in every environment. GlitchTip
+retention applies to the whole instance, and one instance serves every
+environment, so development's 30 days sets the floor. Tempo also has a single
+retention setting.
 Traces hold the same data as logs, so they keep the shortest log retention.
 
 ## Capacity

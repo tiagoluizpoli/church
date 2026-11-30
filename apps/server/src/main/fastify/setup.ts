@@ -344,6 +344,24 @@ export async function createFastify({
       });
     }
 
+    // Fastify's own client errors (415 media type, 413 body size, 400 bad JSON)
+    // are the caller's fault: answer their status, never report them as a crash.
+    if (
+      error instanceof Error &&
+      'statusCode' in error &&
+      typeof error.statusCode === 'number' &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500
+    ) {
+      const { statusCode } = error;
+      const code = 'code' in error ? error.code : undefined;
+      request.log.warn({ code, statusCode, url }, 'Client error');
+      return reply.status(statusCode).send({
+        error: 'CLIENT_ERROR',
+        message: genericError,
+      });
+    }
+
     if (isResponseSerializationError(error)) {
       request.log.error(
         { issues: error.cause.issues, url },

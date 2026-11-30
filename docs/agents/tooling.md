@@ -792,8 +792,12 @@ CHURCH_SHARED_SMTP_PORT=1025
 - `CHURCH_MACHINE` is this machine's slug: 1-16 lowercase letters and digits.
 - The role is not a superuser: it has `CREATEDB` and owns only the databases
   it creates (`btree_gist` is trusted, so migrations install it as the
-  owner). The storage key reaches only `church-*` buckets and lists buckets
-  with `ListAllMyBuckets`.
+  owner). It may also set `session_replication_role`, which test database
+  resets use to skip triggers; a superuser grants that once when
+  provisioning the role:
+  `GRANT SET ON PARAMETER session_replication_role TO church_worktrees;`.
+  The storage key reaches only `church-*` buckets and lists buckets with
+  `ListAllMyBuckets`.
 
 In shared mode, `env:local` points every `DATABASE_URL` purpose (dev,
 integration, E2E) at the configured server with its user, password, host and

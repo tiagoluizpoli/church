@@ -439,19 +439,34 @@ it('sends nothing while the settings change, and previews them once on Atualizar
   ).toBeVisible();
 });
 
-it('warns next to the preview that the table image arrives shrunk on WhatsApp', async () => {
+it('warns that the table image arrives shrunk on WhatsApp only while the preview shows it', async () => {
   const dialog = await openDialog();
-  expect(
-    within(dialog).queryByText(m.export_table_image_notice()),
-  ).not.toBeInTheDocument();
+  const notice = () =>
+    within(dialog).queryByText(m.export_table_image_notice());
+  expect(notice()).not.toBeInTheDocument();
 
   await chooseExportOption({
     dialog,
     setting: m.export_format_label(),
     option: m.export_format_table_image(),
+    apply: false,
   });
+  expect(notice()).not.toBeInTheDocument();
 
-  expect(within(dialog).getByText(m.export_table_image_notice())).toBeVisible();
+  await applyExportSettings({ dialog });
+  expect(notice()).toBeVisible();
+
+  // Picking another format leaves the table image on screen until it is refreshed.
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_pdf(),
+    apply: false,
+  });
+  expect(notice()).toBeVisible();
+
+  await applyExportSettings({ dialog });
+  expect(notice()).not.toBeInTheDocument();
 });
 
 it('downloads the table image as one PNG', async () => {

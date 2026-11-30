@@ -360,7 +360,8 @@ export function ScheduleExport({
             </AlertDescription>
           </Alert>
         ) : null}
-        {format === 'png' ? (
+        {/* It is about the table image on screen, not one still to preview. */}
+        {shown.choice === 'png' ? (
           <Alert role="status" className="mt-4">
             <AlertDescription>{m.export_table_image_notice()}</AlertDescription>
           </Alert>

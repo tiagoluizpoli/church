@@ -16,10 +16,11 @@ import {
  * resolver accepts for this worktree.
  */
 
+export const DATABASE_PORT = 5444;
+
 // Loopback IPv4: Compose may publish only on 127.0.0.1, which `localhost`
 // can miss when it resolves to ::1 first.
-export const LOCAL_DATABASE_SERVER_URL =
-  'postgresql://postgres:postgres@127.0.0.1:5444';
+export const LOCAL_DATABASE_SERVER_URL = `postgresql://postgres:postgres@127.0.0.1:${DATABASE_PORT}`;
 
 export const WORKTREE_DATABASE_PURPOSES: DatabasePurpose[] = [
   'development',

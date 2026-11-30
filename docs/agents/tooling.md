@@ -636,7 +636,9 @@ is input to API generation, not a hand-edited contract.
 Creating a Worktrunk worktree runs the checked-in, blocking `pre-start` hook
 (`.config/wt.toml`): `bun run worktree:bootstrap`. It installs from the frozen
 lockfile, runs `db:start` (starts or verifies the shared services and waits
-for their healthchecks), runs `env:local`, then `db:bootstrap`.
+for their healthchecks), runs `env:local`, then `db:bootstrap`. In shared
+mode it checks the services host first and skips `db:start` (see "Shared
+services").
 `wt switch --create -x <task>` starts the task only after it succeeds.
 
 Local Compose services are shared dependencies, not per-worktree state. The
@@ -723,11 +725,37 @@ shared mode, `SMTP_HOST`/`SMTP_PORT` are generated, so `church-shared.env` may
 not set them.
 
 Without `CHURCH_SERVICES_HOST` the machine is in local mode and `.env.local`
-is exactly what it was before; `CHURCH_MACHINE` alone changes nothing. To
-switch, edit `church-shared.env`, then rerun `bun run env:local` and
-`bun run db:bootstrap` (back to local: remove the host value and run
-`bun run db:start` first). Switching gives the worktree fresh, empty
-databases; nothing is copied.
+is exactly what it was before; `CHURCH_MACHINE` alone changes nothing.
+
+In shared mode no command starts local containers. `worktree:bootstrap`
+leaves out `db:start` and its first step, `shared services`, checks that the
+host answers on 5444 (PostgreSQL) and 9000 (storage). `db:start` exits 0,
+prints that shared services are in use and starts nothing. `db:stop`,
+`db:down` and `db:watch` still drive the local stack, so after switching to
+shared, `bun run db:down` stops the local containers.
+
+**Switching a worktree's mode** is regenerate, then a fresh bootstrap:
+
+1. Edit `church-shared.env`: set both values for shared, remove
+   `CHURCH_SERVICES_HOST` for local.
+2. Back to local only: `bun run db:start`.
+3. `bun run env:local`, then `bun run db:bootstrap`.
+
+The worktree then has fresh, empty databases and bucket on the new side;
+nothing is copied, and the other side's databases stay until pruned. The
+setting is per machine, so every worktree on it switches: regenerate each
+one you use.
+
+**An outage** (homelab off, Tailscale down, away from home) fails fast and
+never falls back to local on its own. `worktree:bootstrap` stops at its first
+step with `✖ The shared services host <host> does not answer on PostgreSQL
+(5444) and storage (9000)`, before `.env.local` or any database is generated,
+and names the switch: remove `CHURCH_SERVICES_HOST` from `church-shared.env`,
+then `bun run db:start`, `bun run env:local` and `bun run db:bootstrap`.
+Other commands that reach the database or storage (dev server, `db:*`,
+integration and E2E runs, `validate`) fail with their own connection errors,
+which are an outage, not a code failure. Wait for the host to answer, or
+switch this machine to local.
 
 ## Development email
 

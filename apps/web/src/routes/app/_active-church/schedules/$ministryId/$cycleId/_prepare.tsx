@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
-  addCalendarDays,
   formatDayAndMonth,
   formatWeekdayShort,
   now,
@@ -30,7 +29,6 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { AvailabilityStatusSection } from '@/features/scheduling/components/availability-status-section';
 import type { TimeWindowFilter } from '@/features/scheduling/components/participation-prepare.utils';
 import { InfoHint } from '@/features/scheduling/components/prepare/info-hint';
 import { PrepareCalendar } from '@/features/scheduling/components/prepare/prepare-calendar';
@@ -53,7 +51,6 @@ import { pluralMessage } from '@/shared/utils/plural';
 import { SCHEDULE_TITLE_TRANSITION } from '@/shared/utils/view-transition-names';
 import { adminApi } from '@/utils/api-instances';
 
-const DUE_SOON_DAYS = 2;
 const prepareSearchSchema = z.object({
   day: z.iso.date().optional().catch(undefined),
   q: z.string().optional(),
@@ -195,18 +192,11 @@ function PrepareWorkspaceRoute() {
     Number(Boolean(timeWindowFilter.start || timeWindowFilter.end)) +
     Number(needsAttention);
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
-  const dueSoonDay = addCalendarDays({ day: churchDay, days: DUE_SOON_DAYS });
   const answerBy = answers.data?.answerBy;
   const pendingAnswers = answers.data
     ? answers.data.asked - answers.data.confirmed
     : 0;
   const deadlinePassed = Boolean(answerBy && answerBy < churchDay);
-  const overdue = deadlinePassed && pendingAnswers > 0;
-  const dueSoon = Boolean(
-    answerBy &&
-      answerBy <= dueSoonDay &&
-      pendingAnswers > (answers.data?.asked ?? 0) / 2,
-  );
   const pastCycle = schedule?.cycle.state === 'past';
   // A published Schedule asks no more, yet still prepares an added Event.
   const readOnly = pastCycle || schedule?.stage === 'published';
@@ -261,11 +251,11 @@ function PrepareWorkspaceRoute() {
 
   const openSwapRequestCount = schedule?.openSwapRequestCount ?? 0;
   const stage = schedule?.stage;
-  // Memoised so the Respostas bar, which receives it, re-renders only when an action changes.
+  // The page's actions, after the screen switch in the action row.
   const pageActions = useMemo(
     () =>
       stage ? (
-        // No box of its own: these join the row they are placed in (the Respostas bar's actions).
+        // No box of its own: these join the action row they are placed in.
         <div className="contents max-md:[&_a]:min-h-11 max-md:[&_a]:text-sm max-md:[&_button]:min-h-11 max-md:[&_button]:text-sm">
           {/* A Schedule with nothing live reads as `not_serving`; Ask says why it can't. */}
           {!readOnly && (stage === 'to_prepare' || stage === 'not_serving') ? (
@@ -288,7 +278,7 @@ function PrepareWorkspaceRoute() {
     [stage, readOnly, openSwapRequestCount, ministryId, cycleId],
   );
 
-  // First in the action bar, ahead of the Respostas bar's own actions.
+  // First in the action row, ahead of the page's actions.
   const screenSwitch = useMemo(
     () => <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />,
     [ministryId, cycleId],
@@ -350,39 +340,6 @@ function PrepareWorkspaceRoute() {
                   stage: schedule.stage,
                 })}
               />
-              {answers.data ? (
-                <HeaderStatChip
-                  testId="prepare-stat-answers"
-                  label={m.answers_title()}
-                  value={`${answers.data.confirmed}/${answers.data.asked}`}
-                />
-              ) : null}
-              {/* Once published, the answer deadline no longer decides anything. */}
-              {answers.data && schedule.stage !== 'published' ? (
-                <HeaderStatChip
-                  testId="prepare-stat-deadline"
-                  label={m.answers_deadline()}
-                  labelClassName={
-                    overdue
-                      ? 'text-destructive'
-                      : dueSoon
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : undefined
-                  }
-                  valueClassName={
-                    overdue
-                      ? 'text-destructive'
-                      : dueSoon
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : undefined
-                  }
-                  value={
-                    answerBy
-                      ? `${formatCalendarDateOnly({ value: answerBy })}${overdue ? ` · ${m.answers_overdue()}` : ''}`
-                      : m.answers_no_deadline()
-                  }
-                />
-              ) : null}
               {schedule.openSwapRequestCount > 0 ? (
                 <HeaderStatChip
                   testId="prepare-stat-swaps"
@@ -438,26 +395,15 @@ function PrepareWorkspaceRoute() {
       ) : (
         <>
           {/* Full width above the split: opening a block reflows nothing already read. */}
-          <div className={cn(selectedBlockId && 'max-xl:hidden')}>
-            {schedule.stage === 'asking' ||
-            schedule.stage === 'assigning' ||
-            schedule.stage === 'published' ? (
-              <AvailabilityStatusSection
-                cycleId={cycleId}
-                ministryId={ministryId}
-                readOnly={readOnly}
-                headerSummary
-                compact={schedule.stage === 'published'}
-                leading={screenSwitch}
-                trailing={pageActions}
-              />
-            ) : (
-              // No Respostas bar yet: the actions take its place, flush right.
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {screenSwitch}
-                {pageActions}
-              </div>
+          <div
+            className={cn(
+              'flex flex-wrap items-center justify-end gap-2',
+              selectedBlockId && 'max-xl:hidden',
             )}
+            data-testid="prepare-action-row"
+          >
+            {screenSwitch}
+            {pageActions}
           </div>
           <div
             className={cn(

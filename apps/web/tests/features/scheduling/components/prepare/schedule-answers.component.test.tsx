@@ -79,44 +79,32 @@ beforeEach(() => {
 });
 
 it.each([
-  'asking',
-  'assigning',
-  'published',
-] as const)('mounts Answers for an %s Schedule and respects read-only state', async (stage) => {
-  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage });
-  renderRoute({
-    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
-    churchTimezone: 'America/Sao_Paulo',
-  });
-  expect(await screen.findByTestId('prepare-stat-answers')).toHaveTextContent(
-    '0/1',
-  );
-  if (stage === 'published')
-    expect(
-      screen.queryByRole('button', { name: m.answers_edit_deadline() }),
-    ).not.toBeInTheDocument();
-  else
-    expect(
-      screen.getByRole('button', { name: m.answers_edit_deadline() }),
-    ).toBeVisible();
-});
-
-it('keeps Past Schedule Answers readable without Deadline editing', async () => {
+  ['asking', 'current'],
+  ['assigning', 'current'],
+  ['published', 'current'],
+  ['asking', 'past'],
+] as const)('leaves Respostas, its reminder and its chips to Montar escala for an %s Schedule (%s Cycle)', async (stage, cycleState) => {
   api.getSchedule.mockResolvedValue({
     ...SCHEDULE,
-    stage: 'asking',
-    cycle: { ...SCHEDULE.cycle, state: 'past' },
+    stage,
+    cycle: { ...SCHEDULE.cycle, state: cycleState },
   });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  expect(await screen.findByTestId('prepare-stat-answers')).toHaveTextContent(
-    '0/1',
-  );
+  await screen.findByTestId('prepare-workspace-stack');
+  await screen.findByTestId('prepare-stat-stage');
+  expect(screen.queryByTestId('availability-status-list')).toBeNull();
+  expect(screen.queryByTestId('prepare-stat-answers')).toBeNull();
+  expect(screen.queryByTestId('prepare-stat-deadline')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: m.answers_view_roster() }),
+  ).toBeNull();
+  expect(screen.queryByTestId('answers-remind')).toBeNull();
   expect(
     screen.queryByRole('button', { name: m.answers_edit_deadline() }),
-  ).not.toBeInTheDocument();
+  ).toBeNull();
 });
 
 it.each([

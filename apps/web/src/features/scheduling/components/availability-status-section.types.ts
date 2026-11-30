@@ -7,13 +7,8 @@ export interface ScheduleScope {
 
 export interface AvailabilityStatusSectionProps extends ScheduleScope {
   readOnly?: boolean;
-  compact?: boolean;
-  headerSummary?: boolean;
-  /** The page's first action, ahead of the bar's own. */
-  leading?: ReactNode;
-  /** Page actions at the end of the bar: right of it on wide containers,
-   * under it on narrow ones. */
-  trailing?: ReactNode;
+  /** In its sheet the roster is the content: always shown, without its toggle. */
+  rosterAlwaysOpen?: boolean;
 }
 
 export interface AnswerDetailsChipProps {

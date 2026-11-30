@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
+import { now, today } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
@@ -39,6 +40,7 @@ import {
 import { AuditLogPanel } from './audit-log-panel';
 import { CycleBuilderMatrix } from './board/cycle-builder-matrix';
 import { RecentlyAddedProvider } from './board/recently-added-context';
+import { CycleBuilderAnswers } from './cycle-builder-answers';
 import { CycleBuilderHeader } from './cycle-builder-header';
 import { CycleBuilderWorkBar } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
@@ -60,6 +62,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { WorkspacePage } from '@/components/workspace-page';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+import { toCycleDayKey } from '@/shared/utils/date';
 import { randomId } from '@/shared/utils/id';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -139,6 +143,14 @@ export function CycleBuilder({
       (event.state === 'assigning' || event.state === 'availability_requested'),
   );
   const published = data.events.some((event) => event.state === 'published');
+  // Asked once any Event's availability was requested, even if since published.
+  const asked = publishableEvents.length > 0 || published;
+  const { churchTimezone } = useTimezone();
+  const pastCycle = Boolean(
+    cycleEndDate &&
+      toCycleDayKey(cycleEndDate) <
+        today({ instant: now(), timeZone: churchTimezone }),
+  );
   const proposalHidden = publishableEvents.length === 0 && published;
   const proposalDisabledReason =
     publishableEvents.length === 0
@@ -370,6 +382,16 @@ export function CycleBuilder({
 
           <CycleBuilderWorkBar
             screenSwitch={screenSwitch}
+            answers={
+              <CycleBuilderAnswers
+                cycleId={cycleId}
+                ministryId={ministryId}
+                asked={asked}
+                // Published, or past: the answers are a record.
+                readOnly={pastCycle || publishableEvents.length === 0}
+                compact={compact}
+              />
+            }
             staffing={staffing}
             actions={scheduleActions}
             primary={hasPublish ? publishAction : sendUpdatesButton}

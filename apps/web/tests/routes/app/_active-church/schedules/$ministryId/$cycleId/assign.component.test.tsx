@@ -6,6 +6,7 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getCycleBuilderData = vi.fn();
@@ -16,6 +17,8 @@ const toastError = vi.fn();
 const toastSuccess = vi.fn();
 const toastWarning = vi.fn();
 const publishCycle = vi.fn();
+const remindSchedule = vi.fn();
+const setAvailabilityDeadline = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
 vi.mock('@/utils/api-instances', async () => ({
@@ -27,6 +30,9 @@ vi.mock('@/utils/api-instances', async () => ({
     getCycleAvailabilityStatus: (...args: unknown[]) =>
       getCycleAvailabilityStatus(...args),
     publishCycle: (...args: unknown[]) => publishCycle(...args),
+    remindSchedule: (...args: unknown[]) => remindSchedule(...args),
+    setAvailabilityDeadline: (...args: unknown[]) =>
+      setAvailabilityDeadline(...args),
     // Read by the Exportar button on the board.
     getEventGroups: async () => ({ groups: [] }),
     listMinistryRoles: async () => ({ roles: [] }),
@@ -493,23 +499,55 @@ it('preserves the current board destination when the session expires after switc
 interface AnswersReadInput {
   asked: number;
   confirmed?: number;
+  answerBy?: string | null;
+  remindAvailableAt?: string | null;
 }
 
 /** The answers panel's read: how many were asked and how many answered. */
-function answersRead({ asked, confirmed = asked }: AnswersReadInput) {
-  return { asked, confirmed, volunteers: [], answerBy: null };
+function answersRead({
+  asked,
+  confirmed = asked,
+  answerBy = null,
+  remindAvailableAt = null,
+}: AnswersReadInput) {
+  const statuses = Array.from({ length: asked }, (_, index) => ({
+    volunteerId: `volunteer-${index}`,
+    volunteerName: index < confirmed ? `Answered ${index}` : `Pending ${index}`,
+    state: index < confirmed ? 'confirmed' : 'pending',
+    unavailableShiftCount: 0,
+    shiftCount: 1,
+  }));
+  return {
+    asked,
+    confirmed,
+    answerBy,
+    remindAvailableAt,
+    counts: {
+      pending: asked - confirmed,
+      available: confirmed,
+      unavailable: 0,
+    },
+    nextCursor: null,
+    statuses,
+  };
 }
 
 interface PublishableBoardInput {
   assignedVolunteerIds: string[];
   /** The Shift's start; it lies ahead unless a test says otherwise. */
   start?: string;
+  /** The Event's participation state; assigning unless a test says otherwise. */
+  state?: 'preparing' | 'availability_requested' | 'assigning' | 'published';
+  /** The Cycle's last day; it lies ahead unless a test says otherwise. */
+  endDate?: string;
 }
 
 /** One assigning Event with one Shift asking for a single person. */
 function publishableBoard({
   assignedVolunteerIds,
   start = '2030-08-02T09:00:00.000Z',
+  state = 'assigning',
+  endDate = '2030-08-31',
 }: PublishableBoardInput) {
   const end = '2030-08-02T11:00:00.000Z';
   const assignments = assignedVolunteerIds.map((volunteerId) => ({
@@ -531,12 +569,12 @@ function publishableBoard({
       id: 'cycle-1',
       name: 'August 2030',
       startDate: '2030-08-01',
-      endDate: '2030-08-31',
+      endDate,
     },
     roles: [{ id: 'role-1', name: 'Greeter' }],
     events: [
       {
-        participation: { id: 'participation-1', state: 'assigning' },
+        participation: { id: 'participation-1', state },
         event: {
           id: 'event-1',
           title: 'Sunday Gathering',
@@ -863,5 +901,224 @@ describe('Assign board route: publish', () => {
       ),
     ).toBeVisible();
     expect(publishCycle).toHaveBeenCalledOnce();
+  });
+});
+
+/** Opens Montar escala and resolves to its Respostas column. */
+async function openAnswersColumn() {
+  const user = userEvent.setup();
+  renderRoute({
+    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    churchTimezone: 'UTC',
+  });
+  const column = await screen.findByRole('region', {
+    name: m.answers_title(),
+  });
+  return { user, column };
+}
+
+describe('Assign board route: answers', () => {
+  beforeEach(() => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({
+        assignedVolunteerIds: [],
+        state: 'availability_requested',
+      }),
+    );
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1, answerBy: '2030-08-20' }),
+    );
+  });
+
+  it('meters who answered, with the pending count and the deadline under it', async () => {
+    const { column } = await openAnswersColumn();
+
+    const meter = await within(column).findByRole('progressbar', {
+      name: m.answers_title(),
+    });
+    expect(meter).toHaveAttribute(
+      'aria-valuetext',
+      m.builder_answers_count({ confirmed: 1, asked: 3 }),
+    );
+    expect(
+      within(column).getByText(
+        m.builder_answers_count({ confirmed: 1, asked: 3 }),
+      ),
+    ).toBeVisible();
+    expect(within(column).getByText('33%')).toBeVisible();
+    expect(
+      within(column).getByText(m.builder_answers_pending({ count: 2 })),
+    ).toBeVisible();
+    expect(
+      within(column).getByText(
+        m.builder_answers_deadline({ date: '20/08/2030' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('opens the answers panel in a sheet with its roster, filters and search', async () => {
+    const { user, column } = await openAnswersColumn();
+
+    await user.click(
+      await within(column).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    );
+
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+    expect(
+      within(sheet).getByRole('radiogroup', { name: m.answers_view_roster() }),
+    ).toBeVisible();
+    expect(await within(sheet).findByText('Pending 1')).toBeVisible();
+    expect(
+      within(sheet).getByRole('textbox', { name: m.answers_search() }),
+    ).toBeVisible();
+    expect(
+      within(sheet).getByRole('button', { name: m.answers_edit_deadline() }),
+    ).toBeVisible();
+  });
+
+  it('moves the deadline from the sheet and shows it under the meter', async () => {
+    let answerBy = '2030-08-20';
+    getCycleAvailabilityStatus.mockImplementation(async () =>
+      answersRead({ asked: 3, confirmed: 1, answerBy }),
+    );
+    setAvailabilityDeadline.mockImplementation(async (_cycleId, body) => {
+      answerBy = body.answerBy;
+      return { answerBy };
+    });
+    const { user, column } = await openAnswersColumn();
+    await user.click(
+      await within(column).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+
+    await user.click(
+      within(sheet).getByRole('button', { name: m.answers_edit_deadline() }),
+    );
+    await pickCalendarDate({
+      user,
+      trigger: within(sheet).getByRole('button', {
+        name: m.answers_deadline(),
+      }),
+      date: '2030-08-25',
+    });
+
+    await waitFor(() =>
+      expect(setAvailabilityDeadline).toHaveBeenLastCalledWith('cycle-1', {
+        ministryId: 'ministry-1',
+        answerBy: '2030-08-25',
+      }),
+    );
+    expect(
+      await within(column).findByText(
+        m.builder_answers_deadline({ date: '25/08/2030' }),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reminds who has not answered from the work bar, then waits out the cooldown', async () => {
+    remindSchedule.mockImplementation(async () => {
+      getCycleAvailabilityStatus.mockResolvedValue(
+        answersRead({
+          asked: 3,
+          confirmed: 1,
+          remindAvailableAt: '2099-01-01T17:00:00Z',
+        }),
+      );
+      return {
+        remindedCount: 2,
+        newCheckCount: 0,
+        remindAvailableAt: '2099-01-01T17:00:00Z',
+      };
+    });
+    const { user, column } = await openAnswersColumn();
+
+    await user.click(
+      await within(column).findByRole('button', {
+        name: m.answers_remind({ count: 2 }),
+      }),
+    );
+
+    expect(remindSchedule).toHaveBeenCalledExactlyOnceWith('cycle-1', {
+      ministryId: 'ministry-1',
+    });
+    const cooling = await within(column).findByRole('button', {
+      name: m.answers_remind_at({ time: '17:00' }),
+    });
+    expect(cooling).toHaveAttribute('aria-disabled', 'true');
+    await user.click(cooling);
+    expect(remindSchedule).toHaveBeenCalledOnce();
+  });
+
+  it('offers no reminder once everyone has answered', async () => {
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 3 }),
+    );
+    const { column } = await openAnswersColumn();
+
+    expect(
+      await within(column).findByText(m.builder_answers_all_answered()),
+    ).toBeVisible();
+    expect(
+      within(column).getByRole('button', { name: m.answers_view_roster() }),
+    ).toBeVisible();
+    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+  });
+
+  it('says availability has not been asked yet, with no answers or reminder', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [], state: 'preparing' }),
+    );
+    const { column } = await openAnswersColumn();
+
+    expect(
+      within(column).getByText(m.builder_answers_not_asked_line()),
+    ).toBeVisible();
+    expect(
+      within(column).getByText(m.builder_answers_not_asked()),
+    ).toBeVisible();
+    expect(within(column).queryByRole('progressbar')).toBeNull();
+    expect(within(column).queryByRole('button')).toBeNull();
+  });
+
+  it.each([
+    [
+      'published',
+      publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+    ],
+    [
+      'past',
+      publishableBoard({ assignedVolunteerIds: [], endDate: '2020-01-31' }),
+    ],
+  ])('keeps the answers read-only on a %s Schedule: no deadline, reminder or edit', async (_case, board) => {
+    getCycleBuilderData.mockResolvedValue(board);
+    const { user, column } = await openAnswersColumn();
+
+    await within(column).findByText(m.builder_answers_pending({ count: 2 }));
+    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+    expect(
+      within(column).queryByText(
+        m.builder_answers_deadline({ date: '20/08/2030' }),
+      ),
+    ).toBeNull();
+    await user.click(
+      within(column).getByRole('button', { name: m.answers_view_roster() }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+    expect(await within(sheet).findByText('Pending 1')).toBeVisible();
+    expect(
+      within(sheet).queryByRole('button', { name: m.answers_edit_deadline() }),
+    ).toBeNull();
+    expect(within(sheet).queryByTestId('answers-remind')).toBeNull();
   });
 });

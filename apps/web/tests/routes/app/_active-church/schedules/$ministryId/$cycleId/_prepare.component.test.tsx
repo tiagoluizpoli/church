@@ -228,7 +228,7 @@ it.each([
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  await screen.findByTestId('availability-status-actions');
+  await screen.findByTestId('prepare-action-row');
   expect(
     screen.queryByRole('button', { name: m.builder_ui_publish() }),
   ).not.toBeInTheDocument();
@@ -239,13 +239,13 @@ it.each([
   ).not.toBeInTheDocument();
 });
 
-it('puts the screen switch first in the Respostas row once availability is asked', async () => {
+it('puts the screen switch first in the action row once availability is asked', async () => {
   api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  const actions = await screen.findByTestId('availability-status-actions');
+  const actions = await screen.findByTestId('prepare-action-row');
   expect(actions.firstElementChild).toBe(
     within(actions).getByRole('navigation', {
       name: m.schedule_switch_label(),

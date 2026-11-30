@@ -9,6 +9,7 @@ import {
   type SharedServices,
 } from '../../../packages/db/src/machine-scope';
 import { worktreeDatabaseUrls } from '../../worktree/database-targets';
+import { SHARED_SERVICES } from './shared-values-fixture';
 
 const PURPOSES: DatabasePurpose[] = ['development', 'integration', 'e2e'];
 
@@ -61,13 +62,10 @@ describe('worktreeDatabaseUrls', () => {
   }
 });
 
-const SERVICES = {
-  host: 'lunalabs-local.taild1f914.ts.net',
-  machine: 'laptop',
-};
+const SERVICES = SHARED_SERVICES;
 
 describe('worktreeDatabaseUrls in shared mode', () => {
-  it('points every purpose at the services host on the same port and credentials', () => {
+  it('points every purpose at the configured server with its user, password, host and port', () => {
     const urls = worktreeDatabaseUrls({
       worktree: 'feature_a',
       services: SERVICES,
@@ -75,10 +73,10 @@ describe('worktreeDatabaseUrls in shared mode', () => {
 
     expect(urls).toEqual({
       development:
-        'postgresql://postgres:postgres@lunalabs-local.taild1f914.ts.net:5444/church_laptop_feature_a_dev',
+        'postgresql://church_worktrees:db-placeholder@db.shared.invalid:6543/church_laptop_feature_a_dev',
       integration:
-        'postgresql://postgres:postgres@lunalabs-local.taild1f914.ts.net:5444/church_laptop_feature_a_int',
-      e2e: 'postgresql://postgres:postgres@lunalabs-local.taild1f914.ts.net:5444/church_laptop_feature_a_e2e',
+        'postgresql://church_worktrees:db-placeholder@db.shared.invalid:6543/church_laptop_feature_a_int',
+      e2e: 'postgresql://church_worktrees:db-placeholder@db.shared.invalid:6543/church_laptop_feature_a_e2e',
     });
   });
 

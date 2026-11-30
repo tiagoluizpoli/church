@@ -4,6 +4,7 @@ import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   machineScopedWorktree,
+  SHARED_DATABASE_URL_VARIABLE,
   type SharedServices,
 } from '../../packages/db/src/machine-scope';
 import {
@@ -30,9 +31,8 @@ import {
   unquoted,
 } from './shared-values';
 import {
-  LOCAL_STORAGE_CREDENTIAL,
   STORAGE_PORT,
-  storageEndpoint,
+  storageTarget,
   worktreeBucketName,
 } from './storage-targets';
 import {
@@ -82,8 +82,8 @@ const OVERRIDABLE_VALUES_HEADER = `# Local defaults, then values from the shared
 const LOCK_HELD_VARIABLE = 'CHURCH_LOCAL_ENV_LOCK_HELD';
 const REVALIDATE_FLAG = '--revalidate';
 const AUTH_SECRET_BYTES = 32;
-// Shared mode (ADR-0018): the services host's Mailpit SMTP port.
-const SHARED_SMTP_PORT = 1025;
+// #1325's single services host, replaced by per-service values (#1334).
+const RETIRED_SERVICES_HOST = 'CHURCH_SERVICES_HOST';
 
 const PORT_VARIABLES: Record<PortService, string> = {
   server: 'CHURCH_SERVER_PORT',
@@ -223,17 +223,17 @@ function generatedValues(input: LocalEnvInput): Map<string, string> {
   const bucket = worktreeBucketName({
     worktree: machineScopedWorktree({ worktree, services }),
   });
-  const s3Endpoint = storageEndpoint({ services });
+  const storage = storageTarget({ services });
   // Local mode: the dev hostname, so a phone on the tailnet loads public
-  // objects too. Shared mode: the services host, reachable the same way.
+  // objects too. Shared mode: the configured endpoint, reachable the same way.
   const publicStorage = services
-    ? s3Endpoint
+    ? storage.endpoint
     : `http://${host}:${STORAGE_PORT}`;
   // Local mode writes no SMTP values; the server schema's defaults apply.
   const smtp: [string, string][] = services
     ? [
-        ['SMTP_HOST', services.host],
-        ['SMTP_PORT', String(SHARED_SMTP_PORT)],
+        ['SMTP_HOST', services.smtp.host],
+        ['SMTP_PORT', String(services.smtp.port)],
       ]
     : [];
 
@@ -248,10 +248,10 @@ function generatedValues(input: LocalEnvInput): Map<string, string> {
     ['CORS_ORIGIN', webUrl],
     ['BETTER_AUTH_SECRET', betterAuthSecret],
     ['DATABASE_URL', databaseUrlSelector({ worktree, services })],
-    ['S3_ENDPOINT', s3Endpoint],
+    ['S3_ENDPOINT', storage.endpoint],
     ['S3_BUCKET', bucket],
-    ['S3_ACCESS_KEY_ID', LOCAL_STORAGE_CREDENTIAL],
-    ['S3_SECRET_ACCESS_KEY', LOCAL_STORAGE_CREDENTIAL],
+    ['S3_ACCESS_KEY_ID', storage.accessKeyId],
+    ['S3_SECRET_ACCESS_KEY', storage.secretAccessKey],
     ['STORAGE_PUBLIC_URL', `${publicStorage}/${bucket}`],
     ...smtp,
   ]);
@@ -621,6 +621,12 @@ function generateLocalEnv(input: GenerateInput): void {
   if (overridden.length > 0) {
     console.warn(
       `⚠ env:local overrides values from the legacy ${LEGACY_ENV_FILE} for: ${overridden.join(', ')}. Every managed command loads values through Varlock, where the generated values win.`,
+    );
+  }
+
+  if (shared.values.has(RETIRED_SERVICES_HOST)) {
+    console.warn(
+      `⚠ ${shared.path} sets ${RETIRED_SERVICES_HOST}, which no longer selects shared mode: this worktree uses local services. To share services, set ${SHARED_DATABASE_URL_VARIABLE} and the other shared values instead (docs/agents/tooling.md, "Shared services"), and remove ${RETIRED_SERVICES_HOST}.`,
     );
   }
 

@@ -18,6 +18,11 @@ import {
   selectWorktreeDatabases,
 } from '../../worktree/remove-worktree-databases';
 import { SHARED_VALUES_FILE } from '../../worktree/shared-values';
+import {
+  SHARED_DATABASE_SERVER,
+  SHARED_SERVICES,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * The outcomes the `pre-remove` hook reports without a reachable PostgreSQL;
@@ -32,7 +37,6 @@ const REMOVE_SCRIPT = resolve(
 );
 const LOCAL_ENV_SCRIPT = resolve(REPO_ROOT, 'tooling/worktree/local-env.ts');
 const UNREACHABLE_SERVER_URL = 'postgresql://postgres:postgres@127.0.0.1:1';
-const SERVICES_HOST = 'services.example.ts.net';
 
 let sandbox: string;
 let primary: string;
@@ -202,21 +206,21 @@ describe('worktree:remove-databases', () => {
       selectWorktreeDatabases({
         databases: [...others, ...own],
         worktree: 'feature_a',
-        services: { host: SERVICES_HOST, machine: 'laptop' },
+        services: SHARED_SERVICES,
       }),
     ).toEqual(own);
   });
 
-  it("targets the services host and this machine's bucket in shared mode", () => {
+  it("targets the configured database server and storage key, and this machine's bucket, in shared mode", () => {
     writeFileSync(
       join(primary, '.git', SHARED_VALUES_FILE),
-      `CHURCH_SERVICES_HOST=${SERVICES_HOST}\nCHURCH_MACHINE=laptop\n`,
+      sharedValuesContent(),
     );
 
     expect(removalTargets({ cwd: feature, worktree: 'feature_a' })).toEqual({
-      services: { host: SERVICES_HOST, machine: 'laptop' },
-      serverUrl: `postgresql://postgres:postgres@${SERVICES_HOST}:5444`,
-      storageEndpoint: `http://${SERVICES_HOST}:9000`,
+      services: SHARED_SERVICES,
+      serverUrl: SHARED_DATABASE_SERVER,
+      storage: SHARED_SERVICES.storage,
       bucket: 'church-laptop-feature-a',
     });
   });
@@ -225,7 +229,11 @@ describe('worktree:remove-databases', () => {
     expect(removalTargets({ cwd: feature, worktree: 'feature_a' })).toEqual({
       services: undefined,
       serverUrl: 'postgresql://postgres:postgres@127.0.0.1:5444',
-      storageEndpoint: 'http://127.0.0.1:9000',
+      storage: {
+        endpoint: 'http://127.0.0.1:9000',
+        accessKeyId: 'rustfsadmin',
+        secretAccessKey: 'rustfsadmin',
+      },
       bucket: 'church-feature-a',
     });
   });

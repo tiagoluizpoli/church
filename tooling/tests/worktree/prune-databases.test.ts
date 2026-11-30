@@ -10,6 +10,7 @@ import {
   selectStaleDatabases,
 } from '../../worktree/prune-databases';
 import { SHARED_VALUES_FILE } from '../../worktree/shared-values';
+import { SHARED_SERVICES, sharedValuesContent } from './shared-values-fixture';
 
 /**
  * Which databases `db:prune` selects, and which worktrees it counts as
@@ -20,9 +21,8 @@ import { SHARED_VALUES_FILE } from '../../worktree/shared-values';
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
 const PRUNE_SCRIPT = resolve(REPO_ROOT, 'tooling/worktree/prune-databases.ts');
 const LOCAL_ENV_SCRIPT = resolve(REPO_ROOT, 'tooling/worktree/local-env.ts');
-const SERVICES_HOST = 'services.example.ts.net';
-const LAPTOP = { host: SERVICES_HOST, machine: 'laptop' };
-const PC = { host: SERVICES_HOST, machine: 'pc' };
+const LAPTOP = SHARED_SERVICES;
+const PC = { ...SHARED_SERVICES, machine: 'pc' };
 
 /** The machine marks shared-mode bootstrap writes, by database. */
 function marks(machine: string, ...databases: string[]): Map<string, string> {
@@ -428,7 +428,7 @@ describe('db:prune', () => {
   function shareServices(): void {
     writeFileSync(
       join(primary, '.git', SHARED_VALUES_FILE),
-      `CHURCH_SERVICES_HOST=${SERVICES_HOST}\nCHURCH_MACHINE=laptop\n`,
+      sharedValuesContent(),
     );
   }
 
@@ -496,7 +496,7 @@ describe('db:prune', () => {
     const result = runPrune({ argv: ['--machine', 'pc'] });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('CHURCH_SERVICES_HOST');
+    expect(result.stderr).toContain('CHURCH_SHARED_DATABASE_URL');
   });
 
   it("scopes local mode to every unprefixed worktree database and this repository's worktrees", () => {

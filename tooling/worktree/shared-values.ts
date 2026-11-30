@@ -2,8 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  MACHINE_VARIABLE,
-  SERVICES_HOST_VARIABLE,
+  SHARED_SERVICE_VARIABLES,
   type SharedServices,
   sharedServicesFrom,
 } from '../../packages/db/src/machine-scope';
@@ -110,14 +109,16 @@ export function sharedDevDomain(input: SharedInput): string | undefined {
   return domain;
 }
 
-/** Shared mode's services host and machine slug (ADR-0018); undefined in
- * local mode, when no services host is set. */
+/** Shared mode's services and machine slug (ADR-0018); undefined in local
+ * mode, when no shared database URL is set. */
 export function sharedServices(input: SharedInput): SharedServices | undefined {
-  return sharedServicesFrom({
-    host: sharedValue({ ...input, key: SERVICES_HOST_VARIABLE }),
-    machine: sharedValue({ ...input, key: MACHINE_VARIABLE }),
-    source: input.shared.path,
-  });
+  const values = Object.fromEntries(
+    SHARED_SERVICE_VARIABLES.map((key) => [
+      key,
+      sharedValue({ ...input, key }),
+    ]),
+  );
+  return sharedServicesFrom({ values, source: input.shared.path });
 }
 
 interface CwdInput {

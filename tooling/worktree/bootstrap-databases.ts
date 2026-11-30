@@ -4,17 +4,19 @@ import {
 } from '../../packages/db/src/database-target-resolver';
 import {
   machineScopedWorktree,
+  SHARED_DATABASE_URL_VARIABLE,
   type SharedServices,
 } from '../../packages/db/src/machine-scope';
 import { provisionDatabases } from '../../packages/db/src/provision-databases';
 import {
+  sharedDatabaseAddress,
   WORKTREE_DATABASE_PURPOSES,
   worktreeDatabaseUrls,
 } from './database-targets';
 import { readGeneratedWorktreeIdentity } from './local-env';
 import { checkoutSharedServices } from './shared-values';
-import { ensurePublicReadBucket, localStorageClient } from './storage-buckets';
-import { storageEndpoint, worktreeBucketName } from './storage-targets';
+import { ensurePublicReadBucket, storageClient } from './storage-buckets';
+import { storageTarget, worktreeBucketName } from './storage-targets';
 
 /**
  * `bun run db:bootstrap`: creates and migrates the current worktree's
@@ -23,7 +25,8 @@ import { storageEndpoint, worktreeBucketName } from './storage-targets';
  * with anonymous read on `public/*`. Rerunnable: existing databases and the
  * bucket are reused, pending migrations applied, nothing is seeded or dropped. A failure names
  * its step and keeps whatever already succeeded for diagnosis. In shared mode
- * (ADR-0018) all of them live on the services host, machine-prefixed.
+ * (ADR-0018) all of them live on the configured database server and
+ * storage, machine-prefixed, created with their non-superuser role and key.
  */
 
 // The dedicated test databases first: a development database that fails to
@@ -62,9 +65,7 @@ async function bootstrapDatabases(input: BootstrapInput): Promise<void> {
 
   const bucket = worktreeBucketName({ worktree });
   const created = await ensurePublicReadBucket({
-    client: localStorageClient({
-      endpoint: storageEndpoint({ services }),
-    }),
+    client: storageClient({ target: storageTarget({ services }) }),
     bucket,
   });
   console.log(
@@ -77,13 +78,22 @@ interface ReportFailureInput {
   services: SharedServices | undefined;
 }
 
+interface SharedHintInput {
+  services: SharedServices;
+}
+
+function sharedHint({ services }: SharedHintInput): string {
+  const { host, port } = sharedDatabaseAddress({ services });
+  return `Completed databases are kept; check that the shared database server ${host}:${port} and storage ${services.storage.endpoint} are reachable (or remove ${SHARED_DATABASE_URL_VARIABLE} from church-shared.env to switch to local), then rerun \`bun run db:bootstrap\`.`;
+}
+
 function reportFailure({ error, services }: ReportFailureInput): never {
   console.error(
     `✖ db:bootstrap failed: ${error instanceof Error ? error.message : String(error)}`,
   );
   console.error(
     services
-      ? `Completed databases are kept; check that the shared services host ${services.host} is reachable (or remove CHURCH_SERVICES_HOST from church-shared.env to switch to local), then rerun \`bun run db:bootstrap\`.`
+      ? sharedHint({ services })
       : 'Completed databases are kept; fix the cause (`bun run db:start` if PostgreSQL or the storage service is down), then rerun `bun run db:bootstrap`.',
   );
   process.exit(1);

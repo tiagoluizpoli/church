@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  SHARED_DATABASE_HOST,
+  SHARED_DATABASE_SERVER,
+  stubSharedServices,
+} from './shared-services-env';
 import { getDevelopmentDatabaseUrl } from '@/development-database-url';
 
 const PRIMARY_URL = 'postgresql://postgres:postgres@localhost:5444/church';
@@ -131,29 +136,26 @@ describe('getDevelopmentDatabaseUrl', () => {
   });
 
   describe('in shared mode', () => {
-    const SERVICES_HOST = 'lunalabs-local.taild1f914.ts.net';
-
     function useSharedMode(): void {
       process.env.CHURCH_EXEC_PURPOSE = 'development';
       process.env.CHURCH_WORKTREE = 'develop';
-      vi.stubEnv('CHURCH_SERVICES_HOST', SERVICES_HOST);
-      vi.stubEnv('CHURCH_MACHINE', 'laptop');
+      stubSharedServices();
     }
 
-    it('accepts the services host for the machine-prefixed primary database', () => {
+    it('accepts the configured database host for the machine-prefixed primary database', () => {
       useSharedMode();
-      process.env.DATABASE_URL = `postgresql://postgres:postgres@${SERVICES_HOST}:5444/church_laptop_develop_dev`;
+      process.env.DATABASE_URL = `${SHARED_DATABASE_SERVER}/church_laptop_develop_dev`;
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
       expect(getDevelopmentDatabaseUrl()).toBe(process.env.DATABASE_URL);
       expect(logSpy).toHaveBeenCalledWith(
-        `purpose=development worktree=laptop_develop host=${SERVICES_HOST} port=5444 database=church_laptop_develop_dev`,
+        `purpose=development worktree=laptop_develop host=${SHARED_DATABASE_HOST} port=6543 database=church_laptop_develop_dev`,
       );
     });
 
     it('refuses the unprefixed church database', () => {
       useSharedMode();
-      process.env.DATABASE_URL = `postgresql://postgres:postgres@${SERVICES_HOST}:5444/church`;
+      process.env.DATABASE_URL = `${SHARED_DATABASE_SERVER}/church`;
 
       expect(() => getDevelopmentDatabaseUrl()).toThrow(
         /does not match the expected "church_laptop_develop_dev"/,
@@ -163,17 +165,27 @@ describe('getDevelopmentDatabaseUrl', () => {
     it('still refuses any other remote host', () => {
       useSharedMode();
       process.env.DATABASE_URL =
-        'postgresql://postgres:postgres@db.example.com:5444/church_laptop_develop_dev';
+        'postgresql://church_worktrees:placeholder@db.example.com:6543/church_laptop_develop_dev';
 
       expect(() => getDevelopmentDatabaseUrl()).toThrow(/production-like/);
     });
 
-    it('refuses a services host without a machine slug, naming it', () => {
+    it('refuses shared mode without a machine slug, naming it', () => {
       useSharedMode();
       vi.stubEnv('CHURCH_MACHINE', '');
-      process.env.DATABASE_URL = `postgresql://postgres:postgres@${SERVICES_HOST}:5444/church_laptop_develop_dev`;
+      process.env.DATABASE_URL = `${SHARED_DATABASE_SERVER}/church_laptop_develop_dev`;
 
       expect(() => getDevelopmentDatabaseUrl()).toThrow(/CHURCH_MACHINE/);
+    });
+
+    it('refuses shared mode with a missing storage value, naming it', () => {
+      useSharedMode();
+      vi.stubEnv('CHURCH_SHARED_S3_SECRET_ACCESS_KEY', '');
+      process.env.DATABASE_URL = `${SHARED_DATABASE_SERVER}/church_laptop_develop_dev`;
+
+      expect(() => getDevelopmentDatabaseUrl()).toThrow(
+        /CHURCH_SHARED_S3_SECRET_ACCESS_KEY/,
+      );
     });
   });
 });

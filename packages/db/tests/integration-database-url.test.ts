@@ -1,4 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  SHARED_DATABASE_SERVER,
+  stubSharedServices,
+} from './shared-services-env';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import { integrationWorkerDatabaseName } from '@/integration-worker-database-name';
 
@@ -144,11 +148,9 @@ describe('getIntegrationDatabaseUrl', () => {
   });
 
   it("accepts a shared-mode machine's prefixed integration database and worker clones", () => {
-    vi.stubEnv('CHURCH_SERVICES_HOST', 'lunalabs-local.taild1f914.ts.net');
-    vi.stubEnv('CHURCH_MACHINE', 'laptop');
+    stubSharedServices();
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    const server =
-      'postgresql://postgres:postgres@lunalabs-local.taild1f914.ts.net:5444';
+    const server = SHARED_DATABASE_SERVER;
 
     for (const database of [
       'church_laptop_develop_int',

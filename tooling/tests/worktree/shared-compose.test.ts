@@ -12,6 +12,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  SHARED_DATABASE_PASSWORD,
+  SHARED_DATABASE_SERVER,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * Drives the real shared-compose wrapper and the `db:start` command built on
@@ -150,8 +155,11 @@ describe('db:start', () => {
 
   it('starts nothing in shared mode and says shared services are in use', () => {
     writeSharedValues({
-      content:
-        "CHURCH_SERVICES_HOST='services.invalid'\nCHURCH_MACHINE=laptop\n",
+      content: sharedValuesContent({
+        overrides: {
+          CHURCH_SHARED_DATABASE_URL: `'${SHARED_DATABASE_SERVER}'`,
+        },
+      }),
     });
 
     const result = runScript({
@@ -163,12 +171,15 @@ describe('db:start', () => {
     expect(result.status, result.output).toBe(0);
     expect(dockerCall()).toBeUndefined();
     expect(result.output).toContain(
-      'Shared services are in use on services.invalid',
+      'Shared services are in use, PostgreSQL on db.shared.invalid:6543',
     );
+    expect(result.output).not.toContain(SHARED_DATABASE_PASSWORD);
   });
 
-  it('refuses a services host without a machine slug, naming CHURCH_MACHINE', () => {
-    writeSharedValues({ content: 'CHURCH_SERVICES_HOST=services.invalid\n' });
+  it('refuses shared mode without a machine slug, naming CHURCH_MACHINE', () => {
+    writeSharedValues({
+      content: sharedValuesContent({ omit: ['CHURCH_MACHINE'] }),
+    });
 
     const result = runScript({
       cwd: feature,
@@ -182,8 +193,12 @@ describe('db:start', () => {
     expect(result.output).not.toContain('Shared services are in use');
   });
 
-  it('treats an empty services host as local mode', () => {
-    writeSharedValues({ content: 'CHURCH_SERVICES_HOST=\n' });
+  it('treats an empty shared database URL as local mode', () => {
+    writeSharedValues({
+      content: sharedValuesContent({
+        overrides: { CHURCH_SHARED_DATABASE_URL: '' },
+      }),
+    });
 
     const result = runScript({
       cwd: feature,

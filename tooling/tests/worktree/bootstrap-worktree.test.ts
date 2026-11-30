@@ -12,6 +12,10 @@ import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  SHARED_DATABASE_PASSWORD,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * Drives the real `worktree:bootstrap` command with `bun` replaced on PATH
@@ -64,8 +68,7 @@ function writeSharedValues(input: SharedValuesInput): void {
   writeFileSync(join(gitDir, 'church-shared.env'), input.content);
 }
 
-const SHARED_MODE =
-  'CHURCH_SERVICES_HOST=services.invalid\nCHURCH_MACHINE=laptop\n';
+const SHARED_MODE = sharedValuesContent();
 
 function run(input: RunInput): RunResult {
   const env: Record<string, string | undefined> = {
@@ -164,7 +167,7 @@ describe('worktree:bootstrap', () => {
     expect(result.output).toContain('failed at "postgres"');
   });
 
-  it('in shared mode checks the services host first and never starts local services', () => {
+  it('in shared mode checks the shared services first and never starts local services', () => {
     writeSharedValues({ content: SHARED_MODE });
 
     const result = run({});
@@ -179,7 +182,7 @@ describe('worktree:bootstrap', () => {
     ]);
   });
 
-  it('in shared mode stops at its first step when the services host is unreachable, naming the host and how to switch to local', () => {
+  it('in shared mode stops at its first step when the shared services are unreachable, naming what failed and how to switch to local', () => {
     writeSharedValues({ content: SHARED_MODE });
 
     const result = run({ passThrough: SHARED_CHECK });
@@ -187,8 +190,10 @@ describe('worktree:bootstrap', () => {
     expect(result.status).not.toBe(0);
     expect(recorded()).toEqual([SHARED_CHECK]);
     expect(result.output).toContain('failed at "shared services"');
-    expect(result.output).toContain('services.invalid');
-    expect(result.output).toContain('CHURCH_SERVICES_HOST');
+    expect(result.output).toContain('PostgreSQL at db.shared.invalid:6543');
+    expect(result.output).toContain('storage at storage.shared.invalid:443');
+    expect(result.output).toContain('remove CHURCH_SHARED_DATABASE_URL');
+    expect(result.output).not.toContain(SHARED_DATABASE_PASSWORD);
     expect(result.output).toContain(join(gitDir, 'church-shared.env'));
     expect(result.output).toContain(
       'then run `bun run db:start`, `bun run env:local` and `bun run db:bootstrap`',

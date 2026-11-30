@@ -147,7 +147,7 @@ A function a Volunteer is able to perform within one Ministry (e.g., "Vocalist",
 _Avoid_: Permission, access level, system role, job
 
 **Sector** (pt-BR: Setor):
-A named spot or duty within one Ministry where its Volunteers are placed for a Shift (e.g., "Babies Room", "Main Door", "Visitor Reception", "Templo", "Stage"). Each Sector belongs to exactly one Ministry and is registered once, then reused Cycle after Cycle; every Ministry that sets a headcount has at least one. Nobody belongs to a Sector: which Volunteers may serve there follows from their Roles alone. A ChurchAdmin may manage the Sectors of any Ministry; a Ministry leader may manage the Sectors of their own Ministry. A Sector is archived, never deleted, and a rename shows through history. Neither a Sector nor a Role can be archived while an upcoming ShiftRequirement or the Ministry's UsualSetup still uses it.
+A named spot or duty within one Ministry where its Volunteers are placed to serve, whether in a Shift or another duty (e.g., "Babies Room", "Main Door", "Visitor Reception", "Templo", "Stage"). Each Sector belongs to exactly one Ministry and is registered once, then reused; every Ministry that sets a headcount has at least one. Nobody belongs to a Sector: which Volunteers may serve there follows from their Roles alone. A ChurchAdmin may manage the Sectors of any Ministry; a Ministry leader may manage the Sectors of their own Ministry. A Sector is archived, never deleted, and a rename shows through history. Neither a Sector nor a Role can be archived while an upcoming ShiftRequirement or the Ministry's UsualSetup still uses it.
 _Avoid_: Team, post, station, position, place, area
 
 **Volunteer** (pt-BR: Voluntário):

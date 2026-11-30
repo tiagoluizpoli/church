@@ -12,6 +12,7 @@ import { SchedulePublish } from '@/features/scheduling/components/builder/schedu
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
 import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
+import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
 
@@ -50,6 +51,8 @@ function EventBuilderRoute() {
     reassignAssignment,
     moveAssignment,
   } = useCycleBuilder({ cycleId, ministryId });
+  // The Schedule summary, also read by Publicar: its Cycle state says past, as on the Schedule page.
+  const schedule = useSchedule({ ministryId, cycleId });
 
   const status =
     query.isError && isAxiosError(query.error)
@@ -141,6 +144,7 @@ function EventBuilderRoute() {
         cycleName={query.data.cycle.name}
         cycleStartDate={query.data.cycle.startDate}
         cycleEndDate={query.data.cycle.endDate}
+        pastCycle={schedule.data?.cycle.state === 'past'}
         isSendingUpdates={sendUpdates.isPending}
         onSendUpdates={() => sendUpdates.mutate()}
         createAssignment={createAssignment}

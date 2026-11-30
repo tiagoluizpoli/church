@@ -1,6 +1,5 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { now, today } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
@@ -63,8 +62,6 @@ import { WorkspacePage } from '@/components/workspace-page';
 import { useBlockAvailability } from '@/features/scheduling/hooks/use-block-availability';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
-import { useTimezone } from '@/shared/hooks/use-timezone';
-import { toCycleDayKey } from '@/shared/utils/date';
 import { randomId } from '@/shared/utils/id';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -99,6 +96,8 @@ interface CycleBuilderProps {
   screenSwitch?: ReactNode;
   /** Publicar, owned by the route; shown while an Event can be published. */
   publishAction?: ReactNode;
+  /** The server's Cycle state says it is past: the Schedule is a record. */
+  pastCycle?: boolean;
 }
 
 const EMPTY_SWAP_REQUESTS: LeaderSwapRequest[] = [];
@@ -127,6 +126,7 @@ export function CycleBuilder({
   onOpenExport,
   screenSwitch,
   publishAction,
+  pastCycle = false,
 }: CycleBuilderProps) {
   const { auditPanel } = appConfig.parked;
   // Below `lg` the work bar keeps its primary inline and folds the rest into "Mais ações".
@@ -146,12 +146,6 @@ export function CycleBuilder({
   const published = data.events.some((event) => event.state === 'published');
   // Asked once any Event's availability was requested, even if since published.
   const asked = publishableEvents.length > 0 || published;
-  const { churchTimezone } = useTimezone();
-  const pastCycle = Boolean(
-    cycleEndDate &&
-      toCycleDayKey(cycleEndDate) <
-        today({ instant: now(), timeZone: churchTimezone }),
-  );
   // Who answered available per block, for each Shift's footer; read by the same "asked" as Respostas.
   const blockAvailability = useBlockAvailability({
     ministryId,

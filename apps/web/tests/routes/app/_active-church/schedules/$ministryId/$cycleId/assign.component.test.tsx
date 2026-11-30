@@ -1115,13 +1115,17 @@ describe('Assign board route: answers', () => {
     [
       'published',
       publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+      'sent',
     ],
-    [
-      'past',
-      publishableBoard({ assignedVolunteerIds: [], endDate: '2020-01-31' }),
-    ],
-  ])('keeps the answers read-only on a %s Schedule: no deadline, reminder or edit', async (_case, board) => {
+    // Past by the server's Cycle state, though the board's last day lies ahead.
+    ['past', publishableBoard({ assignedVolunteerIds: [] }), 'past'],
+  ] as const)('keeps the answers read-only on a %s Schedule: no deadline, reminder or edit', async (_case, board, cycleState) => {
     getCycleBuilderData.mockResolvedValue(board);
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'asking',
+      cycle: { ...SCHEDULE.cycle, state: cycleState },
+    });
     const { user, column } = await openAnswersColumn();
 
     await within(column).findByText(m.builder_answers_pending({ count: 2 }));
@@ -1290,22 +1294,40 @@ describe('Assign board route: each Shift says who is placed and who is available
   });
 
   it('stays neutral on a past Cycle', async () => {
-    // The board's Cycle (August 2030) has ended: only the clock moves.
+    // Past by the server's Cycle state; the board's last day lies ahead.
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    const footer = await footerOnBoard({ state: 'assigning', available: 0 });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        m.builder_ui_shift_available_many({ count: 0 }),
+      ),
+    );
+    // Wait for the Cycle state too: the warning shows until it says past.
+    await waitFor(() =>
+      expect(
+        within(footer).queryByRole('img', {
+          name: m.builder_ui_shift_short_available(),
+        }),
+      ).toBeNull(),
+    );
+  });
+
+  it('warns on a Cycle whose last day passed while the server still holds it open', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2031-01-15T12:00:00.000Z'));
     try {
       const footer = await footerOnBoard({ state: 'assigning', available: 0 });
 
-      await waitFor(() =>
-        expect(footer).toHaveTextContent(
-          m.builder_ui_shift_available_many({ count: 0 }),
-        ),
-      );
       expect(
-        within(footer).queryByRole('img', {
+        await within(footer).findByRole('img', {
           name: m.builder_ui_shift_short_available(),
         }),
-      ).toBeNull();
+      ).toBeVisible();
     } finally {
       vi.useRealTimers();
     }

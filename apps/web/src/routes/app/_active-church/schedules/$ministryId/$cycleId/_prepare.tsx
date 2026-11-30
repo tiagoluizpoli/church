@@ -268,7 +268,6 @@ function PrepareWorkspaceRoute() {
       stage ? (
         // No box of its own: these join the row they are placed in (the Respostas bar's actions).
         <div className="contents max-md:[&_a]:min-h-11 max-md:[&_a]:text-sm max-md:[&_button]:min-h-11 max-md:[&_button]:text-sm">
-          <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />
           {/* A Schedule with nothing live reads as `not_serving`; Ask says why it can't. */}
           {!readOnly && (stage === 'to_prepare' || stage === 'not_serving') ? (
             <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
@@ -303,6 +302,12 @@ function PrepareWorkspaceRoute() {
       ministryId,
       cycleId,
     ],
+  );
+
+  // First in the action bar, ahead of the Respostas bar's own actions.
+  const screenSwitch = useMemo(
+    () => <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />,
+    [ministryId, cycleId],
   );
 
   const coverageHint = useMemo(
@@ -459,11 +464,13 @@ function PrepareWorkspaceRoute() {
                 readOnly={readOnly}
                 headerSummary
                 compact={schedule.stage === 'published'}
+                leading={screenSwitch}
                 trailing={pageActions}
               />
             ) : (
               // No Respostas bar yet: the actions take its place, flush right.
               <div className="flex flex-wrap items-center justify-end gap-2">
+                {screenSwitch}
                 {pageActions}
               </div>
             )}

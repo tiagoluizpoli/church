@@ -99,17 +99,13 @@ it('puts the Schedule actions at the end of the Respostas row with 44px touch ta
   const screens = await screen.findByRole('navigation', {
     name: m.schedule_switch_label(),
   });
-  const actions = screens.parentElement as HTMLElement;
+  const row = screens.parentElement as HTMLElement;
   // The switch comes first in the action bar.
-  expect(actions.firstElementChild).toBe(screens);
+  expect(row.firstElementChild).toBe(screens);
+  const actions = screens.nextElementSibling as HTMLElement;
   // No box of its own: the actions join the row they sit in, flush right, wrapping as one group.
   expect(actions).toHaveClass('contents');
-  expect(actions.parentElement).toHaveClass(
-    'flex',
-    'flex-wrap',
-    'items-center',
-    'justify-end',
-  );
+  expect(row).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-end');
   expect(actions).toHaveClass(
     'max-md:[&_a]:min-h-11',
     'max-md:[&_button]:min-h-11',
@@ -215,6 +211,20 @@ it('keeps a published Schedule preparable without asking again, so an added Even
   expect(
     screen.queryByRole('button', { name: m.prepare_ask() }),
   ).not.toBeInTheDocument();
+});
+
+it('puts the screen switch first in the Respostas row once availability is asked', async () => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const actions = await screen.findByTestId('availability-status-actions');
+  expect(actions.firstElementChild).toBe(
+    within(actions).getByRole('navigation', {
+      name: m.schedule_switch_label(),
+    }),
+  );
 });
 
 it('shows the swap request count on the badge and links to the Assign board', async () => {

@@ -134,6 +134,7 @@ function AvailabilityStatusSectionView({
   readOnly = false,
   compact = false,
   headerSummary = false,
+  leading,
   trailing,
 }: AvailabilityStatusSectionProps) {
   const queryClient = useQueryClient();
@@ -334,6 +335,7 @@ function AvailabilityStatusSectionView({
                   compact && 'flex-1',
                 )}
               >
+                {leading}
                 <Button
                   // Alone in the published row it needs a button's edge, like the actions beside it.
                   variant={compact ? 'outline' : 'ghost'}
@@ -624,9 +626,10 @@ function AvailabilityStatusSectionView({
             ) : null}
           </>
         ) : null}
-        {trailing && !data ? (
+        {(leading || trailing) && !data ? (
           // The page's actions never wait on, or fail with, the answers read.
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {leading}
             {trailing}
           </div>
         ) : null}

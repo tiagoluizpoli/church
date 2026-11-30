@@ -172,10 +172,9 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         timeZone: facts.timeZone,
         setup,
       };
-      const whole = buildPart({ rows, context, kind: 'all' });
+      const whole = buildPart({ rows, context });
       const parts = splitParts({
-        split: input.split ?? 'none',
-        whole,
+        split: input.split ?? [],
         rows,
         context,
         range,

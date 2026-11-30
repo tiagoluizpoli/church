@@ -5,6 +5,7 @@ import {
   FILE_PARAMS,
   previewQueryOptions,
   readExportPages,
+  splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type {
   ExportPage,
@@ -48,23 +49,23 @@ async function readExportFiles({
   range,
   split,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
-  const splitQuery = split ? { split } : {};
+  const cuts = splitQuery({ split });
   if (format === 'pdf') {
     const file = await exportApi.getScheduleExportFile(ministryId, cycleId, {
       ...FILE_PARAMS[format],
       ...range,
-      ...splitQuery,
+      ...cuts,
     });
     return [{ blob: file, number: 1 }];
   }
   return readExportPages({
-    byPart: split !== undefined,
+    byPart: split.length > 0,
     read: ({ page, part }) =>
       exportApi.getScheduleExportFile(ministryId, cycleId, {
         ...FILE_PARAMS[format],
         page,
         ...range,
-        ...splitQuery,
+        ...cuts,
         ...(part ? { part } : {}),
       }),
   });

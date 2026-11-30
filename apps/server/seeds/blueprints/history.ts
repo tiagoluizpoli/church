@@ -113,13 +113,14 @@ export const IGREJA_SEMENTE_HISTORY: HistoryBlueprint = {
           ministry: PROJECAO,
           role: 'Operador de Projeção',
           sector: 'Templo',
-          gathering: { block: 'sunday-10:30', week: 1 },
+          // The 1st Sunday's services are the Santa Ceia, which wins over the Culto.
+          gathering: { block: 'first-sunday-10:30', week: 1 },
         }),
         post({
           ministry: KIDS,
           role: 'Auxiliar',
           sector: 'Maternal',
-          gathering: { block: 'sunday-18:30', week: 1 },
+          gathering: { block: 'first-sunday-18:30', week: 1 },
         }),
       ],
     },

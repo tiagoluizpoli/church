@@ -35,6 +35,9 @@ export interface ResponsiveFormSurfaceProps {
   /** With `reviewSummary`, a near-full-width review. Without it, a wide
    * form dialog whose body scrolls between a fixed header and footer. */
   wide?: boolean;
+  /** With `wide`, a preview dialog as large as the screen allows, at a fixed
+   * height, so it never resizes while its content reloads. */
+  fill?: boolean;
   closeDisabled?: boolean;
   /** The close (×) button's name; defaults to the shell's "Close". */
   closeLabel?: string;
@@ -55,6 +58,7 @@ export function ResponsiveFormSurface({
   reviewSummary,
   reviewBodyLabel,
   wide = false,
+  fill = false,
   closeDisabled = false,
   closeLabel,
   'data-testid': dataTestId,
@@ -85,7 +89,9 @@ export function ResponsiveFormSurface({
                   'top-6 flex h-[calc(100dvh-8rem)] max-h-[calc(100dvh-8rem)] translate-y-0 flex-col gap-0 p-0 sm:max-w-[min(96vw,1600px)]'
                 : 'flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-4xl'
               : wideForm
-                ? 'flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-[min(64rem,calc(100%-2rem))]'
+                ? fill
+                  ? 'flex h-[calc(100dvh-4rem)] flex-col gap-0 p-0 sm:max-w-[min(96rem,calc(100%-2rem))]'
+                  : 'flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-[min(64rem,calc(100%-2rem))]'
                 : undefined
           }
         >

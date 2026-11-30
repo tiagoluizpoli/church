@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -197,6 +198,26 @@ describe('local E2E lifecycle', () => {
     expect(failed.status).toBe(3);
     expect(next.status, next.stderr).toBe(0);
     expect(next.stderr).not.toContain('Waiting for the local E2E lock');
+  });
+
+  it('stops a shared-mode run with the outage message before the command starts', () => {
+    // `.invalid` never resolves, so the host cannot answer.
+    writeFileSync(
+      join(primary, '.git', 'church-shared.env'),
+      'CHURCH_SERVICES_HOST=outage.invalid\nCHURCH_MACHINE=laptop\n',
+    );
+
+    const result = runLifecycle({
+      cwd: feature,
+      script: `echo ran >> ${log}`,
+      env: { CHURCH_EXEC_PURPOSE: 'e2e' },
+    });
+
+    expect(result.status).toBe(1);
+    expect(existsSync(log)).toBe(false);
+    expect(result.stderr).toContain(
+      '✖ The shared services host outage.invalid does not answer on PostgreSQL (5444) and storage (9000).',
+    );
   });
 
   it('removes processes that escaped the command before releasing the lock', async () => {

@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
@@ -9,6 +10,13 @@ import type {
   GetScheduleExportData200PartsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
+import {
+  applyExportSettings,
+  chooseExportOption,
+  chooseSplits,
+  splitOptions,
+  splitTrigger,
+} from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 
@@ -44,6 +52,7 @@ function part(
     kind: 'all',
     name: null,
     week: null,
+    path: [],
     singleSector: null,
     singleRole: null,
     groups: [],
@@ -174,41 +183,22 @@ async function openDialog() {
   return screen.getByRole('dialog', { name: m.export_dialog_title() });
 }
 
-function splitGroup(dialog: HTMLElement) {
-  return within(dialog).getByRole('radiogroup', {
-    name: m.export_split_label(),
-  });
-}
-
-function splitOptions(dialog: HTMLElement) {
-  return within(splitGroup(dialog))
-    .getAllByRole('radio')
-    .map((radio) => radio.closest('label')?.textContent);
-}
-
 it('starts on Não separar without Event groups, offering no split by group', async () => {
   const dialog = await openDialog();
 
-  await waitFor(() =>
-    expect(splitOptions(dialog)).toEqual([
-      m.export_split_none(),
-      m.export_split_week(),
-      m.export_split_sector(),
-    ]),
-  );
-  expect(
-    within(dialog).getByRole('radio', { name: m.export_split_none() }),
-  ).toBeChecked();
+  await expect
+    .poll(() => splitOptions({ dialog }))
+    .toEqual([m.export_split_week(), m.export_split_sector()]);
+  expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_none());
 });
 
 it('starts on Por grupo when the Ministry has Event groups', async () => {
   withGroups();
   const dialog = await openDialog();
 
-  const byGroup = await within(dialog).findByRole('radio', {
-    name: m.export_split_group(),
-  });
-  await waitFor(() => expect(byGroup).toBeChecked());
+  await waitFor(() =>
+    expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_group()),
+  );
   await waitFor(() => expect(dataCalls()).toContainEqual({ split: 'group' }));
   await waitFor(() =>
     expect(previewCalls()).toContainEqual({
@@ -225,26 +215,20 @@ it('offers Por função only when the Ministry has more than one Role', async ()
   withRoles(2);
   const dialog = await openDialog();
 
-  expect(
-    await within(dialog).findByRole('radio', { name: m.export_split_role() }),
-  ).toBeVisible();
-  expect(splitOptions(dialog)).toEqual([
-    m.export_split_none(),
-    m.export_split_week(),
-    m.export_split_sector(),
-    m.export_split_role(),
-  ]);
+  await expect
+    .poll(() => splitOptions({ dialog }))
+    .toEqual([
+      m.export_split_week(),
+      m.export_split_sector(),
+      m.export_split_role(),
+    ]);
 });
 
 it('never remembers the split between exports', async () => {
   withGroups();
   const dialog = await openDialog();
-  fireEvent.click(
-    await within(dialog).findByRole('radio', { name: m.export_split_week() }),
-  );
-  expect(
-    within(dialog).getByRole('radio', { name: m.export_split_week() }),
-  ).toBeChecked();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_week());
 
   fireEvent.keyDown(dialog, { key: 'Escape' });
   await waitFor(() =>
@@ -258,19 +242,19 @@ it('never remembers the split between exports', async () => {
     name: m.export_dialog_title(),
   });
 
-  expect(
-    within(reopened).getByRole('radio', { name: m.export_split_group() }),
-  ).toBeChecked();
+  expect(splitTrigger({ dialog: reopened })).toHaveTextContent(
+    m.export_split_group(),
+  );
 });
 
 it('previews and downloads one table image per part, named after it', async () => {
   const dialog = await openDialog();
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
-  fireEvent.click(
-    await within(dialog).findByRole('radio', { name: m.export_split_week() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
 
   const weekOne = m.export_part_week({ span: '01–04 out' });
   const weekTwo = m.export_part_week({ span: '05–11 out' });
@@ -322,12 +306,12 @@ it('previews and downloads one table image per part, named after it', async () =
 
 it('downloads one PDF holding every part', async () => {
   const dialog = await openDialog();
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_pdf() }),
-  );
-  fireEvent.click(
-    await within(dialog).findByRole('radio', { name: m.export_split_week() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_pdf(),
+  });
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
   const download = within(dialog).getByRole('button', {
     name: m.export_download(),
   });
@@ -348,4 +332,66 @@ it('downloads one PDF holding every part', async () => {
       .map(([, , params]) => params)
       .filter((params) => params.split),
   ).toEqual([{ format: 'pdf', split: 'week' }]);
+});
+
+it('keeps the last preview in place, marked as updating, while the next one loads', async () => {
+  const dialog = await openDialog();
+  const preview = within(dialog).getByRole('region', {
+    name: m.export_preview_label(),
+  });
+  await waitFor(() =>
+    expect(within(preview).getAllByRole('img')).toHaveLength(1),
+  );
+  const pending = Promise.withResolvers<Blob>();
+  state.getScheduleExportPreview.mockImplementation(() => pending.promise);
+
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+
+  await waitFor(() => expect(preview).toHaveAttribute('aria-busy', 'true'));
+  expect(within(preview).getAllByRole('img')).toHaveLength(1);
+  expect(within(preview).getByRole('status')).toHaveTextContent(
+    m.export_preview_loading(),
+  );
+});
+
+it('splits by several ways in the order ticked, renumbering when one is unticked', async () => {
+  const user = userEvent.setup();
+  const dialog = await openDialog();
+  await chooseSplits({
+    dialog,
+    splits: [m.export_split_sector(), m.export_split_week()],
+  });
+
+  expect(splitTrigger({ dialog })).toHaveTextContent(
+    `${m.export_split_sector()} › ${m.export_split_week()}`,
+  );
+  await waitFor(() =>
+    expect(dataCalls()).toContainEqual({ split: 'sector,week' }),
+  );
+  expect(await splitOptions({ dialog })).toEqual([
+    `1${m.export_split_sector()}`,
+    `2${m.export_split_week()}`,
+  ]);
+
+  await user.click(splitTrigger({ dialog }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: m.export_split_move_up({ option: m.export_split_week() }),
+    }),
+  );
+  expect(splitTrigger({ dialog })).toHaveTextContent(
+    `${m.export_split_week()} › ${m.export_split_sector()}`,
+  );
+  await user.click(
+    screen.getByRole('button', { name: m.export_split_week(), pressed: true }),
+  );
+  expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_sector());
+  expect(
+    screen
+      .getAllByRole('button', { pressed: true })
+      .map((button) => button.textContent),
+  ).toEqual([`1${m.export_split_sector()}`]);
+  await user.click(splitTrigger({ dialog }));
+  await applyExportSettings({ dialog });
+  await waitFor(() => expect(dataCalls()).toContainEqual({ split: 'sector' }));
 });

@@ -97,6 +97,7 @@ export function ScheduleExportFooter({
     for (const file of named) saveFile(file);
     onDone();
   };
+  const sharable = canShareFormat(format);
   const count = named?.length ?? 0;
   const filesLabel =
     count === 1
@@ -119,12 +120,17 @@ export function ScheduleExportFooter({
           </p>
         ) : null}
       </div>
-      {canShareFormat(format) ? (
-        <Button variant="outline" disabled={!named} onClick={share}>
+      {/* Where the share sheet takes the files, sending is the main action. */}
+      {sharable ? (
+        <Button disabled={!named} onClick={share}>
           {m.export_share()}
         </Button>
       ) : null}
-      <Button disabled={!named} onClick={download}>
+      <Button
+        variant={sharable ? 'outline' : 'default'}
+        disabled={!named}
+        onClick={download}
+      >
         {isFetching ? <Spinner /> : null}
         {m.export_download()}
       </Button>

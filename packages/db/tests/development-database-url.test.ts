@@ -129,4 +129,51 @@ describe('getDevelopmentDatabaseUrl', () => {
       /DATABASE_URL was not resolved for the development purpose/,
     );
   });
+
+  describe('in shared mode', () => {
+    const SERVICES_HOST = 'lunalabs-local.taild1f914.ts.net';
+
+    function useSharedMode(): void {
+      process.env.CHURCH_EXEC_PURPOSE = 'development';
+      process.env.CHURCH_WORKTREE = 'develop';
+      vi.stubEnv('CHURCH_SERVICES_HOST', SERVICES_HOST);
+      vi.stubEnv('CHURCH_MACHINE', 'laptop');
+    }
+
+    it('accepts the services host for the machine-prefixed primary database', () => {
+      useSharedMode();
+      process.env.DATABASE_URL = `postgresql://postgres:postgres@${SERVICES_HOST}:5444/church_laptop_develop_dev`;
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      expect(getDevelopmentDatabaseUrl()).toBe(process.env.DATABASE_URL);
+      expect(logSpy).toHaveBeenCalledWith(
+        `purpose=development worktree=laptop_develop host=${SERVICES_HOST} port=5444 database=church_laptop_develop_dev`,
+      );
+    });
+
+    it('refuses the unprefixed church database', () => {
+      useSharedMode();
+      process.env.DATABASE_URL = `postgresql://postgres:postgres@${SERVICES_HOST}:5444/church`;
+
+      expect(() => getDevelopmentDatabaseUrl()).toThrow(
+        /does not match the expected "church_laptop_develop_dev"/,
+      );
+    });
+
+    it('still refuses any other remote host', () => {
+      useSharedMode();
+      process.env.DATABASE_URL =
+        'postgresql://postgres:postgres@db.example.com:5444/church_laptop_develop_dev';
+
+      expect(() => getDevelopmentDatabaseUrl()).toThrow(/production-like/);
+    });
+
+    it('refuses a services host without a machine slug, naming it', () => {
+      useSharedMode();
+      vi.stubEnv('CHURCH_MACHINE', '');
+      process.env.DATABASE_URL = `postgresql://postgres:postgres@${SERVICES_HOST}:5444/church_laptop_develop_dev`;
+
+      expect(() => getDevelopmentDatabaseUrl()).toThrow(/CHURCH_MACHINE/);
+    });
+  });
 });

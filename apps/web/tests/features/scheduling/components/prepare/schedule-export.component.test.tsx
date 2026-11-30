@@ -14,6 +14,11 @@ import type {
   GetScheduleExportData200,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
+import {
+  applyExportSettings,
+  chooseExportOption,
+  exportSetting,
+} from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 
@@ -119,7 +124,11 @@ const CARD_FILE_CALLS = [1, 2, 3].map((page) => ({
 }));
 
 function chooseFormat(dialog: HTMLElement, name: string) {
-  fireEvent.click(within(dialog).getByRole('radio', { name }));
+  return chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: name,
+  });
 }
 
 interface ShareSupport {
@@ -192,8 +201,8 @@ it('opens on the Schedule Cycle and Imagem em cartões, and downloads every card
     ),
   ).toBeVisible();
   expect(
-    within(dialog).getByRole('radio', { name: m.export_format_cards() }),
-  ).toBeChecked();
+    exportSetting({ dialog, setting: m.export_format_label() }),
+  ).toHaveTextContent(m.export_format_cards());
 
   await clickDownload(dialog);
 
@@ -228,7 +237,7 @@ it('names a single card image without a part number', async () => {
 
 it('downloads the whole Cycle as one PDF', async () => {
   const dialog = await openDialog();
-  chooseFormat(dialog, m.export_format_pdf());
+  await chooseFormat(dialog, m.export_format_pdf());
 
   await clickDownload(dialog);
 
@@ -365,27 +374,64 @@ it('previews every page of the file with a link to each at full size', async () 
   expect(previewCalls()).toEqual(CARD_FILE_CALLS);
 });
 
-it('requests the preview 300 ms after the last settings change', async () => {
+it('sends nothing while the settings change, and previews them once on Atualizar prévia', async () => {
   const dialog = await openDialog();
   await within(dialog).findAllByRole('img');
-  const settled = previewCalls().length;
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: m.export_download() }),
+    ).toBeEnabled(),
+  );
+  const settled = {
+    data: state.getScheduleExportData.mock.calls.length,
+    previews: previewCalls().length,
+    files: fileCalls().length,
+  };
 
-  for (const name of [
+  for (const option of [
     m.export_format_table_image(),
     m.export_format_pdf(),
     m.export_format_table_image(),
   ]) {
-    fireEvent.click(within(dialog).getByRole('radio', { name }));
+    await chooseExportOption({
+      dialog,
+      setting: m.export_format_label(),
+      option,
+      apply: false,
+    });
   }
-  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
-  expect(previewCalls()).toHaveLength(settled);
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
+    apply: false,
+  });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+  expect(state.getScheduleExportData).toHaveBeenCalledTimes(settled.data);
+  expect(previewCalls()).toHaveLength(settled.previews);
+  expect(fileCalls()).toHaveLength(settled.files);
+  expect(within(dialog).getByText(m.export_preview_outdated())).toBeVisible();
+  // Dimmed, not loading: nothing is being generated until the leader asks.
+  expect(
+    within(dialog).getByRole('region', { name: m.export_preview_label() }),
+  ).toHaveAttribute('aria-busy', 'false');
+  expect(within(dialog).queryByText(m.export_preview_loading())).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: m.export_download() }),
+  ).toBeDisabled();
 
+  await applyExportSettings({ dialog });
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_preview_refresh() }),
+  ).toBeNull();
+  const range = { from: '2027-01-01', to: '2027-01-31' };
   await waitFor(() =>
-    expect(previewCalls().slice(settled)).toEqual([
-      { format: 'png', page: 1 },
-      { format: 'png', page: 2 },
+    expect(previewCalls().slice(settled.previews)).toEqual([
+      { format: 'png', page: 1, ...range },
+      { format: 'png', page: 2, ...range },
     ]),
   );
+  expect(state.getScheduleExportData).toHaveBeenCalledTimes(settled.data + 1);
   expect(
     await within(dialog).findByRole('img', {
       name: m.export_preview_page({ page: '1' }),
@@ -393,25 +439,44 @@ it('requests the preview 300 ms after the last settings change', async () => {
   ).toBeVisible();
 });
 
-it('warns next to the preview that the table image arrives shrunk on WhatsApp', async () => {
+it('warns that the table image arrives shrunk on WhatsApp only while the preview shows it', async () => {
   const dialog = await openDialog();
-  expect(
-    within(dialog).queryByText(m.export_table_image_notice()),
-  ).not.toBeInTheDocument();
+  const notice = () =>
+    within(dialog).queryByText(m.export_table_image_notice());
+  expect(notice()).not.toBeInTheDocument();
 
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+    apply: false,
+  });
+  expect(notice()).not.toBeInTheDocument();
 
-  expect(within(dialog).getByText(m.export_table_image_notice())).toBeVisible();
+  await applyExportSettings({ dialog });
+  expect(notice()).toBeVisible();
+
+  // Picking another format leaves the table image on screen until it is refreshed.
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_pdf(),
+    apply: false,
+  });
+  expect(notice()).toBeVisible();
+
+  await applyExportSettings({ dialog });
+  expect(notice()).not.toBeInTheDocument();
 });
 
 it('downloads the table image as one PNG', async () => {
   const dialog = await openDialog();
 
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
   await clickDownload(dialog);
 
   await waitFor(() =>
@@ -464,9 +529,11 @@ it('previews only the chosen dates', async () => {
   const dialog = await openDialog();
   await within(dialog).findAllByRole('img');
 
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_pick_dates() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
+  });
 
   await waitFor(() =>
     expect(previewCalls()).toContainEqual({
@@ -532,9 +599,11 @@ it('fetches the files again only once the changed preview settles', async () => 
     ).toBeEnabled(),
   );
 
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
 
   expect(
     within(dialog).getByRole('button', { name: m.export_download() }),
@@ -559,14 +628,16 @@ it('shows Compartilhar only where the device can share the files', async () => {
   );
   setShare({ canShare, share: vi.fn() });
   const dialog = await openDialog();
-  chooseFormat(dialog, m.export_format_pdf());
+  await chooseFormat(dialog, m.export_format_pdf());
 
   expect(
     within(dialog).getByRole('button', { name: m.export_share() }),
   ).toBeVisible();
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
   expect(
     within(dialog).queryByRole('button', { name: m.export_share() }),
   ).toBeNull();
@@ -596,9 +667,11 @@ it('shares every image in one call, each named as a part', async () => {
   const share = vi.fn(() => Promise.resolve());
   setShare({ canShare: () => true, share });
   const dialog = await openDialog();
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
 
   fireEvent.click(await shareButton(dialog));
 
@@ -626,7 +699,7 @@ it('shares the PDF as application/pdf', async () => {
   const share = vi.fn(() => Promise.resolve());
   setShare({ canShare: () => true, share });
   const dialog = await openDialog();
-  chooseFormat(dialog, m.export_format_pdf());
+  await chooseFormat(dialog, m.export_format_pdf());
 
   fireEvent.click(await shareButton(dialog));
 
@@ -672,9 +745,11 @@ it('says so when sharing fails', async () => {
 it('downloads every image, each named as a part', async () => {
   filePages({ images: 2 });
   const dialog = await openDialog();
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
 
   await clickDownload(dialog);
 
@@ -701,13 +776,20 @@ it('sums up the files in the footer: count, format and span', async () => {
     ),
   );
 
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_format_table_image() }),
-  );
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: m.export_pick_dates() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_table_image(),
+  });
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
+    apply: false,
+  });
+  // Not yet previewed: no summary of files that would not match the settings.
   expect(footerSummary(dialog)).toBeNull();
+  await applyExportSettings({ dialog });
   await waitFor(() =>
     expect(footerSummary(dialog)).toHaveTextContent(
       m.export_summary({

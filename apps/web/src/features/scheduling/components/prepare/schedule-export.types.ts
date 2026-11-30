@@ -1,5 +1,7 @@
-import type { ExportFormat } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
-import type { GetScheduleExportDataSplit } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  ExportFormat,
+  ScheduleExportSettings,
+} from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 
 export interface ScheduleExportProps {
   ministryId: string;
@@ -13,11 +15,27 @@ export interface ScheduleExportProps {
 /** Formato: a file the server renders, or the workbook built here. */
 export type FormatChoice = ExportFormat | 'xlsx';
 
+/** What the preview and the files show: the settings of the last Atualizar prévia. */
+export interface AppliedExport {
+  choice: FormatChoice;
+  settings: ScheduleExportSettings;
+}
+
 export interface ExportRange {
   from: string;
   to: string;
 }
 
-export interface SplitQueryInput {
-  split: GetScheduleExportDataSplit;
+export interface ExportSelectOption {
+  value: string;
+  label: string;
+}
+
+export interface ExportSelectProps {
+  id: string;
+  label: string;
+  value: string;
+  options: readonly ExportSelectOption[];
+  onChange: (value: string) => void;
+  className?: string;
 }

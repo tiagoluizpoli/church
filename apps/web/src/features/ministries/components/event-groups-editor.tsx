@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useBlocker } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -16,7 +16,21 @@ import type {
   TemplateAddition,
 } from './event-groups-editor.types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import {
+  FormControlSizeProvider,
+  useFormControlSize,
+} from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -34,6 +48,7 @@ import {
   eventGroupsQueryKey,
   useEventGroups,
 } from '@/features/ministries/ministry-queries';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
 
@@ -46,12 +61,14 @@ export function EventGroupsEditor({
   cycleId,
 }: EventGroupsEditorProps) {
   const query = useEventGroups({ ministryId });
+  const isMobile = useMediaQuery('(max-width: 767px)');
   const back = cycleId ? (
     <Link
-      to="/app/schedules/$ministryId/$cycleId"
+      to="/app/schedules/$ministryId/$cycleId/assign"
       params={{ ministryId, cycleId }}
       search={{ export: true }}
-      className="text-sm underline underline-offset-2"
+      // A 44px hit area on a phone without a taller header row.
+      className="relative text-primary text-sm underline underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-3 after:content-['']"
     >
       {m.event_groups_back_to_schedule()}
     </Link>
@@ -72,10 +89,18 @@ export function EventGroupsEditor({
     );
   }
   return (
-    <div className="max-w-3xl space-y-5">
-      {back}
-      <EventGroupsForm ministryId={ministryId} saved={query.data} />
-    </div>
+    <section className="surface-panel space-y-4 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h2 className="font-semibold text-lg">
+          {m.ministry_tab_event_groups()}
+        </h2>
+        {back}
+      </div>
+      {/* 44px fields and buttons on a phone, the house density on a computer. */}
+      <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
+        <EventGroupsForm ministryId={ministryId} saved={query.data} />
+      </FormControlSizeProvider>
+    </section>
   );
 }
 
@@ -95,6 +120,26 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
   );
   const [catchAllName, setCatchAllName] = useState(saved.catchAllName ?? '');
   const [nameMissing, setNameMissing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const draft = (current: typeof groups) =>
+    JSON.stringify(
+      current.map(({ name, templateIds }) => ({
+        name: name.trim(),
+        templateIds,
+      })),
+    );
+  const dirty =
+    mode !== (saved.groups.length > 0 ? 'split' : 'single') ||
+    catchAllName.trim() !== (saved.catchAllName ?? '') ||
+    (mode === 'split' &&
+      draft(groups) !==
+        draft(
+          saved.groups.map((group, key) => ({
+            key,
+            name: group.name,
+            templateIds: group.templates.map((template) => template.id),
+          })),
+        ));
   const templateById = new Map(
     saved.templates.map((template) => [template.id, template]),
   );
@@ -119,6 +164,13 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
       toast.success(m.event_groups_saved());
     },
     onError: () => toast.error(m.event_groups_save_failed()),
+  });
+
+  // Any way off the tab (back link, another tab, browser Back) asks first.
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty || save.isPending,
+    enableBeforeUnload: () => dirty || save.isPending,
+    withResolver: true,
   });
 
   function addGroup() {
@@ -169,7 +221,10 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
     const unnamed =
       mode === 'split' && groups.some((group) => group.name.trim() === '');
     setNameMissing(unnamed);
-    if (!unnamed) save.mutate();
+    if (unnamed) return;
+    // Going back to one list deletes the saved groups: confirm it first.
+    if (mode === 'single' && saved.groups.length > 0) setConfirmClear(true);
+    else save.mutate();
   }
 
   return (
@@ -248,12 +303,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
               }
             />
           ))}
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 md:min-h-8"
-            onClick={addGroup}
-          >
+          <Button type="button" variant="outline" onClick={addGroup}>
             {m.event_groups_add_group()}
           </Button>
           <CatchAllCard name={catchAllName} onRename={setCatchAllName} />
@@ -265,15 +315,54 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
           {m.event_groups_name_required()}
         </p>
       ) : null}
-      <Button
-        type="button"
-        className="min-h-11 md:min-h-8"
-        disabled={save.isPending}
-        onClick={submit}
-      >
+      <Button type="button" disabled={save.isPending} onClick={submit}>
         {save.isPending ? <Spinner /> : null}
         {m.event_groups_save()}
       </Button>
+      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{m.event_groups_clear_title()}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {m.event_groups_clear_description()}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{m.event_groups_leave_stay()}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setConfirmClear(false);
+                save.mutate();
+              }}
+            >
+              {m.event_groups_clear_confirm()}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={blocker.status === 'blocked'}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{m.event_groups_leave_title()}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {m.event_groups_leave_description()}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+              {m.event_groups_leave_stay()}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={save.isPending}
+              onClick={() => blocker.proceed?.()}
+            >
+              {m.event_groups_leave_confirm()}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -299,10 +388,11 @@ function GroupCard({
   const ownerOf = (templateId: string) =>
     groups.find((other) => other.templateIds.includes(templateId));
   const label = group.name;
+  const iconSize = useFormControlSize() === 'touch' ? 'icon-touch' : 'icon';
   return (
     <fieldset
       aria-label={label}
-      className="radius-surface min-w-0 space-y-3 border border-border p-3"
+      className="surface-subtle radius-surface min-w-0 space-y-3 p-3"
     >
       <div className="flex items-end gap-2">
         <div className="flex-1 space-y-1">
@@ -317,7 +407,7 @@ function GroupCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size={iconSize}
           disabled={first}
           aria-label={m.event_groups_move_up({ group: label })}
           onClick={onMoveUp}
@@ -327,7 +417,7 @@ function GroupCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size={iconSize}
           disabled={last}
           aria-label={m.event_groups_move_down({ group: label })}
           onClick={onMoveDown}
@@ -337,7 +427,7 @@ function GroupCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size={iconSize}
           aria-label={m.event_groups_delete_group({ group: label })}
           onClick={onDelete}
         >
@@ -355,13 +445,15 @@ function GroupCard({
             return (
               <li
                 key={templateId}
-                className="flex items-center gap-1 rounded-full border border-border bg-muted py-0.5 ps-3 pe-1 text-sm"
+                className="radius-control flex items-center gap-1 border border-border bg-background py-0.5 ps-3 pe-1 text-sm"
               >
                 {name}
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  // A 44px hit area on a phone without a taller chip.
+                  className="relative after:absolute after:-inset-2.5 after:content-['']"
                   aria-label={m.event_groups_remove_template({
                     template: name,
                     group: label,
@@ -384,11 +476,13 @@ function GroupCard({
       >
         <SelectTrigger
           aria-label={m.event_groups_add_template()}
-          className="min-h-11 w-full md:min-h-0 md:w-72"
+          className="w-full md:w-72"
         >
           <SelectValue placeholder={m.event_groups_add_template()} />
         </SelectTrigger>
-        <SelectContent>
+        {/* Below the trigger: lined up on the last pick, which the list just
+            dropped, the menu would open off screen. */}
+        <SelectContent alignItemWithTrigger={false}>
           {choices.map((template) => {
             const owner = ownerOf(template.id);
             return (
@@ -419,7 +513,7 @@ function CatchAllCard({ name, onRename }: CatchAllCardProps) {
       <h3 className="font-medium text-sm">
         {m.event_groups_catch_all_title()}
       </h3>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground text-sm">
         {m.event_groups_catch_all_hint()}
       </p>
       <div className="space-y-1">

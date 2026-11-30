@@ -9,19 +9,24 @@ import {
   listWorktreeDatabases,
 } from '../../packages/db/src/drop-databases';
 import { isIntegrationWorkerDatabaseName } from '../../packages/db/src/integration-worker-database-name';
+import {
+  machineScopedWorktree,
+  type SharedServices,
+} from '../../packages/db/src/machine-scope';
 import type { Instant } from '../../packages/time/src/brands';
 import { now } from '../../packages/time/src/now';
 import {
   errorMessage,
   tryRecordFailureBundle,
 } from '../diagnostics/failure-bundle';
-import { LOCAL_DATABASE_SERVER_URL } from './database-targets';
+import { databaseServerUrl } from './database-targets';
 import {
   activeWorktreeIdentities,
   readGeneratedWorktreeIdentity,
 } from './local-env';
+import { checkoutSharedServices } from './shared-values';
 import { deleteBucket, localStorageClient } from './storage-buckets';
-import { worktreeBucketName } from './storage-targets';
+import { storageEndpoint, worktreeBucketName } from './storage-targets';
 import { PRIMARY_WORKTREE_IDENTITY } from './worktree-identity';
 
 /**
@@ -32,7 +37,8 @@ import { PRIMARY_WORKTREE_IDENTITY } from './worktree-identity';
  * never blocks the removal: when PostgreSQL is unavailable, another active
  * worktree holds the same identity, or the drop fails, it warns, keeps the
  * databases, points to `db:prune`, and leaves a diagnostic bundle in the
- * shared Git directory, which outlives the removed worktree.
+ * shared Git directory, which outlives the removed worktree. In shared mode
+ * (ADR-0018) it drops only this machine's prefixed names on the services host.
  */
 
 const PRUNE_HINT =
@@ -48,19 +54,54 @@ export type RemovalOutcome =
 
 export interface RemoveWorktreeDatabasesInput {
   cwd: string;
+  /** Defaults to this mode's server (`removalTargets`). */
+  serverUrl?: string;
+}
+
+export interface RemovalTargetsInput {
+  cwd: string;
+  /** The identity in the worktree's generated `.env.local`. */
+  worktree: string;
+}
+
+export interface RemovalTargets {
+  /** Shared mode (ADR-0018); undefined in local mode. */
+  services: SharedServices | undefined;
   serverUrl: string;
+  storageEndpoint: string;
+  bucket: string;
+}
+
+/** Where this worktree's databases and bucket live, and the bucket's name:
+ * machine-prefixed on the services host in shared mode. */
+export function removalTargets(input: RemovalTargetsInput): RemovalTargets {
+  const services = checkoutSharedServices(input);
+  const scoped = machineScopedWorktree({ worktree: input.worktree, services });
+
+  return {
+    services,
+    serverUrl: databaseServerUrl({ services }).toString(),
+    storageEndpoint: storageEndpoint({ services }),
+    bucket: worktreeBucketName({ worktree: scoped }),
+  };
 }
 
 export interface SelectWorktreeDatabasesInput {
   databases: string[];
   worktree: string;
+  /** Shared mode: only this machine's prefixed names. */
+  services?: SharedServices;
 }
 
 /** The worktree's own standard and per-worker databases among `databases`. */
 export function selectWorktreeDatabases(
   input: SelectWorktreeDatabasesInput,
 ): string[] {
-  const { databases, worktree } = input;
+  const { databases, services } = input;
+  const worktree = machineScopedWorktree({
+    worktree: input.worktree,
+    services,
+  });
   const standardDatabases = DATABASE_PURPOSES.map((purpose) =>
     expectedDatabaseName({ purpose, worktree }),
   );
@@ -86,15 +127,20 @@ export async function removeWorktreeDatabases(
     });
     if (others.has(worktree)) return { kind: 'shared-identity', worktree };
 
-    const databases = await listWorktreeDatabases({
-      serverUrl: input.serverUrl,
+    const targets = removalTargets({ cwd: input.cwd, worktree });
+    const { services } = targets;
+    const serverUrl = input.serverUrl ?? targets.serverUrl;
+    const databases = await listWorktreeDatabases({ serverUrl });
+    const databasesToDrop = selectWorktreeDatabases({
+      databases,
+      worktree,
+      services,
     });
-    const databasesToDrop = selectWorktreeDatabases({ databases, worktree });
 
     return {
       kind: 'dropped',
       databases: await dropDatabases({
-        serverUrl: input.serverUrl,
+        serverUrl,
         databases: databasesToDrop,
       }),
     };
@@ -206,10 +252,13 @@ async function removeWorktreeBucket(
 ): Promise<void> {
   const worktree = readGeneratedWorktreeIdentity({ cwd: input.cwd });
   if (worktree === undefined) return;
-  const bucket = worktreeBucketName({ worktree });
+  const { bucket, storageEndpoint: endpoint } = removalTargets({
+    cwd: input.cwd,
+    worktree,
+  });
   try {
     const existed = await deleteBucket({
-      client: localStorageClient(),
+      client: localStorageClient({ endpoint }),
       bucket,
     });
     console.log(
@@ -224,10 +273,7 @@ async function removeWorktreeBucket(
 
 async function main(): Promise<void> {
   const startedAt = now();
-  const outcome = await removeWorktreeDatabases({
-    cwd: process.cwd(),
-    serverUrl: LOCAL_DATABASE_SERVER_URL,
-  });
+  const outcome = await removeWorktreeDatabases({ cwd: process.cwd() });
   reportRemoval({ cwd: process.cwd(), outcome, startedAt });
   if (outcome.kind === 'dropped') {
     await removeWorktreeBucket({ cwd: process.cwd() });

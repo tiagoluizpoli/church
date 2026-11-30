@@ -6,6 +6,7 @@ import {
   expectedDatabaseName,
   formatDatabaseTargetPreflight,
 } from './database-target-resolver';
+import { declaredScopedWorktree } from './machine-scope';
 
 const PURPOSE_LABELS: Record<DatabasePurpose, string> = {
   development: 'Development',
@@ -17,9 +18,12 @@ const UNSPECIFIED_WORKTREE = 'unspecified';
 
 /** The worktree an integration or E2E target belongs to: CHURCH_WORKTREE, or
  * the reserved "unspecified" identity when none is declared, as in CI
- * (ADR-0005), whose databases are `church_unspecified_<purpose>`. */
+ * (ADR-0005), whose databases are `church_unspecified_<purpose>`; prefixed
+ * with the machine slug in shared mode (ADR-0018). */
 export function worktreeOrUnspecified(): string {
-  return process.env.CHURCH_WORKTREE ?? UNSPECIFIED_WORKTREE;
+  return declaredScopedWorktree({
+    worktree: process.env.CHURCH_WORKTREE ?? UNSPECIFIED_WORKTREE,
+  });
 }
 
 export interface RequireExecPurposeInput {

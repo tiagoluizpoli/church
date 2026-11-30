@@ -2,12 +2,13 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
+import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
@@ -21,6 +22,8 @@ const assignSearchSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}(,\d{4}-\d{2}-\d{2})*$/)
     .optional()
     .catch(undefined),
+  /** Opens Exportar, as the Event groups tab's way back does. */
+  export: z.boolean().optional().catch(undefined),
 });
 
 export const Route = createFileRoute(
@@ -52,7 +55,18 @@ function EventBuilderRoute() {
       ? query.error.response?.status
       : undefined;
   const navigate = Route.useNavigate();
-  const { swapRequest: linkedSwapRequestId, days } = Route.useSearch();
+  const {
+    swapRequest: linkedSwapRequestId,
+    days,
+    export: exportRequested = false,
+  } = Route.useSearch();
+  // Back from the Event groups tab: the dialog opens once, then the URL forgets it.
+  const forgetExportRequest = useCallback(() => {
+    void navigate({
+      search: (previous) => ({ ...previous, export: undefined }),
+      replace: true,
+    });
+  }, [navigate]);
   const selectedDates = useMemo(
     () => [...new Set(days?.split(','))].sort(),
     [days],
@@ -142,6 +156,14 @@ function EventBuilderRoute() {
         selectedSwapRequestId={selectedSwapRequestId}
         onSelectSwapRequest={setSelectedSwapRequestId}
         selectedDates={selectedDates}
+        exportAction={
+          <ScheduleExport
+            ministryId={ministryId}
+            cycleId={cycleId}
+            initialOpen={exportRequested}
+            onOpened={exportRequested ? forgetExportRequest : undefined}
+          />
+        }
         onSelectedDatesChange={(next) =>
           void navigate({
             search: (previous) => ({

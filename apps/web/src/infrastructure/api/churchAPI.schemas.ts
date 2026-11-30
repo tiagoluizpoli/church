@@ -9890,19 +9890,8 @@ export type GetScheduleExportDataParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
-  split?: GetScheduleExportDataSplit;
+  split?: string;
 };
-
-export type GetScheduleExportDataSplit = typeof GetScheduleExportDataSplit[keyof typeof GetScheduleExportDataSplit];
-
-
-export const GetScheduleExportDataSplit = {
-  none: 'none',
-  group: 'group',
-  week: 'week',
-  sector: 'sector',
-  role: 'role',
-} as const;
 
 export type GetScheduleExportData200Ministry = {
   name: string;
@@ -9944,6 +9933,35 @@ export type GetScheduleExportData200PartsItemWeek = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to: string;
 } | null;
+
+export type GetScheduleExportData200PartsItemPathItemKind = typeof GetScheduleExportData200PartsItemPathItemKind[keyof typeof GetScheduleExportData200PartsItemPathItemKind];
+
+
+export const GetScheduleExportData200PartsItemPathItemKind = {
+  group: 'group',
+  catchAll: 'catchAll',
+  week: 'week',
+  sector: 'sector',
+  role: 'role',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetScheduleExportData200PartsItemPathItemWeek = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  from: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  to: string;
+} | null;
+
+export type GetScheduleExportData200PartsItemPathItem = {
+  kind: GetScheduleExportData200PartsItemPathItemKind;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  week: GetScheduleExportData200PartsItemPathItemWeek;
+};
 
 export type GetScheduleExportData200PartsItemGroupsItemKind = typeof GetScheduleExportData200PartsItemGroupsItemKind[keyof typeof GetScheduleExportData200PartsItemGroupsItemKind];
 
@@ -10013,6 +10031,7 @@ export type GetScheduleExportData200PartsItem = {
   name: string | null;
   /** @nullable */
   week: GetScheduleExportData200PartsItemWeek;
+  path: GetScheduleExportData200PartsItemPathItem[];
   /** @nullable */
   singleSector: string | null;
   /** @nullable */
@@ -10089,7 +10108,7 @@ export type GetScheduleExportFileParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
-  split?: GetScheduleExportFileSplit;
+  split?: string;
   format: GetScheduleExportFileFormat;
   layout?: GetScheduleExportFileLayout;
   /**
@@ -10103,17 +10122,6 @@ export type GetScheduleExportFileParams = {
    */
   page?: number;
 };
-
-export type GetScheduleExportFileSplit = typeof GetScheduleExportFileSplit[keyof typeof GetScheduleExportFileSplit];
-
-
-export const GetScheduleExportFileSplit = {
-  none: 'none',
-  group: 'group',
-  week: 'week',
-  sector: 'sector',
-  role: 'role',
-} as const;
 
 export type GetScheduleExportFileFormat = typeof GetScheduleExportFileFormat[keyof typeof GetScheduleExportFileFormat];
 
@@ -10186,7 +10194,7 @@ export type GetScheduleExportPreviewParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
-  split?: GetScheduleExportPreviewSplit;
+  split?: string;
   format: GetScheduleExportPreviewFormat;
   layout?: GetScheduleExportPreviewLayout;
   /**
@@ -10200,17 +10208,6 @@ export type GetScheduleExportPreviewParams = {
    */
   page?: number;
 };
-
-export type GetScheduleExportPreviewSplit = typeof GetScheduleExportPreviewSplit[keyof typeof GetScheduleExportPreviewSplit];
-
-
-export const GetScheduleExportPreviewSplit = {
-  none: 'none',
-  group: 'group',
-  week: 'week',
-  sector: 'sector',
-  role: 'role',
-} as const;
 
 export type GetScheduleExportPreviewFormat = typeof GetScheduleExportPreviewFormat[keyof typeof GetScheduleExportPreviewFormat];
 

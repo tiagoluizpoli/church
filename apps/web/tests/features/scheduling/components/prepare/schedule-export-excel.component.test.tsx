@@ -11,6 +11,10 @@ import type {
   GetScheduleExportData200PartsItemGroupsItemEventsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
+import {
+  chooseExportOption,
+  chooseSplits,
+} from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 
@@ -137,6 +141,7 @@ function part(
     kind: 'all',
     name: null,
     week: null,
+    path: [],
     singleSector: null,
     singleRole: null,
     groups: [],
@@ -238,9 +243,11 @@ async function openExcel() {
   fireEvent.click(screen.getByRole('button', { name: m.export_open() }));
   await waitForDialogFocus();
   const dialog = screen.getByRole('dialog', { name: m.export_dialog_title() });
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: 'Planilha Excel' }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: 'Planilha Excel',
+  });
   return dialog;
 }
 
@@ -251,9 +258,7 @@ interface DownloadInput {
 
 /** Picks the split, downloads, and reads the one workbook back. */
 async function downloadWorkbook({ dialog, split }: DownloadInput) {
-  if (split) {
-    fireEvent.click(await within(dialog).findByRole('radio', { name: split }));
-  }
+  if (split) await chooseSplits({ dialog, splits: [split] });
   const download = within(dialog).getByRole('button', {
     name: m.export_download(),
   });

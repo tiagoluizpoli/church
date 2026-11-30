@@ -142,4 +142,27 @@ describe('getIntegrationDatabaseUrl', () => {
       /is outside the managed "church" namespace/,
     );
   });
+
+  it("accepts a shared-mode machine's prefixed integration database and worker clones", () => {
+    vi.stubEnv('CHURCH_SERVICES_HOST', 'lunalabs-local.taild1f914.ts.net');
+    vi.stubEnv('CHURCH_MACHINE', 'laptop');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const server =
+      'postgresql://postgres:postgres@lunalabs-local.taild1f914.ts.net:5444';
+
+    for (const database of [
+      'church_laptop_develop_int',
+      'church_laptop_develop__w3_int',
+    ]) {
+      process.env.CHURCH_EXEC_PURPOSE = 'integration';
+      process.env.CHURCH_WORKTREE = 'develop';
+      process.env.DATABASE_URL = `${server}/${database}`;
+      expect(getIntegrationDatabaseUrl()).toBe(process.env.DATABASE_URL);
+    }
+
+    process.env.DATABASE_URL = `${server}/church_develop_int`;
+    expect(() => getIntegrationDatabaseUrl()).toThrow(
+      /church_laptop_develop_int/,
+    );
+  });
 });

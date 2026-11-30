@@ -19,7 +19,6 @@
 // reads on it; otherwise the app's primary.
 #let pri = if "accent" in sys.inputs { rgb(sys.inputs.accent) } else { oklch(37.8%, 0.09, 255deg) }
 #let on-pri = if "accentText" in sys.inputs { rgb(sys.inputs.accentText) } else { white }
-#let on-pri-soft = if "accent" in sys.inputs { on-pri.transparentize(20%) } else { oklch(88%, 0.03, 255deg) }
 #let des = oklch(56%, 0.207, 26deg)
 #let des-bg = oklch(97%, 0.015, 26deg)
 // Sector colours only repeat the written Sector name.
@@ -84,14 +83,11 @@
   line(length: 100%, stroke: 1pt + bd)
 }
 
-// A bar over cards: an Event group's name and its Events' title when they
-// share one (the cards then leave it out).
-#let bar(name, shared) = block(width: 100%, fill: pri, radius: 10pt, inset: (x: 12pt, y: 8pt), {
+// A bar over cards: the Event group's name only. A title every Event in the
+// group shares is the EventTemplate's name, which volunteers never need to
+// know; the cards leave it out too and name an Event only where they differ.
+#let bar(name) = block(width: 100%, fill: pri, radius: 10pt, inset: (x: 12pt, y: 8pt), {
   text(size: 16pt, weight: "bold", fill: on-pri, name)
-  if shared != none {
-    h(8pt)
-    text(size: 12.5pt, fill: on-pri-soft, shared)
-  }
 })
 #let shared-title(events) = {
   let titles = events.map(ev => ev.title).dedup()
@@ -109,21 +105,46 @@
   }
 }
 
-// A Sector's name (unless the part has one Sector) and its people, one per line.
+// One name per line behind a quiet drawn dot (not a glyph, so the text holds
+// the name alone); a wrapped name hangs under its own first line.
+#let name-list(names, gap) = grid(
+  columns: (auto, 1fr), column-gutter: gap / 2.4, row-gutter: gap / 3,
+  ..names.map(n => (box(height: 1em, align(horizon, circle(radius: gap / 7.5, fill: mfg.lighten(35%)))), n)).flatten(),
+)
+
+// Consecutive people of the same Role, in the server's order.
+#let role-groups(people) = {
+  let groups = ()
+  for p in people {
+    if groups.len() > 0 and groups.at(-1).role == p.role { groups.at(-1).people.push(p) } else {
+      groups.push((role: p.role, people: (p,)))
+    }
+  }
+  groups
+}
+
+// A Sector's name (unless the part has one Sector) and its people, one per
+// line, under a quiet caption naming their Role (unless the part has one Role).
 #let sector-cell(part, sec) = {
+  let blocks = ()
   if part.singleSector == none {
-    text(size: 12pt, weight: "bold", fill: colour(sec.paletteIndex), {
+    blocks.push(text(size: 12pt, weight: "bold", fill: colour(sec.paletteIndex), {
       box(width: 7pt, height: 7pt, radius: 2pt, fill: colour(sec.paletteIndex))
       h(6pt)
       sec.name
-    })
-    linebreak()
+    }))
   }
-  let names = sec.people.map(p => {
-    let name = if p.name == none { text(fill: mfg, t.emptySpot) } else { p.name }
-    if part.singleRole == none { [#name #text(size: 12pt, fill: mfg, "(" + p.role + ")")] } else { name }
-  })
-  if names.len() == 0 { text(fill: mfg, "—") } else { names.join(linebreak()) }
+  let name-of(p) = if p.name == none { text(fill: mfg, t.emptySpot) } else { p.name }
+  if sec.people.len() == 0 {
+    blocks.push(text(fill: mfg, "—"))
+  } else if part.singleRole != none {
+    blocks.push(name-list(sec.people.map(name-of), 12pt))
+  } else {
+    for g in role-groups(sec.people) {
+      blocks.push(stack(spacing: 5pt, text(size: 11pt, weight: "bold", fill: mfg, g.role), name-list(g.people.map(name-of), 12pt)))
+    }
+  }
+  stack(spacing: 9pt, ..blocks)
 }
 
 // One row of a card: its band (if any) beside its cells, Sectors two by two.
@@ -219,7 +240,7 @@
     for group in part.groups {
       let shared = if group.kind == "list" { none } else { shared-title(group.events) }
       if group.kind != "list" {
-        bars.push(bar(if group.name == none { t.catchAll } else { group.name }, shared))
+        bars.push(bar(if group.name == none { t.catchAll } else { group.name }))
       }
       for ev in group.events {
         units.push(stack(spacing: gap, ..bars, card(part, ev, shared)))

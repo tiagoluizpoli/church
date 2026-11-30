@@ -124,4 +124,14 @@ describe('scratchDatabaseName', () => {
       scratchDatabaseName({ purpose: 'reseed', kind: 'int' }),
     ).toThrow(/CHURCH_WORKTREE/);
   });
+
+  it("prefixes a shared-mode machine's scratch databases with its slug", () => {
+    vi.stubEnv('CHURCH_WORKTREE', 'feature_x');
+    vi.stubEnv('CHURCH_SERVICES_HOST', 'lunalabs-local.taild1f914.ts.net');
+    vi.stubEnv('CHURCH_MACHINE', 'laptop');
+
+    expect(scratchDatabaseName({ purpose: 'reseed', kind: 'int' })).toBe(
+      'church_laptop_feature_x__reseed_int',
+    );
+  });
 });

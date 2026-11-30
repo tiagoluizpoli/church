@@ -1,4 +1,4 @@
-import type { GetScheduleExportDataSplit } from '@/infrastructure/api/churchAPI.schemas';
+import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastructure/api/churchAPI.schemas';
 
 /** Formato: the card images, the PDF table or the table image. */
 export type ExportFormat = 'cards' | 'pdf' | 'png';
@@ -8,6 +8,17 @@ export interface PreviewRange {
   to: string;
 }
 
+/** One way Separar splits; several split in priority order. A part's cut is also a `catchAll`, never a choice. */
+export type ExportSplitBy = Exclude<
+  GetScheduleExportData200PartsItemPathItemKind,
+  'catchAll'
+>;
+
+export interface SplitQueryInput {
+  /** In priority order; empty keeps one part. */
+  split: ExportSplitBy[];
+}
+
 /** What one export is: the preview, the files and their summary follow it. */
 export interface ScheduleExportSettings {
   ministryId: string;
@@ -15,15 +26,17 @@ export interface ScheduleExportSettings {
   format: ExportFormat;
   /** Null: the whole Cycle. */
   range: PreviewRange | null;
-  /** Separar; left out for one part. */
-  split?: GetScheduleExportDataSplit;
+  /** Separar's ways in priority order; empty keeps one part. */
+  split: ExportSplitBy[];
 }
 
 export interface ScheduleExportPreviewProps {
-  /** Settled settings: see `useSettledExportSettings`. */
+  /** The settings of the last Atualizar prévia. */
   settings: ScheduleExportSettings;
   /** Each part's name, in order, to label a split's table images. */
   partNames: (string | null)[];
+  /** The settings changed since: the pages are dimmed until Atualizar prévia. */
+  outdated?: boolean;
 }
 
 /** One page or image of the export; `part` is set on a split's images. */

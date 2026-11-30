@@ -101,7 +101,8 @@ async function saveDomingos() {
   );
 }
 
-type Split = 'none' | 'group' | 'week' | 'sector' | 'role';
+/** `none`, one cut, or comma-separated cuts in priority order. */
+type Split = string;
 
 function exportUrl(kind: 'data' | 'file' | 'preview', query: string) {
   return `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.octoberId}/${kind}?${query}`;
@@ -126,6 +127,7 @@ interface PartSummary {
 
 interface DataPart {
   kind: string;
+  path: unknown[];
   name: string | null;
   week: { from: string; to: string } | null;
   singleSector: string | null;
@@ -137,12 +139,17 @@ interface DataPart {
 async function parts(split: Split): Promise<PartSummary[]> {
   const response = await get('data', `split=${split}`);
   expect(response.statusCode).toBe(200);
-  return (response.json().parts as DataPart[]).map(({ groups, ...part }) => ({
-    ...part,
-    events: groups.flatMap((group) =>
-      group.events.map((exported) => `${exported.startDay} ${exported.title}`),
-    ),
-  }));
+  // A cut's `path` is checked on its own below; here, the part it ends in.
+  return (response.json().parts as DataPart[]).map(
+    ({ groups, path: _path, ...part }) => ({
+      ...part,
+      events: groups.flatMap((group) =>
+        group.events.map(
+          (exported) => `${exported.startDay} ${exported.title}`,
+        ),
+      ),
+    }),
+  );
 }
 
 /** The PDF's text, page by page, whitespace collapsed. */
@@ -354,10 +361,88 @@ describe('Separar in the export data', () => {
   it('refuses a split it does not know', async () => {
     expect((await get('data', 'split=month')).statusCode).toBe(422);
   });
+
+  it('records the one cut that made each part, and none unsplit', async () => {
+    const path = async (split: Split) =>
+      ((await get('data', `split=${split}`)).json().parts as DataPart[]).map(
+        (part) => part.path,
+      );
+
+    expect(await path('none')).toEqual([[]]);
+    expect(await path('sector')).toEqual([
+      [{ kind: 'sector', name: 'Berçário', week: null }],
+      [{ kind: 'sector', name: 'Maternal', week: null }],
+    ]);
+  });
+
+  it('cuts each part again by the next choice, in priority order', async () => {
+    await saveDomingos();
+    const step = (kind: string, name: string | null) => ({
+      kind,
+      name,
+      week: null,
+    });
+    const response = await get('data', 'split=group,sector');
+
+    expect(response.statusCode).toBe(200);
+    expect(
+      (response.json().parts as DataPart[]).map((part) => part.path),
+    ).toEqual([
+      [step('group', 'Domingos'), step('sector', 'Berçário')],
+      [step('group', 'Domingos'), step('sector', 'Maternal')],
+      [step('catchAll', null), step('sector', 'Berçário')],
+      [step('catchAll', null), step('sector', 'Maternal')],
+    ]);
+    const part = (
+      name: string,
+      singleRole: string | null,
+      events: string[],
+    ) => ({
+      kind: 'sector',
+      name,
+      week: null,
+      singleSector: name,
+      singleRole,
+      events,
+    });
+    expect(await parts('group,sector')).toEqual([
+      part('Berçário', null, ['2026-10-04 Culto da Família']),
+      part('Maternal', 'Professor', [
+        '2026-10-04 Culto da Família',
+        '2026-10-11 Culto da Família',
+      ]),
+      part('Berçário', 'Professor', ['2026-10-24 Retiro']),
+      part('Maternal', 'Professor', ['2026-10-07 Culto de Quarta']),
+    ]);
+  });
+
+  it('names a part of several cuts after each, in order, in the PDF', async () => {
+    await saveDomingos();
+    const pages = pdfPages(
+      (await get('file', 'format=pdf&split=group,sector')).rawPayload,
+    );
+    const text = pages.join(' ');
+    const at = [
+      'Domingos · Berçário',
+      'Domingos · Maternal',
+      'Outros · Berçário',
+      'Outros · Maternal',
+    ].map((name) => text.indexOf(name));
+
+    // The parts run on: fewer pages than parts, one page header.
+    expect(pages.length).toBeLessThan(4);
+    expect(text.match(/Escala/g)).toHaveLength(1);
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((left, right) => left - right)).toEqual(at);
+  });
+
+  it('refuses the same cut twice', async () => {
+    expect((await get('data', 'split=sector,sector')).statusCode).toBe(422);
+  });
 });
 
 describe('Separar in the files', () => {
-  it('starts each part of the PDF on a new page under its name and single line', async () => {
+  it('runs each part on below the last, its bar naming it and its single line', async () => {
     const response = await get('file', 'format=pdf&split=sector');
 
     expect(response.statusCode).toBe(200);
@@ -365,20 +450,51 @@ describe('Separar in the files', () => {
       `filename="Escala - Kids - Outubro 2026.pdf"`,
     );
     const pages = pdfPages(response.rawPayload);
-    expect(pages).toHaveLength(2);
-    const [bercario = '', maternal = ''] = pages;
-    expect(bercario).toMatch(/^Escala Kids Outubro 2026 Berçário /);
-    expect(bercario).toContain('Todos servem em Berçário');
-    expect(bercario).toContain('Carla Dias (Professor)');
+    // Both parts fit on one page: no paper wasted on a page per part.
+    expect(pages).toHaveLength(1);
+    const [page = ''] = pages;
+    const at = page.indexOf('Maternal Todos servem como Professor em Maternal');
+    expect(at).toBeGreaterThan(0);
+    const bercario = page.slice(0, at);
+    const maternal = page.slice(at);
+    // The page header once, at the top; each part's bar names it.
+    expect(bercario).toMatch(/^Escala /);
+    expect(bercario).toContain('Berçário Todos servem em Berçário');
+    expect(bercario).toContain('Professor Carla Dias');
     expect(bercario).not.toContain('Bruno Lima');
-    expect(maternal).toMatch(/^Escala Kids Outubro 2026 Maternal /);
-    expect(maternal).toContain('Todos servem como Professor em Maternal');
-    // The single Role is stated once, never after each name.
+    expect(maternal).not.toContain('Escala');
+    // The single Role is stated once, never over each list of names.
     expect(maternal).toContain('Bruno Lima');
-    expect(maternal).not.toContain('(Professor)');
+    expect(maternal).not.toMatch(/Professor\s+Bruno Lima/);
     expect(maternal).not.toContain('Carla Dias');
     // The single Sector is dropped from the list table.
     expect(maternal).not.toContain('Setor');
+  });
+
+  it('names the part atop every page it runs onto', async () => {
+    await saveDomingos();
+    const pages = pdfPages(
+      (await get('file', 'format=pdf&split=week,sector,role')).rawPayload,
+    );
+
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages[0]).toMatch(/^Escala .* Semana 01–04 out · /);
+    for (const page of pages.slice(1)) {
+      expect(page).toMatch(/^Semana \d\d–\d\d out · /);
+    }
+  });
+
+  it('never prints the EventTemplate name every Event of a group shares', async () => {
+    await saveDomingos();
+    const [domingos = ''] = pdfPages(
+      (await get('file', 'format=pdf&split=group')).rawPayload,
+    );
+    const at = domingos.indexOf('Outros');
+
+    expect(domingos.slice(0, at)).toContain('Domingos');
+    // The group's Events all come from "Culto da Família"; the catch-all's differ.
+    expect(domingos.slice(0, at)).not.toContain('Culto da Família');
+    expect(domingos.slice(at)).toContain('Culto de Quarta');
   });
 
   it('names each week part in the PDF', async () => {
@@ -386,9 +502,12 @@ describe('Separar in the files', () => {
       (await get('file', 'format=pdf&split=week')).rawPayload,
     );
 
-    expect(pages).toHaveLength(4);
-    expect(pages[0]).toContain('Semana 01–04 out');
-    expect(pages[3]).toContain('Semana 19–25 out');
+    expect(pages).toHaveLength(1);
+    const [page = ''] = pages;
+    expect(page).toContain('Semana 01–04 out');
+    expect(page.indexOf('Semana 01–04 out')).toBeLessThan(
+      page.indexOf('Semana 19–25 out'),
+    );
   });
 
   it('downloads one PNG per part, named after it, and 404 past the last part', async () => {
@@ -432,14 +551,15 @@ describe('Separar in the files', () => {
     expect((await get('file', 'format=png&part=2')).statusCode).toBe(404);
   });
 
-  it('previews each part: the PDF pages across parts, each table image by part', async () => {
+  it('previews each part: the PDF pages the parts share, each table image by part', async () => {
     const pdfPage = (page: number) =>
       get('preview', `format=pdf&split=sector&page=${page}`);
     const pngPart = (part: number) =>
       get('preview', `format=png&split=sector&part=${part}&page=1`);
 
-    expect((await pdfPage(2)).statusCode).toBe(200);
-    expect((await pdfPage(3)).statusCode).toBe(404);
+    // Both parts share the PDF's one page.
+    expect((await pdfPage(1)).statusCode).toBe(200);
+    expect((await pdfPage(2)).statusCode).toBe(404);
     const maternal = await pngPart(2);
     expect(maternal.statusCode).toBe(200);
     expect(maternal.headers['content-type']).toBe('image/svg+xml');

@@ -4,6 +4,7 @@ import {
   DatabaseDropError,
   dropDatabases,
   isWorktreeDatabaseName,
+  listMachineMarks,
   listWorktreeDatabases,
 } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
@@ -209,6 +210,20 @@ describe('listWorktreeDatabases', () => {
     expect(
       databases.every((database) => isWorktreeDatabaseName({ database })),
     ).toBe(true);
+  });
+
+  it('reads the machine marks of worktree databases and ignores other comments', async () => {
+    const [marked = '', commented = ''] = SCRATCH_DATABASES;
+    await adminPool.query(
+      `comment on database "${marked}" is 'church-machine:laptop'`,
+    );
+    await adminPool.query(`comment on database "${commented}" is 'notes'`);
+
+    const machineMarks = await listMachineMarks({ serverUrl });
+
+    expect(machineMarks.get(marked)).toBe('laptop');
+    expect(machineMarks.has(commented)).toBe(false);
+    expect(machineMarks.has(KEPT_DATABASE)).toBe(false);
   });
 
   it('reports an unreachable server as a connect failure', async () => {

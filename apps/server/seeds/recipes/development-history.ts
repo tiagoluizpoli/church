@@ -21,6 +21,7 @@ import type {
   ChurchDirectoryBlueprint,
   MinistryBlueprint,
 } from '../blueprints/directory/types';
+import { losingGatheringBlocks } from '../blueprints/gathering-precedence';
 import type {
   GatheringBlockKey,
   GatheringsBlueprint,
@@ -208,31 +209,39 @@ function planEvents({
       if (!recurrenceNamesDay({ recurrence: template.recurrence, day })) {
         continue;
       }
-      const eventTimeBlocks = template.blocks.map((block) => {
-        const seededBlock = seededGatherings.blocks.find(
-          (candidate) => candidate.key === block.key,
-        );
-        if (!seededBlock) {
-          throw new Error(`TemplateTimeBlock ${block.key} was not seeded.`);
-        }
-        return {
-          key: block.key,
-          gatheringKey: gatheringKeyOf({ block: block.key, week }),
-          blockId: seededBlock.id,
-          label: block.label,
-          isPublic: block.isPublic,
-          place: block.place,
-          placeAddressId: seededBlock.placeAddressId,
-          start: instantAt({ day, time: block.startTime, timeZone }),
-          end: instantAt({ day, time: block.endTime, timeZone }),
-          servers: gatherings.servingRules.flatMap((rule) => {
-            const needs = rule.blocks[block.key];
-            return needs === null
-              ? []
-              : [{ ministryName: rule.ministry.name, needs }];
-          }),
-        };
+      // As the cycle's generation does: a loser's blocks overlapping a winner's are never made.
+      const losing = losingGatheringBlocks({
+        gatherings,
+        templateName: template.name,
+        day,
       });
+      const eventTimeBlocks = template.blocks
+        .filter((block) => !losing.has(block.key))
+        .map((block) => {
+          const seededBlock = seededGatherings.blocks.find(
+            (candidate) => candidate.key === block.key,
+          );
+          if (!seededBlock) {
+            throw new Error(`TemplateTimeBlock ${block.key} was not seeded.`);
+          }
+          return {
+            key: block.key,
+            gatheringKey: gatheringKeyOf({ block: block.key, week }),
+            blockId: seededBlock.id,
+            label: block.label,
+            isPublic: block.isPublic,
+            place: block.place,
+            placeAddressId: seededBlock.placeAddressId,
+            start: instantAt({ day, time: block.startTime, timeZone }),
+            end: instantAt({ day, time: block.endTime, timeZone }),
+            servers: gatherings.servingRules.flatMap((rule) => {
+              const needs = rule.blocks[block.key];
+              return needs === null
+                ? []
+                : [{ ministryName: rule.ministry.name, needs }];
+            }),
+          };
+        });
       const [firstEventTimeBlock] = eventTimeBlocks;
       if (!firstEventTimeBlock) continue;
       events.push({

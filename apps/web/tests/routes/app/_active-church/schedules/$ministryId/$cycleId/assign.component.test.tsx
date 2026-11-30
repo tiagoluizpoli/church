@@ -24,6 +24,9 @@ vi.mock('@/utils/api-instances', async () => ({
       listMinistrySwapRequests(...args),
     getSchedule: (...args: unknown[]) => getSchedule(...args),
     publishCycle: (...args: unknown[]) => publishCycle(...args),
+    // Read by the Exportar button on the board.
+    getEventGroups: async () => ({ groups: [] }),
+    listMinistryRoles: async () => ({ roles: [] }),
   },
   activeChurchApi: (await import('@/tests/setup/active-church'))
     .activeChurchApiMock,
@@ -117,6 +120,29 @@ describe('Assign board route', () => {
     expect(
       screen.queryByTestId('prepare-workspace-page'),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers Exportar on the board', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    await screen.findByTestId('event-builder-route');
+    expect(screen.getByRole('button', { name: m.export_open() })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens Exportar once from ?export=true, then drops it from the URL', async () => {
+    const { router } = renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign?export=true',
+      churchTimezone: 'UTC',
+    });
+
+    expect(
+      await screen.findByRole('dialog', { name: m.export_dialog_title() }),
+    ).toBeVisible();
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
   it('refetches on return while keeping the board visible', async () => {

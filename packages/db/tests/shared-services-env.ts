@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { SHARED_DATABASE_URL_VARIABLE } from '@/machine-scope';
 
 /**
  * Shared mode as Varlock declares it to a process (ADR-0018): the
@@ -29,4 +30,10 @@ export function stubSharedServices(input: StubSharedServicesInput = {}): void {
   for (const [key, value] of Object.entries(values)) {
     vi.stubEnv(key, value);
   }
+}
+
+/** Local mode (ADR-0005 names), whatever mode this machine runs in: shared
+ * mode is on only while its switch is set. */
+export function stubLocalMode(): void {
+  vi.stubEnv(SHARED_DATABASE_URL_VARIABLE, undefined);
 }

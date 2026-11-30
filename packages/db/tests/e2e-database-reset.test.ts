@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubLocalMode } from './shared-services-env';
 import { resetE2eDatabase } from '@/e2e-database-reset';
 
 const DEVELOPMENT_URL = 'postgresql://postgres:postgres@localhost:5444/church';
@@ -12,9 +13,12 @@ function resetEnv(): void {
 
 /** Every refusal happens before a pool exists, so no database is touched. */
 describe('resetE2eDatabase target resolution', () => {
+  beforeEach(stubLocalMode);
+
   afterEach(() => {
     resetEnv();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('refuses to run without the e2e purpose', async () => {

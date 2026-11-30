@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubLocalMode } from './shared-services-env';
 import { getE2eDatabaseUrl } from '@/e2e-database-url';
 
 const E2E_URL =
@@ -15,9 +16,12 @@ function resetEnv(): void {
 }
 
 describe('getE2eDatabaseUrl', () => {
+  beforeEach(stubLocalMode);
+
   afterEach(() => {
     resetEnv();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('returns DATABASE_URL when running under the e2e purpose', () => {

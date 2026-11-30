@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SHARED_DATABASE_SERVER,
+  stubLocalMode,
   stubSharedServices,
 } from './shared-services-env';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
@@ -30,6 +31,8 @@ function useIntegrationTarget(input: IntegrationTargetInput): void {
 }
 
 describe('getIntegrationDatabaseUrl', () => {
+  beforeEach(stubLocalMode);
+
   afterEach(() => {
     resetEnv();
     vi.restoreAllMocks();

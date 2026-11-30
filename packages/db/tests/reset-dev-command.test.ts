@@ -3,8 +3,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { expectedDatabaseName } from '@/database-target-resolver';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
-import { scratchDatabaseName } from '@/scratch-database-name';
+import {
+  declaredScopedWorktree,
+  SHARED_SERVICE_VARIABLES,
+} from '@/machine-scope';
 
 const RESET_SCRIPT = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -13,13 +17,22 @@ const RESET_SCRIPT = join(
   'scripts',
   'reset-db.ts',
 );
-const SCRATCH_DATABASE = scratchDatabaseName({
-  purpose: 'reset_dev_command',
-  kind: 'dev',
+/** CHURCH_WORKTREE is an unscoped identity: the command adds the machine
+ * prefix in shared mode (ADR-0018). A three-letter purpose keeps
+ * `church_<46-character identity>__<purpose>_dev` within PostgreSQL's 63
+ * bytes in local mode. */
+const SCRATCH_WORKTREE = `${process.env.CHURCH_WORKTREE ?? 'unspecified'}__rdc`;
+/** The worktree the command reports: SCRATCH_WORKTREE as scoped. */
+const SCOPED_SCRATCH_WORKTREE = declaredScopedWorktree({
+  worktree: SCRATCH_WORKTREE,
 });
-const SCRATCH_WORKTREE = SCRATCH_DATABASE.slice(
-  'church_'.length,
-  -'_dev'.length,
+const SCRATCH_DATABASE = expectedDatabaseName({
+  purpose: 'development',
+  worktree: SCOPED_SCRATCH_WORKTREE,
+});
+/** The command runs in this machine's mode, as `db:reset:dev` would. */
+const SHARED_SERVICE_ENV = Object.fromEntries(
+  SHARED_SERVICE_VARIABLES.map((variable) => [variable, process.env[variable]]),
 );
 const SENTINEL_TABLE = 'reset_dev_sentinel';
 
@@ -61,6 +74,7 @@ function runReset(input: RunResetInput): RunResetResult {
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
+      ...SHARED_SERVICE_ENV,
       CHURCH_EXEC_PURPOSE: 'development',
       CHURCH_WORKTREE: input.worktree,
       DATABASE_URL: input.databaseUrl,
@@ -123,7 +137,7 @@ describe('db:reset:dev command', () => {
 
     expect(result.status).toBe(0);
     expect(result.output).toContain(
-      `purpose=development worktree=${SCRATCH_WORKTREE}`,
+      `purpose=development worktree=${SCOPED_SCRATCH_WORKTREE}`,
     );
     expect(result.output).toContain(`database=${SCRATCH_DATABASE}`);
     expect(result.output).not.toContain(

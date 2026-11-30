@@ -32,7 +32,6 @@ import {
 } from '@/components/workspace-page';
 import { AvailabilityStatusSection } from '@/features/scheduling/components/availability-status-section';
 import type { TimeWindowFilter } from '@/features/scheduling/components/participation-prepare.utils';
-import { InfoHint } from '@/features/scheduling/components/prepare/info-hint';
 import { PrepareCalendar } from '@/features/scheduling/components/prepare/prepare-calendar';
 import { PrepareEventTimeBlockList } from '@/features/scheduling/components/prepare/prepare-event-time-block-list';
 import { PrepareFilters } from '@/features/scheduling/components/prepare/prepare-filters';
@@ -294,16 +293,6 @@ function PrepareWorkspaceRoute() {
     [ministryId, cycleId],
   );
 
-  const coverageHint = useMemo(
-    () =>
-      stage === 'asking' || stage === 'assigning' ? (
-        <InfoHint label={m.prepare_coverage_help_label()} withText>
-          {m.prepare_coverage_help()}
-        </InfoHint>
-      ) : null,
-    [stage],
-  );
-
   const retryAlert = (
     <Alert variant="destructive" data-testid="prepare-retryable-error-state">
       <AlertDescription className="flex items-center gap-3">
@@ -381,20 +370,6 @@ function PrepareWorkspaceRoute() {
                       ? `${formatCalendarDateOnly({ value: answerBy })}${overdue ? ` · ${m.answers_overdue()}` : ''}`
                       : m.answers_no_deadline()
                   }
-                />
-              ) : null}
-              {schedule.openSwapRequestCount > 0 ? (
-                <HeaderStatChip
-                  testId="prepare-stat-swaps"
-                  label={m.prepare_swaps_label()}
-                  value={schedule.openSwapRequestCount}
-                />
-              ) : null}
-              {schedule.affectedVolunteerCount > 0 ? (
-                <HeaderStatChip
-                  testId="prepare-stat-unsent"
-                  label={m.prepare_unsent_label()}
-                  value={schedule.affectedVolunteerCount}
                 />
               ) : null}
               {(participation.data?.totals.needsAttention ?? 0) > 0 ? (
@@ -528,7 +503,6 @@ function PrepareWorkspaceRoute() {
                     onNameQueryChange={setNameQuery}
                     timeWindowFilter={timeWindowFilter}
                     onTimeWindowFilterChange={setTimeWindowFilter}
-                    trailing={coverageHint}
                   />
                 </div>
               </div>
@@ -574,13 +548,6 @@ function PrepareWorkspaceRoute() {
                     events={filteredEvents}
                     selectedBlockId={selectedBlockId}
                     compact={Boolean(selectedBlockId)}
-                    stage={schedule.stage}
-                    pendingAnswers={pendingAnswers}
-                    answersClosed={
-                      schedule.stage === 'assigning' ||
-                      schedule.stage === 'published' ||
-                      deadlinePassed
-                    }
                     ministryId={ministryId}
                     cycleId={cycleId}
                     foldElapsedWeeks={!hasActiveFilters}

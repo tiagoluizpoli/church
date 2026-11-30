@@ -276,6 +276,51 @@ it('shows the swap request count on the badge and links to the Assign board', as
   ).toHaveAttribute('href', `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`);
 });
 
+it('leaves the open swaps and unsent updates to Montar escala: no chip counts them here', async () => {
+  api.getSchedule.mockResolvedValue({
+    ...SCHEDULE,
+    stage: 'published',
+    openSwapRequestCount: 2,
+    affectedVolunteerCount: 3,
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  expect(await screen.findByTestId('prepare-stat-stage')).toBeVisible();
+  expect(screen.queryByTestId('prepare-stat-swaps')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('prepare-stat-unsent')).not.toBeInTheDocument();
+});
+
+it('shows no availability coverage on a block: Montar escala counts who is available', async () => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'assigning' });
+  api.getCycleParticipation.mockResolvedValue({
+    events: [
+      {
+        ...EVENT,
+        eventTimeBlocks: [
+          { ...BLOCK, answerCoverage: { available: 2, needed: 5 } },
+        ],
+      },
+    ],
+    dayMarkers: ['2027-01-03'],
+    totals: { blocks: 1, needsAttention: 0 },
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const row = await screen.findByTestId(
+    `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
+  );
+  const page = screen.getByTestId('prepare-workspace-page');
+  expect(row).toBeVisible();
+  expect(within(page).queryByText(/2 disponíveis de 5/)).toBeNull();
+  expect(
+    within(page).queryByRole('button', { name: /Como ler a cobertura/ }),
+  ).toBeNull();
+});
+
 it('distinguishes an empty Schedule from filters with no matches', async () => {
   api.getCycleParticipation.mockResolvedValue({
     events: [],

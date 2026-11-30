@@ -1,12 +1,12 @@
 import { m } from '@church/i18n/messages';
 import { XIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { memo } from 'react';
-import type {
-  TimeWindowFilter,
-  TimeWindowMode,
-} from '../participation-prepare.utils';
+import type { TimeWindowMode } from '../participation-prepare.utils';
 import { InfoHint } from './info-hint';
+import type {
+  NameFilterProps,
+  PrepareFiltersProps,
+} from './prepare-filters.types';
 import { TimeOfDayField } from '@/components/time-of-day-field';
 import { Button } from '@/components/ui/button';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
@@ -24,22 +24,6 @@ import { Switch } from '@/components/ui/switch';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
-
-export interface PrepareFiltersProps {
-  needsAttention?: boolean;
-  onNeedsAttentionChange?: (value: boolean) => void;
-  nameQuery: string;
-  onNameQueryChange: (query: string) => void;
-  timeWindowFilter: TimeWindowFilter;
-  onTimeWindowFilterChange: (filter: TimeWindowFilter) => void;
-  /** Closes the filter row, e.g. a hint about the list below. */
-  trailing?: ReactNode;
-}
-
-type NameFilterProps = Pick<
-  PrepareFiltersProps,
-  'nameQuery' | 'onNameQueryChange'
->;
 
 /** Its own component: a keystroke re-renders this field, not the time controls beside it. */
 function NameFilter({ nameQuery, onNameQueryChange }: NameFilterProps) {
@@ -77,7 +61,6 @@ function PrepareFiltersView({
   onNameQueryChange,
   timeWindowFilter,
   onTimeWindowFilterChange,
-  trailing,
 }: PrepareFiltersProps) {
   const isMobile = useMediaQuery('(max-width: 767px)');
 
@@ -217,7 +200,6 @@ function PrepareFiltersView({
               </InfoHint>
             </>
           ) : null}
-          {trailing}
         </div>
       </div>
     </FormControlSizeProvider>

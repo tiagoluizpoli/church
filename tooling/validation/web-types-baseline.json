@@ -137,8 +137,6 @@
   "apps/web/src/features/scheduling/components/prepare/preparation-block-refusal.tsx": 2,
   "apps/web/src/features/scheduling/components/prepare/preparation-block.utils.ts": 12,
   "apps/web/src/features/scheduling/components/prepare/prepare-calendar.tsx": 6,
-  "apps/web/src/features/scheduling/components/prepare/prepare-event-time-block-list.tsx": 3,
-  "apps/web/src/features/scheduling/components/prepare/prepare-filters.tsx": 2,
   "apps/web/src/features/scheduling/components/prepare/prepare-participation-query.ts": 2,
   "apps/web/src/features/scheduling/components/prepare/schedule-ask.tsx": 2,
   "apps/web/src/features/scheduling/components/prepare/schedule-rows.tsx": 3,

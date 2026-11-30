@@ -17,10 +17,8 @@ import {
   REQUIREMENT,
   SHIFT,
 } from './preparation-block.fixtures';
-import {
-  PrepareEventTimeBlockList,
-  type PrepareEventTimeBlockListProps,
-} from '@/features/scheduling/components/prepare/prepare-event-time-block-list';
+import { PrepareEventTimeBlockList } from '@/features/scheduling/components/prepare/prepare-event-time-block-list';
+import type { PrepareEventTimeBlockListProps } from '@/features/scheduling/components/prepare/prepare-event-time-block-list.types';
 import { routeTree } from '@/routeTree.gen';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 
@@ -230,12 +228,11 @@ it('uses singular Shift and person summaries', () => {
   );
 });
 
-it('shows server coverage during asking and marks the active compact row', () => {
+it('marks the active compact row', () => {
   renderList(
     <PrepareEventTimeBlockList
       ministryId={MINISTRY_ID}
       cycleId={CYCLE_ID}
-      stage="asking"
       compact
       selectedBlockId={BLOCK.eventTimeBlock.id}
       events={[
@@ -252,11 +249,6 @@ it('shows server coverage during asking and marks the active compact row', () =>
     `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
   );
   expect(row).toHaveAttribute('aria-current', 'page');
-  expect(
-    within(row).getByText(
-      m.prepare_answer_coverage({ available: 2, needed: 5 }),
-    ),
-  ).toHaveClass('text-destructive');
 });
 
 it.each([
@@ -277,7 +269,6 @@ it.each([
     <PrepareEventTimeBlockList
       ministryId={MINISTRY_ID}
       cycleId={CYCLE_ID}
-      stage="asking"
       events={[
         {
           ...EVENT,
@@ -316,69 +307,11 @@ it.each([
   expect(screen.getAllByText(m.event_status_cancelled())).toHaveLength(2);
 });
 
-it('keeps coverage neutral while pending answers could still fill the block', () => {
-  renderList(
-    <PrepareEventTimeBlockList
-      ministryId={MINISTRY_ID}
-      cycleId={CYCLE_ID}
-      stage="asking"
-      pendingAnswers={140}
-      events={[
-        {
-          ...EVENT,
-          eventTimeBlocks: [
-            { ...BLOCK, answerCoverage: { available: 3, needed: 12 } },
-          ],
-        },
-      ]}
-    />,
-  );
-  const row = screen.getByTestId(
-    `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
-  );
-  // The cycle-wide pending count is the Respostas bar's; rows show only their own coverage.
-  const coverage = within(row).getByText(
-    m.prepare_answer_coverage({ available: 3, needed: 12 }),
-  );
-  expect(coverage).toHaveClass('text-muted-foreground');
-  expect(coverage).not.toHaveClass('text-destructive');
-  expect(row).not.toHaveTextContent('140');
-});
-
-it('colours the shortfall once answers are closed', () => {
-  renderList(
-    <PrepareEventTimeBlockList
-      ministryId={MINISTRY_ID}
-      cycleId={CYCLE_ID}
-      stage="asking"
-      pendingAnswers={140}
-      answersClosed
-      events={[
-        {
-          ...EVENT,
-          eventTimeBlocks: [
-            { ...BLOCK, answerCoverage: { available: 3, needed: 12 } },
-          ],
-        },
-      ]}
-    />,
-  );
-  const row = screen.getByTestId(
-    `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
-  );
-  expect(
-    within(row).getByText(
-      m.prepare_answer_coverage({ available: 3, needed: 12 }),
-    ),
-  ).toHaveClass('text-destructive');
-});
-
 it('drops the empty Status column when no row has a status', () => {
   renderList(
     <PrepareEventTimeBlockList
       ministryId={MINISTRY_ID}
       cycleId={CYCLE_ID}
-      stage="to_prepare"
       events={[
         { ...EVENT, generatedFromTemplate: true, eventTimeBlocks: [BLOCK] },
       ]}
@@ -492,28 +425,21 @@ it('unfolds every group while a filter is on and restores the browse folds when 
 
 it('re-renders every row when the column set changes on the same table, folded or not', async () => {
   const user = userEvent.setup();
-  const asking = [
-    {
-      ...EVENT,
-      eventTimeBlocks: [
-        { ...BLOCK, answerCoverage: { available: 2, needed: 5 } },
-      ],
-    },
-  ];
+  // A one-off Event's row carries a status; a template's plain row does not.
+  const oneOff = [EVENT];
   const plain = [
     { ...EVENT, generatedFromTemplate: true, eventTimeBlocks: [BLOCK] },
   ];
   const configurations: Partial<PrepareEventTimeBlockListProps>[] = [
-    { stage: 'asking', events: asking },
+    { events: oneOff },
     {
-      stage: 'asking',
-      events: asking,
+      events: oneOff,
       compact: true,
       selectedBlockId: BLOCK.eventTimeBlock.id,
     },
-    { stage: 'to_prepare', events: plain },
-    { stage: 'to_prepare', events: plain, compact: true },
-    { stage: 'asking', events: asking },
+    { events: plain },
+    { events: plain, compact: true },
+    { events: oneOff },
   ];
   function Harness() {
     const [index, setIndex] = useState(0);
@@ -525,7 +451,7 @@ it('re-renders every row when the column set changes on the same table, folded o
         <PrepareEventTimeBlockList
           ministryId={MINISTRY_ID}
           cycleId={CYCLE_ID}
-          events={asking}
+          events={oneOff}
           {...configurations[index]}
         />
       </>

@@ -76,11 +76,51 @@ export const BIG_SCREEN_SECTORS = [
 const seeded = (): ProtoState => ({
   checkinMinistries: { 'm-kids': { name: 'Kids', wrapUp: 30 } },
   rooms: [
-    room('bercario', 'Berçário', 0, 1, 8, 3, true),
-    room('maternal', 'Maternal', 2, 3, 12, 4, true),
-    room('kids46', 'Kids 4-6', 4, 6, 20, 6, true),
-    room('kids710', 'Kids 7-10', 7, 10, 25, 8, false),
-    room('apoio', 'Sala de apoio', null, null, 6, null, true),
+    room({
+      id: 'bercario',
+      name: 'Berçário',
+      ageMin: 0,
+      ageMax: 1,
+      max: 8,
+      perVolunteer: 3,
+      hasPublishedShift: true,
+    }),
+    room({
+      id: 'maternal',
+      name: 'Maternal',
+      ageMin: 2,
+      ageMax: 3,
+      max: 12,
+      perVolunteer: 4,
+      hasPublishedShift: true,
+    }),
+    room({
+      id: 'kids46',
+      name: 'Kids 4-6',
+      ageMin: 4,
+      ageMax: 6,
+      max: 20,
+      perVolunteer: 6,
+      hasPublishedShift: true,
+    }),
+    room({
+      id: 'kids710',
+      name: 'Kids 7-10',
+      ageMin: 7,
+      ageMax: 10,
+      max: 25,
+      perVolunteer: 8,
+      hasPublishedShift: false,
+    }),
+    room({
+      id: 'apoio',
+      name: 'Sala de apoio',
+      ageMin: null,
+      ageMax: null,
+      max: 6,
+      perVolunteer: null,
+      hasPublishedShift: true,
+    }),
   ],
   points: [
     {
@@ -103,17 +143,38 @@ const seeded = (): ProtoState => ({
   bigScreenSectorId: null,
   children: CHILDREN,
   visitors: [
-    visitor('v1', 'Marcos Lima', '(11) 98812-4410', ['Davi'], '23/11', 23),
-    visitor(
-      'v2',
-      'Patrícia Gomes',
-      '(11) 97730-1188',
-      ['Lia', 'Theo'],
-      '23/11',
-      23,
-    ),
-    visitor('v3', 'Rogério Alves', '(11) 99102-7733', ['Benício'], '16/11', 16),
-    visitor('v4', 'Simone Rocha', '(11) 98455-0921', ['Manu'], '09/11', 9),
+    visitor({
+      id: 'v1',
+      guardian: 'Marcos Lima',
+      phone: '(11) 98812-4410',
+      children: ['Davi'],
+      lastCheckin: '23/11',
+      daysLeft: 23,
+    }),
+    visitor({
+      id: 'v2',
+      guardian: 'Patrícia Gomes',
+      phone: '(11) 97730-1188',
+      children: ['Lia', 'Theo'],
+      lastCheckin: '23/11',
+      daysLeft: 23,
+    }),
+    visitor({
+      id: 'v3',
+      guardian: 'Rogério Alves',
+      phone: '(11) 99102-7733',
+      children: ['Benício'],
+      lastCheckin: '16/11',
+      daysLeft: 16,
+    }),
+    visitor({
+      id: 'v4',
+      guardian: 'Simone Rocha',
+      phone: '(11) 98455-0921',
+      children: ['Manu'],
+      lastCheckin: '09/11',
+      daysLeft: 9,
+    }),
   ],
   droppedPlacements: [],
   serviceRunning: false,
@@ -152,7 +213,12 @@ export function useProto(): ProtoState {
   );
 }
 
-export const roomName = (s: ProtoState, id: string | null) =>
+interface RoomNameInput {
+  s: ProtoState;
+  id: string | null;
+}
+
+export const roomName = ({ s, id }: RoomNameInput) =>
   s.rooms.find((r) => r.id === id)?.name ?? '';
 
 export const ageLabel = (r: ProtoRoom) =>
@@ -241,15 +307,25 @@ export function checklist(s: ProtoState): ChecklistItem[] {
   ];
 }
 
-function room(
-  id: string,
-  name: string,
-  ageMin: number | null,
-  ageMax: number | null,
-  max: number,
-  perVolunteer: number | null,
-  hasPublishedShift: boolean,
-): ProtoRoom {
+interface RoomInput {
+  id: string;
+  name: string;
+  ageMin: number | null;
+  ageMax: number | null;
+  max: number;
+  perVolunteer: number | null;
+  hasPublishedShift: boolean;
+}
+
+function room({
+  id,
+  name,
+  ageMin,
+  ageMax,
+  max,
+  perVolunteer,
+  hasPublishedShift,
+}: RoomInput): ProtoRoom {
   return {
     id,
     name,
@@ -263,19 +339,44 @@ function room(
   };
 }
 
-function visitor(
-  id: string,
-  guardian: string,
-  phone: string,
-  children: string[],
-  lastCheckin: string,
-  daysLeft: number,
-): ProtoVisitor {
+interface VisitorInput {
+  id: string;
+  guardian: string;
+  phone: string;
+  children: string[];
+  lastCheckin: string;
+  daysLeft: number;
+}
+
+function visitor({
+  id,
+  guardian,
+  phone,
+  children,
+  lastCheckin,
+  daysLeft,
+}: VisitorInput): ProtoVisitor {
   return { id, guardian, phone, children, lastCheckin, daysLeft };
 }
 
-const g = (name: string, hasApp = true): ProtoGuardian => ({ name, hasApp });
-const att = (date: string, room: string, inBy: string, outAt: string) => ({
+interface GuardianInput {
+  name: string;
+  hasApp?: boolean;
+}
+
+const g = ({ name, hasApp = true }: GuardianInput): ProtoGuardian => ({
+  name,
+  hasApp,
+});
+
+interface AttendanceInput {
+  date: string;
+  room: string;
+  inBy: string;
+  outAt: string;
+}
+
+const att = ({ date, room, inBy, outAt }: AttendanceInput) => ({
   date,
   room,
   inBy,
@@ -287,32 +388,52 @@ const CHILDREN: ProtoChild[] = [
     id: 'c1',
     name: 'Ana Souza',
     age: '1 ano',
-    guardians: [g('Juliana Souza'), g('Pedro Souza')],
+    guardians: [g({ name: 'Juliana Souza' }), g({ name: 'Pedro Souza' })],
     placementRoomId: null,
     ageRoomId: 'bercario',
     restriction: null,
     care: ['Alergia a amendoim'],
     attendance: [
-      att('23/11 10h', 'Berçário', 'Juliana Souza', '11h52'),
-      att('16/11 10h', 'Berçário', 'Pedro Souza', '11h48'),
+      att({
+        date: '23/11 10h',
+        room: 'Berçário',
+        inBy: 'Juliana Souza',
+        outAt: '11h52',
+      }),
+      att({
+        date: '16/11 10h',
+        room: 'Berçário',
+        inBy: 'Pedro Souza',
+        outAt: '11h48',
+      }),
     ],
   },
   {
     id: 'c2',
     name: 'Bento Oliveira',
     age: '3 anos',
-    guardians: [g('Carla Oliveira'), g('Rafael Oliveira')],
+    guardians: [g({ name: 'Carla Oliveira' }), g({ name: 'Rafael Oliveira' })],
     placementRoomId: 'bercario',
     ageRoomId: 'maternal',
     restriction: null,
     care: [],
-    attendance: [att('23/11 18h', 'Berçário', 'Carla Oliveira', '19h40')],
+    attendance: [
+      att({
+        date: '23/11 18h',
+        room: 'Berçário',
+        inBy: 'Carla Oliveira',
+        outAt: '19h40',
+      }),
+    ],
   },
   {
     id: 'c3',
     name: 'Clara Martins',
     age: '5 anos',
-    guardians: [g('Fernanda Martins'), g('Lucas Martins', false)],
+    guardians: [
+      g({ name: 'Fernanda Martins' }),
+      g({ name: 'Lucas Martins', hasApp: false }),
+    ],
     placementRoomId: null,
     ageRoomId: 'kids46',
     restriction: {
@@ -320,13 +441,20 @@ const CHILDREN: ProtoChild[] = [
       reason: 'Decisão judicial apresentada em 12/11.',
     },
     care: [],
-    attendance: [att('23/11 10h', 'Kids 4-6', 'Fernanda Martins', '11h55')],
+    attendance: [
+      att({
+        date: '23/11 10h',
+        room: 'Kids 4-6',
+        inBy: 'Fernanda Martins',
+        outAt: '11h55',
+      }),
+    ],
   },
   {
     id: 'c4',
     name: 'Davi Ferreira',
     age: '8 anos',
-    guardians: [g('Renata Ferreira')],
+    guardians: [g({ name: 'Renata Ferreira' })],
     placementRoomId: null,
     ageRoomId: 'kids710',
     restriction: null,
@@ -337,23 +465,37 @@ const CHILDREN: ProtoChild[] = [
     id: 'c5',
     name: 'Elisa Costa',
     age: '2 anos',
-    guardians: [g('Bruna Costa'), g('Thiago Costa')],
+    guardians: [g({ name: 'Bruna Costa' }), g({ name: 'Thiago Costa' })],
     placementRoomId: null,
     ageRoomId: 'maternal',
     restriction: null,
     care: [],
-    attendance: [att('23/11 10h', 'Maternal', 'Thiago Costa', '11h50')],
+    attendance: [
+      att({
+        date: '23/11 10h',
+        room: 'Maternal',
+        inBy: 'Thiago Costa',
+        outAt: '11h50',
+      }),
+    ],
   },
   {
     id: 'c6',
     name: 'Gael Ribeiro',
     age: '6 anos',
-    guardians: [g('Aline Ribeiro')],
+    guardians: [g({ name: 'Aline Ribeiro' })],
     placementRoomId: 'apoio',
     ageRoomId: 'kids46',
     restriction: null,
     care: ['Autismo: avisar antes de mudar de sala'],
-    attendance: [att('23/11 10h', 'Sala de apoio', 'Aline Ribeiro', '11h40')],
+    attendance: [
+      att({
+        date: '23/11 10h',
+        room: 'Sala de apoio',
+        inBy: 'Aline Ribeiro',
+        outAt: '11h40',
+      }),
+    ],
   },
 ];
 

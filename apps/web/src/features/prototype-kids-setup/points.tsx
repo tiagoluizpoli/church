@@ -26,6 +26,63 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
+interface PointActionsProps {
+  point: ProtoPoint;
+  onEdit: () => void;
+}
+
+interface ToggleRoomInput {
+  id: string;
+  on: boolean;
+}
+
+interface MoveRoomInput {
+  i: number;
+  by: number;
+}
+
+interface PointFieldsProps {
+  s: ProtoState;
+  draft: ProtoPoint;
+  setDraft: (p: ProtoPoint) => void;
+}
+
+interface ArchiveBlockProps {
+  name: string;
+  onArchive: () => void;
+}
+
+interface PointDialogProps {
+  point: ProtoPoint;
+  onClose: () => void;
+}
+
+interface PosterSheetProps {
+  name: string;
+  small?: boolean;
+}
+
+interface PointsTableProps {
+  flat?: boolean;
+}
+
+interface RoomOrderProps {
+  s: ProtoState;
+  point: ProtoPoint;
+}
+
+interface OutputLabelProps {
+  point: ProtoPoint;
+}
+
+interface PointPageProps {
+  id?: string;
+}
+
+interface PosterScreenProps {
+  id?: string;
+}
+
 let nextId = 0;
 const blank = (): ProtoPoint => ({
   id: `p-new-${nextId++}`,
@@ -35,7 +92,7 @@ const blank = (): ProtoPoint => ({
   archived: false,
 });
 
-export function PointsTable({ flat = false }: { flat?: boolean }) {
+export function PointsTable({ flat = false }: PointsTableProps) {
   const s = useProto();
   const { f, go } = useKidsNav();
   const [editing, setEditing] = useState<ProtoPoint | null>(null);
@@ -100,20 +157,20 @@ export function PointsTable({ flat = false }: { flat?: boolean }) {
   );
 }
 
-function RoomOrder({ s, point }: { s: ProtoState; point: ProtoPoint }) {
+function RoomOrder({ s, point }: RoomOrderProps) {
   return (
     <span className="truncate">
       {point.roomIds.map((id, i) => (
         <span key={id}>
           {i ? <span className="text-muted-foreground"> → </span> : null}
-          {roomName(s, id)}
+          {roomName({ s, id })}
         </span>
       ))}
     </span>
   );
 }
 
-function OutputLabel({ point }: { point: ProtoPoint }) {
+function OutputLabel({ point }: OutputLabelProps) {
   return point.output === 'virtual' ? (
     <Badge variant="secondary">Impressora virtual</Badge>
   ) : (
@@ -121,13 +178,7 @@ function OutputLabel({ point }: { point: ProtoPoint }) {
   );
 }
 
-function PointActions({
-  point,
-  onEdit,
-}: {
-  point: ProtoPoint;
-  onEdit: () => void;
-}) {
+function PointActions({ point, onEdit }: PointActionsProps) {
   return (
     <div className="flex w-full justify-end gap-2">
       <Button type="button" variant="outline" size="sm" onClick={onEdit}>
@@ -175,23 +226,15 @@ function usePointDraft(point: ProtoPoint) {
   return { s, draft, setDraft, isNew, save, archive };
 }
 
-function PointFields({
-  s,
-  draft,
-  setDraft,
-}: {
-  s: ProtoState;
-  draft: ProtoPoint;
-  setDraft: (p: ProtoPoint) => void;
-}) {
-  const toggle = (id: string, on: boolean) =>
+function PointFields({ s, draft, setDraft }: PointFieldsProps) {
+  const toggle = ({ id, on }: ToggleRoomInput) =>
     setDraft({
       ...draft,
       roomIds: on
         ? [...draft.roomIds, id]
         : draft.roomIds.filter((r) => r !== id),
     });
-  const move = (i: number, by: number) => {
+  const move = ({ i, by }: MoveRoomInput) => {
     const ids = [...draft.roomIds];
     [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
     setDraft({ ...draft, roomIds: ids });
@@ -227,17 +270,17 @@ function PointFields({
               </span>
               <Checkbox
                 checked
-                onCheckedChange={() => toggle(id, false)}
-                aria-label={`Tirar ${roomName(s, id)}`}
+                onCheckedChange={() => toggle({ id, on: false })}
+                aria-label={`Tirar ${roomName({ s, id })}`}
               />
-              <span className="flex-1 text-sm">{roomName(s, id)}</span>
+              <span className="flex-1 text-sm">{roomName({ s, id })}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Subir"
                 disabled={i === 0}
-                onClick={() => move(i, -1)}
+                onClick={() => move({ i, by: -1 })}
               >
                 <ArrowUp />
               </Button>
@@ -247,7 +290,7 @@ function PointFields({
                 size="icon-sm"
                 aria-label="Descer"
                 disabled={i === draft.roomIds.length - 1}
-                onClick={() => move(i, 1)}
+                onClick={() => move({ i, by: 1 })}
               >
                 <ArrowDown />
               </Button>
@@ -258,7 +301,7 @@ function PointFields({
               <span className="w-5" />
               <Checkbox
                 checked={false}
-                onCheckedChange={() => toggle(r.id, true)}
+                onCheckedChange={() => toggle({ id: r.id, on: true })}
                 aria-label={`Atender ${r.name}`}
               />
               <span className="flex-1 text-muted-foreground text-sm">
@@ -308,13 +351,7 @@ function PointFields({
   );
 }
 
-function ArchiveBlock({
-  name,
-  onArchive,
-}: {
-  name: string;
-  onArchive: () => void;
-}) {
+function ArchiveBlock({ name, onArchive }: ArchiveBlockProps) {
   const { serviceRunning } = useProto();
   return serviceRunning ? (
     <Alert>
@@ -330,13 +367,7 @@ function ArchiveBlock({
   );
 }
 
-function PointDialog({
-  point,
-  onClose,
-}: {
-  point: ProtoPoint;
-  onClose: () => void;
-}) {
+function PointDialog({ point, onClose }: PointDialogProps) {
   const { s, draft, setDraft, isNew, save, archive } = usePointDraft(point);
   return (
     <ResponsiveFormSurface
@@ -379,7 +410,7 @@ function PointDialog({
 }
 
 /** Variant "pagina": the point is its own page with its poster beside the form. */
-export function PointPage({ id }: { id?: string }) {
+export function PointPage({ id }: PointPageProps) {
   const s0 = useProto();
   const { go } = useKidsNav();
   const point = s0.points.find((p) => p.id === id) ?? blank();
@@ -450,13 +481,7 @@ export function PointPage({ id }: { id?: string }) {
   );
 }
 
-function PosterSheet({
-  name,
-  small = false,
-}: {
-  name: string;
-  small?: boolean;
-}) {
+function PosterSheet({ name, small = false }: PosterSheetProps) {
   return (
     <div
       className={
@@ -493,7 +518,7 @@ function PosterSheet({
   );
 }
 
-export function PosterScreen({ id }: { id?: string }) {
+export function PosterScreen({ id }: PosterScreenProps) {
   const s = useProto();
   const point = s.points.find((p) => p.id === id);
   return (

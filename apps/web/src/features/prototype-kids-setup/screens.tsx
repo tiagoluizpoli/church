@@ -29,12 +29,28 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
+interface GapFixProps {
+  gap: ChecklistItem['gaps'][number];
+}
+
+interface ChecklistProps {
+  compact?: boolean;
+}
+
+interface PlacementProps {
+  child: ProtoChild;
+}
+
+interface ChildPageProps {
+  id?: string;
+}
+
 export function useChecklist() {
   const items = checklist(useProto());
   return { items, open: items.filter((i) => !i.done).length };
 }
 
-export function GapFix({ gap }: { gap: ChecklistItem['gaps'][number] }) {
+export function GapFix({ gap }: GapFixProps) {
   return gap.tela ? (
     <KidsLink tela={gap.tela} className="text-sm">
       {gap.fix}
@@ -50,7 +66,7 @@ export function GapFix({ gap }: { gap: ChecklistItem['gaps'][number] }) {
 }
 
 /** Full checklist: each line done or its gaps with the link that fixes them. */
-export function Checklist({ compact = false }: { compact?: boolean }) {
+export function Checklist({ compact = false }: ChecklistProps) {
   const { items } = useChecklist();
   const shown = compact ? items.filter((i) => !i.done) : items;
   return (
@@ -210,16 +226,16 @@ export function KidsSettings() {
   );
 }
 
-function Placement({ child }: { child: ProtoChild }) {
+function Placement({ child }: PlacementProps) {
   const s = useProto();
   return child.placementRoomId ? (
     <span>
-      {roomName(s, child.placementRoomId)}{' '}
+      {roomName({ s, id: child.placementRoomId })}{' '}
       <Badge variant="secondary">sala fixa</Badge>
     </span>
   ) : (
     <span>
-      {roomName(s, child.ageRoomId) || 'Nenhuma sala cabe'}{' '}
+      {roomName({ s, id: child.ageRoomId }) || 'Nenhuma sala cabe'}{' '}
       <span className="text-muted-foreground">pela idade</span>
     </span>
   );
@@ -318,7 +334,7 @@ export function ChildrenTable() {
   );
 }
 
-export function ChildPage({ id }: { id?: string }) {
+export function ChildPage({ id }: ChildPageProps) {
   const s = useProto();
   const child = s.children.find((c) => c.id === id);
   const [reason, setReason] = useState(child?.restriction?.reason ?? '');
@@ -368,14 +384,14 @@ export function ChildPage({ id }: { id?: string }) {
               <SelectValue>
                 {(v: string) =>
                   v === 'idade'
-                    ? `Pela idade (hoje: ${roomName(s, child.ageRoomId)})`
-                    : `Sala fixa: ${roomName(s, v)}`
+                    ? `Pela idade (hoje: ${roomName({ s, id: child.ageRoomId })})`
+                    : `Sala fixa: ${roomName({ s, id: v })}`
                 }
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="idade">
-                Pela idade (hoje: {roomName(s, child.ageRoomId)})
+                Pela idade (hoje: {roomName({ s, id: child.ageRoomId })})
               </SelectItem>
               {s.rooms.map((r) => (
                 <SelectItem key={r.id} value={r.id}>

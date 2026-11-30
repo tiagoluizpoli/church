@@ -26,6 +26,17 @@ import {
 } from '@/components/workspace-page';
 import { cn } from '@/lib/utils';
 
+interface StepProps {
+  n: number;
+  done: boolean;
+  title: string;
+  children: ReactNode;
+}
+
+interface TabsProps {
+  withSetup?: boolean;
+}
+
 const SECTIONS = [
   ['pontos', 'Pontos de check-in'],
   ['criancas', 'Crianças'],
@@ -65,7 +76,7 @@ export function KidsArea() {
   );
 }
 
-function Tabs({ withSetup = false }: { withSetup?: boolean }) {
+function Tabs({ withSetup = false }: TabsProps) {
   const section = useKidsTabs();
   const { open } = useChecklist();
   const items = withSetup
@@ -190,17 +201,7 @@ function VariantB() {
   );
 }
 
-function Step({
-  n,
-  done,
-  title,
-  children,
-}: {
-  n: number;
-  done: boolean;
-  title: string;
-  children: ReactNode;
-}) {
+function Step({ n, done, title, children }: StepProps) {
   return (
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
       <span

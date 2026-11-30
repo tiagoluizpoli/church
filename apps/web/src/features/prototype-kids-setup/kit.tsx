@@ -8,6 +8,39 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
+interface KidsLinkProps {
+  tela: string;
+  id?: string;
+  className?: string;
+  children: ReactNode;
+}
+
+interface NumberFieldProps {
+  id: string;
+  label: string;
+  hint?: string;
+  value: number | null;
+  unit: string;
+  onChange: (value: number | null) => void;
+}
+
+interface SwitchRowProps {
+  label: string;
+  hint: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+interface QrPoint {
+  x: number;
+  y: number;
+}
+
+interface QrProps {
+  seed?: number;
+  className?: string;
+}
+
 export type KidsVariant = 'A' | 'B' | 'C';
 export type PointForm = 'dialogo' | 'pagina';
 
@@ -42,17 +75,7 @@ export function useKidsNav() {
 }
 
 /** Link into the Kids area keeping the prototype's variant choices. */
-export function KidsLink({
-  tela,
-  id,
-  className,
-  children,
-}: {
-  tela: string;
-  id?: string;
-  className?: string;
-  children: ReactNode;
-}) {
+export function KidsLink({ tela, id, className, children }: KidsLinkProps) {
   const { v, f } = useKidsNav();
   return (
     <Link
@@ -75,14 +98,7 @@ export function NumberField({
   value,
   unit,
   onChange,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  value: number | null;
-  unit: string;
-  onChange: (value: number | null) => void;
-}) {
+}: NumberFieldProps) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -103,17 +119,7 @@ export function NumberField({
   );
 }
 
-export function SwitchRow({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint: ReactNode;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
+export function SwitchRow({ label, hint, checked, onChange }: SwitchRowProps) {
   return (
     <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3">
       <span className="min-w-0">
@@ -128,21 +134,15 @@ export function SwitchRow({
 }
 
 /** A drawing that looks like a QR. It encodes nothing. */
-export function Qr({
-  seed = 23,
-  className,
-}: {
-  seed?: number;
-  className?: string;
-}) {
+export function Qr({ seed = 23, className }: QrProps) {
   const size = 25;
-  const finder = (x: number, y: number) =>
+  const finder = ({ x, y }: QrPoint) =>
     [
       [0, 0],
       [size - 7, 0],
       [0, size - 7],
     ].some(([fx, fy]) => x >= fx && x < fx + 7 && y >= fy && y < fy + 7);
-  const finderOn = (x: number, y: number) => {
+  const finderOn = ({ x, y }: QrPoint) => {
     const [fx, fy] =
       x < 7 && y < 7 ? [0, 0] : x >= size - 7 ? [size - 7, 0] : [0, size - 7];
     const dx = x - fx;
@@ -153,8 +153,8 @@ export function Qr({
   let d = '';
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const on = finder(x, y)
-        ? finderOn(x, y)
+      const on = finder({ x, y })
+        ? finderOn({ x, y })
         : ((x * 7 + y * 13 + seed) * (x + 3) * (y + 5)) % 7 < 3;
       if (on) d += `M${x} ${y}h1v1h-1z`;
     }

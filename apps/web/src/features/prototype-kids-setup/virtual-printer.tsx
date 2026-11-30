@@ -6,6 +6,10 @@ import { Qr } from './kit';
 import { roomName, useProto } from './store';
 import { Button } from '@/components/ui/button';
 
+interface TagLabelProps {
+  tag: Tag;
+}
+
 interface Tag {
   id: number;
   kind: 'child' | 'guardian';
@@ -16,6 +20,10 @@ interface Tag {
   printed: boolean;
 }
 
+interface PrinterSearch {
+  ponto?: string;
+}
+
 const SAMPLE = [
   { child: 'Ana Souza', guardian: 'Juliana Souza', care: ['Alergia'] },
   { child: 'Elisa Costa', guardian: 'Thiago Costa', care: [] },
@@ -23,7 +31,7 @@ const SAMPLE = [
 ];
 
 export function VirtualPrinter() {
-  const { ponto } = useSearch({ strict: false }) as { ponto?: string };
+  const { ponto } = useSearch({ strict: false }) as PrinterSearch;
   const s = useProto();
   const point = s.points.find((p) => p.id === ponto) ?? s.points[0];
   const [tags, setTags] = useState<Tag[]>([]);
@@ -65,7 +73,7 @@ export function VirtualPrinter() {
           </h1>
           <p className="text-muted-foreground text-sm">
             Deixe esta página aberta. As etiquetas dos check-ins de{' '}
-            {point.roomIds.map((id) => roomName(s, id)).join(', ')} aparecem
+            {point.roomIds.map((id) => roomName({ s, id })).join(', ')} aparecem
             aqui.
           </p>
         </div>
@@ -115,7 +123,7 @@ export function VirtualPrinter() {
 }
 
 /** 62 x 100 mm, drawn at label size on screen. */
-function TagLabel({ tag }: { tag: Tag }) {
+function TagLabel({ tag }: TagLabelProps) {
   return (
     <div
       className="flex flex-col justify-between bg-white p-3 text-neutral-900 ring-1 ring-black/15"

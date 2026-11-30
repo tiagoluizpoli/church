@@ -33,14 +33,37 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+interface CheckinSwitchSectionProps {
+  ministryId: string;
+  name: string;
+}
+
+interface RoomButtonProps {
+  ministryId: string;
+  ministryName: string;
+  sector: { id: string; name: string };
+}
+
+interface RoomDialogProps {
+  sector: { id: string; name: string };
+  ministryName: string;
+  existing?: ProtoRoom;
+  onClose: () => void;
+}
+
+interface WrapUpPanelProps {
+  ministryId: string;
+}
+
+interface RoomBadgeProps {
+  sectorId: string;
+}
+
 /** Ministry › Settings (ChurchAdmin): S2 switch, S3 turn-off block and confirmation. */
 export function CheckinSwitchSection({
   ministryId,
   name,
-}: {
-  ministryId: string;
-  name: string;
-}) {
+}: CheckinSwitchSectionProps) {
   const s = useProto();
   const on = ministryId in s.checkinMinistries;
   const [confirmOff, setConfirmOff] = useState(false);
@@ -128,7 +151,7 @@ export function CheckinSwitchSection({
 }
 
 /** Ministry › Structure: Wrap-up time lives here so Ministry leaders can edit it (S12). */
-export function WrapUpPanel({ ministryId }: { ministryId: string }) {
+export function WrapUpPanel({ ministryId }: WrapUpPanelProps) {
   const s = useProto();
   const entry = s.checkinMinistries[ministryId];
   if (!entry) return null;
@@ -156,7 +179,7 @@ export function WrapUpPanel({ ministryId }: { ministryId: string }) {
 }
 
 /** Sector row: "Sala" badge with its age range. */
-export function RoomBadge({ sectorId }: { sectorId: string }) {
+export function RoomBadge({ sectorId }: RoomBadgeProps) {
   const room = useProto().rooms.find((r) => r.id === sectorId);
   return room ? (
     <Badge variant="secondary" className="ml-2">
@@ -170,11 +193,7 @@ export function RoomButton({
   ministryId,
   ministryName,
   sector,
-}: {
-  ministryId: string;
-  ministryName: string;
-  sector: { id: string; name: string };
-}) {
+}: RoomButtonProps) {
   const s = useProto();
   const [open, setOpen] = useState(false);
   if (!(ministryId in s.checkinMinistries)) return null;
@@ -206,12 +225,7 @@ function RoomDialog({
   ministryName,
   existing,
   onClose,
-}: {
-  sector: { id: string; name: string };
-  ministryName: string;
-  existing?: ProtoRoom;
-  onClose: () => void;
-}) {
+}: RoomDialogProps) {
   const { serviceRunning } = useProto();
   const [d, setD] = useState<ProtoRoom>(
     existing ?? {

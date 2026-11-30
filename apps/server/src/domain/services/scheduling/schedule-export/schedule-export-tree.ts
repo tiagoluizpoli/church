@@ -10,13 +10,16 @@ import {
 import type {
   BuildScheduleExportEventsInput,
   BuildScheduleExportPartInput,
+  CutRowsInput,
   EventTemplateIdsInput,
   ExportSinglesInput,
   GroupScheduleExportEventsInput,
+  RowCut,
   RowsByInput,
   ScheduleExportSingles,
   SingleValueInput,
   SplitScheduleExportInput,
+  SplitStepInput,
   WeekOfInput,
 } from './schedule-export-tree.types';
 import type {
@@ -220,21 +223,29 @@ function exportSingles({ events }: ExportSinglesInput): ScheduleExportSingles {
   };
 }
 
-/** One part from its rows: its Events, sorted into the Event groups. */
+/**
+ * One part from its rows: its Events, sorted into the Event groups. A Sector
+ * or Role cut on its way states that Sector or Role as the part's single one.
+ */
 export function buildPart({
   rows,
   context,
-  kind,
-  name = null,
-  week = null,
+  path = [],
 }: BuildScheduleExportPartInput): ScheduleExportPart {
   const { setup, ...eventsContext } = context;
   const events = buildEvents({ rows, ...eventsContext });
+  const last = path.at(-1);
+  const singles = exportSingles({ events });
+  for (const step of path) {
+    if (step.kind === 'sector') singles.singleSector = step.name;
+    if (step.kind === 'role') singles.singleRole = step.name;
+  }
   return {
-    kind,
-    name,
-    week,
-    ...exportSingles({ events }),
+    kind: last?.kind ?? 'all',
+    name: last?.name ?? null,
+    week: last?.week ?? null,
+    path,
+    ...singles,
     groups: groupEvents({
       events,
       templateIds: eventTemplateIds({ rows }),
@@ -255,8 +266,11 @@ function weekOf({ day, range }: WeekOfInput): ScheduleExportRange {
 }
 
 /** The rows under each key, keys in first-seen order; a null key is left out. */
-function rowsBy({ rows, key }: RowsByInput): Map<string, ScheduleExportRow[]> {
-  const byKey = new Map<string, ScheduleExportRow[]>();
+function rowsBy<Key>({
+  rows,
+  key,
+}: RowsByInput<Key>): Map<Key, ScheduleExportRow[]> {
+  const byKey = new Map<Key, ScheduleExportRow[]>();
   for (const row of rows) {
     const value = key(row);
     if (value === null) continue;
@@ -268,31 +282,54 @@ function rowsBy({ rows, key }: RowsByInput): Map<string, ScheduleExportRow[]> {
 }
 
 /**
- * Separar: the parts in order. Groups as saved with the catch-all last,
- * weeks by date, Sectors and Roles alphabetical. A Sector or Role part keeps
- * only its own spots, and a cancelled Event or block where it had one.
+ * One cut of the rows, in order: groups as saved with the catch-all last,
+ * weeks by date, Sectors and Roles alphabetical. Null when the Ministry has
+ * no Event groups to cut by. A Sector or Role cut keeps only its own spots,
+ * and a cancelled Event or block where it had one.
  */
-export function splitParts({
-  split,
-  whole,
+function cutRows({
+  by,
   rows,
   context,
   range,
   sectorIds,
   roleIds,
-}: SplitScheduleExportInput): ScheduleExportPart[] {
-  if (split === 'none') return [whole];
-  if (split === 'group') {
-    if (context.setup.groups.length === 0) return [whole];
-    return whole.groups.map((group) => ({
-      kind: group.kind === 'catchAll' ? 'catchAll' : 'group',
-      name: group.name,
-      week: null,
-      ...exportSingles({ events: group.events }),
-      groups: [group],
-    }));
+}: CutRowsInput): RowCut[] | null {
+  if (by === 'group') {
+    const { groups, catchAllName } = context.setup;
+    if (groups.length === 0) return null;
+    const groupByTemplateId = new Map(
+      groups.flatMap((group) =>
+        group.templates.map((template) => [template.id, group] as const),
+      ),
+    );
+    const groupOf = (row: ScheduleExportRow) =>
+      (row.eventTemplateId && groupByTemplateId.get(row.eventTemplateId)) ||
+      null;
+    const byGroup = rowsBy({ rows, key: groupOf });
+    const cuts: RowCut[] = groups.flatMap((group) => {
+      const groupRows = byGroup.get(group);
+      return groupRows
+        ? [
+            {
+              step: { kind: 'group' as const, name: group.name, week: null },
+              rows: groupRows,
+            },
+          ]
+        : [];
+    });
+    const rest = rows.filter((row) => groupOf(row) === null);
+    return rest.length > 0
+      ? [
+          ...cuts,
+          {
+            step: { kind: 'catchAll', name: catchAllName, week: null },
+            rows: rest,
+          },
+        ]
+      : cuts;
   }
-  if (split === 'week') {
+  if (by === 'week') {
     const { timeZone } = context;
     const weekOfRow = (row: ScheduleExportRow) =>
       weekOf({
@@ -300,30 +337,61 @@ export function splitParts({
         range,
       });
     const byWeek = rowsBy({ rows, key: (row) => weekOfRow(row).from });
-    return [...byWeek.values()].map((weekRows) =>
-      buildPart({
-        rows: weekRows,
-        context,
+    return [...byWeek.values()].map((weekRows) => ({
+      step: {
         kind: 'week',
+        name: null,
         week: weekOfRow(weekRows[0] as ScheduleExportRow),
-      }),
-    );
+      },
+      rows: weekRows,
+    }));
   }
-  const bySector = split === 'sector';
+  const bySector = by === 'sector';
   const byId = rowsBy({
     rows,
     key: (row) => (bySector ? row.sectorId : row.roleId),
   });
   return (bySector ? sectorIds : roleIds).flatMap((id) => {
-    const partRows = byId.get(id);
-    const [first] = partRows ?? [];
-    if (!partRows || !first) return [];
+    const idRows = byId.get(id);
+    const [first] = idRows ?? [];
+    if (!idRows || !first) return [];
     const name = bySector ? first.sectorName : first.roleName;
-    const part = buildPart({ rows: partRows, context, kind: split, name });
-    return [
-      bySector
-        ? { ...part, singleSector: name }
-        : { ...part, singleRole: name },
-    ];
+    return [{ step: { kind: by, name, week: null }, rows: idRows }];
   });
+}
+
+/**
+ * Separar: the parts in order. The rows are cut by the first choice, each
+ * cut again by the next one, and so on; a cut by group without Event groups
+ * is skipped. No choice: the one whole part.
+ */
+export function splitParts({
+  split,
+  rows,
+  context,
+  range,
+  sectorIds,
+  roleIds,
+}: SplitScheduleExportInput): ScheduleExportPart[] {
+  const cut = ({
+    rows: partRows,
+    path,
+    rest,
+  }: SplitStepInput): ScheduleExportPart[] => {
+    const [by, ...after] = rest;
+    if (!by) return [buildPart({ rows: partRows, context, path })];
+    const cuts = cutRows({
+      by,
+      rows: partRows,
+      context,
+      range,
+      sectorIds,
+      roleIds,
+    });
+    if (!cuts) return cut({ rows: partRows, path, rest: after });
+    return cuts.flatMap((next) =>
+      cut({ rows: next.rows, path: [...path, next.step], rest: after }),
+    );
+  };
+  return cut({ rows, path: [], rest: split });
 }

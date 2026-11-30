@@ -10,10 +10,15 @@ export interface ExportPartWeek {
   to: string;
 }
 
-export interface ExportPartFacts {
+export interface ExportPartStepFacts {
   kind: string;
   name: string | null;
   week: ExportPartWeek | null;
+}
+
+export interface ExportPartFacts extends ExportPartStepFacts {
+  /** Every cut that made the part, in Separar's order; the last is `kind`, `name` and `week`. */
+  path?: ExportPartStepFacts[];
 }
 
 export interface ExportPartWording {
@@ -28,18 +33,33 @@ export interface ExportPartNameInput {
   wording: ExportPartWording;
 }
 
+export interface ExportStepNameInput {
+  step: ExportPartStepFacts;
+  wording: ExportPartWording;
+}
+
+function exportStepName({ step, wording }: ExportStepNameInput): string | null {
+  if (step.kind === 'all') return null;
+  if (step.week) return wording.week(step.week);
+  if (step.kind === 'catchAll' && step.name === null) return wording.catchAll();
+  return step.name;
+}
+
 /**
  * A split part's name: the group, Sector or Role as written, the week, the
- * catch-all's default name; null for the one part of an unsplit export.
+ * catch-all's default name, each cut's joined by " · " ("Domingos · Kids");
+ * null for the one part of an unsplit export.
  */
 export function exportPartName({
   part,
   wording,
 }: ExportPartNameInput): string | null {
-  if (part.kind === 'all') return null;
-  if (part.week) return wording.week(part.week);
-  if (part.kind === 'catchAll' && part.name === null) return wording.catchAll();
-  return part.name;
+  const steps = part.path && part.path.length > 0 ? part.path : [part];
+  const names = steps.flatMap((step) => {
+    const name = exportStepName({ step, wording });
+    return name === null ? [] : [name];
+  });
+  return names.length > 0 ? names.join(' · ') : null;
 }
 
 export interface ExportTimeInput {

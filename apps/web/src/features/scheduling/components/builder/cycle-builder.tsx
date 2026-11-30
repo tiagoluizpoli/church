@@ -4,6 +4,7 @@ import { now } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -92,6 +93,8 @@ interface CycleBuilderProps {
   /** The date strip's selected days, kept in the route's `?days=`. */
   selectedDates: string[];
   onSelectedDatesChange: (dates: string[]) => void;
+  /** Exportar, owned by the route because its URL can open it. */
+  exportAction?: ReactNode;
 }
 
 const EMPTY_SWAP_REQUESTS: LeaderSwapRequest[] = [];
@@ -120,6 +123,7 @@ export function CycleBuilder({
   onSelectSwapRequest,
   selectedDates,
   onSelectedDatesChange,
+  exportAction,
 }: CycleBuilderProps) {
   const { auditPanel } = appConfig.parked;
   const isMobile = useMediaQuery('(max-width: 767px)');
@@ -337,6 +341,7 @@ export function CycleBuilder({
           {m.builder_ui_audit()}
         </Button>
       ) : null}
+      {exportAction}
       {(data.affectedVolunteerCount ?? 0) > 0 ? (
         <Button
           type="button"

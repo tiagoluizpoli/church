@@ -34,6 +34,22 @@ describe('exportPartName', () => {
     expect(name('catchAll', 'Avulsos')).toBe('Avulsos');
     expect(name('sector', 'Berçário')).toBe('Berçário');
   });
+
+  it("joins every cut's name in Separar's order", () => {
+    const week = { from: '2027-03-01', to: '2027-03-07' };
+    const path = [
+      { kind: 'catchAll', name: null, week: null },
+      { kind: 'sector', name: 'Kids', week: null },
+      { kind: 'week', name: null, week },
+    ];
+
+    expect(
+      exportPartName({
+        part: { kind: 'week', name: null, week, path },
+        wording,
+      }),
+    ).toBe('Outros · Kids · Semana 2027-03-01/2027-03-07');
+  });
 });
 
 describe('exportTimeParts', () => {

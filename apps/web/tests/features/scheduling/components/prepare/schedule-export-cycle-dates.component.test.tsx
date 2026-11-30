@@ -9,6 +9,11 @@ import type {
   ListScheduleExportCycles200CyclesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
+import {
+  applyExportSettings,
+  chooseExportOption,
+  exportSetting,
+} from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -85,6 +90,7 @@ beforeEach(() => {
   state.getScheduleExportData.mockResolvedValue({
     isDraft: false,
     duplicateNames: [],
+    parts: [],
   });
   state.listScheduleExportCycles.mockImplementation(
     async (_ministryId: string, params?: { q?: string }) => ({
@@ -101,8 +107,9 @@ interface DownloadInput {
   dialog: HTMLElement;
 }
 
-/** Baixar turns on once the export data has loaded. */
+/** Previews the settings; Baixar turns on once their export data has loaded. */
 async function download({ user, dialog }: DownloadInput) {
+  await applyExportSettings({ dialog });
   const button = within(dialog).getByRole('button', {
     name: m.export_download(),
   });
@@ -117,9 +124,11 @@ async function openDialog() {
   await waitForDialogFocus();
   const dialog = screen.getByRole('dialog', { name: m.export_dialog_title() });
   // These cases are about the Cycle and dates: they export the PDF.
-  await user.click(
-    within(dialog).getByRole('radio', { name: m.export_format_pdf() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_format_label(),
+    option: m.export_format_pdf(),
+  });
   return { user, dialog };
 }
 
@@ -208,9 +217,11 @@ it('lists Cycles by start year with span and "atual", and searches on the server
 it('narrows the export to dates inside the Cycle', async () => {
   const { user, dialog } = await openDialog();
 
-  await user.click(
-    within(dialog).getByRole('radio', { name: m.export_pick_dates() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
+  });
   const from = within(dialog).getByRole('button', { name: m.export_from() });
   await pickCalendarDate({ user, trigger: from, date: '2027-01-10' });
   await pickCalendarDate({
@@ -218,6 +229,7 @@ it('narrows the export to dates inside the Cycle', async () => {
     trigger: within(dialog).getByRole('button', { name: m.export_to() }),
     date: '2027-01-20',
   });
+  await applyExportSettings({ dialog });
   expect(
     await within(dialog).findByText(
       m.export_summary({
@@ -243,9 +255,11 @@ it('narrows the export to dates inside the Cycle', async () => {
 
 it('resets the dates to the whole Cycle when the Cycle changes', async () => {
   const { user, dialog } = await openDialog();
-  await user.click(
-    within(dialog).getByRole('radio', { name: m.export_pick_dates() }),
-  );
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
+  });
   await pickCalendarDate({
     user,
     trigger: within(dialog).getByRole('button', { name: m.export_from() }),
@@ -262,10 +276,10 @@ it('resets the dates to the whole Cycle when the Cycle changes', async () => {
   );
 
   expect(
-    within(dialog).getByRole('radio', {
-      name: m.export_whole_cycle({ span: '01/12/2026 – 31/12/2026' }),
-    }),
-  ).toBeChecked();
+    exportSetting({ dialog, setting: m.export_dates_label() }),
+  ).toHaveTextContent(
+    m.export_whole_cycle({ span: '01/12/2026 – 31/12/2026' }),
+  );
   expect(
     within(dialog).queryByRole('button', { name: m.export_from() }),
   ).toBeNull();

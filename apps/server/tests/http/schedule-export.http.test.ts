@@ -495,6 +495,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
           kind: 'all',
           name: null,
           week: null,
+          path: [],
           singleSector: null,
           singleRole: null,
           groups: [{ kind: 'list', name: null, events: OCTOBER_EVENTS }],
@@ -620,8 +621,9 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       'Culto da Família · Manhã',
       'Turno 1 · 09h00–10h30',
       'Berçário',
-      'Ana Souza (Auxiliar)',
-      'Carla Dias (Professor)',
+      // Each Role heads its people.
+      'Auxiliar Ana Souza',
+      'Professor Carla Dias',
       'Ána Souza',
       '19h30–21h00',
       'Não haverá culto',
@@ -694,7 +696,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
     expect(data).toMatchObject({ isDraft: false, hasUnsentChanges: true });
     // Ána Souza's Assignment was made after publishing and not sent yet.
-    expect(text).toContain('Ána Souza (Professor)');
+    expect(text).toContain('Professor Ána Souza');
     expect(text).not.toContain('Rascunho');
     expect(text).not.toContain('Vaga');
   });
@@ -703,8 +705,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     // pdftotext reads Typst's two spaces as one; the accent shows nothing was folded.
     const text = poppler('pdftotext', (await readPdf()).rawPayload);
 
-    expect(text).toContain('Ána Souza (Professor)');
-    expect(text).toContain('Ana Souza (Auxiliar)');
+    expect(text).toMatch(/Professor\s+Ána Souza/);
+    expect(text).toMatch(/Auxiliar\s+Ana Souza/);
   });
 
   it('returns byte-identical files for identical requests', async () => {
@@ -736,10 +738,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(response.headers['content-disposition']).toBe(
       `attachment; filename="Escala - Kids - Outubro 2026.png"; filename*=UTF-8''Escala%20-%20Kids%20-%20Outubro%202026.png`,
     );
-    // A4 landscape width at 200 ppi; the height is the whole grid's.
+    // A4 landscape width at 200 ppi; the height is the whole grid's, rounded as Typst does.
     const png = pngSize(response.rawPayload);
     expect(png.width).toBe(2339);
-    expect(png.height).toBe(Math.ceil((preview.height * 200) / 72));
+    expect(png.height).toBe(Math.round((preview.height * 200) / 72));
     expect((await readPreview({ format: 'png', page: 2 })).statusCode).toBe(
       404,
     );

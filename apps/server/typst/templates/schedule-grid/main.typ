@@ -19,7 +19,6 @@
 // reads on it; otherwise the app's primary.
 #let pri = if "accent" in sys.inputs { rgb(sys.inputs.accent) } else { oklch(37.8%, 0.09, 255deg) }
 #let on-pri = if "accentText" in sys.inputs { rgb(sys.inputs.accentText) } else { white }
-#let on-pri-soft = if "accent" in sys.inputs { on-pri.transparentize(20%) } else { oklch(88%, 0.03, 255deg) }
 #let des = oklch(56%, 0.207, 26deg)
 #let des-bg = oklch(97%, 0.015, 26deg)
 // Sector colours only repeat the written Sector name.
@@ -117,22 +116,47 @@
   h(3pt)
   sec.name
 })
-#let people(part, sec) = sec.people.map(p => {
-  let name = if p.name == none { text(fill: mfg, t.emptySpot) } else { p.name }
-  if part.singleRole == none { name + " (" + p.role + ")" } else { name }
-}).join(linebreak())
+// One name per line behind a quiet drawn dot; a wrapped name hangs under
+// its own first line.
+#let name-list(names) = grid(
+  columns: (auto, 1fr), column-gutter: 4pt, row-gutter: 3pt,
+  ..names.map(n => (box(height: 1em, align(horizon, circle(radius: 1.2pt, fill: mfg.lighten(35%)))), n)).flatten(),
+)
+// Consecutive people of the same Role, in the server's order.
+#let role-groups(people) = {
+  let groups = ()
+  for p in people {
+    if groups.len() > 0 and groups.at(-1).role == p.role { groups.at(-1).people.push(p) } else {
+      groups.push((role: p.role, people: (p,)))
+    }
+  }
+  groups
+}
+// A Sector's people under a quiet caption naming their Role, unless the part has one Role.
+#let people(part, sec) = {
+  let name-of(p) = if p.name == none { text(fill: mfg, t.emptySpot) } else { p.name }
+  if part.singleRole != none { return name-list(sec.people.map(name-of)) }
+  stack(spacing: 6pt, ..role-groups(sec.people).map(g => stack(spacing: 3pt,
+    text(size: 7.5pt, weight: "bold", fill: mfg, g.role),
+    name-list(g.people.map(name-of)),
+  )))
+}
 #let shift-when(s) = (
   if s.label != none { s.label },
   if s.day != none { day(s.day) },
   span(s),
 ).filter(x => x != none).join(" · ")
 
-// The bar heading a group's table: its name, and its Events' title when they share one.
-#let bar-cell(name, shared, cols) = table.cell(colspan: cols, fill: pri, inset: (x: 8pt, y: 5pt), stroke: none, {
-  text(size: 10.5pt, weight: "bold", fill: on-pri, name)
-  if shared != none {
-    h(8pt)
-    text(size: 9pt, fill: on-pri-soft, shared)
+// The bar heading a table, repeated on every page the table runs onto: the
+// part and group it holds and the part's single Sector/Role line, so a page
+// that opens mid-part still says whose it is. A title every Event in a group
+// shares is the EventTemplate's name, which volunteers never need to know;
+// the dates leave it out too and name an Event only where they differ.
+#let bar-cell(bar, cols) = table.cell(colspan: cols, fill: pri, inset: (x: 8pt, y: 5pt), stroke: none, {
+  text(size: 10.5pt, weight: "bold", fill: on-pri, bar.name)
+  if bar.single != none {
+    h(10pt)
+    text(size: 8.5pt, fill: on-pri, bar.single)
   }
 })
 #let shared-title(events) = {
@@ -153,7 +177,7 @@
   let columns = (78pt, 125pt, 135pt) + (if sectors { (96pt,) } else { () }) + (1fr,)
   let labels = (t.columns.date, t.columns.event, t.columns.time) + (if sectors { (t.columns.sector,) } else { () }) + (t.columns.people,)
   let header = table.header(repeat: true,
-    ..(if bar != none { (bar-cell(bar.name, none, cols),) } else { () }),
+    ..(if bar != none { (bar-cell(bar, cols),) } else { () }),
     ..labels.map(label => table.cell(fill: acc, stroke: (bottom: 0.75pt + bd), text(size: 8pt, weight: "bold", fill: mfg, label))),
   )
   let rows-of(b) = if b.cancelled or b.shifts.len() == 0 { 1 } else { b.shifts.map(s => s.sectors.len()).sum() }
@@ -277,7 +301,7 @@
     let date-width = (297mm - 2 * margin.x - lead-width) / chunk.len()
     let row-id(n) = key + "-" + str(ci) + "-" + str(n)
     let header = table.header(repeat: true,
-      bar-cell(bar.name, shared, cols),
+      bar-cell(bar, cols),
       table.cell(fill: acc, stroke: (bottom: 0.75pt + bd), []),
       ..(if sectors { (head-cell([]),) } else { () }),
       ..chunk.map(ev => head-cell(date-head(ev))),
@@ -353,18 +377,20 @@
   }
 }
 
-// In context: each table measures its bands. Each part starts on a new page
-// under its own header.
-#context for (pi, part) in data.parts.enumerate() {
-  if pi > 0 { pagebreak() }
-  header(t.parts.at(pi))
+// A part's groups, each table measuring its bands (so: in context). A split
+// part names itself in each table's bar: "Kids · Domingos", or just
+// "Domingos" when the part is that group.
+#let part-body(pi, part, pt) = {
+  let split = pt.name != none
+  let titled(name) = if not split { name } else if pt.name.split(" · ").contains(name) { pt.name } else { pt.name + " · " + name }
+  let single = if split { pt.single }
   for (gi, group) in part.groups.enumerate() {
     let key = str(pi) + "-" + str(gi)
     if group.kind == "list" {
-      list-table(part, group.events, none, key)
+      list-table(part, group.events, if split { (name: pt.name, single: single) }, key)
       continue
     }
-    let bar = (name: if group.name == none { t.catchAll } else { group.name })
+    let bar = (name: titled(if group.name == none { t.catchAll } else { group.name }), single: single)
     let blocks = if group.kind == "group" { grid-rows(group.events) } else { none }
     if blocks == none {
       list-table(part, group.events, bar, key)
@@ -372,4 +398,13 @@
       group-grid(part, group.events, blocks, bar, key)
     }
   }
+}
+
+// The parts run on one after another, so no paper is wasted on a page per
+// part: a table breaks between its bands, its bar repeating on each page.
+// The page header comes once, naming the part only when there is one.
+#header(if data.parts.len() == 1 { t.parts.first() } else { (name: none, single: none) })
+#context for (pi, part) in data.parts.enumerate() {
+  if pi > 0 { v(6pt) }
+  part-body(pi, part, t.parts.at(pi))
 }

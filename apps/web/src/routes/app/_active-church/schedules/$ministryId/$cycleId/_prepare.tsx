@@ -19,15 +19,7 @@ import {
 } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { AnimatePresence, motion, usePresence } from 'framer-motion';
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -44,9 +36,12 @@ import { InfoHint } from '@/features/scheduling/components/prepare/info-hint';
 import { PrepareCalendar } from '@/features/scheduling/components/prepare/prepare-calendar';
 import { PrepareEventTimeBlockList } from '@/features/scheduling/components/prepare/prepare-event-time-block-list';
 import { PrepareFilters } from '@/features/scheduling/components/prepare/prepare-filters';
+import type {
+  PanelStickyInput,
+  PreparePanelProps,
+} from '@/features/scheduling/components/prepare/prepare-panel.types';
 import { prepareParticipationQuery } from '@/features/scheduling/components/prepare/prepare-participation-query';
 import { ScheduleAsk } from '@/features/scheduling/components/prepare/schedule-ask';
-import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
 import { SchedulePublish } from '@/features/scheduling/components/prepare/schedule-publish';
 import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
@@ -75,8 +70,6 @@ const prepareSearchSchema = z.object({
     .optional()
     .catch(undefined),
   needsAttention: z.boolean().optional().catch(undefined),
-  /** Opens Exportar, as the Event groups tab's way back does. */
-  export: z.boolean().optional().catch(undefined),
 });
 
 /**
@@ -269,16 +262,6 @@ function PrepareWorkspaceRoute() {
 
   const openSwapRequestCount = schedule?.openSwapRequestCount ?? 0;
   const stage = schedule?.stage;
-  const exportRequested = search.export === true;
-  // Back from the Event groups tab: the dialog opens once, then the URL forgets it.
-  const forgetExportRequest = useCallback(() => {
-    void navigate({
-      to: '.',
-      search: (previous) => ({ ...previous, export: undefined }),
-      hash: true,
-      replace: true,
-    });
-  }, [navigate]);
   // Memoised so the Respostas bar, which receives it, re-renders only when an action changes.
   const pageActions = useMemo(
     () =>
@@ -317,12 +300,6 @@ function PrepareWorkspaceRoute() {
           >
             {m.prepare_open_builder()}
           </Link>
-          <ScheduleExport
-            ministryId={ministryId}
-            cycleId={cycleId}
-            initialOpen={exportRequested}
-            onOpened={exportRequested ? forgetExportRequest : undefined}
-          />
         </div>
       ) : null,
     [
@@ -333,8 +310,6 @@ function PrepareWorkspaceRoute() {
       openSwapRequestCount,
       ministryId,
       cycleId,
-      exportRequested,
-      forgetExportRequest,
     ],
   );
 
@@ -663,11 +638,6 @@ function PrepareWorkspaceRoute() {
   );
 }
 
-interface PanelStickyInput {
-  panel: RefObject<HTMLDivElement | null>;
-  open: boolean;
-}
-
 /** Beside the list the panel is sticky only while it fits the page's scroller; a taller one
  * scrolls with the page (its footer stays pinned to the scroller's bottom instead), so no
  * part of it is ever out of reach. Writes the style directly: no re-render. */
@@ -686,11 +656,6 @@ function usePanelStickyWhileItFits({ panel, open }: PanelStickyInput) {
     if (scroller) observer.observe(scroller);
     return () => observer.disconnect();
   }, [panel, open]);
-}
-
-interface PreparePanelProps {
-  panel: RefObject<HTMLDivElement | null>;
-  children: ReactNode;
 }
 
 /** The panel's slide, in and out alike. */

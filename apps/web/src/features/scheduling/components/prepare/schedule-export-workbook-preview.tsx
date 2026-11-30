@@ -19,7 +19,10 @@ export function ScheduleExportWorkbookPreview({
   sheets,
 }: ScheduleExportWorkbookPreviewProps) {
   return (
-    <section aria-label={m.export_preview_label()} className="space-y-3">
+    <section
+      aria-label={m.export_preview_label()}
+      className="min-w-0 space-y-3"
+    >
       {sheets === undefined ? (
         <p className="flex items-center gap-2 text-muted-foreground text-sm">
           <Spinner />
@@ -27,11 +30,11 @@ export function ScheduleExportWorkbookPreview({
         </p>
       ) : (
         sheets.map((sheet) => (
-          <figure key={sheet.name} className="space-y-1">
+          <figure key={sheet.name} className="min-w-0 space-y-1">
             <figcaption className="font-medium text-sm">
               {sheet.name}
             </figcaption>
-            <div className="overflow-x-auto rounded-md border bg-white">
+            <div className="overflow-x-auto rounded-md border bg-card">
               <table
                 aria-label={sheet.name}
                 className="w-full whitespace-nowrap text-xs"

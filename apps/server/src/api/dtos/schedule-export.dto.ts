@@ -49,13 +49,34 @@ const rangeSchema = z.object({
   to: calendarDaySchema,
 });
 
+/** `all` unsplit; else the Event group (`group`, `catchAll`), week, Sector or Role a part holds. */
+const partKindSchema = z.enum([
+  'all',
+  'group',
+  'catchAll',
+  'week',
+  'sector',
+  'role',
+]);
+const partStepKindSchema = partKindSchema.exclude(['all']);
+/** What Separar cuts by: the catch-all is a group cut's leftover, never a choice. */
+const splitBySchema = partStepKindSchema.exclude(['catchAll']);
+
+/** One cut on a part's way down Separar's order. */
+const partStepSchema = z.object({
+  kind: partStepKindSchema,
+  name: z.string().nullable(),
+  week: rangeSchema.nullable(),
+});
+
 const partSchema = z.object({
-  /** `all` unsplit; else the Event group (`group`, `catchAll`), week, Sector or Role it holds. */
-  kind: z.enum(['all', 'group', 'catchAll', 'week', 'sector', 'role']),
+  kind: partKindSchema,
   /** The group, Sector or Role name; null for `all`, a week and a default-named catch-all. */
   name: z.string().nullable(),
   /** A week part's Monday to Sunday, kept inside the range. */
   week: rangeSchema.nullable(),
+  /** Every cut that made the part, in Separar's order; `kind`, `name` and `week` are the last one's. Empty unsplit. */
+  path: z.array(partStepSchema),
   singleSector: z.string().nullable(),
   singleRole: z.string().nullable(),
   groups: z.array(groupSchema),
@@ -101,13 +122,23 @@ const exportFormatSchema = z.enum(['pdf', 'png']);
 
 /**
  * Inclusive Church-local days inside the Cycle (an Event belongs by its start
- * day) and Separar: one part, or one per Event group, Monday-to-Sunday week,
- * Sector or Role.
+ * day) and Separar: `none` for one part, or comma-separated cuts in priority
+ * order (`group,sector`): each part of a cut is cut again by the next.
  */
 export const scheduleExportRangeQuerySchema = z.object({
   from: calendarDaySchema.optional(),
   to: calendarDaySchema.optional(),
-  split: z.enum(['none', 'group', 'week', 'sector', 'role']).default('none'),
+  split: z
+    .string()
+    .default('none')
+    .transform((value) => (value === 'none' ? [] : value.split(',')))
+    .pipe(
+      z
+        .array(splitBySchema)
+        .refine((cuts) => new Set(cuts).size === cuts.length, {
+          message: 'Each cut once.',
+        }),
+    ),
 });
 
 /** `cards`: the card images (PNG only); `grid`: the table. The PDF is always the table. */

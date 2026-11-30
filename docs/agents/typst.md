@@ -92,7 +92,10 @@ Official docs, fetched on demand. These cover everything the export uses:
     `breakable: true`, or it would glue the whole table into one block.
   - The group bar is a row of the repeating `table.header`; Typst never leaves
     a header alone at a page bottom.
-  - Each split part starts on a new page with `pagebreak()`.
+  - Split parts run on one after another, never a page per part: each
+    table's repeating bar names its part ("Kids · Domingos") and the part's
+    single Sector/Role line, so a page that opens mid-part still says whose
+    it is. The page header comes once, at the top.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").

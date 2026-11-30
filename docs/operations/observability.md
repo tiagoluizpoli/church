@@ -40,6 +40,8 @@ logins to the password manager. None of them go in this repository.
 - `OBSERVABILITY_S3_*`: the homelab RustFS user `observability-…`. Its policy
   `observability-rw` covers only the buckets `observability-loki` and
   `observability-tempo`.
+- `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and `NTFY_ALERTS_AUTH`: Grafana's
+  alert contact point ([alerting.md](alerting.md#alert-rules)).
 
 There is also a GlitchTip API token labelled *church-ops*, owned by the
 superuser. Use it for scripted setup such as alert rules
@@ -117,10 +119,10 @@ Each service has a memory limit: GlitchTip 768 MB, Loki 512 MB, Tempo
 | When | Load (1 min) | Memory in use | Disk free |
 | --- | --- | --- | --- |
 | 2026-11-30, before the stack | 0.38 | 34% (10.0 GiB available) | 130 GB |
-| 2026-11-30, stack running | 0.85 | 38% (9.5 GiB available) | 126 GB |
+| 2026-11-30, stack and alert rules running | 0.77 (CPU 92% idle) | 38% (9.3 GiB available) | 126 GB |
 
 Keep both under 80%. When the stack moves to its own VPS (ADR 0015), budget
-about 1.2 GB of memory at idle and 2.5 GB at the limits.
+about 0.7 GB of memory at idle (the five services together) and 2.5 GB at the limits.
 
 ## After a homelab reboot or outage
 

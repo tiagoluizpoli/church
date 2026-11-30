@@ -12,6 +12,7 @@ import type {
   CycleBuilderHeaderProps,
   FormatCycleDateRangeInput,
 } from '@/features/scheduling/components/builder/cycle-builder-header.types';
+import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
 import { toCycleDayKey } from '@/shared/utils/date';
 
 /**
@@ -44,6 +45,7 @@ export function CycleBuilderHeader({
   cycleStartDate,
   cycleEndDate,
   counts,
+  stage,
   openSwapRequestCount = 0,
   unsentCount = 0,
   pastCycle = false,
@@ -54,12 +56,17 @@ export function CycleBuilderHeader({
     startDate: cycleStartDate,
     endDate: cycleEndDate,
   });
+  const range = dateRange ?? m.builder_header_no_dates();
+  // "date range · stage", as the Schedule page's own line.
+  const description = stage
+    ? `${range} · ${scheduleStageLabel({ stage })}`
+    : range;
 
   return (
     <div data-testid="cycle-builder-header">
       <WorkspaceIntroPanel
         title={cycleName ?? m.builder_header_title()}
-        description={dateRange ?? m.builder_header_no_dates()}
+        description={description}
         autoFocusTitle
         aside={
           // The only place a background refetch is attributable.

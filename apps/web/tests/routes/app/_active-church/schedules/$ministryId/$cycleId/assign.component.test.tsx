@@ -128,12 +128,34 @@ describe('Assign board route', () => {
 
     const board = await screen.findByTestId('event-builder-route');
     expect(screen.getAllByText(/August 2026/).length).toBeGreaterThan(0);
-    expect(screen.getByText('10/07 – 12/07/2026')).toBeVisible();
+    expect(
+      await screen.findByText(
+        `10/07 – 12/07/2026 · ${m.schedules_to_prepare()}`,
+      ),
+    ).toBeVisible();
     expect(board).toHaveAttribute('data-ministry-id', 'ministry-1');
     expect(board).toHaveAttribute('data-cycle-id', 'cycle-1');
     expect(
       screen.queryByTestId('prepare-workspace-page'),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['to_prepare', 'schedules_to_prepare'],
+    ['asking', 'schedules_asking_stage'],
+    ['assigning', 'schedules_assigning'],
+    ['published', 'schedules_published'],
+  ] as const)('reads the date range and the %s stage under the title', async (stage, label) => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      await within(header).findByText(`10/07 – 12/07/2026 · ${m[label]()}`),
+    ).toBeVisible();
   });
 
   it('shows the screen switch with Montar escala as the current screen and O que servir one click away', async () => {

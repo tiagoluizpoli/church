@@ -145,6 +145,7 @@ function EventBuilderRoute() {
         cycleStartDate={query.data.cycle.startDate}
         cycleEndDate={query.data.cycle.endDate}
         pastCycle={schedule.data?.cycle.state === 'past'}
+        stage={schedule.data?.stage}
         isSendingUpdates={sendUpdates.isPending}
         onSendUpdates={() => sendUpdates.mutate()}
         createAssignment={createAssignment}

@@ -59,6 +59,7 @@ import {
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { WorkspacePage } from '@/components/workspace-page';
+import type { CycleBuilderHeaderProps } from '@/features/scheduling/components/builder/cycle-builder-header.types';
 import { useBlockAvailability } from '@/features/scheduling/hooks/use-block-availability';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
@@ -98,6 +99,8 @@ interface CycleBuilderProps {
   publishAction?: ReactNode;
   /** The server's Cycle state says it is past: the Schedule is a record. */
   pastCycle?: boolean;
+  /** The Schedule's stage, from its summary, for the header line. */
+  stage?: CycleBuilderHeaderProps['stage'];
 }
 
 const EMPTY_SWAP_REQUESTS: LeaderSwapRequest[] = [];
@@ -127,6 +130,7 @@ export function CycleBuilder({
   screenSwitch,
   publishAction,
   pastCycle = false,
+  stage,
 }: CycleBuilderProps) {
   const { auditPanel } = appConfig.parked;
   // Below `lg` the work bar keeps its primary inline and folds the rest into "Mais ações".
@@ -389,6 +393,7 @@ export function CycleBuilder({
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
             counts={counts}
+            stage={stage}
             openSwapRequestCount={openSwapRequestCount}
             unsentCount={unsentCount}
             pastCycle={pastCycle}

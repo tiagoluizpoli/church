@@ -1,4 +1,5 @@
 import type { CycleCountsSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface FormatCycleDateRangeInput {
   startDate?: string;
@@ -10,6 +11,8 @@ export interface CycleBuilderHeaderProps {
   cycleStartDate?: string;
   cycleEndDate?: string;
   counts: CycleCountsSummary;
+  /** The Schedule's stage, read after the date range; absent until the summary loads. */
+  stage?: ListSchedules200SchedulesItem['stage'];
   /** Open Swap requests on this Schedule; a badge only when above 0. */
   openSwapRequestCount?: number;
   /** Volunteers whose changes were not sent yet; a badge only when above 0. */

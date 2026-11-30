@@ -754,10 +754,12 @@ step with `✖ The shared services host <host> does not answer on PostgreSQL
 (5444) and storage (9000)`, before `.env.local` or any database is generated,
 and names the switch: remove `CHURCH_SERVICES_HOST` from `church-shared.env`,
 then `bun run db:start`, `bun run env:local` and `bun run db:bootstrap`.
-Other commands that reach the database or storage (dev server, `db:*`,
-integration and E2E runs, `validate`) fail with their own connection errors,
-which are an outage, not a code failure. Wait for the host to answer, or
-switch this machine to local.
+Integration and E2E runs, and so `validate` and `validate:affected`, run the
+same check before they touch PostgreSQL and stop with the same message
+(`The run did not start`). Other commands that reach the database or storage
+(dev server, `db:*`) fail with their own connection errors, which are an
+outage, not a code failure. Wait for the host to answer, or switch this
+machine to local.
 
 Cleanup never touches another machine's work. In shared mode `db:bootstrap`
 marks every database it creates or reuses, and integration runs mark their

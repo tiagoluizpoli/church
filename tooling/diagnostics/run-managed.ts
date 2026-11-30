@@ -5,6 +5,7 @@ import {
   EXECUTION_PURPOSES,
   type ExecutionPurpose,
 } from '../env/run-with-purpose';
+import { sharedServicesOutage } from '../worktree/shared-services-check';
 import { errorMessage, tryRecordFailureBundle } from './failure-bundle';
 
 /**
@@ -103,8 +104,39 @@ export function purposeFromEnvironment(): ExecutionPurpose | null {
   return EXECUTION_PURPOSES.find((known) => known === purpose) ?? null;
 }
 
+// The test purposes whose runs need the database and storage services.
+const SERVICE_TEST_PURPOSES: ExecutionPurpose[] = ['integration', 'e2e'];
+
+interface CwdInput {
+  cwd: string;
+}
+
+/**
+ * Shared mode (ADR-0018): the outage message that stops an integration or
+ * E2E run before it touches PostgreSQL, the same check `worktree:bootstrap`
+ * runs first; undefined for other purposes, in local mode or when the
+ * services host answers.
+ */
+export async function testServicesOutage(
+  input: CwdInput,
+): Promise<string | undefined> {
+  const purpose = purposeFromEnvironment();
+  if (!purpose || !SERVICE_TEST_PURPOSES.includes(purpose)) return undefined;
+
+  return sharedServicesOutage({
+    cwd: input.cwd,
+    consequence: 'The run did not start',
+  });
+}
+
 /** Runs one managed command or step; returns its exit status. */
 export async function runManaged(input: RunManagedInput): Promise<number> {
+  const outage = await testServicesOutage(input);
+  if (outage) {
+    console.error(outage);
+    return 1;
+  }
+
   if (process.env[OWNER_VARIABLE]) {
     return (
       await runCapturing({

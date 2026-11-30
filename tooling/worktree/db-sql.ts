@@ -2,14 +2,21 @@ import { spawnSync } from 'node:child_process';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { expectedDatabaseName } from '../../packages/db/src/database-target-resolver';
-import { LOCAL_DATABASE_SERVER_URL } from './database-targets';
+import type { SharedServices } from '../../packages/db/src/machine-scope';
+import {
+  LOCAL_DATABASE_SERVER_URL,
+  worktreeDatabaseUrls,
+} from './database-targets';
 import { readGeneratedWorktreeIdentity } from './local-env';
+import { checkoutSharedServices } from './shared-values';
 
 /**
  * `bun run db:sql [-- <psql arguments>]`: psql on the current worktree's
  * development database, inside the shared `db` Compose service, so the host
  * needs Docker and no `psql`. A shell that has not picked up its account's
- * `docker` group yet goes through `sg docker`.
+ * `docker` group yet goes through `sg docker`. In shared mode (ADR-0018) the
+ * database is the slug-prefixed one on the services host, reached with this
+ * machine's own `psql`.
  */
 
 const SHARED_COMPOSE = join(import.meta.dir, 'shared-compose.sh');
@@ -59,17 +66,14 @@ function throughDockerGroup({ command }: CommandInput): string[] {
   return ['sg', DOCKER_GROUP, '-c', line];
 }
 
-function main(): void {
-  const argv = process.argv.slice(2);
-  const psqlArguments = argv[0] === ARGUMENT_SEPARATOR ? argv.slice(1) : argv;
+interface PsqlInput {
+  worktree: string;
+  psqlArguments: string[];
+}
 
-  const worktree = readGeneratedWorktreeIdentity({ cwd: process.cwd() });
-  if (!worktree) {
-    fail({
-      message:
-        'db:sql: this worktree has no generated .env.local identity. Run `bun run env:local` first.',
-    });
-  }
+/** psql inside the local Compose `db` service. */
+function localPsqlCommand(input: PsqlInput): string[] {
+  const { worktree, psqlArguments } = input;
   if (!Bun.which('docker')) {
     fail({
       message:
@@ -81,7 +85,7 @@ function main(): void {
   const { username } = new URL(LOCAL_DATABASE_SERVER_URL);
   // Compose allocates a TTY unless told not to, which breaks piped input.
   const ttyFlags = process.stdin.isTTY ? [] : ['-T'];
-  const [program = '', ...programArguments] = throughDockerGroup({
+  return throughDockerGroup({
     command: [
       'sh',
       SHARED_COMPOSE,
@@ -96,6 +100,43 @@ function main(): void {
       ...psqlArguments,
     ],
   });
+}
+
+interface SharedPsqlInput extends PsqlInput {
+  services: SharedServices;
+}
+
+/** This machine's psql on the services host's development database. */
+function sharedPsqlCommand(input: SharedPsqlInput): string[] {
+  const { worktree, services, psqlArguments } = input;
+  if (!Bun.which('psql')) {
+    fail({
+      message:
+        'db:sql in shared mode needs a local `psql`: there is no `psql` command on this machine.',
+    });
+  }
+
+  const { development } = worktreeDatabaseUrls({ worktree, services });
+  return ['psql', development, ...psqlArguments];
+}
+
+function main(): void {
+  const argv = process.argv.slice(2);
+  const psqlArguments = argv[0] === ARGUMENT_SEPARATOR ? argv.slice(1) : argv;
+  const cwd = process.cwd();
+
+  const worktree = readGeneratedWorktreeIdentity({ cwd });
+  if (!worktree) {
+    fail({
+      message:
+        'db:sql: this worktree has no generated .env.local identity. Run `bun run env:local` first.',
+    });
+  }
+
+  const services = checkoutSharedServices({ cwd });
+  const [program = '', ...programArguments] = services
+    ? sharedPsqlCommand({ worktree, services, psqlArguments })
+    : localPsqlCommand({ worktree, psqlArguments });
 
   const { status } = spawnSync(program, programArguments, {
     stdio: 'inherit',

@@ -104,6 +104,14 @@ async function databaseExists(input: DatabaseInput): Promise<boolean> {
   return result.rowCount === 1;
 }
 
+async function databaseComment(input: DatabaseInput): Promise<string | null> {
+  const result = await adminPool.query(
+    "select shobj_description(oid, 'pg_database') as comment from pg_database where datname = $1",
+    [input.database],
+  );
+  return result.rows[0].comment;
+}
+
 async function appliedMigrations(input: DatabaseInput): Promise<number> {
   const result = await queryDatabase({
     database: input.database,
@@ -229,6 +237,38 @@ describe('provisionDatabases', () => {
         journal.entries.length,
       );
     }
+  });
+
+  it('marks every database with the shared-mode machine, including existing ones', async () => {
+    await adminPool.query(`create database "${INT_DATABASE}"`);
+
+    await provisionDatabases({ databaseUrls: scratchUrls, machine: 'laptop' });
+
+    for (const database of SCRATCH_DATABASES) {
+      expect(await databaseComment({ database })).toBe('church-machine:laptop');
+    }
+  });
+
+  it('leaves databases unmarked in local mode', async () => {
+    await provisionDatabases({ databaseUrls: scratchUrls });
+
+    expect(await databaseComment({ database: DEV_DATABASE })).toBeNull();
+  });
+
+  it('marks an integration worker clone with the shared-mode machine', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+
+    await cloneDatabasesFromTemplate({
+      templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+      databaseNames: [WORKER_DATABASE],
+      machine: 'laptop',
+    });
+
+    expect(await databaseComment({ database: WORKER_DATABASE })).toBe(
+      'church-machine:laptop',
+    );
   });
 
   it('refuses a database outside the managed namespace before connecting', async () => {

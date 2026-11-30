@@ -54,9 +54,11 @@ afterEach(() => {
 
 interface ForwardedValuesInput {
   env?: NodeJS.ProcessEnv;
+  keys?: string[];
 }
 
 function forwardedValues(input: ForwardedValuesInput): Record<string, string> {
+  const keys = input.keys ?? Object.keys(GENERATED_VALUES);
   const outputPath = join(rootDir, 'output.json');
   const inherited = process.env;
   process.env = { ...inherited, ...input.env };
@@ -68,7 +70,7 @@ function forwardedValues(input: ForwardedValuesInput): Record<string, string> {
       command: [
         'node',
         '-e',
-        `require('fs').writeFileSync(${JSON.stringify(outputPath)}, JSON.stringify(Object.fromEntries(${JSON.stringify(Object.keys(GENERATED_VALUES))}.map((key) => [key, process.env[key]]))))`,
+        `require('fs').writeFileSync(${JSON.stringify(outputPath)}, JSON.stringify(Object.fromEntries(${JSON.stringify(keys)}.map((key) => [key, process.env[key]]))))`,
       ],
     });
   } finally {
@@ -109,5 +111,20 @@ describe('root .env.schema', () => {
     expect(() =>
       forwardedValues({ env: { ...GENERATED_VALUES, [key]: value } }),
     ).toThrow();
+  });
+
+  it('forwards the machine-shared shared-mode values env:local copies', () => {
+    const shared = {
+      CHURCH_SERVICES_HOST: 'lunalabs-local.taild1f914.ts.net',
+      CHURCH_MACHINE: 'laptop',
+    };
+    writeFileSync(
+      join(rootDir, '.env.local'),
+      Object.entries({ ...GENERATED_VALUES, ...shared })
+        .map(([key, value]) => `${key}=${value}\n`)
+        .join(''),
+    );
+
+    expect(forwardedValues({ keys: Object.keys(shared) })).toEqual(shared);
   });
 });

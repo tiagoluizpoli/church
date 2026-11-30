@@ -10,7 +10,7 @@ const TRACEPARENT =
 const sent: (string | null)[] = [];
 
 beforeAll(() => {
-  mswServer.listen({ onUnhandledRequest: 'error' });
+  mswServer.listen({ onUnhandledFrame: 'error' });
   mswServer.use(
     http.all('http://localhost:3000/api/ping', ({ request }) => {
       sent.push(request.headers.get('traceparent'));

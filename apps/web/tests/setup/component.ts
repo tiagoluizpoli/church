@@ -18,7 +18,7 @@ declare global {
 configure({ asyncUtilTimeout: 5000 });
 
 // Component-project setup: jest-dom matchers, RTL cleanup, and MSW lifecycle.
-beforeAll(() => mswServer.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => mswServer.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   cleanup();
   mswServer.resetHandlers();

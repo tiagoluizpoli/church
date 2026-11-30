@@ -1,8 +1,8 @@
 import { now, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { prepareParticipationQuery } from '../components/prepare/prepare-participation-query';
 import { availabilityStatusQuery } from '@/features/scheduling/components/availability-status-query';
+import { prepareParticipationQuery } from '@/features/scheduling/components/prepare/prepare-participation-query';
 import type {
   BlockAvailability,
   UseBlockAvailabilityInput,

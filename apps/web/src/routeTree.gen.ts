@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PrototypeKidsImpressoraRouteImport } from './routes/prototype.kids-impressora'
 import { Route as AppSwitchChurchConfirmRouteImport } from './routes/app/switch-church-confirm'
 import { Route as AppSelectChurchRouteImport } from './routes/app/select-church'
 import { Route as AppNoAccessRouteImport } from './routes/app/no-access'
@@ -23,6 +24,7 @@ import { Route as AppActiveChurchIndexRouteImport } from './routes/app/_active-c
 import { Route as InvitationsChurchInvitationIdRouteImport } from './routes/invitations/church/$invitationId'
 import { Route as AppActiveChurchSchedulesRouteImport } from './routes/app/_active-church/schedules'
 import { Route as AppActiveChurchNotificationsRouteImport } from './routes/app/_active-church/notifications'
+import { Route as AppActiveChurchKidsRouteImport } from './routes/app/_active-church/kids'
 import { Route as AppActiveChurchDashboardRouteImport } from './routes/app/_active-church/dashboard'
 import { Route as AppActiveChurchChurchSettingsRouteImport } from './routes/app/_active-church/church-settings'
 import { Route as AppActiveChurchAvailabilityRouteImport } from './routes/app/_active-church/availability'
@@ -89,6 +91,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrototypeKidsImpressoraRoute = PrototypeKidsImpressoraRouteImport.update({
+  id: '/prototype/kids-impressora',
+  path: '/prototype/kids-impressora',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppSwitchChurchConfirmRoute = AppSwitchChurchConfirmRouteImport.update({
   id: '/switch-church-confirm',
   path: '/switch-church-confirm',
@@ -131,6 +138,11 @@ const AppActiveChurchNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AppActiveChurchRoute,
   } as any)
+const AppActiveChurchKidsRoute = AppActiveChurchKidsRouteImport.update({
+  id: '/kids',
+  path: '/kids',
+  getParentRoute: () => AppActiveChurchRoute,
+} as any)
 const AppActiveChurchDashboardRoute =
   AppActiveChurchDashboardRouteImport.update({
     id: '/dashboard',
@@ -354,9 +366,11 @@ export interface FileRoutesByFullPath {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/prototype/kids-impressora': typeof PrototypeKidsImpressoraRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/kids': typeof AppActiveChurchKidsRoute
   '/app/notifications': typeof AppActiveChurchNotificationsRoute
   '/app/schedules': typeof AppActiveChurchSchedulesRouteWithChildren
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
@@ -403,9 +417,11 @@ export interface FileRoutesByTo {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/prototype/kids-impressora': typeof PrototypeKidsImpressoraRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/kids': typeof AppActiveChurchKidsRoute
   '/app/notifications': typeof AppActiveChurchNotificationsRoute
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
   '/app/event-templates': typeof AppActiveChurchPlanningAdminEventTemplatesRouteRouteWithChildren
@@ -450,10 +466,12 @@ export interface FileRoutesById {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/prototype/kids-impressora': typeof PrototypeKidsImpressoraRoute
   '/app/_active-church/_planning-admin': typeof AppActiveChurchPlanningAdminRouteWithChildren
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/_active-church/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/_active-church/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/_active-church/kids': typeof AppActiveChurchKidsRoute
   '/app/_active-church/notifications': typeof AppActiveChurchNotificationsRoute
   '/app/_active-church/schedules': typeof AppActiveChurchSchedulesRouteWithChildren
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
@@ -502,9 +520,11 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/prototype/kids-impressora'
     | '/app/availability'
     | '/app/church-settings'
     | '/app/dashboard'
+    | '/app/kids'
     | '/app/notifications'
     | '/app/schedules'
     | '/invitations/church/$invitationId'
@@ -551,9 +571,11 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/prototype/kids-impressora'
     | '/app/availability'
     | '/app/church-settings'
     | '/app/dashboard'
+    | '/app/kids'
     | '/app/notifications'
     | '/invitations/church/$invitationId'
     | '/app/event-templates'
@@ -597,10 +619,12 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/prototype/kids-impressora'
     | '/app/_active-church/_planning-admin'
     | '/app/_active-church/availability'
     | '/app/_active-church/church-settings'
     | '/app/_active-church/dashboard'
+    | '/app/_active-church/kids'
     | '/app/_active-church/notifications'
     | '/app/_active-church/schedules'
     | '/invitations/church/$invitationId'
@@ -645,6 +669,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  PrototypeKidsImpressoraRoute: typeof PrototypeKidsImpressoraRoute
   InvitationsChurchInvitationIdRoute: typeof InvitationsChurchInvitationIdRoute
 }
 
@@ -690,6 +715,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype/kids-impressora': {
+      id: '/prototype/kids-impressora'
+      path: '/prototype/kids-impressora'
+      fullPath: '/prototype/kids-impressora'
+      preLoaderRoute: typeof PrototypeKidsImpressoraRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/switch-church-confirm': {
@@ -746,6 +778,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/app/notifications'
       preLoaderRoute: typeof AppActiveChurchNotificationsRouteImport
+      parentRoute: typeof AppActiveChurchRoute
+    }
+    '/app/_active-church/kids': {
+      id: '/app/_active-church/kids'
+      path: '/kids'
+      fullPath: '/app/kids'
+      preLoaderRoute: typeof AppActiveChurchKidsRouteImport
       parentRoute: typeof AppActiveChurchRoute
     }
     '/app/_active-church/dashboard': {
@@ -1120,6 +1159,7 @@ interface AppActiveChurchRouteChildren {
   AppActiveChurchAvailabilityRoute: typeof AppActiveChurchAvailabilityRoute
   AppActiveChurchChurchSettingsRoute: typeof AppActiveChurchChurchSettingsRoute
   AppActiveChurchDashboardRoute: typeof AppActiveChurchDashboardRoute
+  AppActiveChurchKidsRoute: typeof AppActiveChurchKidsRoute
   AppActiveChurchNotificationsRoute: typeof AppActiveChurchNotificationsRoute
   AppActiveChurchSchedulesRoute: typeof AppActiveChurchSchedulesRouteWithChildren
   AppActiveChurchIndexRoute: typeof AppActiveChurchIndexRoute
@@ -1140,6 +1180,7 @@ const AppActiveChurchRouteChildren: AppActiveChurchRouteChildren = {
   AppActiveChurchAvailabilityRoute: AppActiveChurchAvailabilityRoute,
   AppActiveChurchChurchSettingsRoute: AppActiveChurchChurchSettingsRoute,
   AppActiveChurchDashboardRoute: AppActiveChurchDashboardRoute,
+  AppActiveChurchKidsRoute: AppActiveChurchKidsRoute,
   AppActiveChurchNotificationsRoute: AppActiveChurchNotificationsRoute,
   AppActiveChurchSchedulesRoute: AppActiveChurchSchedulesRouteWithChildren,
   AppActiveChurchIndexRoute: AppActiveChurchIndexRoute,
@@ -1191,6 +1232,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  PrototypeKidsImpressoraRoute: PrototypeKidsImpressoraRoute,
   InvitationsChurchInvitationIdRoute: InvitationsChurchInvitationIdRoute,
 }
 export const routeTree = rootRouteImport

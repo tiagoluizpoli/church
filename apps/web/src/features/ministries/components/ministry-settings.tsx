@@ -9,6 +9,7 @@ import {
   invalidateMinistryReads,
   useMinistry,
 } from '@/features/ministries/ministry-queries';
+import { CheckinSwitchSection } from '@/features/prototype-kids-setup/hosts';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
@@ -59,6 +60,8 @@ export function MinistrySettings({ ministryId }: MinistrySettingsProps) {
               />
             </div>
           </section>
+          {/* PROTOTYPE (wayfinder #1095) */}
+          <CheckinSwitchSection ministryId={ministry.id} name={ministry.name} />
           <MinistryArchive ministryId={ministry.id} name={ministry.name} />
         </div>
       ) : null}

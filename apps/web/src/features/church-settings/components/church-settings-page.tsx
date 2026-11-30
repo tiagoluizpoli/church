@@ -67,6 +67,7 @@ import { LegalSection } from '@/features/church-settings/components/legal-sectio
 import { LogoCard } from '@/features/church-settings/components/logo-card';
 import { SocialSection } from '@/features/church-settings/components/social-section';
 import { groupOrder } from '@/features/church-settings/contact-groups';
+import { SignupAndScreenSection } from '@/features/prototype-kids-setup/hosts';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetChurchSettings200 } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
@@ -457,6 +458,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
   }, [canSave]);
 
   const allOpen = SECTIONS.every((key) => open[key]);
+  const [kidsOpen, setKidsOpen] = React.useState(true);
   const toggle = (key: SectionKey) =>
     setOpen((current) => ({ ...current, [key]: !current[key] }));
 
@@ -662,6 +664,17 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
                 errors={errors}
                 onChange={(legalProfile) => patch({ legalProfile })}
               />
+            </SectionCard>
+            {/* PROTOTYPE (wayfinder #1095) */}
+            <SectionCard
+              id={'kids-signup' as 'legal'}
+              title="Cadastro e telão"
+              summary="Link de cadastro, pausa do cadastro e o setor do telão do Kids"
+              errors={0}
+              open={kidsOpen}
+              onToggle={() => setKidsOpen(!kidsOpen)}
+            >
+              <SignupAndScreenSection />
             </SectionCard>
             <p className="text-muted-foreground text-sm">
               {m.church_settings_programme_prefix()}{' '}

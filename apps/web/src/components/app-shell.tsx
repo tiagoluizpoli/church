@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import {
+  Baby,
   CalendarCheck,
   CalendarRange,
   ChevronLeft,
@@ -157,6 +158,14 @@ const NAV_ENTRIES: NavEntry[] = [
     icon: LayoutTemplate,
     isVisible: (c) => c.isChurchAdmin,
   },
+  // PROTOTYPE (wayfinder #1095): Kids area entry; real gate is "check-in on and Kids leader".
+  {
+    group: 'church',
+    label: () => 'Kids',
+    to: '/app/kids',
+    icon: Baby,
+    isVisible: isAdminOrLeader,
+  },
   {
     group: 'church',
     label: () => m.nav_ministries(),
@@ -215,6 +224,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),
   'church-settings': () => m.nav_church_settings(),
+  kids: () => 'Kids',
   ministry: () => m.breadcrumb_ministry(),
   operational: () => m.ministry_tab_structure(),
   sectors: () => m.ministry_tab_sectors(),

@@ -31,8 +31,10 @@ import {
 import { MinistryNameForm } from '@/features/ministries/components/ministry-name-form';
 import {
   invalidateSectorReads,
+  useMinistry,
   useSectorList,
 } from '@/features/ministries/ministry-queries';
+import { RoomBadge, RoomButton } from '@/features/prototype-kids-setup/hosts';
 import type {
   ArchiveSector409,
   ListSectors200SectorsItem,
@@ -60,6 +62,7 @@ type Dialogs =
 export function SectorRegistry({ ministryId }: SectorRegistryProps) {
   const queryClient = useQueryClient();
   const sectors = useSectorList({ ministryId });
+  const ministryName = useMinistry({ ministryId }).data?.name ?? '';
   const [dialog, setDialog] = useState<Dialogs>({ kind: 'none' });
   const close = () => setDialog({ kind: 'none' });
 
@@ -116,7 +119,10 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
           isLoading={sectors.isPending}
           rowId={({ item }) => item.id}
           renderCell={({ item }) => (
-            <span data-testid="sector-name">{item.name}</span>
+            <span>
+              <span data-testid="sector-name">{item.name}</span>
+              <RoomBadge sectorId={item.id} />
+            </span>
           )}
           renderMobileCard={({ item }) => (
             <div className="flex items-center justify-between gap-2">
@@ -153,6 +159,11 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
           )}
           rowActions={({ item }) => (
             <div className="flex w-full justify-end gap-2 max-md:hidden">
+              <RoomButton
+                ministryId={ministryId}
+                ministryName={ministryName}
+                sector={item}
+              />
               <Button
                 type="button"
                 variant="outline"

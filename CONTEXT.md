@@ -74,6 +74,10 @@ _Avoid_: Feature, plan, add-on, package
 The Modules every Church has at no charge, such as Church Settings and Church Members.
 _Avoid_: Free plan, base plan
 
+**Supporting Module** (pt-BR: Módulo de apoio):
+A part of the product that only serves other Modules, such as notifications or email. It is never turned on, turned off or sold by itself, and it knows nothing about churches, so another application could use it unchanged.
+_Avoid_: Core, shared module, infrastructure, plugin
+
 **Member Range** (pt-BR: Faixa de membros):
 The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve.
 _Avoid_: Tier, plan size, seat count

@@ -1334,6 +1334,7 @@
   "builder_header_assigned": "Escalados",
   "builder_header_swap_requests": "Pedidos de troca",
   "builder_header_unsent": "Alterações não enviadas",
+  "builder_header_past_lock": "Este ciclo já terminou. A escala fica só para consulta.",
   "builder_header_filled": "{filled} de {needed} vagas preenchidas",
   "builder_header_no_staffing": "Nenhuma vaga necessária ainda",
   "builder_header_below_one": "1 turno abaixo da meta",

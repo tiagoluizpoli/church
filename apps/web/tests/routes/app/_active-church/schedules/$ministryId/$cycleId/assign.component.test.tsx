@@ -1334,6 +1334,61 @@ describe('Assign board route: each Shift says who is placed and who is available
   });
 });
 
+describe('Assign board route: a past Cycle', () => {
+  it('says the Schedule is only for reference and offers only Ver respostas and Exportar', async () => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount: 1,
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1 }),
+    );
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({ assignedVolunteerIds: [] }),
+      affectedVolunteerCount: 2,
+    });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      await within(header).findByText(m.builder_header_past_lock()),
+    ).toBeVisible();
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    expect(
+      await within(bar).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    ).toBeVisible();
+    expect(
+      within(bar).getByRole('button', { name: m.export_open() }),
+    ).toBeVisible();
+    for (const name of [
+      m.builder_ui_publish(),
+      m.builder_proposal_open(),
+      m.builder_send_updates({ count: 2 }),
+      m.answers_remind({ count: 2 }),
+    ]) {
+      expect(within(bar).queryByRole('button', { name })).toBeNull();
+    }
+  });
+
+  it('shows no lock line while the Cycle is current', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    await waitFor(() => expect(getSchedule).toHaveBeenCalled());
+    expect(within(header).queryByText(m.builder_header_past_lock())).toBeNull();
+  });
+});
+
 describe('Assign board route: header badges', () => {
   it('shows no swap or unsent badge while there is nothing to say', async () => {
     renderRoute({

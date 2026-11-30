@@ -14,6 +14,8 @@ export interface CycleBuilderHeaderProps {
   openSwapRequestCount?: number;
   /** Volunteers whose changes were not sent yet; a badge only when above 0. */
   unsentCount?: number;
+  /** A past Cycle: the header says the Schedule is only for reference. */
+  pastCycle?: boolean;
   /** Epoch ms of the last successful read of the builder query. */
   syncedAt?: number;
   isRefreshing?: boolean;

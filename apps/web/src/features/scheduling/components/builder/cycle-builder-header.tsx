@@ -4,6 +4,7 @@ import {
   formatDayAndMonth,
   parseCalendarDay,
 } from '@church/time';
+import { LockIcon } from 'lucide-react';
 import { SyncedAgoLabel } from './synced-ago-label';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { WorkspaceIntroPanel } from '@/components/workspace-page';
@@ -45,6 +46,7 @@ export function CycleBuilderHeader({
   counts,
   openSwapRequestCount = 0,
   unsentCount = 0,
+  pastCycle = false,
   syncedAt,
   isRefreshing,
 }: CycleBuilderHeaderProps) {
@@ -112,6 +114,15 @@ export function CycleBuilderHeader({
             />
           ) : null}
         </div>
+        {pastCycle ? (
+          <p
+            className="flex items-center gap-1.5 text-muted-foreground text-sm"
+            data-testid="cycle-builder-past-lock"
+          >
+            <LockIcon className="size-4 shrink-0" aria-hidden="true" />
+            {m.builder_header_past_lock()}
+          </p>
+        ) : null}
       </WorkspaceIntroPanel>
     </div>
   );

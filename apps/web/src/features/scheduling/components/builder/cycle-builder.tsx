@@ -156,7 +156,9 @@ export function CycleBuilder({
     ),
     past: pastCycle,
   });
-  const proposalHidden = publishableEvents.length === 0 && published;
+  // A past Cycle is a record: nothing that writes shows, Sugerir included.
+  const proposalHidden =
+    pastCycle || (publishableEvents.length === 0 && published);
   const proposalDisabledReason =
     publishableEvents.length === 0
       ? m.builder_proposal_disabled_no_availability()
@@ -312,13 +314,16 @@ export function CycleBuilder({
   );
 
   // The Escala column of the work bar, in bar order; one primary at its end.
-  const hasPublish = publishableEvents.length > 0 && Boolean(publishAction);
+  const hasPublish =
+    !pastCycle && publishableEvents.length > 0 && Boolean(publishAction);
   const unsentCount = data.affectedVolunteerCount ?? 0;
+  // Enviar atualizações never shows on a past Cycle.
+  const sendableCount = pastCycle ? 0 : unsentCount;
   const openSwapRequestCount = swapRequests.filter(
     ({ status }) => status === 'open',
   ).length;
   const sendUpdatesButton =
-    unsentCount > 0 ? (
+    sendableCount > 0 ? (
       <Button
         type="button"
         size={compact ? 'touch' : 'sm'}
@@ -358,7 +363,7 @@ export function CycleBuilder({
       unavailableReason: proposalDisabledReason ?? undefined,
     });
   // Beside Publicar, Enviar atualizações is one more secondary action.
-  if (unsentCount > 0 && hasPublish)
+  if (sendableCount > 0 && hasPublish)
     scheduleActions.push({
       id: 'send-updates',
       label: m.builder_send_updates({ count: unsentCount }),
@@ -386,6 +391,7 @@ export function CycleBuilder({
             counts={counts}
             openSwapRequestCount={openSwapRequestCount}
             unsentCount={unsentCount}
+            pastCycle={pastCycle}
             syncedAt={syncedAt}
             isRefreshing={isRefreshing}
           />

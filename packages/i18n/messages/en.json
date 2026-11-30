@@ -1334,6 +1334,7 @@
   "builder_header_assigned": "Assigned",
   "builder_header_swap_requests": "Swap requests",
   "builder_header_unsent": "Unsent changes",
+  "builder_header_past_lock": "This Cycle has ended. The Schedule is for reference only.",
   "builder_header_filled": "{filled} of {needed} places filled",
   "builder_header_no_staffing": "No staffing required yet",
   "builder_header_below_one": "1 shift is below target",

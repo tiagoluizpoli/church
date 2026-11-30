@@ -1,0 +1,246 @@
+{
+  "journeys": [
+    {
+      "id": "s-ligar",
+      "side": "setup",
+      "title": "1. Ligar o check-in do Kids",
+      "about": "Tudo começa aqui. Só a administração da igreja (ChurchAdmin) liga o check-in, e liga por ministério (S2). Ao ligar, os líderes desse ministério viram Liderança do Kids (V1) e a área \"Kids\" aparece no menu deles e dos admins (S11). Uma igreja pode ligar em vários ministérios: as salas de todos formam um só conjunto (S1). Na mesma visita, a administração cuida do link de cadastro (com pausa) e escolhe qual setor recebe o número da chamada para o telão (S9, V17). Nada disso fala de impressora nem de software de projeção: vale para qualquer igreja (seção 4 das notas de configuração).",
+      "steps": [
+        {
+          "key": "ms-on",
+          "shots": [["setup", "ms-on", "x"]],
+          "title": "Ministério Kids › Configurações: o interruptor",
+          "why": "Interruptor \"Check-in de crianças\" no fim das Configurações do ministério, que só admin vê. Ligado, ele explica o efeito: os líderes deste ministério cuidam do Kids da igreja toda, e o link leva à área Kids.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "ms-off-confirm",
+          "shots": [["setup", "ms-off-confirm", "x"]],
+          "title": "Desligar: o que acontece",
+          "why": "Desligar pede confirmação e diz as consequências (S3): as salas voltam a ser setores comuns, mas guardam o que foi configurado (ligar de novo restaura); pontos que só atendem essas salas param; o histórico fica.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "ms-off-blocked",
+          "shots": [["setup", "ms-off-blocked", "x"]],
+          "title": "Desligar com crianças na sala: bloqueado",
+          "why": "Se há check-in aberto em alguma sala deste ministério, não dá para desligar (S3). A mensagem diz quantas crianças e quando poderá. No protótipo, o interruptor \"Culto em andamento\" da barra preta simula isso.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "church-signup",
+          "shots": [["setup", "church-signup", "x"]],
+          "title": "Configurações da igreja › Cadastro e telão",
+          "why": "Só admin (S12). Link de cadastro com \"Copiar\" e \"Imprimir cartaz\": quem se cadastra por ele já entra como membro. \"Cadastro aberto\" pausa o cadastro (S9): o link e os pontos do Kids dizem \"Cadastro pausado, fale com a igreja\", e quem já tem conta entra normalmente. \"Telão do Kids\" escolhe o setor cuja pessoa escalada recebe o número de uma chamada sem resposta (V17); sem setor, a equipe avisa a projeção por outro meio (S10).",
+          "col": 0,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["ms-on", "ms-off-confirm", "desligar"],
+        ["ms-off-confirm", "ms-off-blocked", "se há check-in aberto"]
+      ],
+      "links": [
+        { "to": "s-salas", "label": "depois de ligar" },
+        { "to": "s-area", "label": "a área Kids aparece" },
+        { "to": "t-tela", "label": "setor do telão" },
+        { "to": "g-primeiro-contato", "label": "link de cadastro" }
+      ]
+    },
+    {
+      "id": "s-salas",
+      "side": "setup",
+      "title": "2. Marcar as salas",
+      "about": "Uma Sala não é um cadastro novo: é um setor do ministério marcado como sala, na Estrutura do ministério (S11). Quem marca é qualquer Liderança do Kids (S12). A sala abre sozinha quando tem turno publicado na escala, começando a receber crianças algum tempo antes do turno (antecedência, padrão 30 min, S10). A escala continua igual a hoje (S13). Nesta revisão, a área Kids ganhou a aba Salas: a mesma informação, mas de todos os ministérios juntos.",
+      "steps": [
+        {
+          "key": "estrutura",
+          "shots": [["setup", "estrutura", "x"]],
+          "title": "Ministério Kids › Estrutura",
+          "why": "Cada setor ganha o selo \"Sala · 0 a 3 anos\" e o botão \"Sala\" (ou \"Tornar sala\"), que só aparece em ministério com check-in ligado. Abaixo, o \"Tempo de encerramento depois do último turno\" (padrão 30 min): até lá a equipe ainda faz retiradas (V5). Ficou na Estrutura, não nas Configurações, porque as Configurações do ministério só o admin vê, e a decisão pede que líderes editem (S12).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "sala-dialog",
+          "shots": [["setup", "sala-dialog", "x"]],
+          "title": "Os campos da sala",
+          "why": "Idade de/até: em branco, a sala só recebe criança que a equipe mudar para lá ou que tenha sala fixa. Abre antes do turno (min). Até N crianças: só mede, nunca barra (ticket 1081). Crianças por voluntário: aparece só na visão ao vivo, nunca pede gente (S13).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "sala-blocked",
+          "shots": [["setup", "sala-blocked", "x"]],
+          "title": "Deixar de ser sala com criança dentro: bloqueado",
+          "why": "Com check-in aberto na sala, ela não pode deixar de ser sala (S14). Sem ninguém, pode: as salas fixas das crianças nela são removidas e aparecem no checklist (\"3 crianças tinham sala fixa no Maternal\"), e os pontos param de listá-la.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "salas",
+          "shots": [["setup", "salas", "x"]],
+          "title": "Área Kids › Salas (todas as salas da igreja)",
+          "why": "Visão da liderança: cada sala com ministério, idade, tamanho, qual ponto a atende e se tem turno publicado. \"Nenhum ponto\" e \"Sem turno\" são exatamente as lacunas do checklist. \"Editar\" abre os mesmos campos da Estrutura. Acrescentada nesta revisão: não estava nas notas de configuração.",
+          "col": 1,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["estrutura", "sala-dialog", "Sala / Tornar sala"],
+        ["sala-dialog", "sala-blocked", "Deixar de ser sala"],
+        ["salas", "sala-dialog", "Editar"]
+      ],
+      "links": [
+        { "to": "s-pontos", "label": "cada sala precisa de um ponto" },
+        { "to": "t-antes", "label": "turno publicado abre a sala" }
+      ]
+    },
+    {
+      "id": "s-pontos",
+      "side": "setup",
+      "title": "3. Pontos de check-in, cartaz e impressora virtual",
+      "about": "Um Ponto de check-in é o lugar onde a família chega: um cartaz com QR na parede e, se der, um aparelho para as etiquetas. Cada ponto atende algumas salas, em ordem: uma criança que não cabe em nenhuma sala aberta vai para a primeira da lista, e a liderança recebe um alerta (ticket 1094). Cada ponto tem uma Saída de etiquetas: na v1 é sempre a Impressora virtual, uma página aberta num aparelho do ponto (S6). O módulo de impressão, a última parte a ser construída, vai trocar essa saída por uma impressora de etiquetas de verdade, ponto a ponto. Até lá, toda igreja funciona sem impressora.",
+      "steps": [
+        {
+          "key": "pontos",
+          "shots": [["setup", "pontos", "x"]],
+          "title": "Área Kids › Pontos de check-in",
+          "why": "Tabela: ponto, salas em ordem (Maternal → ...), saída das etiquetas. Ações: Editar, abrir a Impressora virtual, Cartaz.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "ponto",
+          "shots": [["setup", "ponto", "A"], ["setup", "ponto", "B"]],
+          "title": "Editar um ponto: em diálogo (A) ou em página (B)  ·  ESCOLHA PENDENTE",
+          "why": "Os mesmos campos nas duas: nome, salas atendidas (marque e ordene com as setas, a ordem conta) e saída das etiquetas. A opção \"Impressora de etiquetas\" aparece desativada: é o encaixe do módulo de impressão. A versão em página mostra o cartaz ao lado e explica que o endereço do QR nunca muda enquanto o ponto existir (S5).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "cartaz",
+          "shots": [["setup", "cartaz", "x"]],
+          "title": "Cartaz do ponto (A4)",
+          "why": "Nome do ponto, QR e três passos simples, impresso pelo diálogo do navegador (S5). O QR é um endereço fixo que sozinho não dá acesso a nada. Ponto arquivado: o endereço mostra \"Este ponto não está mais ativo\".",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "impressora",
+          "shots": [["setup", "impressora", "x"]],
+          "title": "Dia do culto: a Impressora virtual",
+          "why": "A equipe abre esta página em qualquer aparelho do ponto (notebook, tablet). Cada check-in feito no ponto aparece aqui em tamanho de etiqueta: a da criança e, para quem não tem o app, a do responsável com o código de retirada e o QR para criar a conta. \"Imprimir\" usa a impressora que o aparelho tiver. Sem a página aberta, o check-in acontece \"sem etiqueta\" (V10).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "ponto-blocked",
+          "shots": [["setup", "ponto-blocked", "x"]],
+          "title": "Arquivar com crianças dentro: bloqueado",
+          "why": "Não dá para arquivar um ponto enquanto há check-in aberto feito nele, porque a retirada dessas crianças acontece ali (S15, V11).",
+          "col": 2,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["pontos", "ponto", "Editar / Novo ponto"],
+        ["pontos", "cartaz", "Cartaz"],
+        ["pontos", "impressora", "Impressora virtual"],
+        ["ponto", "ponto-blocked", "Arquivar"]
+      ],
+      "links": [
+        { "to": "g-checkin", "label": "o responsável lê o QR do cartaz" },
+        { "to": "t-balcao", "label": "o balcão usa o ponto" }
+      ]
+    },
+    {
+      "id": "s-area",
+      "side": "setup",
+      "title": "4. A área Kids e o \"Configurar Kids\"",
+      "about": "A área Kids é onde a Liderança do Kids vive: Ao vivo, Salas, Pontos, Crianças, Visitantes e Configurações. O \"Configurar Kids\" é uma lista do que falta para as famílias fazerem check-in: check-in ligado, ao menos uma sala, um ponto para cada sala, uma escala publicada em cada sala (S4). Cada falta tem o link que a resolve. Nunca trava nada: o que já está pronto já funciona. É a mesma lista para toda igreja, e ela é o próprio onboarding. ESCOLHA PENDENTE: três jeitos de organizar a área (A, B, C). Abaixo, cada um com uma igreja já configurada e com uma igreja nova.",
+      "steps": [
+        {
+          "key": "area",
+          "shots": [
+            ["setup", "area", "A"],
+            ["setup", "area", "B"],
+            ["setup", "area", "C"]
+          ],
+          "title": "Igreja com duas lacunas: A painel + abas · B menu lateral · C passo a passo",
+          "why": "A: o que falta fica no topo, em amarelo, e some quando está tudo pronto; abaixo, as abas. B: um menu à esquerda, com \"Configurar Kids\" como página própria, com contador. C: enquanto falta algo, a área abre num passo a passo de 4 passos (o 3º já traz a tabela de pontos); quando tudo estiver pronto, vira as abas da A.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "area-nova",
+          "shots": [
+            ["setup", "area-nova", "A"],
+            ["setup", "area-nova", "B"],
+            ["setup", "area-nova", "C"]
+          ],
+          "title": "Igreja nova, nada configurado: os mesmos três",
+          "why": "É aqui que o checklist vira onboarding. Cada linha leva direto à correção: \"Ligar em Ministérios\", \"Marcar na Estrutura do ministério\", \"Abrir escalas\".",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "config",
+          "shots": [["setup", "config", "x"]],
+          "title": "Área Kids › Configurações",
+          "why": "Valores da igreja toda, editáveis pela Liderança do Kids (S12), com padrões comuns (S10): chamada sem resposta depois de 2 min; 30 min para levar a criança de um ponto até a sala; etiqueta do responsável só para quem não tem o app (check-in no balcão sempre imprime). O telão aparece só para leitura, porque quem muda é o admin. Toda mudança vale para o que começar depois (S16).",
+          "col": 0,
+          "row": 2
+        }
+      ],
+      "edges": [["area", "area-nova", "igreja nova"]],
+      "links": [
+        { "to": "s-salas", "label": "falta sala" },
+        { "to": "s-pontos", "label": "falta ponto" },
+        { "to": "s-semana", "label": "abas Crianças e Visitantes" },
+        { "to": "t-lider", "label": "aba Ao vivo" },
+        { "to": "t-chamada", "label": "minutos da chamada" }
+      ]
+    },
+    {
+      "id": "s-semana",
+      "side": "setup",
+      "title": "5. Entre cultos: crianças e visitantes",
+      "about": "Durante a semana, a Liderança do Kids resolve o que não pode esperar o domingo. Em Crianças: definir sala fixa ou restrição de retirada depois de ver um documento, antes do próximo check-in (S7). Em Visitantes: as famílias cadastradas no balcão sem conta, que somem sozinhas 30 dias depois do último check-in, a menos que o responsável crie a conta (S8). Os dados da família são dos responsáveis: aqui a igreja só vê e define o que é dela.",
+      "steps": [
+        {
+          "key": "criancas",
+          "shots": [["setup", "criancas", "x"]],
+          "title": "Área Kids › Crianças",
+          "why": "Crianças das famílias ligadas a esta igreja, com busca por criança ou responsável (feita no servidor). Cada linha mostra a sala de hoje: \"pela idade\" ou \"sala fixa\", e um selo vermelho quando há restrição de retirada. Não tem filtro de sala: \"quem está em cada sala\" é a visão Ao vivo.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "crianca",
+          "shots": [["setup", "crianca", "x"]],
+          "title": "Uma criança: sala fixa e restrição",
+          "why": "Sala: \"Pela idade\" ou uma sala fixa, uma só por criança por igreja (ticket 1094). Restrição de retirada: escolhe um responsável da família, que não retira a criança nem recebe chamadas; o motivo só a Liderança do Kids vê. Abaixo, a presença nesta igreja. Família, cuidados e fotos são só leitura.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "visitantes",
+          "shots": [["setup", "visitantes", "x"]],
+          "title": "Área Kids › Visitantes",
+          "why": "Responsável e telefone, crianças, último check-in e \"apagado em N dias\". Único gesto: \"Apagar agora\", a pedido da família. Não dá para prorrogar nem editar, porque só o balcão cria visitantes (S8).",
+          "col": 0,
+          "row": 1
+        }
+      ],
+      "edges": [["criancas", "crianca", "Abrir"]],
+      "links": [
+        { "to": "t-retirada", "label": "restrição vale na porta" },
+        { "to": "g-visitante", "label": "visitante cria a conta" }
+      ]
+    }
+  ]
+}

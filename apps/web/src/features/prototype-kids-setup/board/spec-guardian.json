@@ -1,0 +1,777 @@
+{
+  "journeys": [
+    {
+      "id": "g-primeiro-contato",
+      "side": "guardian",
+      "title": "Primeiro contato: criar conta pelo QR do ponto",
+      "about": "O pai ou a mãe chega na fila do Kids sem conta e aponta a câmera para o QR do ponto. Cria a conta pela igreja daquele ponto, cadastra os filhos com o mínimo e volta direto para o check-in. Continua em 'Check-in no ponto'; quem não tem celular ou sinal cai no balcão.",
+      "steps": [
+        {
+          "key": "ponto",
+          "shots": [["kids", "ponto-deslogado", "F"]],
+          "title": "QR do ponto, sem conta",
+          "why": "O QR é um link: a câmera do próprio celular abre o app naquele ponto (D2). Sem conta, ele oferece entrar ou se cadastrar pela igreja do ponto (§1b).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "cadastro",
+          "shots": [["kids", "cadastro", "F"]],
+          "title": "Criar conta",
+          "why": "Google ou e-mail. Cadastrar-se já é fazer parte da igreja, sem aprovação; a conta sempre nasce por uma igreja.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "codigo",
+          "shots": [["kids", "codigo-email", "F"]],
+          "title": "Código do e-mail",
+          "why": "Seis números por e-mail confirmam o endereço; pelo Google este passo some. Nada é criado antes do código.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "perfil",
+          "shots": [["kids", "perfil", "F"]],
+          "title": "Nome e celular",
+          "why": "Celular obrigatório (é por ele que a sala liga numa emergência), mas não verificado nem único nesta versão.",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "criancas",
+          "shots": [["kids", "criancas", "F"]],
+          "title": "Cadastrar os filhos",
+          "why": "Só nome, nascimento e o consentimento da família agora (D3). Cuidados, carimbos e foto ficam para depois, para não travar a fila.",
+          "col": 4,
+          "row": 0
+        },
+        {
+          "key": "escolher-novos",
+          "shots": [["kids", "escolher-novos", "F"]],
+          "title": "Volta ao ponto com os filhos marcados",
+          "why": "Depois do cadastro a pessoa cai na escolha de crianças do mesmo ponto, com as recém-cadastradas já marcadas (D3).",
+          "col": 5,
+          "row": 0
+        },
+        {
+          "key": "entrar",
+          "shots": [["kids", "entrar", "F"]],
+          "title": "Já tem conta: entrar",
+          "why": "Quem já tem conta só entra e volta para o mesmo ponto.",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "criar-conta",
+          "shots": [["kids", "criar-conta", "F"]],
+          "title": "Procurar a igreja",
+          "why": "Pela tela de login (sem QR) a conta começa procurando a igreja por nome ou cidade, porque toda conta nasce por uma igreja (§1c).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "match",
+          "shots": [["kids", "match", "F"]],
+          "title": "Criança já cadastrada",
+          "why": "Mesmo nome e nascimento de uma criança já cadastrada: o app não diz de quem é (LGPD) e não pergunta nada na fila. O check-in segue com o cadastro novo e o pedido vai depois para a outra família, que decide (D10 alterado).",
+          "col": 4,
+          "row": 1
+        },
+        {
+          "key": "pedido-enviado",
+          "shots": [["kids", "pedido-enviado", "F"]],
+          "title": "Pedido enviado",
+          "why": "Depois do check-in: o pedido foi para a outra família; qualquer responsável dela pode confirmar e juntar os cadastros.",
+          "col": 5,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["ponto", "cadastro", "cadastrar"],
+        ["cadastro", "codigo", "e-mail"],
+        ["codigo", "perfil", ""],
+        ["perfil", "criancas", ""],
+        ["criancas", "escolher-novos", ""],
+        ["ponto", "entrar", "já tenho conta"],
+        ["entrar", "escolher-novos", ""],
+        ["criar-conta", "cadastro", "escolheu a igreja"],
+        ["criancas", "match", "mesmo nome e nascimento"],
+        ["match", "pedido-enviado", "pedir confirmação"]
+      ],
+      "links": [
+        {
+          "to": "g-checkin",
+          "label": "segue para o check-in"
+        },
+        {
+          "to": "t-balcao",
+          "label": "sem celular ou sinal: balcão"
+        }
+      ]
+    },
+    {
+      "id": "g-checkin",
+      "side": "guardian",
+      "title": "Check-in no ponto",
+      "about": "Todo domingo: o responsável escaneia o QR do ponto, escolhe as crianças e recebe o número e o código de retirada. Depois o app pede as notificações e a foto, sem bloquear. Do outro lado, a criança já aparece na Lista da sala da equipe.",
+      "steps": [
+        {
+          "key": "inicio-vazio",
+          "shots": [["kids", "inicio-sem-checkin", "F"]],
+          "title": "Início, sem check-in aberto",
+          "why": "O Início mostra como fazer o check-in pelo celular ao chegar no Kids (D14).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "escanear",
+          "shots": [["kids", "escanear", "F"]],
+          "title": "Escanear o ponto",
+          "why": "Botão 'Escanear' do próprio app, para quem não usa a câmera do celular (D2); sempre com código digitado como alternativa.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "escolher",
+          "shots": [["kids", "escolher", "F"]],
+          "title": "Quem vai entrar agora?",
+          "why": "Crianças agrupadas por família; quem já está no Kids aparece desativada; uma só já vem marcada (D5).",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "confirmado",
+          "shots": [["kids", "confirmado", "F"]],
+          "title": "Check-in feito · nº 23",
+          "why": "Número da chamada, código de retirada e, para a criança de outro ponto, 'Leve o João até o ponto Kids 5-13' (D6). Sem sala aqui: a sala aparece depois. Uma cópia fica salva no celular (D15).",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "avisos-ligar",
+          "shots": [["kids", "avisos-ligar", "F"]],
+          "title": "Deixe a sala te chamar",
+          "why": "Pede as notificações só depois da confirmação, nunca antes (D7): sem elas a sala só te alcança com o app aberto ou pelo telão.",
+          "col": 4,
+          "row": 0
+        },
+        {
+          "key": "foto-primeira",
+          "shots": [["kids", "foto-primeira", "F"]],
+          "title": "Foto do responsável",
+          "why": "No primeiro check-in o app pede a foto: a equipe confere o rosto em segundos na retirada (D13). Pode pular.",
+          "col": 5,
+          "row": 0
+        },
+        {
+          "key": "inicio",
+          "shots": [["kids", "inicio", "F"]],
+          "title": "Início com o check-in aberto",
+          "why": "Um cartão por check-in aberto, com o botão grande 'Código de retirada' em primeiro e o ponto/sala de cada criança (D14, D17).",
+          "col": 6,
+          "row": 0
+        },
+        {
+          "key": "permissao",
+          "shots": [["kids", "escanear-permissao", "F"]],
+          "title": "Pedindo a câmera",
+          "why": "O navegador pede a câmera; o texto explica por quê antes do pedido.",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "bloqueada",
+          "shots": [["kids", "escanear-bloqueada", "F"]],
+          "title": "Câmera bloqueada",
+          "why": "Sem câmera, digita o código do ponto. No iPhone instalado na tela inicial a permissão volta a ser pedida (#1075).",
+          "col": 1,
+          "row": 2
+        },
+        {
+          "key": "vincular",
+          "shots": [["kids", "vincular", "F"]],
+          "title": "Vincular a família a outra igreja",
+          "why": "Num ponto de uma igreja nova a família ainda não está vinculada: uma tela diz o que essa igreja vai ver, com 'também quero fazer parte' desmarcado (D4).",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "falha",
+          "shots": [["kids", "falha-checkin", "F"]],
+          "title": "Check-in falhou",
+          "why": "Sem conexão na hora de confirmar: nada foi registrado, tenta de novo ou vai ao balcão.",
+          "col": 3,
+          "row": 1
+        },
+        {
+          "key": "avisos-iphone",
+          "shots": [["kids", "avisos-iphone", "F"]],
+          "title": "Notificações no iPhone",
+          "why": "No iPhone a notificação só funciona com o app na tela inicial; mostra os passos de instalar primeiro (D7, #1073).",
+          "col": 4,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["inicio-vazio", "escanear", ""],
+        ["escanear", "escolher", "escaneou"],
+        ["escolher", "confirmado", "entrar"],
+        ["confirmado", "avisos-ligar", ""],
+        ["avisos-ligar", "foto-primeira", ""],
+        ["foto-primeira", "inicio", ""],
+        ["escanear", "permissao", ""],
+        ["permissao", "bloqueada", "negou"],
+        ["escanear", "vincular", "igreja nova"],
+        ["vincular", "escolher", ""],
+        ["escolher", "falha", "sem conexão"],
+        ["avisos-ligar", "avisos-iphone", "iPhone"]
+      ],
+      "links": [
+        {
+          "to": "g-dois-pontos",
+          "label": "criança de outro ponto ou duas famílias"
+        },
+        {
+          "to": "t-sala",
+          "label": "a criança entra na Lista da sala"
+        },
+        {
+          "to": "g-culto",
+          "label": "durante o culto"
+        }
+      ]
+    },
+    {
+      "id": "g-dois-pontos",
+      "side": "guardian",
+      "title": "Dois pontos e duas famílias",
+      "about": "Quando os filhos ficam em salas de pontos diferentes, o check-in é um só: a criança do outro ponto fica 'a caminho' até o responsável escanear o segundo ponto, ou a equipe de lá ler o código de retirada. Fora da janela de entrega, sai do check-in. Quem é de duas famílias faz dois check-ins de uma vez, com dois números e dois códigos.",
+      "steps": [
+        {
+          "key": "inicio-caminho",
+          "shots": [["kids", "inicio-a-caminho", "F"]],
+          "title": "Início: João a caminho",
+          "why": "O cartão diz 'Ana está no Kids, João a caminho' e quanto tempo falta para entregar o João (D6). No segundo ponto, a equipe também pode ler o código de retirada ou a etiqueta do responsável.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "checkin-caminho",
+          "shots": [["kids", "checkin-a-caminho", "F"]],
+          "title": "Check-in: leve o João",
+          "why": "O check-in aberto mostra para qual ponto levar o João.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "segundo",
+          "shots": [["kids", "escanear-segundo", "F"]],
+          "title": "Escaneia o segundo ponto",
+          "why": "O mesmo check-in e o mesmo código: só a criança desse ponto entra aqui (§3.6).",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "segundo-feito",
+          "shots": [["kids", "segundo-feito", "F"]],
+          "title": "João entrou",
+          "why": "A etiqueta dele sai neste ponto. Se não for entregue a tempo, ele sai do check-in com um aviso.",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "so-ana",
+          "shots": [["kids", "confirmado-ana", "F"]],
+          "title": "Confirmação: só a Ana",
+          "why": "Quando todas as crianças ficam neste ponto, a confirmação não dá direção nenhuma: o responsável já está no lugar certo (D6).",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "duas",
+          "shots": [["kids", "confirmado-duas", "F"]],
+          "title": "Confirmação: duas famílias",
+          "why": "Crianças de duas famílias geram dois check-ins, cada um com seu número e código (D5).",
+          "col": 0,
+          "row": 2
+        },
+        {
+          "key": "inicio-duas",
+          "shots": [["kids", "inicio-duas", "F"]],
+          "title": "Início com duas famílias",
+          "why": "Um cartão por check-in aberto, cada um com seu código de retirada.",
+          "col": 1,
+          "row": 2
+        }
+      ],
+      "edges": [
+        ["inicio-caminho", "checkin-caminho", ""],
+        ["checkin-caminho", "segundo", "chegou ao ponto"],
+        ["segundo", "segundo-feito", ""],
+        ["duas", "inicio-duas", ""]
+      ],
+      "links": [
+        {
+          "to": "g-checkin",
+          "label": "vem da confirmação do check-in"
+        },
+        {
+          "to": "t-sala",
+          "label": "aparece como 'a caminho' na sala"
+        }
+      ]
+    },
+    {
+      "id": "g-culto",
+      "side": "guardian",
+      "title": "Durante o culto: check-in aberto, chamadas e avisos",
+      "about": "Enquanto a criança está no Kids, o responsável pode ser chamado pela sala. A chamada chega por notificação ou em tela cheia com o app aberto, e ele responde 'Estou indo' ou 'Não posso ir'. Do lado da equipe é a jornada 'Chamada'; sem resposta, o número vai para o telão.",
+      "steps": [
+        {
+          "key": "checkin",
+          "shots": [["kids", "checkin", "F"]],
+          "title": "Check-in aberto",
+          "why": "Crianças, número, ponto e sala de cada uma (D17), código de retirada e 'Autorizar retirada'. Quem fez o check-in sempre recebe as chamadas; os outros responsáveis seguem o seu único 'Receber chamadas'.",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "chamada",
+          "shots": [["kids", "chamada", "F"]],
+          "title": "Chamada com o app aberto",
+          "why": "Em qualquer página, a chamada abre em tela cheia e vibra onde o celular deixa (D16). Diz a criança, o motivo e onde ir.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "de-novo",
+          "shots": [["kids", "chamada-de-novo", "F"]],
+          "title": "Chamada repetida",
+          "why": "Sem resposta no tempo da igreja (2 min por padrão), a sala pode chamar de novo (#1082).",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "resolvida",
+          "shots": [["kids", "chamada-resolvida", "F"]],
+          "title": "Chamada resolvida",
+          "why": "A equipe encerra a chamada com uma nota; ela fica no histórico da criança.",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "avisos",
+          "shots": [["kids", "avisos", "F"]],
+          "title": "Notificações",
+          "why": "O sino guarda chamadas e avisos em qualquer igreja ativa: o Kids é pessoal, não da igreja (D1).",
+          "col": 4,
+          "row": 0
+        },
+        {
+          "key": "notificacao",
+          "shots": [["kids", "chamada-notificacao", "F"]],
+          "title": "Chamada pela notificação",
+          "why": "Com o app fechado, a notificação 'A Ana precisa de você no Kids' abre a mesma tela da chamada. Não fura o modo silencioso (#1073).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "outro",
+          "shots": [["kids", "checkin-outro", "F"]],
+          "title": "Check-in feito por outro responsável",
+          "why": "Todo responsável da família vê o check-in aberto e o mesmo código; quem fez é sempre chamado (D18).",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "mesa",
+          "shots": [["kids", "checkin-mesa", "F"]],
+          "title": "Check-in feito no balcão",
+          "why": "Quando a equipe fez o check-in no balcão, ele aparece igual no app de todos os responsáveis (D18).",
+          "col": 0,
+          "row": 2
+        },
+        {
+          "key": "mudou",
+          "shots": [["kids", "checkin-mudou", "F"]],
+          "title": "Mudou de sala",
+          "why": "Aviso de mudança de sala: o lugar de buscar passa a ser o ponto da nova sala (D17). Avisos vão para quem recebe chamadas.",
+          "col": 4,
+          "row": 1
+        }
+      ],
+      "edges": [
+        ["checkin", "chamada", "a sala chamou"],
+        ["chamada", "de-novo", "sem resposta"],
+        ["de-novo", "resolvida", ""],
+        ["resolvida", "avisos", ""],
+        ["checkin", "notificacao", "app fechado"],
+        ["notificacao", "de-novo", ""],
+        ["avisos", "mudou", ""]
+      ],
+      "links": [
+        {
+          "to": "t-chamada",
+          "label": "a sala chama o responsável"
+        },
+        {
+          "to": "t-tela",
+          "label": "sem resposta: número no telão"
+        },
+        {
+          "to": "g-retirada",
+          "label": "fim do culto: retirada"
+        }
+      ]
+    },
+    {
+      "id": "g-retirada",
+      "side": "guardian",
+      "title": "Retirada: código, autorizado e check-in esquecido",
+      "about": "No fim do culto o responsável vai ao ponto e mostra o código de retirada (6 caracteres), que abre mesmo sem internet. Pode autorizar outro adulto, como uma tia ou babá, com um link pelo WhatsApp que vale até uma data e serve para levar e buscar. Do lado da equipe é a jornada 'Retirada'.",
+      "steps": [
+        {
+          "key": "offline",
+          "shots": [["kids", "offline", "F"]],
+          "title": "Sem internet",
+          "why": "O check-in fica salvo no celular e abre sem sinal, com 'atualizado às 10:42': no culto os pais usam dados móveis, sem wifi (D15).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "codigo",
+          "shots": [["kids", "codigo-retirada", "F"]],
+          "title": "Código de retirada",
+          "why": "QR e código em tela cheia para a equipe escanear ou digitar; pede a foto até ela ser adicionada (D13).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "encerrado",
+          "shots": [["kids", "checkin-encerrado", "F"]],
+          "title": "Retirada feita",
+          "why": "Entregue a última criança, o check-in fecha no app de todos os responsáveis e a cópia salva some.",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "autorizar",
+          "shots": [["kids", "autorizar", "F"]],
+          "title": "Autorizar retirada",
+          "why": "Para quem não é responsável (tia, babá): nome completo e 'vale até' uma data; pode levar e buscar. Um link só, que sempre mostra o check-in aberto da família nesta igreja. Se o autorizado trouxer as crianças, todos os responsáveis recebem as chamadas.",
+          "col": 0,
+          "row": 1
+        },
+        {
+          "key": "autorizado-enviado",
+          "shots": [["kids", "autorizado-enviado", "F"]],
+          "title": "Código enviado",
+          "why": "O link vai pelo WhatsApp uma vez; ele vale até a data e sempre mostra o check-in aberto, sem reenviar (D8 alterado).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "autorizado",
+          "shots": [["kids", "autorizado", "F"]],
+          "title": "O que o autorizado vê",
+          "why": "O adulto abre o link e mostra o QR do check-in aberto mais um documento com foto; a porta o marca 'conferir documento'. Sem check-in aberto, o link diz isso.",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "autorizado-cancelado",
+          "shots": [["kids", "autorizado-cancelado", "F"]],
+          "title": "Código cancelado",
+          "why": "Removido ou vencido, o link deixa de valer.",
+          "col": 3,
+          "row": 1
+        },
+        {
+          "key": "nao-encerrado",
+          "shots": [["kids", "checkin-nao-encerrado", "F"]],
+          "title": "Check-in não encerrado",
+          "why": "Foi embora sem a retirada registrada: o check-in continua aberto e a liderança do Kids fecha com um motivo. Se ninguém fechar, o próximo check-in da criança nesta igreja fecha este como 'sem registro de retirada' (D11).",
+          "col": 2,
+          "row": 2
+        },
+        {
+          "key": "autorizado-sem-checkin",
+          "shots": [["kids", "autorizado-sem-checkin", "F"]],
+          "title": "Link sem check-in aberto",
+          "why": "O link do autorizado abre a qualquer hora, mas só mostra um código quando a família tem um check-in aberto nesta igreja.",
+          "col": 0,
+          "row": 2
+        }
+      ],
+      "edges": [
+        ["offline", "codigo", ""],
+        ["codigo", "encerrado", "a equipe entregou"],
+        ["autorizar", "autorizado-enviado", ""],
+        ["autorizado-enviado", "autorizado", "WhatsApp"],
+        ["autorizado", "autorizado-cancelado", "removido ou vencido"],
+        ["codigo", "nao-encerrado", "saiu sem retirada"],
+        ["autorizado", "autorizado-sem-checkin", "nenhum check-in aberto"]
+      ],
+      "links": [
+        {
+          "to": "t-retirada",
+          "label": "a porta confere e entrega"
+        },
+        {
+          "to": "t-pos-culto",
+          "label": "não encerrado vira alerta da liderança"
+        }
+      ]
+    },
+    {
+      "id": "g-visitante",
+      "side": "guardian",
+      "title": "Visitante: resgatar o cadastro feito no balcão",
+      "about": "A família visitante foi cadastrada pela equipe no balcão só com nome e telefone. A etiqueta do responsável traz um QR de resgate: com ele o visitante cria a conta e assume o cadastro das crianças. Sem resgate em 30 dias, o cadastro é apagado.",
+      "steps": [
+        {
+          "key": "resgatar",
+          "shots": [["kids", "resgatar", "F"]],
+          "title": "QR de resgate",
+          "why": "Mostra as crianças registradas na mesa do Kids e convida a criar a conta (§6.5).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "resgatar-cadastro",
+          "shots": [["kids", "resgatar-cadastro", "F"]],
+          "title": "Criar conta",
+          "why": "O mesmo cadastro da igreja: Google ou e-mail.",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "resgatar-confirmar",
+          "shots": [["kids", "resgatar-confirmar", "F"]],
+          "title": "Conferir e autorizar",
+          "why": "Agora sim vem o consentimento da família; a nova pessoa substitui o contato do balcão e as crianças e o vínculo continuam (#1083).",
+          "col": 2,
+          "row": 0
+        }
+      ],
+      "edges": [
+        ["resgatar", "resgatar-cadastro", ""],
+        ["resgatar-cadastro", "resgatar-confirmar", ""]
+      ],
+      "links": [
+        {
+          "to": "t-balcao",
+          "label": "cadastro de visitante no balcão"
+        },
+        {
+          "to": "g-familia",
+          "label": "vira uma família normal"
+        }
+      ]
+    },
+    {
+      "id": "g-familia",
+      "side": "guardian",
+      "title": "Família: crianças, convites e pedidos",
+      "about": "Entre os cultos, a página Família é pessoal: funciona em qualquer igreja, ou sem nenhuma. Ali se cadastram e editam as crianças, se convida o outro responsável e se aprovam pedidos de entrada. Ninguém precisa cadastrar o mesmo filho duas vezes.",
+      "steps": [
+        {
+          "key": "sem-familia",
+          "shots": [["kids", "inicio-sem-familia", "F"]],
+          "title": "Início sem família",
+          "why": "Sem família cadastrada, o Início mostra o cartão 'Cadastre seus filhos' (D14).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "familia",
+          "shots": [["kids", "familia", "F"]],
+          "title": "Família",
+          "why": "Crianças, responsáveis e convites, autorizados, igrejas vinculadas e um só 'Receber chamadas'; várias famílias viram seções da mesma página (D21).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "crianca",
+          "shots": [["kids", "crianca", "F"]],
+          "title": "Criança",
+          "why": "Cuidados, carimbos e nota da etiqueta, foto: cada um com seu consentimento (#1076).",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "historico",
+          "shots": [["kids", "historico", "F"]],
+          "title": "Histórico",
+          "why": "Por criança: data, igreja, sala, quem fez o check-in, quem retirou, chamadas (D12).",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "crianca-nova",
+          "shots": [["kids", "crianca-nova", "F"]],
+          "title": "Nova criança",
+          "why": "Nome, nascimento e o consentimento da família; o resto é opcional.",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "convidar",
+          "shots": [["kids", "convidar", "F"]],
+          "title": "Convidar responsável",
+          "why": "Link de uso único, 7 dias, enviado pelo WhatsApp ou e-mail; qualquer responsável pode cancelar.",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "convite-enviado",
+          "shots": [["kids", "convite-enviado", "F"]],
+          "title": "Convite enviado",
+          "why": "Confirma o prazo e onde cancelar.",
+          "col": 3,
+          "row": 1
+        },
+        {
+          "key": "convite-recebido",
+          "shots": [["kids", "convite-recebido", "F"]],
+          "title": "Convite recebido",
+          "why": "Quem tem conta só aceita e entra na família, sem virar membro da igreja.",
+          "col": 4,
+          "row": 1
+        },
+        {
+          "key": "convite-sem-conta",
+          "shots": [["kids", "convite-sem-conta", "F"]],
+          "title": "Convite sem conta",
+          "why": "Sem conta, cria pela igreja de quem convidou, ou procura a sua (D9).",
+          "col": 5,
+          "row": 1
+        },
+        {
+          "key": "convite-vencido",
+          "shots": [["kids", "convite-vencido", "F"]],
+          "title": "Convite vencido",
+          "why": "Já usado, cancelado ou passou de 7 dias: peça um novo.",
+          "col": 6,
+          "row": 1
+        },
+        {
+          "key": "pedido",
+          "shots": [["kids", "pedido", "F"]],
+          "title": "Pedido para entrar",
+          "why": "Alguém cadastrou uma criança igual à sua: qualquer responsável aprova; recusado ou ignorado, a pessoa fica com o cadastro dela (§2c).",
+          "col": 1,
+          "row": 2
+        }
+      ],
+      "edges": [
+        ["sem-familia", "familia", ""],
+        ["familia", "crianca", ""],
+        ["crianca", "historico", ""],
+        ["familia", "crianca-nova", "adicionar"],
+        ["familia", "convidar", ""],
+        ["convidar", "convite-enviado", ""],
+        ["convite-enviado", "convite-recebido", "abriu o link"],
+        ["convite-recebido", "convite-sem-conta", "sem conta"],
+        ["convite-sem-conta", "convite-vencido", "link velho"],
+        ["familia", "pedido", "pedido no sino"]
+      ],
+      "links": [
+        {
+          "to": "g-primeiro-contato",
+          "label": "o pedido nasce de uma criança igual"
+        },
+        {
+          "to": "g-conta",
+          "label": "conta e saídas"
+        }
+      ]
+    },
+    {
+      "id": "g-conta",
+      "side": "guardian",
+      "title": "Minha conta, foto e saídas",
+      "about": "O menu leva à Família e à Minha conta. Sair de uma igreja nunca mexe na família; sair da família é livre, menos para quem fez um check-in ainda aberto. A foto é sempre sugerida, nunca obrigatória.",
+      "steps": [
+        {
+          "key": "menu",
+          "shots": [["kids", "menu", "F"]],
+          "title": "Menu",
+          "why": "Família aparece para toda pessoa com conta (D14).",
+          "col": 0,
+          "row": 0
+        },
+        {
+          "key": "conta",
+          "shots": [["kids", "conta", "F"]],
+          "title": "Minha conta",
+          "why": "Nome, celular, foto, avisos por WhatsApp/SMS e as igrejas de que faz parte (D21).",
+          "col": 1,
+          "row": 0
+        },
+        {
+          "key": "sair-igreja",
+          "shots": [["kids", "sair-igreja", "F"]],
+          "title": "Sair da igreja",
+          "why": "Sempre permitido; a família e os vínculos dela continuam (D19).",
+          "col": 2,
+          "row": 0
+        },
+        {
+          "key": "sem-igreja",
+          "shots": [["kids", "familia-sem-igreja", "F"]],
+          "title": "Família sem igreja",
+          "why": "Sem nenhuma igreja, a área da família continua funcionando (D1).",
+          "col": 3,
+          "row": 0
+        },
+        {
+          "key": "foto",
+          "shots": [["kids", "foto", "F"]],
+          "title": "Pedir foto",
+          "why": "A foto volta a ser sugerida na família e no perfil até ser adicionada, com o motivo: retirada mais rápida e segura (D13).",
+          "col": 1,
+          "row": 1
+        },
+        {
+          "key": "sair-familia",
+          "shots": [["kids", "sair-familia", "F"]],
+          "title": "Sair da família",
+          "why": "Vale na hora: sai da lista da porta, o código salvo some, sem mais chamadas. Quem fez um check-in aberto só sai depois da retirada (D19).",
+          "col": 2,
+          "row": 1
+        },
+        {
+          "key": "sem-prado",
+          "shots": [["kids", "familia-sem-prado", "F"]],
+          "title": "Família depois de sair",
+          "why": "A outra família continua na página.",
+          "col": 3,
+          "row": 1
+        },
+        {
+          "key": "remover-autorizado",
+          "shots": [["kids", "remover-autorizado", "F"]],
+          "title": "Remover autorizado",
+          "why": "O link do autorizado deixa de valer na hora.",
+          "col": 2,
+          "row": 2
+        }
+      ],
+      "edges": [
+        ["menu", "conta", ""],
+        ["conta", "sair-igreja", ""],
+        ["sair-igreja", "sem-igreja", ""],
+        ["conta", "foto", "sem foto"],
+        ["sair-familia", "sem-prado", ""]
+      ],
+      "links": [
+        {
+          "to": "g-familia",
+          "label": "a página Família"
+        }
+      ]
+    }
+  ]
+}

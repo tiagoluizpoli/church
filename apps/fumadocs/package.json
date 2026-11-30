@@ -16,7 +16,7 @@
     "@react-router/serve": "^8.5.3",
     "@takumi-rs/image-response": "^0.73.1",
     "fumadocs-core": "16.19.7",
-    "fumadocs-mdx": "14.3.2",
+    "fumadocs-mdx": "15.6.4",
     "fumadocs-ui": "16.19.7",
     "isbot": "^5.1.36",
     "lucide-react": "^1.7.0",

@@ -1443,6 +1443,38 @@ describe('Assign board route: a past Cycle', () => {
     }
   });
 
+  it('shows no swap or unsent chips on a past Cycle, whatever is open or unsent', async () => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'published',
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({
+        assignedVolunteerIds: ['ana'],
+        state: 'published',
+      }),
+      affectedVolunteerCount: 3,
+    });
+    listMinistrySwapRequests.mockResolvedValue({
+      schedules: [{ requests: [swapRequest] }],
+    });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    await within(header).findByText(m.builder_header_past_lock());
+    await waitFor(() => expect(listMinistrySwapRequests).toHaveBeenCalled());
+    expect(
+      within(header).queryByTestId('cycle-builder-swap-request-count'),
+    ).toBeNull();
+    expect(
+      within(header).queryByTestId('cycle-builder-unsent-count'),
+    ).toBeNull();
+  });
+
   it('shows no lock line while the Cycle is current', async () => {
     renderRoute({
       initialPath: '/app/schedules/ministry-1/cycle-1/assign',

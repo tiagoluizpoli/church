@@ -103,8 +103,8 @@ export function CycleBuilderHeader({
             value={counts.assignedCount}
           />
           {/* Information only: the requests open on the board, and Enviar
-              atualizações sits in the work bar. */}
-          {openSwapRequestCount > 0 ? (
+              atualizações sits in the work bar. A past Cycle is a record: neither shows. */}
+          {!pastCycle && openSwapRequestCount > 0 ? (
             <HeaderStatChip
               testIdOnValue
               testId="cycle-builder-swap-request-count"
@@ -112,7 +112,7 @@ export function CycleBuilderHeader({
               value={openSwapRequestCount}
             />
           ) : null}
-          {unsentCount > 0 ? (
+          {!pastCycle && unsentCount > 0 ? (
             <HeaderStatChip
               testIdOnValue
               testId="cycle-builder-unsent-count"

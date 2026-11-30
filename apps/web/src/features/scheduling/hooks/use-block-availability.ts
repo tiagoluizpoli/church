@@ -7,6 +7,7 @@ import type {
   BlockAvailability,
   UseBlockAvailabilityInput,
 } from '@/features/scheduling/hooks/use-block-availability.types';
+import { answersProgress } from '@/features/scheduling/utils/answers-progress';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /**
@@ -44,12 +45,14 @@ export function useBlockAvailability({
     [participation.data],
   );
   if (!asked || !participation.data || !answers.data) return undefined;
-  const churchDay = today({ instant: now(), timeZone: churchTimezone });
-  const { answerBy } = answers.data;
+  const { pending, deadlinePassed } = answersProgress({
+    answers: answers.data,
+    churchDay: today({ instant: now(), timeZone: churchTimezone }),
+  });
   return {
     availableByBlock,
-    pending: answers.data.asked - answers.data.confirmed,
-    answersClosed: !answersOpen || Boolean(answerBy && answerBy < churchDay),
+    pending,
+    answersClosed: !answersOpen || deadlinePassed,
     past,
   };
 }

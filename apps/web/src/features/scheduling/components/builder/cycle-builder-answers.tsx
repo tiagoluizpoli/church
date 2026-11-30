@@ -11,6 +11,7 @@ import { availabilityStatusQuery } from '@/features/scheduling/components/availa
 import { AvailabilityStatusSection } from '@/features/scheduling/components/availability-status-section';
 import type { CycleBuilderAnswersProps } from '@/features/scheduling/components/builder/cycle-builder-answers.types';
 import { useAnswersRemind } from '@/features/scheduling/hooks/use-answers-remind';
+import { answersProgress } from '@/features/scheduling/utils/answers-progress';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
@@ -48,7 +49,6 @@ export function CycleBuilderAnswers({
   // The ask went out but reached no one: nothing to count, so no meter.
   const nobodyAsked = data?.asked === 0;
   const measured = asked && !nobodyAsked;
-  const pendingCount = data ? data.asked - data.confirmed : 0;
   const percent =
     data && !nobodyAsked ? Math.round((data.confirmed / data.asked) * 100) : 0;
   const countText = data
@@ -58,8 +58,12 @@ export function CycleBuilderAnswers({
       })
     : '';
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
-  const answerBy = data?.answerBy;
-  const overdue = Boolean(answerBy && answerBy < churchDay && pendingCount > 0);
+  const progress = data
+    ? answersProgress({ answers: data, churchDay })
+    : undefined;
+  const pendingCount = progress?.pending ?? 0;
+  const answerBy = progress?.answerBy;
+  const overdue = Boolean(progress?.deadlinePassed && pendingCount > 0);
   const dueSoon = Boolean(
     answerBy &&
       answerBy <= addCalendarDays({ day: churchDay, days: DUE_SOON_DAYS }) &&

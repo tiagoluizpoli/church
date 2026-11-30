@@ -168,10 +168,10 @@ configs:
             path: /var/tempo/wal
           s3:
             bucket: observability-tempo
-            endpoint: ${OBSERVABILITY_S3_HOST}
+            endpoint: ${OBSERVABILITY_S3_HOST:?OBSERVABILITY_S3_HOST is required}
             region: us-east-1
-            access_key: ${OBSERVABILITY_S3_ACCESS_KEY}
-            secret_key: ${OBSERVABILITY_S3_SECRET_KEY}
+            access_key: ${OBSERVABILITY_S3_ACCESS_KEY:?OBSERVABILITY_S3_ACCESS_KEY is required}
+            secret_key: ${OBSERVABILITY_S3_SECRET_KEY:?OBSERVABILITY_S3_SECRET_KEY is required}
             forcepathstyle: true
       # Traces carry what logs carry, so they keep the shortest log retention (7 days).
       backend_worker:

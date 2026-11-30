@@ -149,8 +149,8 @@ function remoteClone({ name }: CloneInput): string {
 interface MachineInput {
   name: string;
   clonePath: string;
-  /** A tunnel machine shares another machine's PostgreSQL. */
-  services?: 'local' | 'tunnel';
+  /** A shared machine uses the shared services host (ADR-0018). */
+  services?: 'local' | 'shared';
 }
 
 interface HostsInput {
@@ -164,7 +164,6 @@ function writeHosts({ machines }: HostsInput): void {
       ssh: `user@${name}`,
       clonePath,
       services,
-      ...(services === 'tunnel' ? { tunnelPostgresPort: 5444 } : {}),
       workerCap: 1,
     })),
   };
@@ -561,10 +560,11 @@ describe('wrapper:cleanup', () => {
     ).toHaveLength(3);
   });
 
-  it('skips the db:prune dry run on a machine sharing PostgreSQL through a tunnel', () => {
+  // In shared mode db:prune selects only this machine's prefixed databases.
+  it('runs the db:prune dry run on a shared-mode machine too', () => {
     const shared = remoteClone({ name: 'shared-clone' });
     writeHosts({
-      machines: [{ name: 'shared', clonePath: shared, services: 'tunnel' }],
+      machines: [{ name: 'shared', clonePath: shared, services: 'shared' }],
     });
 
     const result = run();
@@ -582,11 +582,11 @@ describe('wrapper:cleanup', () => {
         'shared (user@shared)',
         '  branches      none of the run',
         '  worktrees     none besides the clone',
-        "  db:prune      skipped: tunnel mode shares PostgreSQL, so its dry run would list other machines' databases",
+        ...DB_PRUNE_LOCAL,
         '',
       ].join('\n'),
     );
-    expect(calls('bun')).toEqual([local]);
+    expect(calls('bun')).toEqual([local, shared]);
   });
 
   it('deletes a throwaway branch whose pull request is closed and keeps the rest', () => {

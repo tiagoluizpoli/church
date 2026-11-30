@@ -9,25 +9,15 @@ const EXAMPLE = resolve(
 );
 
 describe('church-hosts.example.json', () => {
-  // A machine without Docker can't take workers until #1217, so the example
-  // shows no tunnel machine.
-  it('lists only local-mode machines, with no tunnelled port', () => {
+  it('lists local-mode machines', () => {
     const machines = parseHosts({
       content: JSON.parse(readFileSync(EXAMPLE, 'utf8')),
       localClonePath: '/clone',
     });
 
     expect(machines.length).toBeGreaterThan(1);
-    expect(
-      machines.map(({ services, tunnelPostgresPort }) => ({
-        services,
-        tunnelPostgresPort,
-      })),
-    ).toEqual(
-      machines.map(() => ({
-        services: 'local',
-        tunnelPostgresPort: undefined,
-      })),
+    expect(machines.map(({ services }) => services)).toEqual(
+      machines.map(() => 'local'),
     );
   });
 });

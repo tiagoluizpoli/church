@@ -11,14 +11,13 @@ import { join } from 'node:path';
 export const HOSTS_FILE = 'church-hosts.json';
 export const LOCAL_NAME = 'this machine';
 
-export type ServicesMode = 'local' | 'tunnel';
+/** `shared`: the machine's worktrees use the shared services host (ADR-0018). */
+export type ServicesMode = 'local' | 'shared';
 
 /** Facts shared by this machine and the machines reached over ssh. */
 interface MachineFacts {
   name: string;
   services: ServicesMode;
-  /** The tunnelled PostgreSQL port, in tunnel mode. */
-  tunnelPostgresPort?: number;
   workerCap: number;
 }
 
@@ -104,33 +103,17 @@ interface FactsInput {
 
 function facts({ entry, path, name }: FactsInput): MachineFacts {
   const services = entry.services;
-  if (services !== 'local' && services !== 'tunnel') {
+  if (services !== 'local' && services !== 'shared') {
     refuse({
       field: `${path}.services`,
-      problem: 'must be "local" or "tunnel"',
+      problem: 'must be "local" or "shared"',
     });
   }
   const workerCap = positiveInteger({ entry, path, key: 'workerCap' });
-  if (services === 'local') {
-    if (entry.tunnelPostgresPort !== undefined) {
-      refuse({
-        field: `${path}.tunnelPostgresPort`,
-        problem: 'is only allowed with "services": "tunnel"',
-      });
-    }
-    return { name, services, workerCap };
-  }
-  const port = positiveInteger({ entry, path, key: 'tunnelPostgresPort' });
-  if (port > 65535) {
-    refuse({
-      field: `${path}.tunnelPostgresPort`,
-      problem: 'must be a port number',
-    });
-  }
-  return { name, services, tunnelPostgresPort: port, workerCap };
+  return { name, services, workerCap };
 }
 
-const LOCAL_KEYS = ['name', 'services', 'tunnelPostgresPort', 'workerCap'];
+const LOCAL_KEYS = ['name', 'services', 'workerCap'];
 const REMOTE_KEYS = [...LOCAL_KEYS, 'ssh', 'clonePath'];
 
 interface ParseInput {

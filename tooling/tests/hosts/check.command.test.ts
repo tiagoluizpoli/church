@@ -10,7 +10,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -110,35 +109,6 @@ interface MachineInput {
 
 function machine({ name, clonePath, ssh = `tester@${name}` }: MachineInput) {
   return { name, ssh, clonePath, services: 'local', workerCap: 2 };
-}
-
-interface ListenInput {
-  port?: number;
-}
-
-/** A TCP listener on 127.0.0.1; port 0 picks a free one. */
-function listen({ port = 0 }: ListenInput = {}): Promise<Server> {
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((socket) => socket.destroy());
-    server.once('error', reject);
-    server.listen(port, '127.0.0.1', () => resolvePromise(server));
-  });
-}
-
-function portOf(server: Server): number {
-  const address = server.address();
-  if (address === null || typeof address === 'string') {
-    throw new Error('the listener has no TCP port');
-  }
-  return address.port;
-}
-
-/** A port nothing listens on: one a closed listener just held. */
-async function closedPort(): Promise<number> {
-  const server = await listen();
-  const port = portOf(server);
-  await new Promise((resolvePromise) => server.close(resolvePromise));
-  return port;
 }
 
 interface LinesInput {
@@ -253,6 +223,10 @@ exec /bin/sh -c "$*"
 // The toolchain fakes answer as a ready machine unless a variable says otherwise.
 const FAKE_BUN = `#!/bin/sh
 [ "$1" = --version ] && echo "\${FAKE_BUN_VERSION:-${BUN_PIN}}"
+if [ "$1" = tooling/worktree/shared-services-check.ts ]; then
+  printf '%b' "\${FAKE_SHARED_OUTPUT:-}"
+  exit "\${FAKE_SHARED_STATUS:-0}"
+fi
 `;
 const FAKE_MISE = `#!/bin/sh
 [ "$1" = --version ] && echo "2026.9.0 linux-x64 (2026-09-01)"
@@ -533,15 +507,7 @@ describe('hosts:check', () => {
           { ...machine({ name: 'm', clonePath: '/c' }), services: 'cloud' },
         ],
       },
-      'machines[0].services must be "local" or "tunnel"',
-    ],
-    [
-      {
-        machines: [
-          { ...machine({ name: 'm', clonePath: '/c' }), services: 'tunnel' },
-        ],
-      },
-      'machines[0].tunnelPostgresPort must be a positive integer',
+      'machines[0].services must be "local" or "shared"',
     ],
     [
       {
@@ -568,7 +534,7 @@ describe('hosts:check', () => {
       { machines: [{ ...machine({ name: 'm', clonePath: '/c' }), port: 1 }] },
       'machines[0].port is not a known field',
     ],
-    [{ local: { name: 'here' } }, 'local.services must be "local" or "tunnel"'],
+    [{ local: { name: 'here' } }, 'local.services must be "local" or "shared"'],
     ['{ "machines": [', 'is not valid JSON'],
   ])('refuses a malformed hosts file, naming the field (%#)', (content, problem) => {
     writeHosts({ content });
@@ -809,46 +775,51 @@ describe('hosts:check', () => {
     ).toBe(1);
   });
 
-  it('fails a tunnel-mode machine whose tunnelled PostgreSQL port does not answer', async () => {
+  it("checks a shared-mode machine's services host with the clone's own check", () => {
     const remote = cloneChurch({ name: 'remote' });
-    const open = await listen();
-    const openPort = portOf(open);
-    const shutPort = await closedPort();
+    const host = 'services.example.ts.net';
+    remoteEnv({
+      target: 'tester@machine-a',
+      env: { FAKE_SHARED_OUTPUT: `✓ shared services answer on ${host}\\n` },
+    });
+    remoteEnv({
+      target: 'tester@machine-c',
+      env: {
+        FAKE_SHARED_OUTPUT: `✖ The shared services host ${host} does not answer on PostgreSQL (5444).\\nNothing was generated and nothing falls back to local services.\\nTo work with local services instead, remove CHURCH_SERVICES_HOST.\\n`,
+        FAKE_SHARED_STATUS: '1',
+      },
+    });
+    const shared = (name: string) => ({
+      ...machine({ name, clonePath: remote }),
+      services: 'shared',
+    });
     writeHosts({
       content: {
         machines: [
-          {
-            ...machine({ name: 'machine-a', clonePath: remote }),
-            services: 'tunnel',
-            tunnelPostgresPort: openPort,
-          },
-          {
-            ...machine({ name: 'machine-b', clonePath: remote }),
-            services: 'tunnel',
-            tunnelPostgresPort: shutPort,
-          },
+          shared('machine-a'),
+          shared('machine-b'),
+          shared('machine-c'),
         ],
       },
     });
 
-    try {
-      const a = run({ args: ['machine-a'] });
-      const b = run({ args: ['machine-b'] });
-      const noDocker =
-        "a machine without Docker can't take workers until #1217";
+    const a = run({ args: ['machine-a'] });
+    const b = run({ args: ['machine-b'] });
+    const c = run({ args: ['machine-c'] });
 
-      expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
-        `  pass  services: tunnel mode, and the tunnelled PostgreSQL port ${openPort} answers`,
-      ]);
-      expect(a.status).toBe(0);
-      expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
-        `  fail  services: tunnel mode, but nothing answers on 127.0.0.1:${shutPort}; fix: correct tunnelPostgresPort in the hosts file; ${noDocker}`,
-      ]);
-      expect(b.status).toBe(1);
-      expect(b.stdout).toEndWith('not ready: machine-b\n');
-    } finally {
-      open.close();
-    }
+    expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
+      `  pass  services: shared mode, and the services host ${host} answers`,
+    ]);
+    expect(a.status).toBe(0);
+    expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
+      '  fail  services: shared mode, but church-shared.env sets no CHURCH_SERVICES_HOST; fix: set CHURCH_SERVICES_HOST and CHURCH_MACHINE there (docs/agents/tooling.md, Shared services)',
+    ]);
+    expect(b.status).toBe(1);
+    expect(checkLines({ stdout: c.stdout, check: 'services' })).toEqual([
+      `  fail  services: shared mode, but The shared services host ${host} does not answer on PostgreSQL (5444).; fix: wait for the services host to answer, or correct church-shared.env`,
+    ]);
+    expect(c.status).toBe(1);
+    expect(c.stdout).toEndWith('not ready: machine-c\n');
   });
 
   it('fails a local-mode machine whose Docker is not usable, or missing', () => {
@@ -870,7 +841,8 @@ describe('hosts:check', () => {
     const a = run({ args: ['machine-a'] });
     const b = run({ args: ['machine-b'] });
 
-    const noDocker = "a machine without Docker can't take workers until #1217";
+    const noDocker =
+      'without Docker, switch the machine to shared services (docs/agents/tooling.md, Shared services)';
     expect(a.status).toBe(1);
     expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
       `  fail  services: local mode, but Docker is not usable: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?; fix: start Docker and let this user reach its socket; ${noDocker}`,
@@ -893,8 +865,7 @@ describe('hosts:check', () => {
           machine({ name: 'machine-a', clonePath: remote }),
           {
             ...machine({ name: 'machine-b', clonePath: remote }),
-            services: 'tunnel',
-            tunnelPostgresPort: 1,
+            services: 'shared',
           },
         ],
       },

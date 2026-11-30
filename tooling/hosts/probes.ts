@@ -436,8 +436,9 @@ const worktrunk: Probe = {
   },
 };
 
-/** No tunnel stands in for local services: #1217 plans pointing at another machine's. */
-const NO_DOCKER = "a machine without Docker can't take workers until #1217";
+/** A machine without Docker uses the shared services host instead (ADR-0018). */
+const NO_DOCKER =
+  'without Docker, switch the machine to shared services (docs/agents/tooling.md, Shared services)';
 
 // `docker info` reads the daemon's state; nothing is started.
 async function dockerUsable(context: ProbeContext): Promise<ProbeResult> {
@@ -466,39 +467,51 @@ async function dockerUsable(context: ProbeContext): Promise<ProbeResult> {
   };
 }
 
-interface TunnelInput {
-  context: ProbeContext;
-  port: number;
-}
+const SHARED_ANSWER = '✓ shared services answer on ';
 
-// Opening bash's /dev/tcp for reading connects, and closes at once.
-async function tunnelAnswers({
-  context,
-  port,
-}: TunnelInput): Promise<ProbeResult> {
-  const result = await runScript({
+// The clone's own shared-mode check: it reads church-shared.env and connects
+// to the host's PostgreSQL and storage ports, nothing else.
+async function sharedServicesAnswer(
+  context: ProbeContext,
+): Promise<ProbeResult> {
+  const result = await toolInClone({
     context,
-    script: `(: </dev/tcp/127.0.0.1/${port}) 2>/dev/null`,
+    command: 'bun tooling/worktree/shared-services-check.ts',
   });
-  if (result.status === 0) {
+  const answer = result.stdout
+    .split('\n')
+    .find((text) => text.startsWith(SHARED_ANSWER));
+  if (result.status === 0 && answer !== undefined) {
     return {
       status: 'pass',
-      message: `tunnel mode, and the tunnelled PostgreSQL port ${port} answers`,
+      message: `shared mode, and the services host ${answer.slice(SHARED_ANSWER.length)} answers`,
     };
   }
+  if (result.status === 0) {
+    return {
+      status: 'fail',
+      message:
+        'shared mode, but church-shared.env sets no CHURCH_SERVICES_HOST',
+      fix: 'set CHURCH_SERVICES_HOST and CHURCH_MACHINE there (docs/agents/tooling.md, Shared services)',
+    };
+  }
+  const outage = result.stdout
+    .split('\n')
+    .find((text) => text.startsWith('✖ '));
   return {
     status: 'fail',
-    message: `tunnel mode, but nothing answers on 127.0.0.1:${port}`,
-    fix: `correct tunnelPostgresPort in the hosts file; ${NO_DOCKER}`,
+    message: `shared mode, but ${outage?.slice(2) ?? lastOutputLine({ result })}`,
+    fix: 'wait for the services host to answer, or correct church-shared.env',
   };
 }
 
 const services: Probe = {
   check: 'services',
   run(context) {
-    const { services: mode, tunnelPostgresPort: port } = context.machine;
-    if (mode === 'local' || port === undefined) return dockerUsable(context);
-    return tunnelAnswers({ context, port });
+    if (context.machine.services === 'shared') {
+      return sharedServicesAnswer(context);
+    }
+    return dockerUsable(context);
   },
 };
 

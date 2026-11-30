@@ -22,8 +22,8 @@ import { readWrapperTree } from './wrapper-tree';
  *   request is closed. A branch checked out in a worktree is never deleted.
  *   The rest are listed with the reason each was kept.
  * - Reported, never deleted: each machine's extra worktrees and the output of
- *   `bun run db:prune`, which is a dry run without `--apply`; skipped on a
- *   `"services": "tunnel"` machine, whose PostgreSQL is shared.
+ *   `bun run db:prune`, which is a dry run without `--apply`. In shared mode
+ *   it lists only that machine's databases.
  *
  * It exits 1 when a machine can't be reached or a deletion fails.
  */
@@ -394,18 +394,8 @@ interface PruneInput {
   context: MachineContext;
 }
 
-const PRUNE_SKIPPED =
-  "skipped: tunnel mode shares PostgreSQL, so its dry run would list other machines' databases";
-
-/**
- * `bun run db:prune` without `--apply`: its dry-run report. Skipped in tunnel
- * mode: db:prune knows only its own clone's worktrees, so on a shared
- * PostgreSQL it would list every other machine's databases as stale.
- */
+/** `bun run db:prune` without `--apply`: its dry-run report. */
 async function pruneReport({ context }: PruneInput): Promise<string[]> {
-  if (context.machine.services === 'tunnel') {
-    return [line({ label: 'db:prune', text: PRUNE_SKIPPED })];
-  }
   const result = await context.runner.run(
     `cd ${cloneWord(context.machine)} && bun run db:prune 2>&1`,
   );

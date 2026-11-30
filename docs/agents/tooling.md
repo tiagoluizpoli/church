@@ -1246,11 +1246,10 @@ the combined PR merges: first as a dry run, then with `-- --apply`.
   is listed as `keep` with its reason: not merged, an open pull request, or no
   pull request.
 - **Report only.** For each machine it also lists the worktrees besides the
-  clone and, on a Docker (`"services": "local"`) machine, prints the output of
-  `bun run db:prune`, which is a dry run. On a `"services": "tunnel"` machine
-  it skips that dry run and says why: the PostgreSQL is shared, so the report
-  would list other machines' databases. It deletes neither; `wt remove`, and
-  `db:prune -- --apply` on a Docker machine only, stay the way to remove them.
+  clone and prints the output of `bun run db:prune`, which is a dry run; in
+  shared mode it lists only that machine's databases
+  ([Shared services](#shared-services)). It deletes neither; `wt remove` and
+  `db:prune -- --apply` stay the way to remove them.
 - **Exit 1** when a machine can't be reached (its section says
   `unreachable`; the others are still cleaned) or a deletion fails (`failed`,
   with git's error); also on a `gh` failure or a malformed hosts file.
@@ -1293,8 +1292,8 @@ On the new machine:
    in the clone.
 4. `gh auth login`.
 5. In the clone: `wt config state default-branch set develop`.
-6. Install Docker and let that user reach it
-   ([a machine without Docker](#a-machine-without-docker) takes no workers).
+6. Install Docker and let that user reach it, or put the machine in
+   [shared mode](#shared-services) and set `"services": "shared"`.
 7. If Orca places workers there, point the Orca project at the same clone
    path the hosts file will list. `hosts:check` can't see Orca's registrations,
    and a project path that no longer exists fails every worker start with
@@ -1323,8 +1322,7 @@ checked.
 | `name` | both | unique; what the report prints and `hosts:check` takes |
 | `ssh` | `machines` | a destination (`user@host`) or an ssh-config `Host`; one word |
 | `clonePath` | `machines` | the primary checkout there, absolute or `~/…` |
-| `services` | both | which `services` check runs: `local` (Docker there) or `tunnel` (a PostgreSQL port only); either way a machine [without Docker](#a-machine-without-docker) takes no workers |
-| `tunnelPostgresPort` | both, `tunnel` mode only | the port on `127.0.0.1` the `tunnel` check probes |
+| `services` | both | which `services` check runs: `local` (Docker there) or `shared` (the machine's [shared services](#shared-services) host) |
 | `workerCap` | both | positive integer: the most workers to run there at once |
 
 A malformed file or an unknown field is refused, naming the field.
@@ -1351,8 +1349,8 @@ so rerun after the fix.
 | `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
 | `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
 | `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
-| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket; [without Docker](#a-machine-without-docker) the machine takes no workers until #1217 |
-| | `tunnel` mode: something answers on `127.0.0.1:<tunnelPostgresPort>` (fail) | correct the entry; [without Docker](#a-machine-without-docker) the machine takes no workers until #1217 |
+| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket, or switch the machine to [shared services](#shared-services) |
+| | `shared` mode: `bun tooling/worktree/shared-services-check.ts` in the clone reports that the services host answers (fail) | set `CHURCH_SERVICES_HOST` and `CHURCH_MACHINE` in its `church-shared.env`, or wait for the host to answer |
 | `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
 | | `ss` is missing or fails (warn) | install `iproute2` |
 | `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |
@@ -1372,25 +1370,11 @@ detects.
 
 ### A machine without Docker
 
-It can't take workers yet, whatever `hosts:check` reports for it. `env:local`
-points every worktree at services on its own machine. Pointing it at another
-machine's services by host name is planned in
-[#1217](https://github.com/tiagoluizpoli/church/issues/1217).
-
-### Sharing one PostgreSQL
-
-A worktree's databases and storage bucket are named from its branch name
-alone, not its machine. So, among machines that share a PostgreSQL:
-
-- **Give every worker worktree a distinct name.** Two worktrees with the same
-  branch name, on any two machines, share databases and a bucket: their test
-  runs overwrite each other, and `wt remove` of one drops the other's.
-- **Bootstrap only one primary checkout.** Every primary checkout is
-  `develop`, so a second one would use the same `church` database.
-- **Never run `db:prune`** (with or without `--apply`) on any of them. It
-  knows only its own clone's worktrees, so it lists every other machine's
-  databases as stale, and `--apply` drops them. `wrapper:cleanup` runs its
-  dry run only on Docker machines and skips it in `tunnel` mode.
+It takes workers in [shared mode](#shared-services): its `church-shared.env`
+names the services host and the machine's slug, and its hosts entry says
+`"services": "shared"`. Every database and bucket name then carries the slug,
+so machines never share one, and `db:prune` and `wrapper:cleanup` see only
+their own machine's.
 
 ## Rule inventory
 

@@ -48,7 +48,7 @@ export class OutboxPoller implements IOutboxPoller {
       // constraint message quoting an email address) — spec §6.6 requires
       // logs stay redacted, so only the error's type is reported here.
       const name = error instanceof Error ? error.name : 'UnknownError';
-      console.error(`[OutboxPoller] drain tick failed: ${name}`);
+      this.options.logError(`[OutboxPoller] drain tick failed: ${name}`);
     } finally {
       this.isDraining = false;
     }

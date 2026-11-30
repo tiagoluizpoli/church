@@ -34,7 +34,10 @@ agreed plan.
 - **The shared credentials are not administrative.** The database role has
   `CREATEDB` and owns only the databases it creates, so no command may rely on
   superuser rights: a forced drop ends only that role's sessions, and
-  `btree_gist` is a trusted extension that a database owner can install. The
+  `btree_gist` is a trusted extension that a database owner can install. Its
+  one extra grant is `SET` on `session_replication_role`, which test database
+  resets need (`GRANT SET ON PARAMETER session_replication_role TO
+  church_worktrees;`, PostgreSQL 15+). The
   storage key reaches only `church-*` buckets, and listing them for prune
   needs only `ListAllMyBuckets`.
 - **In shared mode, no command starts local containers.**

@@ -3,6 +3,13 @@
 # every config file is inline below. Secrets come from the Dokploy environment.
 # Every port binds the homelab's tailnet address only (TAILNET_IP), never the LAN.
 x-tailnet-ip: &tailnet-ip ${TAILNET_IP:?TAILNET_IP is the homelab tailnet address}
+# Probe every 5 s while starting, so depends_on (service_healthy) waits seconds, not a minute.
+x-healthcheck-timing: &healthcheck-timing
+  interval: 60s
+  timeout: 10s
+  retries: 3
+  start_period: 120s
+  start_interval: 5s
 
 services:
   glitchtip:
@@ -23,8 +30,7 @@ services:
       ENABLE_ORGANIZATION_CREATION: "False"
       GLITCHTIP_ENABLE_LOGS: "False"
       GLITCHTIP_ENABLE_UPTIME: "False"
-      # ADR 0014: one instance can't keep development 30 days and the others 90,
-      # so every environment keeps the lower number.
+      # ADR 0014: error events are kept 30 days in every environment.
       GLITCHTIP_RETENTION_DAYS: "30"
       DJANGO_SUPERUSER_PASSWORD: ${GLITCHTIP_ADMIN_PASSWORD:?GLITCHTIP_ADMIN_PASSWORD is required}
     ports:
@@ -34,6 +40,9 @@ services:
     volumes:
       - glitchtip-uploads:/code/uploads
     networks: [default, database]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/_health/', timeout=5)"]
+      <<: *healthcheck-timing
 
   loki:
     image: grafana/loki:3.7.11
@@ -49,6 +58,10 @@ services:
         host_ip: *tailnet-ip
     volumes:
       - loki-data:/loki
+    # The images have no shell or HTTP client; the binaries probe /ready themselves.
+    healthcheck:
+      test: ["CMD", "/usr/bin/loki", "-health", "-health.url=http://localhost:3100/ready"]
+      <<: *healthcheck-timing
 
   tempo:
     image: grafana/tempo:3.1.1
@@ -65,6 +78,9 @@ services:
         host_ip: *tailnet-ip
     volumes:
       - tempo-data:/var/tempo
+    healthcheck:
+      test: ["CMD", "/tempo", "-health", "-health.url=http://localhost:3200/ready"]
+      <<: *healthcheck-timing
 
   grafana:
     image: grafana/grafana:13.3.2
@@ -89,7 +105,14 @@ services:
         host_ip: *tailnet-ip
     volumes:
       - grafana-data:/var/lib/grafana
-    depends_on: [loki, tempo]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/health"]
+      <<: *healthcheck-timing
+    depends_on:
+      loki:
+        condition: service_healthy
+      tempo:
+        condition: service_healthy
 
   # The homelab's log shipper; the VPS runs the same config in its own compose.
   alloy:
@@ -106,7 +129,13 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy
-    depends_on: [loki]
+    # No HTTP client in the image: bash asks Alloy's own /-/ready.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      <<: *healthcheck-timing
+    depends_on:
+      loki:
+        condition: service_healthy
 
 configs:
   loki:
@@ -168,10 +197,10 @@ configs:
             path: /var/tempo/wal
           s3:
             bucket: observability-tempo
-            endpoint: ${OBSERVABILITY_S3_HOST}
+            endpoint: ${OBSERVABILITY_S3_HOST:?OBSERVABILITY_S3_HOST is required}
             region: us-east-1
-            access_key: ${OBSERVABILITY_S3_ACCESS_KEY}
-            secret_key: ${OBSERVABILITY_S3_SECRET_KEY}
+            access_key: ${OBSERVABILITY_S3_ACCESS_KEY:?OBSERVABILITY_S3_ACCESS_KEY is required}
+            secret_key: ${OBSERVABILITY_S3_SECRET_KEY:?OBSERVABILITY_S3_SECRET_KEY is required}
             forcepathstyle: true
       # Traces carry what logs carry, so they keep the shortest log retention (7 days).
       backend_worker:
@@ -291,7 +320,7 @@ configs:
                   model:
                     refId: A
                     queryType: instant
-                    expr: sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" [10m]))
+                    expr: sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" | json | level >= 50 [10m]))
                 - refId: B
                   datasourceUid: __expr__
                   model: { refId: B, type: reduce, expression: A, reducer: last }

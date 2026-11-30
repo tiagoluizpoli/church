@@ -37,7 +37,8 @@ services:
       - uptime-kuma-data:/app/data
   # Ships staging and production logs to Loki on the homelab over the tailnet.
   # Host networking, like Kuma: FORWARD drops tailnet traffic from compose networks.
-  # Same config as the homelab's (homelab.compose.yml); keep the two in step.
+  # Same config as the homelab's (homelab.compose.yml), held equal by
+  # tooling/tests/deployment/observability-compose.test.ts.
   alloy:
     image: grafana/alloy:v1.22.0
     restart: unless-stopped
@@ -54,6 +55,12 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy
+    # No HTTP client in the image: bash asks Alloy's own /-/ready.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/100.119.105.21/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
 volumes:
   ntfy-data:
   uptime-kuma-data:

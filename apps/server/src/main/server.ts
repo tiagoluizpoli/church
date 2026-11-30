@@ -60,6 +60,7 @@ async function start(): Promise<void> {
     drainer: root.outboxDrainer,
     intervalMs: env.OUTBOX_POLL_INTERVAL_MS,
     batchSize: env.OUTBOX_DRAIN_BATCH_SIZE,
+    logError: (message) => app.log.error(message),
   });
   outboxPoller.start();
 

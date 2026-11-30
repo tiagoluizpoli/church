@@ -23,7 +23,6 @@ import type {
   ExportSelectProps,
   FormatChoice,
   ScheduleExportProps,
-  SplitQueryInput,
 } from '@/features/scheduling/components/prepare/schedule-export.types';
 import {
   cycleSpan,
@@ -35,6 +34,7 @@ import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/s
 import {
   FILE_PARAMS,
   ScheduleExportPreview,
+  splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type { ExportSplitBy } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import { ScheduleExportSplitPicker } from '@/features/scheduling/components/prepare/schedule-export-split-picker';
@@ -58,11 +58,6 @@ const FORMATS = [
 
 /** Separar's ways in the list's resting order. */
 const SPLITS: readonly ExportSplitBy[] = ['group', 'week', 'sector', 'role'];
-
-/** The split as a query: left out when it keeps one part, the server's default. */
-function splitQuery({ split }: SplitQueryInput) {
-  return split.length === 0 ? {} : { split: split.join(',') };
-}
 
 /** One setting of the strip: a label over a select of its options. */
 function ExportSelect({
@@ -154,21 +149,20 @@ export function ScheduleExport({
       // The workbook is built here: the server's settings fetch nothing for it.
       format: format === 'xlsx' ? 'cards' : format,
       range,
-      ...splitQuery({ split: chosenSplit }),
+      split: chosenSplit,
     },
   };
   // The server renders only what the leader asked to see: the first preview
   // on opening, then each Atualizar prévia; settings changes alone send nothing.
   const [applied, setApplied] = useState<AppliedExport | null>(null);
   const shown = applied ?? current;
-  useEffect(() => {
-    if (ready && !applied) setApplied(current);
-  });
+  // Set while rendering, so the first preview's requests start with this render.
+  if (ready && !applied) setApplied(current);
   const changing =
     applied !== null && JSON.stringify(applied) !== JSON.stringify(current);
   const query = {
     ...shown.settings.range,
-    ...(shown.settings.split ? { split: shown.settings.split } : {}),
+    ...splitQuery({ split: shown.settings.split }),
   };
   const { data: exported, error: refused } = useQuery({
     queryKey: [

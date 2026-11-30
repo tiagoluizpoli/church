@@ -44,9 +44,10 @@ export interface WeekOfInput {
   range: ScheduleExportRange;
 }
 
-export interface RowsByInput {
+export interface RowsByInput<Key> {
   rows: ScheduleExportRow[];
-  key: (row: ScheduleExportRow) => string | null;
+  /** Null leaves the row out. */
+  key: (row: ScheduleExportRow) => Key | null;
 }
 
 export interface ScheduleExportSingles {

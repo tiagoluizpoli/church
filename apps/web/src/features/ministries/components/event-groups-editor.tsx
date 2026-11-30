@@ -27,7 +27,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { FormControlSizeProvider } from '@/components/ui/form-control-size';
+import {
+  FormControlSizeProvider,
+  useFormControlSize,
+} from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -64,7 +67,8 @@ export function EventGroupsEditor({
       to="/app/schedules/$ministryId/$cycleId/assign"
       params={{ ministryId, cycleId }}
       search={{ export: true }}
-      className="inline-flex min-h-11 items-center text-primary text-sm underline underline-offset-2 md:min-h-0"
+      // A 44px hit area on a phone without a taller header row.
+      className="relative text-primary text-sm underline underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-3 after:content-['']"
     >
       {m.event_groups_back_to_schedule()}
     </Link>
@@ -384,6 +388,7 @@ function GroupCard({
   const ownerOf = (templateId: string) =>
     groups.find((other) => other.templateIds.includes(templateId));
   const label = group.name;
+  const iconSize = useFormControlSize() === 'touch' ? 'icon-touch' : 'icon';
   return (
     <fieldset
       aria-label={label}
@@ -402,8 +407,7 @@ function GroupCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="max-md:size-11"
+          size={iconSize}
           disabled={first}
           aria-label={m.event_groups_move_up({ group: label })}
           onClick={onMoveUp}
@@ -413,8 +417,7 @@ function GroupCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="max-md:size-11"
+          size={iconSize}
           disabled={last}
           aria-label={m.event_groups_move_down({ group: label })}
           onClick={onMoveDown}
@@ -424,8 +427,7 @@ function GroupCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="max-md:size-11"
+          size={iconSize}
           aria-label={m.event_groups_delete_group({ group: label })}
           onClick={onDelete}
         >

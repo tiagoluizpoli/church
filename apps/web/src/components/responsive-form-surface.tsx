@@ -32,7 +32,7 @@ export interface ResponsiveFormSurfaceProps {
   /** Optional bounded review layout with a fixed summary and actions. */
   reviewSummary?: ReactNode;
   reviewBodyLabel?: string;
-  /** With `reviewSummary`, a near-full-sidth review. Without it, a wide
+  /** With `reviewSummary`, a near-full-width review. Without it, a wide
    * form dialog whose body scrolls between a fixed header and footer. */
   wide?: boolean;
   /** With `wide`, a preview dialog as large as the screen allows, at a fixed

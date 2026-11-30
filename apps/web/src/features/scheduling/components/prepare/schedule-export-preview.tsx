@@ -13,6 +13,7 @@ import type {
   ReadExportPagesInput,
   ScheduleExportPreviewProps,
   ScheduleExportSettings,
+  SplitQueryInput,
 } from './schedule-export-preview.types';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,11 @@ export const FILE_PARAMS = {
   pdf: { format: 'pdf' },
   png: { format: 'png' },
 } as const satisfies Record<ExportFormat, object>;
+
+/** Separar as a query: left out when it keeps one part, the server's default. */
+export function splitQuery({ split }: SplitQueryInput) {
+  return split.length === 0 ? {} : { split: split.join(',') };
+}
 
 export function isNotFound(error: unknown): boolean {
   return isAxiosError(error) && error.response?.status === 404;
@@ -70,13 +76,13 @@ function readPreviewPages({
   split,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
   return readExportPages({
-    byPart: format !== 'pdf' && split !== undefined,
+    byPart: format !== 'pdf' && split.length > 0,
     read: ({ page, part }) =>
       exportApi.getScheduleExportPreview(ministryId, cycleId, {
         ...FILE_PARAMS[format],
         page,
         ...range,
-        ...(split ? { split } : {}),
+        ...splitQuery({ split }),
         ...(part ? { part } : {}),
       }),
   });

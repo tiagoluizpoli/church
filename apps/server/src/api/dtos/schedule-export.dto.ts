@@ -49,18 +49,28 @@ const rangeSchema = z.object({
   to: calendarDaySchema,
 });
 
-const splitBySchema = z.enum(['group', 'week', 'sector', 'role']);
+/** `all` unsplit; else the Event group (`group`, `catchAll`), week, Sector or Role a part holds. */
+const partKindSchema = z.enum([
+  'all',
+  'group',
+  'catchAll',
+  'week',
+  'sector',
+  'role',
+]);
+const partStepKindSchema = partKindSchema.exclude(['all']);
+/** What Separar cuts by: the catch-all is a group cut's leftover, never a choice. */
+const splitBySchema = partStepKindSchema.exclude(['catchAll']);
 
 /** One cut on a part's way down Separar's order. */
 const partStepSchema = z.object({
-  kind: z.enum(['group', 'catchAll', 'week', 'sector', 'role']),
+  kind: partStepKindSchema,
   name: z.string().nullable(),
   week: rangeSchema.nullable(),
 });
 
 const partSchema = z.object({
-  /** `all` unsplit; else the Event group (`group`, `catchAll`), week, Sector or Role it holds. */
-  kind: z.enum(['all', 'group', 'catchAll', 'week', 'sector', 'role']),
+  kind: partKindSchema,
   /** The group, Sector or Role name; null for `all`, a week and a default-named catch-all. */
   name: z.string().nullable(),
   /** A week part's Monday to Sunday, kept inside the range. */

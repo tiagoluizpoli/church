@@ -121,6 +121,18 @@ const PROJECAO_TWO_PLACEMENTS = [
   { role: 'Operador de Projeção', sector: 'Kids', peopleNeeded: 1 },
 ] as const;
 
+const PROJECAO_TEMPLO_ONLY = [
+  { role: 'Operador de Projeção', sector: 'Templo', peopleNeeded: 1 },
+] as const;
+
+const INTERCESSAO_BLOCK = [
+  { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
+] as const;
+
+const ESTACIONAMENTO_BLOCK = [
+  { role: 'Orientador de Estacionamento', sector: 'Pátio', peopleNeeded: 4 },
+] as const;
+
 /** Igreja Semente's gatherings, in America/Sao_Paulo. */
 export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
   templates: [
@@ -226,16 +238,12 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
     serveGatherings({
       ministry: PROJECAO,
       blocks: {
-        'sunday-08:00': [
-          { role: 'Operador de Projeção', sector: 'Templo', peopleNeeded: 1 },
-        ],
+        'sunday-08:00': PROJECAO_TEMPLO_ONLY,
         'sunday-10:30': PROJECAO_TWO_PLACEMENTS,
         'sunday-18:30': PROJECAO_TWO_PLACEMENTS,
         'wednesday-20:00': PROJECAO_TWO_PLACEMENTS,
         'day15-07:00': null,
-        'first-sunday-08:00': [
-          { role: 'Operador de Projeção', sector: 'Templo', peopleNeeded: 1 },
-        ],
+        'first-sunday-08:00': PROJECAO_TEMPLO_ONLY,
         'first-sunday-10:30': PROJECAO_TWO_PLACEMENTS,
         'first-sunday-18:30': PROJECAO_TWO_PLACEMENTS,
       },
@@ -256,83 +264,27 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
     serveGatherings({
       ministry: INTERCESSAO,
       blocks: {
-        'sunday-08:00': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
-        'sunday-10:30': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
-        'sunday-18:30': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
-        'wednesday-20:00': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
+        'sunday-08:00': INTERCESSAO_BLOCK,
+        'sunday-10:30': INTERCESSAO_BLOCK,
+        'sunday-18:30': INTERCESSAO_BLOCK,
+        'wednesday-20:00': INTERCESSAO_BLOCK,
         'day15-07:00': null,
-        'first-sunday-08:00': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
-        'first-sunday-10:30': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
-        'first-sunday-18:30': [
-          { role: 'Intercessor', sector: 'Sala de Oração', peopleNeeded: 8 },
-        ],
+        'first-sunday-08:00': INTERCESSAO_BLOCK,
+        'first-sunday-10:30': INTERCESSAO_BLOCK,
+        'first-sunday-18:30': INTERCESSAO_BLOCK,
       },
     }),
     serveGatherings({
       ministry: ESTACIONAMENTO,
       blocks: {
-        'sunday-08:00': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
-        'sunday-10:30': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
-        'sunday-18:30': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
-        'wednesday-20:00': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
+        'sunday-08:00': ESTACIONAMENTO_BLOCK,
+        'sunday-10:30': ESTACIONAMENTO_BLOCK,
+        'sunday-18:30': ESTACIONAMENTO_BLOCK,
+        'wednesday-20:00': ESTACIONAMENTO_BLOCK,
         'day15-07:00': null,
-        'first-sunday-08:00': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
-        'first-sunday-10:30': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
-        'first-sunday-18:30': [
-          {
-            role: 'Orientador de Estacionamento',
-            sector: 'Pátio',
-            peopleNeeded: 4,
-          },
-        ],
+        'first-sunday-08:00': ESTACIONAMENTO_BLOCK,
+        'first-sunday-10:30': ESTACIONAMENTO_BLOCK,
+        'first-sunday-18:30': ESTACIONAMENTO_BLOCK,
       },
     }),
   ],
@@ -347,9 +299,7 @@ export const IGREJA_SEMENTE_GATHERINGS: GatheringsBlueprint = {
       participations: [
         participate({
           ministry: PROJECAO,
-          needs: [
-            { role: 'Operador de Projeção', sector: 'Templo', peopleNeeded: 1 },
-          ],
+          needs: PROJECAO_TEMPLO_ONLY,
         }),
       ],
     },

@@ -1,6 +1,5 @@
 import type {
   ExportFormat,
-  ExportSplitBy,
   ScheduleExportSettings,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 
@@ -27,16 +26,16 @@ export interface ExportRange {
   to: string;
 }
 
-export interface SplitQueryInput {
-  /** In priority order; empty keeps one part. */
-  split: ExportSplitBy[];
+export interface ExportSelectOption {
+  value: string;
+  label: string;
 }
 
 export interface ExportSelectProps {
   id: string;
   label: string;
   value: string;
-  options: readonly { value: string; label: string }[];
+  options: readonly ExportSelectOption[];
   onChange: (value: string) => void;
   className?: string;
 }

@@ -266,8 +266,11 @@ function weekOf({ day, range }: WeekOfInput): ScheduleExportRange {
 }
 
 /** The rows under each key, keys in first-seen order; a null key is left out. */
-function rowsBy({ rows, key }: RowsByInput): Map<string, ScheduleExportRow[]> {
-  const byKey = new Map<string, ScheduleExportRow[]>();
+function rowsBy<Key>({
+  rows,
+  key,
+}: RowsByInput<Key>): Map<Key, ScheduleExportRow[]> {
+  const byKey = new Map<Key, ScheduleExportRow[]>();
   for (const row of rows) {
     const value = key(row);
     if (value === null) continue;
@@ -295,20 +298,17 @@ function cutRows({
   if (by === 'group') {
     const { groups, catchAllName } = context.setup;
     if (groups.length === 0) return null;
-    const groupByTemplateId = new Map<string, string>();
-    for (const [index, group] of groups.entries()) {
-      for (const template of group.templates) {
-        groupByTemplateId.set(template.id, String(index));
-      }
-    }
-    const byGroup = rowsBy({
-      rows,
-      key: (row) =>
-        (row.eventTemplateId && groupByTemplateId.get(row.eventTemplateId)) ??
-        'catchAll',
-    });
-    const cuts: RowCut[] = groups.flatMap((group, index) => {
-      const groupRows = byGroup.get(String(index));
+    const groupByTemplateId = new Map(
+      groups.flatMap((group) =>
+        group.templates.map((template) => [template.id, group] as const),
+      ),
+    );
+    const groupOf = (row: ScheduleExportRow) =>
+      (row.eventTemplateId && groupByTemplateId.get(row.eventTemplateId)) ||
+      null;
+    const byGroup = rowsBy({ rows, key: groupOf });
+    const cuts: RowCut[] = groups.flatMap((group) => {
+      const groupRows = byGroup.get(group);
       return groupRows
         ? [
             {
@@ -318,8 +318,8 @@ function cutRows({
           ]
         : [];
     });
-    const rest = byGroup.get('catchAll');
-    return rest
+    const rest = rows.filter((row) => groupOf(row) === null);
+    return rest.length > 0
       ? [
           ...cuts,
           {

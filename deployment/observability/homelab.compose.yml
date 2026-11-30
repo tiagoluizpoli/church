@@ -30,8 +30,7 @@ services:
       ENABLE_ORGANIZATION_CREATION: "False"
       GLITCHTIP_ENABLE_LOGS: "False"
       GLITCHTIP_ENABLE_UPTIME: "False"
-      # ADR 0014: one instance can't keep development 30 days and the others 90,
-      # so every environment keeps the lower number.
+      # ADR 0014: error events are kept 30 days in every environment.
       GLITCHTIP_RETENTION_DAYS: "30"
       DJANGO_SUPERUSER_PASSWORD: ${GLITCHTIP_ADMIN_PASSWORD:?GLITCHTIP_ADMIN_PASSWORD is required}
     ports:

@@ -2,7 +2,9 @@
 
 ## Status
 
-accepted ([#902](https://github.com/tiagoluizpoli/church/issues/902))
+accepted ([#902](https://github.com/tiagoluizpoli/church/issues/902)); amended 2026-11-30
+([#920](https://github.com/tiagoluizpoli/church/issues/920)): error events are kept 30 days in
+every environment.
 
 ## Context
 
@@ -16,7 +18,11 @@ The app holds Church Members' personal data: names, emails, availability and Min
 - **SQL in spans.** Spans record the query text, never its parameter values.
 - **Browser reports.** The web sends crash reports through our own API (the Sentry SDK `tunnel` option). The server scrubs them again under these rules before forwarding them to the error tracker.
 - **No session replay.** Replay would record members' data on screen, so it is never enabled.
-- **Retention.** Production and staging keep logs 30 days and error events 90 days. Development keeps logs 7 days and error events 30 days. Each tool's own configuration holds these numbers. A tool that can't match a number exactly is set lower, never higher.
+- **Retention.** Production and staging keep logs 30 days, development 7 days. Every environment keeps error events 30 days. Each tool's own configuration holds these numbers. A tool that can't match a number exactly is set lower, never higher.
+
+## Amendments
+
+- **Error events are kept 30 days everywhere** (2026-11-30, owner decision, [#920](https://github.com/tiagoluizpoli/church/issues/920)). This replaces "error events 90 days" for production and staging. GlitchTip's retention applies to the whole instance, and one instance serves every environment, so development's 30 days sets the floor. Keeping 90 days for production and staging would need a second GlitchTip for development.
 
 ## Consequences
 

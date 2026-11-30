@@ -6,7 +6,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createNonSuperuserRole,
   type NonSuperuserRole,
+  roleSuite,
 } from './non-superuser-role';
+import { dropDatabase } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import { integrationWorkerDatabaseName } from '@/integration-worker-database-name';
 import {
@@ -55,6 +57,9 @@ const journal = JSON.parse(
 ) as MigrationJournal;
 
 const integrationDatabaseUrl = getIntegrationDatabaseUrl();
+const describeCreatingRoles = await roleSuite({
+  serverUrl: integrationDatabaseUrl,
+});
 
 interface DatabaseInput {
   database: string;
@@ -147,7 +152,7 @@ async function dropScratchDatabases(): Promise<void> {
     WORKER_DATABASE,
     ...POOL_CLOSE_RACE_DATABASES,
   ]) {
-    await adminPool.query(`drop database if exists "${database}" with (force)`);
+    await dropDatabase({ admin: adminPool, database });
   }
 }
 
@@ -419,15 +424,13 @@ describe('provisionDatabases', () => {
     ) {
       await Promise.all(
         POOL_CLOSE_RACE_DATABASES.map(async (database) => {
-          await adminPool.query(
-            `drop database if exists "${database}" with (force)`,
-          );
+          await dropDatabase({ admin: adminPool, database });
           await adminPool.query(`create database "${database}"`);
           await queryDatabase({
             database,
             sql: 'select 1',
             racePoolClose: async () => {
-              await adminPool.query(`drop database "${database}" with (force)`);
+              await dropDatabase({ admin: adminPool, database });
             },
           });
         }),
@@ -435,94 +438,101 @@ describe('provisionDatabases', () => {
     }
   });
 
-  describe('as a non-superuser role that owns only what it creates', () => {
-    let role: NonSuperuserRole;
+  describeCreatingRoles(
+    'as a non-superuser role that owns only what it creates',
+    () => {
+      let role: NonSuperuserRole;
 
-    interface RoleUrlInput extends DatabaseInput {
-      role: NonSuperuserRole;
-    }
-
-    function roleUrlFor(input: RoleUrlInput): string {
-      const url = new URL(input.role.serverUrl);
-      url.pathname = `/${input.database}`;
-      url.search = '';
-      return url.toString();
-    }
-
-    beforeEach(async () => {
-      role = await createNonSuperuserRole({
-        admin: adminPool,
-        serverUrl: integrationDatabaseUrl,
-        suite: 'provision',
-      });
-    });
-
-    afterEach(async () => {
-      await dropScratchDatabases();
-      await role.drop();
-    });
-
-    it('creates, marks and migrates its databases, then clones and marks a worker', async () => {
-      const urls = SCRATCH_DATABASES.map((database) =>
-        roleUrlFor({ role, database }),
-      );
-
-      const provisioned = await provisionDatabases({
-        databaseUrls: urls,
-        machine: 'laptop',
-      });
-      const clones = await cloneDatabasesFromTemplate({
-        templateUrl: roleUrlFor({ role, database: INT_DATABASE }),
-        databaseNames: [WORKER_DATABASE],
-        machine: 'laptop',
-      });
-
-      expect(provisioned).toEqual(
-        SCRATCH_DATABASES.map((database) => ({ database, created: true })),
-      );
-      expect(clones).toEqual([{ database: WORKER_DATABASE, replaced: false }]);
-      for (const database of [...SCRATCH_DATABASES, WORKER_DATABASE]) {
-        expect(await databaseComment({ database })).toBe(
-          'church-machine:laptop',
-        );
-        expect(await appliedMigrations({ database })).toBe(
-          journal.entries.length,
-        );
+      interface RoleUrlInput extends DatabaseInput {
+        role: NonSuperuserRole;
       }
-      const owners = await adminPool.query(
-        'select pg_get_userbyid(datdba) as owner from pg_database where datname = any($1)',
-        [SCRATCH_DATABASES],
-      );
-      expect(owners.rows.map(({ owner }) => owner)).toEqual(
-        SCRATCH_DATABASES.map(() => role.name),
-      );
-    });
 
-    it('replaces its own worker clone that has a session open', async () => {
-      await provisionDatabases({
-        databaseUrls: [roleUrlFor({ role, database: INT_DATABASE })],
-      });
-      const templateUrl = roleUrlFor({ role, database: INT_DATABASE });
-      await cloneDatabasesFromTemplate({
-        templateUrl,
-        databaseNames: [WORKER_DATABASE],
-      });
-      const session = new pg.Client({
-        connectionString: roleUrlFor({ role, database: WORKER_DATABASE }),
-      });
-      session.on('error', () => {});
-      await session.connect();
+      function roleUrlFor(input: RoleUrlInput): string {
+        const url = new URL(input.role.serverUrl);
+        url.pathname = `/${input.database}`;
+        url.search = '';
+        return url.toString();
+      }
 
-      try {
+      beforeEach(async () => {
+        role = await createNonSuperuserRole({
+          admin: adminPool,
+          serverUrl: integrationDatabaseUrl,
+          suite: 'provision',
+        });
+      });
+
+      afterEach(async () => {
+        await dropScratchDatabases();
+        await role.drop();
+      });
+
+      it('creates, marks and migrates its databases, then clones and marks a worker', async () => {
+        const urls = SCRATCH_DATABASES.map((database) =>
+          roleUrlFor({ role, database }),
+        );
+
+        const provisioned = await provisionDatabases({
+          databaseUrls: urls,
+          machine: 'laptop',
+        });
         const clones = await cloneDatabasesFromTemplate({
+          templateUrl: roleUrlFor({ role, database: INT_DATABASE }),
+          databaseNames: [WORKER_DATABASE],
+          machine: 'laptop',
+        });
+
+        expect(provisioned).toEqual(
+          SCRATCH_DATABASES.map((database) => ({ database, created: true })),
+        );
+        expect(clones).toEqual([
+          { database: WORKER_DATABASE, replaced: false },
+        ]);
+        for (const database of [...SCRATCH_DATABASES, WORKER_DATABASE]) {
+          expect(await databaseComment({ database })).toBe(
+            'church-machine:laptop',
+          );
+          expect(await appliedMigrations({ database })).toBe(
+            journal.entries.length,
+          );
+        }
+        const owners = await adminPool.query(
+          'select pg_get_userbyid(datdba) as owner from pg_database where datname = any($1)',
+          [SCRATCH_DATABASES],
+        );
+        expect(owners.rows.map(({ owner }) => owner)).toEqual(
+          SCRATCH_DATABASES.map(() => role.name),
+        );
+      });
+
+      it('replaces its own worker clone that has a session open', async () => {
+        await provisionDatabases({
+          databaseUrls: [roleUrlFor({ role, database: INT_DATABASE })],
+        });
+        const templateUrl = roleUrlFor({ role, database: INT_DATABASE });
+        await cloneDatabasesFromTemplate({
           templateUrl,
           databaseNames: [WORKER_DATABASE],
         });
+        const session = new pg.Client({
+          connectionString: roleUrlFor({ role, database: WORKER_DATABASE }),
+        });
+        session.on('error', () => {});
+        await session.connect();
 
-        expect(clones).toEqual([{ database: WORKER_DATABASE, replaced: true }]);
-      } finally {
-        await session.end().catch(() => {});
-      }
-    });
-  });
+        try {
+          const clones = await cloneDatabasesFromTemplate({
+            templateUrl,
+            databaseNames: [WORKER_DATABASE],
+          });
+
+          expect(clones).toEqual([
+            { database: WORKER_DATABASE, replaced: true },
+          ]);
+        } finally {
+          await session.end().catch(() => {});
+        }
+      });
+    },
+  );
 });

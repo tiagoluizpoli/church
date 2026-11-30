@@ -3,9 +3,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createNonSuperuserRole,
   type NonSuperuserRole,
+  roleSuite,
 } from './non-superuser-role';
 import {
   DatabaseDropError,
+  dropDatabase,
   dropDatabases,
   isWorktreeDatabaseName,
   listMachineMarks,
@@ -27,6 +29,8 @@ const WORKER_DATABASE = integrationWorkerDatabaseName({
   workerId: 1,
 });
 const UNREACHABLE_SERVER_URL = 'postgresql://postgres:postgres@127.0.0.1:1';
+// Under DROP DATABASE's own 5-second wait for other sessions to leave.
+const BLOCKER_LIFETIME_MS = 1000;
 
 const serverUrl = (() => {
   const url = new URL(getIntegrationDatabaseUrl());
@@ -34,6 +38,8 @@ const serverUrl = (() => {
   url.search = '';
   return url.toString();
 })();
+
+const describeCreatingRoles = await roleSuite({ serverUrl });
 
 const adminPool = new pg.Pool({ connectionString: serverUrl, max: 1 });
 
@@ -61,7 +67,7 @@ async function dropScratchDatabases(): Promise<void> {
     KEPT_DATABASE,
     WORKER_DATABASE,
   ]) {
-    await adminPool.query(`drop database if exists "${database}" with (force)`);
+    await dropDatabase({ admin: adminPool, database });
   }
 }
 
@@ -193,62 +199,91 @@ describe('dropDatabases', () => {
   });
 });
 
-describe('as a non-superuser role that owns only what it creates', () => {
-  let role: NonSuperuserRole;
+describeCreatingRoles(
+  'as a non-superuser role that owns only what it creates',
+  () => {
+    let role: NonSuperuserRole;
 
-  beforeEach(async () => {
-    await dropScratchDatabases();
-    role = await createNonSuperuserRole({
-      admin: adminPool,
-      serverUrl,
-      suite: 'drop',
-    });
-    const roleAdmin = new pg.Client({ connectionString: role.serverUrl });
-    await roleAdmin.connect();
-    try {
-      for (const database of SCRATCH_DATABASES) {
-        await roleAdmin.query(`create database "${database}"`);
-        await roleAdmin.query(
-          `comment on database "${database}" is 'church-machine:laptop'`,
-        );
+    beforeEach(async () => {
+      await dropScratchDatabases();
+      role = await createNonSuperuserRole({
+        admin: adminPool,
+        serverUrl,
+        suite: 'drop',
+      });
+      const roleAdmin = new pg.Client({ connectionString: role.serverUrl });
+      await roleAdmin.connect();
+      try {
+        for (const database of SCRATCH_DATABASES) {
+          await roleAdmin.query(`create database "${database}"`);
+          await roleAdmin.query(
+            `comment on database "${database}" is 'church-machine:laptop'`,
+          );
+        }
+      } finally {
+        await roleAdmin.end();
       }
-    } finally {
-      await roleAdmin.end();
-    }
-  });
+    });
 
-  afterEach(async () => {
-    await dropScratchDatabases();
-    await role.drop();
-  });
+    afterEach(async () => {
+      await dropScratchDatabases();
+      await role.drop();
+    });
 
-  it('lists and reads the marks of its databases, then drops one its own session holds open', async () => {
-    const [target = ''] = SCRATCH_DATABASES;
-    const sessionUrl = new URL(role.serverUrl);
-    sessionUrl.pathname = `/${target}`;
-    const session = new pg.Client({ connectionString: sessionUrl.toString() });
-    session.on('error', () => {});
-    await session.connect();
-
-    try {
-      const databases = await listWorktreeDatabases({
-        serverUrl: role.serverUrl,
+    it('lists and reads the marks of its databases, then drops one its own session holds open', async () => {
+      const [target = ''] = SCRATCH_DATABASES;
+      const sessionUrl = new URL(role.serverUrl);
+      sessionUrl.pathname = `/${target}`;
+      const session = new pg.Client({
+        connectionString: sessionUrl.toString(),
       });
-      const marks = await listMachineMarks({ serverUrl: role.serverUrl });
-      const dropped = await dropDatabases({
-        serverUrl: role.serverUrl,
-        databases: [target],
-      });
+      session.on('error', () => {});
+      await session.connect();
 
-      expect(databases).toEqual(expect.arrayContaining(SCRATCH_DATABASES));
-      expect(marks.get(target)).toBe('laptop');
-      expect(dropped).toEqual([{ database: target, existed: true }]);
-      expect(await databaseExists({ database: target })).toBe(false);
-    } finally {
-      await session.end().catch(() => {});
-    }
-  });
-});
+      try {
+        const databases = await listWorktreeDatabases({
+          serverUrl: role.serverUrl,
+        });
+        const marks = await listMachineMarks({ serverUrl: role.serverUrl });
+        const dropped = await dropDatabases({
+          serverUrl: role.serverUrl,
+          databases: [target],
+        });
+
+        expect(databases).toEqual(expect.arrayContaining(SCRATCH_DATABASES));
+        expect(marks.get(target)).toBe('laptop');
+        expect(dropped).toEqual([{ database: target, existed: true }]);
+        expect(await databaseExists({ database: target })).toBe(false);
+      } finally {
+        await session.end().catch(() => {});
+      }
+    });
+
+    it('drops its database while a session it may not end leaves on its own, as autovacuum does', async () => {
+      const [target = ''] = SCRATCH_DATABASES;
+      const blocker = new pg.Client({
+        connectionString: databaseUrlFor({ database: target }),
+      });
+      blocker.on('error', () => {});
+      await blocker.connect();
+      const blockerLeaves = new Promise((resolve) => {
+        setTimeout(resolve, BLOCKER_LIFETIME_MS);
+      }).then(() => blocker.end());
+
+      try {
+        const dropped = await dropDatabases({
+          serverUrl: role.serverUrl,
+          databases: [target],
+        });
+
+        expect(dropped).toEqual([{ database: target, existed: true }]);
+        expect(await databaseExists({ database: target })).toBe(false);
+      } finally {
+        await blockerLeaves.catch(() => {});
+      }
+    });
+  },
+);
 
 describe('listWorktreeDatabases', () => {
   beforeEach(async () => {

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectedDatabaseName } from '@/database-target-resolver';
+import { dropDatabase } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import {
   declaredScopedWorktree,
@@ -91,9 +92,7 @@ const adminPool = new pg.Pool({
 
 describe('db:reset:dev command', () => {
   beforeAll(async () => {
-    await adminPool.query(
-      `drop database if exists "${SCRATCH_DATABASE}" with (force)`,
-    );
+    await dropDatabase({ admin: adminPool, database: SCRATCH_DATABASE });
     await adminPool.query(`create database "${SCRATCH_DATABASE}"`);
 
     const stalePool = new pg.Pool({
@@ -102,17 +101,13 @@ describe('db:reset:dev command', () => {
     });
     stalePool.on('error', () => {});
     await stalePool.query('select 1');
-    await adminPool.query(
-      `drop database if exists "${SCRATCH_DATABASE}" with (force)`,
-    );
+    await dropDatabase({ admin: adminPool, database: SCRATCH_DATABASE });
     await stalePool.end();
     await adminPool.query(`create database "${SCRATCH_DATABASE}"`);
   });
 
   afterAll(async () => {
-    await adminPool.query(
-      `drop database if exists "${SCRATCH_DATABASE}" with (force)`,
-    );
+    await dropDatabase({ admin: adminPool, database: SCRATCH_DATABASE });
     await adminPool.end();
   });
 

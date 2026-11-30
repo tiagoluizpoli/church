@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import type pg from 'pg';
+import pg from 'pg';
+import { describe } from 'vitest';
 
 /**
  * A role like shared mode's (ADR-0018): LOGIN and CREATEDB, never a
@@ -46,4 +47,34 @@ export async function createNonSuperuserRole(
       await admin.query(`drop role if exists "${name}"`);
     },
   };
+}
+
+const ROLE_SUITE_SKIP_REASON =
+  'skipped: the connected role may not create roles, as in shared mode (ADR-0018)';
+
+export interface RoleSuiteInput {
+  /** Any URL on the integration server. */
+  serverUrl: string;
+}
+
+export type RoleSuite = (name: string, body: () => void) => void;
+
+/**
+ * `describe` for suites that create roles: they run only where the connected
+ * role is a superuser or has CREATEROLE (local mode and CI), and otherwise
+ * are skipped with the reason in their name.
+ */
+export async function roleSuite(input: RoleSuiteInput): Promise<RoleSuite> {
+  const client = new pg.Client({ connectionString: input.serverUrl });
+  await client.connect();
+  try {
+    const result = await client.query<{ allowed: boolean }>(
+      'select rolsuper or rolcreaterole as allowed from pg_roles where rolname = current_user',
+    );
+    if (result.rows[0]?.allowed) return describe;
+    return (name, body) =>
+      describe.skip(`${name} (${ROLE_SUITE_SKIP_REASON})`, body);
+  } finally {
+    await client.end();
+  }
 }

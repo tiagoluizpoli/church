@@ -1,5 +1,7 @@
 import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
+import { roleSuite } from './non-superuser-role';
+import { dropDatabase } from '@/drop-databases';
 import { provisionEnvironmentDatabase } from '@/environment-database';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import { scratchDatabaseName } from '@/scratch-database-name';
@@ -32,6 +34,7 @@ function urlFor({ database, user, password }: UrlInput): string {
 }
 
 const adminUrl = urlFor({ database: 'postgres' });
+const describeCreatingRoles = await roleSuite({ serverUrl: adminUrl });
 
 interface ConnectAsInput {
   role: string;
@@ -81,128 +84,133 @@ async function provisionBoth(): Promise<void> {
   });
 }
 
-afterAll(async () => {
-  const admin = new pg.Client({ connectionString: adminUrl });
-  await admin.connect();
-  try {
-    for (const name of [STAGING, PRODUCTION]) {
-      const identifier = admin.escapeIdentifier(name);
-      await admin.query(`DROP DATABASE IF EXISTS ${identifier} WITH (FORCE)`);
-      await admin.query(`DROP ROLE IF EXISTS ${identifier}`);
-    }
-  } finally {
-    await admin.end();
-  }
-});
-
-describe('environment databases on a shared PostgreSQL instance', () => {
-  it('lets each environment role build its own schema', async () => {
-    await provisionBoth();
-
-    await queryAs({
-      role: STAGING,
-      password: STAGING_PASSWORD,
-      database: STAGING,
-      sql: 'CREATE TABLE IF NOT EXISTS migrated (id int)',
-    });
-    const owner = await queryAs({
-      role: STAGING,
-      password: STAGING_PASSWORD,
-      database: STAGING,
-      sql: "SELECT tableowner FROM pg_tables WHERE tablename = 'migrated'",
+describeCreatingRoles(
+  'environment databases on a shared PostgreSQL instance',
+  () => {
+    afterAll(async () => {
+      const admin = new pg.Client({ connectionString: adminUrl });
+      await admin.connect();
+      try {
+        for (const name of [STAGING, PRODUCTION]) {
+          const identifier = admin.escapeIdentifier(name);
+          await dropDatabase({ admin, database: name });
+          await admin.query(`DROP ROLE IF EXISTS ${identifier}`);
+        }
+      } finally {
+        await admin.end();
+      }
     });
 
-    expect(owner.rows).toEqual([{ tableowner: STAGING }]);
-  });
+    it('lets each environment role build its own schema', async () => {
+      await provisionBoth();
 
-  it('refuses each environment role a connection to the other environment', async () => {
-    await provisionBoth();
-
-    const stagingIntoProduction = await errorCode(
-      queryAs({
+      await queryAs({
         role: STAGING,
         password: STAGING_PASSWORD,
-        database: PRODUCTION,
-        sql: 'SELECT 1',
-      }),
-    );
-    const productionIntoStaging = await errorCode(
-      queryAs({
-        role: PRODUCTION,
-        password: PRODUCTION_PASSWORD,
         database: STAGING,
-        sql: 'SELECT 1',
-      }),
-    );
+        sql: 'CREATE TABLE IF NOT EXISTS migrated (id int)',
+      });
+      const owner = await queryAs({
+        role: STAGING,
+        password: STAGING_PASSWORD,
+        database: STAGING,
+        sql: "SELECT tableowner FROM pg_tables WHERE tablename = 'migrated'",
+      });
 
-    expect(stagingIntoProduction).toBe(INSUFFICIENT_PRIVILEGE);
-    expect(productionIntoStaging).toBe(INSUFFICIENT_PRIVILEGE);
-  });
-
-  it('gives the role no server-wide privilege or membership', async () => {
-    await provisionBoth();
-
-    const role = await queryAs({
-      role: STAGING,
-      password: STAGING_PASSWORD,
-      database: STAGING,
-      sql: `SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls,
-              (SELECT count(*)::int FROM pg_auth_members m WHERE m.member = r.oid) AS memberships
-            FROM pg_roles r WHERE rolname = current_user`,
+      expect(owner.rows).toEqual([{ tableowner: STAGING }]);
     });
 
-    expect(role.rows).toEqual([
-      {
-        rolsuper: false,
-        rolcreatedb: false,
-        rolcreaterole: false,
-        rolreplication: false,
-        rolbypassrls: false,
-        memberships: 0,
-      },
-    ]);
-  });
+    it('refuses each environment role a connection to the other environment', async () => {
+      await provisionBoth();
 
-  it('reruns keep the data and rotate the password', async () => {
-    await provisionBoth();
-    await queryAs({
-      role: STAGING,
-      password: STAGING_PASSWORD,
-      database: STAGING,
-      sql: 'CREATE TABLE IF NOT EXISTS kept (id int)',
-    });
-    const rotated = 'rotated-staging-password';
-
-    await provisionEnvironmentDatabase({
-      adminUrl,
-      name: STAGING,
-      password: rotated,
-    });
-
-    const kept = await queryAs({
-      role: STAGING,
-      password: rotated,
-      database: STAGING,
-      sql: "SELECT count(*)::int AS tables FROM pg_tables WHERE tablename = 'kept'",
-    });
-    expect(kept.rows).toEqual([{ tables: 1 }]);
-    expect(
-      await errorCode(
+      const stagingIntoProduction = await errorCode(
         queryAs({
           role: STAGING,
           password: STAGING_PASSWORD,
+          database: PRODUCTION,
+          sql: 'SELECT 1',
+        }),
+      );
+      const productionIntoStaging = await errorCode(
+        queryAs({
+          role: PRODUCTION,
+          password: PRODUCTION_PASSWORD,
           database: STAGING,
           sql: 'SELECT 1',
         }),
-      ),
-    ).toBe(INVALID_PASSWORD);
-    await provisionEnvironmentDatabase({
-      adminUrl,
-      name: STAGING,
-      password: STAGING_PASSWORD,
-    });
-  });
+      );
 
+      expect(stagingIntoProduction).toBe(INSUFFICIENT_PRIVILEGE);
+      expect(productionIntoStaging).toBe(INSUFFICIENT_PRIVILEGE);
+    });
+
+    it('gives the role no server-wide privilege or membership', async () => {
+      await provisionBoth();
+
+      const role = await queryAs({
+        role: STAGING,
+        password: STAGING_PASSWORD,
+        database: STAGING,
+        sql: `SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls,
+              (SELECT count(*)::int FROM pg_auth_members m WHERE m.member = r.oid) AS memberships
+            FROM pg_roles r WHERE rolname = current_user`,
+      });
+
+      expect(role.rows).toEqual([
+        {
+          rolsuper: false,
+          rolcreatedb: false,
+          rolcreaterole: false,
+          rolreplication: false,
+          rolbypassrls: false,
+          memberships: 0,
+        },
+      ]);
+    });
+
+    it('reruns keep the data and rotate the password', async () => {
+      await provisionBoth();
+      await queryAs({
+        role: STAGING,
+        password: STAGING_PASSWORD,
+        database: STAGING,
+        sql: 'CREATE TABLE IF NOT EXISTS kept (id int)',
+      });
+      const rotated = 'rotated-staging-password';
+
+      await provisionEnvironmentDatabase({
+        adminUrl,
+        name: STAGING,
+        password: rotated,
+      });
+
+      const kept = await queryAs({
+        role: STAGING,
+        password: rotated,
+        database: STAGING,
+        sql: "SELECT count(*)::int AS tables FROM pg_tables WHERE tablename = 'kept'",
+      });
+      expect(kept.rows).toEqual([{ tables: 1 }]);
+      expect(
+        await errorCode(
+          queryAs({
+            role: STAGING,
+            password: STAGING_PASSWORD,
+            database: STAGING,
+            sql: 'SELECT 1',
+          }),
+        ),
+      ).toBe(INVALID_PASSWORD);
+      await provisionEnvironmentDatabase({
+        adminUrl,
+        name: STAGING,
+        password: STAGING_PASSWORD,
+      });
+    });
+  },
+);
+
+describe('environment database names', () => {
   it.each([
     'postgres',
     'church-staging',

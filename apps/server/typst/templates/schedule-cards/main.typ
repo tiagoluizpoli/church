@@ -105,8 +105,8 @@
   }
 }
 
-// One name per line behind a quiet drawn dot (not a glyph, so the text stays
-// "Name (Role)"); a wrapped name hangs under its own first line.
+// One name per line behind a quiet drawn dot (not a glyph, so the text holds
+// the name alone); a wrapped name hangs under its own first line.
 #let name-list(names, gap) = grid(
   columns: (auto, 1fr), column-gutter: gap / 2.4, row-gutter: gap / 3,
   ..names.map(n => (box(height: 1em, align(horizon, circle(radius: gap / 7.5, fill: mfg.lighten(35%)))), n)).flatten(),

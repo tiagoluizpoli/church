@@ -97,36 +97,71 @@ describe('the Active Church hook refusal body', () => {
 });
 
 describe('declared response statuses (#1226)', () => {
-  // The Active Church hook answers 401 without a session and 403 without a
-  // Church Membership (or, where a Volunteer profile is required, without one).
+  // The Active Church hook answers 401 without a session, 403 without a
+  // Church Membership (or, where a Volunteer profile is required, without
+  // one) and 409 until a Church is chosen; the validator answers 422 on every
+  // route with params, a query or a body.
   it.each([
-    ['getVolunteerDashboard', ['200', '401', '403', '503']],
-    ['getAssignmentDetail', ['200', '401', '403', '404', '503']],
-    ['getMinistrySchedule', ['200', '401', '403', '404', '503']],
-    ['listAvailabilityChecks', ['200', '401', '403', '503']],
-    ['getAvailabilityCheck', ['200', '401', '403', '404', '503']],
-    ['answerAvailabilityCheck', ['200', '401', '403', '404', '409', '503']],
-    ['getPublishedVolunteerSchedule', ['200', '401', '403', '503']],
-    ['raiseSwapRequest', ['201', '400', '401', '403', '404', '409', '503']],
-    ['withdrawSwapRequest', ['204', '401', '403', '404', '409', '503']],
-    ['listMinistrySwapRequests', ['200', '401', '403', '404', '503']],
-    ['keepSwapRequest', ['204', '401', '403', '404', '409', '503']],
-    ['getCycleBuilderData', ['200', '401', '403', '404', '503']],
-    ['getCycleAuditLog', ['200', '401', '403', '404', '503']],
-    ['getAssignmentProposal', ['200', '401', '403', '404', '409', '503']],
+    ['getVolunteerDashboard', ['200', '401', '403', '409', '503']],
+    ['getAssignmentDetail', ['200', '401', '403', '404', '409', '422', '503']],
+    ['getMinistrySchedule', ['200', '401', '403', '404', '409', '422', '503']],
+    ['listAvailabilityChecks', ['200', '401', '403', '409', '422', '503']],
+    ['getAvailabilityCheck', ['200', '401', '403', '404', '409', '422', '503']],
+    [
+      'answerAvailabilityCheck',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
+    [
+      'getPublishedVolunteerSchedule',
+      ['200', '401', '403', '409', '422', '503'],
+    ],
+    [
+      'raiseSwapRequest',
+      ['201', '400', '401', '403', '404', '409', '422', '503'],
+    ],
+    ['withdrawSwapRequest', ['204', '401', '403', '404', '409', '422', '503']],
+    [
+      'listMinistrySwapRequests',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
+    ['keepSwapRequest', ['204', '401', '403', '404', '409', '422', '503']],
+    ['getCycleBuilderData', ['200', '401', '403', '404', '409', '422', '503']],
+    ['getCycleAuditLog', ['200', '401', '403', '404', '409', '422', '503']],
+    [
+      'getAssignmentProposal',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
     [
       'applyAssignmentProposal',
       ['200', '401', '403', '404', '409', '422', '503'],
     ],
-    ['publishCycle', ['200', '401', '403', '404', '409', '503']],
-    ['sendScheduleUpdates', ['200', '401', '403', '404', '409', '503']],
-    ['listEligibleVolunteers', ['200', '401', '403', '404', '503']],
-    ['createParticipationAssignment', ['201', '401', '403', '404', '503']],
-    ['deleteParticipationAssignment', ['204', '401', '403', '404', '503']],
-    ['moveParticipationAssignment', ['200', '401', '403', '404', '503']],
-    ['reassignParticipationAssignment', ['200', '401', '403', '404', '503']],
-    ['getParticipationCompletion', ['200', '401', '403', '404', '503']],
-  ])('%s declares the 401, 403 and 503 its hook sends', (operationId, statuses) => {
+    ['publishCycle', ['200', '401', '403', '404', '409', '422', '503']],
+    ['sendScheduleUpdates', ['200', '401', '403', '404', '409', '422', '503']],
+    [
+      'listEligibleVolunteers',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
+    [
+      'createParticipationAssignment',
+      ['201', '401', '403', '404', '409', '422', '503'],
+    ],
+    [
+      'deleteParticipationAssignment',
+      ['204', '401', '403', '404', '409', '422', '503'],
+    ],
+    [
+      'moveParticipationAssignment',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
+    [
+      'reassignParticipationAssignment',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
+    [
+      'getParticipationCompletion',
+      ['200', '401', '403', '404', '409', '422', '503'],
+    ],
+  ])('%s declares the refusals its hook and the validator send', (operationId, statuses) => {
     expect(declaredStatuses({ operationId })).toEqual(statuses);
   });
 
@@ -135,6 +170,8 @@ describe('declared response statuses (#1226)', () => {
       '200',
       '401',
       '403',
+      '409',
+      '422',
       '503',
     ]);
   });
@@ -152,14 +189,19 @@ describe('declared response statuses (#1226)', () => {
     ]);
   });
 
+  // A missing or foreign item answers 404; deleteCycle refuses a Sent or Past
+  // Cycle with 409, and the hook refuses either until a Church is chosen.
   it.each([
     'deleteCycle',
     'deleteEventTemplate',
-  ])('%s declares its 204 like every other delete', (operationId) => {
+  ])('%s declares its 204, 404 and 409 like every other delete', (operationId) => {
     expect(declaredStatuses({ operationId })).toEqual([
       '204',
       '401',
       '403',
+      '404',
+      '409',
+      '422',
       '503',
     ]);
   });

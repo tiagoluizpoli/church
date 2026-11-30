@@ -14,7 +14,7 @@ import {
   swapRequestAnsweredNotificationDataSchema,
   swapRequestNotificationDataSchema,
 } from '../../domain/notification-kinds';
-import { idSchema } from './id.dto';
+import { idSchema, notificationIdSchema } from './id.dto';
 
 /** One member Notification: typed kind/data and Instants, never rendered text. */
 export const memberNotificationResponseSchema = z.discriminatedUnion('kind', [
@@ -109,7 +109,7 @@ export const memberNotificationsQuerystringSchema = z.object({
 });
 
 export const memberNotificationParamsSchema = z.object({
-  notificationId: idSchema,
+  notificationId: notificationIdSchema,
 });
 
 export const markedResponseSchema = z.object({ marked: z.literal(true) });

@@ -1,12 +1,11 @@
 import { z } from 'zod';
-import { MinistryId, SectorId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 import type { ISectorManager } from '../../domain/contracts/application/sector-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveManagedMinistry } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import { archiveBlockedResponseSchema } from '../dtos/archive-blocker.dto';
@@ -53,13 +52,11 @@ export class SectorController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.get(
       '/',
@@ -83,7 +80,7 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const sectors = await this.sectorManager.list({
           churchId: request.churchId,
@@ -117,7 +114,7 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { name } = request.body;
         const sector = await this.sectorManager.create({
@@ -153,14 +150,14 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { sectorId } = request.params;
         const { name } = request.body;
         const sector = await this.sectorManager.rename({
           churchId: request.churchId,
           ministryId,
-          sectorId: SectorId.from(sectorId),
+          sectorId,
           name,
         });
         return reply.send(sectorMapper.toResponse(sector));
@@ -190,13 +187,13 @@ export class SectorController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { sectorId } = request.params;
         await this.sectorManager.archive({
           churchId: request.churchId,
           ministryId,
-          sectorId: SectorId.from(sectorId),
+          sectorId,
         });
         return reply.status(204).send(null);
       },

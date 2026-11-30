@@ -1,6 +1,6 @@
 import { calendarDaySchema } from '@church/time';
 import { z } from 'zod';
-import { idSchema, ministryParamsSchema } from './id.dto';
+import { cycleIdSchema, ministryParamsSchema } from './id.dto';
 
 const personSchema = z.object({
   /** Null for an empty spot, shown on a draft only. */
@@ -115,7 +115,7 @@ export const scheduleExportPreviewSchema =
 
 /** Every route under `/export/ministries/:ministryId/cycles/:cycleId`. */
 export const scheduleExportParamsSchema = ministryParamsSchema.extend({
-  cycleId: idSchema,
+  cycleId: cycleIdSchema,
 });
 
 const exportFormatSchema = z.enum(['pdf', 'png']);

@@ -1,12 +1,5 @@
 import { z } from 'zod';
-import {
-  AssignmentId,
-  AvailabilityCheckId,
-  CycleId,
-  MinistryId,
-  ShiftId,
-  type VolunteerId,
-} from '../../domain/branded-ids';
+import { ShiftId, type VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IVolunteerManager } from '../../domain/contracts/application/volunteer-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
@@ -14,7 +7,7 @@ import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-acce
 import { CheckAccessDeniedError } from '../../domain/errors/check-access-denied';
 import { IsolationBreachError } from '../../domain/errors/isolation-breach-error';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
   authErrorResponses,
@@ -22,7 +15,7 @@ import {
 } from '../dtos/error-response.dto';
 import {
   assignmentParamsSchema,
-  idSchema,
+  cycleIdSchema,
   ministryParamsSchema,
 } from '../dtos/id.dto';
 import {
@@ -51,7 +44,7 @@ const PRIVATE_OBJECT_ERRORS = [
 ];
 
 const ministryScheduleQuerySchema = z.object({
-  cycleId: idSchema,
+  cycleId: cycleIdSchema,
 });
 
 export class VolunteerController implements FastifyController {
@@ -80,14 +73,12 @@ export class VolunteerController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-        requireVolunteer: true,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+      requireVolunteer: true,
+    });
 
     app.get(
       '/dashboard',
@@ -134,7 +125,7 @@ export class VolunteerController implements FastifyController {
           errors: PRIVATE_OBJECT_ERRORS,
           operation: () =>
             this.volunteerManager.getAssignmentDetail({
-              assignmentId: AssignmentId.from(assignmentId),
+              assignmentId,
               userId: request.userId,
               volunteerId: request.volunteerId as VolunteerId,
               churchId: request.churchId,
@@ -169,8 +160,8 @@ export class VolunteerController implements FastifyController {
           errors: PRIVATE_OBJECT_ERRORS,
           operation: () =>
             this.volunteerManager.getMinistrySchedule({
-              ministryId: MinistryId.from(ministryId),
-              cycleId: CycleId.from(cycleId),
+              ministryId,
+              cycleId,
               volunteerId: request.volunteerId as VolunteerId,
               churchId: request.churchId,
             }),
@@ -237,7 +228,7 @@ export class VolunteerController implements FastifyController {
           errors: PRIVATE_OBJECT_ERRORS,
           operation: () =>
             this.volunteerManager.getAvailabilityCheck({
-              checkId: AvailabilityCheckId.from(checkId),
+              checkId,
               volunteerId: request.volunteerId as VolunteerId,
               churchId: request.churchId,
             }),
@@ -274,7 +265,7 @@ export class VolunteerController implements FastifyController {
           errors: PRIVATE_OBJECT_ERRORS,
           operation: () =>
             this.volunteerManager.answerAvailabilityCheck({
-              checkId: AvailabilityCheckId.from(checkId),
+              checkId,
               volunteerId: request.volunteerId as VolunteerId,
               churchId: request.churchId,
               shiftIds: body.shiftIds.map((shiftId) => ShiftId.from(shiftId)),

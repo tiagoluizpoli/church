@@ -1,10 +1,9 @@
-import { MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IEventGroupManager } from '../../domain/contracts/application/event-group-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertMinistryManagement } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
@@ -47,13 +46,11 @@ export class EventGroupController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
     const authorityGuard = this.authorityGuard;
     const errors = { ...authErrorResponses, 404: errorResponseSchema };
 
@@ -71,7 +68,7 @@ export class EventGroupController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({ authorityGuard, request, ministryId });
         return reply.send(
           await this.eventGroupManager.read({
@@ -97,7 +94,7 @@ export class EventGroupController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({ authorityGuard, request, ministryId });
         const { groups, catchAllName } = request.body;
         return reply.send(

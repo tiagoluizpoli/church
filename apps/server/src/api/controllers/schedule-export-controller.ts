@@ -1,6 +1,5 @@
 import { NotFoundError } from '@church/core';
 import { m } from '@church/i18n/messages';
-import { CycleId, MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type {
@@ -10,7 +9,7 @@ import type {
 } from '../../domain/contracts/application/schedule-export-reader';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { assertMinistryManagement } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
@@ -108,13 +107,11 @@ export class ScheduleExportController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
     const authorityGuard = this.authorityGuard;
     const errors = { ...authErrorResponses, 404: errorResponseSchema };
     const rangeErrors = {
@@ -137,7 +134,7 @@ export class ScheduleExportController implements FastifyController {
         },
       },
       async (request, reply) => {
-        const ministryId = MinistryId.from(request.params.ministryId);
+        const { ministryId } = request.params;
         await assertMinistryManagement({ authorityGuard, request, ministryId });
         const { q } = request.query;
         const cycles = await this.scheduleExportReader.listCycles({
@@ -305,7 +302,7 @@ export class ScheduleExportController implements FastifyController {
     params,
     range,
   }: ScheduleExportReadInput): Promise<ScheduleExport> {
-    const ministryId = MinistryId.from(params.ministryId);
+    const { ministryId } = params;
     await assertMinistryManagement({
       authorityGuard: this.authorityGuard,
       request,
@@ -315,7 +312,7 @@ export class ScheduleExportController implements FastifyController {
     return this.scheduleExportReader.read({
       churchId: request.churchId,
       ministryId,
-      cycleId: CycleId.from(params.cycleId),
+      cycleId: params.cycleId,
       from,
       to,
       split,

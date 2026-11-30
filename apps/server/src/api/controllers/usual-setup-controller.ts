@@ -1,11 +1,10 @@
-import { MinistryId, TemplateTimeBlockId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 import type { IUsualSetupManager } from '../../domain/contracts/application/usual-setup-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { resolveManagedMinistry } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
@@ -51,13 +50,11 @@ export class UsualSetupController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.get(
       '/',
@@ -81,7 +78,7 @@ export class UsualSetupController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const blocks = await this.usualSetupManager.listUsualSetupBlocks({
           churchId: request.churchId,
@@ -114,16 +111,14 @@ export class UsualSetupController implements FastifyController {
           authorityGuard: this.authorityGuard,
           ministryManager: this.ministryManager,
           request,
-          ministryId: MinistryId.from(request.params.ministryId),
+          ministryId: request.params.ministryId,
         });
         const { sourceTemplateTimeBlockId } = request.params;
         const block = await this.usualSetupManager.saveUsualSetupBlock({
           churchId: request.churchId,
           ministryId,
           entry: usualSetupMapper.toEntryInput({
-            sourceTemplateTimeBlockId: TemplateTimeBlockId.from(
-              sourceTemplateTimeBlockId,
-            ),
+            sourceTemplateTimeBlockId,
             body: request.body,
           }),
         });

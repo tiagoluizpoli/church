@@ -13,7 +13,8 @@ and task ordering.
 | --- | --- |
 | Lint + format | `bun run lint:fix` |
 | Lint (read-only: reports, never fixes) | `bun run lint` |
-| Typecheck | `bun run typecheck` |
+| Typecheck (workspaces, then [the tooling](#tooling-typecheck)) | `bun run typecheck` |
+| Typecheck only the tooling scripts | `bun run typecheck:tooling` |
 | Unit/component tests | `bun run test:unit` |
 | Integration tests | `bun run test:integration` |
 | Story E2E | `bun run test:e2e -- tests/[path].spec.ts` |
@@ -24,7 +25,7 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager` = Dockerfile images) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
-| List-order guard (list queries end in `ORDER BY`) | `bun run validate:list-order` (`-- <path>…` for files) |
+| List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
@@ -44,6 +45,10 @@ and task ordering.
 | Make a worktree ready (all of the above) | `bun run worktree:bootstrap` |
 | Report databases and buckets of removed worktrees | `bun run db:prune` (`-- --apply` drops them; `-- --machine <slug>` another machine's, shared mode) |
 | Start / stop this machine's opt-in URL resolver | `bun run dns:start` / `bun run dns:stop` |
+| Tickets of a wrapper: landed, in progress, ready or blocked ([wrapper runs](#wrapper-runs)) | `bun run wrapper:frontier <wrapper>` (`-- --integration <branch>` to override) |
+| Apply the unattended allowlist, then restore your settings ([wrapper runs](#unattended-permissions)) | `bun run wrapper:unattended on`, `off` |
+| A run's leftover branches here, on origin and on every machine ([wrapper runs](#cleanup)) | `bun run wrapper:cleanup <wrapper>` (`-- --apply` deletes the merged ones) |
+| Is each machine ready for a worker? ([multi-machine runs](#multi-machine-runs)) | `bun run hosts:check` (`-- <name>` for one machine) |
 
 Local validation has three tiers, all planned by the same
 `tooling/validation/affected.ts` module:
@@ -138,6 +143,13 @@ uses `shell: bash tooling/ci/record-test-output.sh {0}`, which copies its
 output to `$CHURCH_TEST_OUTPUT_LOG`, where `report-failure-phase.sh` finds
 the annotated tests for the summary. A new test step needs that shell too
 (`tooling/tests/ci/record-test-output.test.ts`).
+
+Tooling tests (`bun test`, through the `bunfig.toml` preload
+`tooling/tests/git-env-isolation.preload.ts`) start without `CI`, `GITHUB_*`
+and `GIT_*` variables, in `process.env` and in the children they spawn, so a
+test gives the same result locally, under a Git hook and in CI. A test of CI
+behaviour sets the variables it needs in the environment it passes
+(`tooling/tests/ci-env-isolation.test.ts`).
 
 Every command that reads configuration runs through Varlock from its
 package directory, so the root and the package directory resolve the same
@@ -259,6 +271,27 @@ What the example already handles:
   the app renders in the system font. Wait for an element: a wait for a Google
   font never succeeds.
 
+## Tooling typecheck
+
+The validation tooling is typechecked: `bun run typecheck` runs each
+workspace's `typecheck`, then `typecheck:tooling` (`tsc -b tooling`), so
+`validate` and every gate that runs the typecheck fail on a type error in
+`tooling/`. `validate:affected` and `validate:no-docker` run
+`typecheck:tooling` whenever they select the tooling tests (a changed
+`tooling/` path or root `package.json`, `bun.lock`, `turbo.json` or
+`tsconfig.json`).
+
+- `tooling/tsconfig.json` extends `@church/config/tsconfig.base.json` with no
+  loosened option and covers every `tooling/**/*.ts`, tests and fixtures
+  included. Fix a type error in the code; never suppress it.
+- Code that runs in a browser page, such as the functions the
+  [sign-in harness](#sign-in-load-harness) hands to Playwright, lives in its
+  own file under `tooling/tsconfig.browser.json`, which adds the DOM globals and
+  drops Bun's. Add such a file to that project's `include`. Playwright sends
+  each of those functions' source to the page alone, so none may call another.
+- Both projects write only build info and the browser project's declarations,
+  under `node_modules/.cache/tooling-tsc/`.
+
 ## Test placement
 
 Tests, and every test helper, setup file, fixture, mock and contract suite,
@@ -310,11 +343,22 @@ guard compares the baseline with the merge base
 ## List order
 
 `bun run validate:list-order` (`tooling/validation/list-order-guard.ts`) holds
-the backend's ordering rule ([List queries](backend.md#list-queries)). It fails
-on a Drizzle `.select()`, `.selectDistinct()` or `.selectDistinctOn()` chain, or
-a `union`/`intersect`/`except` call, in `apps/server/src/infrastructure/` that
-can return several rows and has no `.orderBy()`. `bun run lint` and every
-`validate:affected` run it. These pass without a comment:
+the backend's ordering rule ([List queries](backend.md#list-queries)): every
+list ends in a total `ORDER BY`. It checks each Drizzle `.select()`,
+`.selectDistinct()` or `.selectDistinctOn()` chain, and each
+`union`/`intersect`/`except` call, in `apps/server/src/infrastructure/`, and
+fails on one that:
+
+- can return several rows and has no `.orderBy()`; or
+- has an `.orderBy()` whose last key is not an `id` column, even with
+  `.limit(1)`, since a tie would pick an arbitrary row. End it with the id:
+  `.orderBy(asc(role.name), asc(role.id))`.
+
+An `id` key is `table.id`, bare or in `asc()`/`desc()`; a `sql` template that
+starts with one (`` sql`${member.id} COLLATE "C"` ``); `` sql`id` `` (a set
+operation's column); or a `const` holding one of these. The guard does not read
+the schema's unique constraints. `bun run lint` and every `validate:affected`
+run it. These pass without `.orderBy()` and without a comment:
 
 - a chain with `.limit(1)`;
 - a select of aggregates only (`count()`, `max(…)`, or a `sql` template that
@@ -324,11 +368,25 @@ can return several rows and has no `.orderBy()`. `bun run lint` and every
   only as call arguments.
 
 Any other read whose order does not matter carries a one-line
-`// list-order: <reason>` comment. The comment leads the statement or the chain,
-wherever Biome puts it (after a ternary's `?`, inside parentheses). An opt-out
-without a reason fails. The guard sees only chains, so a builder returned to
-the caller needs the comment or its callers' `.orderBy()`. It does not judge
-whether an `ORDER BY` is total: that, and filtering in SQL, stay with review.
+`// list-order: <reason>` comment. So does an `ORDER BY` that is total although
+its last key is not an id, because no id can be appended: grouped rows ordered
+by every group key, `DISTINCT` rows ordered by every selected column, or a
+table with no `id` ordered by its unique key. The reason names that key
+(`// list-order: one row per state: grouped and ordered by it`). Where an id
+can be appended, append it instead of opting out.
+
+An opt-out excuses only the chain it sits on. It leads or trails that chain's
+own expression: the chain and what only passes its value on (`await`,
+parentheses, `!`, `as`, a single declaration, a `return`), wherever Biome puts
+it (after a ternary's `?`, inside parentheses). So a comment above
+`const [row] = await db.select()…` counts, but one on an enclosing
+expression or statement that holds other queries does not: in
+`Promise.all([…])`, a ternary or a multi-declaration `const`, each select needs
+its own comment (on its array element, after the `?` or `:`). An opt-out
+without a reason fails. The guard sees only chains,
+so a builder returned to the caller needs the comment or its callers'
+`.orderBy()`. Whether the keys before the id are the right sort, and filtering
+in SQL, stay with review.
 
 ## Presentation text
 
@@ -570,29 +628,40 @@ wrapper run (a spec with ticket branches that get no CI), workers run the
 per-ticket gate once each and the coordinator owns the single final
 `bun run validate` on the integration branch; workers do not run it.
 
-With no `--base`, `validate:affected` diffs against the branch's
-`validateBase` git setting, else `develop`. On a wrapper run the coordinator
-sets it when it creates each ticket worktree (nothing infers the integration
-branch), so the gate and the seed-impact trailer lookup see only the ticket's
-own commits:
+Every guard that compares HEAD with a base finds it the same way, through
+`resolveBase` in `tooling/validation/base-commit.ts` (#1273):
+`validate:affected`, the seed and journey trailer lookup
+(`tooling/validation/seed-acknowledgements.ts`, given the planner's base),
+`validate:constitution-version` and `validate:web-types`. The first that
+applies wins:
+
+1. an explicit `--base` (the affected and constitution guards);
+2. the branch's `validateBase` git setting;
+3. the CI pull request's base, `origin/$GITHUB_BASE_REF`;
+4. `origin/develop`, since CI compares with it;
+5. local `develop`.
+
+So a stale or unpushed local `develop` never moves the base while
+`origin/develop` exists. CI passes `--base "origin/<base>"` to
+`validate:affected`, and GitHub Actions sets `GITHUB_BASE_REF` on pull
+requests for lint's guards, so both compare with the pull request's base. On a wrapper run the coordinator sets
+`validateBase` when it creates each ticket worktree (nothing infers the
+integration branch), so the gate and the seed-impact trailer lookup see only
+the ticket's own commits:
 
 ```sh
 git config branch.<ticket-branch>.validateBase spec/<n>-<slug>
 ```
 
-`--base` still wins, a setting naming a missing ref fails the gate, and the
-dry run's `Base ref:` line shows the choice.
+The dry run's `Base ref:` line shows the choice.
 
-The guards that compare HEAD with a base commit fail closed when the clone
-lacks it (#1233): `validate:affected`, the seed and journey trailer lookup
-(`tooling/validation/seed-acknowledgements.ts`) and
-`validate:constitution-version`, which resolves its base the same way (else
-`origin/$GITHUB_BASE_REF` in CI). No base found or a base that is not a
-commit here exits 1, as does, for the two diffs, a base sharing no history
-with HEAD (a shallow checkout); each message names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
+These guards fail closed when the clone lacks the base (#1233). A `--base`,
+`validateBase` setting or CI base that is not a commit here exits 1 instead of
+falling through to `develop`, as does a clone with no base at all and, for the
+diffs, a base sharing no history with HEAD (a shallow checkout); each message
+names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
-CI job that runs them checks out with `fetch-depth: 0`
-(`tooling/validation/base-commit.ts`).
+CI job that runs them checks out with `fetch-depth: 0`.
 
 ## Validate slot
 
@@ -1073,6 +1142,260 @@ format, and type errors directly—suppression directives require explicit user
 permission. Install Playwright's pinned Chromium with `bunx playwright install
 chromium` when its executable is absent.
 
+## Wrapper runs
+
+A wrapper run (see the [issue tracker guide](issue-tracker.md#wrapper-operations))
+has its bookkeeping in `wrapper:` commands under `tooling/wrapper/`. The
+bookkeeping ones call `gh` and `git` as child processes, and git and GitHub are
+their only state; [`wrapper:cleanup`](#cleanup) also reaches the machines in
+the hosts file over ssh, and [`wrapper:unattended`](#unattended-permissions)
+edits only your Claude settings.
+
+### Frontier
+
+`bun run wrapper:frontier <wrapper>` (`tooling/wrapper/frontier.ts`) prints
+one line per ticket of the wrapper, in wrapper order, then the ready tickets
+(`ready: #a, #b` or `ready: none`), or `all landed` once every ticket not
+marked isolated has landed. It exits 0; it exits 1 on a `gh` or `git` failure
+or a missing integration branch. The coordinator runs it after every merge
+and starts every ticket it lists as ready.
+
+- **Tickets** come from the shared wrapper-tree reader
+  (`tooling/wrapper/wrapper-tree.ts`), which uses GitHub's REST API only. A
+  wrapper's tickets are its sub-issues; a child with sub-issues of its own is a
+  spec and is replaced by its tickets, which also inherit the spec's
+  blocked-by edges. A child is isolated when its item in the wrapper body's
+  intro list (a `- #<n>` line before the first `## ` heading) says "isolated";
+  an isolated spec's tickets are all isolated. Isolated tickets are shown,
+  marked `(isolated)`, but never hold back `all landed`.
+- **Branches** follow `<type>/<ticket>-<slug>`, here or on origin. The command
+  fetches origin (`git fetch --prune`) first.
+- **The integration branch** is `spec/<wrapper>-ticket-batch`, here or on
+  origin; `--integration <branch>` overrides it.
+
+| Status | When |
+| --- | --- |
+| `landed` | The issue is closed, or a ticket branch's tip is merged into the integration branch: an ancestor of it, but not on its first-parent line. A spec has landed once it is closed or all its tickets have. |
+| `in progress` | Not landed, and a ticket branch exists here or on origin. |
+| `ready` | Neither, and every blocked-by edge points at a landed issue. |
+| `blocked` | The rest; `(waiting on #a, #b)` names the blockers not yet landed. |
+
+The first-parent rule keeps a branch just cut from the integration branch
+(it has no commit of its own yet) from counting as landed. So merge a ticket
+branch into the integration branch with a merge commit (`git merge --no-ff`):
+a fast-forward puts its tip on the first-parent line, and it stays in
+progress.
+
+### Board
+
+`bun run wrapper:board <issue> <status>` (`tooling/wrapper/board.ts`) moves
+an issue on the Church System board and reads that one item's status back.
+It prints `#<issue> is <status> on Church System` and exits 0; it exits 1
+when the status read back differs, on an unknown status, or on a `gh`
+failure. Projects v2 has no REST API, so it uses GraphQL.
+
+- **Ids by name.** The board is the repository owner's project titled
+  `Church System`; its `Status` field and the field's options are looked up
+  by name on every run. Nothing is hard-coded.
+- **Statuses** are the board's own (Backlog, In progress, In review, Done),
+  matched ignoring case. An unknown status is refused before anything
+  changes, listing the board's statuses.
+- **A missing item** is added to the board first, then moved.
+- **Token scope.** The token needs the `project` scope
+  (`gh auth refresh -s project`).
+
+### CI wait
+
+`bun run wrapper:ci <sha>` (`tooling/wrapper/ci.ts`) waits for CI on a
+commit. It reads the commit's check runs through GitHub's REST API every 120
+seconds, and finishes once at least one check is not skipped and none is
+pending, so a commit whose checks have not started yet never passes. It then
+prints one `<result>  <name>  <link>` line per check.
+
+- **Exit 0** when every check passed: `success`, `neutral` or `skipped`. It
+  prints `CI on <sha> passed`.
+- **Exit 1** when any other result came back (`failure`, `cancelled`,
+  `timed_out`, or anything else), naming those checks; on a `gh` failure; or
+  when the time limit (60 minutes) passes first, which prints the checks still
+  pending.
+- **In the background.** Run it in the background after every push; a local
+  EXIT 0 is not acceptance.
+- `CHURCH_CI_POLL_MS` and `CHURCH_CI_TIMEOUT_MS` override the wait between
+  reads and the time limit; the tests use them to run in milliseconds.
+
+### Unattended permissions
+
+`bun run wrapper:unattended on` (`tooling/wrapper/unattended.ts`) gets an
+unattended run ready; `bun run wrapper:unattended off` restores the settings.
+**Run `off` at cleanup**, so the run leaves no permissions behind.
+
+- **Settings file.** Your personal Claude settings: `settings.json` in
+  `CLAUDE_CONFIG_DIR`, or in `~/.claude`. It covers every worktree on this
+  machine only; run `on` on each machine that has unattended workers.
+- **Profile.** `.claude/unattended-profile.json`, checked in beside the
+  project's Claude settings: allow rules for git, gh, bun, mise, ssh, the Orca
+  CLI and read-only shell tools, and the extra directories of a run. Review it
+  before leaving a run: git, bun, mise and ssh can run other programs.
+- **`on`** copies the settings to `settings.json.unattended-backup`, then adds
+  the profile's allow rules and extra directories. Deny rules and every other
+  key keep their values, and a deny rule still wins over an allow rule. Without
+  a settings file it writes one, marked by `settings.json.unattended-absent`.
+- **`off`** writes the backup back byte for byte and deletes it, or removes the
+  file `on` created. Changes made to the settings in between are discarded.
+- **Refusals** (exit 1, nothing written): `on` while a backup or marker exists,
+  `off` without one, and `on` over settings it can't merge into.
+
+### Cleanup
+
+`bun run wrapper:cleanup <wrapper>` (`tooling/wrapper/cleanup.ts`) finds the
+branches a run left behind on origin, on this machine and on every machine in
+the [hosts file](#multi-machine-runs), over ssh in a login shell. Run it after
+the combined PR merges: first as a dry run, then with `-- --apply`.
+
+- **Candidates** are the wrapper tree's ticket branches
+  (`<type>/<ticket>-<slug>`, from the same reader as the frontier), the
+  integration branch (`spec/<wrapper>-ticket-batch`; `--integration <branch>`
+  overrides it), and every `tmp/` and `throwaway/` branch. Other branches
+  are not listed.
+- **The dry run** (the default) deletes nothing. Each candidate gets a line:
+  `would delete` or `keep`, with the reason in brackets.
+- **`--apply` deletes** a candidate that is an ancestor of `origin/develop`
+  (each machine fetches origin first and compares with its own
+  `origin/develop`), and a throwaway branch whose every pull request is
+  closed. A branch checked out in a worktree is kept. Every other candidate
+  is listed as `keep` with its reason: not merged, an open pull request, or no
+  pull request.
+- **Report only.** For each machine it also lists the worktrees besides the
+  clone and prints the output of `bun run db:prune`, which is a dry run; in
+  shared mode it lists only that machine's databases
+  ([Shared services](#shared-services)). It deletes neither; `wt remove` and
+  `db:prune -- --apply` stay the way to remove them.
+- **Exit 1** when a machine can't be reached (its section says
+  `unreachable`; the others are still cleaned) or a deletion fails (`failed`,
+  with git's error); also on a `gh` failure or a malformed hosts file.
+
+### Rate limits
+
+Every `wrapper:` command calls `gh` through `tooling/wrapper/gh.ts`. A call
+answered with GitHub's secondary rate limit or a 5xx is retried with
+exponential backoff (waits of 2 s, 4 s, 8 s and so on), capped at about 10
+minutes of waiting in total; then it fails with the last error. Any other
+failure fails at once. `CHURCH_GH_RETRY_BASE_MS` sets the first wait; the
+total budget stays 300 first waits, which is how the tests run the schedule
+in milliseconds.
+
+## Multi-machine runs
+
+`bun run hosts:check [name]` (`tooling/hosts/check.ts`) checks this machine,
+without ssh, and every machine in the hosts file, over ssh in a login shell
+(`bash -lc`), so it sees the PATH a worker there would. Machines run in
+parallel, each within one deadline (60 s;
+`CHURCH_HOSTS_CHECK_TIMEOUT_SECONDS` overrides it).
+
+**Before placing workers**, the coordinator runs `bun run hosts:check` and
+places only on what it reports now, never on notes from an earlier run. A
+`not ready` machine takes no worker. Neither does one whose `load` warns or
+fails. Keep each machine at or under its `workerCap`: the command shows the
+cap but does not count running workers.
+
+### Add a machine
+
+On the new machine:
+
+1. Accept the coordinator's key for ssh. The check never prompts
+   (`BatchMode=yes`), so run `ssh <destination> true` from the coordinator
+   once to record the host key.
+2. Clone the repository.
+3. Install `mise` and put its shims on the login shell's PATH
+   (`eval "$(mise activate bash --shims)"` in `~/.profile`, or in
+   `~/.bash_profile` when that exists). Then run `mise trust && mise install`
+   in the clone.
+4. `gh auth login`.
+5. In the clone: `wt config state default-branch set develop`.
+6. Install Docker and let that user reach it, or put the machine in
+   [shared mode](#shared-services) and set `"services": "shared"`.
+7. If Orca places workers there, point the Orca project at the same clone
+   path the hosts file will list. `hosts:check` can't see Orca's registrations,
+   and a project path that no longer exists fails every worker start with
+   `spawn git ENOENT`.
+
+On the coordinator's machine:
+
+8. Add the machine to `church-hosts.json` in the git common directory, beside
+   `church-shared.env`, so the repository names no machine. Create it from the
+   example, then replace every example value (delete the example entry):
+
+   ```sh
+   cp -n tooling/hosts/church-hosts.example.json \
+     "$(git rev-parse --git-common-dir)/church-hosts.json"
+   ```
+
+9. Run `bun run hosts:check -- <name>` and fix each line that isn't `pass`.
+
+The file holds an optional `local` entry for the coordinator's machine and a
+`machines` list. Without a `local` entry that machine is `this machine`, in
+`local` mode with a `workerCap` of 1. Without the file only that machine is
+checked.
+
+| Field | In | Value |
+| --- | --- | --- |
+| `name` | both | unique; what the report prints and `hosts:check` takes |
+| `ssh` | `machines` | a destination (`user@host`) or an ssh-config `Host`; one word |
+| `clonePath` | `machines` | the primary checkout there, absolute or `~/…` |
+| `services` | both | which `services` check runs: `local` (Docker there) or `shared` (the machine's [shared services](#shared-services) host) |
+| `workerCap` | both | positive integer: the most workers to run there at once |
+
+A malformed file or an unknown field is refused, naming the field.
+
+### Checks and fixes
+
+The report has one line per check, `pass`, `warn` or `fail` with its fix, then
+each machine's verdict: `ready`, `ready with warnings` (warns only) or
+`not ready` (any fail). It exits 1 when any machine is not ready. A failed
+`reachable` or `clone` ends that machine's checks, and so does the deadline,
+so rerun after the fix.
+
+| Check | What it checks; fails or warns when | Fix |
+| --- | --- | --- |
+| `reachable` | ssh connects and logs in, and a login shell runs (fail) | correct the ssh target, its name resolution or the key it accepts; make `bash -lc` start cleanly |
+| `clone` | `clonePath` exists and is a git clone of this repository (fail) | clone there, or correct `clonePath` |
+| `develop` | the clone's `develop` against origin's: missing (fail) | `git switch develop` |
+| | behind (warn) | `git pull` on `develop` |
+| | ahead or diverged (warn) | push those commits, or reconcile with `origin/develop` |
+| | origin can't be read (warn) | make `git ls-remote origin develop` work in the clone |
+| `working tree` | uncommitted changes (warn) | commit or stash them |
+| | `git status` fails (warn) | repair the clone |
+| `bun` | `bun --version` in the clone is the `packageManager` pin; another version or no bun (fail) | `mise install` in the clone |
+| `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
+| `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
+| `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
+| `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket, or switch the machine to [shared services](#shared-services) |
+| | `shared` mode: `bun tooling/worktree/shared-services-check.ts` in the clone reports that the shared services answer (fail) | name the shared services in its `church-shared.env`, or wait for them to answer |
+| `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
+| | `ss` is missing or fails (warn) | install `iproute2` |
+| `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |
+| | either at or above 80% (fail) | move or stop work there |
+| | `nproc`, `free` or `uptime` is missing or unreadable (fail) | install `procps` |
+| any | `no answer within <n>s` (fail) | check that the machine is up and not overloaded |
+
+The 70% start limit and 80% ceiling are the owner's run rules, written once in
+`tooling/hosts/probes.ts`.
+
+Every check is read-only: nothing is fetched, pulled, written or started
+(Docker is only asked `docker info` and `docker ps`). git runs with
+`--no-optional-locks`, `develop` is compared with what
+`git ls-remote origin develop` reports, and `worktrunk` reads the git config
+entry itself, because `wt config state default-branch get` caches what it
+detects.
+
+### A machine without Docker
+
+It takes workers in [shared mode](#shared-services): its `church-shared.env`
+names the shared services and the machine's slug, and its hosts entry says
+`"services": "shared"`. Every database and bucket name then carries the slug,
+so machines never share one, and `db:prune` and `wrapper:cleanup` see only
+their own machine's.
+
 ## Rule inventory
 
 Every rule in the [constitution](../../.specify/memory/constitution.md),
@@ -1088,25 +1411,30 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | II. Fastify + OpenAPI + orval at API boundaries, Zod for runtime validation, Drizzle for database access | Constitution, backend | Judgement | — | Review: which boundary needs which tool depends on what the code does |
 | II. No `any` | Constitution | Mechanical | Biome rule | Enforced: `suspicious/noExplicitAny` |
 | II. End-to-end type safety | Constitution | Mechanical | tsc setting | Enforced: `strict` and `noUncheckedIndexedAccess` in `@church/config/tsconfig.base.json`, `bun run typecheck` |
+| A strict validation rule wins over a loose one; fixtures are made realistic, never the rule weakened to fit them | Backend | Judgement | — | Review: whether both rules work is a judgement; flag a decision justified by existing fixtures |
 | III. Local dependencies come from the root `docker-compose.yml` | Constitution, ADR-0005 | Mechanical | Validation guard | Enforced: the `db:*` scripts drive only the primary checkout's Compose file (`tooling/worktree/shared-compose.sh`) |
 | IV. Variables are declared in Varlock `.env.schema` files and validated by `@church/env` | Constitution, ADR-0005 | Judgement | — | Review: whether a new variable is declared in the right schema is a design call |
 | IV. Only Varlock loads values: no `--env-file`, no `dotenv`, no package value files | Constitution, tooling, ADR-0005 | Mechanical | Validation guard | Enforced: `tooling/tests/env/legacy-env-loading.test.ts` (`test:validation`), and `env:local` refuses package value files |
 | IV. Never commit secrets | Constitution | Judgement | — | Review: a secret is not a fixed pattern |
 | V. Biome lints and formats; it passes before every commit | Constitution | Mechanical | Biome rule | Enforced: Lefthook `pre-commit` runs Biome on staged files (CSS read-only); `lint` in CI |
 | TypeScript type-checks before it is pushed | Tooling | Mechanical | tsc setting | Enforced: Lefthook `pre-push` `validate:no-docker` (typecheck) |
+| The tooling scripts are typechecked under the shared base config | Tooling | Mechanical | tsc setting | Enforced: `typecheck:tooling` in `bun run typecheck` and the affected gates (`tooling/tests/validation/affected-steps.test.ts`, `commit-time-tooling.test.ts`) |
 | V. Conventional commits | Constitution | Mechanical | Validation guard | Enforced: commitlint in Lefthook `commit-msg` |
 | `commit-msg` fails at once without `node_modules`; it never waits on an install prompt | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |
 | `lint` writes nothing; fixing stays in `lint:fix` and the pre-commit Biome job | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |
 | The `@church/i18n` compile retries once on the Lix open timeout, and on no other error | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/i18n-compile.test.ts` (`test:validation`) |
 | Commits run the Lefthook hooks (no `core.hooksPath` override, no `git commit --no-verify`) | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/block-hook-bypass.sh`, a PreToolUse hook in `.claude/settings.json` |
 | develop is PR-only: no tracked edits left uncommitted on a develop checkout | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/flag-dirty-develop.sh`, a Stop hook in `.claude/settings.json` that stops the agent once to branch and PR them |
+| Inside a wrapper run, a ticket merged into the integration branch counts as closed for blocked-by edges | Issue tracker | Mechanical | Validation guard | Enforced: `bun run wrapper:frontier` computes it (`tooling/tests/wrapper/frontier.command.test.ts`, `test:validation`); running it after every merge stays with the coordinator |
+| The coordinator runs `hosts:check` before placing workers | Tooling, spec #1289 | Judgement | — | Review: governs how a run is placed, leaves nothing in the repository to check |
+| Machines sharing one PostgreSQL use distinct worktree names and never run `db:prune` | Tooling, spec #1289 | Judgement | — | Review: no clone can see the other machines' worktrees |
 | Atomic commits are small and focused | Constitution | Judgement | — | Review: "focused" is a judgement about intent |
 | VI. Specifications traverse `specifications-list.md` | Constitution | Judgement | — | Review: a planning process, not repository content |
 | VII. Named object parameters: at most one parameter, named `interface`/`type` shapes, no inline object types | Constitution, backend, ADR-0010 | Mechanical | Validation guard | Enforced: `bun run validate:named-parameters`, part of `lint` ([#539](https://github.com/tiagoluizpoli/church/issues/539), turned on by [#547](https://github.com/tiagoluizpoli/church/issues/547)) |
 | Business logic is separated from framework code | Constitution, backend | Judgement | — | Review: what counts as business logic is a judgement; the import shape is the row below |
 | Server layers import inward only (`api`/`application`/`infrastructure` → `domain`) | Backend | Mechanical | Biome rule | Enforced: `noRestrictedImports` overrides in `biome.json` |
 | Server implementation files declare no `interface`/`type`; each lives in its contract | Backend | Mechanical | Validation guard | Report-only: `bun run validate:server-types` ([#1180](https://github.com/tiagoluizpoli/church/issues/1180)); fails in `lint` after [#1191](https://github.com/tiagoluizpoli/church/issues/1191) |
-| Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)); whether the last key is unique stays with review |
+| Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)), including that the last key is an `id` column ([#1271](https://github.com/tiagoluizpoli/church/issues/1271)); whether a `// list-order:` reason holds, such as the unique key it names, stays with review |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
 | Server classes are built in `main/di/` and injected, never `new`-ed inside another class | Backend | Mechanical | Validation guard | Follow-up [#1129](https://github.com/tiagoluizpoli/church/issues/1129) |
 | Web interfaces get their own file when large or several | Frontend | Judgement | — | Review: "large" and whether a split makes sense are judgements |
@@ -1123,6 +1451,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | User-facing copy comes from the `@church/i18n` catalog, never a literal | Spec #837, ADR-0010 | Mechanical | Validation guard | Enforced: `bun run validate:presentation-text`, part of `lint` and `validate:affected`. Copy reached only through calls or unrelated names stays with review (see Presentation text) |
 | Seed-relevant changes carry a seed decision | Tooling, ADR-0006 | Mechanical | Validation guard | Enforced: `tooling/validation/seed-impact.ts` in `validate:affected` |
 | A `Seed-Impact` acknowledgement comes from the branch's own commits | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/validation/seed-acknowledgements.ts` in `validate:affected` |
+| Tooling tests see no `CI`, `GITHUB_*` or `GIT_*` variable they did not set | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/ci-env-isolation.test.ts`, `tooling/tests/git-env-isolation.test.ts` (`test:validation`) |
 | A CI step that runs tests records its output for the failed-tests summary | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/tests/ci/record-test-output.test.ts` (`test:validation`) |
 | Annotations start their line through the gate's `[stage]` prefix and Playwright's `list` reporter | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/tests/validation/run-lanes.test.ts`, `apps/web/tests/fixtures/e2e-reporters.unit.test.ts` |
 | Destructive database commands refuse any target but their own | Tooling, ADR-0005 | Mechanical | Validation guard | Enforced: runtime preflight of the database resolver |

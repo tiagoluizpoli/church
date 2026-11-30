@@ -9,7 +9,7 @@ import {
   LogoUnsupportedTypeError,
 } from '../../domain/errors/church-logo';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
@@ -63,13 +63,11 @@ export class ChurchSettingsController implements FastifyController {
       limits: { fileSize: LOGO_MAX_BYTES, files: 1 },
     });
 
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.addHook(
       'preValidation',

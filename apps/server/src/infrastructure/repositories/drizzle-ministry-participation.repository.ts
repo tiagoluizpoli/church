@@ -186,6 +186,7 @@ export class DrizzleMinistryParticipationRepository
     input: ListScheduleLastToldInput,
   ): Promise<ScheduleLastToldRow[]> {
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: volunteer_id is unique in one Schedule (schedule_last_told_scope_idx); no id column
     const rows = await db
       .select()
       .from(scheduleLastTold)
@@ -215,6 +216,7 @@ export class DrizzleMinistryParticipationRepository
       cycleColumn: scheduleLastTold.cycleId,
       schedules,
     });
+    // list-order: (Ministry, Cycle, volunteer) is unique in a Church (schedule_last_told_scope_idx); no id column
     const rows = await getClient({ db: this.db, tx })
       .select()
       .from(scheduleLastTold)
@@ -656,6 +658,7 @@ export class DrizzleMinistryParticipationRepository
       .orderBy(
         asc(participationEventTimeBlockInclusion.participationId),
         asc(participationEventTimeBlockInclusion.eventTimeBlockId),
+        asc(participationEventTimeBlockInclusion.id),
       );
 
     return rows.map(mapParticipationEventTimeBlockInclusion);
@@ -781,7 +784,8 @@ export class DrizzleMinistryParticipationRepository
     const eventTimeBlockCounts =
       participationIds.length === 0
         ? []
-        : await db
+        : // list-order: one row per participation: grouped and ordered by participation_id
+          await db
             .select({
               participationId:
                 participationEventTimeBlockInclusion.participationId,
@@ -969,6 +973,7 @@ export class DrizzleMinistryParticipationRepository
       cycleStates: ['sent'],
       tx,
     });
+    // list-order: one row per stage: grouped and ordered by it
     return getClient({ db: this.db, tx })
       .select({ stage: schedules.stage, count: sql<number>`count(*)::int` })
       .from(schedules)
@@ -1091,6 +1096,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: ListSchedulesFactsInput): Promise<ScheduleServingStateRow[]> {
+    // list-order: distinct rows, ordered by every selected column
     return getClient({ db: this.db, tx })
       .selectDistinct({
         ministryId: ministryParticipation.ministryId,
@@ -1132,6 +1138,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryParticipation.ministryId,
@@ -1232,6 +1239,7 @@ export class DrizzleMinistryParticipationRepository
   }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
     // Per-requirement shortfall via a correlated count: one batched query, no fan-out.
     const assigned = sql<number>`(select count(*) from ${assignment} where ${assignment.shiftRequirementId} = ${shiftRequirement.id} and ${inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES)})`;
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryParticipation.ministryId,
@@ -1272,6 +1280,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: ListSchedulesFactsInput): Promise<ScheduleCheckCountRow[]> {
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryMembership.ministryId,

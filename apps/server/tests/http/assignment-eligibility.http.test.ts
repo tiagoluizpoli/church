@@ -23,7 +23,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
 import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
 import { createFastify } from '@/main/fastify/setup';
@@ -50,6 +49,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -122,7 +122,7 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new AssignController({
+  const controller = new AssignControllers({
     sessionGateway: testSessionGateway(),
     ...managers.participationModules,
     assignmentManager: managers.assignmentManager,

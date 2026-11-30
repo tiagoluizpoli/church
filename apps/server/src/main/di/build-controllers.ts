@@ -1,8 +1,10 @@
 import type { FastifyController } from '../../api/contracts/fastify-controller';
 import {
   ActiveChurchController,
-  AssignController,
+  AssignCycleController,
+  AssignStaffingController,
   CallerCapabilitiesController,
+  ChurchInvitationRedemptionController,
   ChurchSettingsController,
   CycleAdminController,
   EventController,
@@ -12,13 +14,16 @@ import {
   InvitationController,
   MinistryAdminController,
   MinistryController,
+  MinistryInvitationRedemptionController,
   MinistryRoleController,
   NotificationController,
   PeopleController,
   PlanningEventAdminController,
-  PrepareController,
+  PrepareAvailabilityController,
+  PrepareParticipationController,
+  PrepareScheduleController,
   PublicChurchProfileController,
-  RedemptionController,
+  RedemptionDebugController,
   ScheduleExportController,
   SectorController,
   SwapRequestController,
@@ -26,6 +31,7 @@ import {
   UsualSetupController,
   VolunteerController,
   VolunteerScheduleController,
+  VolunteerTransferController,
 } from '../../api/controllers';
 import type { BuildControllersInput } from './build-controllers.types';
 
@@ -146,25 +152,45 @@ export function buildControllers({
       sessionGateway,
       authorityGuard,
     }),
-    new PrepareController({
+    new PrepareScheduleController({
+      scheduleReadModel,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+      config,
+    }),
+    new PrepareParticipationController({
       prepareManager,
       scheduleReadModel,
       availabilityCheckManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
+    }),
+    new PrepareAvailabilityController({
+      availabilityCheckManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
       config,
     }),
-    new AssignController({
+    new AssignCycleController({
       scheduleBuilderReader,
       assignmentProposalManager,
       schedulePublisher,
-      scheduleReadModel,
       assignmentManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,
       config,
+    }),
+    new AssignStaffingController({
+      scheduleBuilderReader,
+      scheduleReadModel,
+      assignmentManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
     }),
     new ScheduleExportController({
       scheduleExportReader,
@@ -207,12 +233,20 @@ export function buildControllers({
       authorityGuard,
       config,
     }),
-    new RedemptionController({
+    new ChurchInvitationRedemptionController({
       redemptionManager,
-      volunteerTransferManager,
       sessionGateway,
       config,
     }),
+    new MinistryInvitationRedemptionController({
+      redemptionManager,
+      sessionGateway,
+    }),
+    new VolunteerTransferController({
+      volunteerTransferManager,
+      sessionGateway,
+    }),
+    new RedemptionDebugController({ redemptionManager }),
     new PublicChurchProfileController({
       publicChurchProfileManager,
       publicEventManager,

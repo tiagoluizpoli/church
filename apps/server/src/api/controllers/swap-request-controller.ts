@@ -1,11 +1,10 @@
 import { z } from 'zod';
-import { AssignmentId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
   authErrorResponses,
@@ -44,14 +43,12 @@ export class SwapRequestController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-        requireVolunteer: true,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+      requireVolunteer: true,
+    });
 
     app.post(
       '/assignments/:assignmentId/swap-requests',
@@ -82,7 +79,7 @@ export class SwapRequestController implements FastifyController {
             this.swapRequestManager.raise({
               churchId: request.churchId,
               userId: request.userId,
-              assignmentId: AssignmentId.from(assignmentId),
+              assignmentId,
               note: body.note,
             }),
         });
@@ -117,7 +114,7 @@ export class SwapRequestController implements FastifyController {
             this.swapRequestManager.withdraw({
               churchId: request.churchId,
               userId: request.userId,
-              assignmentId: AssignmentId.from(assignmentId),
+              assignmentId,
             }),
         });
         return reply.status(204).send(null);

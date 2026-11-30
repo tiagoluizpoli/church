@@ -10,3 +10,10 @@ export const validationErrorResponseSchema = z.object({
   field: z.string().optional(),
   issues: z.array(z.unknown()).optional(),
 });
+
+/** The request validator's 422: the refused params, query or body, one issue per field. */
+export const requestValidationErrorResponseSchema = z.object({
+  error: z.enum(['VALIDATION_ERROR']),
+  message: z.string(),
+  issues: z.array(z.unknown()),
+});

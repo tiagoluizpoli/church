@@ -1,0 +1,327 @@
+import { NotFoundError } from '@church/core';
+import { z } from 'zod';
+import {
+  type ShiftId,
+  ShiftRequirementId,
+  VolunteerId,
+} from '../../domain/branded-ids';
+import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
+import type { IAssignmentManager } from '../../domain/contracts/application/assignment-manager';
+import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
+import type { IScheduleBuilderReader } from '../../domain/contracts/application/schedule-builder-reader';
+import type { IScheduleReadModel } from '../../domain/contracts/application/schedule-read-model';
+import type { SessionGateway } from '../../domain/contracts/infrastructure';
+import type { FastifyTypedInstance } from '../../main/fastify/types';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import {
+  assertAllowedDecision,
+  assertParticipationScope,
+  assertShiftScope,
+} from '../auth/authority-access';
+import type { FastifyController } from '../contracts/fastify-controller';
+import {
+  assignMapper,
+  createParticipationAssignmentBodySchema,
+  createParticipationAssignmentResponseSchema,
+  eligibleVolunteerListResponseSchema,
+  moveAssignmentBodySchema,
+  participationCompletionResponseSchema,
+  reassignAssignmentBodySchema,
+} from '../dtos/assign.dto';
+import {
+  assignmentMapper,
+  assignmentResponseSchema,
+} from '../dtos/assignment.dto';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '../dtos/error-response.dto';
+import {
+  assignmentParamsSchema,
+  ministryParticipationIdSchema,
+  shiftIdSchema,
+} from '../dtos/id.dto';
+import type {
+  AssertAssignmentScopeInput,
+  AssignStaffingControllerDependencies,
+} from './assign-staffing-controller.types';
+
+const shiftParamsSchema = z.object({ shiftId: shiftIdSchema });
+const participationParamsSchema = z.object({
+  participationId: ministryParticipationIdSchema,
+});
+
+/**
+ * Assign routes that staff Shifts, under `/assign`: eligible Volunteers,
+ * creating, deleting, moving and reassigning Assignments, and a
+ * MinistryParticipation's staffing completion.
+ */
+export class AssignStaffingController implements FastifyController {
+  readonly prefix = '/assign';
+
+  private readonly scheduleBuilderReader: IScheduleBuilderReader;
+  private readonly scheduleReadModel: IScheduleReadModel;
+  private readonly assignmentManager: IAssignmentManager;
+  private readonly activeChurchResolver: IActiveChurchResolver;
+  private readonly sessionGateway: SessionGateway;
+  private readonly authorityGuard: IAuthorityGuard;
+
+  constructor({
+    scheduleBuilderReader,
+    scheduleReadModel,
+    assignmentManager,
+    activeChurchResolver,
+    sessionGateway,
+    authorityGuard,
+  }: AssignStaffingControllerDependencies) {
+    this.scheduleBuilderReader = scheduleBuilderReader;
+    this.scheduleReadModel = scheduleReadModel;
+    this.assignmentManager = assignmentManager;
+    this.activeChurchResolver = activeChurchResolver;
+    this.sessionGateway = sessionGateway;
+    this.authorityGuard = authorityGuard;
+  }
+
+  // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
+  registerRoutes(
+    app: FastifyTypedInstance,
+    _opts: Record<string, unknown>,
+  ): void {
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
+
+    app.get(
+      '/shifts/:shiftId/eligible-volunteers',
+      {
+        schema: {
+          params: shiftParamsSchema,
+          tags: ['assign'],
+          operationId: 'listEligibleVolunteers',
+          summary: 'List eligible Volunteers for a Shift',
+          description:
+            'List the Volunteers eligible to be assigned to a Shift, for the schedule builder.',
+          response: {
+            200: eligibleVolunteerListResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { shiftId } = request.params;
+        await assertShiftScope({
+          authorityGuard: this.authorityGuard,
+          request,
+          shiftId,
+        });
+
+        const volunteers =
+          await this.scheduleBuilderReader.listEligibleVolunteers({
+            churchId: request.churchId,
+            shiftId,
+          });
+        return reply.send(
+          assignMapper.eligibleVolunteerListToResponse(volunteers),
+        );
+      },
+    );
+
+    app.post(
+      '/shifts/:shiftId/assignments',
+      {
+        schema: {
+          params: shiftParamsSchema,
+          tags: ['assign'],
+          operationId: 'createParticipationAssignment',
+          summary: 'Assign a Volunteer to a ShiftRequirement',
+          description:
+            'Assign a Volunteer to a specific Sector and Role need within a Shift.',
+          body: createParticipationAssignmentBodySchema,
+          response: {
+            201: createParticipationAssignmentResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { shiftId } = request.params;
+        const body = request.body;
+        await assertShiftScope({
+          authorityGuard: this.authorityGuard,
+          request,
+          shiftId,
+        });
+
+        const input = {
+          churchId: request.churchId,
+          shiftId,
+          volunteerId: VolunteerId.from(body.volunteerId),
+          actorId: request.userId,
+          shiftRequirementId: ShiftRequirementId.from({
+            raw: body.shiftRequirementId,
+          }),
+        };
+        const result =
+          await this.assignmentManager.createParticipationAssignment(input);
+        return reply
+          .status(201)
+          .send(assignMapper.assignmentResultToResponse(result));
+      },
+    );
+
+    app.delete(
+      '/assignments/:assignmentId',
+      {
+        schema: {
+          params: assignmentParamsSchema,
+          tags: ['assign'],
+          operationId: 'deleteParticipationAssignment',
+          summary: 'Delete an Assignment',
+          description: 'Remove a Volunteer Assignment from its Shift.',
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { assignmentId } = request.params;
+        await this.assertAssignmentScope({ request, assignmentId });
+
+        await this.assignmentManager.deleteAssignment({
+          assignmentId,
+          churchId: request.churchId,
+          actorId: request.userId,
+        });
+        return reply.status(204).send(null);
+      },
+    );
+
+    app.patch(
+      '/assignments/:assignmentId/move',
+      {
+        schema: {
+          params: assignmentParamsSchema,
+          tags: ['assign'],
+          operationId: 'moveParticipationAssignment',
+          summary: 'Move an Assignment to another Sector',
+          body: moveAssignmentBodySchema,
+          response: {
+            200: assignmentResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { assignmentId } = request.params;
+        await this.assertAssignmentScope({ request, assignmentId });
+        const body = request.body;
+        const moved = await this.assignmentManager.moveParticipationAssignment({
+          churchId: request.churchId,
+          assignmentId,
+          shiftRequirementId: ShiftRequirementId.from({
+            raw: body.shiftRequirementId,
+          }),
+          actorId: request.userId,
+        });
+        return reply.send(assignmentMapper.toResponse(moved));
+      },
+    );
+
+    app.patch(
+      '/assignments/:assignmentId/reassign',
+      {
+        schema: {
+          params: assignmentParamsSchema,
+          tags: ['assign'],
+          operationId: 'reassignParticipationAssignment',
+          summary: 'Reassign an Assignment to another Volunteer',
+          description:
+            'Replace the Volunteer on an existing Assignment, keeping its Shift and Role.',
+          body: reassignAssignmentBodySchema,
+          response: {
+            200: assignmentResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { assignmentId } = request.params;
+        await this.assertAssignmentScope({ request, assignmentId });
+
+        const body = request.body;
+        const reassigned =
+          await this.assignmentManager.reassignParticipationAssignment({
+            churchId: request.churchId,
+            assignmentId,
+            volunteerId: VolunteerId.from(body.volunteerId),
+            actorId: request.userId,
+          });
+        return reply.send(assignmentMapper.toResponse(reassigned));
+      },
+    );
+
+    app.get(
+      '/participations/:participationId/completion',
+      {
+        schema: {
+          params: participationParamsSchema,
+          tags: ['assign'],
+          operationId: 'getParticipationCompletion',
+          summary: "Get a MinistryParticipation's staffing completion",
+          description:
+            'Get how fully a MinistryParticipation is staffed against its ShiftRequirements.',
+          response: {
+            200: participationCompletionResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { participationId } = request.params;
+        await assertParticipationScope({
+          authorityGuard: this.authorityGuard,
+          request,
+          participationId,
+        });
+
+        const completion = await this.scheduleReadModel.getCompletion({
+          churchId: request.churchId,
+          participationId,
+        });
+        return reply.send(assignMapper.completionToResponse(completion));
+      },
+    );
+  }
+
+  /**
+   * `assertShiftScope` for the Assignment's Shift. A missing Assignment, or one
+   * with no Shift, is refused as a denied object decision.
+   */
+  private async assertAssignmentScope({
+    request,
+    assignmentId,
+  }: AssertAssignmentScopeInput): Promise<void> {
+    const access = { authorityGuard: this.authorityGuard, request };
+    let shiftId: ShiftId | undefined;
+    try {
+      const assignment = await this.assignmentManager.getAssignment({
+        churchId: request.churchId,
+        assignmentId,
+      });
+      shiftId = assignment.shiftId;
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+    if (!shiftId) return assertAllowedDecision({ ...access, allowed: false });
+    await assertShiftScope({ ...access, shiftId });
+  }
+}

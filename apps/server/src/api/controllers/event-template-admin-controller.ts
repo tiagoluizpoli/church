@@ -1,14 +1,16 @@
 import { z } from 'zod';
-import { EventTemplateId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IEventTemplateManager } from '../../domain/contracts/application/event-template-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
-import { authErrorResponses } from '../dtos/error-response.dto';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '../dtos/error-response.dto';
 import {
   changeTemplatePrecedenceBodySchema,
   createEventTemplateBodySchema,
@@ -21,14 +23,14 @@ import {
   templatePrecedenceResponseSchema,
   updateEventTemplateBodySchema,
 } from '../dtos/event-template.dto';
-import { idSchema } from '../dtos/id.dto';
+import { eventTemplateIdSchema } from '../dtos/id.dto';
 import { validationErrorResponseSchema } from '../dtos/validation-error.dto';
 import type { EventTemplateAdminControllerDependencies } from './event-template-admin-controller.types';
 
-const templateParamsSchema = z.object({ templateId: idSchema });
+const templateParamsSchema = z.object({ templateId: eventTemplateIdSchema });
 const templatePrecedenceParamsSchema = z.object({
-  templateId: idSchema,
-  otherTemplateId: idSchema,
+  templateId: eventTemplateIdSchema,
+  otherTemplateId: eventTemplateIdSchema,
 });
 
 /** Church-admin routes for EventTemplates and their Template Precedences. */
@@ -57,13 +59,11 @@ export class EventTemplateAdminController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.addHook(
       'preValidation',
@@ -142,7 +142,7 @@ export class EventTemplateAdminController implements FastifyController {
         const { templateId } = request.params;
         const template = await this.eventTemplateManager.getTemplate({
           churchId: request.churchId,
-          templateId: EventTemplateId.from(templateId),
+          templateId,
         });
         return reply.send(eventTemplateMapper.toResponse(template));
       },
@@ -168,7 +168,7 @@ export class EventTemplateAdminController implements FastifyController {
         const { templateId } = request.params;
         const usage = await this.eventTemplateManager.getTemplateUsage({
           churchId: request.churchId,
-          templateId: EventTemplateId.from(templateId),
+          templateId,
         });
         return reply.send(usage);
       },
@@ -198,7 +198,7 @@ export class EventTemplateAdminController implements FastifyController {
         const body = request.body;
         const template = await this.eventTemplateManager.updateTemplate({
           churchId: request.churchId,
-          templateId: EventTemplateId.from(templateId),
+          templateId,
           name: body.name,
           recurrence: body.recurrence,
           blocks: body.blocks,
@@ -230,7 +230,7 @@ export class EventTemplateAdminController implements FastifyController {
         const { templateId } = request.params;
         const precedences = await this.eventTemplateManager.listPrecedences({
           churchId: request.churchId,
-          templateId: EventTemplateId.from(templateId),
+          templateId,
         });
         return reply.send(
           eventTemplateMapper.precedenceListToResponse(precedences),
@@ -261,8 +261,8 @@ export class EventTemplateAdminController implements FastifyController {
         const body = request.body;
         const precedence = await this.eventTemplateManager.changePrecedence({
           churchId: request.churchId,
-          templateId: EventTemplateId.from(templateId),
-          otherTemplateId: EventTemplateId.from(otherTemplateId),
+          templateId,
+          otherTemplateId,
           answer: body.answer,
         });
         return reply.send(precedence);
@@ -278,14 +278,18 @@ export class EventTemplateAdminController implements FastifyController {
           operationId: 'deleteEventTemplate',
           summary: 'Delete an EventTemplate',
           description: 'Delete an EventTemplate from the Church.',
-          response: { 204: z.null(), ...authErrorResponses },
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
         },
       },
       async (request, reply) => {
         const { templateId } = request.params;
         await this.eventTemplateManager.deleteTemplate({
           churchId: request.churchId,
-          templateId: EventTemplateId.from(templateId),
+          templateId,
         });
         return reply.status(204).send(null);
       },

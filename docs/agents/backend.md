@@ -8,6 +8,9 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
 - Preserve the Clean Architecture boundary between domain, persistence, and
   infrastructure. Use Fastify/OpenAPI/orval at API boundaries, Zod for runtime
   validation, and Drizzle for database access.
+- When a strict and a loose validation rule both work, use the strict one and
+  make fixtures realistic (real RFC UUIDs). Review flags any weakening "because
+  the strict rule would break existing fixtures".
 - Outbox delivery facts are frozen at enqueue and rendered later. When you add
   or rename a field in a delivery-facts or email payload shape, rows enqueued
   before the deploy still carry the old shape: treat a missing required fact as
@@ -59,6 +62,11 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
   infrastructure contracts keep their names without the `I`
   (`ChurchRepository`, `EmailSender`). Controllers implement
   `FastifyController` (`api/contracts/fastify-controller.ts`).
+- A controller guards its routes with `registerActiveChurchPreValidation`,
+  never a bare `preValidation` hook: it also declares the hook's 409. A
+  refusal sent before a handler runs is declared through `declareRefusals`
+  and a shared set in `api/dtos/error-response.dto.ts`, where the hook or
+  check applies, never code by code on each route.
 - Build each class once in the composition root (`main/di/`) and inject it,
   typed by its contract. A class never constructs another injectable class.
   Reads that several modules share become a small injected reader with its own
@@ -81,18 +89,22 @@ Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
 
 Owner rules: the backend owns ordering and filtering.
 
-- Every list query ends in a total `ORDER BY`: its last key is unique, usually
-  `id`, so equal sort values still come back in one fixed order. Never sort on
-  the client or in application code. The only exception is one documented where
-  the sort happens.
+- Every list query ends in a total `ORDER BY`: its last key is the `id`
+  tiebreaker (`.orderBy(asc(role.name), asc(role.id))`), so equal sort values
+  still come back in one fixed order. An ordered `.limit(1)` read ends in the
+  id too. Never sort on the client or in application code. The only exception
+  is one documented where the sort happens.
 - List filters, search and counts are query parameters applied in SQL. Loading
   rows and then filtering them in memory is a smell.
 - `bun run lint` and `validate:affected` flag a Drizzle select in
-  `infrastructure/` that can return several rows and has no `.orderBy()`
+  `infrastructure/` that can return several rows and has no `.orderBy()`, or
+  whose `.orderBy()` does not end in an `id` column
   ([the list-order guard](tooling.md#list-order)). A read whose order does not
   matter says why on a one-line `// list-order: <reason>` comment. Examples: a
   lookup by a primary or unique key, a row lock, an aggregate, or rows read
-  into a `Set`, a `Map` or a write.
+  into a `Set`, a `Map` or a write. A total order that cannot take the id
+  (grouped by its keys, `DISTINCT` over its keys, a table with no `id`) names
+  its unique key the same way.
 
 ## Rollback-compatible migrations
 

@@ -6,7 +6,9 @@ import {
   parseArguments,
   readSeedImpactTrailers,
 } from '../../validation/affected';
+import type { TestLayer } from '../../validation/affected-plan';
 import { CRITICAL_SMOKE_SPEC_PATHS } from '../../validation/journey-map';
+import type { SeedImpactArea } from '../../validation/seed-impact';
 
 describe('parseArguments', () => {
   it('defaults to no base ref for a local working-tree diff', () => {
@@ -253,22 +255,26 @@ describe('classifyChanges', () => {
     }
   });
 
-  it('selects the Church Invitation and transfer journeys for the shared redemption controller', () => {
-    const plan = classifyChanges({
-      changedPaths: [
-        'apps/server/src/api/controllers/redemption-controller.ts',
-      ],
-    });
+  it('selects the Church Invitation and transfer journeys for each redemption controller', () => {
+    for (const changedPath of [
+      'apps/server/src/api/auth/require-redeemer.ts',
+      'apps/server/src/api/controllers/church-invitation-redemption-controller.ts',
+      'apps/server/src/api/controllers/ministry-invitation-redemption-controller.ts',
+      'apps/server/src/api/controllers/volunteer-transfer-controller.ts',
+      'apps/server/src/api/controllers/redemption-debug-controller.ts',
+    ]) {
+      const plan = classifyChanges({ changedPaths: [changedPath] });
 
-    expect(plan.e2eSpecPaths).toEqual([
-      'tests/identity/first-admin-onboarding.spec.ts',
-      'tests/identity/invitation-journey.spec.ts',
-      'tests/identity/redemption-church-only-sign-in.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
-      'tests/identity/redemption-new-user.spec.ts',
-      'tests/identity/volunteer-transfer-journey.spec.ts',
-    ]);
-    expect(plan.missingJourneyMappings).toEqual([]);
+      expect(plan.e2eSpecPaths).toEqual([
+        'tests/identity/first-admin-onboarding.spec.ts',
+        'tests/identity/invitation-journey.spec.ts',
+        'tests/identity/redemption-church-only-sign-in.spec.ts',
+        'tests/identity/redemption-existing-member.spec.ts',
+        'tests/identity/redemption-new-user.spec.ts',
+        'tests/identity/volunteer-transfer-journey.spec.ts',
+      ]);
+      expect(plan.missingJourneyMappings).toEqual([]);
+    }
   });
 
   it('selects the Church Invitation journeys for a redemption API client change', () => {
@@ -1121,7 +1127,7 @@ describe('explainPlan', () => {
 });
 
 describe('server test routing', () => {
-  it.each([
+  it.each<[string, TestLayer]>([
     [
       'apps/server/tests/seeds/minimal-church.integration.test.ts',
       'test:integration',
@@ -1198,7 +1204,7 @@ describe('deleted paths', () => {
 });
 
 describe('seed impact', () => {
-  it.each([
+  it.each<[SeedImpactArea, string]>([
     ['schema', 'packages/db/src/schema/volunteer.ts'],
     ['schema', 'packages/db/src/migrations/0099_next.sql'],
     [

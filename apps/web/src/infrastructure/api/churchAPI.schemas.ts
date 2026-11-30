@@ -111,6 +111,16 @@ export type SelectActiveChurch403 = {
   message: string;
 };
 
+export type SelectActiveChurch422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type SelectActiveChurch500 = {
   error: string;
   message: string;
@@ -130,7 +140,7 @@ export type SelectActiveChurch503 = {
 };
 
 export type GetSetupProgress200 = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   churchId: string;
   hasMinistry: boolean;
   hasMinistryWithSectorsAndRoles: boolean;
@@ -150,6 +160,9 @@ export type GetSetupProgress403 = {
 };
 
 export type GetSetupProgress409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
@@ -212,19 +225,30 @@ export type CreateCycle403 = {
   message: string;
 };
 
-export type CreateCycle409ConflictingCyclesItem = {
+export type CreateCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  conflictingCycles: ({
   id: string;
   name: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   startDate: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   endDate: string;
+})[];
 };
 
-export type CreateCycle409 = {
+export type CreateCycle422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  conflictingCycles: CreateCycle409ConflictingCyclesItem[];
+  [key: string]: unknown;
 };
 
 export type CreateCycle503Error = typeof CreateCycle503Error[keyof typeof CreateCycle503Error];
@@ -348,6 +372,25 @@ export type ListCycles403 = {
   message: string;
 };
 
+export type ListCycles409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListCycles422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListCycles503Error = typeof ListCycles503Error[keyof typeof ListCycles503Error];
 
 
@@ -429,6 +472,15 @@ export type GetCycleAnchors401 = {
 export type GetCycleAnchors403 = {
   error: string;
   message: string;
+};
+
+export type GetCycleAnchors409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetCycleAnchors503Error = typeof GetCycleAnchors503Error[keyof typeof GetCycleAnchors503Error];
@@ -567,6 +619,25 @@ export type GetCycle403 = {
   message: string;
 };
 
+export type GetCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetCycle422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetCycle503Error = typeof GetCycle503Error[keyof typeof GetCycle503Error];
 
 
@@ -625,29 +696,38 @@ export type UpdateCycle403 = {
   message: string;
 };
 
-export type UpdateCycle409ConflictingCyclesItem = {
+export type UpdateCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  conflictingCycles?: ({
   id: string;
   name: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   startDate: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   endDate: string;
-};
-
-export type UpdateCycle409OutsideEventsItem = {
+})[];
+  outsideEvents?: ({
   id: string;
   title: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   start: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   end: string;
+})[];
 };
 
-export type UpdateCycle409 = {
+export type UpdateCycle422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  conflictingCycles?: UpdateCycle409ConflictingCyclesItem[];
-  outsideEvents?: UpdateCycle409OutsideEventsItem[];
+  [key: string]: unknown;
 };
 
 export type UpdateCycle503Error = typeof UpdateCycle503Error[keyof typeof UpdateCycle503Error];
@@ -670,6 +750,29 @@ export type DeleteCycle401 = {
 export type DeleteCycle403 = {
   error: string;
   message: string;
+};
+
+export type DeleteCycle404 = {
+  error: string;
+  message: string;
+};
+
+export type DeleteCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type DeleteCycle422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type DeleteCycle503Error = typeof DeleteCycle503Error[keyof typeof DeleteCycle503Error];
@@ -707,19 +810,30 @@ export type GetCycleSendSummary403 = {
   message: string;
 };
 
-export type GetCycleSendSummary409InvalidEventsItem = {
+export type GetCycleSendSummary409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  invalidEvents?: ({
   id: string;
   title: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   start: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   end: string;
+})[];
 };
 
-export type GetCycleSendSummary409 = {
+export type GetCycleSendSummary422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  invalidEvents?: GetCycleSendSummary409InvalidEventsItem[];
+  [key: string]: unknown;
 };
 
 export type GetCycleSendSummary503Error = typeof GetCycleSendSummary503Error[keyof typeof GetCycleSendSummary503Error];
@@ -744,19 +858,30 @@ export type SendCycle403 = {
   message: string;
 };
 
-export type SendCycle409InvalidEventsItem = {
+export type SendCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  invalidEvents?: ({
   id: string;
   title: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   start: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   end: string;
+})[];
 };
 
-export type SendCycle409 = {
+export type SendCycle422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  invalidEvents?: SendCycle409InvalidEventsItem[];
+  [key: string]: unknown;
 };
 
 export type SendCycle503Error = typeof SendCycle503Error[keyof typeof SendCycle503Error];
@@ -809,7 +934,7 @@ export type CreateEventTemplateBodyBlocksItem = {
   place?: string;
   /**
      * @nullable
-     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   placeAddressId?: string | null;
 };
@@ -824,7 +949,7 @@ export const CreateEventTemplateBodyPrecedencesItemAnswer = {
 } as const;
 
 export type CreateEventTemplateBodyPrecedencesItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   otherTemplateId: string;
   answer: CreateEventTemplateBodyPrecedencesItemAnswer;
 };
@@ -904,15 +1029,16 @@ export type CreateEventTemplate403 = {
   message: string;
 };
 
-export type CreateEventTemplate409CollisionsItem = {
-  templateId: string;
-  name: string;
-};
-
 export type CreateEventTemplate409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
-  collisions?: CreateEventTemplate409CollisionsItem[];
+  collisions?: {
+  templateId: string;
+  name: string;
+}[];
 };
 
 export type CreateEventTemplate422Error = typeof CreateEventTemplate422Error[keyof typeof CreateEventTemplate422Error];
@@ -1031,6 +1157,15 @@ export type ListEventTemplates403 = {
   message: string;
 };
 
+export type ListEventTemplates409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListEventTemplates503Error = typeof ListEventTemplates503Error[keyof typeof ListEventTemplates503Error];
 
 
@@ -1106,6 +1241,25 @@ export type GetEventTemplate403 = {
   message: string;
 };
 
+export type GetEventTemplate409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetEventTemplate422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetEventTemplate503Error = typeof GetEventTemplate503Error[keyof typeof GetEventTemplate503Error];
 
 
@@ -1156,10 +1310,10 @@ export type UpdateEventTemplateBodyBlocksItem = {
   place?: string;
   /**
      * @nullable
-     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   placeAddressId?: string | null;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id?: string;
 };
 
@@ -1173,7 +1327,7 @@ export const UpdateEventTemplateBodyPrecedencesItemAnswer = {
 } as const;
 
 export type UpdateEventTemplateBodyPrecedencesItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   otherTemplateId: string;
   answer: UpdateEventTemplateBodyPrecedencesItemAnswer;
 };
@@ -1253,15 +1407,16 @@ export type UpdateEventTemplate403 = {
   message: string;
 };
 
-export type UpdateEventTemplate409CollisionsItem = {
-  templateId: string;
-  name: string;
-};
-
 export type UpdateEventTemplate409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
-  collisions?: UpdateEventTemplate409CollisionsItem[];
+  collisions?: {
+  templateId: string;
+  name: string;
+}[];
 };
 
 export type UpdateEventTemplate422Error = typeof UpdateEventTemplate422Error[keyof typeof UpdateEventTemplate422Error];
@@ -1323,6 +1478,30 @@ export type DeleteEventTemplate403 = {
   message: string;
 };
 
+export type DeleteEventTemplate404 = {
+  error: string;
+  message: string;
+};
+
+export type DeleteEventTemplate409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeleteEventTemplate422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type DeleteEventTemplate503Error = typeof DeleteEventTemplate503Error[keyof typeof DeleteEventTemplate503Error];
 
 
@@ -1354,6 +1533,25 @@ export type GetEventTemplateUsage401 = {
 export type GetEventTemplateUsage403 = {
   error: string;
   message: string;
+};
+
+export type GetEventTemplateUsage409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetEventTemplateUsage422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetEventTemplateUsage503Error = typeof GetEventTemplateUsage503Error[keyof typeof GetEventTemplateUsage503Error];
@@ -1395,6 +1593,25 @@ export type ListTemplatePrecedences401 = {
 export type ListTemplatePrecedences403 = {
   error: string;
   message: string;
+};
+
+export type ListTemplatePrecedences409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListTemplatePrecedences422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListTemplatePrecedences503Error = typeof ListTemplatePrecedences503Error[keyof typeof ListTemplatePrecedences503Error];
@@ -1445,6 +1662,15 @@ export type ChangeTemplatePrecedence401 = {
 export type ChangeTemplatePrecedence403 = {
   error: string;
   message: string;
+};
+
+export type ChangeTemplatePrecedence409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ChangeTemplatePrecedence422Error = typeof ChangeTemplatePrecedence422Error[keyof typeof ChangeTemplatePrecedence422Error];
@@ -1531,6 +1757,25 @@ export type ApplyPlanningTemplates403 = {
   message: string;
 };
 
+export type ApplyPlanningTemplates409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ApplyPlanningTemplates422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ApplyPlanningTemplates503Error = typeof ApplyPlanningTemplates503Error[keyof typeof ApplyPlanningTemplates503Error];
 
 
@@ -1555,7 +1800,7 @@ export type CreatePlanningEventBodyEventTimeBlocksItem = {
   place?: string;
   /**
      * @nullable
-     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   placeAddressId?: string | null;
 };
@@ -1650,6 +1895,15 @@ export type CreatePlanningEvent403 = {
   message: string;
 };
 
+export type CreatePlanningEvent409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type CreatePlanningEvent422Error = typeof CreatePlanningEvent422Error[keyof typeof CreatePlanningEvent422Error];
 
 
@@ -1711,10 +1965,10 @@ export type UpdatePlanningEventBodyEventTimeBlocksItem = {
   place?: string;
   /**
      * @nullable
-     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   placeAddressId?: string | null;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id?: string;
 };
 
@@ -1808,6 +2062,15 @@ export type UpdatePlanningEvent403 = {
   message: string;
 };
 
+export type UpdatePlanningEvent409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type UpdatePlanningEvent422Error = typeof UpdatePlanningEvent422Error[keyof typeof UpdatePlanningEvent422Error];
 
 
@@ -1867,6 +2130,25 @@ export type DeletePlanningEvent403 = {
   message: string;
 };
 
+export type DeletePlanningEvent409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeletePlanningEvent422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type DeletePlanningEvent503Error = typeof DeletePlanningEvent503Error[keyof typeof DeletePlanningEvent503Error];
 
 
@@ -1880,14 +2162,14 @@ export type DeletePlanningEvent503 = {
 };
 
 export type UpdatePlanningEventDetailsBodyEventTimeBlocksItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   isPublic: boolean;
   /** @maxLength 120 */
   place?: string;
   /**
      * @nullable
-     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   placeAddressId?: string | null;
 };
@@ -1976,6 +2258,15 @@ export type UpdatePlanningEventDetails401 = {
 export type UpdatePlanningEventDetails403 = {
   error: string;
   message: string;
+};
+
+export type UpdatePlanningEventDetails409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type UpdatePlanningEventDetails422Error = typeof UpdatePlanningEventDetails422Error[keyof typeof UpdatePlanningEventDetails422Error];
@@ -2078,6 +2369,15 @@ export type PreviewPlanningEventCancellation401 = {
 export type PreviewPlanningEventCancellation403 = {
   error: string;
   message: string;
+};
+
+export type PreviewPlanningEventCancellation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type PreviewPlanningEventCancellation422Error = typeof PreviewPlanningEventCancellation422Error[keyof typeof PreviewPlanningEventCancellation422Error];
@@ -2187,6 +2487,15 @@ export type CancelPlanningEvent403 = {
   message: string;
 };
 
+export type CancelPlanningEvent409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type CancelPlanningEvent422Error = typeof CancelPlanningEvent422Error[keyof typeof CancelPlanningEvent422Error];
 
 
@@ -2255,6 +2564,15 @@ export type SetPlanningEventHidden404 = {
   message: string;
 };
 
+export type SetPlanningEventHidden409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type SetPlanningEventHidden422Error = typeof SetPlanningEventHidden422Error[keyof typeof SetPlanningEventHidden422Error];
 
 
@@ -2321,6 +2639,15 @@ export type SetPlanningEventTimeBlockHidden403 = {
 export type SetPlanningEventTimeBlockHidden404 = {
   error: string;
   message: string;
+};
+
+export type SetPlanningEventTimeBlockHidden409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type SetPlanningEventTimeBlockHidden422Error = typeof SetPlanningEventTimeBlockHidden422Error[keyof typeof SetPlanningEventTimeBlockHidden422Error];
@@ -2454,6 +2781,15 @@ export type PreviewPlanningEventMove401 = {
 export type PreviewPlanningEventMove403 = {
   error: string;
   message: string;
+};
+
+export type PreviewPlanningEventMove409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type PreviewPlanningEventMove422Error = typeof PreviewPlanningEventMove422Error[keyof typeof PreviewPlanningEventMove422Error];
@@ -2612,6 +2948,15 @@ export type MovePlanningEvent403 = {
   message: string;
 };
 
+export type MovePlanningEvent409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type MovePlanningEvent422Error = typeof MovePlanningEvent422Error[keyof typeof MovePlanningEvent422Error];
 
 
@@ -2662,7 +3007,7 @@ export type MovePlanningEvent503 = {
 };
 
 export type PreviewPlanningEventEditBodyEventTimeBlocksItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id?: string;
   /** @minLength 1 */
   label: string;
@@ -2782,6 +3127,15 @@ export type PreviewPlanningEventEdit404 = {
   message: string;
 };
 
+export type PreviewPlanningEventEdit409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type PreviewPlanningEventEdit422Error = typeof PreviewPlanningEventEdit422Error[keyof typeof PreviewPlanningEventEdit422Error];
 
 
@@ -2832,7 +3186,7 @@ export type PreviewPlanningEventEdit503 = {
 };
 
 export type EditPlanningEventBodyEventTimeBlocksItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id?: string;
   /** @minLength 1 */
   label: string;
@@ -2957,6 +3311,15 @@ export type EditPlanningEvent404 = {
   message: string;
 };
 
+export type EditPlanningEvent409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type EditPlanningEvent422Error = typeof EditPlanningEvent422Error[keyof typeof EditPlanningEvent422Error];
 
 
@@ -3062,6 +3425,15 @@ export type CreatePlanningEventTimeBlock403 = {
 export type CreatePlanningEventTimeBlock404 = {
   error: string;
   message: string;
+};
+
+export type CreatePlanningEventTimeBlock409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type CreatePlanningEventTimeBlock422Error = typeof CreatePlanningEventTimeBlock422Error[keyof typeof CreatePlanningEventTimeBlock422Error];
@@ -3200,6 +3572,15 @@ export type PreviewPlanningEventTimeBlockMove403 = {
 export type PreviewPlanningEventTimeBlockMove404 = {
   error: string;
   message: string;
+};
+
+export type PreviewPlanningEventTimeBlockMove409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type PreviewPlanningEventTimeBlockMove422Error = typeof PreviewPlanningEventTimeBlockMove422Error[keyof typeof PreviewPlanningEventTimeBlockMove422Error];
@@ -3363,6 +3744,15 @@ export type MovePlanningEventTimeBlock404 = {
   message: string;
 };
 
+export type MovePlanningEventTimeBlock409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type MovePlanningEventTimeBlock422Error = typeof MovePlanningEventTimeBlock422Error[keyof typeof MovePlanningEventTimeBlock422Error];
 
 
@@ -3468,6 +3858,15 @@ export type PreviewPlanningEventTimeBlockCancellation403 = {
 export type PreviewPlanningEventTimeBlockCancellation404 = {
   error: string;
   message: string;
+};
+
+export type PreviewPlanningEventTimeBlockCancellation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type PreviewPlanningEventTimeBlockCancellation422Error = typeof PreviewPlanningEventTimeBlockCancellation422Error[keyof typeof PreviewPlanningEventTimeBlockCancellation422Error];
@@ -3582,6 +3981,15 @@ export type CancelPlanningEventTimeBlock404 = {
   message: string;
 };
 
+export type CancelPlanningEventTimeBlock409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type CancelPlanningEventTimeBlock422Error = typeof CancelPlanningEventTimeBlock422Error[keyof typeof CancelPlanningEventTimeBlock422Error];
 
 
@@ -3689,6 +4097,15 @@ export type UpdatePlanningEventTimeBlock404 = {
   message: string;
 };
 
+export type UpdatePlanningEventTimeBlock409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type UpdatePlanningEventTimeBlock422Error = typeof UpdatePlanningEventTimeBlock422Error[keyof typeof UpdatePlanningEventTimeBlock422Error];
 
 
@@ -3753,6 +4170,25 @@ export type DeletePlanningEventTimeBlock404 = {
   message: string;
 };
 
+export type DeletePlanningEventTimeBlock409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeletePlanningEventTimeBlock422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type DeletePlanningEventTimeBlock503Error = typeof DeletePlanningEventTimeBlock503Error[keyof typeof DeletePlanningEventTimeBlock503Error];
 
 
@@ -3805,6 +4241,25 @@ export type SetMinistryDefaultDirection401 = {
 export type SetMinistryDefaultDirection403 = {
   error: string;
   message: string;
+};
+
+export type SetMinistryDefaultDirection409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type SetMinistryDefaultDirection422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type SetMinistryDefaultDirection503Error = typeof SetMinistryDefaultDirection503Error[keyof typeof SetMinistryDefaultDirection503Error];
@@ -3998,6 +4453,9 @@ export type GetChurchSettings403 = {
 };
 
 export type GetChurchSettings409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
@@ -4390,6 +4848,9 @@ export type UpdateChurchSettings403 = {
 };
 
 export type UpdateChurchSettings409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
@@ -4497,8 +4958,21 @@ export type GetChurchSlugAvailability403 = {
 };
 
 export type GetChurchSlugAvailability409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type GetChurchSlugAvailability422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetChurchSlugAvailability503Error = typeof GetChurchSlugAvailability503Error[keyof typeof GetChurchSlugAvailability503Error];
@@ -4548,8 +5022,21 @@ export type GetChurchAddressUsage404 = {
 };
 
 export type GetChurchAddressUsage409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type GetChurchAddressUsage422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetChurchAddressUsage503Error = typeof GetChurchAddressUsage503Error[keyof typeof GetChurchAddressUsage503Error];
@@ -4747,6 +5234,9 @@ export type UploadChurchLogo403 = {
 };
 
 export type UploadChurchLogo409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
@@ -4957,6 +5447,9 @@ export type RemoveChurchLogo403 = {
 };
 
 export type RemoveChurchLogo409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
@@ -5157,11 +5650,18 @@ export type RestoreChurchLogo403 = {
 };
 
 export type RestoreChurchLogo409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
 
 export type RestoreChurchLogo422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -5179,9 +5679,9 @@ export type RestoreChurchLogo503 = {
 };
 
 export type GetScheduleBuilderDataParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   eventId: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId?: string;
 };
 
@@ -5341,6 +5841,25 @@ export type GetScheduleBuilderData404 = {
   message: string;
 };
 
+export type GetScheduleBuilderData409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetScheduleBuilderData422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetScheduleBuilderData503Error = typeof GetScheduleBuilderData503Error[keyof typeof GetScheduleBuilderData503Error];
 
 
@@ -5354,7 +5873,7 @@ export type GetScheduleBuilderData503 = {
 };
 
 export type ListEventsParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
   status?: ListEventsStatus;
 };
@@ -5417,6 +5936,25 @@ export type ListEvents404 = {
   message: string;
 };
 
+export type ListEvents409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListEvents422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListEvents503Error = typeof ListEvents503Error[keyof typeof ListEvents503Error];
 
 
@@ -5474,6 +6012,15 @@ export type ListMinistries403 = {
   message: string;
 };
 
+export type ListMinistries409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListMinistries503Error = typeof ListMinistries503Error[keyof typeof ListMinistries503Error];
 
 
@@ -5525,8 +6072,21 @@ export type CreateMinistry403 = {
 };
 
 export type CreateMinistry409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type CreateMinistry422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type CreateMinistry503Error = typeof CreateMinistry503Error[keyof typeof CreateMinistry503Error];
@@ -5630,6 +6190,25 @@ export type ListMinistryDirectory403 = {
   message: string;
 };
 
+export type ListMinistryDirectory409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistryDirectory422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListMinistryDirectory503Error = typeof ListMinistryDirectory503Error[keyof typeof ListMinistryDirectory503Error];
 
 
@@ -5675,6 +6254,25 @@ export type GetMinistry403 = {
 export type GetMinistry404 = {
   error: string;
   message: string;
+};
+
+export type GetMinistry409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistry422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetMinistry503Error = typeof GetMinistry503Error[keyof typeof GetMinistry503Error];
@@ -5733,8 +6331,21 @@ export type RenameMinistry404 = {
 };
 
 export type RenameMinistry409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type RenameMinistry422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RenameMinistry503Error = typeof RenameMinistry503Error[keyof typeof RenameMinistry503Error];
@@ -5764,7 +6375,13 @@ export type ArchiveMinistry404 = {
   message: string;
 };
 
-export type ArchiveMinistry409BlockersItem = {
+export type ArchiveMinistry409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  blockers: ({
   kind: 'cycle';
   ministryId: string;
   ministryName: string;
@@ -5783,12 +6400,17 @@ export type ArchiveMinistry409BlockersItem = {
   ministryId: string;
   ministryName: string;
   templateTimeBlockId: string;
+})[];
 };
 
-export type ArchiveMinistry409 = {
+export type ArchiveMinistry422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  blockers: ArchiveMinistry409BlockersItem[];
+  [key: string]: unknown;
 };
 
 export type ArchiveMinistry503Error = typeof ArchiveMinistry503Error[keyof typeof ArchiveMinistry503Error];
@@ -5994,8 +6616,21 @@ export type ResendMinistryInvitation404 = {
 };
 
 export type ResendMinistryInvitation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type ResendMinistryInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ResendMinistryInvitation429 = {
@@ -6031,8 +6666,21 @@ export type RevokeMinistryInvitation404 = {
 };
 
 export type RevokeMinistryInvitation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type RevokeMinistryInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RevokeMinistryInvitation503Error = typeof RevokeMinistryInvitation503Error[keyof typeof RevokeMinistryInvitation503Error];
@@ -6069,6 +6717,25 @@ export type ListMinistryRoles403 = {
 export type ListMinistryRoles404 = {
   error: string;
   message: string;
+};
+
+export type ListMinistryRoles409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistryRoles422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListMinistryRoles503Error = typeof ListMinistryRoles503Error[keyof typeof ListMinistryRoles503Error];
@@ -6112,8 +6779,21 @@ export type CreateMinistryRole404 = {
 };
 
 export type CreateMinistryRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type CreateMinistryRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type CreateMinistryRole503Error = typeof CreateMinistryRole503Error[keyof typeof CreateMinistryRole503Error];
@@ -6157,8 +6837,21 @@ export type RenameMinistryRole404 = {
 };
 
 export type RenameMinistryRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type RenameMinistryRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RenameMinistryRole503Error = typeof RenameMinistryRole503Error[keyof typeof RenameMinistryRole503Error];
@@ -6188,7 +6881,13 @@ export type ArchiveMinistryRole404 = {
   message: string;
 };
 
-export type ArchiveMinistryRole409BlockersItem = {
+export type ArchiveMinistryRole409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  blockers: ({
   kind: 'cycle';
   ministryId: string;
   ministryName: string;
@@ -6207,12 +6906,17 @@ export type ArchiveMinistryRole409BlockersItem = {
   ministryId: string;
   ministryName: string;
   templateTimeBlockId: string;
+})[];
 };
 
-export type ArchiveMinistryRole409 = {
+export type ArchiveMinistryRole422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  blockers: ArchiveMinistryRole409BlockersItem[];
+  [key: string]: unknown;
 };
 
 export type ArchiveMinistryRole503Error = typeof ArchiveMinistryRole503Error[keyof typeof ArchiveMinistryRole503Error];
@@ -6249,6 +6953,25 @@ export type ListSectors403 = {
 export type ListSectors404 = {
   error: string;
   message: string;
+};
+
+export type ListSectors409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListSectors422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListSectors503Error = typeof ListSectors503Error[keyof typeof ListSectors503Error];
@@ -6292,8 +7015,21 @@ export type CreateSector404 = {
 };
 
 export type CreateSector409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type CreateSector422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type CreateSector503Error = typeof CreateSector503Error[keyof typeof CreateSector503Error];
@@ -6337,8 +7073,21 @@ export type RenameSector404 = {
 };
 
 export type RenameSector409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type RenameSector422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RenameSector503Error = typeof RenameSector503Error[keyof typeof RenameSector503Error];
@@ -6368,7 +7117,13 @@ export type ArchiveSector404 = {
   message: string;
 };
 
-export type ArchiveSector409BlockersItem = {
+export type ArchiveSector409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  blockers: ({
   kind: 'cycle';
   ministryId: string;
   ministryName: string;
@@ -6387,12 +7142,17 @@ export type ArchiveSector409BlockersItem = {
   ministryId: string;
   ministryName: string;
   templateTimeBlockId: string;
+})[];
 };
 
-export type ArchiveSector409 = {
+export type ArchiveSector422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  blockers: ArchiveSector409BlockersItem[];
+  [key: string]: unknown;
 };
 
 export type ArchiveSector503Error = typeof ArchiveSector503Error[keyof typeof ArchiveSector503Error];
@@ -6485,6 +7245,25 @@ export type ListUsualSetup403 = {
 export type ListUsualSetup404 = {
   error: string;
   message: string;
+};
+
+export type ListUsualSetup409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListUsualSetup422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListUsualSetup503Error = typeof ListUsualSetup503Error[keyof typeof ListUsualSetup503Error];
@@ -6614,6 +7393,25 @@ export type SaveUsualSetupBlock404 = {
   message: string;
 };
 
+export type SaveUsualSetupBlock409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type SaveUsualSetupBlock422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type SaveUsualSetupBlock503Error = typeof SaveUsualSetupBlock503Error[keyof typeof SaveUsualSetupBlock503Error];
 
 
@@ -6628,7 +7426,7 @@ export type SaveUsualSetupBlock503 = {
 
 export type ListSchedulesParams = {
   period?: ListSchedulesPeriod;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId?: string;
   stage?: ListSchedulesStage;
   /**
@@ -6770,6 +7568,25 @@ export type ListSchedules403 = {
   message: string;
 };
 
+export type ListSchedules409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListSchedules422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListSchedules503Error = typeof ListSchedules503Error[keyof typeof ListSchedules503Error];
 
 
@@ -6851,6 +7668,15 @@ export type GetScheduleInsights403 = {
   message: string;
 };
 
+export type GetScheduleInsights409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetScheduleInsights503Error = typeof GetScheduleInsights503Error[keyof typeof GetScheduleInsights503Error];
 
 
@@ -6929,6 +7755,25 @@ export type GetSchedule404 = {
   message: string;
 };
 
+export type GetSchedule409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetSchedule422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetSchedule503Error = typeof GetSchedule503Error[keyof typeof GetSchedule503Error];
 
 
@@ -6942,7 +7787,7 @@ export type GetSchedule503 = {
 };
 
 export type GetCycleParticipationParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   day?: string;
@@ -7155,6 +8000,25 @@ export type GetCycleParticipation404 = {
   message: string;
 };
 
+export type GetCycleParticipation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetCycleParticipation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetCycleParticipation503Error = typeof GetCycleParticipation503Error[keyof typeof GetCycleParticipation503Error];
 
 
@@ -7168,7 +8032,7 @@ export type GetCycleParticipation503 = {
 };
 
 export type GetAskPreviewParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -7205,6 +8069,25 @@ export type GetAskPreview403 = {
 export type GetAskPreview404 = {
   error: string;
   message: string;
+};
+
+export type GetAskPreview409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetAskPreview422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetAskPreview503Error = typeof GetAskPreview503Error[keyof typeof GetAskPreview503Error];
@@ -7260,6 +8143,25 @@ export type ListScheduleSummaries403 = {
 export type ListScheduleSummaries404 = {
   error: string;
   message: string;
+};
+
+export type ListScheduleSummaries409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListScheduleSummaries422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListScheduleSummaries503Error = typeof ListScheduleSummaries503Error[keyof typeof ListScheduleSummaries503Error];
@@ -7432,6 +8334,9 @@ export type SaveEventTimeBlockPreparation404 = {
 };
 
 export type SaveEventTimeBlockPreparation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
   headcountFloors: {
@@ -7465,32 +8370,14 @@ export type SaveEventTimeBlockPreparation409 = {
   message: string;
 };
 
-export type SaveEventTimeBlockPreparation422Reason = typeof SaveEventTimeBlockPreparation422Reason[keyof typeof SaveEventTimeBlockPreparation422Reason];
-
-
-export const SaveEventTimeBlockPreparation422Reason = {
-  DUPLICATE_HEADCOUNT: 'DUPLICATE_HEADCOUNT',
-  DUPLICATE_TEMPLATE_NAME: 'DUPLICATE_TEMPLATE_NAME',
-  DUPLICATE_TEMPLATE_BLOCK_LABEL: 'DUPLICATE_TEMPLATE_BLOCK_LABEL',
-  USUAL_SETUP_EMPTY: 'USUAL_SETUP_EMPTY',
-  PREPARATION_EMPTY: 'PREPARATION_EMPTY',
-  INVALID_SHIFT_INDEX: 'INVALID_SHIFT_INDEX',
-  INVITATION_ROLE_REQUIRED: 'INVITATION_ROLE_REQUIRED',
-  INVALID_EVENT_BOUNDS: 'INVALID_EVENT_BOUNDS',
-  EVENT_TIME_BLOCK_OUT_OF_BOUNDS: 'EVENT_TIME_BLOCK_OUT_OF_BOUNDS',
-  EVENT_TIME_BLOCK_LABEL_REQUIRED: 'EVENT_TIME_BLOCK_LABEL_REQUIRED',
-  DUPLICATE_EVENT_TIME_BLOCK_LABEL: 'DUPLICATE_EVENT_TIME_BLOCK_LABEL',
-  DUPLICATE_EVENT_TIME_BLOCK_ID: 'DUPLICATE_EVENT_TIME_BLOCK_ID',
-  ASK_NO_ELIGIBLE_VOLUNTEERS: 'ASK_NO_ELIGIBLE_VOLUNTEERS',
-  ASK_NO_LIVE_SHIFTS: 'ASK_NO_LIVE_SHIFTS',
-  CANCEL_CONFIRMATION: 'CANCEL_CONFIRMATION',
-  PLACE_ADDRESS_NOT_FOUND: 'PLACE_ADDRESS_NOT_FOUND',
-} as const;
-
 export type SaveEventTimeBlockPreparation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  reason?: SaveEventTimeBlockPreparation422Reason;
+  reason?: 'DUPLICATE_HEADCOUNT' | 'DUPLICATE_TEMPLATE_NAME' | 'DUPLICATE_TEMPLATE_BLOCK_LABEL' | 'USUAL_SETUP_EMPTY' | 'PREPARATION_EMPTY' | 'INVALID_SHIFT_INDEX' | 'INVITATION_ROLE_REQUIRED' | 'INVALID_EVENT_BOUNDS' | 'EVENT_TIME_BLOCK_OUT_OF_BOUNDS' | 'EVENT_TIME_BLOCK_LABEL_REQUIRED' | 'DUPLICATE_EVENT_TIME_BLOCK_LABEL' | 'DUPLICATE_EVENT_TIME_BLOCK_ID' | 'ASK_NO_ELIGIBLE_VOLUNTEERS' | 'ASK_NO_LIVE_SHIFTS' | 'CANCEL_CONFIRMATION' | 'PLACE_ADDRESS_NOT_FOUND';
   issues?: unknown[];
 };
 
@@ -7540,6 +8427,9 @@ export type AskScheduleAvailability404 = {
 };
 
 export type AskScheduleAvailability409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
   flaggedBlocks: ({
@@ -7552,32 +8442,14 @@ export type AskScheduleAvailability409 = {
   message: string;
 };
 
-export type AskScheduleAvailability422Reason = typeof AskScheduleAvailability422Reason[keyof typeof AskScheduleAvailability422Reason];
-
-
-export const AskScheduleAvailability422Reason = {
-  DUPLICATE_HEADCOUNT: 'DUPLICATE_HEADCOUNT',
-  DUPLICATE_TEMPLATE_NAME: 'DUPLICATE_TEMPLATE_NAME',
-  DUPLICATE_TEMPLATE_BLOCK_LABEL: 'DUPLICATE_TEMPLATE_BLOCK_LABEL',
-  USUAL_SETUP_EMPTY: 'USUAL_SETUP_EMPTY',
-  PREPARATION_EMPTY: 'PREPARATION_EMPTY',
-  INVALID_SHIFT_INDEX: 'INVALID_SHIFT_INDEX',
-  INVITATION_ROLE_REQUIRED: 'INVITATION_ROLE_REQUIRED',
-  INVALID_EVENT_BOUNDS: 'INVALID_EVENT_BOUNDS',
-  EVENT_TIME_BLOCK_OUT_OF_BOUNDS: 'EVENT_TIME_BLOCK_OUT_OF_BOUNDS',
-  EVENT_TIME_BLOCK_LABEL_REQUIRED: 'EVENT_TIME_BLOCK_LABEL_REQUIRED',
-  DUPLICATE_EVENT_TIME_BLOCK_LABEL: 'DUPLICATE_EVENT_TIME_BLOCK_LABEL',
-  DUPLICATE_EVENT_TIME_BLOCK_ID: 'DUPLICATE_EVENT_TIME_BLOCK_ID',
-  ASK_NO_ELIGIBLE_VOLUNTEERS: 'ASK_NO_ELIGIBLE_VOLUNTEERS',
-  ASK_NO_LIVE_SHIFTS: 'ASK_NO_LIVE_SHIFTS',
-  CANCEL_CONFIRMATION: 'CANCEL_CONFIRMATION',
-  PLACE_ADDRESS_NOT_FOUND: 'PLACE_ADDRESS_NOT_FOUND',
-} as const;
-
 export type AskScheduleAvailability422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  reason?: AskScheduleAvailability422Reason;
+  reason?: 'DUPLICATE_HEADCOUNT' | 'DUPLICATE_TEMPLATE_NAME' | 'DUPLICATE_TEMPLATE_BLOCK_LABEL' | 'USUAL_SETUP_EMPTY' | 'PREPARATION_EMPTY' | 'INVALID_SHIFT_INDEX' | 'INVITATION_ROLE_REQUIRED' | 'INVALID_EVENT_BOUNDS' | 'EVENT_TIME_BLOCK_OUT_OF_BOUNDS' | 'EVENT_TIME_BLOCK_LABEL_REQUIRED' | 'DUPLICATE_EVENT_TIME_BLOCK_LABEL' | 'DUPLICATE_EVENT_TIME_BLOCK_ID' | 'ASK_NO_ELIGIBLE_VOLUNTEERS' | 'ASK_NO_LIVE_SHIFTS' | 'CANCEL_CONFIRMATION' | 'PLACE_ADDRESS_NOT_FOUND';
   issues?: unknown[];
 };
 
@@ -7626,36 +8498,21 @@ export type SetAvailabilityDeadline404 = {
 };
 
 export type SetAvailabilityDeadline409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
 
-export type SetAvailabilityDeadline422Reason = typeof SetAvailabilityDeadline422Reason[keyof typeof SetAvailabilityDeadline422Reason];
-
-
-export const SetAvailabilityDeadline422Reason = {
-  DUPLICATE_HEADCOUNT: 'DUPLICATE_HEADCOUNT',
-  DUPLICATE_TEMPLATE_NAME: 'DUPLICATE_TEMPLATE_NAME',
-  DUPLICATE_TEMPLATE_BLOCK_LABEL: 'DUPLICATE_TEMPLATE_BLOCK_LABEL',
-  USUAL_SETUP_EMPTY: 'USUAL_SETUP_EMPTY',
-  PREPARATION_EMPTY: 'PREPARATION_EMPTY',
-  INVALID_SHIFT_INDEX: 'INVALID_SHIFT_INDEX',
-  INVITATION_ROLE_REQUIRED: 'INVITATION_ROLE_REQUIRED',
-  INVALID_EVENT_BOUNDS: 'INVALID_EVENT_BOUNDS',
-  EVENT_TIME_BLOCK_OUT_OF_BOUNDS: 'EVENT_TIME_BLOCK_OUT_OF_BOUNDS',
-  EVENT_TIME_BLOCK_LABEL_REQUIRED: 'EVENT_TIME_BLOCK_LABEL_REQUIRED',
-  DUPLICATE_EVENT_TIME_BLOCK_LABEL: 'DUPLICATE_EVENT_TIME_BLOCK_LABEL',
-  DUPLICATE_EVENT_TIME_BLOCK_ID: 'DUPLICATE_EVENT_TIME_BLOCK_ID',
-  ASK_NO_ELIGIBLE_VOLUNTEERS: 'ASK_NO_ELIGIBLE_VOLUNTEERS',
-  ASK_NO_LIVE_SHIFTS: 'ASK_NO_LIVE_SHIFTS',
-  CANCEL_CONFIRMATION: 'CANCEL_CONFIRMATION',
-  PLACE_ADDRESS_NOT_FOUND: 'PLACE_ADDRESS_NOT_FOUND',
-} as const;
-
 export type SetAvailabilityDeadline422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
-  reason?: SetAvailabilityDeadline422Reason;
+  reason?: 'DUPLICATE_HEADCOUNT' | 'DUPLICATE_TEMPLATE_NAME' | 'DUPLICATE_TEMPLATE_BLOCK_LABEL' | 'USUAL_SETUP_EMPTY' | 'PREPARATION_EMPTY' | 'INVALID_SHIFT_INDEX' | 'INVITATION_ROLE_REQUIRED' | 'INVALID_EVENT_BOUNDS' | 'EVENT_TIME_BLOCK_OUT_OF_BOUNDS' | 'EVENT_TIME_BLOCK_LABEL_REQUIRED' | 'DUPLICATE_EVENT_TIME_BLOCK_LABEL' | 'DUPLICATE_EVENT_TIME_BLOCK_ID' | 'ASK_NO_ELIGIBLE_VOLUNTEERS' | 'ASK_NO_LIVE_SHIFTS' | 'CANCEL_CONFIRMATION' | 'PLACE_ADDRESS_NOT_FOUND';
   issues?: unknown[];
 };
 
@@ -7706,6 +8563,9 @@ export type RemindSchedule404 = {
 };
 
 export type RemindSchedule409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -7713,6 +8573,16 @@ export type RemindSchedule409 = {
 } | {
   error: string;
   message: string;
+};
+
+export type RemindSchedule422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RemindSchedule503Error = typeof RemindSchedule503Error[keyof typeof RemindSchedule503Error];
@@ -7728,7 +8598,7 @@ export type RemindSchedule503 = {
 };
 
 export type GetCycleAvailabilityStatusParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
   status?: GetCycleAvailabilityStatusStatus;
   /**
@@ -7823,6 +8693,25 @@ export type GetCycleAvailabilityStatus404 = {
   message: string;
 };
 
+export type GetCycleAvailabilityStatus409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetCycleAvailabilityStatus422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetCycleAvailabilityStatus503Error = typeof GetCycleAvailabilityStatus503Error[keyof typeof GetCycleAvailabilityStatus503Error];
 
 
@@ -7836,7 +8725,7 @@ export type GetCycleAvailabilityStatus503 = {
 };
 
 export type GetCycleBuilderDataParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -8069,6 +8958,25 @@ export type GetCycleBuilderData404 = {
   message: string;
 };
 
+export type GetCycleBuilderData409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetCycleBuilderData422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetCycleBuilderData503Error = typeof GetCycleBuilderData503Error[keyof typeof GetCycleBuilderData503Error];
 
 
@@ -8082,7 +8990,7 @@ export type GetCycleBuilderData503 = {
 };
 
 export type GetCycleAuditLogParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -8127,6 +9035,25 @@ export type GetCycleAuditLog404 = {
   message: string;
 };
 
+export type GetCycleAuditLog409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetCycleAuditLog422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetCycleAuditLog503Error = typeof GetCycleAuditLog503Error[keyof typeof GetCycleAuditLog503Error];
 
 
@@ -8140,7 +9067,7 @@ export type GetCycleAuditLog503 = {
 };
 
 export type GetAssignmentProposalParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -8211,8 +9138,21 @@ export type GetAssignmentProposal404 = {
 };
 
 export type GetAssignmentProposal409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type GetAssignmentProposal422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetAssignmentProposal503Error = typeof GetAssignmentProposal503Error[keyof typeof GetAssignmentProposal503Error];
@@ -8228,7 +9168,7 @@ export type GetAssignmentProposal503 = {
 };
 
 export type ApplyAssignmentProposalParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -8243,7 +9183,7 @@ export type ApplyAssignmentProposalBodyExcludedAdditionsItem = {
 };
 
 export type ApplyAssignmentProposalBody = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   applicationKey: string;
   /** @minLength 1 */
   reviewToken: string;
@@ -8282,11 +9222,18 @@ export type ApplyAssignmentProposal404 = {
 };
 
 export type ApplyAssignmentProposal409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
 
 export type ApplyAssignmentProposal422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -8304,7 +9251,7 @@ export type ApplyAssignmentProposal503 = {
 };
 
 export type PublishCycleParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -8353,8 +9300,21 @@ export type PublishCycle404 = {
 };
 
 export type PublishCycle409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type PublishCycle422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type PublishCycle503Error = typeof PublishCycle503Error[keyof typeof PublishCycle503Error];
@@ -8370,7 +9330,7 @@ export type PublishCycle503 = {
 };
 
 export type SendScheduleUpdatesParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
 };
 
@@ -8394,8 +9354,21 @@ export type SendScheduleUpdates404 = {
 };
 
 export type SendScheduleUpdates409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type SendScheduleUpdates422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type SendScheduleUpdates503Error = typeof SendScheduleUpdates503Error[keyof typeof SendScheduleUpdates503Error];
@@ -8470,6 +9443,25 @@ export type ListEligibleVolunteers403 = {
 export type ListEligibleVolunteers404 = {
   error: string;
   message: string;
+};
+
+export type ListEligibleVolunteers409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListEligibleVolunteers422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListEligibleVolunteers503Error = typeof ListEligibleVolunteers503Error[keyof typeof ListEligibleVolunteers503Error];
@@ -8548,6 +9540,25 @@ export type CreateParticipationAssignment404 = {
   message: string;
 };
 
+export type CreateParticipationAssignment409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type CreateParticipationAssignment422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type CreateParticipationAssignment503Error = typeof CreateParticipationAssignment503Error[keyof typeof CreateParticipationAssignment503Error];
 
 
@@ -8573,6 +9584,25 @@ export type DeleteParticipationAssignment403 = {
 export type DeleteParticipationAssignment404 = {
   error: string;
   message: string;
+};
+
+export type DeleteParticipationAssignment409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeleteParticipationAssignment422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type DeleteParticipationAssignment503Error = typeof DeleteParticipationAssignment503Error[keyof typeof DeleteParticipationAssignment503Error];
@@ -8631,6 +9661,25 @@ export type MoveParticipationAssignment404 = {
   message: string;
 };
 
+export type MoveParticipationAssignment409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type MoveParticipationAssignment422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type MoveParticipationAssignment503Error = typeof MoveParticipationAssignment503Error[keyof typeof MoveParticipationAssignment503Error];
 
 
@@ -8687,6 +9736,25 @@ export type ReassignParticipationAssignment404 = {
   message: string;
 };
 
+export type ReassignParticipationAssignment409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ReassignParticipationAssignment422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ReassignParticipationAssignment503Error = typeof ReassignParticipationAssignment503Error[keyof typeof ReassignParticipationAssignment503Error];
 
 
@@ -8719,6 +9787,25 @@ export type GetParticipationCompletion403 = {
 export type GetParticipationCompletion404 = {
   error: string;
   message: string;
+};
+
+export type GetParticipationCompletion409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetParticipationCompletion422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetParticipationCompletion503Error = typeof GetParticipationCompletion503Error[keyof typeof GetParticipationCompletion503Error];
@@ -8765,6 +9852,25 @@ export type ListScheduleExportCycles403 = {
 export type ListScheduleExportCycles404 = {
   error: string;
   message: string;
+};
+
+export type ListScheduleExportCycles409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListScheduleExportCycles422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListScheduleExportCycles503Error = typeof ListScheduleExportCycles503Error[keyof typeof ListScheduleExportCycles503Error];
@@ -8967,7 +10073,20 @@ export type GetScheduleExportData404 = {
   message: string;
 };
 
+export type GetScheduleExportData409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetScheduleExportData422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9040,7 +10159,20 @@ export type GetScheduleExportFile404 = {
   message: string;
 };
 
+export type GetScheduleExportFile409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetScheduleExportFile422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9113,7 +10245,20 @@ export type GetScheduleExportPreview404 = {
   message: string;
 };
 
+export type GetScheduleExportPreview409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetScheduleExportPreview422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9165,6 +10310,25 @@ export type GetEventGroups403 = {
 export type GetEventGroups404 = {
   error: string;
   message: string;
+};
+
+export type GetEventGroups409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetEventGroups422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetEventGroups503Error = typeof GetEventGroups503Error[keyof typeof GetEventGroups503Error];
@@ -9236,6 +10400,25 @@ export type SaveEventGroups404 = {
   message: string;
 };
 
+export type SaveEventGroups409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type SaveEventGroups422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type SaveEventGroups503Error = typeof SaveEventGroups503Error[keyof typeof SaveEventGroups503Error];
 
 
@@ -9249,13 +10432,13 @@ export type SaveEventGroups503 = {
 };
 
 export type GetCallerCapabilities200LedMinistriesItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId: string;
   name: string;
 };
 
 export type GetCallerCapabilities200 = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   churchId: string;
   isChurchAdmin: boolean;
   ledMinistries: GetCallerCapabilities200LedMinistriesItem[];
@@ -9270,6 +10453,15 @@ export type GetCallerCapabilities401 = {
 export type GetCallerCapabilities403 = {
   error: string;
   message: string;
+};
+
+export type GetCallerCapabilities409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetCallerCapabilities503Error = typeof GetCallerCapabilities503Error[keyof typeof GetCallerCapabilities503Error];
@@ -9294,7 +10486,7 @@ export type GetNotificationsParams = {
 };
 
 export type GetNotifications200ItemsItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_invitation';
   data: {
@@ -9321,7 +10513,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_opened';
   data: {
@@ -9351,7 +10543,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_reminder';
   data: {
@@ -9381,7 +10573,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_published';
   data: {
@@ -9408,7 +10600,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_updated';
   data: {
@@ -9471,7 +10663,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'cycle_ready_to_prepare';
   data: {
@@ -9499,7 +10691,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_changed';
   data: {
@@ -9577,7 +10769,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_cancelled';
   data: {
@@ -9609,7 +10801,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request';
   data: {
@@ -9638,7 +10830,7 @@ export type GetNotifications200ItemsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_answered';
   data: {
@@ -9687,11 +10879,18 @@ export type GetNotifications403 = {
 };
 
 export type GetNotifications409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
 
 export type GetNotifications422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9728,11 +10927,18 @@ export type MarkNotificationRead404 = {
 };
 
 export type MarkNotificationRead409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
 
 export type MarkNotificationRead422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -9764,6 +10970,9 @@ export type MarkAllNotificationsRead403 = {
 };
 
 export type MarkAllNotificationsRead409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
 };
@@ -9787,7 +10996,7 @@ export type MarkAllNotificationsRead503 = {
 
 export type ListInvitationsParams = {
   status?: ListInvitationsStatus;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId?: string;
   invitedAs?: ListInvitationsInvitedAs;
   /**
@@ -10003,6 +11212,25 @@ export type ListInvitations404 = {
   message: string;
 };
 
+export type ListInvitations409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListInvitations422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListInvitations503Error = typeof ListInvitations503Error[keyof typeof ListInvitations503Error];
 
 
@@ -10124,6 +11352,16 @@ export type MintAdminInvitation409 = {
   message: string;
 };
 
+export type MintAdminInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type MintAdminInvitation503Error = typeof MintAdminInvitation503Error[keyof typeof MintAdminInvitation503Error];
 
 
@@ -10174,8 +11412,21 @@ export type ResendChurchInvitation404 = {
 };
 
 export type ResendChurchInvitation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type ResendChurchInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ResendChurchInvitation429 = {
@@ -10211,8 +11462,21 @@ export type RevokeChurchInvitation404 = {
 };
 
 export type RevokeChurchInvitation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type RevokeChurchInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RevokeChurchInvitation503Error = typeof RevokeChurchInvitation503Error[keyof typeof RevokeChurchInvitation503Error];
@@ -10269,8 +11533,21 @@ export type ChangeChurchAccess404 = {
 };
 
 export type ChangeChurchAccess409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type ChangeChurchAccess422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ChangeChurchAccess503Error = typeof ChangeChurchAccess503Error[keyof typeof ChangeChurchAccess503Error];
@@ -10288,7 +11565,7 @@ export type ChangeChurchAccess503 = {
 export type SetMinistryRolesBody = {
   /**
      * @maxItems 200
-     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   roleIds: string[];
 };
@@ -10331,6 +11608,9 @@ export type SetMinistryRoles404 = {
 };
 
 export type SetMinistryRoles409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
   assignments: ({
@@ -10356,6 +11636,10 @@ export type SetMinistryRoles409 = {
 };
 
 export type SetMinistryRoles422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -10384,7 +11668,7 @@ export type ChangeMinistryAccessBody = {
   accessLevel: ChangeMinistryAccessBodyAccessLevel;
   /**
      * @maxItems 200
-     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
      */
   roleIds?: string[];
 };
@@ -10427,6 +11711,9 @@ export type ChangeMinistryAccess404 = {
 };
 
 export type ChangeMinistryAccess409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
   assignments: ({
@@ -10452,6 +11739,10 @@ export type ChangeMinistryAccess409 = {
 };
 
 export type ChangeMinistryAccess422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
   error: string;
   message: string;
 };
@@ -10500,6 +11791,9 @@ export type EndMinistryMembership404 = {
 };
 
 export type EndMinistryMembership409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
   assignments: ({
@@ -10522,6 +11816,16 @@ export type EndMinistryMembership409 = {
 } | {
   error: string;
   message: string;
+};
+
+export type EndMinistryMembership422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type EndMinistryMembership503Error = typeof EndMinistryMembership503Error[keyof typeof EndMinistryMembership503Error];
@@ -10600,6 +11904,25 @@ export type GetPerson404 = {
   message: string;
 };
 
+export type GetPerson409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetPerson422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetPerson503Error = typeof GetPerson503Error[keyof typeof GetPerson503Error];
 
 
@@ -10618,7 +11941,7 @@ export type ListPeopleParams = {
    * @maxLength 254
    */
   search?: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId?: string;
   access?: ListPeopleAccess;
   withoutMinistry?: string;
@@ -10715,6 +12038,25 @@ export type ListPeople403 = {
   message: string;
 };
 
+export type ListPeople409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListPeople422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListPeople503Error = typeof ListPeople503Error[keyof typeof ListPeople503Error];
 
 
@@ -10744,7 +12086,7 @@ export const PreviewChurchInvitation200MinistryMinistryAccessLevel = {
 } as const;
 
 export type PreviewChurchInvitation200Ministry = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   invitationId: string;
   name: string;
   ministryAccessLevel: PreviewChurchInvitation200MinistryMinistryAccessLevel;
@@ -10760,7 +12102,7 @@ export const PreviewChurchInvitation200MinistriesItemMinistryAccessLevel = {
 } as const;
 
 export type PreviewChurchInvitation200MinistriesItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   invitationId: string;
   name: string;
   ministryAccessLevel: PreviewChurchInvitation200MinistriesItemMinistryAccessLevel;
@@ -10790,6 +12132,16 @@ export type PreviewChurchInvitation404 = {
   message: string;
 };
 
+export type PreviewChurchInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type PreviewChurchInvitation429Error = typeof PreviewChurchInvitation429Error[keyof typeof PreviewChurchInvitation429Error];
 
 
@@ -10813,6 +12165,15 @@ export type RequestChurchInvitationVerificationCode200 = {
   status: RequestChurchInvitationVerificationCode200Status;
 };
 
+export type RequestChurchInvitationVerificationCode403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type RequestChurchInvitationVerificationCode404Error = typeof RequestChurchInvitationVerificationCode404Error[keyof typeof RequestChurchInvitationVerificationCode404Error];
 
 
@@ -10823,6 +12184,16 @@ export const RequestChurchInvitationVerificationCode404Error = {
 export type RequestChurchInvitationVerificationCode404 = {
   error: RequestChurchInvitationVerificationCode404Error;
   message: string;
+};
+
+export type RequestChurchInvitationVerificationCode422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RequestChurchInvitationVerificationCode429Error = typeof RequestChurchInvitationVerificationCode429Error[keyof typeof RequestChurchInvitationVerificationCode429Error];
@@ -10847,7 +12218,7 @@ export type RedeemChurchInvitationBody = {
   password: string;
   /** @pattern ^\d{6}$ */
   code: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   idempotencyKey: string;
 };
 
@@ -10860,7 +12231,7 @@ export type RedeemChurchInvitation200 = {
   sourceChurchName: string;
   destinationChurchId: string;
   destinationChurchName: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryInvitationId: string;
   ministryName: string;
 } | {
@@ -10869,6 +12240,25 @@ export type RedeemChurchInvitation200 = {
 } | {
   kind: 'terminal-failure';
   reason: 'INVITATION_UNAVAILABLE' | 'VERIFICATION_FAILED' | 'EMAIL_ALREADY_REGISTERED';
+};
+
+export type RedeemChurchInvitation403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type RedeemChurchInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RedeemChurchInvitation429Error = typeof RedeemChurchInvitation429Error[keyof typeof RedeemChurchInvitation429Error];
@@ -10894,6 +12284,15 @@ export type DeclineChurchInvitation200 = {
   kind: DeclineChurchInvitation200Kind;
 };
 
+export type DeclineChurchInvitation403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type DeclineChurchInvitation404Error = typeof DeclineChurchInvitation404Error[keyof typeof DeclineChurchInvitation404Error];
 
 
@@ -10904,6 +12303,16 @@ export const DeclineChurchInvitation404Error = {
 export type DeclineChurchInvitation404 = {
   error: DeclineChurchInvitation404Error;
   message: string;
+};
+
+export type DeclineChurchInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type DeclineChurchInvitation429Error = typeof DeclineChurchInvitation429Error[keyof typeof DeclineChurchInvitation429Error];
@@ -10929,7 +12338,7 @@ export type GetChurchInvitationReviewStatus200 = {
   reviewToken: string;
 } | {
   kind: 'paired';
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryInvitationId: string;
 } | {
   kind: 'already-accepted';
@@ -10953,6 +12362,16 @@ export type GetChurchInvitationReviewStatus401 = {
   message: string;
 };
 
+export type GetChurchInvitationReviewStatus422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetChurchInvitationReviewStatus503Error = typeof GetChurchInvitationReviewStatus503Error[keyof typeof GetChurchInvitationReviewStatus503Error];
 
 
@@ -10966,7 +12385,7 @@ export type GetChurchInvitationReviewStatus503 = {
 };
 
 export type AcceptChurchInvitationBody = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   idempotencyKey: string;
   /** @minLength 1 */
   reviewToken: string;
@@ -11001,6 +12420,25 @@ export const AcceptChurchInvitation401Error = {
 export type AcceptChurchInvitation401 = {
   error: AcceptChurchInvitation401Error;
   message: string;
+};
+
+export type AcceptChurchInvitation403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type AcceptChurchInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type AcceptChurchInvitation503Error = typeof AcceptChurchInvitation503Error[keyof typeof AcceptChurchInvitation503Error];
@@ -11060,6 +12498,16 @@ export type GetMinistryInvitationStatus401 = {
   message: string;
 };
 
+export type GetMinistryInvitationStatus422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetMinistryInvitationStatus503Error = typeof GetMinistryInvitationStatus503Error[keyof typeof GetMinistryInvitationStatus503Error];
 
 
@@ -11073,7 +12521,7 @@ export type GetMinistryInvitationStatus503 = {
 };
 
 export type AcceptMinistryInvitationBody = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   idempotencyKey: string;
   /** @minLength 1 */
   reviewToken: string;
@@ -11089,7 +12537,7 @@ export type AcceptMinistryInvitation200 = {
   sourceChurchName: string;
   destinationChurchId: string;
   destinationChurchName: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryInvitationId: string;
   ministryName: string;
 } | {
@@ -11115,6 +12563,25 @@ export const AcceptMinistryInvitation401Error = {
 export type AcceptMinistryInvitation401 = {
   error: AcceptMinistryInvitation401Error;
   message: string;
+};
+
+export type AcceptMinistryInvitation403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type AcceptMinistryInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type AcceptMinistryInvitation503Error = typeof AcceptMinistryInvitation503Error[keyof typeof AcceptMinistryInvitation503Error];
@@ -11148,6 +12615,25 @@ export const DeclineMinistryInvitation401Error = {
 export type DeclineMinistryInvitation401 = {
   error: DeclineMinistryInvitation401Error;
   message: string;
+};
+
+export type DeclineMinistryInvitation403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeclineMinistryInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type DeclineMinistryInvitation503Error = typeof DeclineMinistryInvitation503Error[keyof typeof DeclineMinistryInvitation503Error];
@@ -11195,6 +12681,16 @@ export type GetVolunteerTransferPreview401 = {
   message: string;
 };
 
+export type GetVolunteerTransferPreview422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetVolunteerTransferPreview503Error = typeof GetVolunteerTransferPreview503Error[keyof typeof GetVolunteerTransferPreview503Error];
 
 
@@ -11212,7 +12708,7 @@ export type ConfirmVolunteerTransferBody = {
   destinationChurchName: string;
   /** @minLength 8 */
   password: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   idempotencyKey: string;
 };
 
@@ -11243,6 +12739,25 @@ export const ConfirmVolunteerTransfer401Error = {
 export type ConfirmVolunteerTransfer401 = {
   error: ConfirmVolunteerTransfer401Error;
   message: string;
+};
+
+export type ConfirmVolunteerTransfer403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ConfirmVolunteerTransfer422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ConfirmVolunteerTransfer503Error = typeof ConfirmVolunteerTransfer503Error[keyof typeof ConfirmVolunteerTransfer503Error];
@@ -11406,6 +12921,16 @@ export type GetPublicChurchProfile404 = {
   message: string;
 };
 
+export type GetPublicChurchProfile422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetPublicChurchProfile429Error = typeof GetPublicChurchProfile429Error[keyof typeof GetPublicChurchProfile429Error];
 
 
@@ -11468,6 +12993,16 @@ export const ListPublicChurchEvents404Error = {
 export type ListPublicChurchEvents404 = {
   error: ListPublicChurchEvents404Error;
   message: string;
+};
+
+export type ListPublicChurchEvents422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListPublicChurchEvents429Error = typeof ListPublicChurchEvents429Error[keyof typeof ListPublicChurchEvents429Error];
@@ -11564,7 +13099,7 @@ export type GetVolunteerDashboard200NextAssignment = {
 } | null;
 
 export type GetVolunteerDashboard200NotificationPreviewItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'ministry_invitation';
   data: {
@@ -11591,7 +13126,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_opened';
   data: {
@@ -11621,7 +13156,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'availability_reminder';
   data: {
@@ -11651,7 +13186,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_published';
   data: {
@@ -11678,7 +13213,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'schedule_updated';
   data: {
@@ -11741,7 +13276,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'cycle_ready_to_prepare';
   data: {
@@ -11769,7 +13304,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_changed';
   data: {
@@ -11847,7 +13382,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'event_cancelled';
   data: {
@@ -11879,7 +13414,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request';
   data: {
@@ -11908,7 +13443,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
 } | {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   id: string;
   kind: 'swap_request_answered';
   data: {
@@ -11966,6 +13501,15 @@ export type GetVolunteerDashboard401 = {
 export type GetVolunteerDashboard403 = {
   error: string;
   message: string;
+};
+
+export type GetVolunteerDashboard409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetVolunteerDashboard503Error = typeof GetVolunteerDashboard503Error[keyof typeof GetVolunteerDashboard503Error];
@@ -12052,6 +13596,25 @@ export type GetAssignmentDetail404 = {
   message: string;
 };
 
+export type GetAssignmentDetail409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetAssignmentDetail422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetAssignmentDetail503Error = typeof GetAssignmentDetail503Error[keyof typeof GetAssignmentDetail503Error];
 
 
@@ -12065,7 +13628,7 @@ export type GetAssignmentDetail503 = {
 };
 
 export type GetMinistryScheduleParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
 };
 
@@ -12116,6 +13679,25 @@ export type GetMinistrySchedule403 = {
 export type GetMinistrySchedule404 = {
   error: string;
   message: string;
+};
+
+export type GetMinistrySchedule409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistrySchedule422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type GetMinistrySchedule503Error = typeof GetMinistrySchedule503Error[keyof typeof GetMinistrySchedule503Error];
@@ -12199,6 +13781,25 @@ export type ListAvailabilityChecks401 = {
 export type ListAvailabilityChecks403 = {
   error: string;
   message: string;
+};
+
+export type ListAvailabilityChecks409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListAvailabilityChecks422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type ListAvailabilityChecks503Error = typeof ListAvailabilityChecks503Error[keyof typeof ListAvailabilityChecks503Error];
@@ -12293,6 +13894,25 @@ export type GetAvailabilityCheck404 = {
   message: string;
 };
 
+export type GetAvailabilityCheck409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetAvailabilityCheck422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetAvailabilityCheck503Error = typeof GetAvailabilityCheck503Error[keyof typeof GetAvailabilityCheck503Error];
 
 
@@ -12306,7 +13926,7 @@ export type GetAvailabilityCheck503 = {
 };
 
 export type AnswerAvailabilityCheckBody = {
-  /** @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   shiftIds: string[];
   /** @items.pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   wholeDayDates?: string[];
@@ -12408,6 +14028,16 @@ export type AnswerAvailabilityCheck409 = {
   shiftIds?: string[];
 };
 
+export type AnswerAvailabilityCheck422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type AnswerAvailabilityCheck503Error = typeof AnswerAvailabilityCheck503Error[keyof typeof AnswerAvailabilityCheck503Error];
 
 
@@ -12428,7 +14058,7 @@ export type GetPublishedVolunteerScheduleParams = {
   search?: string;
   /** @pattern ^\d{4}-(0[1-9]|1[0-2])$ */
   month?: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId?: string;
 };
 
@@ -12541,6 +14171,25 @@ export type GetPublishedVolunteerSchedule403 = {
   message: string;
 };
 
+export type GetPublishedVolunteerSchedule409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetPublishedVolunteerSchedule422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type GetPublishedVolunteerSchedule503Error = typeof GetPublishedVolunteerSchedule503Error[keyof typeof GetPublishedVolunteerSchedule503Error];
 
 
@@ -12598,8 +14247,21 @@ export type RaiseSwapRequest404 = {
 };
 
 export type RaiseSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type RaiseSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type RaiseSwapRequest503Error = typeof RaiseSwapRequest503Error[keyof typeof RaiseSwapRequest503Error];
@@ -12630,8 +14292,21 @@ export type WithdrawSwapRequest404 = {
 };
 
 export type WithdrawSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type WithdrawSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type WithdrawSwapRequest503Error = typeof WithdrawSwapRequest503Error[keyof typeof WithdrawSwapRequest503Error];
@@ -12647,7 +14322,7 @@ export type WithdrawSwapRequest503 = {
 };
 
 export type ListMinistrySwapRequestsParams = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$ */
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId?: string;
 };
 
@@ -12705,6 +14380,25 @@ export type ListMinistrySwapRequests404 = {
   message: string;
 };
 
+export type ListMinistrySwapRequests409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistrySwapRequests422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
 export type ListMinistrySwapRequests503Error = typeof ListMinistrySwapRequests503Error[keyof typeof ListMinistrySwapRequests503Error];
 
 
@@ -12737,8 +14431,21 @@ export type KeepSwapRequest404 = {
 };
 
 export type KeepSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
   error: string;
   message: string;
+};
+
+export type KeepSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
 };
 
 export type KeepSwapRequest503Error = typeof KeepSwapRequest503Error[keyof typeof KeepSwapRequest503Error];

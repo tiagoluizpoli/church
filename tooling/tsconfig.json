@@ -1,0 +1,10 @@
+{
+  "extends": "@church/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "tsBuildInfoFile": "../node_modules/.cache/tooling-tsc/tooling.tsbuildinfo"
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["perf/sign-in-page.ts"],
+  "references": [{ "path": "./tsconfig.browser.json" }]
+}

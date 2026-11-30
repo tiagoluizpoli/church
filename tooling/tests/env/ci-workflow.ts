@@ -18,6 +18,7 @@ export interface WorkflowStep {
 }
 
 export interface WorkflowService {
+  image?: string;
   env?: Record<string, string>;
   options?: string;
   ports?: string[];

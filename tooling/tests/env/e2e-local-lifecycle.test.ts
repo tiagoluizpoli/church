@@ -120,6 +120,23 @@ function readPid(input: WaitForFileInput): number {
   return Number(readFileSync(input.path, 'utf8').trim());
 }
 
+/**
+ * Waits for the pid a shell writes with `echo $$ > path`. The redirect
+ * creates the file before `echo` writes to it, so the file can exist while
+ * still empty; its trailing newline marks the pid as whole.
+ */
+async function waitForPid(input: WaitForFileInput): Promise<number> {
+  const deadline = Date.now() + 10_000;
+  let content = '';
+  while (!content.endsWith('\n')) {
+    if (Date.now() > deadline)
+      throw new Error(`${input.path} never held a pid`);
+    await Bun.sleep(10);
+    content = existsSync(input.path) ? readFileSync(input.path, 'utf8') : '';
+  }
+  return Number(content.trim());
+}
+
 function logLines(): string[] {
   return readFileSync(log, 'utf8').trim().split('\n');
 }
@@ -224,8 +241,7 @@ describe('local E2E lifecycle', () => {
       cwd: primary,
       script: `sh -c 'echo $$ > ${pidFile}; exec sleep 30'`,
     });
-    await waitForFile({ path: pidFile });
-    const orphan = readPid({ path: pidFile });
+    const orphan = await waitForPid({ path: pidFile });
 
     const waiter = startLifecycle({
       cwd: feature,
@@ -253,8 +269,7 @@ describe('local E2E lifecycle', () => {
       cwd: other,
       script: `sh -c 'echo $$ > ${pidFile}; exec sleep 30'`,
     });
-    await waitForFile({ path: pidFile });
-    const otherChild = readPid({ path: pidFile });
+    const otherChild = await waitForPid({ path: pidFile });
 
     const result = runLifecycle({ cwd: primary, script: 'true' });
     const survived = isAlive({ pid: otherChild });

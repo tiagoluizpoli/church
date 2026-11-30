@@ -116,6 +116,13 @@ const CASES: [paths: string[], expected: string[]][] = [
   ],
   [[`${CONTRACTS}usual-setup-staffing-seeder.ts`], specs(HANDOFF)],
   [[`${CONTRACTS}availability-check-manager.ts`], specs(J6)],
+  [
+    ['schedule', 'participation', 'availability'].flatMap((resource) => [
+      `${SERVER}api/controllers/prepare-${resource}-controller.ts`,
+      `${SERVER}api/controllers/prepare-${resource}-controller.types.ts`,
+    ]),
+    specs(J6),
+  ],
   [[`${REPOSITORIES}live-event-time-block.ts`], unique(...PREPARE_SET, J6)],
   [
     [`${REPOSITORIES}drizzle-availability-check.repository.types.ts`],

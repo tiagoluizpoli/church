@@ -1,10 +1,9 @@
-import { MinistryId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryManager } from '../../domain/contracts/application/ministry-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import { createChurchAdminHook } from '../auth/authority-access';
 import type { FastifyController } from '../contracts/fastify-controller';
 import { authErrorResponses } from '../dtos/error-response.dto';
@@ -39,13 +38,11 @@ export class MinistryAdminController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     app.addHook(
       'preValidation',
@@ -71,7 +68,7 @@ export class MinistryAdminController implements FastifyController {
         const body = request.body;
         const ministry = await this.ministryManager.setDefaultDirection({
           churchId: request.churchId,
-          ministryId: MinistryId.from(ministryId),
+          ministryId,
           defaultDirection: body.defaultDirection,
         });
         return reply.send(ministryMapper.toResponse(ministry));

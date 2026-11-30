@@ -1,10 +1,9 @@
-import { NotificationId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { INotificationManager } from '../../domain/contracts/application/notification-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
-import { createActiveChurchPreValidation } from '../auth/active-church-pre-validation';
+import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
 import type { FastifyController } from '../contracts/fastify-controller';
 import {
   authErrorResponses,
@@ -54,13 +53,11 @@ export class NotificationController implements FastifyController {
     app: FastifyTypedInstance,
     _opts: Record<string, unknown>,
   ): void {
-    app.addHook(
-      'preValidation',
-      createActiveChurchPreValidation({
-        resolver: this.activeChurchResolver,
-        sessionGateway: this.sessionGateway,
-      }),
-    );
+    registerActiveChurchPreValidation({
+      app,
+      resolver: this.activeChurchResolver,
+      sessionGateway: this.sessionGateway,
+    });
 
     // Every route is the caller's own inbox: the owner is the session User,
     // never a parameter, so member-level access is the only rule to ask.
@@ -131,7 +128,7 @@ export class NotificationController implements FastifyController {
         await this.notificationManager.markRead({
           userId: request.userId,
           churchId: request.churchId,
-          notificationId: NotificationId.from(request.params.notificationId),
+          notificationId: request.params.notificationId,
         });
         return reply.status(200).send({ marked: true });
       },

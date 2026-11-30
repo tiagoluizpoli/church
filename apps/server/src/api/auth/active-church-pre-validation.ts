@@ -1,7 +1,10 @@
+import { activeChurchErrorResponses } from '../dtos/error-response.dto';
+import { declareRefusals } from '../utils/declare-refusals';
 import { refuse } from '../utils/refuse';
 import type {
   ActiveChurchPreValidation,
   CreateActiveChurchPreValidationInput,
+  RegisterActiveChurchPreValidationInput,
 } from './active-church-pre-validation.types';
 import { requireSession } from './require-session';
 import { resolveActiveChurchAndPersist } from './resolve-active-church-and-persist';
@@ -56,4 +59,21 @@ export function createActiveChurchPreValidation(
       request.volunteerId = resolution.volunteerId;
     }
   };
+}
+
+/**
+ * Guards every route the controller registers after this call with the
+ * Active Church hook, and declares the hook's 409 on each of them.
+ */
+export function registerActiveChurchPreValidation({
+  app,
+  ...input
+}: RegisterActiveChurchPreValidationInput): void {
+  app.addHook('onRoute', (routeOptions) => {
+    routeOptions.schema = declareRefusals({
+      schema: routeOptions.schema,
+      refusals: activeChurchErrorResponses,
+    });
+  });
+  app.addHook('preValidation', createActiveChurchPreValidation(input));
 }

@@ -148,7 +148,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
       .select({ userId: member.userId })
       .from(member)
       .where(and(eq(member.organizationId, id), eq(member.role, 'admin')))
-      .orderBy(asc(member.userId));
+      .orderBy(asc(member.userId), asc(member.id));
     return rows.map((row) => row.userId as UserId);
   }
 
@@ -156,7 +156,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     id,
     userId,
   }: FindChurchMemberEmailInput): Promise<string | null> {
-    // list-order: one membership per user and church (Better Auth)
+    // list-order: every member row of this user and Church joins the same user's email
     const [row] = await getClient({ db: this.db })
       .select({ email: user.email })
       .from(member)
@@ -169,7 +169,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     id,
     userId,
   }: FindChurchMemberEmailInput): Promise<ChurchMemberContact | null> {
-    // list-order: one membership per user and church (Better Auth)
+    // list-order: every member row of this user and Church joins the same user's contact
     const [row] = await getClient({ db: this.db })
       .select({ email: user.email, name: user.name })
       .from(member)

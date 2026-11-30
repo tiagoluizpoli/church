@@ -19,7 +19,7 @@ interface DeployJob {
 
 interface DeployWorkflow {
   on: { push: { branches: string[] } } & Record<string, unknown>;
-  jobs: Record<string, DeployJob>;
+  jobs: { checks: DeployJob; deploy: DeployJob };
 }
 
 const deploy = Bun.YAML.parse(

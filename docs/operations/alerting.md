@@ -93,7 +93,7 @@ it the rest of the observability stack, is offline.
 | church production | `https://church.lunalabs.com.br/api/health`, keyword `"status":"ok"` | paused until production is deployed |
 | n8n | `https://n8n.lunalabs.com.br/healthz` | the Telegram relay |
 | ntfy | `https://ntfy.lunalabs.com.br/v1/health` | |
-| homelab Grafana | `http://100.82.30.95:3300/api/health`, keyword `"database": "ok"` | the observability stack ([observability.md](observability.md)) |
+| homelab Grafana | `http://100.82.30.95:3300/api/health`, keyword `"database":"ok"` | the observability stack ([observability.md](observability.md)) |
 
 Checks run every 60 s and alert after 3 failures, then repeat at most every
 hour while down, so an outage sends one alert per monitor, not one per check.

@@ -121,7 +121,7 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
           renderCell={({ item }) => (
             <span>
               <span data-testid="sector-name">{item.name}</span>
-              <RoomBadge sectorId={item.id} />
+              <RoomBadge sectorName={item.name} ministryName={ministryName} />
             </span>
           )}
           renderMobileCard={({ item }) => (

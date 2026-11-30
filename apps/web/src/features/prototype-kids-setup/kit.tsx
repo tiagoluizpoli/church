@@ -1,7 +1,13 @@
 // PROTOTYPE (wayfinder #1095): shared bits for the Kids setup screens. Never merge.
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Map as MapIcon,
+  RotateCcw,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { ScreenMap } from './screen-map';
 import { resetTo, update, useProto } from './store';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -174,6 +180,7 @@ export function Qr({ seed = 23, className }: QrProps) {
 export function ProtoBar() {
   const { v, f, go } = useKidsNav();
   const s = useProto();
+  const [mapOpen, setMapOpen] = useState(false);
   const onKidsArea =
     typeof window !== 'undefined' && window.location.pathname === '/app/kids';
   const order: KidsVariant[] = ['A', 'B', 'C'];
@@ -202,6 +209,16 @@ export function ProtoBar() {
       className="dark fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-neutral-950 px-2 py-1.5 text-white text-xs shadow-xl ring-1 ring-white/15 max-md:bottom-20"
     >
       <span className="px-1 font-semibold text-amber-300">Protótipo</span>
+      {mapOpen ? <ScreenMap onClose={() => setMapOpen(false)} /> : null}
+      <button
+        type="button"
+        aria-expanded={mapOpen}
+        className="flex items-center gap-1 rounded-md bg-white/10 px-2 py-1.5 hover:bg-white/20"
+        onClick={() => setMapOpen(!mapOpen)}
+      >
+        <MapIcon className="size-3.5" /> Telas
+      </button>
+      <span className="mx-1 h-5 w-px bg-white/20" />
       {onKidsArea ? (
         <>
           <button

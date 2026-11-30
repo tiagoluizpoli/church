@@ -16,6 +16,8 @@ import { Route as AppRouteImport } from './routes/app'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PrototypeKidsImpressoraRouteImport } from './routes/prototype.kids-impressora'
+import { Route as PrototypeKidsEquipeRouteImport } from './routes/prototype.kids-equipe'
+import { Route as PrototypeKidsRouteImport } from './routes/prototype.kids'
 import { Route as AppSwitchChurchConfirmRouteImport } from './routes/app/switch-church-confirm'
 import { Route as AppSelectChurchRouteImport } from './routes/app/select-church'
 import { Route as AppNoAccessRouteImport } from './routes/app/no-access'
@@ -94,6 +96,16 @@ const IndexRoute = IndexRouteImport.update({
 const PrototypeKidsImpressoraRoute = PrototypeKidsImpressoraRouteImport.update({
   id: '/prototype/kids-impressora',
   path: '/prototype/kids-impressora',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrototypeKidsEquipeRoute = PrototypeKidsEquipeRouteImport.update({
+  id: '/prototype/kids-equipe',
+  path: '/prototype/kids-equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrototypeKidsRoute = PrototypeKidsRouteImport.update({
+  id: '/prototype/kids',
+  path: '/prototype/kids',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppSwitchChurchConfirmRoute = AppSwitchChurchConfirmRouteImport.update({
@@ -366,6 +378,8 @@ export interface FileRoutesByFullPath {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/prototype/kids': typeof PrototypeKidsRoute
+  '/prototype/kids-equipe': typeof PrototypeKidsEquipeRoute
   '/prototype/kids-impressora': typeof PrototypeKidsImpressoraRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
@@ -417,6 +431,8 @@ export interface FileRoutesByTo {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/prototype/kids': typeof PrototypeKidsRoute
+  '/prototype/kids-equipe': typeof PrototypeKidsEquipeRoute
   '/prototype/kids-impressora': typeof PrototypeKidsImpressoraRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
@@ -466,6 +482,8 @@ export interface FileRoutesById {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/prototype/kids': typeof PrototypeKidsRoute
+  '/prototype/kids-equipe': typeof PrototypeKidsEquipeRoute
   '/prototype/kids-impressora': typeof PrototypeKidsImpressoraRoute
   '/app/_active-church/_planning-admin': typeof AppActiveChurchPlanningAdminRouteWithChildren
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
@@ -520,6 +538,8 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/prototype/kids'
+    | '/prototype/kids-equipe'
     | '/prototype/kids-impressora'
     | '/app/availability'
     | '/app/church-settings'
@@ -571,6 +591,8 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/prototype/kids'
+    | '/prototype/kids-equipe'
     | '/prototype/kids-impressora'
     | '/app/availability'
     | '/app/church-settings'
@@ -619,6 +641,8 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/prototype/kids'
+    | '/prototype/kids-equipe'
     | '/prototype/kids-impressora'
     | '/app/_active-church/_planning-admin'
     | '/app/_active-church/availability'
@@ -669,6 +693,8 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  PrototypeKidsRoute: typeof PrototypeKidsRoute
+  PrototypeKidsEquipeRoute: typeof PrototypeKidsEquipeRoute
   PrototypeKidsImpressoraRoute: typeof PrototypeKidsImpressoraRoute
   InvitationsChurchInvitationIdRoute: typeof InvitationsChurchInvitationIdRoute
 }
@@ -722,6 +748,20 @@ declare module '@tanstack/react-router' {
       path: '/prototype/kids-impressora'
       fullPath: '/prototype/kids-impressora'
       preLoaderRoute: typeof PrototypeKidsImpressoraRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype/kids-equipe': {
+      id: '/prototype/kids-equipe'
+      path: '/prototype/kids-equipe'
+      fullPath: '/prototype/kids-equipe'
+      preLoaderRoute: typeof PrototypeKidsEquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype/kids': {
+      id: '/prototype/kids'
+      path: '/prototype/kids'
+      fullPath: '/prototype/kids'
+      preLoaderRoute: typeof PrototypeKidsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/switch-church-confirm': {
@@ -1232,6 +1272,8 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  PrototypeKidsRoute: PrototypeKidsRoute,
+  PrototypeKidsEquipeRoute: PrototypeKidsEquipeRoute,
   PrototypeKidsImpressoraRoute: PrototypeKidsImpressoraRoute,
   InvitationsChurchInvitationIdRoute: InvitationsChurchInvitationIdRoute,
 }

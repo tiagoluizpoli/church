@@ -74,66 +74,33 @@ export const BIG_SCREEN_SECTORS = [
 ];
 
 const seeded = (): ProtoState => ({
-  checkinMinistries: { 'm-kids': { name: 'Kids', wrapUp: 30 } },
+  // Igreja Semente's real "Kids" Ministry has the Sectors "Kids" and "Maternal".
+  checkinMinistries: { Kids: { name: 'Kids', wrapUp: 30 } },
   rooms: [
-    room({
-      id: 'bercario',
-      name: 'Berçário',
-      ageMin: 0,
-      ageMax: 1,
-      max: 8,
-      perVolunteer: 3,
-      hasPublishedShift: true,
-    }),
     room({
       id: 'maternal',
       name: 'Maternal',
-      ageMin: 2,
+      ageMin: 0,
       ageMax: 3,
       max: 12,
       perVolunteer: 4,
       hasPublishedShift: true,
     }),
     room({
-      id: 'kids46',
-      name: 'Kids 4-6',
+      id: 'kids',
+      name: 'Kids',
       ageMin: 4,
-      ageMax: 6,
-      max: 20,
-      perVolunteer: 6,
-      hasPublishedShift: true,
-    }),
-    room({
-      id: 'kids710',
-      name: 'Kids 7-10',
-      ageMin: 7,
       ageMax: 10,
       max: 25,
       perVolunteer: 8,
       hasPublishedShift: false,
     }),
-    room({
-      id: 'apoio',
-      name: 'Sala de apoio',
-      ageMin: null,
-      ageMax: null,
-      max: 6,
-      perVolunteer: null,
-      hasPublishedShift: true,
-    }),
   ],
   points: [
     {
       id: 'p-03',
-      name: 'Kids 0-3',
-      roomIds: ['bercario', 'maternal'],
-      output: 'virtual',
-      archived: false,
-    },
-    {
-      id: 'p-410',
-      name: 'Kids 4-10',
-      roomIds: ['kids46', 'apoio'],
+      name: 'Entrada do Maternal',
+      roomIds: ['maternal'],
       output: 'virtual',
       archived: false,
     },
@@ -390,19 +357,19 @@ const CHILDREN: ProtoChild[] = [
     age: '1 ano',
     guardians: [g({ name: 'Juliana Souza' }), g({ name: 'Pedro Souza' })],
     placementRoomId: null,
-    ageRoomId: 'bercario',
+    ageRoomId: 'maternal',
     restriction: null,
     care: ['Alergia a amendoim'],
     attendance: [
       att({
         date: '23/11 10h',
-        room: 'Berçário',
+        room: 'Maternal',
         inBy: 'Juliana Souza',
         outAt: '11h52',
       }),
       att({
         date: '16/11 10h',
-        room: 'Berçário',
+        room: 'Maternal',
         inBy: 'Pedro Souza',
         outAt: '11h48',
       }),
@@ -413,14 +380,14 @@ const CHILDREN: ProtoChild[] = [
     name: 'Bento Oliveira',
     age: '3 anos',
     guardians: [g({ name: 'Carla Oliveira' }), g({ name: 'Rafael Oliveira' })],
-    placementRoomId: 'bercario',
+    placementRoomId: 'maternal',
     ageRoomId: 'maternal',
     restriction: null,
     care: [],
     attendance: [
       att({
         date: '23/11 18h',
-        room: 'Berçário',
+        room: 'Maternal',
         inBy: 'Carla Oliveira',
         outAt: '19h40',
       }),
@@ -435,7 +402,7 @@ const CHILDREN: ProtoChild[] = [
       g({ name: 'Lucas Martins', hasApp: false }),
     ],
     placementRoomId: null,
-    ageRoomId: 'kids46',
+    ageRoomId: 'kids',
     restriction: {
       guardian: 'Lucas Martins',
       reason: 'Decisão judicial apresentada em 12/11.',
@@ -444,7 +411,7 @@ const CHILDREN: ProtoChild[] = [
     attendance: [
       att({
         date: '23/11 10h',
-        room: 'Kids 4-6',
+        room: 'Kids',
         inBy: 'Fernanda Martins',
         outAt: '11h55',
       }),
@@ -456,7 +423,7 @@ const CHILDREN: ProtoChild[] = [
     age: '8 anos',
     guardians: [g({ name: 'Renata Ferreira' })],
     placementRoomId: null,
-    ageRoomId: 'kids710',
+    ageRoomId: 'kids',
     restriction: null,
     care: ['Usa óculos'],
     attendance: [],
@@ -484,14 +451,14 @@ const CHILDREN: ProtoChild[] = [
     name: 'Gael Ribeiro',
     age: '6 anos',
     guardians: [g({ name: 'Aline Ribeiro' })],
-    placementRoomId: 'apoio',
-    ageRoomId: 'kids46',
+    placementRoomId: 'maternal',
+    ageRoomId: 'kids',
     restriction: null,
     care: ['Autismo: avisar antes de mudar de sala'],
     attendance: [
       att({
         date: '23/11 10h',
-        room: 'Sala de apoio',
+        room: 'Maternal',
         inBy: 'Aline Ribeiro',
         outAt: '11h40',
       }),
@@ -499,6 +466,6 @@ const CHILDREN: ProtoChild[] = [
   },
 ];
 
-const KEY = 'prototype-kids-setup';
+const KEY = 'prototype-kids-setup-v2';
 const saved = sessionStorage.getItem(KEY);
 state = saved ? (JSON.parse(saved) as ProtoState) : seeded();

@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useMinistry } from '@/features/ministries/ministry-queries';
 
 interface CheckinSwitchSectionProps {
   ministryId: string;
@@ -56,7 +57,8 @@ interface WrapUpPanelProps {
 }
 
 interface RoomBadgeProps {
-  sectorId: string;
+  sectorName: string;
+  ministryName: string;
 }
 
 /** Ministry › Settings (ChurchAdmin): S2 switch, S3 turn-off block and confirmation. */
@@ -65,13 +67,14 @@ export function CheckinSwitchSection({
   name,
 }: CheckinSwitchSectionProps) {
   const s = useProto();
-  const on = ministryId in s.checkinMinistries;
+  // Keyed by name so the seeded fake state lines up with the real "Kids" Ministry.
+  const on = name in s.checkinMinistries;
   const [confirmOff, setConfirmOff] = useState(false);
   const setOn = (next: boolean) =>
     update((st) => {
       const rest = { ...st.checkinMinistries };
-      if (next) rest[ministryId] = { name, wrapUp: 30 };
-      else delete rest[ministryId];
+      if (next) rest[name] = { name, wrapUp: 30 };
+      else delete rest[name];
       return { checkinMinistries: rest };
     });
   return (
@@ -153,7 +156,8 @@ export function CheckinSwitchSection({
 /** Ministry › Structure: Wrap-up time lives here so Ministry leaders can edit it (S12). */
 export function WrapUpPanel({ ministryId }: WrapUpPanelProps) {
   const s = useProto();
-  const entry = s.checkinMinistries[ministryId];
+  const name = useMinistry({ ministryId }).data?.name ?? '';
+  const entry = s.checkinMinistries[name];
   if (!entry) return null;
   return (
     <section className="surface-panel space-y-3 p-4 md:col-span-2">
@@ -168,7 +172,7 @@ export function WrapUpPanel({ ministryId }: WrapUpPanelProps) {
           update((st) => ({
             checkinMinistries: {
               ...st.checkinMinistries,
-              [ministryId]: { ...entry, wrapUp: v ?? 0 },
+              [name]: { ...entry, wrapUp: v ?? 0 },
             },
           }))
         }
@@ -179,8 +183,10 @@ export function WrapUpPanel({ ministryId }: WrapUpPanelProps) {
 }
 
 /** Sector row: "Sala" badge with its age range. */
-export function RoomBadge({ sectorId }: RoomBadgeProps) {
-  const room = useProto().rooms.find((r) => r.id === sectorId);
+export function RoomBadge({ sectorName, ministryName }: RoomBadgeProps) {
+  const room = useProto().rooms.find(
+    (r) => r.name === sectorName && r.ministry === ministryName,
+  );
   return room ? (
     <Badge variant="secondary" className="ml-2">
       Sala · {ageLabel(room)}
@@ -196,8 +202,10 @@ export function RoomButton({
 }: RoomButtonProps) {
   const s = useProto();
   const [open, setOpen] = useState(false);
-  if (!(ministryId in s.checkinMinistries)) return null;
-  const existing = s.rooms.find((r) => r.id === sector.id);
+  if (!(ministryName in s.checkinMinistries)) return null;
+  const existing = s.rooms.find(
+    (r) => r.name === sector.name && r.ministry === ministryName,
+  );
   return (
     <>
       <Button
@@ -220,7 +228,7 @@ export function RoomButton({
   );
 }
 
-function RoomDialog({
+export function RoomDialog({
   sector,
   ministryName,
   existing,

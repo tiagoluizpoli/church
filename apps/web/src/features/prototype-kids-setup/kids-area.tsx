@@ -7,6 +7,7 @@ import { CircleCheck, CircleDashed } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { KidsLink, ProtoBar, useKidsNav } from './kit';
 import { PointPage, PointsTable, PosterScreen } from './points';
+import { LiveViewSlot, RoomsTable } from './rooms';
 import {
   Checklist,
   ChildPage,
@@ -38,6 +39,8 @@ interface TabsProps {
 }
 
 const SECTIONS = [
+  ['ao-vivo', 'Ao vivo'],
+  ['salas', 'Salas'],
   ['pontos', 'Pontos de check-in'],
   ['criancas', 'Crianças'],
   ['visitantes', 'Visitantes'],
@@ -52,11 +55,13 @@ function Screen() {
   if (tela === 'crianca') return <ChildPage id={id} />;
   if (tela === 'visitantes') return <VisitorsTable />;
   if (tela === 'config') return <KidsSettings />;
+  if (tela === 'salas') return <RoomsTable />;
+  if (tela === 'ao-vivo') return <LiveViewSlot />;
   return <PointsTable />;
 }
 
 const DESCRIPTION =
-  'Check-in das crianças em todas as salas desta igreja: pontos, crianças, visitantes e configurações.';
+  'Check-in das crianças em todas as salas desta igreja: ao vivo, salas, pontos, crianças, visitantes e configurações.';
 
 export function KidsArea() {
   const { v } = useKidsNav();

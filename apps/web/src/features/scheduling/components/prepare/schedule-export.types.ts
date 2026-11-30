@@ -1,6 +1,7 @@
 import type {
   ExportFormat,
   ExportSplitBy,
+  ScheduleExportSettings,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 
 export interface ScheduleExportProps {
@@ -14,6 +15,12 @@ export interface ScheduleExportProps {
 
 /** Formato: a file the server renders, or the workbook built here. */
 export type FormatChoice = ExportFormat | 'xlsx';
+
+/** What the preview and the files show: the settings of the last Atualizar prévia. */
+export interface AppliedExport {
+  choice: FormatChoice;
+  settings: ScheduleExportSettings;
+}
 
 export interface ExportRange {
   from: string;

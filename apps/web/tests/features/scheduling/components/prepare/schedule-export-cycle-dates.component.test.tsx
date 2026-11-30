@@ -10,6 +10,7 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
+  applyExportSettings,
   chooseExportOption,
   exportSetting,
 } from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
@@ -106,8 +107,9 @@ interface DownloadInput {
   dialog: HTMLElement;
 }
 
-/** Baixar turns on once the export data has loaded. */
+/** Previews the settings; Baixar turns on once their export data has loaded. */
 async function download({ user, dialog }: DownloadInput) {
+  await applyExportSettings({ dialog });
   const button = within(dialog).getByRole('button', {
     name: m.export_download(),
   });
@@ -227,6 +229,7 @@ it('narrows the export to dates inside the Cycle', async () => {
     trigger: within(dialog).getByRole('button', { name: m.export_to() }),
     date: '2027-01-20',
   });
+  await applyExportSettings({ dialog });
   expect(
     await within(dialog).findByText(
       m.export_summary({

@@ -2412,6 +2412,8 @@
   "export_preview_full_size": "view at full size",
   "export_preview_loading": "Rendering the preview…",
   "export_preview_failed": "Couldn't render the preview. Try again.",
+  "export_preview_outdated": "The preview doesn't show your latest changes.",
+  "export_preview_refresh": "Update preview",
   "export_offline": "No connection: there is no preview and no export. Connect to continue.",
   "export_download": "Download",
   "export_download_failed": "Couldn't download the schedule. Try again.",

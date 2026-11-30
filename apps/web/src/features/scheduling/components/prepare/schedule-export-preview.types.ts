@@ -21,12 +21,12 @@ export interface ScheduleExportSettings {
 }
 
 export interface ScheduleExportPreviewProps {
-  /** Settled settings: see `useSettledExportSettings`. */
+  /** The settings of the last Atualizar prévia. */
   settings: ScheduleExportSettings;
   /** Each part's name, in order, to label a split's table images. */
   partNames: (string | null)[];
-  /** The settings are still settling: the pages shown are the last ones. */
-  busy?: boolean;
+  /** The settings changed since: the pages are dimmed until Atualizar prévia. */
+  outdated?: boolean;
 }
 
 /** One page or image of the export; `part` is set on a split's images. */

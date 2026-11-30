@@ -18,9 +18,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { exportApi } from '@/utils/api-instances';
 
-/** The preview waits this long after the last settings change. */
-const PREVIEW_DEBOUNCE_MS = 300;
-
 /** The file each Formato downloads: card images are PNG files of the cards layout. */
 export const FILE_PARAMS = {
   cards: { format: 'png', layout: 'cards' },
@@ -114,21 +111,7 @@ function PreviewPage({ page, label }: PreviewPageProps) {
   );
 }
 
-/** The settings once they stopped changing for the preview's debounce. */
-export function useSettledExportSettings(
-  settings: ScheduleExportSettings,
-): ScheduleExportSettings {
-  const [settled, setSettled] = useState(settings);
-  const key = JSON.stringify(settings);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: settles on a real change of the settings, not on each render's new object
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(settings), PREVIEW_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [key]);
-  return settled;
-}
-
-/** The preview pages of settled settings; the dialog waits on it too. */
+/** The preview pages of the applied settings; the dialog waits on it too. */
 export function previewQueryOptions(settings: ScheduleExportSettings) {
   return queryOptions({
     queryKey: ['schedule-export-preview', settings],
@@ -141,11 +124,11 @@ export function previewQueryOptions(settings: ScheduleExportSettings) {
 export function ScheduleExportPreview({
   settings,
   partNames,
-  busy = false,
+  outdated = false,
 }: ScheduleExportPreviewProps) {
   const preview = useQuery(previewQueryOptions(settings));
   // The last pages stay in place, dimmed, until the new ones arrive: no jump.
-  const stale = busy || preview.isPlaceholderData;
+  const loading = preview.isPlaceholderData;
   // The layout follows the pages on screen, not the format still loading.
   const [shownFormat, setShownFormat] = useState(settings.format);
   if (
@@ -156,7 +139,7 @@ export function ScheduleExportPreview({
     setShownFormat(settings.format);
   }
   return (
-    <section aria-label={m.export_preview_label()} aria-busy={stale}>
+    <section aria-label={m.export_preview_label()} aria-busy={loading}>
       {preview.isPending ? (
         <p className="flex items-center gap-2 text-muted-foreground text-sm">
           <Spinner />
@@ -169,7 +152,7 @@ export function ScheduleExportPreview({
           <div
             className={cn(
               'transition-opacity',
-              stale && 'opacity-50',
+              (outdated || loading) && 'opacity-50',
               // Cards keep a phone's width or more; two fit side by side only on a wide screen.
               shownFormat === 'cards'
                 ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,34rem),1fr))] items-start gap-4'
@@ -188,7 +171,7 @@ export function ScheduleExportPreview({
               return <PreviewPage key={index} page={blob} label={label} />;
             })}
           </div>
-          {stale ? (
+          {loading ? (
             <p
               role="status"
               className="surface-panel sticky bottom-0 z-10 mt-3 flex w-fit items-center gap-2 px-3 py-1.5 text-muted-foreground text-sm"

@@ -8,6 +8,8 @@ interface ExportSettingInput {
   /** The setting's label: Datas, Formato or Separar. */
   setting: string;
   option?: string;
+  /** False leaves the preview on its earlier settings. */
+  apply?: boolean;
 }
 
 /** The export dialog's select for one setting. */
@@ -15,15 +17,29 @@ export function exportSetting({ dialog, setting }: ExportSettingInput) {
   return within(dialog).getByRole('combobox', { name: setting });
 }
 
-/** Picks `option` in one of the export dialog's settings. */
+interface ExportDialogInput {
+  dialog: HTMLElement;
+}
+
+/** Presses Atualizar prévia when the settings differ from the preview's. */
+export async function applyExportSettings({ dialog }: ExportDialogInput) {
+  const refresh = within(dialog).queryByRole('button', {
+    name: m.export_preview_refresh(),
+  });
+  if (refresh) await userEvent.setup().click(refresh);
+}
+
+/** Picks `option` in one of the export dialog's settings and previews it. */
 export async function chooseExportOption({
   dialog,
   setting,
   option,
+  apply = true,
 }: ExportSettingInput) {
   const user = userEvent.setup();
   await user.click(exportSetting({ dialog, setting }));
   await user.click(await screen.findByRole('option', { name: option }));
+  if (apply) await applyExportSettings({ dialog });
 }
 
 /** The options one setting offers, in order; leaves the list closed. */
@@ -72,7 +88,7 @@ async function closeSplitList({ dialog }: ExportSplitInput) {
   );
 }
 
-/** Clears Separar and ticks `splits` in order. */
+/** Clears Separar, ticks `splits` in order and previews it. */
 export async function chooseSplits({ dialog, splits = [] }: ExportSplitInput) {
   const user = userEvent.setup();
   await user.click(splitTrigger({ dialog }));
@@ -86,6 +102,7 @@ export async function chooseSplits({ dialog, splits = [] }: ExportSplitInput) {
     );
   }
   await closeSplitList({ dialog });
+  await applyExportSettings({ dialog });
 }
 
 /** The ways Separar offers, in order; leaves the list closed. */

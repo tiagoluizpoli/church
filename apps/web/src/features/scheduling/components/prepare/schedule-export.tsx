@@ -1,7 +1,7 @@
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
-import { DownloadIcon } from 'lucide-react';
+import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DatePickerField } from '@/components/date-picker-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -18,6 +18,7 @@ import {
 import { useEventGroups } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
+  AppliedExport,
   ExportRange,
   ExportSelectProps,
   FormatChoice,
@@ -34,7 +35,6 @@ import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/s
 import {
   FILE_PARAMS,
   ScheduleExportPreview,
-  useSettledExportSettings,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type { ExportSplitBy } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import { ScheduleExportSplitPicker } from '@/features/scheduling/components/prepare/schedule-export-split-picker';
@@ -144,35 +144,57 @@ export function ScheduleExport({
     splits.includes(option),
   );
   const selectedId = cycle?.id ?? cycleId;
-  const query = { ...range, ...splitQuery({ split: chosenSplit }) };
   // The default split waits for the Ministry's Event groups.
   const ready = open && !groups.isPending;
+  const current: AppliedExport = {
+    choice: format,
+    settings: {
+      ministryId,
+      cycleId: selectedId,
+      // The workbook is built here: the server's settings fetch nothing for it.
+      format: format === 'xlsx' ? 'cards' : format,
+      range,
+      ...splitQuery({ split: chosenSplit }),
+    },
+  };
+  // The server renders only what the leader asked to see: the first preview
+  // on opening, then each Atualizar prévia; settings changes alone send nothing.
+  const [applied, setApplied] = useState<AppliedExport | null>(null);
+  const shown = applied ?? current;
+  useEffect(() => {
+    if (ready && !applied) setApplied(current);
+  });
+  const changing =
+    applied !== null && JSON.stringify(applied) !== JSON.stringify(current);
+  const query = {
+    ...shown.settings.range,
+    ...(shown.settings.split ? { split: shown.settings.split } : {}),
+  };
   const { data: exported, error: refused } = useQuery({
-    queryKey: ['schedule-export-data', ministryId, selectedId, query],
+    queryKey: [
+      'schedule-export-data',
+      ministryId,
+      shown.settings.cycleId,
+      query,
+    ],
     queryFn: () =>
       Object.keys(query).length > 0
-        ? exportApi.getScheduleExportData(ministryId, selectedId, query)
-        : exportApi.getScheduleExportData(ministryId, selectedId),
-    enabled: ready,
+        ? exportApi.getScheduleExportData(
+            ministryId,
+            shown.settings.cycleId,
+            query,
+          )
+        : exportApi.getScheduleExportData(ministryId, shown.settings.cycleId),
+    enabled: ready && applied !== null,
   });
   const isDraft = exported?.isDraft ?? false;
   const partNames = (exported?.parts ?? []).map((part) =>
     exportPartName({ part }),
   );
-  const isExcel = format === 'xlsx';
-  const settings = {
-    ministryId,
-    cycleId: selectedId,
-    // The workbook is built here: the server's settings fetch nothing for it.
-    format: isExcel ? ('cards' as const) : format,
-    range,
-    ...splitQuery({ split: chosenSplit }),
-  };
-  const settled = useSettledExportSettings(settings);
-  const changing = JSON.stringify(settled) !== JSON.stringify(settings);
+  const isExcel = shown.choice === 'xlsx';
   const files = useScheduleExportFiles({
-    settings: settled,
-    enabled: ready && online && !refused && !isExcel,
+    settings: shown.settings,
+    enabled: ready && applied !== null && online && !refused && !isExcel,
   });
   const workbook = useScheduleExportWorkbook({
     data: exported,
@@ -182,7 +204,7 @@ export function ScheduleExport({
   if (!data) return null;
   const selected = cycle ?? { ...data.cycle, id: cycleId };
   const span = cycleSpan({ cycle: selected });
-  const formatOption = FORMATS.find((item) => item.format === format);
+  const formatOption = FORMATS.find((item) => item.format === shown.choice);
   return (
     <>
       <Button
@@ -193,6 +215,7 @@ export function ScheduleExport({
           setCycle(null);
           setRange(null);
           setSplit(null);
+          setApplied(null);
           setOpen(true);
         }}
       >
@@ -208,7 +231,9 @@ export function ScheduleExport({
         description={m.export_dialog_description()}
         footer={
           <ScheduleExportFooter
-            format={isExcel ? format : FILE_PARAMS[format].format}
+            format={
+              isExcel ? 'xlsx' : FILE_PARAMS[shown.settings.format].format
+            }
             name={m.export_file_name({
               ministry: data.ministry.name,
               cycle: selected.name,
@@ -222,7 +247,9 @@ export function ScheduleExport({
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
             formatLabel={formatOption?.label() ?? ''}
-            span={range ? exportDayRange(range) : span}
+            span={
+              shown.settings.range ? exportDayRange(shown.settings.range) : span
+            }
             onDone={() => setOpen(false)}
           />
         }
@@ -296,6 +323,24 @@ export function ScheduleExport({
             </div>
           ) : null}
           <ScheduleExportGroups ministryId={ministryId} cycleId={selected.id} />
+          {changing ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2"
+            >
+              <p className="text-muted-foreground">
+                {m.export_preview_outdated()}
+              </p>
+              <Button
+                type="button"
+                size={isMobile ? 'touch' : 'sm'}
+                onClick={() => setApplied(current)}
+              >
+                <RefreshCwIcon />
+                {m.export_preview_refresh()}
+              </Button>
+            </div>
+          ) : null}
         </div>
         {refused ? (
           <Alert role="alert" variant="destructive" className="mt-4">
@@ -335,9 +380,9 @@ export function ScheduleExport({
             <ScheduleExportWorkbookPreview sheets={workbook.sheets} />
           ) : (
             <ScheduleExportPreview
-              settings={settled}
+              settings={shown.settings}
               partNames={partNames}
-              busy={changing}
+              outdated={changing}
             />
           )}
         </div>

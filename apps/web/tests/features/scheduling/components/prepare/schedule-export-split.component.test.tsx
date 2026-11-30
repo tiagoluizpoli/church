@@ -11,6 +11,7 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
+  applyExportSettings,
   chooseExportOption,
   chooseSplits,
   splitOptions,
@@ -390,5 +391,7 @@ it('splits by several ways in the order ticked, renumbering when one is unticked
       .getAllByRole('button', { pressed: true })
       .map((button) => button.textContent),
   ).toEqual([`1${m.export_split_sector()}`]);
+  await user.click(splitTrigger({ dialog }));
+  await applyExportSettings({ dialog });
   await waitFor(() => expect(dataCalls()).toContainEqual({ split: 'sector' }));
 });

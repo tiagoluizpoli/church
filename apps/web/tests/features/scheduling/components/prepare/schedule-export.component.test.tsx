@@ -15,6 +15,7 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
+  applyExportSettings,
   chooseExportOption,
   exportSetting,
 } from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
@@ -373,27 +374,64 @@ it('previews every page of the file with a link to each at full size', async () 
   expect(previewCalls()).toEqual(CARD_FILE_CALLS);
 });
 
-it('requests the preview 300 ms after the last settings change', async () => {
+it('sends nothing while the settings change, and previews them once on Atualizar prévia', async () => {
   const dialog = await openDialog();
   await within(dialog).findAllByRole('img');
-  const settled = previewCalls().length;
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: m.export_download() }),
+    ).toBeEnabled(),
+  );
+  const settled = {
+    data: state.getScheduleExportData.mock.calls.length,
+    previews: previewCalls().length,
+    files: fileCalls().length,
+  };
 
-  for (const name of [
+  for (const option of [
     m.export_format_table_image(),
     m.export_format_pdf(),
     m.export_format_table_image(),
   ]) {
-    await chooseFormat(dialog, name);
+    await chooseExportOption({
+      dialog,
+      setting: m.export_format_label(),
+      option,
+      apply: false,
+    });
   }
-  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
-  expect(previewCalls()).toHaveLength(settled);
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
+    apply: false,
+  });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+  expect(state.getScheduleExportData).toHaveBeenCalledTimes(settled.data);
+  expect(previewCalls()).toHaveLength(settled.previews);
+  expect(fileCalls()).toHaveLength(settled.files);
+  expect(within(dialog).getByText(m.export_preview_outdated())).toBeVisible();
+  // Dimmed, not loading: nothing is being generated until the leader asks.
+  expect(
+    within(dialog).getByRole('region', { name: m.export_preview_label() }),
+  ).toHaveAttribute('aria-busy', 'false');
+  expect(within(dialog).queryByText(m.export_preview_loading())).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: m.export_download() }),
+  ).toBeDisabled();
 
+  await applyExportSettings({ dialog });
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_preview_refresh() }),
+  ).toBeNull();
+  const range = { from: '2027-01-01', to: '2027-01-31' };
   await waitFor(() =>
-    expect(previewCalls().slice(settled)).toEqual([
-      { format: 'png', page: 1 },
-      { format: 'png', page: 2 },
+    expect(previewCalls().slice(settled.previews)).toEqual([
+      { format: 'png', page: 1, ...range },
+      { format: 'png', page: 2, ...range },
     ]),
   );
+  expect(state.getScheduleExportData).toHaveBeenCalledTimes(settled.data + 1);
   expect(
     await within(dialog).findByRole('img', {
       name: m.export_preview_page({ page: '1' }),
@@ -732,8 +770,11 @@ it('sums up the files in the footer: count, format and span', async () => {
     dialog,
     setting: m.export_dates_label(),
     option: m.export_pick_dates(),
+    apply: false,
   });
+  // Not yet previewed: no summary of files that would not match the settings.
   expect(footerSummary(dialog)).toBeNull();
+  await applyExportSettings({ dialog });
   await waitFor(() =>
     expect(footerSummary(dialog)).toHaveTextContent(
       m.export_summary({

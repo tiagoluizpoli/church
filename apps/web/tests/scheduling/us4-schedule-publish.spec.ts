@@ -101,7 +101,17 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     )?.participation.state,
   ).toBe('availability_requested');
 
-  await page.getByTestId('open-assign-link').click();
+  // Availability is asked, so the Schedules list opens this Schedule on Montar escala.
+  await page.goto('/app/schedules');
+  await page
+    .getByRole('link', {
+      name: m.schedules_open_label(
+        { name: `${journey.ministries.worship.name} · ${journey.cycle.name}` },
+        { locale: 'pt-BR' },
+      ),
+    })
+    .filter({ visible: true })
+    .click();
   await expect(page).toHaveURL(
     `/app/schedules/${worshipMinistryId}/${cycleId}/assign`,
   );

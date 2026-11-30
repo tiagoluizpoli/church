@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { declaredScopedWorktree } from './machine-scope';
 
 const POSTGRES_IDENTIFIER_LIMIT = 63;
 const PURPOSE_HASH_LENGTH = 8;
@@ -25,7 +26,7 @@ export function scratchDatabaseName(input: ScratchDatabaseNameInput): string {
       `CHURCH_WORKTREE identity "${worktree}" exceeds the ${MAX_SCRATCH_WORKTREE_LENGTH}-character scratch database limit. Recreate the worktree so \`bun run env:local\` generates a new persisted identity.`,
     );
   }
-  const prefix = `church_${worktree}__`;
+  const prefix = `church_${declaredScopedWorktree({ worktree })}__`;
   const suffix = `_${input.kind}`;
   const purposeBudget =
     POSTGRES_IDENTIFIER_LIMIT - prefix.length - suffix.length;

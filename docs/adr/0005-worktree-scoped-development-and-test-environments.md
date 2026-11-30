@@ -219,3 +219,9 @@ home-network DNS.
   Committed schemas and lifecycle code define how to reproduce it.
 - Production secrets, deployment configuration, and product behavior remain
   unchanged.
+
+## Amendments
+
+- [ADR-0018](0018-machines-may-share-one-homelab-service-host.md) lets a machine
+  opt in to one shared homelab service host instead of its local Compose stack.
+  Local remains the default.

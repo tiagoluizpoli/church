@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { runManaged } from '../diagnostics/run-managed';
+import { checkoutSharedServices } from './shared-values';
 
 /**
  * `bun run worktree:bootstrap`: makes a worktree ready to run (ADR-0005).
@@ -9,6 +10,9 @@ import { runManaged } from '../diagnostics/run-managed';
  * fixing its cause and rerunning the whole command. A failed step leaves a
  * diagnostic bundle naming it in the shared Git directory, so it outlives
  * a worktree removed after the failure.
+ *
+ * In shared mode (ADR-0018) it starts no local services: its first step
+ * checks that the services host answers, and nothing falls back to local.
  */
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
@@ -18,16 +22,40 @@ interface BootstrapStep {
   command: string[];
 }
 
-const BOOTSTRAP_STEPS: BootstrapStep[] = [
+const DEPENDENCIES_STEPS: BootstrapStep[] = [
   { name: 'dependencies', command: ['bun', 'install', '--frozen-lockfile'] },
   // The pinned Typst CLI the server renders Schedule exports with.
   { name: 'typst', command: ['bun', 'run', 'typst:install'] },
-  // Starts or verifies the shared services from the primary checkout's
-  // Compose file, never this worktree's copy, and waits until healthy.
-  { name: 'postgres', command: ['bun', 'run', 'db:start'] },
+];
+
+const PROVISIONING_STEPS: BootstrapStep[] = [
   { name: 'configuration', command: ['bun', 'run', 'env:local'] },
   { name: 'databases', command: ['bun', 'run', 'db:bootstrap'] },
 ];
+
+const LOCAL_STEPS: BootstrapStep[] = [
+  ...DEPENDENCIES_STEPS,
+  // Starts or verifies the shared services from the primary checkout's
+  // Compose file, never this worktree's copy, and waits until healthy.
+  { name: 'postgres', command: ['bun', 'run', 'db:start'] },
+  ...PROVISIONING_STEPS,
+];
+
+const SHARED_STEPS: BootstrapStep[] = [
+  // First, so an unreachable host stops it before anything is generated.
+  {
+    name: 'shared services',
+    command: ['bun', 'tooling/worktree/shared-services-check.ts'],
+  },
+  ...DEPENDENCIES_STEPS,
+  ...PROVISIONING_STEPS,
+];
+
+function bootstrapSteps(): BootstrapStep[] {
+  const services = checkoutSharedServices({ cwd: REPO_ROOT });
+
+  return services ? SHARED_STEPS : LOCAL_STEPS;
+}
 
 interface StepInput {
   step: BootstrapStep;
@@ -49,7 +77,7 @@ async function runStep(input: StepInput): Promise<boolean> {
 }
 
 async function main(): Promise<void> {
-  for (const step of BOOTSTRAP_STEPS) {
+  for (const step of bootstrapSteps()) {
     if (!(await runStep({ step }))) {
       console.error(
         `✖ worktree:bootstrap failed at "${step.name}". Earlier steps are kept; fix the cause above, then rerun \`bun run worktree:bootstrap\` in this worktree.`,

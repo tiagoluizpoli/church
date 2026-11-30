@@ -6,6 +6,7 @@ import {
   OWNER_VARIABLE,
   pump,
   purposeFromEnvironment,
+  testServicesOutage,
 } from '../diagnostics/run-managed';
 import { testArtifacts } from '../diagnostics/test-artifacts';
 
@@ -338,6 +339,13 @@ async function main(): Promise<void> {
       'usage: e2e-local-lifecycle.ts [--artifacts <dir>] <command> [args...]',
     );
     process.exit(2);
+  }
+
+  // Before the lock, so an outage never waits behind another run.
+  const outage = await testServicesOutage({ cwd: process.cwd() });
+  if (outage) {
+    console.error(outage);
+    process.exit(1);
   }
 
   const commandRun = {

@@ -3,6 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
+  machineScopedWorktree,
+  type SharedServices,
+} from '../../packages/db/src/machine-scope';
+import {
   WORKTREE_DATABASE_PURPOSES,
   worktreeDatabaseUrls,
 } from './database-targets';
@@ -21,13 +25,14 @@ import {
   SHARED_VALUES_FILE,
   type SharedValues,
   sharedDevDomain,
+  sharedServices,
   sharedValuesPath,
   unquoted,
 } from './shared-values';
 import {
   LOCAL_STORAGE_CREDENTIAL,
-  LOCAL_STORAGE_ENDPOINT,
-  LOCAL_STORAGE_PORT,
+  STORAGE_PORT,
+  storageEndpoint,
   worktreeBucketName,
 } from './storage-targets';
 import {
@@ -77,6 +82,8 @@ const OVERRIDABLE_VALUES_HEADER = `# Local defaults, then values from the shared
 const LOCK_HELD_VARIABLE = 'CHURCH_LOCAL_ENV_LOCK_HELD';
 const REVALIDATE_FLAG = '--revalidate';
 const AUTH_SECRET_BYTES = 32;
+// Shared mode (ADR-0018): the services host's Mailpit SMTP port.
+const SHARED_SMTP_PORT = 1025;
 
 const PORT_VARIABLES: Record<PortService, string> = {
   server: 'CHURCH_SERVER_PORT',
@@ -90,6 +97,7 @@ interface LocalEnv {
   ports: PortSet;
   betterAuthSecret: string;
   devDomain: string | undefined;
+  services: SharedServices | undefined;
 }
 
 interface RenderLocalEnvInput {
@@ -184,8 +192,9 @@ interface LocalEnvInput {
   localEnv: LocalEnv;
 }
 
-interface WorktreeInput {
+interface WorktreeServicesInput {
   worktree: string;
+  services: SharedServices | undefined;
 }
 
 /**
@@ -194,8 +203,8 @@ interface WorktreeInput {
  * from the single `.env.local`. Any other purpose (`unit`) resolves no
  * database rather than falling through to the purpose name.
  */
-function databaseUrlSelector(input: WorktreeInput): string {
-  const urls = worktreeDatabaseUrls({ worktree: input.worktree });
+function databaseUrlSelector(input: WorktreeServicesInput): string {
+  const urls = worktreeDatabaseUrls(input);
   const cases = WORKTREE_DATABASE_PURPOSES.map(
     (purpose) => `${purpose}, "${urls[purpose]}"`,
   );
@@ -204,13 +213,29 @@ function databaseUrlSelector(input: WorktreeInput): string {
 }
 
 function generatedValues(input: LocalEnvInput): Map<string, string> {
-  const { worktree, ports, betterAuthSecret, devDomain } = input.localEnv;
+  const { worktree, ports, betterAuthSecret, devDomain, services } =
+    input.localEnv;
   // Manual development only: E2E derives its own loopback URL set from the
   // PW_* ports (tooling/env/e2e-environment.ts).
   const host = worktreeHostname({ worktree, domain: devDomain });
   const serverUrl = `http://${host}:${ports.server}`;
   const webUrl = `http://${host}:${ports.web}`;
-  const bucket = worktreeBucketName({ worktree });
+  const bucket = worktreeBucketName({
+    worktree: machineScopedWorktree({ worktree, services }),
+  });
+  const s3Endpoint = storageEndpoint({ services });
+  // Local mode: the dev hostname, so a phone on the tailnet loads public
+  // objects too. Shared mode: the services host, reachable the same way.
+  const publicStorage = services
+    ? s3Endpoint
+    : `http://${host}:${STORAGE_PORT}`;
+  // Local mode writes no SMTP values; the server schema's defaults apply.
+  const smtp: [string, string][] = services
+    ? [
+        ['SMTP_HOST', services.host],
+        ['SMTP_PORT', String(SHARED_SMTP_PORT)],
+      ]
+    : [];
 
   return new Map([
     ['CHURCH_WORKTREE', worktree],
@@ -222,13 +247,13 @@ function generatedValues(input: LocalEnvInput): Map<string, string> {
     ['VITE_SERVER_URL', serverUrl],
     ['CORS_ORIGIN', webUrl],
     ['BETTER_AUTH_SECRET', betterAuthSecret],
-    ['DATABASE_URL', databaseUrlSelector({ worktree })],
-    ['S3_ENDPOINT', LOCAL_STORAGE_ENDPOINT],
+    ['DATABASE_URL', databaseUrlSelector({ worktree, services })],
+    ['S3_ENDPOINT', s3Endpoint],
     ['S3_BUCKET', bucket],
     ['S3_ACCESS_KEY_ID', LOCAL_STORAGE_CREDENTIAL],
     ['S3_SECRET_ACCESS_KEY', LOCAL_STORAGE_CREDENTIAL],
-    // The dev hostname, so a phone on the tailnet loads public objects too.
-    ['STORAGE_PUBLIC_URL', `http://${host}:${LOCAL_STORAGE_PORT}/${bucket}`],
+    ['STORAGE_PUBLIC_URL', `${publicStorage}/${bucket}`],
+    ...smtp,
   ]);
 }
 
@@ -568,6 +593,7 @@ function generateLocalEnv(input: GenerateInput): void {
         existing.get('BETTER_AUTH_SECRET') ??
         randomBytes(AUTH_SECRET_BYTES).toString('hex'),
       devDomain: sharedDevDomain({ shared }),
+      services: sharedServices({ shared }),
     },
   });
   refuseGeneratedKeys({

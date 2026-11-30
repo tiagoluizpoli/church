@@ -121,8 +121,8 @@ jobs:
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          # v4 always passes --accept-routes; repeating it in args fails tailscale up.
           tags: tag:ci
-          args: --accept-routes
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Compose file for this revision

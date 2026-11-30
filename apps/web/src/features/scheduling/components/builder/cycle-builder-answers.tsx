@@ -52,7 +52,10 @@ export function CycleBuilderAnswers({
       ? Math.round((data.confirmed / data.asked) * 100)
       : 0;
   const countText = data
-    ? m.builder_answers_count({ confirmed: data.confirmed, asked: data.asked })
+    ? m.answers_confirmed_count({
+        confirmed: data.confirmed,
+        asked: data.asked,
+      })
     : '';
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   const answerBy = data?.answerBy;

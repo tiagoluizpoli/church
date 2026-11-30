@@ -183,9 +183,10 @@ function AvailabilityStatusSectionView({
   const progress =
     data && data.asked > 0 ? (data.confirmed / data.asked) * 100 : 0;
   const countText = data
-    ? data.confirmed === 1
-      ? m.answers_count_one(data)
-      : m.answers_count(data)
+    ? m.answers_confirmed_count({
+        confirmed: data.confirmed,
+        asked: data.asked,
+      })
     : '';
   function answerDetails(status: GetCycleAvailabilityStatus200StatusesItem) {
     return status.state === 'confirmed' && status.unavailableShiftCount > 0

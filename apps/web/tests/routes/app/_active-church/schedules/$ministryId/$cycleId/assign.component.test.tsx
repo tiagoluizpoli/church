@@ -939,11 +939,11 @@ describe('Assign board route: answers', () => {
     });
     expect(meter).toHaveAttribute(
       'aria-valuetext',
-      m.builder_answers_count({ confirmed: 1, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
     );
     expect(
       within(column).getByText(
-        m.builder_answers_count({ confirmed: 1, asked: 3 }),
+        m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
       ),
     ).toBeVisible();
     expect(within(column).getByText('33%')).toBeVisible();

@@ -214,7 +214,7 @@ for (const viewport of [
     const answers = page.getByTestId('cycle-builder-answers');
     await expect(answers.getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
-      m.builder_answers_count({ confirmed: 0, asked: 2 }, LOCALE),
+      m.answers_confirmed_count({ confirmed: 0, asked: 2 }, LOCALE),
     );
     const dateText = formatCalendarDay({
       day: parseCalendarDay({ value: answerBy }),

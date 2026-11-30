@@ -95,7 +95,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       screen.getByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 2, asked: 4 }),
+      m.answers_confirmed_count({ confirmed: 2, asked: 4 }),
     );
     const cooldown = screen.getByRole('button', {
       name: m.answers_remind_at({ time: '14:00' }),
@@ -145,7 +145,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       await screen.findByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 3, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 3, asked: 3 }),
     );
   });
 
@@ -230,7 +230,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       screen.getByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 2, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
     );
     expect(
       screen.getByRole('button', { name: m.answers_remind({ count: 1 }) }),
@@ -248,7 +248,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     );
   });
 
-  it('uses singular counts for one confirmed Volunteer and one Shift', async () => {
+  it('counts one answered Volunteer and words one Shift in the singular', async () => {
     overwriteGetLocale(() => locale);
     api.getCycleAvailabilityStatus.mockResolvedValue({
       ...ANSWERS,
@@ -265,7 +265,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       await screen.findByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count_one({ confirmed: 1, asked: 1 }),
+      m.answers_confirmed_count({ confirmed: 1, asked: 1 }),
     );
     await userEvent.click(
       screen.getByRole('button', {
@@ -315,7 +315,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       await screen.findByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 2, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
     );
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
     expect(screen.queryByText('Caio')).not.toBeInTheDocument();
@@ -476,7 +476,7 @@ it('keeps the Answers on screen while a refetch is in flight', async () => {
     await screen.findByRole('progressbar', { name: m.answers_title() }),
   ).toHaveAttribute(
     'aria-valuetext',
-    m.answers_count({ confirmed: 2, asked: 3 }),
+    m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
   );
   api.getCycleAvailabilityStatus.mockReturnValue(new Promise(() => {}));
   act(() => {
@@ -489,7 +489,7 @@ it('keeps the Answers on screen while a refetch is in flight', async () => {
     screen.getByRole('progressbar', { name: m.answers_title() }),
   ).toHaveAttribute(
     'aria-valuetext',
-    m.answers_count({ confirmed: 2, asked: 3 }),
+    m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
   );
   expect(
     screen.queryByRole('status', { name: m.answers_loading() }),
@@ -509,7 +509,7 @@ it('shows loading and failed reads distinctly from an empty Answers list and all
   );
   expect(screen.queryByText(m.answers_empty())).not.toBeInTheDocument();
   expect(
-    screen.queryByText(m.answers_count({ confirmed: 0, asked: 0 })),
+    screen.queryByText(m.answers_confirmed_count({ confirmed: 0, asked: 0 })),
   ).not.toBeInTheDocument();
   view.unmount();
   api.getCycleAvailabilityStatus
@@ -527,7 +527,7 @@ it('shows loading and failed reads distinctly from an empty Answers list and all
     await screen.findByRole('progressbar', { name: m.answers_title() }),
   ).toHaveAttribute(
     'aria-valuetext',
-    m.answers_count({ confirmed: 2, asked: 3 }),
+    m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
   );
 });
 

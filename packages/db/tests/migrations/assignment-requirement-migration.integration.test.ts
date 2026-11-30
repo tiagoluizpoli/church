@@ -11,6 +11,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dropDatabase } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 
 const MIGRATIONS = join(import.meta.dirname, '../../src/migrations');
@@ -170,7 +171,7 @@ describe('assignment ShiftRequirement migration', () => {
     const urls = migrationUrls();
     admin = new pg.Client({ connectionString: urls.admin });
     await admin.connect();
-    await admin.query(`DROP DATABASE IF EXISTS ${scratchName} WITH (FORCE)`);
+    await dropDatabase({ admin, database: scratchName });
     await admin.query(`CREATE DATABASE ${scratchName}`);
     scratch = new pg.Client({ connectionString: urls.scratch });
     await scratch.connect();
@@ -205,7 +206,7 @@ describe('assignment ShiftRequirement migration', () => {
 
   afterAll(async () => {
     await scratch.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${scratchName} WITH (FORCE)`);
+    await dropDatabase({ admin, database: scratchName });
     await admin.end();
     rmSync(migrationsBeforeAssignmentRequirement, {
       recursive: true,

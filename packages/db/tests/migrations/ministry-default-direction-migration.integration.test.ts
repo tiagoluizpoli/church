@@ -11,6 +11,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dropDatabase } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 
 const MIGRATIONS = join(import.meta.dirname, '../../src/migrations');
@@ -56,7 +57,7 @@ beforeAll(async () => {
   const urls = scratchUrls();
   admin = new pg.Client({ connectionString: urls.admin });
   await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${scratchName} WITH (FORCE)`);
+  await dropDatabase({ admin, database: scratchName });
   await admin.query(`CREATE DATABASE ${scratchName}`);
   scratch = new pg.Client({ connectionString: urls.scratch });
   await scratch.connect();
@@ -94,7 +95,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await scratch?.end();
-  await admin?.query(`DROP DATABASE IF EXISTS ${scratchName} WITH (FORCE)`);
+  if (admin) await dropDatabase({ admin, database: scratchName });
   await admin?.end();
   if (folder) rmSync(folder, { recursive: true, force: true });
 });

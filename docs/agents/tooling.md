@@ -798,6 +798,14 @@ CHURCH_SHARED_SMTP_PORT=1025
   `GRANT SET ON PARAMETER session_replication_role TO church_worktrees;`.
   The storage key reaches only `church-*` buckets and lists buckets with
   `ListAllMyBuckets`.
+- Dropping a database never uses `WITH (FORCE)`: the role may not end an
+  autovacuum worker. `dropDatabase` (`packages/db/src/drop-databases.ts`)
+  ends the sessions the role may end, then runs a plain `DROP DATABASE`,
+  which cancels autovacuum itself; tests drop through it too.
+- The role cannot create roles, so `@church/db` suites that do run only where
+  the connected role is a superuser or has `CREATEROLE` (local mode, CI); in
+  shared mode they show as skipped, naming the reason (`roleSuite` in
+  `packages/db/tests/non-superuser-role.ts`).
 
 In shared mode, `env:local` points every `DATABASE_URL` purpose (dev,
 integration, E2E) at the configured server with its user, password, host and

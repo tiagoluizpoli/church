@@ -6,6 +6,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
+import { dropDatabase } from './drop-databases';
 import { isIntegrationWorkerDatabaseName } from './integration-worker-database-name';
 import { machineMark } from './machine-scope';
 
@@ -177,7 +178,7 @@ async function cloneDatabase(
     'select 1 from pg_database where datname = $1',
     [database],
   );
-  await admin.query(`drop database if exists "${database}" with (force)`);
+  await dropDatabase({ admin, database });
   try {
     await admin.query(
       `create database "${database}" template "${templateDatabase}"`,

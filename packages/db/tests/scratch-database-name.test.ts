@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stubSharedServices } from './shared-services-env';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubLocalMode, stubSharedServices } from './shared-services-env';
 import { isWorktreeDatabaseName } from '@/drop-databases';
 import { scratchDatabaseName } from '@/scratch-database-name';
 
+beforeEach(stubLocalMode);
 afterEach(() => vi.unstubAllEnvs());
 
 describe('scratchDatabaseName', () => {

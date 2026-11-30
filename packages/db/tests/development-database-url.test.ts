@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SHARED_DATABASE_HOST,
   SHARED_DATABASE_SERVER,
+  stubLocalMode,
   stubSharedServices,
 } from './shared-services-env';
 import { getDevelopmentDatabaseUrl } from '@/development-database-url';
@@ -17,8 +18,12 @@ function resetEnv(): void {
 }
 
 describe('getDevelopmentDatabaseUrl', () => {
-  // Varlock injects the worktree's own CHURCH_WORKTREE from `.env.local`.
-  beforeEach(resetEnv);
+  // Varlock injects the worktree's own CHURCH_WORKTREE and mode from
+  // `.env.local`.
+  beforeEach(() => {
+    resetEnv();
+    stubLocalMode();
+  });
 
   afterEach(() => {
     resetEnv();

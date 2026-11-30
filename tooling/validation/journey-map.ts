@@ -323,6 +323,9 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/web/src/routes/app/_active-church/schedules/$ministryId/$cycleId/_prepare/slots/$timeSlotId.tsx',
     'apps/web/src/features/scheduling/components/prepare/schedule-ask.tsx',
     'apps/web/src/features/scheduling/components/availability-status-section.tsx',
+    'apps/web/src/features/scheduling/components/answers-remind-button.tsx',
+    'apps/web/src/features/scheduling/hooks/use-answers-remind.ts',
+    'apps/web/src/features/scheduling/components/builder/cycle-builder-answers.tsx',
     'apps/web/src/infrastructure/api/prepare.ts',
     'apps/server/src/api/controllers/prepare-',
     'apps/server/src/api/dtos/participation.dto.ts',
@@ -899,7 +902,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/application/db-outbox-drainer.ts',
     'apps/web/src/features/notifications/lib/notification-render.ts',
     'apps/web/src/features/notifications/lib/notification-navigation.ts',
-    'apps/web/src/features/scheduling/components/prepare/schedule-publish.tsx',
+    'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: ['tests/scheduling/us4-schedule-publish.spec.ts'],

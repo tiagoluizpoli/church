@@ -5,20 +5,9 @@ import {
   CycleBuilderHeader,
   formatCycleDateRange,
 } from '@/features/scheduling/components/builder/cycle-builder-header';
-import type {
-  CycleCountsSummary,
-  CycleStaffingSummary,
-} from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { CycleCountsSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
-
-const staffing: CycleStaffingSummary = {
-  filled: 42,
-  coveredPlaces: 42,
-  required: 48,
-  percent: 88,
-  shiftsBelowTarget: 6,
-};
 
 const counts: CycleCountsSummary = {
   eventCount: 5,
@@ -50,7 +39,6 @@ describe('CycleBuilderHeader (B-4)', () => {
         cycleName="Julho 2026"
         cycleStartDate="2026-07-01"
         cycleEndDate="2026-07-31"
-        staffing={staffing}
         counts={counts}
       />,
     );
@@ -67,108 +55,21 @@ describe('CycleBuilderHeader (B-4)', () => {
   });
 
   it('falls back to a plain description when the cycle has no dates set', () => {
-    render(
-      <CycleBuilderHeader
-        cycleName="Julho 2026"
-        staffing={staffing}
-        counts={counts}
-      />,
-    );
+    render(<CycleBuilderHeader cycleName="Julho 2026" counts={counts} />);
 
     expect(screen.getByText('No dates set for this cycle yet.')).toBeVisible();
   });
 
-  it('carries the session progress signal and what is still open', () => {
-    render(
-      <CycleBuilderHeader
-        cycleName="Julho 2026"
-        staffing={staffing}
-        counts={counts}
-      />,
-    );
-
-    const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('42 of 48 places filled');
-    expect(progress).toHaveTextContent('88%');
-    expect(progress).toHaveTextContent('6 shifts are below target');
-  });
-
-  it('singularises the one-shift case and reports a finished cycle', () => {
-    const { rerender } = render(
-      <CycleBuilderHeader
-        staffing={{ ...staffing, shiftsBelowTarget: 1 }}
-        counts={counts}
-      />,
-    );
-
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '1 shift is below target',
-    );
-
-    rerender(
-      <CycleBuilderHeader
-        staffing={{
-          filled: 48,
-          coveredPlaces: 48,
-          required: 48,
-          percent: 100,
-          shiftsBelowTarget: 0,
-        }}
-        counts={counts}
-      />,
-    );
-
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      'Every included shift is at target',
-    );
-  });
-
-  it('does not render a percentage for a cycle that asks for nobody', () => {
-    render(
-      <CycleBuilderHeader
-        staffing={{
-          filled: 0,
-          coveredPlaces: 0,
-          required: 0,
-          percent: 0,
-          shiftsBelowTarget: 0,
-        }}
-        counts={{
-          eventCount: 0,
-          eventTimeBlockCount: 0,
-          shiftCount: 0,
-          assignedCount: 0,
-        }}
-      />,
-    );
-
-    const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('No staffing required yet');
-    expect(progress).not.toHaveTextContent('0%');
-  });
-
-  it('gives the background refetch a home next to the progress it rewrites', () => {
-    render(
-      <CycleBuilderHeader
-        staffing={staffing}
-        counts={counts}
-        syncedAt={Date.now()}
-      />,
-    );
+  it('gives the background refetch a home beside the dates', () => {
+    render(<CycleBuilderHeader counts={counts} syncedAt={Date.now()} />);
 
     expect(screen.getByTestId('cycle-builder-synced-at')).toHaveTextContent(
       'Synced just now',
     );
   });
 
-  it('surfaces the cycle inventory counters alongside the staffing signal', () => {
-    render(
-      <CycleBuilderHeader
-        cycleName="Julho 2026"
-        staffing={staffing}
-        counts={counts}
-      />,
-    );
+  it('surfaces the cycle inventory counters', () => {
+    render(<CycleBuilderHeader cycleName="Julho 2026" counts={counts} />);
 
     expect(screen.getByTestId('cycle-builder-event-count')).toHaveTextContent(
       '5',
@@ -183,37 +84,4 @@ describe('CycleBuilderHeader (B-4)', () => {
       screen.getByTestId('cycle-builder-assigned-count'),
     ).toHaveTextContent('42');
   });
-});
-
-it('renders staffing totals and singular and plural gaps in Portuguese', () => {
-  overwriteGetLocale(() => 'pt-BR');
-  try {
-    const { rerender } = render(
-      <CycleBuilderHeader
-        staffing={{ ...staffing, shiftsBelowTarget: 1 }}
-        counts={counts}
-      />,
-    );
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '42 de 48 vagas preenchidas',
-    );
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '1 turno abaixo da meta',
-    );
-    rerender(<CycleBuilderHeader staffing={staffing} counts={counts} />);
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '6 turnos abaixo da meta',
-    );
-    rerender(
-      <CycleBuilderHeader
-        staffing={{ ...staffing, coveredPlaces: 1, required: 1 }}
-        counts={counts}
-      />,
-    );
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '1 de 1 vaga preenchida',
-    );
-  } finally {
-    overwriteGetLocale(() => 'en');
-  }
 });

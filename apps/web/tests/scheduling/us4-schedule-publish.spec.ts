@@ -101,7 +101,17 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     )?.participation.state,
   ).toBe('availability_requested');
 
-  await page.getByTestId('open-assign-link').click();
+  // Availability is asked, so the Schedules list opens this Schedule on Montar escala.
+  await page.goto('/app/schedules');
+  await page
+    .getByRole('link', {
+      name: m.schedules_open_label(
+        { name: `${journey.ministries.worship.name} · ${journey.cycle.name}` },
+        { locale: 'pt-BR' },
+      ),
+    })
+    .filter({ visible: true })
+    .click();
   await expect(page).toHaveURL(
     `/app/schedules/${worshipMinistryId}/${cycleId}/assign`,
   );
@@ -198,18 +208,37 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     page.getByRole('button', { name: m.builder_proposal_open({}, ptBR) }),
   ).toBeVisible();
 
-  await page
-    .getByRole('button', {
-      name: m.builder_ui_publish({}, { locale: 'pt-BR' }),
-    })
-    .first()
+  // Below lg, Publicar fills its row and the rest of the Escala column is in "Mais ações".
+  await page.setViewportSize({ width: 390, height: 800 });
+  const scheduleColumn = page.getByRole('region', {
+    name: m.builder_work_schedule_title({}, ptBR),
+  });
+  await scheduleColumn
+    .getByRole('button', { name: m.builder_more_actions({}, ptBR) })
+    .click();
+  await expect(page.getByRole('menuitem')).toHaveText([
+    m.export_open({}, ptBR),
+    m.builder_proposal_open({}, ptBR),
+  ]);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await scheduleColumn
+    .getByRole('button', { name: m.builder_ui_publish({}, ptBR) })
     .click();
   const publishDialog = page.getByRole('dialog', {
     name: m.builder_ui_publish_title({}, { locale: 'pt-BR' }),
   });
   // One seat still open — the below-full publish; the confirm authorises it.
+  // Caio never answered, and publishing tells every placed Volunteer.
   await expect(publishDialog).toContainText(
-    'Vagas em aberto: 1; turnos afetados: 1',
+    m.prepare_publish_gaps_one({ count: 1 }, ptBR),
+  );
+  await expect(publishDialog).toContainText(
+    m.prepare_publish_unanswered_one({ count: 1 }, ptBR),
+  );
+  await expect(publishDialog).toContainText(
+    m.prepare_publish_notifications({}, ptBR),
   );
   await publishDialog
     .getByRole('button', {
@@ -219,15 +248,13 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   await expect(
     page.getByText(m.builder_logic_cycle_published({}, { locale: 'pt-BR' })),
   ).toBeVisible();
-  // Assistance is not offered for an already-published Schedule: it stays
-  // in place, disabled, and says why (#947).
-  const proposalButton = page.getByRole('button', {
-    name: m.builder_proposal_open({}, ptBR),
-  });
-  await expect(proposalButton).toHaveAttribute('aria-disabled', 'true');
-  await expect(proposalButton).toHaveAccessibleDescription(
-    m.builder_proposal_disabled_published({}, ptBR),
-  );
+  // Assistance is not offered for an already-published Schedule, and Publicar is gone.
+  await expect(
+    page.getByRole('button', { name: m.builder_proposal_open({}, ptBR) }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: m.builder_ui_publish({}, ptBR) }),
+  ).toHaveCount(0);
 
   const [worshipStateResponse, careStateResponse] = await Promise.all([
     page.request.get(

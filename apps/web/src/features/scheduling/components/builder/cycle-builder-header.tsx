@@ -4,21 +4,16 @@ import {
   formatDayAndMonth,
   parseCalendarDay,
 } from '@church/time';
-import {
-  type CycleCountsSummary,
-  type CycleStaffingSummary,
-  staffingStatusClasses,
-} from '../../utils/builder/cycle-builder-staffing.utils';
+import { LockIcon } from 'lucide-react';
 import { SyncedAgoLabel } from './synced-ago-label';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { WorkspaceIntroPanel } from '@/components/workspace-page';
-import { cn } from '@/lib/utils';
+import type {
+  CycleBuilderHeaderProps,
+  FormatCycleDateRangeInput,
+} from '@/features/scheduling/components/builder/cycle-builder-header.types';
+import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
 import { toCycleDayKey } from '@/shared/utils/date';
-
-interface FormatCycleDateRangeInput {
-  startDate?: string;
-  endDate?: string;
-}
 
 /**
  * The cycle's own window, read as dates rather than instants — a cycle
@@ -37,37 +32,23 @@ export function formatCycleDateRange({
   return `${formatDayAndMonth({ day: start })} – ${formatCalendarDay({ day: end })}`;
 }
 
-interface CycleBuilderHeaderProps {
-  cycleName?: string;
-  cycleStartDate?: string;
-  cycleEndDate?: string;
-  staffing: CycleStaffingSummary;
-  counts: CycleCountsSummary;
-  /** Epoch ms of the last successful read of the builder query. */
-  syncedAt?: number;
-  isRefreshing?: boolean;
-}
-
 /**
  * What used to sit here was a bespoke `<header>` — its own type scale, no
  * card, no page shell — while every other scheduling screen (Planning,
  * Prepare) sits inside `WorkspaceIntroPanel`. That made the builder read as
- * a different product mid-workflow. This now renders through the same shell;
- * only the `aside` content (inventory counters, staffing progress, sync
- * status) stays builder-specific. Publish/audit controls live on the filter
- * toolbar below instead of here — stacking them under the progress bar left
- * this panel taller than the title/date column beside it for no reason.
- *
- * It carries the four facts a coordinator opening this at 9pm actually needs:
- * which cycle she is in, what window it covers, how much of it is done, and
- * whether the board she is reading is current.
+ * a different product mid-workflow. This now renders through the same shell.
+ * It holds counters and informational badges only: every action, and the
+ * Escala meter they act on, sit in the work bar below it (#1348's layout).
  */
 export function CycleBuilderHeader({
   cycleName,
   cycleStartDate,
   cycleEndDate,
-  staffing,
   counts,
+  stage,
+  openSwapRequestCount = 0,
+  unsentCount = 0,
+  pastCycle = false,
   syncedAt,
   isRefreshing,
 }: CycleBuilderHeaderProps) {
@@ -75,102 +56,81 @@ export function CycleBuilderHeader({
     startDate: cycleStartDate,
     endDate: cycleEndDate,
   });
-  const statusBarClass = staffingStatusClasses({
-    percent: staffing.percent,
-    hasRequirement: staffing.required > 0,
-  }).bar;
+  const range = dateRange ?? m.builder_header_no_dates();
+  // "date range · stage", as the Schedule page's own line.
+  const description = stage
+    ? `${range} · ${scheduleStageLabel({ stage })}`
+    : range;
 
   return (
     <div data-testid="cycle-builder-header">
       <WorkspaceIntroPanel
         title={cycleName ?? m.builder_header_title()}
-        description={dateRange ?? m.builder_header_no_dates()}
+        description={description}
         autoFocusTitle
         aside={
-          <div className="flex w-full flex-col items-stretch gap-3 xl:w-auto xl:items-end">
-            <div className="flex w-full flex-wrap gap-2 xl:w-auto xl:justify-end">
-              <HeaderStatChip
-                testIdOnValue
-                testId="cycle-builder-event-count"
-                label={m.builder_header_events()}
-                value={counts.eventCount}
-              />
-              <HeaderStatChip
-                testIdOnValue
-                testId="cycle-builder-event-time-block-count"
-                label={m.builder_header_time_blocks()}
-                value={counts.eventTimeBlockCount}
-              />
-              <HeaderStatChip
-                testIdOnValue
-                testId="cycle-builder-shift-count"
-                label={m.builder_header_shifts()}
-                value={counts.shiftCount}
-              />
-              <HeaderStatChip
-                testIdOnValue
-                testId="cycle-builder-assigned-count"
-                label={m.builder_header_assigned()}
-                value={counts.assignedCount}
-              />
-            </div>
-            {/* The only progress signal in a session that can run to forty
-                assignments — and the only place a background refetch is
-                attributable, which is why the synced line moved up here from
-                the filter toolbar (B-1's line, B-4's home for it). */}
-            <div
-              className="w-full min-w-56 space-y-1 xl:w-80"
-              data-testid="cycle-builder-progress"
-            >
-              <p className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="font-medium">
-                  {staffing.required > 0
-                    ? staffing.required === 1
-                      ? m.builder_header_filled_one({
-                          filled: staffing.coveredPlaces,
-                        })
-                      : m.builder_header_filled({
-                          filled: staffing.coveredPlaces,
-                          needed: staffing.required,
-                        })
-                    : m.builder_header_no_staffing()}
-                </span>
-                {/* The number stays on `--foreground`: `--destructive`
-                    measures 4.45:1 against the app background at 14px, just
-                    under the AA floor axe enforces (`a11y-builder.spec.ts`).
-                    The bar below carries the status colour, where a 3:1
-                    non-text ratio applies. */}
-                {staffing.required > 0 ? (
-                  <span className="font-medium text-sm">
-                    {staffing.percent}%
-                  </span>
-                ) : null}
-              </p>
-              <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
-                <span
-                  className={cn('block h-full', statusBarClass)}
-                  style={{ width: `${Math.min(staffing.percent, 100)}%` }}
-                />
-              </span>
-              <p className="flex items-baseline justify-between gap-3 text-muted-foreground text-xs">
-                <span>
-                  {staffing.shiftsBelowTarget > 0
-                    ? staffing.shiftsBelowTarget === 1
-                      ? m.builder_header_below_one()
-                      : m.builder_header_below_many({
-                          count: staffing.shiftsBelowTarget,
-                        })
-                    : m.builder_header_all_full()}
-                </span>
-                <SyncedAgoLabel
-                  syncedAt={syncedAt}
-                  isRefreshing={isRefreshing}
-                />
-              </p>
-            </div>
-          </div>
+          // The only place a background refetch is attributable.
+          <p className="text-muted-foreground text-xs xl:pt-2 xl:text-right">
+            <SyncedAgoLabel syncedAt={syncedAt} isRefreshing={isRefreshing} />
+          </p>
         }
-      />
+      >
+        <div className="flex flex-wrap gap-2">
+          <HeaderStatChip
+            testIdOnValue
+            testId="cycle-builder-event-count"
+            label={m.builder_header_events()}
+            value={counts.eventCount}
+          />
+          <HeaderStatChip
+            testIdOnValue
+            testId="cycle-builder-event-time-block-count"
+            label={m.builder_header_time_blocks()}
+            value={counts.eventTimeBlockCount}
+          />
+          <HeaderStatChip
+            testIdOnValue
+            testId="cycle-builder-shift-count"
+            label={m.builder_header_shifts()}
+            value={counts.shiftCount}
+          />
+          {/* Assignments, not covered places: over a Shift's target it reads
+              higher than the Escala meter's vagas preenchidas. */}
+          <HeaderStatChip
+            testIdOnValue
+            testId="cycle-builder-assigned-count"
+            label={m.builder_header_assigned()}
+            value={counts.assignedCount}
+          />
+          {/* Information only: the requests open on the board, and Enviar
+              atualizações sits in the work bar. A past Cycle is a record: neither shows. */}
+          {!pastCycle && openSwapRequestCount > 0 ? (
+            <HeaderStatChip
+              testIdOnValue
+              testId="cycle-builder-swap-request-count"
+              label={m.builder_header_swap_requests()}
+              value={openSwapRequestCount}
+            />
+          ) : null}
+          {!pastCycle && unsentCount > 0 ? (
+            <HeaderStatChip
+              testIdOnValue
+              testId="cycle-builder-unsent-count"
+              label={m.builder_header_unsent()}
+              value={unsentCount}
+            />
+          ) : null}
+        </div>
+        {pastCycle ? (
+          <p
+            className="flex items-center gap-1.5 text-muted-foreground text-sm"
+            data-testid="cycle-builder-past-lock"
+          >
+            <LockIcon className="size-4 shrink-0" aria-hidden="true" />
+            {m.builder_header_past_lock()}
+          </p>
+        ) : null}
+      </WorkspaceIntroPanel>
     </div>
   );
 }

@@ -98,6 +98,10 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
   await page.goto(carePath);
 
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('open-assign-link')).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', {
+      name: m.schedule_switch_label({}, { locale: 'pt-BR' }),
+    }),
+  ).toHaveCount(0);
   await expect(page.getByTestId('prepare-workspace-stack')).toHaveCount(0);
 });

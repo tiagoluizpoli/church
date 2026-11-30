@@ -3,12 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CycleBuilderHeader } from '@/features/scheduling/components/builder/cycle-builder-header';
+import { CycleBuilderWorkBar } from '@/features/scheduling/components/builder/cycle-builder-work-bar';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
-import {
-  summarizeCycleCounts,
-  summarizeCycleStaffing,
-} from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import { summarizeCycleStaffing } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
 import type {
   GetCycleBuilderData200,
   GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItem,
@@ -187,10 +184,7 @@ function StaffingBoard() {
   const staffing = summarizeCycleStaffing({ data });
   return (
     <>
-      <CycleBuilderHeader
-        staffing={staffing}
-        counts={summarizeCycleCounts({ data, assignedCount: staffing.filled })}
-      />
+      <CycleBuilderWorkBar staffing={staffing} actions={[]} compact={false} />
       <button
         type="button"
         onClick={() =>

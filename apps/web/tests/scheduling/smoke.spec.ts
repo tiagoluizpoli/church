@@ -86,12 +86,41 @@ test('prepare lets a leader reach the cycle builder', async ({
     }),
   );
 
-  // The Schedule owns one builder link for the Ministry's whole Cycle.
-  await page.getByTestId('open-assign-link').click();
+  // One switch joins the Schedule page and Montar escala, either way.
+  const screens = page.getByRole('navigation', {
+    name: m.schedule_switch_label({}, { locale: 'pt-BR' }),
+  });
+  const prepareOption = screens.getByRole('link', {
+    name: m.schedule_switch_prepare({}, { locale: 'pt-BR' }),
+  });
+  const assignOption = screens.getByRole('link', {
+    name: m.schedule_switch_assign({}, { locale: 'pt-BR' }),
+  });
+  await expect(prepareOption).toHaveAttribute('aria-current', 'page');
+  await assignOption.click();
   await expect(page).toHaveURL(worshipBuilderPath({ journey }));
   await expect(page.getByTestId('cycle-builder')).toBeVisible({
     timeout: 15_000,
   });
+  await expect(assignOption).toHaveAttribute('aria-current', 'page');
+
+  await prepareOption.click();
+  await expect(page).toHaveURL(
+    assignPreparePath({
+      ministryId: journey.ministries.worship.id,
+      cycleId: journey.cycle.id,
+    }),
+  );
+  await expect(prepareOption).toHaveAttribute('aria-current', 'page');
+
+  // Back and refresh keep the leader on the screen they chose.
+  await page.goBack();
+  await expect(page).toHaveURL(worshipBuilderPath({ journey }));
+  await page.reload();
+  await expect(page.getByTestId('cycle-builder')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(assignOption).toHaveAttribute('aria-current', 'page');
 });
 
 test('a draft assignment persists through publish and can be reassigned', async ({

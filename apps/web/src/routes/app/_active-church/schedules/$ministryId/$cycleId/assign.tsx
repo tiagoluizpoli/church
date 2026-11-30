@@ -8,8 +8,11 @@ import { z } from 'zod';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
+import { SchedulePublish } from '@/features/scheduling/components/builder/schedule-publish';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
+import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
+import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
 
@@ -41,7 +44,6 @@ function EventBuilderRoute() {
   const router = useRouter();
   const {
     data,
-    publish,
     sendUpdates,
     query,
     createAssignment,
@@ -49,6 +51,8 @@ function EventBuilderRoute() {
     reassignAssignment,
     moveAssignment,
   } = useCycleBuilder({ cycleId, ministryId });
+  // The Schedule summary, also read by Publicar: its Cycle state says past, as on the Schedule page.
+  const schedule = useSchedule({ ministryId, cycleId });
 
   const status =
     query.isError && isAxiosError(query.error)
@@ -67,6 +71,8 @@ function EventBuilderRoute() {
       replace: true,
     });
   }, [navigate]);
+  // Opened from the work bar's button or its "Mais ações" row.
+  const [exportOpen, setExportOpen] = useState(exportRequested);
   const selectedDates = useMemo(
     () => [...new Set(days?.split(','))].sort(),
     [days],
@@ -138,14 +144,10 @@ function EventBuilderRoute() {
         cycleName={query.data.cycle.name}
         cycleStartDate={query.data.cycle.startDate}
         cycleEndDate={query.data.cycle.endDate}
-        isPublishing={publish.isPending}
+        pastCycle={schedule.data?.cycle.state === 'past'}
+        stage={schedule.data?.stage}
         isSendingUpdates={sendUpdates.isPending}
         onSendUpdates={() => sendUpdates.mutate()}
-        onPublish={(confirmBelowFull) => publish.mutate(confirmBelowFull)}
-        refusedGapCount={
-          publish.data?.published === false ? publish.data.gapCount : undefined
-        }
-        onDismissRefusal={publish.reset}
         createAssignment={createAssignment}
         deleteAssignment={deleteAssignment}
         reassignAssignment={reassignAssignment}
@@ -156,14 +158,23 @@ function EventBuilderRoute() {
         selectedSwapRequestId={selectedSwapRequestId}
         onSelectSwapRequest={setSelectedSwapRequestId}
         selectedDates={selectedDates}
+        publishAction={
+          <SchedulePublish ministryId={ministryId} cycleId={cycleId} />
+        }
+        screenSwitch={
+          <ScheduleScreenSwitch ministryId={ministryId} cycleId={cycleId} />
+        }
         exportAction={
           <ScheduleExport
             ministryId={ministryId}
             cycleId={cycleId}
             initialOpen={exportRequested}
             onOpened={exportRequested ? forgetExportRequest : undefined}
+            open={exportOpen}
+            onOpenChange={setExportOpen}
           />
         }
+        onOpenExport={() => setExportOpen(true)}
         onSelectedDatesChange={(next) =>
           void navigate({
             search: (previous) => ({

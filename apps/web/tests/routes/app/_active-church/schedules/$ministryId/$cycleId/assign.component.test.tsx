@@ -6,15 +6,21 @@ import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getCycleBuilderData = vi.fn();
 const listMinistrySwapRequests = vi.fn();
 const getSchedule = vi.fn();
+const getCycleAvailabilityStatus = vi.fn();
+const getCycleParticipation = vi.fn();
 const toastError = vi.fn();
 const toastSuccess = vi.fn();
 const toastWarning = vi.fn();
 const publishCycle = vi.fn();
+const remindSchedule = vi.fn();
+const sendScheduleUpdates = vi.fn();
+const setAvailabilityDeadline = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
 vi.mock('@/utils/api-instances', async () => ({
@@ -23,7 +29,15 @@ vi.mock('@/utils/api-instances', async () => ({
     listMinistrySwapRequests: (...args: unknown[]) =>
       listMinistrySwapRequests(...args),
     getSchedule: (...args: unknown[]) => getSchedule(...args),
+    getCycleAvailabilityStatus: (...args: unknown[]) =>
+      getCycleAvailabilityStatus(...args),
     publishCycle: (...args: unknown[]) => publishCycle(...args),
+    getCycleParticipation: (...args: unknown[]) =>
+      getCycleParticipation(...args),
+    remindSchedule: (...args: unknown[]) => remindSchedule(...args),
+    sendScheduleUpdates: (...args: unknown[]) => sendScheduleUpdates(...args),
+    setAvailabilityDeadline: (...args: unknown[]) =>
+      setAvailabilityDeadline(...args),
     // Read by the Exportar button on the board.
     getEventGroups: async () => ({ groups: [] }),
     listMinistryRoles: async () => ({ roles: [] }),
@@ -76,6 +90,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   listMinistrySwapRequests.mockResolvedValue({ schedules: [] });
   getSchedule.mockResolvedValue(SCHEDULE);
+  getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
+  getCycleParticipation.mockResolvedValue(participationRead({ available: 0 }));
   getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
   getCycleBuilderData.mockResolvedValue({
     cycle: {
@@ -114,12 +130,61 @@ describe('Assign board route', () => {
 
     const board = await screen.findByTestId('event-builder-route');
     expect(screen.getAllByText(/August 2026/).length).toBeGreaterThan(0);
-    expect(screen.getByText('10/07 – 12/07/2026')).toBeVisible();
+    expect(
+      await screen.findByText(
+        `10/07 – 12/07/2026 · ${m.schedules_to_prepare()}`,
+      ),
+    ).toBeVisible();
     expect(board).toHaveAttribute('data-ministry-id', 'ministry-1');
     expect(board).toHaveAttribute('data-cycle-id', 'cycle-1');
     expect(
       screen.queryByTestId('prepare-workspace-page'),
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['to_prepare', 'schedules_to_prepare'],
+    ['asking', 'schedules_asking_stage'],
+    ['assigning', 'schedules_assigning'],
+    ['published', 'schedules_published'],
+  ] as const)('reads the date range and the %s stage under the title', async (stage, label) => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      await within(header).findByText(`10/07 – 12/07/2026 · ${m[label]()}`),
+    ).toBeVisible();
+  });
+
+  it('shows the screen switch with Montar escala as the current screen and O que servir one click away', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign?days=2026-07-12',
+      churchTimezone: 'UTC',
+    });
+
+    const screens = await screen.findByRole('navigation', {
+      name: m.schedule_switch_label(),
+    });
+    const prepare = within(screens).getByRole('link', {
+      name: m.schedule_switch_prepare(),
+    });
+    const assign = within(screens).getByRole('link', {
+      name: m.schedule_switch_assign(),
+    });
+    expect(prepare).toHaveAttribute(
+      'href',
+      '/app/schedules/ministry-1/cycle-1',
+    );
+    expect(prepare).not.toHaveAttribute('aria-current');
+    expect(assign).toHaveAttribute(
+      'href',
+      '/app/schedules/ministry-1/cycle-1/assign',
+    );
+    expect(assign).toHaveAttribute('aria-current', 'page');
   });
 
   it('offers Exportar on the board', async () => {
@@ -459,13 +524,59 @@ it('preserves the current board destination when the session expires after switc
   expect(router.state.location.search).toEqual({ redirect: path });
 });
 
-interface PublishableBoardInput {
-  assignedVolunteerIds: string[];
+interface AnswersReadInput {
+  asked: number;
+  confirmed?: number;
+  answerBy?: string | null;
+  remindAvailableAt?: string | null;
 }
 
-/** One assigning Event with one future Shift asking for a single person. */
-function publishableBoard({ assignedVolunteerIds }: PublishableBoardInput) {
-  const start = '2030-08-02T09:00:00.000Z';
+/** The answers panel's read: how many were asked and how many answered. */
+function answersRead({
+  asked,
+  confirmed = asked,
+  answerBy = null,
+  remindAvailableAt = null,
+}: AnswersReadInput) {
+  const statuses = Array.from({ length: asked }, (_, index) => ({
+    volunteerId: `volunteer-${index}`,
+    volunteerName: index < confirmed ? `Answered ${index}` : `Pending ${index}`,
+    state: index < confirmed ? 'confirmed' : 'pending',
+    unavailableShiftCount: 0,
+    shiftCount: 1,
+  }));
+  return {
+    asked,
+    confirmed,
+    answerBy,
+    remindAvailableAt,
+    counts: {
+      pending: asked - confirmed,
+      available: confirmed,
+      unavailable: 0,
+    },
+    nextCursor: null,
+    statuses,
+  };
+}
+
+interface PublishableBoardInput {
+  assignedVolunteerIds: string[];
+  /** The Shift's start; it lies ahead unless a test says otherwise. */
+  start?: string;
+  /** The Event's participation state; assigning unless a test says otherwise. */
+  state?: 'preparing' | 'availability_requested' | 'assigning' | 'published';
+  /** The Cycle's last day; it lies ahead unless a test says otherwise. */
+  endDate?: string;
+}
+
+/** One assigning Event with one Shift asking for a single person. */
+function publishableBoard({
+  assignedVolunteerIds,
+  start = '2030-08-02T09:00:00.000Z',
+  state = 'assigning',
+  endDate = '2030-08-31',
+}: PublishableBoardInput) {
   const end = '2030-08-02T11:00:00.000Z';
   const assignments = assignedVolunteerIds.map((volunteerId) => ({
     id: `assignment-${volunteerId}`,
@@ -486,12 +597,12 @@ function publishableBoard({ assignedVolunteerIds }: PublishableBoardInput) {
       id: 'cycle-1',
       name: 'August 2030',
       startDate: '2030-08-01',
-      endDate: '2030-08-31',
+      endDate,
     },
     roles: [{ id: 'role-1', name: 'Greeter' }],
     events: [
       {
-        participation: { id: 'participation-1', state: 'assigning' },
+        participation: { id: 'participation-1', state },
         event: {
           id: 'event-1',
           title: 'Sunday Gathering',
@@ -526,8 +637,8 @@ function publishableBoard({ assignedVolunteerIds }: PublishableBoardInput) {
   };
 }
 
-/** Opens the board, then Publish and the dialog's own Publish. */
-async function publishFromBoard() {
+/** Opens the board, then Publish; resolves to the confirmation. */
+async function openPublishConfirmation() {
   const user = userEvent.setup();
   renderRoute({
     initialPath: '/app/schedules/ministry-1/cycle-1/assign',
@@ -536,7 +647,15 @@ async function publishFromBoard() {
   await user.click(
     await screen.findByRole('button', { name: m.builder_ui_publish() }),
   );
-  const dialog = await screen.findByRole('dialog');
+  const dialog = await screen.findByRole('dialog', {
+    name: m.builder_ui_publish_title(),
+  });
+  return { user, dialog };
+}
+
+/** Opens the board, then Publish and the dialog's own Publish. */
+async function publishFromBoard() {
+  const { user, dialog } = await openPublishConfirmation();
   await user.click(
     within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
   );
@@ -544,13 +663,29 @@ async function publishFromBoard() {
 }
 
 describe('Assign board route: publish', () => {
-  it('publishes a fully staffed board without confirming below the target', async () => {
+  beforeEach(() => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount: 0,
+    });
+  });
+
+  it('publishes a full Schedule unconfirmed, refreshes the board and the summary, and closes', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),
     );
     publishCycle.mockResolvedValue({ published: true });
 
-    await publishFromBoard();
+    const { dialog } = await openPublishConfirmation();
+    expect(within(dialog).getByText(m.builder_ui_publish_full())).toBeVisible();
+    const boardReads = getCycleBuilderData.mock.calls.length;
+    const summaryReads = getSchedule.mock.calls.length;
+    await waitFor(() => expect(getCycleParticipation).toHaveBeenCalled());
+    const blockReads = getCycleParticipation.mock.calls.length;
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
@@ -562,17 +697,44 @@ describe('Assign board route: publish', () => {
       { confirmBelowFull: false },
       { ministryId: 'ministry-1' },
     );
+    // One fresh read of each: publishing invalidates the board and the summary once.
+    expect(getCycleBuilderData).toHaveBeenCalledTimes(boardReads + 1);
+    expect(getSchedule).toHaveBeenCalledTimes(summaryReads + 1);
+    // The block list's coverage, read by the footers, follows too.
+    expect(getCycleParticipation).toHaveBeenCalledTimes(blockReads + 1);
     expect(toastWarning).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('confirms below the target when the board has an empty place', async () => {
+  it("confirms the summary's open places and the unanswered people, and says publishing notifies and can't be undone", async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: [] }),
     );
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount: 2,
+    });
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 9, confirmed: 2 }),
+    );
     publishCycle.mockResolvedValue({ published: true });
 
-    await publishFromBoard();
+    const { user, dialog } = await openPublishConfirmation();
+    expect(
+      within(dialog).getByText(m.prepare_publish_gaps_other({ count: 2 })),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        m.prepare_publish_unanswered_other({ count: 7 }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(m.prepare_publish_notifications()),
+    ).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
     expect(publishCycle).toHaveBeenCalledExactlyOnceWith(
@@ -582,7 +744,107 @@ describe('Assign board route: publish', () => {
     );
   });
 
-  it('says publishing failed when the request is refused with an error', async () => {
+  it('reads the open places afresh when the confirmation opens, after places were filled', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: ['ana'] }),
+    );
+    let gapCount = 1;
+    getSchedule.mockImplementation(async () => ({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount,
+    }));
+    publishCycle.mockResolvedValue({ published: true });
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    const publish = await screen.findByRole('button', {
+      name: m.builder_ui_publish(),
+    });
+    await waitFor(() => expect(getSchedule).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The leader filled the last place after the summary was read.
+    gapCount = 0;
+    await user.click(publish);
+    const dialog = await screen.findByRole('dialog', {
+      name: m.builder_ui_publish_title(),
+    });
+    expect(
+      await within(dialog).findByText(m.builder_ui_publish_full()),
+    ).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    expect(publishCycle).toHaveBeenCalledExactlyOnceWith(
+      'cycle-1',
+      { confirmBelowFull: false },
+      { ministryId: 'ministry-1' },
+    );
+  });
+
+  it('does not count a started Shift below its headcount as below full', async () => {
+    // The Shift started an hour before now; nobody is on it.
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({
+        assignedVolunteerIds: [],
+        start: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      }),
+    );
+    publishCycle.mockResolvedValue({ published: true });
+
+    const { user, dialog } = await openPublishConfirmation();
+    expect(within(dialog).getByText(m.builder_ui_publish_full())).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_publish() }),
+    );
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    expect(publishCycle).toHaveBeenCalledExactlyOnceWith(
+      'cycle-1',
+      { confirmBelowFull: false },
+      { ministryId: 'ministry-1' },
+    );
+  });
+
+  it('words one open place and one unanswered person in the singular', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [] }),
+    );
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'asking',
+      gapCount: 1,
+    });
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 2 }),
+    );
+
+    const { dialog } = await openPublishConfirmation();
+    expect(
+      within(dialog).getByText(m.prepare_publish_gaps_one({ count: 1 })),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(m.prepare_publish_unanswered_one({ count: 1 })),
+    ).toBeVisible();
+    expect(m.prepare_publish_gaps_one({ count: 1 }, { locale: 'en' })).toBe(
+      '1 place still needs people. Publish anyway?',
+    );
+    expect(m.prepare_publish_gaps_one({ count: 1 }, { locale: 'pt-BR' })).toBe(
+      '1 vaga ainda precisa de pessoas. Publicar mesmo assim?',
+    );
+    expect(
+      m.prepare_publish_unanswered_one({ count: 1 }, { locale: 'en' }),
+    ).toBe('1 person has not answered availability yet.');
+    expect(
+      m.prepare_publish_unanswered_one({ count: 1 }, { locale: 'pt-BR' }),
+    ).toBe('1 pessoa ainda não respondeu à disponibilidade.');
+  });
+
+  it('keeps the confirmation open and says publishing failed when the request errors', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),
     );
@@ -595,10 +857,27 @@ describe('Assign board route: publish', () => {
         m.common_publish_failed(),
       ),
     );
+    expect(screen.getByRole('dialog')).toBeVisible();
     expect(toastSuccess).not.toHaveBeenCalled();
   });
 
-  it('asks to confirm with the server gap count when publish is refused', async () => {
+  it('publishes nothing when the confirmation is cancelled', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: ['ana'] }),
+    );
+
+    const { user, dialog } = await openPublishConfirmation();
+    await user.click(
+      within(dialog).getByRole('button', { name: m.builder_ui_cancel() }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(publishCycle).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog open with the server gap count when publish is refused', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),
     );
@@ -610,12 +889,12 @@ describe('Assign board route: publish', () => {
 
     const confirmation = await screen.findByRole('dialog');
     expect(
-      within(confirmation).getByText(
+      await within(confirmation).findByText(
         m.prepare_publish_gaps_other({ count: 2 }),
       ),
     ).toBeVisible();
-    expect(getCycleBuilderData).toHaveBeenCalledTimes(2);
     expect(toastWarning).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
     await user.click(
       within(confirmation).getByRole('button', {
         name: m.builder_ui_publish(),
@@ -629,7 +908,9 @@ describe('Assign board route: publish', () => {
       { confirmBelowFull: true },
       { ministryId: 'ministry-1' },
     );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 
   it('forgets the refusal when the leader cancels the confirmation', async () => {
@@ -659,5 +940,600 @@ describe('Assign board route: publish', () => {
       ),
     ).toBeVisible();
     expect(publishCycle).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Assign board route: send updates', () => {
+  it('sends the unsent changes of a published Schedule from Enviar atualizações', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({
+        assignedVolunteerIds: ['ana'],
+        state: 'published',
+      }),
+      affectedVolunteerCount: 2,
+    });
+    sendScheduleUpdates.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.builder_send_updates({ count: 2 }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(sendScheduleUpdates).toHaveBeenCalledExactlyOnceWith('cycle-1', {
+        ministryId: 'ministry-1',
+      }),
+    );
+  });
+});
+
+/** Opens Montar escala and resolves to its Respostas column. */
+async function openAnswersColumn() {
+  const user = userEvent.setup();
+  renderRoute({
+    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    churchTimezone: 'UTC',
+  });
+  const column = await screen.findByRole('region', {
+    name: m.answers_title(),
+  });
+  return { user, column };
+}
+
+describe('Assign board route: answers', () => {
+  beforeEach(() => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({
+        assignedVolunteerIds: [],
+        state: 'availability_requested',
+      }),
+    );
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1, answerBy: '2030-08-20' }),
+    );
+  });
+
+  it('meters who answered, with the pending count and the deadline under it', async () => {
+    const { column } = await openAnswersColumn();
+
+    const meter = await within(column).findByRole('progressbar', {
+      name: m.answers_title(),
+    });
+    expect(meter).toHaveAttribute(
+      'aria-valuetext',
+      m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
+    );
+    expect(
+      within(column).getByText(
+        m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
+      ),
+    ).toBeVisible();
+    expect(within(column).getByText('33%')).toBeVisible();
+    expect(
+      within(column).getByText(m.builder_answers_pending({ count: 2 })),
+    ).toBeVisible();
+    expect(
+      within(column).getByText(
+        m.builder_answers_deadline({ date: '20/08/2030' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('opens the answers panel in a sheet with its roster, filters and search', async () => {
+    const { user, column } = await openAnswersColumn();
+
+    await user.click(
+      await within(column).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    );
+
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+    expect(
+      within(sheet).getByRole('radiogroup', { name: m.answers_view_roster() }),
+    ).toBeVisible();
+    expect(await within(sheet).findByText('Pending 1')).toBeVisible();
+    expect(
+      within(sheet).getByRole('textbox', { name: m.answers_search() }),
+    ).toBeVisible();
+    expect(
+      within(sheet).getByRole('button', { name: m.answers_edit_deadline() }),
+    ).toBeVisible();
+  });
+
+  it('moves the deadline from the sheet and shows it under the meter', async () => {
+    let answerBy = '2030-08-20';
+    getCycleAvailabilityStatus.mockImplementation(async () =>
+      answersRead({ asked: 3, confirmed: 1, answerBy }),
+    );
+    setAvailabilityDeadline.mockImplementation(async (_cycleId, body) => {
+      answerBy = body.answerBy;
+      return { answerBy };
+    });
+    const { user, column } = await openAnswersColumn();
+    await user.click(
+      await within(column).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+
+    await user.click(
+      within(sheet).getByRole('button', { name: m.answers_edit_deadline() }),
+    );
+    await pickCalendarDate({
+      user,
+      trigger: within(sheet).getByRole('button', {
+        name: m.answers_deadline(),
+      }),
+      date: '2030-08-25',
+    });
+
+    await waitFor(() =>
+      expect(setAvailabilityDeadline).toHaveBeenLastCalledWith('cycle-1', {
+        ministryId: 'ministry-1',
+        answerBy: '2030-08-25',
+      }),
+    );
+    expect(
+      await within(column).findByText(
+        m.builder_answers_deadline({ date: '25/08/2030' }),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reminds who has not answered from the work bar, then waits out the cooldown', async () => {
+    remindSchedule.mockImplementation(async () => {
+      getCycleAvailabilityStatus.mockResolvedValue(
+        answersRead({
+          asked: 3,
+          confirmed: 1,
+          remindAvailableAt: '2099-01-01T17:00:00Z',
+        }),
+      );
+      return {
+        remindedCount: 2,
+        newCheckCount: 0,
+        remindAvailableAt: '2099-01-01T17:00:00Z',
+      };
+    });
+    const { user, column } = await openAnswersColumn();
+
+    await user.click(
+      await within(column).findByRole('button', {
+        name: m.answers_remind({ count: 2 }),
+      }),
+    );
+
+    expect(remindSchedule).toHaveBeenCalledExactlyOnceWith('cycle-1', {
+      ministryId: 'ministry-1',
+    });
+    const cooling = await within(column).findByRole('button', {
+      name: m.answers_remind_at({ time: '17:00' }),
+    });
+    expect(cooling).toHaveAttribute('aria-disabled', 'true');
+    await user.click(cooling);
+    expect(remindSchedule).toHaveBeenCalledOnce();
+  });
+
+  it('offers no reminder once everyone has answered', async () => {
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 3 }),
+    );
+    const { column } = await openAnswersColumn();
+
+    expect(
+      await within(column).findByText(m.builder_answers_all_answered()),
+    ).toBeVisible();
+    expect(
+      within(column).getByRole('button', { name: m.answers_view_roster() }),
+    ).toBeVisible();
+    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+  });
+
+  it('says nobody was asked, with no count, percentage or reminder, when the ask reached no one', async () => {
+    getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
+    const { column } = await openAnswersColumn();
+
+    expect(await within(column).findByText(m.answers_empty())).toBeVisible();
+    expect(
+      within(column).queryByText(
+        m.answers_confirmed_count({ confirmed: 0, asked: 0 }),
+      ),
+    ).toBeNull();
+    expect(
+      within(column).queryByText(m.builder_answers_all_answered()),
+    ).toBeNull();
+    expect(within(column).queryByText('0%')).toBeNull();
+    expect(within(column).queryByRole('progressbar')).toBeNull();
+    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+  });
+
+  it('says availability has not been asked yet, with no answers or reminder', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [], state: 'preparing' }),
+    );
+    const { column } = await openAnswersColumn();
+
+    expect(
+      within(column).getByText(m.builder_answers_not_asked_line()),
+    ).toBeVisible();
+    expect(
+      within(column).getByText(m.builder_answers_not_asked()),
+    ).toBeVisible();
+    expect(within(column).queryByRole('progressbar')).toBeNull();
+    expect(within(column).queryByRole('button')).toBeNull();
+  });
+
+  it.each([
+    [
+      'published',
+      publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+      'sent',
+    ],
+    // Past by the server's Cycle state, though the board's last day lies ahead.
+    ['past', publishableBoard({ assignedVolunteerIds: [] }), 'past'],
+  ] as const)('keeps the answers read-only on a %s Schedule: no deadline, reminder or edit', async (_case, board, cycleState) => {
+    getCycleBuilderData.mockResolvedValue(board);
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'asking',
+      cycle: { ...SCHEDULE.cycle, state: cycleState },
+    });
+    const { user, column } = await openAnswersColumn();
+
+    await within(column).findByText(m.builder_answers_pending({ count: 2 }));
+    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+    expect(
+      within(column).queryByText(
+        m.builder_answers_deadline({ date: '20/08/2030' }),
+      ),
+    ).toBeNull();
+    await user.click(
+      within(column).getByRole('button', { name: m.answers_view_roster() }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+    expect(await within(sheet).findByText('Pending 1')).toBeVisible();
+    expect(
+      within(sheet).queryByRole('button', { name: m.answers_edit_deadline() }),
+    ).toBeNull();
+    expect(within(sheet).queryByTestId('answers-remind')).toBeNull();
+  });
+});
+
+interface ParticipationReadInput {
+  /** Volunteers who answered available for every Shift of block-1. */
+  available: number;
+}
+
+/** The Schedule page's block read, as far as the board reads it: block-1's coverage. */
+function participationRead({ available }: ParticipationReadInput) {
+  return {
+    events: [
+      {
+        eventTimeBlocks: [
+          {
+            eventTimeBlock: { id: 'block-1' },
+            answerCoverage: { available, needed: 1 },
+          },
+        ],
+      },
+    ],
+    dayMarkers: [],
+    totals: { blocks: 1, needsAttention: 0 },
+  };
+}
+
+interface FooterOnBoardInput {
+  /** The Event's participation state, which says whether availability was asked. */
+  state: PublishableBoardInput['state'];
+  available: number;
+  /** Who has answered; the asked count is 2. */
+  confirmed?: number;
+  assignedVolunteerIds?: string[];
+}
+
+/** Opens a board with one Shift needing one person; resolves to its footer. */
+async function footerOnBoard({
+  state,
+  available,
+  confirmed = 2,
+  assignedVolunteerIds = [],
+}: FooterOnBoardInput) {
+  getCycleAvailabilityStatus.mockResolvedValue(
+    answersRead({ asked: 2, confirmed }),
+  );
+  getCycleParticipation.mockResolvedValue(participationRead({ available }));
+  getCycleBuilderData.mockResolvedValue(
+    publishableBoard({ assignedVolunteerIds, state }),
+  );
+  renderRoute({
+    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    churchTimezone: 'UTC',
+  });
+  return screen.findByTestId('cycle-shift-footer-shift-1');
+}
+
+describe('Assign board route: each Shift says who is placed and who is available', () => {
+  it('shows only who is placed before availability is asked', async () => {
+    const footer = await footerOnBoard({ state: 'preparing', available: 3 });
+
+    expect(footer).toHaveTextContent(
+      m.builder_ui_shift_assigned({ assigned: 0, needed: 1 }),
+    );
+    // The participation read would say 3; before asking nobody was asked.
+    expect(footer).not.toHaveTextContent(
+      m.builder_ui_shift_available_many({ count: 3 }),
+    );
+    expect(getCycleParticipation).not.toHaveBeenCalled();
+  });
+
+  it('adds how many answered available once availability is asked', async () => {
+    const footer = await footerOnBoard({
+      state: 'availability_requested',
+      available: 3,
+    });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        `${m.builder_ui_shift_assigned({ assigned: 0, needed: 1 })} · ${m.builder_ui_shift_available_many({ count: 3 })}`,
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+
+  it('words a single available person in the singular', async () => {
+    const footer = await footerOnBoard({ state: 'assigning', available: 1 });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(m.builder_ui_shift_available_one()),
+    );
+  });
+
+  it('warns, beyond colour, when answers are closed and fewer are available than needed', async () => {
+    const footer = await footerOnBoard({ state: 'assigning', available: 0 });
+
+    expect(
+      await within(footer).findByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeVisible();
+    expect(footer).toHaveTextContent(
+      m.builder_ui_shift_available_many({ count: 0 }),
+    );
+  });
+
+  it('stays neutral while unanswered people could still cover the Shift', async () => {
+    const footer = await footerOnBoard({
+      state: 'availability_requested',
+      available: 0,
+      confirmed: 1,
+    });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        m.builder_ui_shift_available_many({ count: 0 }),
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+
+  it('does not warn about a Shift already full', async () => {
+    const footer = await footerOnBoard({
+      state: 'assigning',
+      available: 0,
+      assignedVolunteerIds: ['ana'],
+    });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        `${m.builder_ui_shift_assigned({ assigned: 1, needed: 1 })} · ${m.builder_ui_shift_available_many({ count: 0 })}`,
+      ),
+    );
+    expect(
+      within(footer).queryByRole('img', {
+        name: m.builder_ui_shift_short_available(),
+      }),
+    ).toBeNull();
+  });
+
+  it('stays neutral on a past Cycle', async () => {
+    // Past by the server's Cycle state; the board's last day lies ahead.
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    const footer = await footerOnBoard({ state: 'assigning', available: 0 });
+
+    await waitFor(() =>
+      expect(footer).toHaveTextContent(
+        m.builder_ui_shift_available_many({ count: 0 }),
+      ),
+    );
+    // Wait for the Cycle state too: the warning shows until it says past.
+    await waitFor(() =>
+      expect(
+        within(footer).queryByRole('img', {
+          name: m.builder_ui_shift_short_available(),
+        }),
+      ).toBeNull(),
+    );
+  });
+
+  it('warns on a Cycle whose last day passed while the server still holds it open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2031-01-15T12:00:00.000Z'));
+    try {
+      const footer = await footerOnBoard({ state: 'assigning', available: 0 });
+
+      expect(
+        await within(footer).findByRole('img', {
+          name: m.builder_ui_shift_short_available(),
+        }),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Assign board route: a past Cycle', () => {
+  it('says the Schedule is only for reference and offers only Ver respostas and Exportar', async () => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'assigning',
+      gapCount: 1,
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1 }),
+    );
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({ assignedVolunteerIds: [] }),
+      affectedVolunteerCount: 2,
+    });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      await within(header).findByText(m.builder_header_past_lock()),
+    ).toBeVisible();
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    expect(
+      await within(bar).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    ).toBeVisible();
+    expect(
+      within(bar).getByRole('button', { name: m.export_open() }),
+    ).toBeVisible();
+    for (const name of [
+      m.builder_ui_publish(),
+      m.builder_proposal_open(),
+      m.builder_send_updates({ count: 2 }),
+      m.answers_remind({ count: 2 }),
+    ]) {
+      expect(within(bar).queryByRole('button', { name })).toBeNull();
+    }
+  });
+
+  it('shows no swap or unsent chips on a past Cycle, whatever is open or unsent', async () => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'published',
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({
+        assignedVolunteerIds: ['ana'],
+        state: 'published',
+      }),
+      affectedVolunteerCount: 3,
+    });
+    listMinistrySwapRequests.mockResolvedValue({
+      schedules: [{ requests: [swapRequest] }],
+    });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    await within(header).findByText(m.builder_header_past_lock());
+    await waitFor(() => expect(listMinistrySwapRequests).toHaveBeenCalled());
+    expect(
+      within(header).queryByTestId('cycle-builder-swap-request-count'),
+    ).toBeNull();
+    expect(
+      within(header).queryByTestId('cycle-builder-unsent-count'),
+    ).toBeNull();
+  });
+
+  it('shows no lock line while the Cycle is current', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    await waitFor(() => expect(getSchedule).toHaveBeenCalled());
+    expect(within(header).queryByText(m.builder_header_past_lock())).toBeNull();
+  });
+});
+
+describe('Assign board route: header badges', () => {
+  it('shows no swap or unsent badge while there is nothing to say', async () => {
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      within(header).queryByText(m.builder_header_swap_requests()),
+    ).toBeNull();
+    expect(within(header).queryByText(m.builder_header_unsent())).toBeNull();
+  });
+
+  it('counts the open Swap requests and the volunteers with unsent updates, as information only', async () => {
+    getCycleBuilderData.mockResolvedValue({
+      ...publishableBoard({ assignedVolunteerIds: ['ana'] }),
+      affectedVolunteerCount: 3,
+    });
+    listMinistrySwapRequests.mockResolvedValue({
+      schedules: [
+        {
+          requests: [
+            swapRequest,
+            { ...swapRequest, id: 'request-2', assignmentId: 'assignment-2' },
+            { ...swapRequest, id: 'request-3', status: 'resolved' },
+          ],
+        },
+      ],
+    });
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    const header = await screen.findByTestId('cycle-builder-header');
+    expect(
+      await within(header).findByTestId('cycle-builder-swap-request-count'),
+    ).toHaveTextContent('2');
+    expect(
+      within(header).getByTestId('cycle-builder-unsent-count'),
+    ).toHaveTextContent('3');
+    expect(
+      within(header).getByText(m.builder_header_swap_requests()),
+    ).toBeVisible();
+    expect(within(header).getByText(m.builder_header_unsent())).toBeVisible();
+    expect(within(header).queryByRole('button')).toBeNull();
+    expect(within(header).queryByRole('link')).toBeNull();
   });
 });

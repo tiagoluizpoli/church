@@ -201,44 +201,52 @@ for (const viewport of [
       .getByRole('button', { name: m.prepare_ask({}, LOCALE), exact: true })
       .click();
     await expect(dialog).not.toBeVisible();
-    const answers = page.getByTestId('availability-status-list');
+    // Answers and the reminder live on Montar escala, not on the Schedule page.
+    await expect(page.getByTestId('schedule-screen-switch-row')).toBeVisible();
+    await expect(page.getByTestId('availability-status-list')).toHaveCount(0);
+    await expect(page.getByTestId('prepare-stat-deadline')).toHaveCount(0);
+    await page
+      .getByRole('link', {
+        name: m.schedule_switch_assign({}, LOCALE),
+        exact: true,
+      })
+      .click();
+    const answers = page.getByTestId('cycle-builder-answers');
     await expect(answers.getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 0, asked: 2 }, LOCALE),
+      m.answers_confirmed_count({ confirmed: 0, asked: 2 }, LOCALE),
     );
-    const disclosure = answers.getByRole('button', {
-      name: m.answers_view_roster({}, LOCALE),
-      exact: true,
-    });
-    await expect(
-      answers.getByText(journey.pool.ana.name, { exact: true }),
-    ).toHaveCount(0);
-    await disclosure.click();
-    const pending = answers.getByRole('list', {
-      name: m.answers_pending({}, LOCALE),
-      exact: true,
-    });
-    const pendingPeople = pending.getByRole('listitem');
-    await expect(pendingPeople).toHaveCount(2);
-    await expect(pending).toContainText(journey.pool.ana.name);
-    await expect(pending).toContainText(journey.pool.bruno.name);
-    const deadline = page.getByTestId('prepare-stat-deadline');
     const dateText = formatCalendarDay({
       day: parseCalendarDay({ value: answerBy }),
     });
-    await expect(deadline).toContainText(dateText);
-    await page
-      .getByText(m.prepare_ask_sent({}, LOCALE), { exact: true })
-      .waitFor({ state: 'hidden' });
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(answers).toContainText(dateText);
+    const viewAnswers = answers.getByRole('button', {
+      name: m.answers_view_roster({}, LOCALE),
+      exact: true,
+    });
+    const sheet = page.getByRole('dialog', {
+      name: m.answers_title({}, LOCALE),
+    });
+    const pendingPeople = sheet
+      .getByRole('list', { name: m.answers_pending({}, LOCALE), exact: true })
+      .getByRole('listitem');
+    await viewAnswers.click();
+    await expect(pendingPeople).toHaveCount(2);
+    await expect(sheet).toContainText(journey.pool.ana.name);
+    await expect(sheet).toContainText(journey.pool.bruno.name);
     await page.screenshot({
       path: testInfo.outputPath(`answers-${viewport.name}.png`),
       fullPage: false,
       animations: 'disabled',
     });
+    await page.keyboard.press('Escape');
+    await expect(sheet).not.toBeVisible();
     await answers
       .getByRole('button', {
-        name: m.answers_remind({ count: 2 }, LOCALE),
+        name:
+          viewport.name === 'desktop'
+            ? m.answers_remind({ count: 2 }, LOCALE)
+            : m.builder_answers_remind_short({ count: 2 }, LOCALE),
         exact: true,
       })
       .click();
@@ -253,11 +261,10 @@ for (const viewport of [
     // Reload proves both the Deadline and cooldown came from the server.
     await page.reload();
     await expect(cooldown).toHaveAttribute('aria-disabled', 'true');
-    await expect(pendingPeople).toHaveCount(0);
-    await disclosure.click();
+    await expect(answers).toContainText(dateText);
+    await viewAnswers.click();
     await expect(pendingPeople).toHaveCount(2);
-    await expect(deadline).toContainText(dateText);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.keyboard.press('Escape');
     await page.screenshot({
       path: testInfo.outputPath(`cooldown-${viewport.name}.png`),
       fullPage: false,

@@ -4,7 +4,7 @@ import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
-import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder';
+import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { renderWithProviders } from '@/tests/setup/render';
 
 /**
@@ -138,8 +138,6 @@ function renderBuilder() {
       data={data}
       selectedDates={[]}
       onSelectedDatesChange={vi.fn()}
-      onPublish={vi.fn()}
-      isPublishing={false}
       cycleId="cycle-1"
       ministryId="ministry-1"
       cycleStartDate="2026-08-01"

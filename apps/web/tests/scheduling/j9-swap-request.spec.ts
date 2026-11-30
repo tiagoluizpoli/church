@@ -3,7 +3,6 @@ import { expect, type Page, test } from '@playwright/test';
 import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
 import {
   assignBuilderPath,
-  assignPreparePath,
   newPersonaContext,
   requirementCellTestId,
   signInPersonaPage,
@@ -73,15 +72,13 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
       volunteerPage.getByText(m.swap_requested_waiting({}, locale)),
     ).toBeVisible({ timeout: 20_000 });
   };
-  const openCount = (count: number) =>
-    page.getByTestId('swap-requests-link').filter({
-      hasText: m.schedules_swap_requests_link({ count }, locale),
-    });
+  // Montar escala's header counts the open requests; the board opens them.
+  const openCount = page.getByTestId('cycle-builder-swap-request-count');
 
   // Raise #1; the leader sees the count and follows N7 to the open sheet.
   await raise('Consulta médica');
-  await page.goto(assignPreparePath({ ministryId, cycleId }));
-  await expect(openCount(1)).toBeVisible();
+  await page.goto(assignBuilderPath({ ministryId, cycleId }));
+  await expect(openCount).toHaveText('1');
   await openBellNotification({
     page,
     kind: 'swap_request',
@@ -112,8 +109,9 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
     .click();
   await expect(sheet).toBeHidden();
   await expect(page.getByTestId('swap-request-warning')).toHaveCount(0);
-  await page.goto(assignPreparePath({ ministryId, cycleId }));
-  await expect(page.getByTestId('swap-requests-link')).toHaveCount(0);
+  await page.goto(assignBuilderPath({ ministryId, cycleId }));
+  await expect(page.getByTestId('cycle-builder')).toBeVisible();
+  await expect(openCount).toHaveCount(0);
 
   // N8 leads the Volunteer to the kept Assignment, with the reply.
   await openBellNotification({
@@ -171,8 +169,9 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
   await expect(
     page.getByText(m.schedule_updates_sent({}, locale)),
   ).toBeVisible();
-  await page.goto(assignPreparePath({ ministryId, cycleId }));
-  await expect(page.getByTestId('swap-requests-link')).toHaveCount(0);
+  await page.goto(assignBuilderPath({ ministryId, cycleId }));
+  await expect(page.getByTestId('cycle-builder')).toBeVisible();
+  await expect(openCount).toHaveCount(0);
 
   // N6 reaches the Volunteer with the covered tag.
   await openBellNotification({

@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
-import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder';
+import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { renderWithProviders } from '@/tests/setup/render';
 import { adminApi } from '@/utils/api-instances';
 
@@ -27,8 +27,8 @@ interface Expected {
   struckCount: boolean;
   railAssign: boolean;
   proposalPick: boolean;
-  /** null: no Publish button at all. */
-  publish: string | null;
+  /** Whether Publicar is offered; its dialog reads the server's count. */
+  publish: boolean;
 }
 
 const STARTED = '2026-08-01T09:00:00.000Z';
@@ -132,15 +132,17 @@ function boardData({
 }
 
 function renderBuilder(data: CycleBuilderData) {
-  const onPublish = vi.fn();
   const mutation = { isPending: false, mutateAsync: vi.fn() };
   renderWithProviders(
     <CycleBuilder
       data={data}
       selectedDates={[]}
       onSelectedDatesChange={vi.fn()}
-      onPublish={onPublish}
-      isPublishing={false}
+      publishAction={
+        <button type="button">
+          {m.builder_ui_publish({}, { locale: 'en' })}
+        </button>
+      }
       cycleId="cycle-1"
       ministryId="ministry-1"
       cycleStartDate="2026-08-01"
@@ -151,7 +153,6 @@ function renderBuilder(data: CycleBuilderData) {
       moveAssignment={mutation}
     />,
   );
-  return { onPublish };
 }
 
 /** The same Shift twice: one already started, one still to come. */
@@ -182,20 +183,6 @@ function startedAndUpcomingData(): CycleBuilderData {
   return data;
 }
 
-async function openPublishDialog() {
-  await userEvent.click(
-    screen.getByRole('button', { name: m.builder_ui_publish() }),
-  );
-  return within(screen.getByRole('dialog'));
-}
-
-async function confirmPublish() {
-  const dialog = await openPublishDialog();
-  await userEvent.click(
-    dialog.getByRole('button', { name: m.builder_ui_publish() }),
-  );
-}
-
 const open: Expected = {
   add: true,
   editAssignment: true,
@@ -205,10 +192,7 @@ const open: Expected = {
   struckCount: false,
   railAssign: true,
   proposalPick: true,
-  publish: m.builder_ui_publish_gaps(
-    { places: 1, shifts: 1 },
-    { locale: 'en' },
-  ),
+  publish: true,
 };
 const closed: Expected = {
   ...open,
@@ -221,7 +205,6 @@ const cancelledBlock: Expected = {
   ...closed,
   struckCount: true,
   proposalPick: false,
-  publish: m.builder_ui_publish_full({}, { locale: 'en' }),
 };
 
 const cases: [ShiftCase, Expected][] = [
@@ -229,16 +212,14 @@ const cases: [ShiftCase, Expected][] = [
   [{ name: 'cancelled block', cancelled: true }, cancelledBlock],
   [
     { name: 'cancelled Event', cancelled: true, eventStatus: 'cancelled' },
-    { ...cancelledBlock, publish: null },
+    { ...cancelledBlock, publish: false },
   ],
   [
-    // The server never proposes a started Shift; the preview shows what it is
-    // sent. Nobody can fill its empty place, so the publish dialog skips it.
+    // The server never proposes a started Shift; the preview shows what it is sent.
     { name: 'started Shift', startTime: STARTED },
     {
       ...closed,
       startedNotice: true,
-      publish: m.builder_ui_publish_full({}, { locale: 'en' }),
     },
   ],
   [
@@ -248,7 +229,6 @@ const cases: [ShiftCase, Expected][] = [
       add: false,
       dropTarget: false,
       railAssign: false,
-      publish: m.builder_ui_publish_full({}, { locale: 'en' }),
     },
   ],
   [
@@ -337,39 +317,18 @@ describe.each(cases)('Schedule builder: $name', (shiftCase, expected) => {
     );
   });
 
-  it('gates publishing like this', async () => {
+  it('offers Publicar like this', () => {
     renderBuilder(boardData(shiftCase));
     const publish = screen.queryByRole('button', {
       name: m.builder_ui_publish(),
     });
-    if (expected.publish === null) {
-      expect(publish).not.toBeInTheDocument();
-      return;
-    }
-    await userEvent.click(publish as HTMLElement);
-    expect(screen.getByText(expected.publish)).toBeInTheDocument();
+    if (expected.publish) expect(publish).toBeInTheDocument();
+    else expect(publish).not.toBeInTheDocument();
   });
 });
 
-describe('Publishing with empty places on a started Shift', () => {
-  it('leaves them out of the dialog count', async () => {
-    renderBuilder(startedAndUpcomingData());
-    const dialog = await openPublishDialog();
-    expect(
-      dialog.getByText(m.builder_ui_publish_gaps({ places: 2, shifts: 1 })),
-    ).toBeInTheDocument();
-  });
-
-  // The server still counts a started Shift when it asks for this flag.
-  it('confirms below full when they are the only ones', async () => {
-    const { onPublish } = renderBuilder(
-      boardData({ name: 'started Shift', startTime: STARTED }),
-    );
-    await confirmPublish();
-    expect(onPublish).toHaveBeenCalledWith(true);
-  });
-
-  it('keeps the started Shift in the header coverage', () => {
+describe('Empty places on a started Shift', () => {
+  it('keeps the started Shift in the Escala meter', () => {
     renderBuilder(startedAndUpcomingData());
     expect(
       screen.getByText(m.builder_header_below_many({ count: 2 })),

@@ -2,7 +2,6 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatWeekdayPluralOfIndex } from '@church/time';
 import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 import type {
   DateMode,
   DateSpanMode,
@@ -52,9 +51,6 @@ interface CycleBuilderDateFiltersProps {
   onClearFilters: () => void;
   visibleDateCount: number;
   totalDateCount: number;
-  /** Audit/publish controls — live here so they share the toolbar's row
-   * instead of stretching the header for no reason. */
-  actions?: ReactNode;
 }
 
 /**
@@ -87,7 +83,6 @@ export function CycleBuilderDateFilters({
   onClearFilters,
   visibleDateCount,
   totalDateCount,
-  actions,
 }: CycleBuilderDateFiltersProps) {
   return (
     <Collapsible
@@ -164,9 +159,6 @@ export function CycleBuilderDateFilters({
             })}
           </span>
         </div>
-        {actions ? (
-          <div className="flex flex-wrap items-end gap-2">{actions}</div>
-        ) : null}
       </section>
       <CollapsibleContent className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex flex-wrap items-end gap-2">

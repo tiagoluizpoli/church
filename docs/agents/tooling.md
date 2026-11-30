@@ -1370,7 +1370,7 @@ so rerun after the fix.
 | `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
 | `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
 | `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket, or switch the machine to [shared services](#shared-services) |
-| | `shared` mode: `bun tooling/worktree/shared-services-check.ts` in the clone reports that the services host answers (fail) | set `CHURCH_SERVICES_HOST` and `CHURCH_MACHINE` in its `church-shared.env`, or wait for the host to answer |
+| | `shared` mode: `bun tooling/worktree/shared-services-check.ts` in the clone reports that the shared services answer (fail) | name the shared services in its `church-shared.env`, or wait for them to answer |
 | `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
 | | `ss` is missing or fails (warn) | install `iproute2` |
 | `load` | CPU (1-minute load average per core) or memory (total less available) at or above 70%: no new worker (warn) | wait, or place the worker elsewhere |
@@ -1391,7 +1391,7 @@ detects.
 ### A machine without Docker
 
 It takes workers in [shared mode](#shared-services): its `church-shared.env`
-names the services host and the machine's slug, and its hosts entry says
+names the shared services and the machine's slug, and its hosts entry says
 `"services": "shared"`. Every database and bucket name then carries the slug,
 so machines never share one, and `db:prune` and `wrapper:cleanup` see only
 their own machine's.

@@ -436,7 +436,7 @@ const worktrunk: Probe = {
   },
 };
 
-/** A machine without Docker uses the shared services host instead (ADR-0018). */
+/** A machine without Docker uses the shared services instead (ADR-0018). */
 const NO_DOCKER =
   'without Docker, switch the machine to shared services (docs/agents/tooling.md, Shared services)';
 
@@ -484,15 +484,15 @@ async function sharedServicesAnswer(
   if (result.status === 0 && answer !== undefined) {
     return {
       status: 'pass',
-      message: `shared mode, and the services host ${answer.slice(SHARED_ANSWER.length)} answers`,
+      message: `shared mode, and shared services answer on ${answer.slice(SHARED_ANSWER.length)}`,
     };
   }
   if (result.status === 0) {
     return {
       status: 'fail',
       message:
-        'shared mode, but church-shared.env sets no CHURCH_SERVICES_HOST',
-      fix: 'set CHURCH_SERVICES_HOST and CHURCH_MACHINE there (docs/agents/tooling.md, Shared services)',
+        'shared mode, but church-shared.env sets no CHURCH_SHARED_DATABASE_URL',
+      fix: 'name the shared services there (docs/agents/tooling.md, Shared services)',
     };
   }
   const outage = result.stdout
@@ -501,7 +501,7 @@ async function sharedServicesAnswer(
   return {
     status: 'fail',
     message: `shared mode, but ${outage?.slice(2) ?? lastOutputLine({ result })}`,
-    fix: 'wait for the services host to answer, or correct church-shared.env',
+    fix: 'wait for the shared services to answer, or correct church-shared.env',
   };
 }
 

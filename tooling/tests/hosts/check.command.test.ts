@@ -775,17 +775,19 @@ describe('hosts:check', () => {
     ).toBe(1);
   });
 
-  it("checks a shared-mode machine's services host with the clone's own check", () => {
+  it("checks a shared-mode machine's services with the clone's own check", () => {
     const remote = cloneChurch({ name: 'remote' });
-    const host = 'services.example.ts.net';
+    const answered =
+      'PostgreSQL (db.example:5432) and storage (https://s3.example)';
     remoteEnv({
       target: 'tester@machine-a',
-      env: { FAKE_SHARED_OUTPUT: `✓ shared services answer on ${host}\\n` },
+      env: { FAKE_SHARED_OUTPUT: `✓ shared services answer on ${answered}\\n` },
     });
     remoteEnv({
       target: 'tester@machine-c',
       env: {
-        FAKE_SHARED_OUTPUT: `✖ The shared services host ${host} does not answer on PostgreSQL (5444).\\nNothing was generated and nothing falls back to local services.\\nTo work with local services instead, remove CHURCH_SERVICES_HOST.\\n`,
+        FAKE_SHARED_OUTPUT:
+          '✖ The shared services do not answer: PostgreSQL (db.example:5432).\\nNothing was generated and nothing falls back to local services.\\nTo work with local services instead, remove CHURCH_SHARED_DATABASE_URL.\\n',
         FAKE_SHARED_STATUS: '1',
       },
     });
@@ -808,15 +810,15 @@ describe('hosts:check', () => {
     const c = run({ args: ['machine-c'] });
 
     expect(checkLines({ stdout: a.stdout, check: 'services' })).toEqual([
-      `  pass  services: shared mode, and the services host ${host} answers`,
+      `  pass  services: shared mode, and shared services answer on ${answered}`,
     ]);
     expect(a.status).toBe(0);
     expect(checkLines({ stdout: b.stdout, check: 'services' })).toEqual([
-      '  fail  services: shared mode, but church-shared.env sets no CHURCH_SERVICES_HOST; fix: set CHURCH_SERVICES_HOST and CHURCH_MACHINE there (docs/agents/tooling.md, Shared services)',
+      '  fail  services: shared mode, but church-shared.env sets no CHURCH_SHARED_DATABASE_URL; fix: name the shared services there (docs/agents/tooling.md, Shared services)',
     ]);
     expect(b.status).toBe(1);
     expect(checkLines({ stdout: c.stdout, check: 'services' })).toEqual([
-      `  fail  services: shared mode, but The shared services host ${host} does not answer on PostgreSQL (5444).; fix: wait for the services host to answer, or correct church-shared.env`,
+      '  fail  services: shared mode, but The shared services do not answer: PostgreSQL (db.example:5432).; fix: wait for the shared services to answer, or correct church-shared.env',
     ]);
     expect(c.status).toBe(1);
     expect(c.stdout).toEndWith('not ready: machine-c\n');

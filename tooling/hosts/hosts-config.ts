@@ -11,7 +11,7 @@ import { join } from 'node:path';
 export const HOSTS_FILE = 'church-hosts.json';
 export const LOCAL_NAME = 'this machine';
 
-/** `shared`: the machine's worktrees use the shared services host (ADR-0018). */
+/** `shared`: the machine's worktrees use the shared services (ADR-0018). */
 export type ServicesMode = 'local' | 'shared';
 
 /** Facts shared by this machine and the machines reached over ssh. */

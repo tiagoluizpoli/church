@@ -11,7 +11,6 @@ import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-bui
 import { SchedulePublish } from '@/features/scheduling/components/builder/schedule-publish';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
 import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
-import { useBlockAvailability } from '@/features/scheduling/hooks/use-block-availability';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
@@ -51,7 +50,6 @@ function EventBuilderRoute() {
     reassignAssignment,
     moveAssignment,
   } = useCycleBuilder({ cycleId, ministryId });
-  const blockAvailability = useBlockAvailability({ ministryId, cycleId });
 
   const status =
     query.isError && isAxiosError(query.error)
@@ -155,7 +153,6 @@ function EventBuilderRoute() {
         selectedSwapRequestId={selectedSwapRequestId}
         onSelectSwapRequest={setSelectedSwapRequestId}
         selectedDates={selectedDates}
-        blockAvailability={blockAvailability}
         publishAction={
           <SchedulePublish ministryId={ministryId} cycleId={cycleId} />
         }

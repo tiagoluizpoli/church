@@ -2,7 +2,6 @@ import { now, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { prepareParticipationQuery } from '../components/prepare/prepare-participation-query';
-import { useSchedule } from './use-schedule';
 import type {
   BlockAvailability,
   UseBlockAvailabilityInput,
@@ -18,14 +17,12 @@ import { adminApi } from '@/utils/api-instances';
 export function useBlockAvailability({
   ministryId,
   cycleId,
+  asked,
+  answersOpen,
+  past,
 }: UseBlockAvailabilityInput): BlockAvailability | undefined {
   const { churchTimezone } = useTimezone();
-  const schedule = useSchedule({ ministryId, cycleId }).data;
-  const asked =
-    schedule !== undefined &&
-    schedule.stage !== 'to_prepare' &&
-    schedule.stage !== 'not_serving';
-  // The Schedule page's unfiltered read and answers read: one cache entry each.
+  // The Schedule page's unfiltered read and the answers read: one cache entry each.
   const participation = useQuery({
     ...prepareParticipationQuery({ ministryId, cycleId, search: {} }),
     enabled: asked,
@@ -48,17 +45,13 @@ export function useBlockAvailability({
       ),
     [participation.data],
   );
-  if (!asked || !schedule || !participation.data || !answers.data)
-    return undefined;
+  if (!asked || !participation.data || !answers.data) return undefined;
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   const { answerBy } = answers.data;
   return {
     availableByBlock,
     pending: answers.data.asked - answers.data.confirmed,
-    answersClosed:
-      schedule.stage === 'assigning' ||
-      schedule.stage === 'published' ||
-      Boolean(answerBy && answerBy < churchDay),
-    past: schedule.cycle.state === 'past',
+    answersClosed: !answersOpen || Boolean(answerBy && answerBy < churchDay),
+    past,
   };
 }

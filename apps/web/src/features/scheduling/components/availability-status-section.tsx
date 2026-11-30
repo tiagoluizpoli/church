@@ -2,14 +2,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import {
-  compareInstants,
-  formatTimeOfDay,
-  millisecondsBetween,
-  now,
-  parseInstant,
-  today,
-} from '@church/time';
+import { now, today } from '@church/time';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -17,15 +10,13 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 import { CheckIcon, CircleIcon } from 'lucide-react';
-import { memo, useEffect, useId, useRef, useState } from 'react';
-import { z } from 'zod';
+import { memo, useId, useRef, useState } from 'react';
+import { AnswersRemindButton } from './answers-remind-button';
 import type {
   AnswerDetailsChipProps,
   AvailabilityStatusSectionProps,
   RosterSearchProps,
-  ScheduleScope,
 } from './availability-status-section.types';
 import { DatePickerField } from '@/components/date-picker-field';
 import { Button } from '@/components/ui/button';
@@ -39,15 +30,13 @@ import {
 } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAnswersRemind } from '@/features/scheduling/hooks/use-answers-remind';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetCycleAvailabilityStatus200StatusesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import {
-  churchTimeOfDay,
-  formatCalendarDateOnly,
-} from '@/shared/utils/church-time';
+import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { adminApi } from '@/utils/api-instances';
 
 /** In "Todos" each group shows this many chips, so a large group stays a chunk, not a wall. */
@@ -101,14 +90,6 @@ function AnswerDetailsChip({
   );
 }
 
-const COOLDOWN_CLOCK_REFRESH_MS = 60_000;
-
-const remindRefusalSchema = z.object({
-  error: z.string(),
-  message: z.string(),
-  remindAvailableAt: z.iso.datetime().optional(),
-});
-
 /** Its own state: a keystroke re-renders this field, not the chips; the read waits for a pause. */
 function RosterSearch({ committed, onCommit }: RosterSearchProps) {
   const { search, setSearch, commitNow } = useDebouncedSearch({
@@ -132,10 +113,7 @@ function AvailabilityStatusSectionView({
   cycleId,
   ministryId,
   readOnly = false,
-  compact = false,
-  headerSummary = false,
-  leading,
-  trailing,
+  rosterAlwaysOpen = false,
 }: AvailabilityStatusSectionProps) {
   const queryClient = useQueryClient();
   const deadlineLabelId = useId();
@@ -145,17 +123,6 @@ function AvailabilityStatusSectionView({
       adminApi.setAvailabilityDeadline(cycleId, { ministryId, answerBy }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
-  function refreshAnswers({ cycleId, ministryId }: ScheduleScope) {
-    return queryClient.invalidateQueries({
-      queryKey: ['availability-status', cycleId, ministryId],
-    });
-  }
-  const remindMutation = useMutation({
-    mutationFn: ({ cycleId, ministryId }: ScheduleScope) =>
-      adminApi.remindSchedule(cycleId, { ministryId }),
-    onSuccess: (_data, scope) => refreshAnswers(scope),
-    onError: (_error, scope) => refreshAnswers(scope),
-  });
   const statusQuery = useQuery({
     queryKey,
     queryFn: () =>
@@ -163,65 +130,19 @@ function AvailabilityStatusSectionView({
   });
   const { churchTimezone } = useTimezone();
   const { data } = statusQuery;
-  const currentRemind =
-    remindMutation.variables?.cycleId === cycleId &&
-    remindMutation.variables.ministryId === ministryId;
-  const remindPending = currentRemind && remindMutation.isPending;
-  const remindError = currentRemind && remindMutation.isError;
-  const errorData: unknown =
-    currentRemind && isAxiosError<unknown>(remindMutation.error)
-      ? remindMutation.error.response?.data
-      : undefined;
-  const parsedRefusal = remindRefusalSchema.safeParse(errorData);
-  const refusal = parsedRefusal.success ? parsedRefusal.data : undefined;
-  const refusedUntil =
-    refusal?.error === 'REMIND_ON_COOLDOWN'
-      ? refusal.remindAvailableAt
-      : undefined;
-  const cooldownInstants = [
-    data?.remindAvailableAt,
-    currentRemind ? remindMutation.data?.remindAvailableAt : undefined,
-    refusedUntil,
-  ]
-    .filter((value) => value != null)
-    .map((value) => parseInstant({ value }));
-  const remindAvailableAt = cooldownInstants.sort().at(-1);
-  const [currentInstant, setCurrentInstant] = useState(now);
-  useEffect(() => {
-    if (!remindAvailableAt) return;
-    const availableAt = remindAvailableAt;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    function refreshClock() {
-      const current = now();
-      setCurrentInstant(current);
-      const remaining = millisecondsBetween({
-        start: current,
-        end: availableAt,
-      });
-      if (remaining > 0) {
-        const delay = Math.min(remaining, COOLDOWN_CLOCK_REFRESH_MS);
-        timer = setTimeout(refreshClock, delay);
-      }
-    }
-    refreshClock();
-    return () => clearTimeout(timer);
-  }, [remindAvailableAt]);
-  const coolingDown = remindAvailableAt
-    ? compareInstants({ left: currentInstant, right: remindAvailableAt }) < 0
-    : false;
-  const cooldownWallTime = remindAvailableAt
-    ? churchTimeOfDay({ value: remindAvailableAt, timeZone: churchTimezone })
-    : undefined;
-  const cooldownTime = cooldownWallTime
-    ? formatTimeOfDay({ time: cooldownWallTime })
-    : '';
+  const remind = useAnswersRemind({
+    cycleId,
+    ministryId,
+    remindAvailableAt: data?.remindAvailableAt,
+  });
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   const overdue = data?.answerBy && data.answerBy < churchDay;
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [activeGroup, setActiveGroup] = useState<
     'all' | 'pending' | 'available' | 'unavailable'
   >('all');
-  const [rosterOpen, setRosterOpen] = useState(false);
+  const [rosterToggled, setRosterOpen] = useState(false);
+  const rosterOpen = rosterAlwaysOpen || rosterToggled;
   const [search, setSearch] = useState('');
   const [editingDeadline, setEditingDeadline] = useState(false);
   const roster = useInfiniteQuery({
@@ -262,9 +183,10 @@ function AvailabilityStatusSectionView({
   const progress =
     data && data.asked > 0 ? (data.confirmed / data.asked) * 100 : 0;
   const countText = data
-    ? data.confirmed === 1
-      ? m.answers_count_one(data)
-      : m.answers_count(data)
+    ? m.answers_confirmed_count({
+        confirmed: data.confirmed,
+        asked: data.asked,
+      })
     : '';
   function answerDetails(status: GetCycleAvailabilityStatus200StatusesItem) {
     return status.state === 'confirmed' && status.unavailableShiftCount > 0
@@ -302,51 +224,35 @@ function AvailabilityStatusSectionView({
           </div>
         ) : data ? (
           <>
-            <div
-              className={
-                compact
-                  ? 'flex flex-wrap items-center gap-2'
-                  : 'surface-panel flex flex-wrap items-center gap-x-6 gap-y-3 p-3'
-              }
-            >
-              {!compact ? (
-                <div className="min-w-40 flex-1 space-y-2 max-md:basis-full">
-                  <h2 className="flex flex-wrap items-baseline gap-x-2 font-medium text-sm">
-                    {m.answers_title()}{' '}
-                    <span className="whitespace-nowrap text-muted-foreground tabular-nums">
-                      {countText}
-                    </span>
-                  </h2>
-                  <Progress
-                    aria-label={m.answers_title()}
-                    aria-valuetext={countText}
-                    value={progress}
-                  />
-                </div>
-              ) : (
-                // The roster's group headings (h3) still sit under a section heading.
-                <h2 className="sr-only">{m.answers_title()}</h2>
-              )}
-              {/* Every action of the bar, the page's too, in one row that wraps as one group. */}
+            <div className="surface-panel flex flex-wrap items-center gap-x-6 gap-y-3 p-3">
+              <div className="min-w-40 flex-1 space-y-2 max-md:basis-full">
+                <h2 className="flex flex-wrap items-baseline gap-x-2 font-medium text-sm">
+                  {m.answers_title()}{' '}
+                  <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                    {countText}
+                  </span>
+                </h2>
+                <Progress
+                  aria-label={m.answers_title()}
+                  aria-valuetext={countText}
+                  value={progress}
+                />
+              </div>
               <div
                 data-testid="availability-status-actions"
-                className={cn(
-                  'flex flex-wrap items-center justify-end gap-2',
-                  compact && 'flex-1',
-                )}
+                className="flex flex-wrap items-center justify-end gap-2"
               >
-                {leading}
-                <Button
-                  // Alone in the published row it needs a button's edge, like the actions beside it.
-                  variant={compact ? 'outline' : 'ghost'}
-                  className={compact ? 'mr-auto' : undefined}
-                  aria-expanded={rosterOpen}
-                  aria-controls={`${deadlineLabelId}-roster`}
-                  onClick={() => setRosterOpen(!rosterOpen)}
-                >
-                  {m.answers_view_roster()}
-                </Button>
-                {!headerSummary && !editingDeadline ? (
+                {rosterAlwaysOpen ? null : (
+                  <Button
+                    variant="ghost"
+                    aria-expanded={rosterOpen}
+                    aria-controls={`${deadlineLabelId}-roster`}
+                    onClick={() => setRosterOpen(!rosterOpen)}
+                  >
+                    {m.answers_view_roster()}
+                  </Button>
+                )}
+                {!editingDeadline ? (
                   <span className="text-muted-foreground text-sm">
                     {m.answers_deadline()}:{' '}
                     {data.answerBy ? (
@@ -363,57 +269,21 @@ function AvailabilityStatusSectionView({
                     ) : null}
                   </span>
                 ) : null}
-                {!readOnly && !compact ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      aria-expanded={editingDeadline}
-                      onClick={() => setEditingDeadline(!editingDeadline)}
-                    >
-                      {m.answers_edit_deadline()}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      data-testid="answers-remind"
-                      // Cooling down reads as unavailable, yet stays focusable to announce why;
-                      // same size and slot as Lembrar, the full sentence in its description. 75%: its time is information, kept AA-legible.
-                      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-75"
-                      disabled={remindPending}
-                      aria-disabled={coolingDown || undefined}
-                      aria-describedby={
-                        coolingDown
-                          ? `${deadlineLabelId}-remind-cooldown`
-                          : undefined
-                      }
-                      title={
-                        coolingDown
-                          ? m.answers_remind_cooldown({ time: cooldownTime })
-                          : undefined
-                      }
-                      onClick={() => {
-                        if (!coolingDown)
-                          remindMutation.mutate({ cycleId, ministryId });
-                      }}
-                    >
-                      {remindPending
-                        ? m.answers_remind_pending()
-                        : coolingDown
-                          ? m.answers_remind_at({ time: cooldownTime })
-                          : m.answers_remind({
-                              count: data.asked - data.confirmed,
-                            })}
-                    </Button>
-                    {coolingDown ? (
-                      <span
-                        id={`${deadlineLabelId}-remind-cooldown`}
-                        className="sr-only"
-                      >
-                        {m.answers_remind_cooldown({ time: cooldownTime })}
-                      </span>
-                    ) : null}
-                  </>
+                {!readOnly ? (
+                  <Button
+                    variant="outline"
+                    aria-expanded={editingDeadline}
+                    onClick={() => setEditingDeadline(!editingDeadline)}
+                  >
+                    {m.answers_edit_deadline()}
+                  </Button>
                 ) : null}
-                {trailing}
+                {!readOnly ? (
+                  <AnswersRemindButton
+                    remind={remind}
+                    count={data.asked - data.confirmed}
+                  />
+                ) : null}
               </div>
             </div>
             {editingDeadline && !readOnly ? (
@@ -444,11 +314,9 @@ function AvailabilityStatusSectionView({
                 ) : null}
               </div>
             ) : null}
-            {!readOnly && remindError ? (
+            {!readOnly && remind.errorMessage ? (
               <p role="alert" className="text-destructive text-sm">
-                {refusedUntil && coolingDown
-                  ? m.answers_remind_cooldown({ time: cooldownTime })
-                  : (refusal?.message ?? m.answers_remind_error())}
+                {remind.errorMessage}
               </p>
             ) : null}
             {data.asked === 0 ? (
@@ -625,13 +493,6 @@ function AvailabilityStatusSectionView({
               </div>
             ) : null}
           </>
-        ) : null}
-        {(leading || trailing) && !data ? (
-          // The page's actions never wait on, or fail with, the answers read.
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {leading}
-            {trailing}
-          </div>
         ) : null}
       </section>
     </FormControlSizeProvider>

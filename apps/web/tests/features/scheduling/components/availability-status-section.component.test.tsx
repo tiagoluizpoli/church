@@ -95,7 +95,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       screen.getByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 2, asked: 4 }),
+      m.answers_confirmed_count({ confirmed: 2, asked: 4 }),
     );
     const cooldown = screen.getByRole('button', {
       name: m.answers_remind_at({ time: '14:00' }),
@@ -145,7 +145,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       await screen.findByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 3, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 3, asked: 3 }),
     );
   });
 
@@ -230,7 +230,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       screen.getByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 2, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
     );
     expect(
       screen.getByRole('button', { name: m.answers_remind({ count: 1 }) }),
@@ -248,7 +248,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     );
   });
 
-  it('uses singular counts for one confirmed Volunteer and one Shift', async () => {
+  it('counts one answered Volunteer and words one Shift in the singular', async () => {
     overwriteGetLocale(() => locale);
     api.getCycleAvailabilityStatus.mockResolvedValue({
       ...ANSWERS,
@@ -265,7 +265,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       await screen.findByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count_one({ confirmed: 1, asked: 1 }),
+      m.answers_confirmed_count({ confirmed: 1, asked: 1 }),
     );
     await userEvent.click(
       screen.getByRole('button', {
@@ -315,7 +315,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       await screen.findByRole('progressbar', { name: m.answers_title() }),
     ).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 2, asked: 3 }),
+      m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
     );
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
     expect(screen.queryByText('Caio')).not.toBeInTheDocument();
@@ -476,7 +476,7 @@ it('keeps the Answers on screen while a refetch is in flight', async () => {
     await screen.findByRole('progressbar', { name: m.answers_title() }),
   ).toHaveAttribute(
     'aria-valuetext',
-    m.answers_count({ confirmed: 2, asked: 3 }),
+    m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
   );
   api.getCycleAvailabilityStatus.mockReturnValue(new Promise(() => {}));
   act(() => {
@@ -489,7 +489,7 @@ it('keeps the Answers on screen while a refetch is in flight', async () => {
     screen.getByRole('progressbar', { name: m.answers_title() }),
   ).toHaveAttribute(
     'aria-valuetext',
-    m.answers_count({ confirmed: 2, asked: 3 }),
+    m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
   );
   expect(
     screen.queryByRole('status', { name: m.answers_loading() }),
@@ -509,7 +509,7 @@ it('shows loading and failed reads distinctly from an empty Answers list and all
   );
   expect(screen.queryByText(m.answers_empty())).not.toBeInTheDocument();
   expect(
-    screen.queryByText(m.answers_count({ confirmed: 0, asked: 0 })),
+    screen.queryByText(m.answers_confirmed_count({ confirmed: 0, asked: 0 })),
   ).not.toBeInTheDocument();
   view.unmount();
   api.getCycleAvailabilityStatus
@@ -527,7 +527,7 @@ it('shows loading and failed reads distinctly from an empty Answers list and all
     await screen.findByRole('progressbar', { name: m.answers_title() }),
   ).toHaveAttribute(
     'aria-valuetext',
-    m.answers_count({ confirmed: 2, asked: 3 }),
+    m.answers_confirmed_count({ confirmed: 2, asked: 3 }),
   );
 });
 
@@ -684,92 +684,4 @@ it('reveals partial-answer details when keyboard focus reaches a compact chip', 
   const details = m.answers_unavailable_count({ unavailable: 2, total: 5 });
   expect(screen.getByRole('button', { name: `Ana: ${details}` })).toHaveFocus();
   expect(await screen.findByText(details)).toBeVisible();
-});
-
-describe('Respostas bar trailing actions', () => {
-  it('ends the bar row with the page actions, right of the progress on wide containers', async () => {
-    renderWithProviders(
-      <AvailabilityStatusSection
-        cycleId="cycle"
-        ministryId="ministry"
-        headerSummary
-        trailing={<a href="/assign">Open</a>}
-      />,
-      { churchTimezone: 'America/Sao_Paulo' },
-    );
-    const progress = await screen.findByRole('progressbar', {
-      name: m.answers_title(),
-    });
-    const actions = screen.getByTestId('availability-status-actions');
-    const bar = actions.parentElement as HTMLElement;
-    expect(bar).toContainElement(progress);
-    expect(bar).toHaveClass('flex', 'flex-wrap', 'items-center');
-    expect(actions).toHaveClass(
-      'flex',
-      'flex-wrap',
-      'items-center',
-      'justify-end',
-    );
-    expect(bar.lastElementChild).toBe(actions);
-    // One group: the bar's own actions, then the page's, wrapping together.
-    expect([...actions.children].map((child) => child.textContent)).toEqual([
-      m.answers_view_roster(),
-      m.answers_edit_deadline(),
-      m.answers_remind({ count: 1 }),
-      'Open',
-    ]);
-  });
-
-  it('keeps a cooling-down Lembrar in the same group, size and slot as before', async () => {
-    api.remindSchedule.mockResolvedValue({
-      remindedCount: 1,
-      newCheckCount: 0,
-      remindAvailableAt: '2027-01-04T17:00:00Z',
-    });
-    setTestClock({ instant: parseInstant({ value: '2027-01-03T17:00:00Z' }) });
-    renderWithProviders(
-      <AvailabilityStatusSection
-        cycleId="cycle"
-        ministryId="ministry"
-        headerSummary
-        trailing={<a href="/assign">Open</a>}
-      />,
-      { churchTimezone: 'America/Sao_Paulo' },
-    );
-    const remind = await screen.findByRole('button', {
-      name: m.answers_remind({ count: 1 }),
-    });
-    const before = remind.className;
-    await userEvent.click(remind);
-    const cooldown = await screen.findByRole('button', {
-      name: m.answers_remind_at({ time: '14:00' }),
-    });
-    const actions = screen.getByTestId('availability-status-actions');
-    expect(cooldown.parentElement).toBe(actions);
-    expect(cooldown.className).toBe(before);
-    expect(
-      [...actions.children]
-        .filter((child) => !child.classList.contains('sr-only'))
-        .map((child) => child.textContent),
-    ).toEqual([
-      m.answers_view_roster(),
-      m.answers_edit_deadline(),
-      m.answers_remind_at({ time: '14:00' }),
-      'Open',
-    ]);
-  });
-
-  it('keeps the page actions while the answers read has failed', async () => {
-    api.getCycleAvailabilityStatus.mockRejectedValue(new Error('down'));
-    renderWithProviders(
-      <AvailabilityStatusSection
-        cycleId="cycle"
-        ministryId="ministry"
-        trailing={<a href="/assign">Open</a>}
-      />,
-      { churchTimezone: 'America/Sao_Paulo' },
-    );
-    expect(await screen.findByText(m.answers_error())).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Open' })).toBeVisible();
-  });
 });

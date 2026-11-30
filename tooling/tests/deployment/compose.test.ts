@@ -8,14 +8,18 @@ import { ROOT } from '../env/ci-workflow';
  * Dokploy env through compose; each one is optional (unset keeps it off).
  */
 
+interface ComposeService {
+  environment?: Record<string, string>;
+  labels?: Record<string, string>;
+}
+
+interface Compose {
+  services: Record<string, ComposeService>;
+}
+
 const compose = Bun.YAML.parse(
   readFileSync(resolve(ROOT, 'deployment/compose.yml'), 'utf8'),
-) as {
-  services: Record<
-    string,
-    { environment?: Record<string, string>; labels?: Record<string, string> }
-  >;
-};
+) as Compose;
 
 describe('deployment compose', () => {
   it.each([
@@ -36,7 +40,8 @@ describe('deployment compose', () => {
     expect(labelled).toEqual(['migrate', 'server']);
     // The same required interpolation as the server's own CHURCH_ENVIRONMENT.
     expect(compose.services.server?.labels?.['church.environment']).toBe(
-      compose.services.server?.environment?.CHURCH_ENVIRONMENT,
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a compose interpolation, not a template
+      '${CHURCH_ENVIRONMENT:?CHURCH_ENVIRONMENT must be development, staging or production}',
     );
   });
 });

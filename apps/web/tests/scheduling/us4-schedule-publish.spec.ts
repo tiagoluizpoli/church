@@ -208,12 +208,10 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     page.getByRole('button', { name: m.builder_proposal_open({}, ptBR) }),
   ).toBeVisible();
 
-  // Below lg, Publicar fills its row and the rest of the Escala column is in "Mais ações".
+  // Below lg, Publicar fills its row and the rest of the action row is in "Mais ações".
   await page.setViewportSize({ width: 390, height: 800 });
-  const scheduleColumn = page.getByRole('region', {
-    name: m.builder_work_schedule_title({}, ptBR),
-  });
-  await scheduleColumn
+  const actionRow = page.getByTestId('cycle-builder-work-bar');
+  await actionRow
     .getByRole('button', { name: m.builder_more_actions({}, ptBR) })
     .click();
   await expect(page.getByRole('menuitem')).toHaveText([
@@ -223,7 +221,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  await scheduleColumn
+  await actionRow
     .getByRole('button', { name: m.builder_ui_publish({}, ptBR) })
     .click();
   const publishDialog = page.getByRole('dialog', {

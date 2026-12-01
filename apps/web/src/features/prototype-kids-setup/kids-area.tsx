@@ -1,15 +1,13 @@
-// PROTOTYPE (wayfinder #1095): the Church-level "Kids" area in three layouts (?v=A|B|C).
-// A: intro panel with the open checklist gaps, then underline tabs.
-// B: a settings-style left menu, "Configurar Kids" as its own page.
-// C: a guided stepper until setup is complete, then the same tabs as A.
+// PROTOTYPE (wayfinder #1095): the Church-level "Kids" area as decided. Tabs under a header
+// of counters; while setup has gaps, a "Configurar Kids" button at the end of the tab row
+// opens the step-by-step "Vamos preparar o Kids" page, which only exists until setup is done.
 import { Link } from '@tanstack/react-router';
-import { CircleCheck, CircleDashed } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { CircleCheck, CircleDashed, ListChecks } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { KidsLink, ProtoBar, useKidsNav } from './kit';
-import { PointPage, PointsTable, PosterScreen } from './points';
+import { PointsTable, PosterScreen } from './points';
 import { LiveViewSlot, RoomsTable } from './rooms';
 import {
-  Checklist,
   ChildPage,
   ChildrenTable,
   GapFix,
@@ -19,8 +17,8 @@ import {
   VisitorsTable,
 } from './screens';
 import { useProto } from './store';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { HeaderStatChip } from '@/components/header-stat-chip';
+import { buttonVariants } from '@/components/ui/button';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -34,10 +32,6 @@ interface StepProps {
   children: ReactNode;
 }
 
-interface TabsProps {
-  withSetup?: boolean;
-}
-
 const SECTIONS = [
   ['ao-vivo', 'Ao vivo'],
   ['salas', 'Salas'],
@@ -48,160 +42,98 @@ const SECTIONS = [
 ] as const;
 
 function Screen() {
-  const { tela, id, f } = useKidsNav();
-  if (tela === 'ponto' && f === 'pagina') return <PointPage id={id} />;
+  const { tela, id } = useKidsNav();
   if (tela === 'cartaz') return <PosterScreen id={id} />;
   if (tela === 'criancas') return <ChildrenTable />;
   if (tela === 'crianca') return <ChildPage id={id} />;
   if (tela === 'visitantes') return <VisitorsTable />;
   if (tela === 'config') return <KidsSettings />;
   if (tela === 'salas') return <RoomsTable />;
-  if (tela === 'ao-vivo') return <LiveViewSlot />;
-  return <PointsTable />;
+  if (tela === 'pontos') return <PointsTable />;
+  return <LiveViewSlot />;
 }
 
-const DESCRIPTION =
-  'Check-in das crianças em todas as salas desta igreja: ao vivo, salas, pontos, crianças, visitantes e configurações.';
-
 export function KidsArea() {
-  const { v } = useKidsNav();
-  const s = useProto();
-  const noMinistry = Object.keys(s.checkinMinistries).length === 0;
+  const { tela } = useKidsNav();
+  const { open } = useChecklist();
   return (
     <WorkspacePage className="space-y-4 pb-28">
-      {v === 'B' ? <VariantB /> : v === 'C' ? <VariantC /> : <VariantA />}
-      {noMinistry ? (
-        <p className="text-muted-foreground text-xs">
-          (Protótipo: na igreja real, esta área só aparece no menu depois que um
-          ministério liga o check-in.)
-        </p>
-      ) : null}
+      {tela === 'preparar' && open ? <Prepare /> : <Area />}
       <ProtoBar />
     </WorkspacePage>
   );
 }
 
-function Tabs({ withSetup = false }: TabsProps) {
-  const section = useKidsTabs();
-  const { open } = useChecklist();
-  const items = withSetup
-    ? [['inicio', 'Configurar Kids'] as const, ...SECTIONS]
-    : SECTIONS;
+function Counters() {
+  const s = useProto();
+  const live = s.points.filter((p) => !p.archived);
   return (
-    <nav aria-label="Áreas do Kids">
-      <ul className="flex gap-1 overflow-x-auto border-border border-b pb-px">
-        {items.map(([tela, label]) => (
-          <li key={tela}>
-            <KidsLink
-              tela={tela}
-              className={cn(
-                '-mb-px inline-flex items-center gap-2 whitespace-nowrap border-transparent border-b-2 px-3 py-2 text-muted-foreground text-sm no-underline hover:text-foreground',
-                (section === tela ||
-                  (section === 'inicio' && tela === 'pontos' && !withSetup)) &&
-                  'border-primary text-foreground',
-              )}
-            >
-              {label}
-              {tela === 'inicio' && open ? (
-                <Badge variant="secondary">{open}</Badge>
-              ) : null}
-            </KidsLink>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <div className="flex flex-wrap gap-2">
+      <HeaderStatChip
+        testId="kids-rooms"
+        label="Salas"
+        value={s.rooms.length}
+      />
+      <HeaderStatChip testId="kids-points" label="Pontos" value={live.length} />
+      <HeaderStatChip
+        testId="kids-children"
+        label="Crianças"
+        value={s.children.length}
+      />
+      <HeaderStatChip
+        testId="kids-visitors"
+        label="Visitantes"
+        value={s.visitors.length}
+      />
+    </div>
   );
 }
 
-function VariantA() {
-  const { items, open } = useChecklist();
-  const { tela } = useKidsNav();
-  const home = tela === 'inicio' || tela === 'pontos';
-  const [expanded, setExpanded] = useState(false);
-  const done = items.length - open;
+function Area() {
+  const section = useKidsTabs();
+  const { open } = useChecklist();
+  const current = section === 'inicio' ? 'ao-vivo' : section;
   return (
     <>
       <WorkspaceIntroPanel
         title="Kids"
-        description={DESCRIPTION}
-        aside={
-          open ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded
-                ? 'Mostrar só o que falta'
-                : `Configurar Kids: ${done} de ${items.length}`}
-            </Button>
-          ) : (
-            <span className="flex items-center gap-2 text-green-700 text-sm dark:text-green-400">
-              <CircleCheck className="size-4" /> Tudo pronto para o check-in
-            </span>
-          )
-        }
+        description="Check-in das crianças em todas as salas desta igreja."
+        aside={<Counters />}
+      />
+      <nav
+        aria-label="Áreas do Kids"
+        className="flex items-end justify-between gap-3 border-border border-b"
       >
-        {open && (home || expanded) ? <Checklist compact={!expanded} /> : null}
-      </WorkspaceIntroPanel>
-      <Tabs />
+        <ul className="flex gap-1 overflow-x-auto pb-px">
+          {SECTIONS.map(([tela, label]) => (
+            <li key={tela}>
+              <KidsLink
+                tela={tela}
+                className={cn(
+                  '-mb-px inline-flex items-center whitespace-nowrap border-transparent border-b-2 px-3 py-2 text-muted-foreground text-sm no-underline hover:text-foreground',
+                  current === tela && 'border-primary text-foreground',
+                )}
+              >
+                {label}
+              </KidsLink>
+            </li>
+          ))}
+        </ul>
+        {open ? (
+          <Link
+            to="/app/kids"
+            search={{ v: 'A', f: 'dialogo', tela: 'preparar' }}
+            className={cn(
+              buttonVariants({ size: 'sm' }),
+              'mb-1.5 shrink-0 gap-1.5',
+            )}
+          >
+            <ListChecks className="size-4" />
+            Configurar Kids · {open} {open === 1 ? 'pendente' : 'pendentes'}
+          </Link>
+        ) : null}
+      </nav>
       <Screen />
-    </>
-  );
-}
-
-function VariantB() {
-  const section = useKidsTabs();
-  const { open } = useChecklist();
-  const menu: (readonly [string, string])[] = [
-    ['inicio', 'Configurar Kids'],
-    ...SECTIONS,
-  ];
-  return (
-    <>
-      <WorkspaceIntroPanel title="Kids" description={DESCRIPTION} />
-      <div className="grid gap-4 md:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav
-          aria-label="Áreas do Kids"
-          className="md:sticky md:top-4 md:self-start"
-        >
-          <ul className="space-y-0.5">
-            {menu.map(([tela, label]) => (
-              <li key={tela}>
-                <KidsLink
-                  tela={tela}
-                  className={cn(
-                    'flex min-h-9 items-center justify-between rounded-md px-3 text-muted-foreground text-sm no-underline hover:bg-muted hover:text-foreground',
-                    section === tela && 'bg-primary/10 text-foreground',
-                  )}
-                >
-                  {label}
-                  {tela === 'inicio' && open ? (
-                    <Badge variant="secondary">{open}</Badge>
-                  ) : null}
-                </KidsLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="min-w-0">
-          {section === 'inicio' ? (
-            <section className="surface-panel space-y-3 p-4">
-              <div className="workspace-section-header">
-                <h2 className="font-semibold text-lg">Configurar Kids</h2>
-                <p className="workspace-section-description">
-                  O que falta para as famílias fazerem check-in. Nada aqui trava
-                  o resto: dá para usar o que já está pronto.
-                </p>
-              </div>
-              <Checklist />
-            </section>
-          ) : (
-            <Screen />
-          )}
-        </div>
-      </div>
     </>
   );
 }
@@ -231,29 +163,11 @@ function Step({ n, done, title, children }: StepProps) {
   );
 }
 
-function VariantC() {
+/** "Vamos preparar o Kids": reached from the tab-row button, gone once nothing is missing. */
+function Prepare() {
   const s = useProto();
-  const { items, open } = useChecklist();
-  const { tela } = useKidsNav();
+  const { items } = useChecklist();
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
-  if (!open || tela !== 'inicio')
-    return (
-      <>
-        <WorkspaceIntroPanel
-          title="Kids"
-          description={DESCRIPTION}
-          aside={
-            open ? (
-              <KidsLink tela="inicio">
-                Voltar ao passo a passo ({open} faltando)
-              </KidsLink>
-            ) : null
-          }
-        />
-        <Tabs />
-        <Screen />
-      </>
-    );
   const gaps = (id: string) =>
     byId[id]?.gaps.map((g) => (
       <p
@@ -269,8 +183,8 @@ function VariantC() {
     <>
       <WorkspaceIntroPanel
         title="Vamos preparar o Kids"
-        description="Quatro passos. Dá para parar e voltar quando quiser; o que já estiver pronto já funciona."
-        aside={<KidsLink tela="pontos">Pular para o Kids</KidsLink>}
+        description="O que falta para as famílias fazerem check-in. Dá para parar e voltar quando quiser; o que já estiver pronto já funciona. Esta página some quando tudo estiver pronto."
+        aside={<KidsLink tela="ao-vivo">Voltar ao Kids</KidsLink>}
       />
       <ol className="surface-panel p-4">
         <Step n={1} done={byId.on.done} title="Ligar o check-in num ministério">
@@ -301,8 +215,8 @@ function VariantC() {
         </Step>
         <Step n={3} done={byId.points.done} title="Criar os pontos de check-in">
           <p className="text-sm">
-            Um ponto para cada lugar onde as famílias chegam. Depois imprima o
-            cartaz com o QR.
+            Um ponto para cada lugar onde as famílias chegam. Cada ponto tem um
+            QR fixo para baixar e usar como quiser.
           </p>
           {gaps('points')}
           <PointsTable flat />
@@ -324,13 +238,6 @@ function VariantC() {
         As configurações já vêm com valores comuns (chamada sem resposta em 2
         min, 30 min para levar à sala).{' '}
         <KidsLink tela="config">Ver configurações</KidsLink>
-        {' · '}
-        <Link
-          to="/app/church-settings"
-          className="underline underline-offset-4"
-        >
-          Cadastro e telão
-        </Link>
       </p>
     </>
   );

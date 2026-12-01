@@ -45,6 +45,13 @@ interface ChildPageProps {
   id?: string;
 }
 
+interface FilterSelectProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: [string, string][];
+}
+
 export function useChecklist() {
   const items = checklist(useProto());
   return { items, open: items.filter((i) => !i.done).length };
@@ -244,30 +251,77 @@ function Placement({ child }: PlacementProps) {
 export function ChildrenTable() {
   const s = useProto();
   const [q, setQ] = useState('');
-  // shortcut: filters in memory; the real list searches server-side (backend owns filtering).
-  const items = s.children.filter((c) =>
-    `${c.name} ${c.guardians.map((g) => g.name).join(' ')}`
-      .toLowerCase()
-      .includes(q.toLowerCase()),
-  );
+  const [age, setAge] = useState('todas');
+  const [room, setRoom] = useState('todas');
+  const [flag, setFlag] = useState('todas');
+  // shortcut: filters in memory; the real list sends these as query params and filters server-side.
+  const items = s.children.filter((c) => {
+    const text = `${c.name} ${c.family} ${c.birth} ${c.guardians.map((g) => g.name).join(' ')}`;
+    const [min, max] = age === 'todas' ? [0, 99] : age.split('-').map(Number);
+    const today = c.placementRoomId ?? c.ageRoomId;
+    return (
+      text.toLowerCase().includes(q.toLowerCase()) &&
+      c.years >= min &&
+      c.years <= max &&
+      (room === 'todas' || today === room) &&
+      (flag === 'todas' ||
+        (flag === 'restricao' && c.restriction) ||
+        (flag === 'visitante' && c.visitor) ||
+        (flag === 'fixa' && c.placementRoomId))
+    );
+  });
   return (
     <section className="surface-panel space-y-4 p-4">
       <div className="workspace-section-header">
         <h2 className="font-semibold text-lg">Crianças</h2>
         <p className="workspace-section-description">
-          Crianças das famílias ligadas a esta igreja. Aqui você define sala
-          fixa ou restrição de retirada num dia de semana, antes do próximo
-          check-in.
+          Crianças das famílias ligadas a esta igreja. Busque pelo nome da
+          criança, do responsável, pelo sobrenome da família ou pela data de
+          nascimento, e filtre por idade, sala ou situação.
         </p>
       </div>
-      <div className="relative max-w-sm">
-        <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
-        <Input
-          aria-label="Buscar criança ou responsável"
-          placeholder="Buscar criança ou responsável"
-          className="pl-8"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute top-2 left-2.5 size-4 text-muted-foreground" />
+          <Input
+            aria-label="Buscar criança, responsável, família ou nascimento"
+            placeholder="Nome, responsável, família ou nascimento"
+            className="pl-8"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        <FilterSelect
+          label="Idade"
+          value={age}
+          onChange={setAge}
+          options={[
+            ['todas', 'Todas as idades'],
+            ['0-1', '0 a 1 ano'],
+            ['2-3', '2 a 3 anos'],
+            ['4-6', '4 a 6 anos'],
+            ['7-10', '7 a 10 anos'],
+          ]}
+        />
+        <FilterSelect
+          label="Sala"
+          value={room}
+          onChange={setRoom}
+          options={[
+            ['todas', 'Todas as salas'],
+            ...s.rooms.map((r) => [r.id, r.name] as [string, string]),
+          ]}
+        />
+        <FilterSelect
+          label="Situação"
+          value={flag}
+          onChange={setFlag}
+          options={[
+            ['todas', 'Todas'],
+            ['restricao', 'Com restrição de retirada'],
+            ['fixa', 'Com sala fixa'],
+            ['visitante', 'Visitantes'],
+          ]}
         />
       </div>
       <DataTable<ProtoChild>
@@ -280,23 +334,30 @@ export function ChildrenTable() {
           { id: 'actions', name: 'Ações' },
         ]}
         items={items}
-        dependencies={[s, q]}
+        dependencies={[s, q, age, room, flag]}
         rowId={({ item }) => item.id}
         renderCell={({ item, column }) => {
           if (column.id === 'name')
             return (
               <span>
                 <span className="font-medium">{item.name}</span>{' '}
-                <span className="text-muted-foreground">{item.age}</span>
+                <span className="text-muted-foreground">
+                  {item.age} · {item.birth}
+                </span>
               </span>
             );
           if (column.id === 'guardians')
             return (
               <span className="truncate">
+                <span className="text-muted-foreground">
+                  Família {item.family}:{' '}
+                </span>
                 {item.guardians.map((g) => g.name).join(', ')}
               </span>
             );
           if (column.id === 'room') return <Placement child={item} />;
+          if (column.id === 'flags' && item.visitor)
+            return <Badge variant="outline">Visitante</Badge>;
           if (column.id === 'flags')
             return item.restriction ? (
               <Badge variant="destructive">
@@ -576,4 +637,23 @@ export function useKidsTabs() {
         ? 'criancas'
         : tela;
   return section;
+}
+
+function FilterSelect({ label, value, onChange, options }: FilterSelectProps) {
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v as string)}>
+      <SelectTrigger aria-label={label} className="w-auto min-w-40">
+        <SelectValue>
+          {(v: string) => options.find(([id]) => id === v)?.[1] ?? label}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(([id, name]) => (
+          <SelectItem key={id} value={id}>
+            {name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }

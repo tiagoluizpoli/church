@@ -1,14 +1,10 @@
 // PROTOTYPE (wayfinder #1095): shared bits for the Kids setup screens. Never merge.
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Map as MapIcon,
-  RotateCcw,
-} from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Copy, Download, Link2, Map as MapIcon, RotateCcw } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { ScreenMap } from './screen-map';
 import { resetTo, update, useProto } from './store';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -43,8 +39,21 @@ interface QrPoint {
 }
 
 interface QrProps {
-  seed?: number;
+  seed?: number | string;
+  logo?: boolean;
   className?: string;
+}
+
+interface QrPanelProps {
+  seed: string;
+  address: string;
+  pending?: boolean;
+  note?: string;
+}
+
+interface DownloadInput {
+  url: string;
+  name: string;
 }
 
 export type KidsVariant = 'A' | 'B' | 'C';
@@ -56,12 +65,6 @@ export interface KidsSearch {
   tela: string;
   id?: string;
 }
-
-export const VARIANT_NAMES: Record<KidsVariant, string> = {
-  A: 'Painel + abas',
-  B: 'Menu lateral',
-  C: 'Passo a passo',
-};
 
 export function useKidsNav() {
   const search = useSearch({ strict: false }) as Partial<KidsSearch>;
@@ -139,9 +142,13 @@ export function SwitchRow({ label, hint, checked, onChange }: SwitchRowProps) {
   );
 }
 
-/** A drawing that looks like a QR. It encodes nothing. */
-export function Qr({ seed = 23, className }: QrProps) {
+/** A drawing that looks like a QR. It encodes nothing; the same seed always draws the same code. */
+export function Qr({ seed = 23, logo = false, className }: QrProps) {
   const size = 25;
+  const n =
+    typeof seed === 'number'
+      ? seed
+      : [...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7);
   const finder = ({ x, y }: QrPoint) =>
     [
       [0, 0],
@@ -156,51 +163,152 @@ export function Qr({ seed = 23, className }: QrProps) {
     const ring = Math.min(dx, dy, 6 - dx, 6 - dy);
     return ring !== 1;
   };
+  const inLogo = ({ x, y }: QrPoint) =>
+    logo && x >= 9 && x <= 15 && y >= 9 && y <= 15;
   let d = '';
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
+      if (inLogo({ x, y })) continue;
       const on = finder({ x, y })
         ? finderOn({ x, y })
-        : ((x * 7 + y * 13 + seed) * (x + 3) * (y + 5)) % 7 < 3;
+        : ((x * 7 + y * 13 + n) * (x + 3) * (y + 5)) % 7 < 3;
       if (on) d += `M${x} ${y}h1v1h-1z`;
     }
   return (
     <svg
+      xmlns="http://www.w3.org/2000/svg"
       viewBox={`-1 -1 ${size + 2} ${size + 2}`}
       className={cn('bg-white text-black', className)}
       role="img"
       aria-label="QR de exemplo"
     >
+      <rect x="-1" y="-1" width={size + 2} height={size + 2} fill="white" />
       <path d={d} fill="currentColor" />
+      {logo ? (
+        <g>
+          <rect x="9.5" y="9.5" width="6" height="6" rx="1.2" fill="#0f766e" />
+          <text
+            x="12.5"
+            y="13.6"
+            textAnchor="middle"
+            fontSize="3"
+            fontWeight="700"
+            fill="white"
+            fontFamily="sans-serif"
+          >
+            IS
+          </text>
+        </g>
+      ) : null}
     </svg>
   );
 }
 
+/** The raw QR with its downloads: churches build their own slides, banners and posters from it. */
+export function QrPanel({
+  seed,
+  address,
+  pending = false,
+  note,
+}: QrPanelProps) {
+  const [logo, setLogo] = useState(false);
+  const [copied, setCopied] = useState('');
+  const svg = () =>
+    document.querySelector(`[data-qr="${seed}"] svg`)?.outerHTML ?? '';
+  const save = (kind: 'svg' | 'png' | 'jpeg') => {
+    const blob = new Blob([svg()], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const name = `qr-${seed}.${kind === 'jpeg' ? 'jpg' : kind}`;
+    if (kind === 'svg') return download({ url, name });
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1024;
+      const g = c.getContext('2d');
+      if (!g) return;
+      g.fillStyle = 'white';
+      g.fillRect(0, 0, 1024, 1024);
+      g.drawImage(img, 0, 0, 1024, 1024);
+      download({ url: c.toDataURL(`image/${kind}`), name });
+    };
+    img.src = url;
+  };
+  if (pending)
+    return (
+      <aside className="surface-subtle radius-surface space-y-2 p-4 text-sm">
+        <p className="font-medium">QR do ponto</p>
+        <p className="text-muted-foreground">
+          O QR é criado quando você salvar o ponto, e depois não muda mais.
+        </p>
+      </aside>
+    );
+  return (
+    <aside className="surface-subtle radius-surface space-y-3 p-4">
+      <p className="font-medium text-sm">QR do ponto</p>
+      <div data-qr={seed} className="mx-auto w-44">
+        <Qr seed={seed} logo={logo} className="w-full" />
+      </div>
+      <p className="break-all text-center font-mono text-muted-foreground text-xs">
+        {address}
+      </p>
+      {/* biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control */}
+      <label className="flex items-center justify-between gap-2 text-sm">
+        Com o logo da igreja
+        <Switch checked={logo} onCheckedChange={setLogo} />
+      </label>
+      <div className="grid grid-cols-3 gap-1.5">
+        {(['svg', 'png', 'jpeg'] as const).map((kind) => (
+          <Button
+            key={kind}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => save(kind)}
+          >
+            <Download /> {kind.toUpperCase()}
+          </Button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            await navigator.clipboard?.writeText(svg());
+            setCopied('imagem');
+          }}
+        >
+          <Copy /> {copied === 'imagem' ? 'Copiado' : 'Copiar QR'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            await navigator.clipboard?.writeText(`https://${address}`);
+            setCopied('link');
+          }}
+        >
+          <Link2 /> {copied === 'link' ? 'Copiado' : 'Copiar link'}
+        </Button>
+      </div>
+      {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}
+    </aside>
+  );
+}
+
+function download({ url, name }: DownloadInput) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+}
+
 /** Floating prototype controls. Visually not part of the design. */
 export function ProtoBar() {
-  const { v, f, go } = useKidsNav();
   const s = useProto();
   const [mapOpen, setMapOpen] = useState(false);
-  const onKidsArea =
-    typeof window !== 'undefined' && window.location.pathname === '/app/kids';
-  const order: KidsVariant[] = ['A', 'B', 'C'];
-  const step = (by: number) =>
-    go({ v: order[(order.indexOf(v) + by + 3) % 3] });
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: prototype
-  useEffect(() => {
-    if (!onKidsArea) return;
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('input, textarea, [contenteditable], [role=dialog]'))
-        return;
-      if (e.key === 'ArrowLeft') step(-1);
-      if (e.key === 'ArrowRight') step(1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [v, f, onKidsArea]);
-
   if (import.meta.env.PROD) return null;
   return (
     <div
@@ -219,38 +327,6 @@ export function ProtoBar() {
         <MapIcon className="size-3.5" /> Telas
       </button>
       <span className="mx-1 h-5 w-px bg-white/20" />
-      {onKidsArea ? (
-        <>
-          <button
-            type="button"
-            aria-label="Variante anterior"
-            className="grid size-8 place-items-center rounded-md hover:bg-white/10"
-            onClick={() => step(-1)}
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-          <span className="min-w-32 text-center tabular-nums">
-            {v} · {VARIANT_NAMES[v]}
-          </span>
-          <button
-            type="button"
-            aria-label="Próxima variante"
-            className="grid size-8 place-items-center rounded-md hover:bg-white/10"
-            onClick={() => step(1)}
-          >
-            <ChevronRight className="size-4" />
-          </button>
-          <span className="mx-1 h-5 w-px bg-white/20" />
-          <button
-            type="button"
-            className="rounded-md px-2 py-1.5 hover:bg-white/10"
-            onClick={() => go({ f: f === 'dialogo' ? 'pagina' : 'dialogo' })}
-          >
-            Ponto em {f === 'dialogo' ? 'diálogo' : 'página'}
-          </button>
-          <span className="mx-1 h-5 w-px bg-white/20" />
-        </>
-      ) : null}
       {/* biome-ignore lint/a11y/noLabelWithoutControl: the Switch inside is the control */}
       <label className="flex items-center gap-2 rounded-md px-2 py-1">
         Culto em andamento

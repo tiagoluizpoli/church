@@ -1,7 +1,7 @@
-// PROTOTYPE (wayfinder #1095): Check-in points list, form (dialog or page) and poster. Never merge.
-import { ArrowDown, ArrowUp, Plus, Printer } from 'lucide-react';
+// PROTOTYPE (wayfinder #1095): Check-in points list, the point dialog with its fixed QR, and the poster. Never merge.
+import { Plus, Printer } from 'lucide-react';
 import { useState } from 'react';
-import { KidsLink, Qr, useKidsNav } from './kit';
+import { KidsLink, Qr, QrPanel } from './kit';
 import {
   type ProtoPoint,
   type ProtoState,
@@ -34,11 +34,6 @@ interface PointActionsProps {
 interface ToggleRoomInput {
   id: string;
   on: boolean;
-}
-
-interface MoveRoomInput {
-  i: number;
-  by: number;
 }
 
 interface PointFieldsProps {
@@ -75,10 +70,6 @@ interface OutputLabelProps {
   point: ProtoPoint;
 }
 
-interface PointPageProps {
-  id?: string;
-}
-
 interface PosterScreenProps {
   id?: string;
 }
@@ -94,10 +85,8 @@ const blank = (): ProtoPoint => ({
 
 export function PointsTable({ flat = false }: PointsTableProps) {
   const s = useProto();
-  const { f, go } = useKidsNav();
   const [editing, setEditing] = useState<ProtoPoint | null>(null);
-  const open = (p: ProtoPoint) =>
-    f === 'pagina' ? go({ tela: 'ponto', id: p.id }) : setEditing(p);
+  const open = (p: ProtoPoint) => setEditing(p);
   const live = s.points.filter((p) => !p.archived);
 
   return (
@@ -120,7 +109,7 @@ export function PointsTable({ flat = false }: PointsTableProps) {
         aria-label="Pontos de check-in"
         columns={[
           { id: 'name', name: 'Ponto', isRowHeader: true },
-          { id: 'rooms', name: 'Salas, em ordem' },
+          { id: 'rooms', name: 'Salas' },
           { id: 'output', name: 'Etiquetas' },
           { id: 'actions', name: 'Ações' },
         ]}
@@ -162,7 +151,7 @@ function RoomOrder({ s, point }: RoomOrderProps) {
     <span className="truncate">
       {point.roomIds.map((id, i) => (
         <span key={id}>
-          {i ? <span className="text-muted-foreground"> → </span> : null}
+          {i ? ', ' : null}
           {roomName({ s, id })}
         </span>
       ))}
@@ -234,11 +223,6 @@ function PointFields({ s, draft, setDraft }: PointFieldsProps) {
         ? [...draft.roomIds, id]
         : draft.roomIds.filter((r) => r !== id),
     });
-  const move = ({ i, by }: MoveRoomInput) => {
-    const ids = [...draft.roomIds];
-    [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
-    setDraft({ ...draft, roomIds: ids });
-  };
   const others = s.rooms.filter((r) => !draft.roomIds.includes(r.id));
   return (
     <div className="space-y-5">
@@ -256,49 +240,25 @@ function PointFields({ s, draft, setDraft }: PointFieldsProps) {
           Salas que este ponto atende
         </legend>
         <p className="text-muted-foreground text-xs">
-          A ordem conta: uma criança sem sala que caiba vai para a primeira, e
-          os líderes recebem um aviso.
+          Uma criança que não cabe em nenhuma sala aberta espera aqui: a equipe
+          do ponto aceita e escolhe a sala, ou não aceita.
         </p>
         <ol className="space-y-1">
-          {draft.roomIds.map((id, i) => (
+          {draft.roomIds.map((id) => (
             <li
               key={id}
               className="flex items-center gap-2 rounded-lg border bg-card px-2 py-1"
             >
-              <span className="w-5 text-right text-muted-foreground tabular-nums">
-                {i + 1}.
-              </span>
               <Checkbox
                 checked
                 onCheckedChange={() => toggle({ id, on: false })}
                 aria-label={`Tirar ${roomName({ s, id })}`}
               />
               <span className="flex-1 text-sm">{roomName({ s, id })}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Subir"
-                disabled={i === 0}
-                onClick={() => move({ i, by: -1 })}
-              >
-                <ArrowUp />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Descer"
-                disabled={i === draft.roomIds.length - 1}
-                onClick={() => move({ i, by: 1 })}
-              >
-                <ArrowDown />
-              </Button>
             </li>
           ))}
           {others.map((r) => (
             <li key={r.id} className="flex items-center gap-2 px-2 py-1">
-              <span className="w-5" />
               <Checkbox
                 checked={false}
                 onCheckedChange={() => toggle({ id: r.id, on: true })}
@@ -374,6 +334,7 @@ function PointDialog({ point, onClose }: PointDialogProps) {
       open
       onOpenChange={(o) => (o ? null : onClose())}
       title={isNew ? 'Novo ponto de check-in' : `Editar ${point.name}`}
+      wide
       footer={
         <div className="flex w-full justify-between gap-2">
           {isNew ? (
@@ -404,80 +365,16 @@ function PointDialog({ point, onClose }: PointDialogProps) {
         </div>
       }
     >
-      <PointFields s={s} draft={draft} setDraft={setDraft} />
-    </ResponsiveFormSurface>
-  );
-}
-
-/** Variant "pagina": the point is its own page with its poster beside the form. */
-export function PointPage({ id }: PointPageProps) {
-  const s0 = useProto();
-  const { go } = useKidsNav();
-  const point = s0.points.find((p) => p.id === id) ?? blank();
-  const { s, draft, setDraft, isNew, save, archive } = usePointDraft(point);
-  return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <section className="surface-panel space-y-5 p-4">
-        <h2 className="font-semibold text-lg">
-          {isNew ? 'Novo ponto de check-in' : draft.name}
-        </h2>
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_17rem]">
         <PointFields s={s} draft={draft} setDraft={setDraft} />
-        <div className="flex flex-wrap justify-between gap-2 border-t pt-4">
-          {isNew ? (
-            <span />
-          ) : (
-            <ArchiveBlock
-              name={point.name}
-              onArchive={() => {
-                archive();
-                go({ tela: 'pontos' });
-              }}
-            />
-          )}
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => go({ tela: 'pontos' })}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                save();
-                go({ tela: 'pontos' });
-              }}
-            >
-              Salvar
-            </Button>
-          </div>
-        </div>
-      </section>
-      <aside className="surface-panel space-y-3 p-4 xl:self-start">
-        <h3 className="font-semibold">Cartaz deste ponto</h3>
-        <PosterSheet name={draft.name || 'Novo ponto'} small />
-        <p className="text-muted-foreground text-xs">
-          O endereço do QR não muda enquanto o ponto existir. Sozinho ele não dá
-          acesso a nada.
-        </p>
-        {isNew ? null : (
-          <div className="flex flex-wrap gap-2">
-            <KidsLink tela="cartaz" id={point.id}>
-              Imprimir cartaz
-            </KidsLink>
-            <a
-              className="text-sm underline underline-offset-4"
-              href={`/prototype/kids-impressora?ponto=${point.id}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Abrir impressora virtual
-            </a>
-          </div>
-        )}
-      </aside>
-    </div>
+        <QrPanel
+          seed={point.id}
+          address={`igreja.app/k/${point.id}`}
+          pending={isNew}
+          note="Este QR é do ponto para sempre: mudar nome, salas ou logo não muda o endereço. Use como quiser: no telão, num banner, num cartaz."
+        />
+      </div>
+    </ResponsiveFormSurface>
   );
 }
 
@@ -496,10 +393,7 @@ function PosterSheet({ name, small = false }: PosterSheetProps) {
         Check-in do Kids
       </p>
       <p className={small ? 'text-sm' : 'text-2xl'}>{name}</p>
-      <Qr
-        seed={name.length + 7}
-        className={small ? 'mx-auto w-28' : 'mx-auto w-72'}
-      />
+      <Qr seed={name} className={small ? 'mx-auto w-28' : 'mx-auto w-72'} />
       <ol
         className={
           small

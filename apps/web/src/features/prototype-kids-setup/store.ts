@@ -31,6 +31,10 @@ export interface ProtoChild {
   id: string;
   name: string;
   age: string;
+  years: number;
+  birth: string;
+  family: string;
+  visitor?: boolean;
   guardians: ProtoGuardian[];
   placementRoomId: string | null;
   ageRoomId: string | null;
@@ -50,7 +54,15 @@ export interface ProtoVisitor {
 
 export interface ProtoState {
   /** Ministry id → name, for every Ministry with check-in on. */
-  checkinMinistries: Record<string, { name: string; wrapUp: number }>;
+  checkinMinistries: Record<
+    string,
+    {
+      name: string;
+      wrapUp: number;
+      closeMode: 'inicio' | 'fim';
+      closeMin: number;
+    }
+  >;
   rooms: ProtoRoom[];
   points: ProtoPoint[];
   settings: {
@@ -75,7 +87,9 @@ export const BIG_SCREEN_SECTORS = [
 
 const seeded = (): ProtoState => ({
   // Igreja Semente's real "Kids" Ministry has the Sectors "Kids" and "Maternal".
-  checkinMinistries: { Kids: { name: 'Kids', wrapUp: 30 } },
+  checkinMinistries: {
+    Kids: { name: 'Kids', wrapUp: 30, closeMode: 'fim', closeMin: 30 },
+  },
   rooms: [
     room({
       id: 'maternal',
@@ -355,6 +369,9 @@ const CHILDREN: ProtoChild[] = [
     id: 'c1',
     name: 'Ana Souza',
     age: '1 ano',
+    years: 1,
+    birth: '14/06/2025',
+    family: 'Souza',
     guardians: [g({ name: 'Juliana Souza' }), g({ name: 'Pedro Souza' })],
     placementRoomId: null,
     ageRoomId: 'maternal',
@@ -379,6 +396,9 @@ const CHILDREN: ProtoChild[] = [
     id: 'c2',
     name: 'Bento Oliveira',
     age: '3 anos',
+    years: 3,
+    birth: '02/09/2023',
+    family: 'Oliveira',
     guardians: [g({ name: 'Carla Oliveira' }), g({ name: 'Rafael Oliveira' })],
     placementRoomId: 'maternal',
     ageRoomId: 'maternal',
@@ -397,6 +417,9 @@ const CHILDREN: ProtoChild[] = [
     id: 'c3',
     name: 'Clara Martins',
     age: '5 anos',
+    years: 5,
+    birth: '21/01/2021',
+    family: 'Martins',
     guardians: [
       g({ name: 'Fernanda Martins' }),
       g({ name: 'Lucas Martins', hasApp: false }),
@@ -421,6 +444,10 @@ const CHILDREN: ProtoChild[] = [
     id: 'c4',
     name: 'Davi Ferreira',
     age: '8 anos',
+    years: 8,
+    birth: '30/04/2018',
+    family: 'Ferreira',
+    visitor: true,
     guardians: [g({ name: 'Renata Ferreira' })],
     placementRoomId: null,
     ageRoomId: 'kids',
@@ -432,6 +459,9 @@ const CHILDREN: ProtoChild[] = [
     id: 'c5',
     name: 'Elisa Costa',
     age: '2 anos',
+    years: 2,
+    birth: '11/11/2024',
+    family: 'Costa',
     guardians: [g({ name: 'Bruna Costa' }), g({ name: 'Thiago Costa' })],
     placementRoomId: null,
     ageRoomId: 'maternal',
@@ -450,6 +480,9 @@ const CHILDREN: ProtoChild[] = [
     id: 'c6',
     name: 'Gael Ribeiro',
     age: '6 anos',
+    years: 6,
+    birth: '07/03/2020',
+    family: 'Ribeiro',
     guardians: [g({ name: 'Aline Ribeiro' })],
     placementRoomId: 'maternal',
     ageRoomId: 'kids',
@@ -466,6 +499,6 @@ const CHILDREN: ProtoChild[] = [
   },
 ];
 
-const KEY = 'prototype-kids-setup-v2';
+const KEY = 'prototype-kids-setup-v3';
 const saved = sessionStorage.getItem(KEY);
 state = saved ? (JSON.parse(saved) as ProtoState) : seeded();

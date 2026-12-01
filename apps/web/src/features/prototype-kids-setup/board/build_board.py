@@ -224,7 +224,7 @@ GUIDES = [
         "2. Depois leia as molduras roxas na ordem 1 a 5: é a igreja se preparando.",
         "3. Então o verde (a família) e o azul (a equipe), que se encontram nas setas laranja.",
         "Cada cartão diz o que a pessoa vê e por quê. Os códigos entre parênteses são as decisões das notas de jornada: S = configuração, D = responsável, V = equipe.",
-        "Cartões com borda VERMELHA têm uma escolha pendente: as opções estão lado a lado.",
+        "Onde está escrito \"decidido nesta revisão\" (ou na revisão das telas de configuração), uma decisão anterior mudou: por exemplo, a retirada é no ponto e a equipe escolhe a sala de quem não cabe em nenhuma.",
     ]),
     ("Quem é quem", "#f8f9fa", "#495057", [
         "Administração da igreja (ChurchAdmin): liga o check-in num ministério, cuida do cadastro e do telão.",
@@ -238,7 +238,8 @@ GUIDES = [
         "Impressora virtual: página aberta num aparelho do ponto onde as etiquetas aparecem para imprimir. O módulo de impressão vem por último.",
         "Código de retirada: novo a cada check-in, no app e na etiqueta do responsável.",
         "Chamada: a sala chama o responsável no celular; sem resposta, o número vai para o telão.",
-        "Configurar Kids: a lista do que falta. Nunca trava nada.",
+        "Vamos preparar o Kids: o passo a passo do que falta; some quando tudo está pronto. Nunca trava nada.",
+        "Pedido para o telão: número enviado à projeção, que marca recebido, na tela e feito; a sala pode pedir de novo.",
     ]),
 ]
 gx = X0

@@ -67,7 +67,10 @@ import { LegalSection } from '@/features/church-settings/components/legal-sectio
 import { LogoCard } from '@/features/church-settings/components/logo-card';
 import { SocialSection } from '@/features/church-settings/components/social-section';
 import { groupOrder } from '@/features/church-settings/contact-groups';
-import { SignupAndScreenSection } from '@/features/prototype-kids-setup/hosts';
+import {
+  BigScreenSection,
+  SignupSection,
+} from '@/features/prototype-kids-setup/hosts';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetChurchSettings200 } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
@@ -668,13 +671,23 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
             {/* PROTOTYPE (wayfinder #1095) */}
             <SectionCard
               id={'kids-signup' as 'legal'}
-              title="Cadastro e telão"
-              summary="Link de cadastro, pausa do cadastro e o setor do telão do Kids"
+              title="Cadastro"
+              summary="Link e QR de cadastro, e a pausa do cadastro"
               errors={0}
               open={kidsOpen}
               onToggle={() => setKidsOpen(!kidsOpen)}
             >
-              <SignupAndScreenSection />
+              <SignupSection />
+            </SectionCard>
+            <SectionCard
+              id={'kids-screen' as 'legal'}
+              title="Telão"
+              summary="Quem recebe os números do Kids para mostrar no telão"
+              errors={0}
+              open={kidsOpen}
+              onToggle={() => setKidsOpen(!kidsOpen)}
+            >
+              <BigScreenSection />
             </SectionCard>
             <p className="text-muted-foreground text-sm">
               {m.church_settings_programme_prefix()}{' '}

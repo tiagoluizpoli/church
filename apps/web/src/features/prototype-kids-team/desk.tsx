@@ -1,10 +1,13 @@
 // PROTOTYPE (wayfinder #1094). Balcão: desk check-in by the Kids team on duty (journeys §2, V8-V10),
 // as decided on #1094: one decision per screen (balcao-inicio → balcao-familia → balcao-feito).
+// Amended 2026-12-01: the point's team also does Retirada here, and holds a Child no open Room fits.
 import {
   Ban,
   Check as CheckIcon,
   CircleAlert,
+  Hourglass,
   MapPin,
+  PackageOpen,
   Printer,
   Search,
   UserPlus,
@@ -23,10 +26,12 @@ import {
   Panel,
   Phone,
   Qr,
+  ROOMS,
   Row,
   Stamps,
   useGo,
 } from './kit';
+import { PointPickup } from './room';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -320,6 +325,9 @@ function Start() {
   return (
     <Phone title="Check-in no balcão" back="sala-inicio">
       <PointLine />
+      <Go to="balcao-retirada" variant="outline">
+        <PackageOpen data-icon="inline-start" /> Retirada: alguém veio buscar
+      </Go>
       <Heading>Quem chegou?</Heading>
       <SearchBox value="souza" />
       <Panel>
@@ -733,6 +741,94 @@ function NoTag() {
   );
 }
 
+/** No open Room fits her age: she waits at the point while the team decides. */
+export function NoRoom() {
+  const [room, setRoom] = useState('');
+  const [outcome, setOutcome] = useState<'aceita' | 'recusada'>();
+  const open = ROOMS.filter((r) => r.point === 'Kids 0-4');
+  if (outcome)
+    return (
+      <Phone title="Check-in no balcão" back="balcao-inicio">
+        {outcome === 'aceita' ? (
+          <Notice>
+            <p className="flex items-center gap-2 font-bold">
+              <CheckIcon aria-hidden className="size-4" /> Lia entrou no {room}{' '}
+              · nº 47
+            </p>
+            <p>Leve a Lia até a sala. A etiqueta saiu aqui no balcão.</p>
+          </Notice>
+        ) : (
+          <Notice tone="warn">
+            <p className="font-bold">A Lia não entra hoje</p>
+            <p>
+              Avise a Fernanda com calma: hoje não há sala aberta para a idade
+              da Lia. Nenhum check-in foi feito.
+            </p>
+          </Notice>
+        )}
+        <Go to="balcao-inicio">Próxima família</Go>
+      </Phone>
+    );
+  return (
+    <Phone
+      title="Check-in no balcão"
+      back="balcao-inicio"
+      footer={
+        <>
+          <Button disabled={!room} onClick={() => setOutcome('aceita')}>
+            {room ? `Aceitar a Lia no ${room}` : 'Escolha a sala para aceitar'}
+          </Button>
+          <Button variant="ghost" onClick={() => setOutcome('recusada')}>
+            Não receber hoje e avisar a Fernanda
+          </Button>
+        </>
+      }
+    >
+      <PointLine />
+      <Notice tone="warn">
+        <p className="flex items-center gap-2 font-bold">
+          <Hourglass aria-hidden className="size-4" /> Lia Rocha, 5 anos:
+          nenhuma sala aberta para a idade dela
+        </p>
+        <p>
+          Ela espera aqui no balcão com a Fernanda (mãe) até a equipe decidir.
+          Ainda não entrou em nenhuma sala.
+        </p>
+      </Notice>
+      <Heading sub="Escolha qualquer sala deste ponto, ou não receba a Lia hoje.">
+        Em qual sala ela fica?
+      </Heading>
+      <div className="space-y-2" role="radiogroup" aria-label="Salas abertas">
+        {open.map((r) => (
+          // biome-ignore lint/a11y/useSemanticElements: prototype radio card
+          <button
+            key={r.name}
+            type="button"
+            role="radio"
+            aria-checked={room === r.name}
+            onClick={() => setRoom(r.name)}
+            className={cn(
+              'radius-control flex min-h-14 w-full items-center gap-3 border px-3 text-left',
+              room === r.name ? 'border-primary bg-primary/8' : 'bg-background',
+            )}
+          >
+            <span className="flex-1">
+              <span className="block font-bold">{r.name}</span>
+              <span className="block text-muted-foreground text-sm">
+                {r.ages} · {r.kids} de {r.capacity} lugares · {r.volunteers}{' '}
+                voluntários
+              </span>
+            </span>
+            {room === r.name ? (
+              <CheckIcon className="size-5 text-primary" />
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </Phone>
+  );
+}
+
 function Down() {
   return (
     <Phone title="Check-in no balcão" back="balcao-inicio">
@@ -776,6 +872,8 @@ export const DESK: Area = {
       () => <Family preset={SOUZA.authorised} />,
     ],
     ['balcao-feito', 'Balcão: check-in feito', Finished],
+    ['balcao-retirada', 'Balcão: retirada no ponto', PointPickup],
+    ['balcao-sem-sala', 'Criança sem sala aberta: equipe decide', NoRoom],
     ['balcao-ponto', 'Escolher o ponto do aparelho', PickPoint],
     ['balcao-sem-resultado', 'Busca sem resultado', NoResult],
     ['balcao-visitante', 'Cadastrar visitante', Visitor],

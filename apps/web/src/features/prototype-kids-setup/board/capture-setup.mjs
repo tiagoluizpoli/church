@@ -45,65 +45,53 @@ const running = (p) =>
   p.getByRole('switch', { name: /Culto em andamento/ }).click({ force: true });
 const fresh = (p) =>
   p.getByRole('button', { name: 'Igreja nova' }).click({ force: true });
+const editSwitch = (p) =>
+  p.getByRole('switch', { name: 'Check-in de crianças' }).click();
+const salaBtn = (p) =>
+  p.getByRole('button', { name: 'Sala', exact: true }).last().click();
+const editPoint = (p) =>
+  p.getByRole('button', { name: 'Editar' }).first().click();
 const JOBS = [
   ['ms-on', 'x', min('settings'), null, 'checkin'],
-  [
-    'ms-off-confirm',
-    'x',
-    min('settings'),
-    (p) => p.getByRole('switch', { name: 'Check-in de crianças' }).click(),
-    'viewport',
-  ],
+  ['ms-off-confirm', 'x', min('settings'), editSwitch, 'viewport'],
   [
     'ms-off-blocked',
     'x',
     min('settings'),
     async (p) => {
       await running(p);
-      await p.getByRole('switch', { name: 'Check-in de crianças' }).click();
+      await editSwitch(p);
     },
     'viewport',
   ],
-  ['church-signup', 'x', '/app/church-settings', null, 'signup'],
+  ['church-signup', 'x', '/app/church-settings', null, 'section:Cadastro'],
+  ['church-screen', 'x', '/app/church-settings', null, 'section:Telão'],
   ['estrutura', 'x', min('operational')],
-  [
-    'sala-dialog',
-    'x',
-    min('operational'),
-    (p) => p.getByRole('button', { name: 'Sala', exact: true }).last().click(),
-    'viewport',
-  ],
+  ['sala-dialog', 'x', min('operational'), salaBtn, 'viewport'],
   [
     'sala-blocked',
     'x',
     min('operational'),
     async (p) => {
       await running(p);
-      await p.getByRole('button', { name: 'Sala', exact: true }).last().click();
+      await salaBtn(p);
     },
     'viewport',
   ],
-  ['salas', 'x', '/app/kids?v=A&tela=salas'],
-  ['pontos', 'x', '/app/kids?v=A&tela=pontos'],
-  [
-    'ponto',
-    'A',
-    '/app/kids?v=A&f=dialogo&tela=pontos',
-    (p) => p.getByRole('button', { name: 'Editar' }).first().click(),
-    'viewport',
-  ],
-  ['ponto', 'B', '/app/kids?v=A&f=pagina&tela=ponto&id=p-03'],
+  ['salas', 'x', '/app/kids?tela=salas'],
+  ['pontos', 'x', '/app/kids?tela=pontos'],
+  ['ponto', 'x', '/app/kids?tela=pontos', editPoint, 'viewport'],
   [
     'ponto-blocked',
     'x',
-    '/app/kids?v=A&f=dialogo&tela=pontos',
+    '/app/kids?tela=pontos',
     async (p) => {
       await running(p);
-      await p.getByRole('button', { name: 'Editar' }).first().click();
+      await editPoint(p);
     },
     'viewport',
   ],
-  ['cartaz', 'x', '/app/kids?v=A&tela=cartaz&id=p-03'],
+  ['cartaz', 'x', '/app/kids?tela=cartaz&id=p-03'],
   [
     'impressora',
     'x',
@@ -113,16 +101,25 @@ const JOBS = [
         await p.getByRole('button', { name: 'Simular um check-in' }).click();
     },
   ],
-  ['area', 'A', '/app/kids?v=A&tela=inicio'],
-  ['area', 'B', '/app/kids?v=B&tela=inicio'],
-  ['area', 'C', '/app/kids?v=C&tela=inicio'],
-  ['area-nova', 'A', '/app/kids?v=A&tela=inicio', fresh],
-  ['area-nova', 'B', '/app/kids?v=B&tela=inicio', fresh],
-  ['area-nova', 'C', '/app/kids?v=C&tela=inicio', fresh],
-  ['config', 'x', '/app/kids?v=A&tela=config'],
-  ['criancas', 'x', '/app/kids?v=A&tela=criancas'],
-  ['crianca', 'x', '/app/kids?v=A&tela=crianca&id=c3'],
-  ['visitantes', 'x', '/app/kids?v=A&tela=visitantes'],
+  ['area', 'x', '/app/kids?tela=ao-vivo'],
+  ['preparar', 'x', '/app/kids?tela=preparar'],
+  ['area-nova', 'x', '/app/kids?tela=pontos', fresh],
+  ['preparar-nova', 'x', '/app/kids?tela=preparar', fresh],
+  ['config', 'x', '/app/kids?tela=config'],
+  ['criancas', 'x', '/app/kids?tela=criancas'],
+  [
+    'criancas-filtro',
+    'x',
+    '/app/kids?tela=criancas',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Situação' }).click();
+      await p
+        .getByRole('option', { name: 'Com restrição de retirada' })
+        .click();
+    },
+  ],
+  ['crianca', 'x', '/app/kids?tela=crianca&id=c3'],
+  ['visitantes', 'x', '/app/kids?tela=visitantes'],
 ];
 
 const errs = [];
@@ -138,9 +135,12 @@ for (const [tela, v, url, act, mode] of JOBS) {
   await p.addStyleTag({ content: HIDE });
   await p.waitForTimeout(150);
   const path = `${OUT}/setup--${tela}--${v}.jpg`;
-  if (mode === 'signup') {
+  if (mode?.startsWith('section:')) {
     await p
-      .locator('section', { hasText: 'Cadastro e telão' })
+      .locator('section')
+      .filter({
+        has: p.getByRole('heading', { name: mode.slice(8), exact: true }),
+      })
       .last()
       .screenshot({ path, type: 'jpeg', quality: 80 });
   } else if (mode === 'checkin') {

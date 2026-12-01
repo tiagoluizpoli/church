@@ -35,7 +35,7 @@ function groups(kidsMinistryId: string | undefined): MapGroup[] {
           note: 'Ministério Kids › Configurações',
         },
         {
-          label: 'Cadastro aberto e telão',
+          label: 'Cadastro (link e QR) e telão',
           href: '/app/church-settings',
           note: 'Configurações da igreja, perto do fim',
         },
@@ -45,13 +45,13 @@ function groups(kidsMinistryId: string | undefined): MapGroup[] {
       who: 'Líderes do Kids (líder de ministério com check-in ou admin)',
       entries: [
         {
-          label: 'Configurar Kids (o que falta)',
-          href: '/app/kids?v=B&f=dialogo&tela=inicio',
+          label: 'Vamos preparar o Kids (só enquanto falta algo)',
+          href: kids('preparar'),
         },
         { label: 'Ao vivo: quem está em cada sala', href: kids('ao-vivo') },
         { label: 'Salas da igreja', href: kids('salas') },
         {
-          label: 'Salas no setor e tempo de encerramento',
+          label: 'Salas no setor, fim do check-in e encerramento',
           href: ministry('operational'),
           note: 'Ministério Kids › Estrutura',
         },

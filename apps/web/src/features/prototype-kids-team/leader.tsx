@@ -1,5 +1,7 @@
 // PROTOTYPE (wayfinder #1094). Kids leader screens as decided: live view as one list (phone and
 // desktop), Home card, and the single screens a leader acts from. Fake data, nothing is saved.
+// Amended 2026-12-01: a Child no open Room fits waits at the point and its team decides (no leader
+// alert); live counts are badges so they don't read as capacity.
 import {
   AlertTriangle,
   BellRing,
@@ -13,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { NoRoom } from './desk';
 import {
   type Area,
   Check,
@@ -29,6 +32,7 @@ import {
   Stamps,
   useGo,
 } from './kit';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
@@ -37,14 +41,6 @@ import { cn } from '@/lib/utils';
 // ── Fake live state ────────────────────────────────────────────────────────
 
 const ALERTS = [
-  {
-    id: 'fora-da-faixa',
-    title: 'Lia Rocha está fora da faixa no Maternal',
-    detail:
-      '5 anos · nenhuma sala aberta serve a idade · ficou na 1ª sala do ponto',
-    when: 'há 4 min',
-    to: 'lider-fora-da-faixa',
-  },
   {
     id: 'chamar',
     title: 'Retirada Kids 0-4 chamou a liderança',
@@ -73,6 +69,19 @@ const CALLS = MATERNAL.filter((k) => k.call).map((k) => ({
 }));
 
 const AWAITING = 4;
+const KIDS_NOW = ROOMS.reduce((sum, r) => sum + r.kids, 0);
+const SEATS = ROOMS.reduce((sum, r) => sum + r.capacity, 0);
+
+/** Real counts as badges, so "67 em 4 salas" is never read as capacity. */
+function LiveCounts() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Badge>{KIDS_NOW} crianças agora</Badge>
+      <Badge variant="outline">{ROOMS.length} salas abertas</Badge>
+      <Badge variant="outline">{SEATS} lugares</Badge>
+    </div>
+  );
+}
 
 function RoomLine({ r }: { r: (typeof ROOMS)[number] }) {
   const over = r.kids > r.capacity;
@@ -80,7 +89,7 @@ function RoomLine({ r }: { r: (typeof ROOMS)[number] }) {
     <span>
       {r.name} ·{' '}
       <span className={cn(over && 'font-bold text-destructive')}>
-        {r.kids}/{r.capacity} crianças
+        {r.kids} de {r.capacity} lugares
       </span>{' '}
       · {r.volunteers} {r.volunteers === 1 ? 'voluntário' : 'voluntários'}
     </span>
@@ -243,6 +252,7 @@ function LivePhone() {
   return (
     <Phone title="Kids agora" back="lider-inicio">
       <Heading sub="Culto das 10h · atualizado agora">Kids agora</Heading>
+      <LiveCounts />
       <Live />
     </Phone>
   );
@@ -274,9 +284,8 @@ function LiveDesktop() {
         </header>
         <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6 text-sm">
           <Panel>
-            <Heading sub="Culto das 10h · 67 crianças em 4 salas · atualizado agora">
-              Kids agora
-            </Heading>
+            <Heading sub="Culto das 10h · atualizado agora">Kids agora</Heading>
+            <LiveCounts />
           </Panel>
           <Live wide />
         </main>
@@ -292,9 +301,10 @@ function LeaderHome() {
     <Phone>
       <Panel className="border-primary/15 bg-primary/8">
         <h2 className="font-bold text-base">Kids agora</h2>
+        <LiveCounts />
         <p>
-          67 crianças em 4 salas · <strong>{ALERTS.length} alertas</strong> ·
-          Maternal acima da capacidade
+          <strong>{ALERTS.length} alertas</strong> · Maternal com mais crianças
+          que lugares
         </p>
         <Go to="lider-ao-vivo">Abrir Kids agora</Go>
       </Panel>
@@ -337,51 +347,6 @@ function AlertDetail() {
           placeholder="Ex.: a mãe achou o código no app"
         />
       </div>
-    </Phone>
-  );
-}
-
-function OutOfRange() {
-  const go = useGo();
-  const others = ROOMS.filter((r) => r.name !== 'Maternal');
-  return (
-    <Phone title="Criança fora da faixa" back="lider-ao-vivo">
-      <Heading sub="5 anos · check-in no ponto Kids 0-4 · está no Maternal (3-4 anos)">
-        Lia Rocha
-      </Heading>
-      <Notice tone="warn">
-        <p>
-          Nenhuma sala aberta serve 5 anos neste ponto, então a Lia entrou na
-          primeira sala do ponto e já está na lista do Maternal. Mova para outra
-          sala ou deixe onde está.
-        </p>
-      </Notice>
-      <Panel className="divide-y">
-        <h2 className="pb-1 font-bold">Mover para outra sala</h2>
-        {others.map((r) => (
-          <Row
-            key={r.name}
-            title={r.name}
-            detail={`${r.point} · ${r.ages} · ${r.kids}/${r.capacity}`}
-            action={
-              <Button
-                variant="outline"
-                size="touch"
-                onClick={() => go('lider-ao-vivo')}
-              >
-                Mover
-              </Button>
-            }
-          />
-        ))}
-      </Panel>
-      <Go to="lider-ao-vivo" variant="outline">
-        Deixar no Maternal
-      </Go>
-      <p className="text-muted-foreground">
-        As duas opções resolvem o alerta. Quem precisa sempre de outra sala
-        ganha uma sala fixa na página da criança.
-      </p>
     </Phone>
   );
 }
@@ -664,7 +629,11 @@ export const LEADER: Area = {
     ['lider-ao-vivo-desktop', 'Kids agora no computador', LiveDesktop, true],
     ['lider-inicio', 'Início da liderança', LeaderHome],
     ['lider-alerta', 'Alerta: chamaram a liderança', AlertDetail],
-    ['lider-fora-da-faixa', 'Criança fora da faixa', OutOfRange],
+    [
+      'lider-fora-da-faixa',
+      'Criança sem sala aberta (o balcão decide)',
+      NoRoom,
+    ],
     ['lider-nao-encerrado', 'Check-in não encerrado', Unclosed],
     ['lider-liberar', 'Liberar sem código', Release],
     ['lider-escala', 'Equipe da sala agora', Staffing],

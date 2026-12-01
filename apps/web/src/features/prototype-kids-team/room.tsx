@@ -1,5 +1,6 @@
 // PROTOTYPE (wayfinder #1094). Room and door: the room's people on a service day.
 // As decided on #1094: the tabbed Room hub (Lista / Retirada / Chamadas) with one "Escanear" on top.
+// Amended 2026-12-01: Retirada is the check-in point's job; the room tab is the fallback.
 import {
   BellRing,
   Check as CheckIcon,
@@ -30,6 +31,11 @@ import {
 } from './kit';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -96,7 +102,7 @@ function Facts({ kid }: { kid: Kid }) {
   );
 }
 
-function KidRow({ kid, outOfRange }: { kid: Kid; outOfRange?: boolean }) {
+function KidRow({ kid }: { kid: Kid }) {
   const go = useGo();
   return (
     <button
@@ -112,14 +118,6 @@ function KidRow({ kid, outOfRange }: { kid: Kid; outOfRange?: boolean }) {
       <span className="flex flex-col items-end gap-1">
         <CallChip kid={kid} />
         {kid.noTag ? <NoTag /> : null}
-        {outOfRange ? (
-          <Badge
-            variant="outline"
-            className="border-amber-600/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-          >
-            fora da faixa · {kid.age}
-          </Badge>
-        ) : null}
       </span>
       <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
     </button>
@@ -138,34 +136,15 @@ function AwaitingRow({ kid }: { kid: Kid }) {
   );
 }
 
-/** No open Room fits his age, so he went to the point's first Room with a Kids alert. */
-const lucas: Kid = {
-  id: 'lucas',
-  name: 'Lucas Pereira',
-  age: '5 anos',
-  n: 61,
-  care: [],
-  guardians: ['Renata Pereira'],
-};
-
 function RoomList() {
   return (
-    <div className="space-y-3">
-      <Notice tone="warn">
-        <p>
-          <strong>Lucas (5 anos)</strong> ficou no Maternal: nenhuma sala aberta
-          é da idade dele. A liderança foi avisada e pode mudá-lo de sala.
-        </p>
-      </Notice>
-      <div className="divide-y">
-        {present.map((k) => (
-          <KidRow key={k.id} kid={k} />
-        ))}
-        <KidRow kid={lucas} outOfRange />
-        {awaiting.map((k) => (
-          <AwaitingRow key={k.id} kid={k} />
-        ))}
-      </div>
+    <div className="divide-y">
+      {present.map((k) => (
+        <KidRow key={k.id} kid={k} />
+      ))}
+      {awaiting.map((k) => (
+        <AwaitingRow key={k.id} kid={k} />
+      ))}
     </div>
   );
 }
@@ -188,11 +167,42 @@ function CodeBar() {
   );
 }
 
+/** Start of a Retirada: the same at the point's balcão and, when needed, in the room. */
+function PickupScan() {
+  return (
+    <>
+      <p>
+        Escaneie o código de retirada ou a etiqueta do responsável. Se a câmera
+        não ler, digite:
+      </p>
+      <CodeBar />
+      <p className="text-muted-foreground">
+        Retirada do ponto Kids 0-4: vale para o Berçário e o Maternal.
+      </p>
+    </>
+  );
+}
+
+/** The point's team hands Children over at the balcão: the main place for Retirada. */
+export function PointPickup() {
+  return (
+    <Phone title="Retirada no ponto Kids 0-4" back="inicio-balcao">
+      <Heading sub="Quem vem buscar passa aqui no balcão. A equipe do ponto confere e entrega.">
+        Retirada no ponto Kids 0-4
+      </Heading>
+      <Go to="escanear" className="h-12 text-base">
+        <ScanLine data-icon="inline-start" /> Escanear
+      </Go>
+      <PickupScan />
+    </Phone>
+  );
+}
+
 function RoomCard() {
   return (
     <Panel>
       <h2 className="font-bold text-base">
-        Você está no Maternal · {present.length + 1} crianças
+        Você está no Maternal · {present.length} crianças
       </h2>
       <p className="text-muted-foreground">
         Ponto Kids 0-4 · {awaiting.length} a caminho · culto das 10h
@@ -200,9 +210,12 @@ function RoomCard() {
       <div className="grid grid-cols-2 gap-2">
         <Go to="sala-lista">Lista da sala</Go>
         <Go to="retirada" variant="outline">
-          Retirada
+          Retirada pela sala
         </Go>
       </div>
+      <p className="text-muted-foreground text-xs">
+        A retirada é feita no balcão do ponto. Pela sala, só se precisar.
+      </p>
     </Panel>
   );
 }
@@ -215,7 +228,7 @@ function HubTabs({ tab }: { tab: 'lista' | 'retirada' }) {
       </Go>
       <Tabs defaultValue={tab}>
         <TabsList className="h-11! w-full">
-          <TabsTrigger value="lista">Lista ({present.length + 1})</TabsTrigger>
+          <TabsTrigger value="lista">Lista ({present.length})</TabsTrigger>
           <TabsTrigger value="retirada">Retirada</TabsTrigger>
           <TabsTrigger value="chamadas">Chamadas ({calls.length})</TabsTrigger>
         </TabsList>
@@ -223,14 +236,13 @@ function HubTabs({ tab }: { tab: 'lista' | 'retirada' }) {
           <RoomList />
         </TabsContent>
         <TabsContent value="retirada" className="space-y-4 pt-2">
-          <p>
-            Escaneie o código de retirada ou a etiqueta do responsável. Se a
-            câmera não ler, digite:
-          </p>
-          <CodeBar />
-          <p className="text-muted-foreground">
-            Retirada do ponto Kids 0-4: vale para o Berçário e o Maternal.
-          </p>
+          <Notice>
+            <p>
+              A retirada é feita no balcão do ponto Kids 0-4. Use aqui só quando
+              precisar entregar pela sala.
+            </p>
+          </Notice>
+          <PickupScan />
         </TabsContent>
         <TabsContent value="chamadas" className="divide-y">
           {calls.map((k) => (
@@ -316,11 +328,12 @@ function HomeDesk() {
           37 crianças no ponto · culto das 10h
         </p>
         <div className="grid grid-cols-2 gap-2">
-          <Go to="balcao-inicio">Check-in no balcão</Go>
-          <Go to="retirada" variant="outline">
-            Retirada
-          </Go>
+          <Go to="balcao-inicio">Check-in</Go>
+          <Go to="balcao-retirada">Retirada</Go>
         </div>
+        <p className="text-muted-foreground text-xs">
+          Aqui no balcão você recebe as crianças e entrega na saída.
+        </p>
       </Panel>
     </Phone>
   );
@@ -435,11 +448,11 @@ function Move() {
             <span className="min-w-0 flex-1">
               <span className="block font-bold">{r.name}</span>
               <span className="text-muted-foreground">
-                {r.ages} · ponto {r.point} · {r.kids}/{r.capacity} crianças
+                {r.ages} · ponto {r.point} · {r.kids} de {r.capacity} lugares
               </span>
             </span>
             {r.kids > r.capacity ? (
-              <Badge variant="outline">acima da capacidade</Badge>
+              <Badge variant="outline">acima dos lugares</Badge>
             ) : null}
           </button>
         ))}
@@ -513,6 +526,7 @@ type CallState =
   | 'nao-pode'
   | 'sem-resposta'
   | 'tela-enviada'
+  | 'tela-feita'
   | 'tela-ninguem'
   | 'sem-celular';
 
@@ -545,9 +559,13 @@ function GuardianLine({
 }
 
 function CallFollowUp({ state }: { state: CallState }) {
-  const unanswered = ['sem-resposta', 'tela-enviada', 'tela-ninguem'].includes(
-    state,
-  );
+  const [askedAgain, setAskedAgain] = useState(false);
+  const unanswered = [
+    'sem-resposta',
+    'tela-enviada',
+    'tela-feita',
+    'tela-ninguem',
+  ].includes(state);
   const noPush = state === 'sem-celular';
   const status = {
     aguardando: 'Enviada há 40 s · aguardando resposta',
@@ -555,6 +573,7 @@ function CallFollowUp({ state }: { state: CallState }) {
     'nao-pode': 'Os dois responderam: "Não posso ir"',
     'sem-resposta': 'Sem resposta há 2 min',
     'tela-enviada': 'Sem resposta há 2 min',
+    'tela-feita': 'Sem resposta há 4 min',
     'tela-ninguem': 'Sem resposta há 2 min',
     'sem-celular': 'Nenhum responsável recebe chamada no celular',
   }[state];
@@ -601,10 +620,27 @@ function CallFollowUp({ state }: { state: CallState }) {
             <CheckIcon aria-hidden className="size-4" /> Enviado para Carlos
             (Projeção)
           </p>
-          <p>
-            Na tela: 23 · Ana. O número sai da página Tela quando a chamada
-            acabar.
-          </p>
+          <p>Pedido 23 · Ana · Carlos já pôs na tela.</p>
+        </Notice>
+      ) : null}
+      {state === 'tela-feita' ? (
+        <Notice>
+          {askedAgain ? (
+            <p className="flex items-center gap-2 font-bold">
+              <CheckIcon aria-hidden className="size-4" /> Pedido de novo: 23 ·
+              Ana voltou para a lista do Carlos como novo
+            </p>
+          ) : (
+            <>
+              <p className="font-bold">
+                Carlos (Projeção) marcou 23 · Ana como feito
+              </p>
+              <p>Ainda precisa do número no telão? Peça de novo.</p>
+              <Button variant="outline" onClick={() => setAskedAgain(true)}>
+                <MonitorUp data-icon="inline-start" /> Pedir de novo
+              </Button>
+            </>
+          )}
         </Notice>
       ) : null}
       {state === 'tela-ninguem' ? (
@@ -712,7 +748,7 @@ function PickupList({
   return (
     <Phone
       title="Retirada · código H7K 4MX"
-      back="retirada"
+      back="balcao-retirada"
       footer={
         restricted ? (
           <Go to="lideranca-chamada" variant="outline">
@@ -733,7 +769,7 @@ function PickupList({
         </div>
       ) : null}
       <Panel>
-        <h2 className="font-bold">Quem está na porta?</h2>
+        <h2 className="font-bold">Quem veio buscar?</h2>
         <p className="text-muted-foreground">
           Confira rosto e nome e toque na pessoa. Autorizados mostram documento.
         </p>
@@ -807,7 +843,7 @@ function PickupList({
         />
         {adult || delivered ? null : (
           <p className="text-muted-foreground">
-            Escolha quem está na porta para entregar.
+            Escolha quem veio buscar para entregar.
           </p>
         )}
       </Panel>
@@ -822,7 +858,7 @@ function PickupList({
 
 function PickupClosed() {
   return (
-    <Phone title="Retirada · código R3D 9PK" back="retirada">
+    <Phone title="Retirada · código R3D 9PK" back="balcao-retirada">
       <Notice>
         <p className="flex items-center gap-2 font-bold">
           <CheckIcon aria-hidden className="size-4" /> Bento entregue para Paula
@@ -830,24 +866,24 @@ function PickupClosed() {
         </p>
         <p>Check-in encerrado. Era a última criança.</p>
       </Notice>
-      <Go to="retirada">Próxima retirada</Go>
+      <Go to="balcao-retirada">Próxima retirada</Go>
     </Phone>
   );
 }
 
 function PickupNoMatch() {
   return (
-    <Phone title="Retirada" back="retirada">
+    <Phone title="Retirada" back="balcao-retirada">
       <Heading sub="Não entregue nenhuma criança. A liderança confere a pessoa e decide.">
         Código não encontrado
       </Heading>
       <p className="text-muted-foreground">
-        Sem código, ou quem está na porta não está na lista: chame a liderança.
+        Sem código, ou quem veio buscar não está na lista: chame a liderança.
       </p>
       <Go to="lideranca-chamada">
         <ShieldAlert data-icon="inline-start" /> Chamar liderança
       </Go>
-      <Go to="retirada" variant="outline">
+      <Go to="balcao-retirada" variant="outline">
         Digitar de novo
       </Go>
     </Phone>
@@ -856,12 +892,12 @@ function PickupNoMatch() {
 
 function LeaderCalled() {
   return (
-    <Phone title="Liderança chamada" back="retirada">
+    <Phone title="Liderança chamada" back="balcao-retirada">
       <Notice>
         <p className="font-bold">Liderança avisada</p>
         <p>
-          Rita e Paulo (líderes de hoje) receberam: "Chamar liderança · porta do
-          ponto Kids 0-4". Peça para a pessoa aguardar na porta.
+          Rita e Paulo (líderes de hoje) receberam: "Chamar liderança · balcão
+          do ponto Kids 0-4". Peça para a pessoa aguardar no balcão.
         </p>
       </Notice>
       <Go to="lider-ao-vivo" variant="ghost">
@@ -877,7 +913,10 @@ function ScreenPush() {
     <div className="flex flex-1 flex-col gap-3 bg-neutral-900 p-4 pt-16 text-white">
       <p className="text-center font-bold text-5xl tabular-nums">10:47</p>
       <p className="mb-6 text-center text-white/70">domingo, 14 de dezembro</p>
-      {[['Mostrar na tela: 23 · Ana', 'agora']].map(([text, when]) => (
+      {[
+        ['Pedido de novo · mostrar na tela: 18 · Elisa', 'agora'],
+        ['Mostrar na tela: 23 · Ana', 'há 2 min'],
+      ].map(([text, when]) => (
         <div
           key={text}
           className="radius-surface flex gap-3 bg-white/12 p-3 backdrop-blur"
@@ -900,31 +939,110 @@ function ScreenPush() {
   );
 }
 
+type RequestState = 'novo' | 'recebido' | 'na-tela' | 'feito';
+
+interface ScreenRequest {
+  n: number;
+  name: string;
+  since: string;
+  state: RequestState;
+  /** The room asked again after it was done. */
+  again?: boolean;
+}
+
+const REQUEST_LABEL: Record<RequestState, string> = {
+  novo: 'Novo',
+  recebido: 'Recebido',
+  'na-tela': 'Na tela',
+  feito: 'Feito',
+};
+
+const NEXT_STEP: Record<
+  Exclude<RequestState, 'feito'>,
+  [string, RequestState]
+> = {
+  novo: ['Recebi', 'recebido'],
+  recebido: ['Pus na tela', 'na-tela'],
+  'na-tela': ['Feito', 'feito'],
+};
+
+interface RequestRowProps {
+  r: ScreenRequest;
+  onMove: (state: RequestState) => void;
+}
+
+function RequestRow({ r, onMove }: RequestRowProps) {
+  const next = r.state === 'feito' ? null : NEXT_STEP[r.state];
+  return (
+    <div className="flex min-h-16 items-center gap-3 py-2">
+      <span className="w-14 font-bold text-3xl tabular-nums">{r.n}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{r.name}</span>
+        <span className="flex flex-wrap items-center gap-1 text-muted-foreground">
+          <Badge variant={r.state === 'novo' ? 'default' : 'outline'}>
+            {REQUEST_LABEL[r.state]}
+          </Badge>
+          {r.again && r.state !== 'feito' ? (
+            <Badge variant="secondary">pedido de novo</Badge>
+          ) : null}
+          {r.since}
+        </span>
+      </span>
+      {next ? (
+        <Button
+          variant={r.state === 'novo' ? 'default' : 'outline'}
+          onClick={() => onMove(next[1])}
+        >
+          {next[0]}
+        </Button>
+      ) : (
+        <Button variant="outline" onClick={() => onMove('recebido')}>
+          Reabrir
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The Projeção volunteer's to-do list: Novo → Recebido → Na tela → Feito. */
 function ScreenPage() {
-  const open = [
-    { n: 23, name: 'Ana', since: 'há 2 min' },
-    { n: 39, name: 'Gabriela', since: 'agora' },
-  ];
+  const [requests, setRequests] = useState<ScreenRequest[]>([
+    { n: 18, name: 'Elisa', since: 'agora', state: 'novo', again: true },
+    { n: 39, name: 'Gabriela', since: 'há 1 min', state: 'recebido' },
+    { n: 23, name: 'Ana', since: 'há 2 min', state: 'na-tela' },
+    { n: 27, name: 'Felipe', since: 'há 9 min', state: 'feito' },
+  ]);
+  const move = (n: number) => (state: RequestState) =>
+    setRequests(requests.map((r) => (r.n === n ? { ...r, state } : r)));
+  const open = requests.filter((r) => r.state !== 'feito');
+  const done = requests.filter((r) => r.state === 'feito');
   return (
     <Phone title="Tela" back="sala-inicio">
-      <Heading sub="Você está na Projeção. Números para mostrar no telão agora.">
-        Na tela agora
+      <Heading sub="Você está na Projeção. Cada pedido é um número para mostrar no telão.">
+        Pedidos para o telão
       </Heading>
       <div className="divide-y">
-        {open.map((c) => (
-          <div key={c.n} className="flex min-h-16 items-center gap-3 py-2">
-            <span className="w-16 font-bold text-3xl tabular-nums">{c.n}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-bold">{c.name}</span>
-              <span className="text-muted-foreground">{c.since}</span>
-            </span>
-          </div>
+        {open.map((r) => (
+          <RequestRow key={r.n} r={r} onMove={move(r.n)} />
         ))}
       </div>
       <p className="text-muted-foreground">
-        A lista se atualiza sozinha. Quando a chamada acaba, o número some
-        daqui: tire do telão.
+        Toque em "Recebi" para a sala saber que você viu. "Feito" só tira o
+        pedido da sua lista: ninguém é avisado.
       </p>
+      <Collapsible>
+        <CollapsibleTrigger
+          render={<Button variant="ghost" className="w-full justify-between" />}
+        >
+          Feitos ({done.length})
+          <ChevronRight aria-hidden className="size-4" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="divide-y">
+          {done.map((r) => (
+            <RequestRow key={r.n} r={r} onMove={move(r.n)} />
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
     </Phone>
   );
 }
@@ -936,7 +1054,11 @@ export const ROOM: Area = {
   screens: [
     ['sala-inicio', 'Início: voluntário da sala', screen(<HomeRoom />)],
     ['sala-lista', 'Lista da sala', screen(<HubTabs tab="lista" />)],
-    ['retirada', 'Retirada', screen(<HubTabs tab="retirada" />)],
+    [
+      'retirada',
+      'Retirada pela sala (se precisar)',
+      screen(<HubTabs tab="retirada" />),
+    ],
     ['escanear', 'Escanear', screen(<Scan />)],
     [
       'escanear-crianca',
@@ -980,6 +1102,11 @@ export const ROOM: Area = {
       screen(<CallFollowUp state="tela-enviada" />),
     ],
     [
+      'chamada-tela-feita',
+      'Chamada: telão marcou feito (pedir de novo)',
+      screen(<CallFollowUp state="tela-feita" />),
+    ],
+    [
       'chamada-tela-ninguem',
       'Chamada: ninguém na projeção',
       screen(<CallFollowUp state="tela-ninguem" />),
@@ -1018,6 +1145,6 @@ export const ROOM: Area = {
     ],
     ['lideranca-chamada', 'Liderança chamada', screen(<LeaderCalled />)],
     ['tela-push', 'Projeção: notificações', screen(<ScreenPush />)],
-    ['tela', 'Projeção: página Tela', screen(<ScreenPage />)],
+    ['tela', 'Projeção: pedidos para o telão', screen(<ScreenPage />)],
   ],
 };

@@ -1,9 +1,9 @@
 // PROTOTYPE (wayfinder #1095): pieces mounted inside existing pages (Ministry settings and
 // Structure, Church settings). Fake state keyed by the real Ministry/Sector ids. Never merge.
 import { Link } from '@tanstack/react-router';
-import { Copy, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useState } from 'react';
-import { KidsLink, NumberField, ProtoBar, SwitchRow } from './kit';
+import { KidsLink, NumberField, ProtoBar, QrPanel, SwitchRow } from './kit';
 import {
   ageLabel,
   BIG_SCREEN_SECTORS,
@@ -73,7 +73,8 @@ export function CheckinSwitchSection({
   const setOn = (next: boolean) =>
     update((st) => {
       const rest = { ...st.checkinMinistries };
-      if (next) rest[name] = { name, wrapUp: 30 };
+      if (next)
+        rest[name] = { name, wrapUp: 30, closeMode: 'fim', closeMin: 30 };
       else delete rest[name];
       return { checkinMinistries: rest };
     });
@@ -159,23 +160,58 @@ export function WrapUpPanel({ ministryId }: WrapUpPanelProps) {
   const name = useMinistry({ ministryId }).data?.name ?? '';
   const entry = s.checkinMinistries[name];
   if (!entry) return null;
+  const patch = (change: Partial<typeof entry>) =>
+    update((st) => ({
+      checkinMinistries: {
+        ...st.checkinMinistries,
+        [name]: { ...entry, ...change },
+      },
+    }));
   return (
-    <section className="surface-panel space-y-3 p-4 md:col-span-2">
+    <section className="surface-panel space-y-4 p-4 md:col-span-2">
       <h2 className="font-semibold text-lg">Check-in do Kids</h2>
+      <fieldset className="space-y-2">
+        <legend className="font-medium text-sm">Fim do check-in</legend>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          As salas deste ministério param de receber crianças
+          <NumberField
+            id="close-min"
+            label=""
+            unit="minutos"
+            value={entry.closeMin}
+            onChange={(v) => patch({ closeMin: v ?? 0 })}
+          />
+          <Select
+            value={entry.closeMode}
+            onValueChange={(v) => patch({ closeMode: v as 'inicio' | 'fim' })}
+          >
+            <SelectTrigger aria-label="A partir de" className="w-auto">
+              <SelectValue>
+                {(v: string) =>
+                  v === 'inicio'
+                    ? 'depois que o culto começa'
+                    : 'antes de o culto terminar'
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="inicio">depois que o culto começa</SelectItem>
+              <SelectItem value="fim">antes de o culto terminar</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="text-muted-foreground text-xs">
+          Quem já fez check-in fica até a retirada. Depois disso, o QR do ponto
+          avisa que o check-in deste culto acabou.
+        </p>
+      </fieldset>
       <NumberField
         id="wrap-up"
         label="Tempo de encerramento depois do último turno"
         hint="Até lá a equipe ainda pode fazer a retirada. Se cruzar com o próximo turno, a escala avisa."
         unit="minutos"
         value={entry.wrapUp}
-        onChange={(v) =>
-          update((st) => ({
-            checkinMinistries: {
-              ...st.checkinMinistries,
-              [name]: { ...entry, wrapUp: v ?? 0 },
-            },
-          }))
-        }
+        onChange={(v) => patch({ wrapUp: v ?? 0 })}
       />
       <ProtoBar />
     </section>
@@ -369,46 +405,56 @@ export function RoomDialog({
 }
 
 /** Church settings (ChurchAdmin): sign-up link and pause (S9), big-screen Sector (V17). */
-export function SignupAndScreenSection() {
+/** Church settings (ChurchAdmin): the sign-up link, its raw QR, and the pause (S9). */
+export function SignupSection() {
   const s = useProto();
   const link = 'igreja.app/c/ibn-centro/cadastro';
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <p className="font-medium text-sm">Link de cadastro</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="rounded-md bg-muted px-2 py-1.5 text-xs">
+    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <p className="font-medium text-sm">Link de cadastro</p>
+          <code className="inline-block rounded-md bg-muted px-2 py-1.5 text-xs">
             {link}
           </code>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => navigator.clipboard?.writeText(link)}
-          >
-            <Copy /> Copiar
-          </Button>
+          <p className="text-muted-foreground text-xs">
+            Quem se cadastra por aqui (ou pelo QR de um ponto do Kids) já entra
+            como membro. Baixe o QR e use do jeito da sua igreja: no telão antes
+            do culto, num banner, num cartaz.
+          </p>
           <Button type="button" variant="outline" size="sm">
-            <Printer /> Imprimir cartaz
+            <Printer /> Imprimir cartaz simples
           </Button>
         </div>
-        <p className="text-muted-foreground text-xs">
-          Quem se cadastra por aqui (ou pelo QR de um ponto do Kids) já entra
-          como membro.
-        </p>
+        <SwitchRow
+          label="Cadastro aberto"
+          hint={
+            s.signupOpen
+              ? 'Qualquer pessoa com o link pode criar a conta.'
+              : 'Pausado: o link e os pontos do Kids mostram "Cadastro pausado, fale com a igreja". Quem já tem conta entra normalmente.'
+          }
+          checked={s.signupOpen}
+          onChange={(signupOpen) => update(() => ({ signupOpen }))}
+        />
       </div>
-      <SwitchRow
-        label="Cadastro aberto"
-        hint={
-          s.signupOpen
-            ? 'Qualquer pessoa com o link pode criar a conta.'
-            : 'Pausado: o link e os pontos do Kids mostram "Cadastro pausado, fale com a igreja". Quem já tem conta entra normalmente.'
-        }
-        checked={s.signupOpen}
-        onChange={(signupOpen) => update(() => ({ signupOpen }))}
+      <QrPanel
+        seed="cadastro"
+        address={link}
+        note="O endereço não muda. Pausar o cadastro não invalida o QR."
       />
+    </div>
+  );
+}
+
+/** Church settings (ChurchAdmin): which Sector's person on duty gets Big-screen requests (V17). */
+export function BigScreenSection() {
+  const s = useProto();
+  return (
+    <div className="space-y-4">
       <div className="space-y-1.5">
-        <p className="font-medium text-sm">Telão do Kids</p>
+        <p className="font-medium text-sm">
+          Quem recebe os pedidos para o telão
+        </p>
         <Select
           value={s.bigScreenSectorId ?? 'nenhum'}
           onValueChange={(v) =>

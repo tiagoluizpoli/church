@@ -175,6 +175,14 @@
           "why": "Rosa (autorizada até 31/12) trouxe as crianças: o check-in fica \"trazido por Rosa\" e todos os responsáveis recebem as chamadas, mesmo quem desligou. Ninguém fica preso à regra de não sair da família (D19).",
           "col": 1,
           "row": 2
+        },
+        {
+          "key": "sem-sala",
+          "shots": [["kids-equipe", "balcao-sem-sala", "A"]],
+          "title": "Criança sem sala aberta para a idade",
+          "why": "A criança não cabe em nenhuma sala aberta: ela espera no balcão com quem trouxe. A equipe do ponto aceita e escolhe qualquer sala aberta que o ponto atende (vê lugares e voluntários de cada uma), ou não recebe hoje e avisa o responsável. O app nunca escolhe a sala sozinho (decidido na revisão das telas de configuração).",
+          "col": 0,
+          "row": 2
         }
       ],
       "edges": [
@@ -188,7 +196,8 @@
         ["familia", "ausente"],
         ["feito", "sem-etiqueta", "impressora falhou"],
         ["feito", "reimprimir", "etiqueta perdida"],
-        ["familia", "autorizado", "quem trouxe é autorizada"]
+        ["familia", "autorizado", "quem trouxe é autorizada"],
+        ["familia", "sem-sala", "nenhuma sala cabe"]
       ],
       "links": [
         {
@@ -350,7 +359,7 @@
           "key": "tela-enviada",
           "shots": [["kids-equipe", "chamada-tela-enviada", "A"]],
           "title": "Mostrada na tela",
-          "why": "Vai uma notificação para quem está escalado na projeção: \"enviado para Carlos (Projeção)\" (V17).",
+          "why": "Vai uma notificação para quem está escalado na projeção: \"enviado para Carlos (Projeção)\" (V17). A sala acompanha o estado do pedido: recebido, na tela, feito.",
           "col": 1,
           "row": 2
         },
@@ -404,14 +413,14 @@
     {
       "id": "t-retirada",
       "side": "team",
-      "title": "Retirada: entregar na porta",
-      "about": "A Retirada é do ponto: as pessoas de todas as salas que um ponto atende dividem a porta (V11). Escaneia ou digita o código de retirada (ou a etiqueta do responsável), toca no adulto que está na porta (\"É esta pessoa\") entre responsáveis e autorizados com foto, e só então entrega criança por criança. O check-in fecha na última entrega. Responsável com restrição não pode ser escolhido; sem código ou sem correspondência: recusa e chama a liderança (V12).",
+      "title": "Retirada: no balcão do ponto",
+      "about": "A Retirada é do ponto: o responsável volta ao mesmo lugar onde deixou a criança, e a equipe do balcão do ponto faz a entrega (V11) (decidido na revisão das telas de configuração). Escaneia ou digita o código de retirada (ou a etiqueta do responsável), escolhe quem veio buscar entre responsáveis e autorizados com foto, e só então entrega criança por criança. O check-in fecha na última entrega. Responsável com restrição não pode ser escolhido; sem código ou sem correspondência: recusa e chama a liderança (V12). A sala também pode fazer a retirada, mas só se precisar.",
       "steps": [
         {
           "key": "retirada",
-          "shots": [["kids-equipe", "retirada", "A"]],
-          "title": "Retirada",
-          "why": "Aba Retirada da sala: escanear ou digitar o código (6 caracteres, sem letras parecidas).",
+          "shots": [["kids-equipe", "balcao-retirada", "A"]],
+          "title": "Retirada no ponto",
+          "why": "No balcão do ponto: escanear ou digitar o código (6 caracteres, sem letras parecidas). É o caminho normal.",
           "col": 0,
           "row": 0
         },
@@ -462,6 +471,14 @@
           "why": "Vira um Alerta do Kids para a liderança em serviço (V13); ela decide a liberação sem código.",
           "col": 3,
           "row": 1
+        },
+        {
+          "key": "pela-sala",
+          "shots": [["kids-equipe", "retirada", "A"]],
+          "title": "Retirada pela sala (se precisar)",
+          "why": "A sala ainda tem a aba de retirada, para quando o responsável vai direto à sala. É exceção: o lugar certo é o balcão do ponto.",
+          "col": 0,
+          "row": 1
         }
       ],
       "edges": [
@@ -471,7 +488,8 @@
         ["lista", "restrita"],
         ["retirada", "sem-par", "não achou"],
         ["restrita", "lideranca"],
-        ["sem-par", "lideranca"]
+        ["sem-par", "lideranca"],
+        ["pela-sala", "lista", "código lido"]
       ],
       "links": [
         {
@@ -484,13 +502,13 @@
       "id": "t-lider",
       "side": "team",
       "title": "Liderança: Kids agora",
-      "about": "Uma visão ao vivo, em lista, para a liderança do Kids: Alertas do Kids primeiro (criança fora da faixa, check-in não encerrado, \"chamaram a liderança\"), depois cada sala aberta com crianças contra a capacidade e voluntários, e as chamadas abertas e sem resposta como informação (elas ficam com a sala, V13). A capacidade mede, nunca bloqueia. Cada alerta fica listado até um líder resolver com uma nota.",
+      "about": "Uma visão ao vivo, em lista, para a liderança do Kids: Alertas do Kids primeiro (check-in não encerrado, \"chamaram a liderança\"), depois cada sala aberta com crianças contra a capacidade e voluntários, e as chamadas abertas e sem resposta como informação (elas ficam com a sala, V13). A capacidade mede, nunca bloqueia. Cada alerta fica listado até um líder resolver com uma nota.",
       "steps": [
         {
           "key": "ao-vivo",
           "shots": [["kids-equipe", "lider-ao-vivo", "A"]],
           "title": "Kids agora no celular",
-          "why": "Uma lista: alertas, salas, chamadas. Tocar numa sala abre a Lista da sala.",
+          "why": "Uma lista: alertas, salas, chamadas. Tocar numa sala abre a Lista da sala. O topo mostra números reais em selos: \"67 crianças agora\", \"4 salas abertas\", \"92 lugares\"; cada sala diz \"28 de 25 lugares · 3 voluntários\" (decidido na revisão das telas de configuração).",
           "col": 0,
           "row": 0
         },
@@ -513,8 +531,8 @@
         {
           "key": "sem-sala",
           "shots": [["kids-equipe", "lider-fora-da-faixa", "A"]],
-          "title": "Criança fora da faixa",
-          "why": "Nenhuma sala aberta serve a idade: Lia já está no Maternal, a primeira sala do ponto. Duas saídas: mover para outra sala aberta ou deixar no Maternal; as duas resolvem o alerta.",
+          "title": "Criança sem sala: decide o ponto",
+          "why": "Não há mais \"fica na 1ª sala do ponto e avisa a liderança\": a criança espera no balcão e a equipe do ponto escolhe a sala ou não recebe (decidido na revisão das telas de configuração).",
           "col": 1,
           "row": 1
         },
@@ -557,7 +575,7 @@
       "id": "t-tela",
       "side": "team",
       "title": "Telão: a projeção mostra o número",
-      "about": "Por enquanto o telão é alcançado por notificação para quem está escalado no setor do telão (ex.: Mídia › Projeção), escolhido pelo ChurchAdmin. A pessoa digita o número no ProPresenter à mão; automatizar fica no futuro do mapa. Uma notificação por número e uma página Tela ao vivo (V17, simplificado).",
+      "about": "O telão é alcançado por notificação para quem está escalado no setor do telão (ex.: Mídia › Projeção), escolhido pelo ChurchAdmin. A pessoa mostra o número no software de projeção à mão. Cada pedido vira um item de uma lista de tarefas: Recebi, Pus na tela, Feito. Feito só tira o item da lista dela e não avisa ninguém; os feitos ficam numa lista que pode ser reaberta. A sala pode pedir de novo, e o pedido volta como novo (V17 (decidido na revisão das telas de configuração)). Uma estação genérica para qualquer equipe e módulo (estacionamento, letras, Bíblia) fica para o esforço de Estações.",
       "steps": [
         {
           "key": "push",
@@ -570,13 +588,21 @@
         {
           "key": "tela",
           "shots": [["kids-equipe", "tela", "A"]],
-          "title": "Página Tela",
-          "why": "Lista ao vivo dos números abertos, com há quanto tempo. Sem interruptor \"já está na tela\".",
+          "title": "Pedidos para o telão",
+          "why": "Lista de tarefas da projeção: cada pedido \"23 · Ana\" passa por Novo, Recebido, Na tela e Feito, um botão por passo. \"Feitos\" é uma lista recolhida com \"Reabrir\". Um pedido refeito pela sala chega marcado \"pedido de novo\".",
           "col": 1,
+          "row": 0
+        },
+        {
+          "key": "feita",
+          "shots": [["kids-equipe", "chamada-tela-feita", "A"]],
+          "title": "A sala vê \"feito\" e pode pedir de novo",
+          "why": "Na sala: \"Carlos (Projeção) marcou 23 · Ana como feito\". Se o responsável não apareceu, \"Pedir de novo\" devolve o pedido à lista da projeção como novo.",
+          "col": 2,
           "row": 0
         }
       ],
-      "edges": [["push", "tela", "abre o app"]],
+      "edges": [["push", "tela", "abre o app"], ["tela", "feita", "Feito"]],
       "links": []
     },
     {

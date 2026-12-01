@@ -177,7 +177,7 @@ A Child's stay in Kids at one Church, from the moment it is checked in until a v
 _Avoid_: Attendance (for the open stay), session, drop-off
 
 **Check-in point** (pt-BR: Ponto de check-in):
-A place at the venue where Guardians check Children in, shown as a printed QR code and served by one printer. It names a place, not a room, and serves one or more Rooms; Children whose Room it does not serve are Awaiting drop-off. The code alone lets nobody in without a Guardian's own login.
+A place at the venue where Guardians check Children in and come back to pick them up, shown as a QR code and served by one Tag output. It names a place, not a room, and serves one or more Rooms; Children whose Room it does not serve are Awaiting drop-off. Its QR code stands for one fixed address for the point's whole life: restyling it, such as adding the Church logo, redraws the image and never changes the address. The code alone lets nobody in without a Guardian's own login. Check-out happens here; a Room's people may also check a Child out when needed.
 _Avoid_: Station, kiosk, totem, room QR
 
 **Tag output** (pt-BR: Saída de etiquetas):
@@ -193,7 +193,7 @@ A Sector where Children are checked in, in a Ministry that has check-in turned o
 _Avoid_: Classroom, area, check-in point
 
 **Room placement** (pt-BR: Sala fixa):
-A Kids leader's standing choice of the Room one Child goes to at their Church, whatever the Child's age, such as a five-year-old who stays in the nursery. It belongs to the Church, never to the Family, and lasts until a leader removes it. Without one, the app places the Child by age in an open Room; a Child that fits no open Room is still checked in, into the first Room its Check-in point serves, marked as outside that Room's range, and raises a Kids alert until someone Moves it or accepts it there. A Child has one Room placement per Church, not one per weekday.
+A Kids leader's standing choice of the Room one Child goes to at their Church, whatever the Child's age, such as a five-year-old who stays in the nursery. It belongs to the Church, never to the Family, and lasts until a leader removes it. Without one, the app places the Child by age in an open Room. A Child that fits no open Room waits at its Check-in point for the team there, who either accept it and choose its Room, or turn it away; the app never picks a Room for it. A Child has one Room placement per Church, not one per weekday.
 _Avoid_: Room override, exception, preferred room
 
 **Move** (pt-BR: Mudança de sala):
@@ -243,6 +243,14 @@ _Avoid_: Page, pager, summon, alert, notification (for a call), phone call (a vo
 **Notice** (pt-BR: Aviso):
 A message telling a Guardian about a change to a Check-in that asks nothing of them, such as a Move or a Child leaving Awaiting drop-off. It goes to the Guardians who receive Calls for that Check-in.
 _Avoid_: Call, alert
+
+**Check-in close** (pt-BR: Fim do check-in):
+When a Ministry's Rooms stop taking new Check-ins in an EventTimeBlock, set by that Ministry as a time after the block starts or before it ends. Children already checked in stay until checked out.
+_Avoid_: Room closing, cut-off
+
+**Big-screen request** (pt-BR: Pedido para o telão):
+A Call number with the Child's first name sent to the person on duty for the Church's big screen when a Call goes unanswered. That person acknowledges it, marks it shown and marks it done, which only moves it out of their list and tells no one. The room may send it again, which brings it back. Done requests stay in a list they can reopen.
+_Avoid_: Screen notification, projection alert
 
 **Call number** (pt-BR: Número de chamada):
 A short number given to each Check-in, counted from 1 in each EventTimeBlock of a Church and shared by the Children it covers. It is not secret: it is printed on the Child tag and Guardian tag, shown in every Guardian's app, and shown on the big screen with the Child's first name when the room cannot reach a Guardian through a Call. It never releases a Child.

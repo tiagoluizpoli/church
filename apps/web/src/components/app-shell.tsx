@@ -430,8 +430,9 @@ export function AppShell({
     isSchedulePath && pathSegments.length >= 3 && pathSegments[3] !== 'assign'
       ? [
           {
+            key: 'schedule-screen',
             label: m.schedule_switch_prepare(),
-            to: `${APP_HOME}/${pathSegments.slice(0, 3).join('/')}#screen`,
+            to: `${APP_HOME}/${pathSegments.slice(0, 3).join('/')}`,
             isLast: pathSegments.length === 3,
             linked: false,
           },
@@ -439,6 +440,7 @@ export function AppShell({
       : [];
   const breadcrumbs: BreadcrumbItemModel[] = [
     {
+      key: APP_HOME,
       label: m.nav_home(),
       to: APP_HOME,
       isLast: pathSegments.length === 0,
@@ -465,6 +467,7 @@ export function AppShell({
 
       const to = `${APP_HOME}/${pathSegments.slice(0, index + 1).join('/')}`;
       const crumb = {
+        key: to,
         label,
         to,
         isLast: index === pathSegments.length - 1,
@@ -621,7 +624,7 @@ export function AppShell({
                 {breadcrumbs.map((crumb, index) => {
                   const isLast = crumb.isLast;
                   return (
-                    <React.Fragment key={crumb.to}>
+                    <React.Fragment key={crumb.key}>
                       {index > 0 && <BreadcrumbSeparator />}
                       <BreadcrumbItem>
                         {isLast ? (

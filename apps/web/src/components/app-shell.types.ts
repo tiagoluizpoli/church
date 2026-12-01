@@ -41,6 +41,8 @@ export interface ResolveBreadcrumbLabelInput {
 }
 
 export interface BreadcrumbItemModel {
+  /** Unique within the trail: two crumbs may share a `to`. */
+  key: string;
   label: string;
   to: string;
   isLast: boolean;

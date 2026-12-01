@@ -366,6 +366,59 @@ it('counts the served days, blocks of all and Shifts beside the stage and "preci
   expect(screen.queryByTestId('prepare-stat-unsent')).not.toBeInTheDocument();
 });
 
+it("keeps the whole Schedule's counts in the header while a list filter is active", async () => {
+  const secondBlock = {
+    ...BLOCK,
+    eventTimeBlock: {
+      ...BLOCK.eventTimeBlock,
+      id: 'block-2',
+      startTime: '2027-01-04T12:00:00.000Z',
+    },
+    shifts: [
+      { ...BLOCK.shifts[0], id: 'block-2-shift-0' },
+      { ...BLOCK.shifts[0], id: 'block-2-shift-1' },
+    ],
+  };
+  // The filtered read holds only the first block; the whole Schedule has both.
+  api.getCycleParticipation.mockImplementation(async (_cycleId, params) => ({
+    events: [
+      {
+        ...EVENT,
+        eventTimeBlocks: params.q ? [BLOCK] : [BLOCK, secondBlock],
+      },
+    ],
+    dayMarkers: ['2027-01-03'],
+    totals: { blocks: 2, needsAttention: 0 },
+  }));
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}?q=Ana`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+
+  expect(
+    await screen.findByTestId(
+      `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
+    ),
+  ).toBeVisible();
+  expect(api.getCycleParticipation).toHaveBeenCalledWith(
+    CYCLE_ID,
+    expect.objectContaining({ q: 'Ana' }),
+  );
+  expect(await screen.findByTestId('prepare-stat-days')).toHaveTextContent(
+    `${m.prepare_stat_days()}2`,
+  );
+  expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
+    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 2 })}`,
+  );
+  expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
+    `${m.builder_header_shifts()}3`,
+  );
+  // The list still shows the filtered rows only.
+  expect(
+    screen.queryByTestId('prepare-event-time-block-row-block-2'),
+  ).toBeNull();
+});
+
 it('offers no link to the swap requests: they open on Montar escala', async () => {
   api.getSchedule.mockResolvedValue({
     ...SCHEDULE,
@@ -1210,15 +1263,25 @@ it('restores validated URL filters on entry and clears them without losing unrel
   await screen.findByTestId(
     `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
   );
-  expect(api.getCycleParticipation).toHaveBeenLastCalledWith(CYCLE_ID, {
-    ministryId: MINISTRY_ID,
-    day: undefined,
-    q: 'Sunday',
-    timeMode: 'starts',
-    timeFrom: '09:00',
-    timeTo: undefined,
-    needsAttention: 'true',
-  });
+  // The list reads the filtered rows; the header, the whole Schedule.
+  expect(api.getCycleParticipation.mock.calls).toEqual(
+    expect.arrayContaining([
+      [
+        CYCLE_ID,
+        {
+          ministryId: MINISTRY_ID,
+          day: undefined,
+          q: 'Sunday',
+          timeMode: 'starts',
+          timeFrom: '09:00',
+          timeTo: undefined,
+          needsAttention: 'true',
+        },
+      ],
+      [CYCLE_ID, { ministryId: MINISTRY_ID }],
+    ]),
+  );
+  expect(api.getCycleParticipation).toHaveBeenCalledTimes(2);
   await user.click(
     screen.getByRole('button', {
       name: m.prepare_clear_filters(),

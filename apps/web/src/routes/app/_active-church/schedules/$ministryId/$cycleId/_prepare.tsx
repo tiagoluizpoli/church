@@ -152,6 +152,11 @@ function PrepareWorkspaceRoute() {
     ...participationQuery,
     placeholderData: keepPreviousData,
   });
+  // The header counts the whole Schedule, whatever the list filters; with no
+  // filter active this is the list's own read, from the same cache entry.
+  const { filtered: _unfiltered, ...wholeScheduleQuery } =
+    prepareParticipationQuery({ ministryId, cycleId, search: {} });
+  const wholeSchedule = useQuery(wholeScheduleQuery);
   const schedule = schedules.data;
   const reads = [schedules, participation];
   const statuses = reads.map((read) =>
@@ -167,9 +172,9 @@ function PrepareWorkspaceRoute() {
     () => new Set(dayMarkers ?? []),
     [dayMarkers],
   );
-  const served = participation.data
+  const served = wholeSchedule.data
     ? servedSummary({
-        events: participation.data.events,
+        events: wholeSchedule.data.events,
         timeZone: churchTimezone,
       })
     : undefined;

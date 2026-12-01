@@ -118,7 +118,7 @@ export function CycleBuilderHeader({
               ) : null}
             </div>
             {/* The only place a background refetch is attributable. */}
-            <p className="text-[0.6875rem] text-muted-foreground xl:text-right">
+            <p className="text-muted-foreground text-xs xl:text-right">
               <SyncedAgoLabel syncedAt={syncedAt} isRefreshing={isRefreshing} />
             </p>
           </div>

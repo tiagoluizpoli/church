@@ -109,22 +109,18 @@ Vitest file can never silently execute as (or be skipped as) an E2E test.
   summary). Never runs the full E2E suite.
 - **Release gate** — `develop` → `master` pull requests. Runs complete
   validation (`bun run validate`), including the full E2E suite, as the
-  `Release Gate (Complete Validation)` CI job, plus a post-merge safety rerun
-  (`fast-gate` + `e2e`) on `master` push.
+  `Release Gate (Complete Validation)` and `Release Gate / Integration` CI
+  jobs. Pushes to `master` run no CI: only release pull requests land there,
+  already validated, and releases deploy from a published GitHub release.
 
 `master` rejects direct pushes, force pushes, and deletions (branch
-protection requires a pull request; `enforce_admins` is on). The release-gate
-job is *not yet* a required status check: [#222](https://github.com/tiagoluizpoli/church/issues/222)
-built the gate mechanism, but per this ADR's own activation rule it only
-becomes a required check once it has run green at least 3 times on real
-`develop` → `master` PRs — that evidence didn't exist yet when #222 closed
-(the [#121](https://github.com/tiagoluizpoli/church/issues/121) fix had just
-landed on `develop`, with zero release-gate runs recorded). Making it required
-is a follow-up: once 3 green release-gate runs and 3 green daily-gate runs are
-observed, add `"Release Gate (Complete Validation)"` to `master`'s
-`required_status_checks.contexts` (mirroring how `develop`'s protection
-already requires `"Develop Gate (Fast + Affected)"`) and record the
-before/after elapsed-time evidence from those runs' job summaries.
+protection requires a pull request; `enforce_admins` is on). Since
+2026-12-01 `master` also requires `Release Gate (Complete Validation)` and
+`Release Gate / Integration`, bound to GitHub Actions, so a red release gate
+blocks the merge. The owner enabled this after
+[#1359](https://github.com/tiagoluizpoli/church/pull/1359) showed the gate
+was not blocking; [#222](https://github.com/tiagoluizpoli/church/issues/222)
+built the mechanism.
 
 `develop` already rejects direct pushes and requires its daily gate. A
 routine bypass is forbidden on either branch; an emergency bypass is explicit

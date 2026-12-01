@@ -12,7 +12,6 @@ const TEST_JOBS = [
   'release-gate',
   'release-integration',
   'fast-gate',
-  'e2e',
 ];
 // A step that runs a test runner: the test scripts and the affected gate.
 const RUNS_TESTS = /\b(?:test:[\w-]+|validate:affected)\b/;

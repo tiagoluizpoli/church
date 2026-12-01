@@ -38,7 +38,7 @@ const setupAction = Bun.YAML.parse(
 ) as CompositeAction;
 
 // release-gate runs the full E2E suite in its own step.
-const E2E_JOBS = ['develop-browser', 'e2e', 'release-gate'];
+const E2E_JOBS = ['develop-browser', 'release-gate'];
 // The E2E run's own loopback set (tooling/env/e2e-environment.ts).
 const CI_URL_SET: Record<string, string> = {
   BETTER_AUTH_URL: 'http://localhost:4100',

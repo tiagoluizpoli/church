@@ -973,7 +973,7 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
           inviteeUserId: fixture.dualMemberAB,
           ministryAccessLevel: 'volunteer',
           inviterId: fixture.adminA,
-          expiresAt: new Date('2026-12-01T00:00:00Z'),
+          expiresAt: new Date(Date.now() + 60 * 60_000),
         })
         .returning({ id: ministryInvitation.id });
       return invitation?.id ?? '';

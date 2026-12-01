@@ -2,7 +2,10 @@ import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CycleBuilderWorkBar } from '@/features/scheduling/components/builder/cycle-builder-work-bar';
+import {
+  CycleBuilderWorkBar,
+  EscalaMeter,
+} from '@/features/scheduling/components/builder/cycle-builder-work-bar';
 import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
@@ -19,60 +22,77 @@ interface MeterProps {
   staffing: CycleStaffingSummary;
 }
 
-/** The work bar with no actions: only the Escala meter. */
+/** The work bar with no actions: only the Vagas meter. */
 function Meter({ staffing }: MeterProps) {
   return (
-    <CycleBuilderWorkBar staffing={staffing} actions={[]} compact={false} />
+    <CycleBuilderWorkBar
+      meters={<EscalaMeter staffing={staffing} />}
+      actions={[]}
+      compact={false}
+    />
   );
 }
 
-describe('Escala meter', () => {
-  it('names the Escala column', () => {
+describe('Vagas meter', () => {
+  it('sits in the action row, named Places', () => {
     render(<Meter staffing={staffing} />);
 
+    const meter = within(
+      screen.getByTestId('cycle-builder-work-bar'),
+    ).getByTestId('cycle-builder-progress');
+    expect(meter).toBeVisible();
     expect(
-      within(
-        screen.getByRole('region', { name: m.builder_work_schedule_title() }),
-      ).getByTestId('cycle-builder-progress'),
+      within(meter).getByRole('progressbar', {
+        name: m.builder_meter_places(),
+      }),
     ).toBeVisible();
   });
 
-  it('carries the session progress signal and what is still open', () => {
+  it('shows the short ratio, with the full sentence as the bar value', () => {
     render(<Meter staffing={staffing} />);
 
     const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('42 of 48 places filled');
-    expect(progress).toHaveTextContent('88%');
-    expect(progress).toHaveTextContent('6 shifts are below target');
+    expect(progress).toHaveTextContent('Places42/48');
+    expect(progress).not.toHaveTextContent('%');
+    const bar = within(progress).getByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '88');
+    expect(bar).toHaveAttribute('aria-valuetext', '42 of 48 places filled');
   });
 
-  it('singularises the one-shift case and reports a finished cycle', () => {
+  it('singularises the one-place sentence and caps a full cycle at 100', () => {
     const { rerender } = render(
-      <Meter staffing={{ ...staffing, shiftsBelowTarget: 1 }} />,
+      <Meter
+        staffing={{ ...staffing, coveredPlaces: 1, required: 1, percent: 100 }}
+      />,
     );
 
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '1 shift is below target',
-    );
+    expect(
+      within(screen.getByTestId('cycle-builder-progress')).getByRole(
+        'progressbar',
+      ),
+    ).toHaveAttribute('aria-valuetext', '1 of 1 place filled');
 
     rerender(
       <Meter
         staffing={{
-          filled: 48,
+          filled: 50,
           coveredPlaces: 48,
           required: 48,
-          percent: 100,
+          percent: 104,
           shiftsBelowTarget: 0,
         }}
       />,
     );
 
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      'Every included shift is at target',
+    const progress = screen.getByTestId('cycle-builder-progress');
+    expect(progress).toHaveTextContent('Places48/48');
+    expect(within(progress).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '100',
     );
   });
 
-  it('does not render a percentage for a cycle that asks for nobody', () => {
+  it('says there are no places, with no ratio, for a cycle that asks for nobody', () => {
     render(
       <Meter
         staffing={{
@@ -86,32 +106,42 @@ describe('Escala meter', () => {
     );
 
     const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('No staffing required yet');
-    expect(progress).not.toHaveTextContent('0%');
+    expect(progress).toHaveTextContent('Placesno places');
+    expect(progress).not.toHaveTextContent('0/0');
+    expect(within(progress).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      'No staffing required yet',
+    );
   });
 });
 
-it('renders staffing totals and singular and plural gaps in Portuguese', () => {
+it('renders the Vagas meter and its sentences in Portuguese', () => {
   overwriteGetLocale(() => 'pt-BR');
   try {
-    const { rerender } = render(
-      <Meter staffing={{ ...staffing, shiftsBelowTarget: 1 }} />,
-    );
+    const { rerender } = render(<Meter staffing={staffing} />);
+    const bar = () =>
+      within(screen.getByTestId('cycle-builder-progress')).getByRole(
+        'progressbar',
+        { name: 'Vagas' },
+      );
     expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
+      'Vagas42/48',
+    );
+    expect(bar()).toHaveAttribute(
+      'aria-valuetext',
       '42 de 48 vagas preenchidas',
-    );
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '1 turno abaixo da meta',
-    );
-    rerender(<Meter staffing={staffing} />);
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '6 turnos abaixo da meta',
     );
     rerender(
       <Meter staffing={{ ...staffing, coveredPlaces: 1, required: 1 }} />,
     );
+    expect(bar()).toHaveAttribute('aria-valuetext', '1 de 1 vaga preenchida');
+    rerender(
+      <Meter
+        staffing={{ ...staffing, coveredPlaces: 0, required: 0, percent: 0 }}
+      />,
+    );
     expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
-      '1 de 1 vaga preenchida',
+      'Vagassem vagas',
     );
   } finally {
     overwriteGetLocale(() => 'en');

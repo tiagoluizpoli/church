@@ -195,6 +195,8 @@ export function CycleBuilderAnswersActions({
         onOpenChange={setSheetOpen}
         title={m.answers_title()}
         wide
+        // Fixed and roomy: the roster's filters and search never resize it.
+        fill
         data-testid="cycle-builder-answers-sheet"
       >
         <AvailabilityStatusSection

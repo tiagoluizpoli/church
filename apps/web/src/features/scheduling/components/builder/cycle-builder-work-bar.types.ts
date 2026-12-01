@@ -16,7 +16,7 @@ export interface WorkBarAction {
 export interface CycleBuilderWorkBarProps {
   /** The Horários / Montar escala switch, first in the row. */
   screenSwitch?: ReactNode;
-  /** The answers actions (Ver respostas, Lembrar), right after the switch. */
+  /** The answers actions (Ver respostas, Lembrar), on the right beside the meters. */
   leading?: ReactNode;
   /** The Respostas and Vagas meters, stacked just left of the primary. */
   meters?: ReactNode;

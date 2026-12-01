@@ -26,8 +26,8 @@ import { cn } from '@/lib/utils';
 
 /**
  * Montar escala's action row, under the header and not sticky: the screen
- * switch first, then the answers actions, the Schedule's secondary actions,
- * and the one primary at the right end. Below `lg` the switch takes its own
+ * switch and the Schedule's secondary actions on the left; on the right the
+ * answers actions beside the Respostas and Vagas meters, then the primary. Below `lg` the switch takes its own
  * line, the primary fills the next beside "Mais ações", unless there is no
  * primary, when the actions stay inline.
  */
@@ -88,20 +88,21 @@ export function CycleBuilderWorkBar({
           />
         </div>
       ) : null}
-      {leading}
       <div className="contents" data-testid="cycle-builder-schedule-actions">
         {menu ? null : actions.map(renderButton)}
-        {meters ? (
-          // The row's free space, just left of the primary: the two meters stacked.
-          <div className="grid w-full grid-cols-[auto_minmax(4rem,1fr)_auto_auto] gap-y-1 max-lg:order-first lg:ml-auto lg:w-72">
-            {meters}
-          </div>
-        ) : null}
+        {/* Right side: the answers actions beside the meters they read, then the primary. */}
+        <div className="flex items-center gap-2 max-lg:contents lg:ml-auto">
+          {leading}
+          {meters ? (
+            <div className="grid w-full grid-cols-[auto_minmax(4rem,1fr)_auto_auto] gap-y-1 max-lg:order-first lg:w-72">
+              {meters}
+            </div>
+          ) : null}
+        </div>
         {primary ? (
           <div
             className={cn(
               'flex',
-              !meters && 'lg:ml-auto',
               compact && 'flex-1 *:min-h-11 *:flex-1 *:text-sm',
             )}
           >

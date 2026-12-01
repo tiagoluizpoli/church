@@ -95,7 +95,7 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
 
     const { plan } = runAffected();
 
-    expect(plan.workspaceNames).toContain('web');
+    expect(plan.workspaceNames).toContain('@church/web');
     expect(plan.e2eSpecPaths).toContain(
       'tests/identity/active-church-switching.spec.ts',
     );
@@ -123,7 +123,7 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
 
     const { plan } = runAffected();
 
-    expect(plan.workspaceNames).toContain('web');
+    expect(plan.workspaceNames).toContain('@church/web');
     expect(plan.missingJourneyMappings).toContain(
       'apps/web/src/routes/dashboard.tsx',
     );
@@ -141,7 +141,7 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
 
     const { plan } = runAffected();
 
-    expect(plan.workspaceNames).toContain('web');
+    expect(plan.workspaceNames).toContain('@church/web');
   });
 
   it('honors an explicit --base override instead of the default develop merge base', () => {
@@ -218,5 +218,60 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
 
     expect(plan.e2eSpecPaths).toEqual([]);
     expect(plan.missingJourneyMappings).toEqual([]);
+  });
+});
+
+describe('Journey-Impact trailer on the branch’s own commits', () => {
+  const MAPPED = 'apps/web/src/shared/utils/active-church-switch.ts';
+  const SWITCHING = ['tests/identity/active-church-switching.spec.ts'];
+
+  const commitChange = (message: string) => {
+    writeRepoFile(MAPPED);
+    commitAll(message);
+  };
+
+  it('is accepted from a commit above the base', () => {
+    commitChange('refactor: move it\n\nJourney-Impact: none - pure rename');
+
+    const { plan, stderr } = runAffected();
+
+    expect(plan.e2eSpecPaths).toEqual([]);
+    expect(stderr).toContain('acknowledged: pure rename');
+  });
+
+  it('is refused without a reason, even with another trailer below it', () => {
+    commitChange(
+      'refactor: move it\n\nJourney-Impact: none -\nSeed-Impact: none - n/a',
+    );
+
+    expect(runAffected().plan.e2eSpecPaths).toEqual(SWITCHING);
+  });
+
+  it.each([
+    'Journey-Impact: none -',
+    'Journey-Impact: none',
+  ])('says why "%s" is refused', (trailer) => {
+    commitChange(`refactor: move it\n\n${trailer}`);
+
+    const { stderr } = runAffected();
+
+    expect(stderr).toMatch(
+      /Journey impact: trailer refused, journeys run\n {2}refused: no reason given \(commit [0-9a-f]+\); write "Journey-Impact: none - <reason>"\./,
+    );
+  });
+
+  it('is not borrowed from the configured validate base', () => {
+    git(['checkout', '--quiet', '-b', 'spec/9-integration', 'develop']);
+    writeRepoFile('apps/web/src/earlier.ts');
+    commitAll('refactor: earlier\n\nJourney-Impact: none - lower branch');
+    git(['checkout', '--quiet', '-b', 'feature/stacked']);
+    git([
+      'config',
+      'branch.feature/stacked.validateBase',
+      'spec/9-integration',
+    ]);
+    commitChange('feat: change behaviour');
+
+    expect(runAffected().plan.e2eSpecPaths).toEqual(SWITCHING);
   });
 });

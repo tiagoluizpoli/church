@@ -1,65 +1,53 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
-  addCalendarDays,
   formatDayAndMonth,
   formatWeekdayShort,
-  now,
   parseCalendarDay,
   parseTimeOfDay,
-  today,
 } from '@church/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
-  Link,
   Outlet,
   useLocation,
   useParams,
 } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { AnimatePresence, motion, usePresence } from 'framer-motion';
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { AvailabilityStatusSection } from '@/features/scheduling/components/availability-status-section';
 import type { TimeWindowFilter } from '@/features/scheduling/components/participation-prepare.utils';
-import { InfoHint } from '@/features/scheduling/components/prepare/info-hint';
 import { PrepareCalendar } from '@/features/scheduling/components/prepare/prepare-calendar';
 import { PrepareEventTimeBlockList } from '@/features/scheduling/components/prepare/prepare-event-time-block-list';
 import { PrepareFilters } from '@/features/scheduling/components/prepare/prepare-filters';
+import type {
+  PanelStickyInput,
+  PreparePanelProps,
+} from '@/features/scheduling/components/prepare/prepare-panel.types';
 import { prepareParticipationQuery } from '@/features/scheduling/components/prepare/prepare-participation-query';
 import { ScheduleAsk } from '@/features/scheduling/components/prepare/schedule-ask';
-import { SchedulePublish } from '@/features/scheduling/components/prepare/schedule-publish';
 import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
+import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import { servedSummary } from '@/features/scheduling/utils/served-summary';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { SCHEDULE_TITLE_TRANSITION } from '@/shared/utils/view-transition-names';
-import { adminApi } from '@/utils/api-instances';
 
-const DUE_SOON_DAYS = 2;
 const prepareSearchSchema = z.object({
-  swapRequest: z.string().optional(),
   day: z.iso.date().optional().catch(undefined),
   q: z.string().optional(),
   timeMode: z.enum(['starts', 'ends', 'within']).optional().catch(undefined),
@@ -93,7 +81,6 @@ function PrepareWorkspaceRoute() {
   const { timeSlotId: selectedBlockId } = useParams({ strict: false });
   const hash = useLocation({ select: (location) => location.hash });
   const panel = useRef<HTMLDivElement>(null);
-  const { churchTimezone } = useTimezone();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const selectedDate = search.day ?? null;
@@ -157,6 +144,7 @@ function PrepareWorkspaceRoute() {
       needsAttention: undefined,
     });
   }
+  const { churchTimezone } = useTimezone();
   const schedules = useSchedule({ ministryId, cycleId });
   const { filtered: hasActiveFilters, ...participationQuery } =
     prepareParticipationQuery({ ministryId, cycleId, search });
@@ -164,15 +152,11 @@ function PrepareWorkspaceRoute() {
     ...participationQuery,
     placeholderData: keepPreviousData,
   });
-  const answers = useQuery({
-    queryKey: ['availability-status', cycleId, ministryId],
-    enabled:
-      schedules.data !== undefined &&
-      schedules.data.stage !== 'to_prepare' &&
-      schedules.data.stage !== 'not_serving',
-    queryFn: () =>
-      adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
-  });
+  // The header counts the whole Schedule, whatever the list filters; with no
+  // filter active this is the list's own read, from the same cache entry.
+  const { filtered: _unfiltered, ...wholeScheduleQuery } =
+    prepareParticipationQuery({ ministryId, cycleId, search: {} });
+  const wholeSchedule = useQuery(wholeScheduleQuery);
   const schedule = schedules.data;
   const reads = [schedules, participation];
   const statuses = reads.map((read) =>
@@ -188,6 +172,12 @@ function PrepareWorkspaceRoute() {
     () => new Set(dayMarkers ?? []),
     [dayMarkers],
   );
+  const served = wholeSchedule.data
+    ? servedSummary({
+        events: wholeSchedule.data.events,
+        timeZone: churchTimezone,
+      })
+    : undefined;
   const hasTimeBlocks = (participation.data?.totals.blocks ?? 0) > 0;
   const filteredEvents = events;
   const filteredBlockCount = events.reduce(
@@ -199,19 +189,6 @@ function PrepareWorkspaceRoute() {
     Number(Boolean(nameQuery.trim())) +
     Number(Boolean(timeWindowFilter.start || timeWindowFilter.end)) +
     Number(needsAttention);
-  const churchDay = today({ instant: now(), timeZone: churchTimezone });
-  const dueSoonDay = addCalendarDays({ day: churchDay, days: DUE_SOON_DAYS });
-  const answerBy = answers.data?.answerBy;
-  const pendingAnswers = answers.data
-    ? answers.data.asked - answers.data.confirmed
-    : 0;
-  const deadlinePassed = Boolean(answerBy && answerBy < churchDay);
-  const overdue = deadlinePassed && pendingAnswers > 0;
-  const dueSoon = Boolean(
-    answerBy &&
-      answerBy <= dueSoonDay &&
-      pendingAnswers > (answers.data?.asked ?? 0) / 2,
-  );
   const pastCycle = schedule?.cycle.state === 'past';
   // A published Schedule asks no more, yet still prepares an added Event.
   const readOnly = pastCycle || schedule?.stage === 'published';
@@ -264,66 +241,20 @@ function PrepareWorkspaceRoute() {
     ? `${formatCalendarDateOnly({ value: schedule.cycle.startDate })} – ${formatCalendarDateOnly({ value: schedule.cycle.endDate })}`
     : undefined;
 
-  const openSwapRequestCount = schedule?.openSwapRequestCount ?? 0;
   const stage = schedule?.stage;
-  // Memoised so the Respostas bar, which receives it, re-renders only when an action changes.
+  // A Schedule with nothing live reads as `not_serving`; Ask says why it can't.
+  const canAsk =
+    !readOnly && (stage === 'to_prepare' || stage === 'not_serving');
+  // The page's actions, at the action row's right after the screen switch; once asked there are none.
   const pageActions = useMemo(
     () =>
-      stage ? (
-        // No box of its own: these join the row they are placed in (the Respostas bar's actions).
+      canAsk ? (
+        // No box of its own: these join the action row they are placed in.
         <div className="contents max-md:[&_a]:min-h-11 max-md:[&_a]:text-sm max-md:[&_button]:min-h-11 max-md:[&_button]:text-sm">
-          {!readOnly && stage === 'to_prepare' ? (
-            <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
-          ) : null}
-          {!pastCycle ? (
-            <SchedulePublish
-              ministryId={ministryId}
-              cycleId={cycleId}
-              unanswered={pendingAnswers}
-            />
-          ) : null}
-          {openSwapRequestCount > 0 ? (
-            <Link
-              to="/app/schedules/$ministryId/$cycleId/assign"
-              params={{ ministryId, cycleId }}
-              data-testid="swap-requests-link"
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              {m.schedules_swap_requests_link({
-                count: openSwapRequestCount,
-              })}
-            </Link>
-          ) : null}
-          {/* Never the primary: while answers are open the decision is remind or wait. */}
-          <Link
-            to="/app/schedules/$ministryId/$cycleId/assign"
-            params={{ ministryId, cycleId }}
-            data-testid="open-assign-link"
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            {m.prepare_open_builder()}
-          </Link>
+          <ScheduleAsk ministryId={ministryId} cycleId={cycleId} />
         </div>
       ) : null,
-    [
-      stage,
-      readOnly,
-      pastCycle,
-      pendingAnswers,
-      openSwapRequestCount,
-      ministryId,
-      cycleId,
-    ],
-  );
-
-  const coverageHint = useMemo(
-    () =>
-      stage === 'asking' || stage === 'assigning' ? (
-        <InfoHint label={m.prepare_coverage_help_label()} withText>
-          {m.prepare_coverage_help()}
-        </InfoHint>
-      ) : null,
-    [stage],
+    [canAsk, ministryId, cycleId],
   );
 
   const retryAlert = (
@@ -356,7 +287,7 @@ function PrepareWorkspaceRoute() {
         }
         description={
           dateSpan
-            ? `${dateSpan} · ${schedule?.stage === 'asking' ? m.prepare_description_asking() : schedule?.stage === 'assigning' ? m.prepare_description_assigning() : schedule?.stage === 'published' ? m.prepare_description_published() : m.prepare_description_to_prepare()}`
+            ? `${dateSpan} · ${schedule?.stage === 'published' ? m.prepare_description_published() : schedule?.stage === 'asking' || schedule?.stage === 'assigning' ? m.prepare_description_asked() : m.prepare_description_to_prepare()}`
             : m.prepare_schedule_description()
         }
         autoFocusTitle
@@ -372,52 +303,27 @@ function PrepareWorkspaceRoute() {
                   stage: schedule.stage,
                 })}
               />
-              {answers.data ? (
-                <HeaderStatChip
-                  testId="prepare-stat-answers"
-                  label={m.answers_title()}
-                  value={`${answers.data.confirmed}/${answers.data.asked}`}
-                />
-              ) : null}
-              {/* Once published, the answer deadline no longer decides anything. */}
-              {answers.data && schedule.stage !== 'published' ? (
-                <HeaderStatChip
-                  testId="prepare-stat-deadline"
-                  label={m.answers_deadline()}
-                  labelClassName={
-                    overdue
-                      ? 'text-destructive'
-                      : dueSoon
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : undefined
-                  }
-                  valueClassName={
-                    overdue
-                      ? 'text-destructive'
-                      : dueSoon
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : undefined
-                  }
-                  value={
-                    answerBy
-                      ? `${formatCalendarDateOnly({ value: answerBy })}${overdue ? ` · ${m.answers_overdue()}` : ''}`
-                      : m.answers_no_deadline()
-                  }
-                />
-              ) : null}
-              {schedule.openSwapRequestCount > 0 ? (
-                <HeaderStatChip
-                  testId="prepare-stat-swaps"
-                  label={m.prepare_swaps_label()}
-                  value={schedule.openSwapRequestCount}
-                />
-              ) : null}
-              {schedule.affectedVolunteerCount > 0 ? (
-                <HeaderStatChip
-                  testId="prepare-stat-unsent"
-                  label={m.prepare_unsent_label()}
-                  value={schedule.affectedVolunteerCount}
-                />
+              {served ? (
+                <>
+                  <HeaderStatChip
+                    testId="prepare-stat-days"
+                    label={m.prepare_stat_days()}
+                    value={served.days}
+                  />
+                  <HeaderStatChip
+                    testId="prepare-stat-blocks"
+                    label={m.builder_header_time_blocks()}
+                    value={m.prepare_stat_served_of({
+                      served: served.servedBlocks,
+                      total: served.blocks,
+                    })}
+                  />
+                  <HeaderStatChip
+                    testId="prepare-stat-shifts"
+                    label={m.builder_header_shifts()}
+                    value={served.shifts}
+                  />
+                </>
               ) : null}
               {(participation.data?.totals.needsAttention ?? 0) > 0 ? (
                 <button
@@ -460,24 +366,23 @@ function PrepareWorkspaceRoute() {
       ) : (
         <>
           {/* Full width above the split: opening a block reflows nothing already read. */}
-          <div className={cn(selectedBlockId && 'max-xl:hidden')}>
-            {schedule.stage === 'asking' ||
-            schedule.stage === 'assigning' ||
-            schedule.stage === 'published' ? (
-              <AvailabilityStatusSection
-                cycleId={cycleId}
-                ministryId={ministryId}
-                readOnly={readOnly}
-                headerSummary
-                compact={schedule.stage === 'published'}
-                trailing={pageActions}
-              />
-            ) : (
-              // No Respostas bar yet: the actions take its place, flush right.
-              <div className="flex flex-wrap items-center justify-end gap-2">
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-2',
+              selectedBlockId && 'max-xl:hidden',
+            )}
+            data-testid="prepare-action-row"
+          >
+            <ScheduleScreenSwitch
+              ministryId={ministryId}
+              cycleId={cycleId}
+              className="max-lg:w-full"
+            />
+            {pageActions ? (
+              <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
                 {pageActions}
               </div>
-            )}
+            ) : null}
           </div>
           <div
             className={cn(
@@ -548,7 +453,6 @@ function PrepareWorkspaceRoute() {
                     onNameQueryChange={setNameQuery}
                     timeWindowFilter={timeWindowFilter}
                     onTimeWindowFilterChange={setTimeWindowFilter}
-                    trailing={coverageHint}
                   />
                 </div>
               </div>
@@ -594,13 +498,6 @@ function PrepareWorkspaceRoute() {
                     events={filteredEvents}
                     selectedBlockId={selectedBlockId}
                     compact={Boolean(selectedBlockId)}
-                    stage={schedule.stage}
-                    pendingAnswers={pendingAnswers}
-                    answersClosed={
-                      schedule.stage === 'assigning' ||
-                      schedule.stage === 'published' ||
-                      deadlinePassed
-                    }
                     ministryId={ministryId}
                     cycleId={cycleId}
                     foldElapsedWeeks={!hasActiveFilters}
@@ -641,11 +538,6 @@ function PrepareWorkspaceRoute() {
   );
 }
 
-interface PanelStickyInput {
-  panel: RefObject<HTMLDivElement | null>;
-  open: boolean;
-}
-
 /** Beside the list the panel is sticky only while it fits the page's scroller; a taller one
  * scrolls with the page (its footer stays pinned to the scroller's bottom instead), so no
  * part of it is ever out of reach. Writes the style directly: no re-render. */
@@ -664,11 +556,6 @@ function usePanelStickyWhileItFits({ panel, open }: PanelStickyInput) {
     if (scroller) observer.observe(scroller);
     return () => observer.disconnect();
   }, [panel, open]);
-}
-
-interface PreparePanelProps {
-  panel: RefObject<HTMLDivElement | null>;
-  children: ReactNode;
 }
 
 /** The panel's slide, in and out alike. */

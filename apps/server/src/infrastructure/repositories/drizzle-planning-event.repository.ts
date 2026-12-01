@@ -25,12 +25,14 @@ import {
   asc,
   eq,
   exists,
+  getTableColumns,
   gt,
   inArray,
   isNull,
   lt,
   ne,
   notInArray,
+  or,
   type SQL,
   sql,
 } from 'drizzle-orm';
@@ -46,11 +48,13 @@ import type {
   CancelEventTimeBlockInput,
   CreatePlanningEventInput,
   CreatePlanningEventTimeBlockInput,
+  CycleCancellations,
   DeletePlanningEventInput,
   DeleteScopeUnavailableShiftsInput,
   EventShiftBounds,
   GetPlanningEventInput,
   ListCancellationScopeAssignmentsInput,
+  ListCycleCancellationsInput,
   ListCycleEventsInput,
   ListEventShiftsInput,
   ListMoveClashCandidatesInput,
@@ -75,25 +79,23 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
 import { deriveScheduleParticipationState } from '../../domain/entities/ministry-participation';
-import type { CancellationScopeAssignment } from '../../domain/services/event-cancellation';
+import type { CancellationScopeAssignment } from '../../domain/services/planning/event-cancellation.types';
 import type {
   MoveClashCandidate,
   MoveScopeAssignment,
-} from '../../domain/services/event-move';
+} from '../../domain/services/planning/event-move.types';
 import { mapEvent } from '../mappers/event.mapper';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { DrizzlePlanningEventRepositoryInput } from './drizzle-planning-event.repository.types';
 import {
   assertPlaceAddresses,
   getClient,
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzlePlanningEventRepositoryInput {
-  db: AnyDrizzleDb;
-}
+import { shownEventTimeBlock } from './live-event-time-block';
 
 export class DrizzlePlanningEventRepository implements PlanningEventRepository {
   constructor({ db }: DrizzlePlanningEventRepositoryInput) {
@@ -141,6 +143,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         ...(input.start !== undefined ? { start: input.start } : {}),
         ...(input.end !== undefined ? { end: input.end } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.isHidden !== undefined ? { isHidden: input.isHidden } : {}),
         updatedAt: nowAsDate(),
       })
       .where(
@@ -185,6 +188,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     }
 
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one event by primary key
     const [row] = await db
       .select()
       .from(event)
@@ -213,6 +217,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         and(
           eq(event.cycleId, input.cycleId),
           withChurchIsolation({ table: event, churchId: input.churchId }),
+          input.shownOnly ? eq(event.isHidden, false) : undefined,
         ),
       )
       .orderBy(
@@ -225,8 +230,9 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
     return Promise.all(
       eventRows.map(async (eventRow) => {
         const eventTimeBlockRows = await db
-          .select()
+          .select(getTableColumns(eventTimeBlock))
           .from(eventTimeBlock)
+          .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
           .where(
             and(
               eq(eventTimeBlock.eventId, eventRow.id),
@@ -234,6 +240,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
                 table: eventTimeBlock,
                 churchId: input.churchId,
               }),
+              input.shownOnly ? shownEventTimeBlock() : undefined,
             ),
           )
           .orderBy(
@@ -252,7 +259,13 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
               .from(shiftRequirement)
               .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
               .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-              .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id));
+              .innerJoin(role, eq(role.id, shiftRequirement.roleId))
+              .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id))
+              .orderBy(
+                asc(sql`lower(${sector.name})`),
+                asc(sql`lower(${role.name})`),
+                asc(shiftRequirement.id),
+              );
 
             return mapEventTimeBlock({
               row: eventTimeBlockRow,
@@ -273,6 +286,63 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         };
       }),
     );
+  }
+
+  // TS twin: `compareScheduleAssignments` (application/db-schedule-change-reader.ts).
+  async listCycleCancellations({
+    churchId,
+    cycleIds,
+    tx,
+  }: ListCycleCancellationsInput): Promise<CycleCancellations[]> {
+    if (cycleIds.length === 0) return [];
+    const eventCancelled = eq(event.status, 'cancelled');
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        cycleId: event.cycleId,
+        eventId: event.id,
+        eventCancelled: sql<boolean>`${eventCancelled}`,
+        shiftId: shiftRequirement.shiftId,
+      })
+      .from(event)
+      .leftJoin(
+        eventTimeBlock,
+        and(
+          eq(eventTimeBlock.eventId, event.id),
+          or(eventCancelled, eq(eventTimeBlock.status, 'cancelled')),
+        ),
+      )
+      .leftJoin(shift, eq(shift.eventTimeBlockId, eventTimeBlock.id))
+      .leftJoin(shiftRequirement, eq(shiftRequirement.shiftId, shift.id))
+      .where(
+        and(
+          inArray(event.cycleId, cycleIds),
+          withChurchIsolation({ table: event, churchId }),
+          or(eventCancelled, sql`${eventTimeBlock.id} is not null`),
+        ),
+      )
+      .orderBy(
+        asc(event.cycleId),
+        asc(event.id),
+        asc(shiftRequirement.shiftId),
+        asc(shiftRequirement.id),
+      );
+    const byCycle = new Map<string, CycleCancellations>();
+    for (const row of rows) {
+      const cancellations = byCycle.get(row.cycleId) ?? {
+        cycleId: row.cycleId as CycleCancellations['cycleId'],
+        eventIds: [],
+        shiftIds: [],
+      };
+      const eventId = row.eventId as CycleCancellations['eventIds'][number];
+      if (row.eventCancelled && !cancellations.eventIds.includes(eventId))
+        cancellations.eventIds.push(eventId);
+      if (row.shiftId)
+        cancellations.shiftIds.push(
+          row.shiftId as CycleCancellations['shiftIds'][number],
+        );
+      byCycle.set(row.cycleId, cancellations);
+    }
+    return [...byCycle.values()];
   }
 
   async createEventTimeBlock(
@@ -327,8 +397,10 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
       return [];
     }
 
-    // The Schedule stage counts serving, non-cancelled Events only, as the
-    // Schedules list derives it.
+    // The Schedule's state over Events not cancelled, a cancelled block's
+    // inclusion included: Ask moves every participation together, so a new
+    // Event joins the state the others hold (the list's stage skips those blocks).
+    // list-order: distinct rows, ordered by every selected column
     const serving = await db
       .selectDistinct({
         ministryId: ministryParticipation.ministryId,
@@ -659,6 +731,7 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         withChurchIsolation({ table: eventTimeBlock, churchId }),
         eq(eventTimeBlock.id, eventTimeBlockId),
       );
+      // list-order: one block by primary key
       const [stored] = await client
         .select({
           start: eventTimeBlock.startTime,
@@ -796,11 +869,12 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
   async cancelEventTimeBlock({
     churchId,
     eventTimeBlockId,
+    isHidden = false,
     tx,
   }: CancelEventTimeBlockInput): Promise<void> {
     await getClient({ db: this.db, tx })
       .update(eventTimeBlock)
-      .set({ status: 'cancelled' })
+      .set({ status: 'cancelled', isHidden })
       .where(
         and(
           withChurchIsolation({ table: eventTimeBlock, churchId }),

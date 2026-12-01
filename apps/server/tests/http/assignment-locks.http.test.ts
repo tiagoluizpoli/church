@@ -26,8 +26,6 @@ import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { AssignController } from '@/api/controllers/assign-controller';
-import { ChurchAdminController } from '@/api/controllers/church-admin-controller';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
@@ -51,11 +49,10 @@ import {
 } from '@/domain/branded-ids';
 import { MinistryInUseError } from '@/domain/errors/ministry-in-use';
 import { UpcomingAssignmentsError } from '@/domain/errors/upcoming-assignments';
+import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
@@ -68,7 +65,6 @@ import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositori
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
@@ -93,9 +89,13 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
+import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 let app: FastifyTypedInstance;
 let managers: SchedulingManagers;
@@ -142,8 +142,6 @@ beforeAll(async () => {
     unitOfWork,
     sectorRepo: {} as never,
     roleRepo: {} as never,
-    usualSetupRepo: {} as never,
-    templateRepo: {} as never,
   });
   const activeChurchResolver = new DbActiveChurchResolver({
     actorRepository,
@@ -152,7 +150,8 @@ beforeAll(async () => {
     unitOfWork,
   });
   // Move confirm races Assignment creation through the real routes.
-  const adminController = new ChurchAdminController({
+  const adminController = new ChurchAdminControllers({
+    sessionGateway: testSessionGateway(),
     // Edits a Cycle while Apply races it; Send is never called.
     cycleManager: new DbCycleManager({
       cycleRepository: new DrizzleCycleRepository({ db }),
@@ -167,6 +166,7 @@ beforeAll(async () => {
     eventTemplateManager: {} as never,
     ministryManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
+      cycleEventGenerator: new CycleEventGenerator(),
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -174,9 +174,8 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentRepository: new DrizzleAssignmentRepository({ db }),
-      auditRepository: new DrizzleAssignmentAuditRepository({ db }),
-      swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
+      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
+        .assignmentLifecycle,
       recipients: new ChurchRecipients({
         churchRepository: new DrizzleChurchRepository({ db }),
         volunteerRepository: new DrizzleVolunteerRepository({ db }),
@@ -187,8 +186,9 @@ beforeAll(async () => {
     setupProgressManager: {} as never,
     authorityGuard,
   });
-  const controller = new AssignController({
-    participationManager: managers.participationManager,
+  const controller = new AssignControllers({
+    sessionGateway: testSessionGateway(),
+    ...managers.participationModules,
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard,
@@ -1239,7 +1239,7 @@ interface MixedWriter {
 /** Lowers the reviewed requirement to what it already holds, in one same-spans Save. */
 function lowerReviewedHeadcount(seed: MixedSeed) {
   const reviewsSource = seed.pair.shiftRequirementId === seed.source.id;
-  return managers.participationManager.savePreparation({
+  return managers.participationModules.prepareManager.savePreparation({
     churchId: ChurchId.from(seed.churchAId),
     participationId: MinistryParticipationId.from(seed.graph.participation.id),
     eventTimeBlockId: EventTimeBlockId.from(seed.graph.eventTimeBlock.id),
@@ -1399,7 +1399,7 @@ const mixedWriters: Record<string, MixedWriter> = {
         ],
       ),
     run: (seed) =>
-      managers.participationManager.publishCycle({
+      managers.participationModules.schedulePublisher.publishCycle({
         churchId: ChurchId.from(seed.churchAId),
         cycleId: CycleId.from(seed.cycle.id),
         ministryId: MinistryId.from(seed.ministryAId),

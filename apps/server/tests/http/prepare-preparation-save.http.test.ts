@@ -29,7 +29,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import {
@@ -91,6 +90,8 @@ import {
   releasePausedCalls,
   waitForLockWaiter,
 } from '@/tests/test-support/paused-calls';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
@@ -103,7 +104,7 @@ const mockSetActiveOrganization = vi.mocked(mockAuth.api.setActiveOrganization);
 const db = schedulingTestDb;
 
 let app: FastifyTypedInstance;
-const { assignmentManager, participationManager, volunteerManager } =
+const { assignmentManager, participationModules, volunteerManager } =
   createSchedulingManagers();
 
 beforeAll(async () => {
@@ -114,9 +115,10 @@ beforeAll(async () => {
   // Real managers, repositories, resolver and AuthorityService: only the
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
-  const controller = new PrepareController({
+  const controller = new PrepareControllers({
+    sessionGateway: testSessionGateway(),
     config: appConfig,
-    participationManager,
+    ...participationModules,
     availabilityCheckManager: {} as never,
     activeChurchResolver: new DbActiveChurchResolver({
       actorRepository,
@@ -1302,7 +1304,9 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
 
       expect(missing.statusCode).toBe(404);
       expect(otherEvent.statusCode).toBe(404);
-      expect(notAnId.statusCode).toBe(404);
+      // A malformed id fails validation (#1221).
+      expect(notAnId.statusCode).toBe(422);
+      expect(notAnId.json().error).toBe('VALIDATION_ERROR');
       expect(await blockShifts(foreign.eventTimeBlock.id)).toEqual([]);
     });
 
@@ -1324,7 +1328,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
 
   describe('racing writers', () => {
     function publish(base: Base) {
-      return participationManager.publishCycle({
+      return participationModules.schedulePublisher.publishCycle({
         churchId: ChurchId.from(base.churchId),
         cycleId: CycleId.from(base.cycle.id),
         ministryId: MinistryId.from(base.ministryId),
@@ -1647,7 +1651,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
       });
       const { paused, release } = pauseWrite('updateState');
 
-      const publishing = participationManager.publishCycle({
+      const publishing = participationModules.schedulePublisher.publishCycle({
         churchId: ChurchId.from(base.churchId),
         cycleId: CycleId.from(base.cycle.id),
         ministryId: MinistryId.from(base.ministryId),
@@ -1678,7 +1682,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
 
       const assigning = assign(base, target);
       await paused;
-      const publishing = participationManager.publishCycle({
+      const publishing = participationModules.schedulePublisher.publishCycle({
         churchId: ChurchId.from(base.churchId),
         cycleId: CycleId.from(base.cycle.id),
         ministryId: MinistryId.from(base.ministryId),

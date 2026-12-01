@@ -25,7 +25,7 @@ runs:
 
     - name: Cache bun dependencies
       id: dependency-cache
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.bun/install/cache
         key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -36,12 +36,28 @@ runs:
       shell: bash
       run: bun install --frozen-lockfile
 
-    - name: Keep failure bundles in runner-temporary storage
+    - name: Install Typst and Poppler
+      id: typst
+      # Server renders Schedule exports with the pinned Typst CLI; the render
+      # integration tests read PDFs with pdftotext and pdffonts.
+      shell: bash
+      run: |
+        if ! command -v pdftotext >/dev/null || ! command -v xz >/dev/null; then
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update -q && $SUDO apt-get install -y -q --no-install-recommends poppler-utils xz-utils
+        fi
+        bun run typst:install
+
+    - name: Keep failure bundles and test output in runner-temporary storage
       id: failure-bundles
       # ADR-0005: CI has no shared Git directory to keep bundles in; the
-      # calling job uploads this directory only when it fails.
+      # calling job uploads this directory only when it fails. Test steps
+      # copy their output to the log (tooling/ci/record-test-output.sh), where
+      # a failed job's report finds its failed tests (#1162).
       shell: bash
-      run: echo "CHURCH_FAILURE_BUNDLES_DIR=$RUNNER_TEMP/church-failure-bundles" >> "$GITHUB_ENV"
+      run: |
+        echo "CHURCH_FAILURE_BUNDLES_DIR=$RUNNER_TEMP/church-failure-bundles" >> "$GITHUB_ENV"
+        echo "CHURCH_TEST_OUTPUT_LOG=$RUNNER_TEMP/church-test-output.log" >> "$GITHUB_ENV"
 
     - name: Run database migrations
       id: migrate
@@ -58,5 +74,6 @@ runs:
         "${{ steps.toolchain.outcome }}:toolchain"
         "${{ steps.dependency-cache.outcome }}:dependency cache"
         "${{ steps.dependencies.outcome }}:dependency installation"
+        "${{ steps.typst.outcome }}:typst installation"
         "${{ steps.failure-bundles.outcome }}:failure-bundle setup"
         "${{ steps.migrate.outcome }}:database migration"

@@ -32,7 +32,6 @@ import {
 import { union } from 'drizzle-orm/pg-core';
 import { ChurchId, type UserId } from '../../domain/branded-ids';
 import {
-  type AddressReplacement,
   type ChurchAddress,
   ChurchAddressesRefused,
   type ChurchAddressRefusal,
@@ -71,106 +70,38 @@ import type {
   SaveChurchSettingsInput,
   SlugAvailabilityInput,
 } from '../../domain/contracts/infrastructure/church.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
 import type { Church } from '../../domain/entities/church';
 import { ChurchLegalDocumentTakenError } from '../../domain/errors/church-legal-document-taken';
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
-import type {
-  ChurchSocialLink,
-  SocialLinkChange,
-} from '../../domain/social-link';
+import type { ChurchSocialLink } from '../../domain/social-link';
 import { mapChurch } from '../mappers/church.mapper';
+import type {
+  AddressesInUseInput,
+  ChangeSlugInput,
+  CreatedGroup,
+  DeleteUnusedGroupsInput,
+  DrizzleChurchRepositoryInput,
+  FindLegalProfileInput,
+  FindSlugAvailabilityInput,
+  FreezeStartedBlockPlacesInput,
+  GroupedRow,
+  ListAddressesInput,
+  ListContactsInput,
+  ReplaceDeletedAddressUsageInput,
+  ReplaceGroupsInput,
+  ReplaceLegalProfileInput,
+  ReplaceSocialLinksInput,
+} from './drizzle-church.repository.types';
+import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient, isValidUuid } from './helpers';
 import { resolvedPlace } from './time-block-place';
-import type { AnyDrizzleDb } from './types';
 import { isChurchSlugConflict, isUniqueViolation } from './unique-violation';
 
 // Church identity lives on the `organization` row and the rest on the `church`
 // extension row keyed by the same id, so every read joins the two.
 const churchJoinShape = { church, organization };
 
-interface FreezeStartedBlockPlacesInput {
-  client: AnyDrizzleDb;
-  id: ChurchId;
-}
-
-interface AddressesInUseInput extends FreezeStartedBlockPlacesInput {
-  addressIds: readonly string[];
-}
-
-interface ReplaceDeletedAddressUsageInput {
-  client: AnyDrizzleDb;
-  id: ChurchId;
-  stored: readonly ChurchAddress[];
-  kept: readonly string[];
-  replacements: readonly AddressReplacement[];
-}
-
-interface FindLegalProfileInput extends ListAddressesInput {
-  onlyPublic?: boolean;
-}
-
-interface ListContactsInput extends ListAddressesInput {
-  onlyPublic?: boolean;
-}
-
-interface ListAddressesInput {
-  id: string;
-  tx?: TransactionContext;
-}
-
 const LEGAL_DOCUMENT_UNIQUE = 'church_legal_profile_document_idx';
-
-type DrizzleClient = ReturnType<typeof getClient>;
-
-interface FindSlugAvailabilityInput {
-  client: DrizzleClient;
-  id: string;
-  slug: string;
-}
-
-/** A Social Link row with its Contact Group resolved to an id. */
-interface GroupedSocialLinkRow extends Omit<SocialLinkChange, 'group'> {
-  groupId: string | null;
-}
-
-interface ReplaceSocialLinksInput {
-  client: DrizzleClient;
-  id: string;
-  links: readonly GroupedSocialLinkRow[];
-}
-
-interface GroupedRow {
-  group: string | null;
-}
-
-interface CreatedGroup {
-  id: string;
-}
-
-interface ReplaceGroupsInput {
-  client: DrizzleClient;
-  id: string;
-  requested: readonly string[];
-  members: readonly (string | null)[];
-}
-
-interface DeleteUnusedGroupsInput {
-  client: DrizzleClient;
-  id: string;
-}
-
-interface ReplaceLegalProfileInput {
-  client: DrizzleClient;
-  id: string;
-  profile: ChurchLegalProfile | null;
-}
-
-type ChangeSlugInput = FindSlugAvailabilityInput;
-
-interface DrizzleChurchRepositoryInput {
-  db: AnyDrizzleDb;
-}
 
 export class DrizzleChurchRepository implements ChurchRepository {
   constructor({ db }: DrizzleChurchRepositoryInput) {
@@ -183,6 +114,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     if (!isValidUuid(id)) {
       throw new NotFoundError(`Church not found: ${id}`);
     }
+    // list-order: one church by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select(churchJoinShape)
       .from(church)
@@ -193,6 +125,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
   }
 
   async getBySlug({ slug }: GetChurchBySlugInput): Promise<Church> {
+    // list-order: one church by its unique slug
     const [row] = await getClient({ db: this.db })
       .select(churchJoinShape)
       .from(church)
@@ -215,7 +148,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
       .select({ userId: member.userId })
       .from(member)
       .where(and(eq(member.organizationId, id), eq(member.role, 'admin')))
-      .orderBy(asc(member.userId));
+      .orderBy(asc(member.userId), asc(member.id));
     return rows.map((row) => row.userId as UserId);
   }
 
@@ -223,6 +156,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     id,
     userId,
   }: FindChurchMemberEmailInput): Promise<string | null> {
+    // list-order: every member row of this user and Church joins the same user's email
     const [row] = await getClient({ db: this.db })
       .select({ email: user.email })
       .from(member)
@@ -235,6 +169,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     id,
     userId,
   }: FindChurchMemberEmailInput): Promise<ChurchMemberContact | null> {
+    // list-order: every member row of this user and Church joins the same user's contact
     const [row] = await getClient({ db: this.db })
       .select({ email: user.email, name: user.name })
       .from(member)
@@ -247,6 +182,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     userId,
     tx,
   }: FindUserNameInput): Promise<string | null> {
+    // list-order: one user by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select({ name: user.name })
       .from(user)
@@ -259,7 +195,8 @@ export class DrizzleChurchRepository implements ChurchRepository {
     tx,
   }: GetChurchSettingsInput): Promise<ChurchSettings> {
     const [row] = isValidUuid(id)
-      ? await getClient({ db: this.db, tx })
+      ? // list-order: one church by primary key
+        await getClient({ db: this.db, tx })
           .select({
             name: organization.name,
             slug: organization.slug,
@@ -345,6 +282,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     tx,
     onlyPublic = false,
   }: FindLegalProfileInput): Promise<ChurchLegalProfile | null> {
+    // list-order: one legal profile per church (primary key)
     const [row] = await getClient({ db: this.db, tx })
       .select({
         legalName: churchLegalProfile.legalName,
@@ -431,11 +369,13 @@ export class DrizzleChurchRepository implements ChurchRepository {
   }: FindSlugAvailabilityInput): Promise<
     Exclude<ChurchSlugAvailability, 'reserved' | 'invalid'>
   > {
+    // list-order: existence check; any row answers it
     const [live] = await client
       .select({ id: organization.id })
       .from(organization)
       .where(and(eq(organization.slug, slug), ne(organization.id, id)));
     if (live) return 'taken';
+    // list-order: one history row per slug (primary key)
     const [held] = await client
       .select({ churchId: churchSlugHistory.churchId })
       .from(churchSlugHistory)
@@ -551,6 +491,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     members,
   }: ReplaceGroupsInput): Promise<Map<string, string>> {
     const names = resolveContactGroups({ requested, members });
+    // list-order: read into a Map keyed by group name
     const stored = await client
       .select({ id: churchContactGroup.id, name: churchContactGroup.name })
       .from(churchContactGroup)
@@ -585,10 +526,12 @@ export class DrizzleChurchRepository implements ChurchRepository {
     id,
   }: DeleteUnusedGroupsInput): Promise<void> {
     const [contactRows, linkRows] = await Promise.all([
+      // list-order: group ids feed the delete below; order unused
       client
         .select({ groupId: churchContact.groupId })
         .from(churchContact)
         .where(eq(churchContact.churchId, id)),
+      // list-order: group ids feed the delete below; order unused
       client
         .select({ groupId: churchSocialLink.groupId })
         .from(churchSocialLink)
@@ -615,6 +558,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     tx,
   }: GetChurchAddressUsageInput): Promise<ChurchAddressUsage | null> {
     const client = getClient({ db: this.db, tx });
+    // list-order: one address by primary key
     const [address] = await client
       .select({ id: churchAddress.id })
       .from(churchAddress)
@@ -703,6 +647,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
           gt(eventTimeBlock.startTime, nowAsDate()),
         ),
       );
+    // list-order: read into a Set of address ids
     const rows = await union(templateUses, eventUses);
     return new Set(
       rows.flatMap(({ addressId }) => (addressId ? [addressId] : [])),
@@ -827,6 +772,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
     id,
     slug,
   }: ChangeSlugInput): Promise<void> {
+    // list-order: one organization by primary key
     const [current] = await client
       .select({ slug: organization.slug })
       .from(organization)
@@ -923,6 +869,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
         ),
       // Only the area of the Main Address, public or not: a private one's
       // street, number and pin never leave the database.
+      // list-order: one main address per church (unique index)
       client
         .select({
           bairro: churchAddress.bairro,

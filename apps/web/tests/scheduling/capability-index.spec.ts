@@ -58,16 +58,27 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
       name: m.schedules_title({}, { locale: 'pt-BR' }),
     }),
   ).toBeVisible();
+  // Each row links both screens of its Schedule: Horários and Montar escala.
+  const name = `${worship.name} · ${cycleName}`;
   const worshipSchedule = page.getByRole('link', {
-    name: `${worship.name} · ${cycleName}`,
-    exact: false,
+    name: m.schedules_open_prepare_label({ name }, { locale: 'pt-BR' }),
+    exact: true,
+  });
+  const worshipAssign = page.getByRole('link', {
+    name: m.schedules_open_assign_label({ name }, { locale: 'pt-BR' }),
+    exact: true,
   });
   const carePath = assignPreparePath({
     ministryId: care.id,
     cycleId: cycle.id,
   });
   await expect(worshipSchedule).toHaveCount(1);
-  await expect(page.locator(`a[href="${carePath}"]`)).toHaveCount(0);
+  await expect(worshipAssign).toHaveCount(1);
+  await expect(worshipAssign).toHaveAttribute(
+    'href',
+    `${assignPreparePath({ ministryId: worship.id, cycleId: cycle.id })}/assign`,
+  );
+  await expect(page.locator(`a[href^="${carePath}"]`)).toHaveCount(0);
   await worshipSchedule.click();
   await expect(page).toHaveURL(
     assignPreparePath({ ministryId: worship.id, cycleId: cycle.id }),
@@ -98,6 +109,10 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
   await page.goto(carePath);
 
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('open-assign-link')).toHaveCount(0);
+  await expect(
+    page.getByRole('navigation', {
+      name: m.schedule_switch_label({}, { locale: 'pt-BR' }),
+    }),
+  ).toHaveCount(0);
   await expect(page.getByTestId('prepare-workspace-stack')).toHaveCount(0);
 });

@@ -12,6 +12,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runDeploymentPreflights } from '@/deployment-preflight';
+import { dropDatabase } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 
 const MIGRATIONS = join(import.meta.dirname, '../src/migrations');
@@ -41,7 +42,7 @@ async function withScratch(
 }
 
 async function recreateScratch(): Promise<void> {
-  await admin.query(`DROP DATABASE IF EXISTS ${scratchName} WITH (FORCE)`);
+  await dropDatabase({ admin, database: scratchName });
   await admin.query(`CREATE DATABASE ${scratchName}`);
 }
 
@@ -82,7 +83,7 @@ describe('deployment preflight for migration 0028', () => {
   beforeEach(recreateScratch);
 
   afterAll(async () => {
-    await admin.query(`DROP DATABASE IF EXISTS ${scratchName} WITH (FORCE)`);
+    await dropDatabase({ admin, database: scratchName });
     await admin.end();
     rmSync(beforeLabelIndex, { recursive: true, force: true });
   });

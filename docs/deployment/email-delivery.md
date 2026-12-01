@@ -67,7 +67,7 @@ Compose deployment (`-f compose.yml -f compose.mailpit.yml`):
 | Variable | Where | Notes |
 | --- | --- | --- |
 | `CHURCH_ENVIRONMENT` | development, staging | `development` or `staging`; production sets `production` (required by `deployment/compose.yml`) |
-| `MAILPIT_TAILSCALE_IP` | development, staging | the host's tailnet IPv4; the inbox binds only to it |
+| `MAILPIT_TAILSCALE_IP` | development, staging | the host's tailnet IPv4; the inbox (8025) and SMTP (1025) bind only to it |
 | `RESEND_API_KEY` (secret) | all deployed environments | required at startup, so switching to `resend` needs no restart |
 | `RESEND_FROM_EMAIL` | all deployed environments | a Resend-verified sender; Mailpit copies use the same address |
 

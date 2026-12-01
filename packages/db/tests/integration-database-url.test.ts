@@ -1,4 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  SHARED_DATABASE_SERVER,
+  stubLocalMode,
+  stubSharedServices,
+} from './shared-services-env';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import { integrationWorkerDatabaseName } from '@/integration-worker-database-name';
 
@@ -26,6 +31,8 @@ function useIntegrationTarget(input: IntegrationTargetInput): void {
 }
 
 describe('getIntegrationDatabaseUrl', () => {
+  beforeEach(stubLocalMode);
+
   afterEach(() => {
     resetEnv();
     vi.restoreAllMocks();
@@ -140,6 +147,27 @@ describe('getIntegrationDatabaseUrl', () => {
 
     expect(() => getIntegrationDatabaseUrl()).toThrow(
       /is outside the managed "church" namespace/,
+    );
+  });
+
+  it("accepts a shared-mode machine's prefixed integration database and worker clones", () => {
+    stubSharedServices();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const server = SHARED_DATABASE_SERVER;
+
+    for (const database of [
+      'church_laptop_develop_int',
+      'church_laptop_develop__w3_int',
+    ]) {
+      process.env.CHURCH_EXEC_PURPOSE = 'integration';
+      process.env.CHURCH_WORKTREE = 'develop';
+      process.env.DATABASE_URL = `${server}/${database}`;
+      expect(getIntegrationDatabaseUrl()).toBe(process.env.DATABASE_URL);
+    }
+
+    process.env.DATABASE_URL = `${server}/church_develop_int`;
+    expect(() => getIntegrationDatabaseUrl()).toThrow(
+      /church_laptop_develop_int/,
     );
   });
 });

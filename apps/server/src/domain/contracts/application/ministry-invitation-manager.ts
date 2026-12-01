@@ -1,4 +1,6 @@
+import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@church/time';
+import type { AuthorityActor } from '../../authority/types';
 import type {
   ChurchId,
   MinistryId,
@@ -8,6 +10,16 @@ import type {
 } from '../../branded-ids';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
+import type { ResendThrottleState } from '../../services/invitations/resend-throttle.types';
+import type { IAuthorityManager } from './authority-manager';
+import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
+import type { IChurchNotifications } from './church-notifications';
+import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
+import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { OutboxRepository } from '@/domain/contracts/infrastructure/outbox.repository';
+import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
+import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 
 /**
  * The minting API's own delivery-status vocabulary (spec #56 §6.4) — kept
@@ -29,6 +41,8 @@ export interface MintMinistryInvitationInput {
   ministryId: MinistryId;
   /** The caller — resolves both the invitation's `inviterId` and its own authority. */
   inviterId: UserId;
+  /** The caller as this request already read it; reused for authority instead of a fresh read. */
+  actor?: AuthorityActor;
   email: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleIds: RoleId[];
@@ -40,6 +54,8 @@ export interface ResendMinistryInvitationInput {
   ministryInvitationId: MinistryInvitationId;
   /** The caller — resend requires the same minting authority as creation. */
   callerId: UserId;
+  /** The caller as this request already read it; reused for authority instead of a fresh read. */
+  actor?: AuthorityActor;
 }
 
 export interface GetMinistryInvitationDeliveryStatusInput {
@@ -69,6 +85,8 @@ export interface RevokeMinistryInvitationInput {
   ministryInvitationId: MinistryInvitationId;
   /** The caller, recorded as the revoking actor; the reason is always `manual`. */
   callerId: UserId;
+  /** The caller as this request already read it; reused for authority instead of a fresh read. */
+  actor?: AuthorityActor;
 }
 
 export interface ResendChurchInvitationInput {
@@ -109,4 +127,73 @@ export interface IMinistryInvitationManager {
   getDeliveryStatus(
     input: GetMinistryInvitationDeliveryStatusInput,
   ): Promise<MinistryInvitationDeliveryStatus>;
+}
+
+export interface ExpiryFromInput {
+  milliseconds: number;
+  from?: Instant;
+}
+
+export interface EnsureMintableScopeInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  callerId: UserId;
+  actor?: AuthorityActor;
+}
+
+export interface EnsureOfferAuthorityInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  callerId: UserId;
+  actor?: AuthorityActor;
+  /** The offer's stored (or, on mint, requested) Ministry Access Level. */
+  ministryAccessLevel: MinistryAccessLevel;
+  tx?: TransactionContext;
+}
+
+export interface MintForExistingMemberInput
+  extends MintMinistryInvitationInput {
+  inviteeUserId: UserId;
+  tx: TransactionContext;
+}
+
+export interface MintChainedInput extends MintMinistryInvitationInput {
+  tx: TransactionContext;
+}
+
+export interface ResolveChainedChurchInvitationInput {
+  churchId: MintMinistryInvitationInput['churchId'];
+  email: string;
+  inviterId: UserId;
+  tx: TransactionContext;
+}
+
+export interface EnqueueMemberNotificationInput {
+  churchId: ChurchId;
+  userId: UserId;
+  ministryInvitationId: string;
+  tx: TransactionContext;
+}
+
+export interface EnsureResendAllowedInput {
+  throttleState: ResendThrottleState;
+  now: Instant;
+}
+
+export interface LockActiveMinistryForMintInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
+export interface DbMinistryInvitationManagerDependencies {
+  repo: MinistryInvitationRepository;
+  roleRepository: RoleRepository;
+  ministryRepository: MinistryRepository;
+  authorityManager: IAuthorityManager;
+  unitOfWork: UnitOfWork;
+  outboxRepository: OutboxRepository;
+  notifications: IChurchNotifications;
+  churchIdentity: ChurchIdentitySnapshotter;
+  config: AppConfig;
 }

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { focusManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -124,6 +124,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Unmount first: resetting focus is a focus change, so a still-mounted page
+  // would refetch, and that read would reach the next test's handlers.
+  cleanup();
   focusManager.setFocused(undefined);
 });
 

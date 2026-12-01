@@ -3,10 +3,12 @@ import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
 import {
   DbActiveChurchSelectionManager,
   DbAssignmentManager,
+  DbAssignmentProposalManager,
   DbAvailabilityCheckManager,
   DbChurchAccessManager,
   DbChurchSettingsManager,
   DbCycleManager,
+  DbEventGroupManager,
   DbEventManager,
   DbEventTemplateManager,
   DbInvitationListManager,
@@ -16,71 +18,42 @@ import {
   DbMinistryRoleManager,
   DbNotificationManager,
   DbOutboxDrainer,
-  DbParticipationManager,
+  DbParticipationReader,
   DbPeopleListManager,
   DbPlanningEventManager,
+  DbPrepareManager,
   DbPublicChurchProfileManager,
   DbPublicEventManager,
   DbRedemptionManager,
+  DbScheduleBuilderReader,
+  DbScheduleChangeReader,
+  DbScheduleExportReader,
+  DbSchedulePublisher,
+  DbScheduleReadModel,
   DbSectorManager,
   DbSetupProgressManager,
   DbSwapRequestListManager,
   DbSwapRequestManager,
+  DbUsualSetupManager,
   DbVolunteerManager,
   DbVolunteerTransferManager,
   InvitationVerificationCodeManager,
 } from '../../application';
+import {
+  AssignmentFactsReader,
+  AssignmentLifecycle,
+} from '../../application/assignment-lifecycle';
 import { ChurchNotifications } from '../../application/church-notifications';
-import { buildChurchNotifier } from '../../application/church-notifier';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
+import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
+import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
+import { ShiftSplitter } from '../../domain/services/scheduling/shift-splitter';
 import { ConsoleRedemptionFailureLog } from '../../infrastructure/services/console-redemption-failure-log';
-import type { Auth } from './build-auth';
-import type { Repositories } from './build-repositories';
-import type { Services } from './build-services';
-import type { CompositionRootDependencies } from './dependencies';
-
-export type Managers = Pick<
-  CompositionRootDependencies,
-  | 'assignmentManager'
-  | 'eventManager'
-  | 'eventTemplateManager'
-  | 'ministryManager'
-  | 'ministryInvitationManager'
-  | 'ministryRoleManager'
-  | 'sectorManager'
-  | 'invitationVerificationCodeManager'
-  | 'redemptionManager'
-  | 'volunteerTransferManager'
-  | 'outboxDrainer'
-  | 'cycleManager'
-  | 'planningEventManager'
-  | 'volunteerManager'
-  | 'swapRequestManager'
-  | 'swapRequestListManager'
-  | 'participationManager'
-  | 'availabilityCheckManager'
-  | 'activeChurchSelectionManager'
-  | 'notificationManager'
-  | 'invitationListManager'
-  | 'peopleListManager'
-  | 'setupProgressManager'
-  | 'churchSettingsManager'
-  | 'publicChurchProfileManager'
-  | 'publicEventManager'
-  | 'churchAccessManager'
-  | 'ministryMembershipManager'
->;
-
-export interface BuildManagersInput {
-  config: CompositionRootDependencies['config'];
-  overrides: Partial<CompositionRootDependencies>;
-  repositories: Repositories;
-  services: Services;
-  auth: Auth;
-}
+import { buildChurchNotifier } from './build-church-notifier';
+import type { BuildManagersInput, Managers } from './build-managers.types';
 
 export function buildManagers({
   config,
@@ -113,6 +86,8 @@ export function buildManagers({
     outboxRepository,
     roleRepository,
     sectorRepository,
+    scheduleExportRepository,
+    eventGroupRepository,
     eventTimeBlockRepository,
     notificationRepository,
     invitationListRepository,
@@ -129,9 +104,25 @@ export function buildManagers({
     errorReporter,
     tracing,
     objectStorage,
+    typstRenderer,
   },
   auth: { churchMembershipRepository, authorityManager, activeChurchResolver },
 }: BuildManagersInput): Managers {
+  // One instance each, shared by every manager; each call runs in the caller's transaction.
+  const assignmentLifecycle = new AssignmentLifecycle({
+    assignmentRepository,
+    auditRepository: assignmentAuditRepository,
+    swapRequestRepository,
+    participationRepository: ministryParticipationRepository,
+  });
+  const assignmentFactsReader = new AssignmentFactsReader({
+    assignmentRepository,
+    shiftRepository,
+    eventRepository,
+    eventTimeBlockRepository,
+    volunteerRepository,
+    unavailableShiftRepository,
+  });
   const assignmentManager =
     overrides.assignmentManager ??
     new DbAssignmentManager({
@@ -139,12 +130,9 @@ export function buildManagers({
       auditRepo: assignmentAuditRepository,
       shiftRepository,
       participationRepository: ministryParticipationRepository,
-      volunteerRepository,
-      unavailableShiftRepository,
       cycleRepository,
-      eventRepository,
-      eventTimeBlockRepository,
-      swapRequestRepo: swapRequestRepository,
+      assignmentLifecycle,
+      assignmentFactsReader,
       unitOfWork,
     });
   const eventManager =
@@ -185,8 +173,6 @@ export function buildManagers({
       unitOfWork,
       sectorRepo: sectorRepository,
       roleRepo: roleRepository,
-      usualSetupRepo: usualSetupRepository,
-      templateRepo: eventTemplateRepository,
     });
   const ministryRoleManager =
     overrides.ministryRoleManager ??
@@ -285,6 +271,7 @@ export function buildManagers({
       tracing,
     });
   const staffingSeeder = new UsualSetupStaffingSeeder({
+    profileSeeder: new ProfileSeeder(),
     participationRepository: ministryParticipationRepository,
     shiftRepository,
     usualSetupRepository,
@@ -305,6 +292,7 @@ export function buildManagers({
   const planningEventManager =
     overrides.planningEventManager ??
     new DbPlanningEventManager({
+      cycleEventGenerator: new CycleEventGenerator(),
       cycleRepository: cycleRepository,
       eventRepository: planningEventRepository,
       templateRepository: eventTemplateRepository,
@@ -312,9 +300,7 @@ export function buildManagers({
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository,
-      assignmentRepository,
-      auditRepository: assignmentAuditRepository,
-      swapRequestRepository,
+      assignmentLifecycle,
       recipients: new ChurchRecipients({
         churchRepository,
         volunteerRepository,
@@ -365,30 +351,115 @@ export function buildManagers({
       unitOfWork,
       config,
     });
-  const participationManager =
-    overrides.participationManager ??
-    new DbParticipationManager({
-      availabilityCheckRepository,
+  const scheduleChangeReader = new DbScheduleChangeReader({
+    assignmentRepository,
+    eventRepository: planningEventRepository,
+    participationRepository: ministryParticipationRepository,
+    roleRepository,
+    shiftRepository,
+  });
+  const participationReader = new DbParticipationReader({
+    assignmentRepository,
+    availabilityCheckRepository,
+    ministryRepository,
+    participationRepository: ministryParticipationRepository,
+    roleRepository,
+    sectorRepository,
+    shiftRepository,
+    unavailableShiftRepository,
+    volunteerRepository,
+  });
+  const prepareManager =
+    overrides.prepareManager ??
+    new DbPrepareManager({
+      shiftSplitter: new ShiftSplitter(),
+      assignmentRepository,
+      churchRepository,
+      cycleRepository,
+      eventRepository: planningEventRepository,
+      eventTimeBlockRepository,
+      ministryRepository,
       participationRepository: ministryParticipationRepository,
       shiftRepository,
-      eventRepository: planningEventRepository,
-      assignmentRepository,
-      auditRepository: assignmentAuditRepository,
-      proposalApplicationRepository: assignmentProposalApplicationRepository,
-      unavailableShiftRepository,
-      eventTimeBlockRepository,
-      volunteerRepository,
-      ministryRepository,
-      usualSetupRepository: usualSetupRepository,
-      eventTemplateRepository,
-      cycleRepository,
-      roleRepository,
-      sectorRepository,
-      notifications,
-      churchRepository,
-      swapRequestRepo: swapRequestRepository,
       staffingSeeder,
+      unavailableShiftRepository,
       unitOfWork,
+      participationReader,
+    });
+  const usualSetupManager =
+    overrides.usualSetupManager ??
+    new DbUsualSetupManager({
+      eventTemplateRepository,
+      ministryRepository,
+      unitOfWork,
+      usualSetupRepository,
+      participationReader,
+    });
+  const scheduleBuilderReader =
+    overrides.scheduleBuilderReader ??
+    new DbScheduleBuilderReader({
+      assignmentRepository,
+      cycleRepository,
+      eventRepository: planningEventRepository,
+      ministryRepository,
+      participationRepository: ministryParticipationRepository,
+      roleRepository,
+      shiftRepository,
+      unavailableShiftRepository,
+      unitOfWork,
+      volunteerRepository,
+      scheduleChangeReader,
+      participationReader,
+    });
+  const assignmentProposalManager =
+    overrides.assignmentProposalManager ??
+    new DbAssignmentProposalManager({
+      assignmentRepository,
+      availabilityCheckRepository,
+      cycleRepository,
+      eventRepository: planningEventRepository,
+      assignmentLifecycle,
+      ministryRepository,
+      participationRepository: ministryParticipationRepository,
+      proposalApplicationRepository: assignmentProposalApplicationRepository,
+      shiftRepository,
+      unitOfWork,
+      participationReader,
+    });
+  const scheduleReadModel =
+    overrides.scheduleReadModel ??
+    new DbScheduleReadModel({
+      churchRepository,
+      ministryRepository,
+      participationRepository: ministryParticipationRepository,
+      unitOfWork,
+      scheduleChangeReader,
+    });
+  const scheduleExportReader =
+    overrides.scheduleExportReader ??
+    new DbScheduleExportReader({
+      scheduleExportRepository,
+      eventGroupRepository,
+      scheduleChangeReader,
+      unitOfWork,
+      typstRenderer,
+    });
+  const eventGroupManager =
+    overrides.eventGroupManager ??
+    new DbEventGroupManager({ eventGroupRepository, unitOfWork });
+  const schedulePublisher =
+    overrides.schedulePublisher ??
+    new DbSchedulePublisher({
+      churchRepository,
+      cycleRepository,
+      eventRepository: planningEventRepository,
+      ministryRepository,
+      notifications,
+      participationRepository: ministryParticipationRepository,
+      swapRequestRepo: swapRequestRepository,
+      unitOfWork,
+      volunteerRepository,
+      scheduleChangeReader,
     });
   const availabilityCheckManager =
     overrides.availabilityCheckManager ??
@@ -495,7 +566,14 @@ export function buildManagers({
     volunteerManager,
     swapRequestManager,
     swapRequestListManager,
-    participationManager,
+    prepareManager,
+    usualSetupManager,
+    scheduleBuilderReader,
+    assignmentProposalManager,
+    scheduleReadModel,
+    scheduleExportReader,
+    eventGroupManager,
+    schedulePublisher,
     availabilityCheckManager,
     activeChurchSelectionManager,
     notificationManager,

@@ -1,5 +1,9 @@
 import type { AuthorityDecision } from '../../domain/authority/types';
 import type {
+  AuthorityGuardDependencies,
+  IAuthorityGuard,
+} from '../../domain/contracts/application/authority-guard';
+import type {
   CallerCapabilitiesProjection,
   CanManageChurchInput,
   CanManageEventInput,
@@ -8,22 +12,17 @@ import type {
   CanManageParticipationInput,
   CanManageShiftInput,
   DecideAuthorityInput,
-  HasSchedulingAccessInput,
   IAuthorityManager,
   ResolveCallerCapabilitiesInput,
 } from '../../domain/contracts/application/authority-manager';
 
-interface AuthorityGuardDependencies {
-  manager: IAuthorityManager;
-}
-
 /**
- * Controller-facing wrapper around `IAuthorityManager` — supersedes
- * `SchedulingRbacGuard` and the inline `ctx.isAdmin` / `ctx.isLeader`
- * route-role checks it replaces. Every controller authorization check goes
- * through here.
+ * The controller-facing subset of `IAuthorityManager`, passed straight
+ * through. Controllers ask it through the shared guards in `authority-access`
+ * (which fix the 403-before-404 order and send the refusal), or directly
+ * for an object decision those guards then answer.
  */
-export class AuthorityGuard {
+export class AuthorityGuard implements IAuthorityGuard {
   private readonly manager: IAuthorityManager;
 
   constructor({ manager }: AuthorityGuardDependencies) {
@@ -86,9 +85,5 @@ export class AuthorityGuard {
     input: ResolveCallerCapabilitiesInput,
   ): Promise<CallerCapabilitiesProjection> {
     return this.manager.resolveCallerCapabilities(input);
-  }
-
-  hasSchedulingAccess(input: HasSchedulingAccessInput): Promise<boolean> {
-    return this.manager.hasSchedulingAccess(input);
   }
 }

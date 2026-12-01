@@ -12,10 +12,17 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import type { Instant } from '../../../packages/time/src';
 import {
+  removalTargets,
   removeWorktreeDatabases,
   reportRemoval,
   selectWorktreeDatabases,
 } from '../../worktree/remove-worktree-databases';
+import { SHARED_VALUES_FILE } from '../../worktree/shared-values';
+import {
+  SHARED_DATABASE_SERVER,
+  SHARED_SERVICES,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * The outcomes the `pre-remove` hook reports without a reachable PostgreSQL;
@@ -177,6 +184,58 @@ describe('worktree:remove-databases', () => {
         worktree: 'feature_a',
       }),
     ).toEqual(own);
+  });
+
+  it("selects only this machine's prefixed databases of the worktree in shared mode", () => {
+    const own = [
+      'church_laptop_feature_a_dev',
+      'church_laptop_feature_a_int',
+      'church_laptop_feature_a_e2e',
+      'church_laptop_feature_a__w1_int',
+    ];
+    const others = [
+      'church_feature_a_dev',
+      'church_feature_a__w1_int',
+      'church_pc_feature_a_dev',
+      'church_pc_feature_a__w1_int',
+      'church_laptop_feature_ab_dev',
+      'church_laptop_develop_dev',
+    ];
+
+    expect(
+      selectWorktreeDatabases({
+        databases: [...others, ...own],
+        worktree: 'feature_a',
+        services: SHARED_SERVICES,
+      }),
+    ).toEqual(own);
+  });
+
+  it("targets the configured database server and storage key, and this machine's bucket, in shared mode", () => {
+    writeFileSync(
+      join(primary, '.git', SHARED_VALUES_FILE),
+      sharedValuesContent(),
+    );
+
+    expect(removalTargets({ cwd: feature, worktree: 'feature_a' })).toEqual({
+      services: SHARED_SERVICES,
+      serverUrl: SHARED_DATABASE_SERVER,
+      storage: SHARED_SERVICES.storage,
+      bucket: 'church-laptop-feature-a',
+    });
+  });
+
+  it('targets the local services and the unprefixed bucket in local mode', () => {
+    expect(removalTargets({ cwd: feature, worktree: 'feature_a' })).toEqual({
+      services: undefined,
+      serverUrl: 'postgresql://postgres:postgres@127.0.0.1:5444',
+      storage: {
+        endpoint: 'http://127.0.0.1:9000',
+        accessKeyId: 'rustfsadmin',
+        secretAccessKey: 'rustfsadmin',
+      },
+      bucket: 'church-feature-a',
+    });
   });
 
   it('exits successfully so the removal proceeds', () => {

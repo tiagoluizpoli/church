@@ -5,6 +5,8 @@ import {
   formatCalendarDayWithWeekday,
   formatDayAndMonth,
   formatDayLabel,
+  formatDayMonthShort,
+  formatDaySpanShort,
   formatInstant,
   formatInstantPrecise,
   formatLongCalendarDay,
@@ -14,6 +16,7 @@ import {
   formatRelative,
   formatTimeOfDay,
   formatWeekday,
+  formatWeekdayInSentence,
   formatWeekdayOfIndex,
   formatWeekdayPluralOfIndex,
   formatWeekdayShort,
@@ -103,6 +106,17 @@ describe('formatWeekday', () => {
   it('capitalizes the first letter in pt-BR', () => {
     expect(formatWeekday({ day: day('2027-01-04'), locale: 'pt-BR' })).toMatch(
       /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/,
+    );
+  });
+});
+
+describe('formatWeekdayInSentence', () => {
+  it.each([
+    ['en', 'Monday'],
+    ['pt-BR', 'segunda-feira'],
+  ] as const)('writes the weekday as %s does mid-sentence', (locale, expected) => {
+    expect(formatWeekdayInSentence({ day: day('2027-01-04'), locale })).toBe(
+      expected,
     );
   });
 });
@@ -488,6 +502,46 @@ describe('formatDayLabel', () => {
     expect(formatDayLabel({ day: day('2026-10-04'), locale: 'en' })).toBe(
       'Sun 4 Oct',
     );
+  });
+});
+
+describe('formatDayMonthShort', () => {
+  it('reads like `4 Oct` / `4 out`, without padding or a dot', () => {
+    expect(formatDayMonthShort({ day: day('2026-10-04'), locale: 'en' })).toBe(
+      '4 Oct',
+    );
+    expect(
+      formatDayMonthShort({ day: day('2026-10-04'), locale: 'pt-BR' }),
+    ).toBe('4 out');
+  });
+});
+
+describe('formatDaySpanShort', () => {
+  it('reads like `02–08 mar`, naming the month once inside one month', () => {
+    expect(
+      formatDaySpanShort({
+        from: day('2026-03-02'),
+        to: day('2026-03-08'),
+        locale: 'pt-BR',
+      }),
+    ).toBe('02–08 mar');
+  });
+
+  it('names both months across a month and stays one day on a single day', () => {
+    expect(
+      formatDaySpanShort({
+        from: day('2026-09-28'),
+        to: day('2026-10-04'),
+        locale: 'en',
+      }),
+    ).toBe('28 Sep–04 Oct');
+    expect(
+      formatDaySpanShort({
+        from: day('2026-10-04'),
+        to: day('2026-10-04'),
+        locale: 'pt-BR',
+      }),
+    ).toBe('04 out');
   });
 });
 

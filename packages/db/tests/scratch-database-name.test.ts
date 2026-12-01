@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubLocalMode, stubSharedServices } from './shared-services-env';
 import { isWorktreeDatabaseName } from '@/drop-databases';
 import { scratchDatabaseName } from '@/scratch-database-name';
 
+beforeEach(stubLocalMode);
 afterEach(() => vi.unstubAllEnvs());
 
 describe('scratchDatabaseName', () => {
@@ -123,5 +125,14 @@ describe('scratchDatabaseName', () => {
     expect(() =>
       scratchDatabaseName({ purpose: 'reseed', kind: 'int' }),
     ).toThrow(/CHURCH_WORKTREE/);
+  });
+
+  it("prefixes a shared-mode machine's scratch databases with its slug", () => {
+    vi.stubEnv('CHURCH_WORKTREE', 'feature_x');
+    stubSharedServices();
+
+    expect(scratchDatabaseName({ purpose: 'reseed', kind: 'int' })).toBe(
+      'church_laptop_feature_x__reseed_int',
+    );
   });
 });

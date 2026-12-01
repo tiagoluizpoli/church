@@ -10,7 +10,6 @@ import {
 } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RedemptionController } from '@/api/controllers/redemption-controller';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
@@ -39,6 +38,8 @@ import {
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 interface PairedInvitation {
   ministryInvitationId: string;
@@ -104,7 +105,8 @@ beforeEach(async () => {
     unitOfWork,
     failureLog: new ConsoleRedemptionFailureLog(),
   });
-  const controller = new RedemptionController({
+  const controller = new RedemptionControllers({
+    sessionGateway: testSessionGateway(),
     redemptionManager,
     volunteerTransferManager: new DbVolunteerTransferManager({
       churchRepository,

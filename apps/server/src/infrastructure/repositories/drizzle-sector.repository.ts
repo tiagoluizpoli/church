@@ -28,15 +28,16 @@ import type {
 import type { Sector } from '../../domain/entities/sector';
 import { SectorNameInUseError } from '../../domain/errors/sector-name-in-use';
 import { mapSector } from '../mappers/sector.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  ActiveSectorInput,
+  DrizzleSectorRepositoryInput,
+  RefuseNameInUseInput,
+} from './drizzle-sector.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
 import { isUniqueViolation } from './unique-violation';
 
 const ACTIVE_NAME_CONSTRAINT = 'sector_ministry_active_name_idx';
-
-interface RefuseNameInUseInput<T> {
-  write: Promise<T>;
-}
 
 /** The active-name index refusal, including races, as the domain conflict. */
 async function refuseNameInUse<T>({
@@ -52,12 +53,6 @@ async function refuseNameInUse<T>({
   }
 }
 
-interface ActiveSectorInput {
-  churchId: string;
-  ministryId: string;
-  sectorId: string;
-}
-
 function activeSector({ churchId, ministryId, sectorId }: ActiveSectorInput) {
   return and(
     eq(sector.id, sectorId),
@@ -65,10 +60,6 @@ function activeSector({ churchId, ministryId, sectorId }: ActiveSectorInput) {
     eq(sector.ministryId, ministryId),
     isNull(sector.archivedAt),
   );
-}
-
-interface DrizzleSectorRepositoryInput {
-  db: AnyDrizzleDb;
 }
 
 export class DrizzleSectorRepository implements SectorRepository {
@@ -98,6 +89,7 @@ export class DrizzleSectorRepository implements SectorRepository {
     ministryIds,
   }: CountActiveSectorsByMinistryInput): Promise<Map<MinistryId, number>> {
     if (ministryIds.length === 0) return new Map();
+    // list-order: grouped counts read into a Map by ministry
     const rows = await this.db
       .select({ ministryId: sector.ministryId, total: count() })
       .from(sector)
@@ -118,6 +110,7 @@ export class DrizzleSectorRepository implements SectorRepository {
     if (!isValidUuid(input.sectorId)) {
       throw new NotFoundError(`Sector not found: ${input.sectorId}`);
     }
+    // list-order: one sector by primary key
     const [row] = await getClient({ db: this.db, tx: input.tx })
       .select()
       .from(sector)
@@ -139,6 +132,7 @@ export class DrizzleSectorRepository implements SectorRepository {
   }: LockActiveSectorsInput): Promise<Set<SectorId>> {
     const ids = sectorIds.filter((id) => isValidUuid(id));
     if (ids.length === 0) return new Set();
+    // list-order: locks sectors and reads them into a Set
     const rows = await getClient({ db: this.db, tx })
       .select({ id: sector.id })
       .from(sector)
@@ -200,6 +194,7 @@ export class DrizzleSectorRepository implements SectorRepository {
     }
     // FOR UPDATE conflicts with the FOR SHARE of `lockActive` and the FK
     // KEY SHARE of a requirement insert, so concurrent new use serializes here.
+    // list-order: locks one sector by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select()
       .from(sector)

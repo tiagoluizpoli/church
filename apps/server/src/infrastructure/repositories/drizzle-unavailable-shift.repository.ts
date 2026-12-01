@@ -5,11 +5,10 @@ import {
   shift,
   unavailableShift,
 } from '@church/db';
-import { and, eq, inArray, notInArray, type SQL } from 'drizzle-orm';
-import type { ChurchId } from '../../domain/branded-ids';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
+import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import type {
   ListUnavailableShiftsByCheckInput,
+  ListUnavailableShiftsByChecksInput,
   ListUnavailableShiftsByParticipationInput,
   ListUnavailableShiftsByVolunteerForEventInput,
   ListUnavailableShiftsByVolunteersInput,
@@ -19,18 +18,12 @@ import type {
 import type { UnavailableShift } from '../../domain/entities/unavailable-shift';
 import { mapUnavailableShift } from '../mappers/unavailable-shift.mapper';
 import { actionable } from './drizzle-availability-check.repository';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  DrizzleUnavailableShiftRepositoryInput,
+  RowsInput,
+} from './drizzle-unavailable-shift.repository.types';
 import { getClient, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleUnavailableShiftRepositoryInput {
-  db: AnyDrizzleDb;
-}
-
-interface RowsInput {
-  churchId: ChurchId;
-  conditions: SQL[];
-  tx?: TransactionContext;
-}
 
 export class DrizzleUnavailableShiftRepository
   implements UnavailableShiftRepository
@@ -69,7 +62,8 @@ export class DrizzleUnavailableShiftRepository
           actionable(),
           ...conditions,
         ),
-      );
+      )
+      .orderBy(asc(shift.startTime), asc(unavailableShift.id));
     return rows.map((row) =>
       mapUnavailableShift({ row: row.unavailableShift, joined: row }),
     );
@@ -108,7 +102,8 @@ export class DrizzleUnavailableShiftRepository
           eq(ministryMembership.volunteerId, volunteerId),
           eq(eventTimeBlock.eventId, eventId),
         ),
-      );
+      )
+      .orderBy(asc(shift.startTime), asc(unavailableShift.id));
     return rows.map((row) =>
       mapUnavailableShift({ row: row.unavailableShift, joined: row }),
     );
@@ -148,6 +143,21 @@ export class DrizzleUnavailableShiftRepository
         eq(unavailableShift.availabilityCheckId, input.availabilityCheckId),
       ],
       tx: input.tx,
+    });
+  }
+
+  async listUnavailableShiftsByChecks({
+    churchId,
+    availabilityCheckIds,
+    tx,
+  }: ListUnavailableShiftsByChecksInput): Promise<UnavailableShift[]> {
+    if (availabilityCheckIds.length === 0) return [];
+    return this.rows({
+      churchId,
+      conditions: [
+        inArray(unavailableShift.availabilityCheckId, availabilityCheckIds),
+      ],
+      tx,
     });
   }
 

@@ -4,7 +4,6 @@ import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
 import { loadAdminCancelJourney } from '@/tests/fixtures/journeys/admin-cancel';
 import {
   assignBuilderPath,
-  assignPreparePath,
   newPersonaContext,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
@@ -80,8 +79,10 @@ test('J11 admin edit: extend a sent Event and its block, keep the Assignment and
       })
       .first(),
   ).toBeVisible();
-  await leaderPage.goto(assignPreparePath({ ministryId, cycleId }));
-  await expect(leaderPage.getByTestId('swap-requests-link')).toBeVisible();
+  await leaderPage.goto(assignBuilderPath({ ministryId, cycleId }));
+  await expect(
+    leaderPage.getByTestId('cycle-builder-swap-request-count'),
+  ).toHaveText('1');
 
   // The leader's Send updates carries the new time to the Volunteer.
   await leaderPage.goto(assignBuilderPath({ ministryId, cycleId }));

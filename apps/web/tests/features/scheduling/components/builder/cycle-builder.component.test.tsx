@@ -19,8 +19,10 @@ import {
 import * as picker from '@/features/scheduling/components/builder/assignment/assignment-picker';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
 import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-sheet';
-import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder';
+import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { dateLabel } from '@/features/scheduling/utils/builder/cycle-builder-date.utils';
+import { LG_MEDIA_QUERY } from '@/hooks/use-media-query';
+import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
 import { adminApi } from '@/utils/api-instances';
 import * as volunteerInitials from '@/utils/format-volunteer-initials';
@@ -222,6 +224,12 @@ interface RenderBuilderInput {
   swapRequests?: LeaderSwapRequest[];
   selectedSwapRequestId?: string;
   onSelectSwapRequest?: (id: string | undefined) => void;
+  onSendUpdates?: () => void;
+}
+
+/** Stands in for the route's Publicar, which reads the Schedule summary. */
+function PublishStub() {
+  return <button type="button">{m.builder_ui_publish()}</button>;
 }
 
 function renderBuilder({
@@ -231,17 +239,20 @@ function renderBuilder({
   swapRequests,
   selectedSwapRequestId,
   onSelectSwapRequest,
+  onSendUpdates = vi.fn(),
 }: RenderBuilderInput = {}) {
   const mutateAsync = vi.fn(createAssignment ?? (() => Promise.resolve({})));
   const move = vi.fn(moveAssignment ?? (() => Promise.resolve({})));
-  const onPublish = vi.fn();
+  const onOpenExport = vi.fn();
   renderWithProviders(
     <CycleBuilder
       data={data}
       selectedDates={[]}
       onSelectedDatesChange={vi.fn()}
-      onPublish={onPublish}
-      isPublishing={false}
+      onSendUpdates={onSendUpdates}
+      onOpenExport={onOpenExport}
+      publishAction={<PublishStub />}
+      screenSwitch={<nav aria-label={m.schedule_switch_label()} />}
       cycleId="cycle-1"
       ministryId="ministry-1"
       cycleName="Agosto 2026"
@@ -256,7 +267,7 @@ function renderBuilder({
       onSelectSwapRequest={onSelectSwapRequest}
     />,
   );
-  return { mutateAsync, move, onPublish };
+  return { mutateAsync, move, onOpenExport };
 }
 
 async function assignGraceHopper() {
@@ -391,8 +402,6 @@ describe('moving assignments', () => {
           data={board}
           selectedDates={[]}
           onSelectedDatesChange={vi.fn()}
-          onPublish={vi.fn()}
-          isPublishing={false}
           cycleId="cycle-1"
           ministryId="ministry-1"
           cycleStartDate="2026-08-01"
@@ -559,16 +568,12 @@ describe('CycleBuilder rail selection wiring (#217)', () => {
 });
 
 describe('CycleBuilder header (B-4)', () => {
-  it('replaces the hero with the cycle, its window, and how much of it is done', () => {
+  it('replaces the hero with the cycle, its window and its counters only', () => {
     renderBuilder();
 
     const header = screen.getByTestId('cycle-builder-header');
     expect(header).toHaveTextContent('Agosto 2026');
     expect(header).toHaveTextContent('01/08 – 31/08/2026');
-    // One shift, one required role, nobody on it yet — read straight off the
-    // builder data, so it tracks every write the board applies.
-    expect(header).toHaveTextContent('0 of 1 place filled');
-    expect(header).toHaveTextContent('1 shift is below target');
     // The plain inventory counters Planning and Prepare also carry.
     expect(screen.getByTestId('cycle-builder-event-count')).toHaveTextContent(
       '1',
@@ -582,9 +587,183 @@ describe('CycleBuilder header (B-4)', () => {
     expect(
       screen.getByTestId('cycle-builder-assigned-count'),
     ).toHaveTextContent('0');
+    // The vagas meter moved to the Escala column; the header holds no actions.
+    expect(
+      within(header).queryByTestId('cycle-builder-progress'),
+    ).not.toBeInTheDocument();
+    expect(within(header).queryByRole('button')).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Map the cycle, then place with confidence/),
     ).not.toBeInTheDocument();
+  });
+
+  it('calls placed people Escalados, never Designados', () => {
+    expect(m.builder_header_assigned({}, { locale: 'pt-BR' })).toBe(
+      'Escalados',
+    );
+  });
+});
+
+describe('Montar escala work bar', () => {
+  it('puts the switch first in the action row, ahead of the Schedule actions', () => {
+    renderBuilder();
+
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    const screens = within(bar).getByRole('navigation', {
+      name: m.schedule_switch_label(),
+    });
+    const actions = within(bar).getByTestId('cycle-builder-schedule-actions');
+    expect(bar.firstElementChild).toContainElement(screens);
+    expect(actions).not.toContainElement(screens);
+    expect(
+      screens.compareDocumentPosition(actions) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('meters the filled places as Vagas in the action row, with the actions in row order', () => {
+    renderBuilder();
+
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    const meter = within(bar).getByTestId('cycle-builder-progress');
+    // One shift, one required role, nobody on it yet — read straight off the
+    // builder data, so it tracks every write the board applies.
+    // The visible cells, without the progressbar's hidden screen-reader text.
+    const [title, , value] = Array.from(meter.children);
+    expect(`${title?.textContent}${value?.textContent}`).toBe(
+      `${m.builder_meter_places()}0/1`,
+    );
+    expect(within(meter).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      '0 of 1 place filled',
+    );
+    const actions = within(
+      within(bar).getByTestId('cycle-builder-schedule-actions'),
+    ).getAllByRole('button');
+    expect(actions.map((button) => button.textContent)).toEqual([
+      m.builder_ui_audit(),
+      m.export_open(),
+      m.builder_proposal_open(),
+      m.builder_ui_publish(),
+    ]);
+  });
+
+  it('opens Exportar from its button', async () => {
+    const { onOpenExport } = renderBuilder();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: m.export_open() }),
+    );
+
+    expect(onOpenExport).toHaveBeenCalledOnce();
+  });
+
+  it('makes Enviar atualizações the primary once published, with Sugerir and Publicar gone', async () => {
+    const data = boardData({ state: 'published' });
+    data.affectedVolunteerCount = 3;
+    const onSendUpdates = vi.fn();
+    renderBuilder({ data, onSendUpdates });
+
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    const send = within(bar).getByRole('button', {
+      name: m.builder_send_updates({ count: 3 }),
+    });
+    expect(send).toHaveClass('bg-primary');
+    expect(
+      screen.queryByRole('button', { name: m.builder_proposal_open() }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: m.builder_ui_publish() }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(send);
+    expect(onSendUpdates).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Publicar the one primary when an added Event is publishable again beside unsent updates', () => {
+    const data = boardData({});
+    data.affectedVolunteerCount = 2;
+    renderBuilder({ data });
+
+    expect(
+      screen.getByRole('button', {
+        name: m.builder_send_updates({ count: 2 }),
+      }),
+    ).toHaveClass('border-border', 'bg-background');
+    expect(
+      screen.getByRole('button', { name: m.builder_ui_publish() }),
+    ).toBeVisible();
+  });
+
+  describe('below lg', () => {
+    beforeEach(() => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: query !== LG_MEDIA_QUERY,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList,
+      );
+    });
+
+    it('shows the primary beside Mais ações, which holds Exportar and Sugerir in bar order', async () => {
+      const { onOpenExport } = renderBuilder({ data: boardData({}) });
+
+      const bar = screen.getByTestId('cycle-builder-work-bar');
+      expect(
+        within(bar).getByRole('button', { name: m.builder_ui_publish() }),
+      ).toBeVisible();
+      expect(
+        within(bar).queryByRole('button', { name: m.export_open() }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(
+        within(bar).getByRole('button', { name: m.builder_more_actions() }),
+      );
+      const items = await screen.findAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual([
+        m.builder_ui_audit(),
+        m.export_open(),
+        m.builder_proposal_open(),
+      ]);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: m.export_open() }),
+      );
+      expect(onOpenExport).toHaveBeenCalledOnce();
+    });
+
+    it('shows the actions inline, with no menu, when there is no primary, and writes why Sugerir waits', () => {
+      parked.auditPanel = false;
+      try {
+        renderBuilder({ data: boardData({ state: 'preparing' }) });
+
+        const bar = screen.getByTestId('cycle-builder-work-bar');
+        expect(
+          within(bar).getByRole('button', { name: m.export_open() }),
+        ).toBeVisible();
+        expect(
+          within(bar).getByRole('button', {
+            name: m.builder_proposal_open(),
+          }),
+        ).toHaveAttribute('aria-disabled', 'true');
+        expect(
+          within(bar).queryByRole('button', {
+            name: m.builder_more_actions(),
+          }),
+        ).not.toBeInTheDocument();
+        expect(
+          within(bar).getByText(m.builder_proposal_disabled_no_availability(), {
+            selector: 'p',
+          }),
+        ).toBeVisible();
+      } finally {
+        parked.auditPanel = true;
+      }
+    });
   });
 });
 
@@ -742,33 +921,15 @@ describe('CycleBuilder toolbar and requirement affordances', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('summarizes empty places and affected Shifts before publishing', async () => {
-    renderBuilder({ data: boardData({}) });
-    await userEvent.click(
-      screen.getByRole('button', { name: m.builder_ui_publish() }),
-    );
-    expect(
-      screen.getByText(m.builder_ui_publish_gaps({ places: 1, shifts: 1 })),
-    ).toBeVisible();
-  });
-
-  it('excludes cancelled Events from the publish confirmation', async () => {
+  it('offers Publicar only while a live Event can be published', () => {
     const data = boardData({});
     const event = data.events[0];
     if (!event) throw new Error('missing Event');
-    data.events.push({
-      ...event,
-      eventId: 'cancelled-event',
-      participationId: 'cancelled-participation',
-      status: 'cancelled',
-    });
+    data.events = [{ ...event, status: 'cancelled' }];
     renderBuilder({ data });
-    await userEvent.click(
-      screen.getByRole('button', { name: m.builder_ui_publish() }),
-    );
     expect(
-      screen.getByText(m.builder_ui_publish_gaps({ places: 1, shifts: 1 })),
-    ).toBeVisible();
+      screen.queryByRole('button', { name: m.builder_ui_publish() }),
+    ).not.toBeInTheDocument();
   });
 
   it('hides Publish once published while retaining board affordances', () => {
@@ -854,6 +1015,7 @@ describe('Assignment proposal preview', () => {
     await userEvent.click(
       screen.getByRole('button', { name: m.builder_proposal_open() }),
     );
+    await waitForDialogFocus();
     return screen.findByTestId('assignment-proposal-preview');
   }
 
@@ -969,7 +1131,8 @@ describe('Assignment proposal preview', () => {
         resolveApply = resolve;
       }),
     );
-    const { onPublish } = renderBuilder({ data: boardData({}) });
+    const publishCycle = vi.spyOn(adminApi, 'publishCycle');
+    renderBuilder({ data: boardData({}) });
     await openPreview();
 
     await userEvent.click(
@@ -1013,7 +1176,7 @@ describe('Assignment proposal preview', () => {
         screen.queryByTestId('assignment-proposal-preview'),
       ).not.toBeInTheDocument(),
     );
-    expect(onPublish).not.toHaveBeenCalled();
+    expect(publishCycle).not.toHaveBeenCalled();
   });
 
   it('retries an unconfirmed Apply with the same key and recovers its outcome', async () => {
@@ -1412,6 +1575,12 @@ describe('Assignment proposal preview', () => {
     );
     renderBuilder({ data: twoDayBoard() });
     const preview = await openPreview();
+    // The dialog opens on its title a frame later; wait so it can't pull focus back.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: m.builder_proposal_title() }),
+      ).toHaveFocus(),
+    );
     const boxes = within(preview).getAllByRole('checkbox');
     expect(boxes.filter((box) => box.tabIndex === 0)).toHaveLength(0);
     const whys = within(preview).getAllByRole('button', { name: /^Why / });
@@ -1686,20 +1855,12 @@ describe('Assignment proposal preview', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('is disabled with the published reason once the Schedule is published', async () => {
+  it('is hidden once the Schedule is published', () => {
     renderBuilder({ data: boardData({ state: 'published' }) });
 
-    const button = screen.getByRole('button', {
-      name: m.builder_proposal_open(),
-    });
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAccessibleDescription(
-      m.builder_proposal_disabled_published(),
-    );
-    await userEvent.click(button);
-    expect(toast.info).toHaveBeenCalledWith(
-      m.builder_proposal_disabled_published(),
-    );
+    expect(
+      screen.queryByRole('button', { name: m.builder_proposal_open() }),
+    ).not.toBeInTheDocument();
   });
 
   it('is disabled with the availability reason before availability is requested', async () => {
@@ -1755,8 +1916,6 @@ describe('Swap requests on the board', () => {
         data={data}
         selectedDates={[]}
         onSelectedDatesChange={vi.fn()}
-        onPublish={vi.fn()}
-        isPublishing={false}
         cycleId="cycle-1"
         ministryId="ministry-1"
         createAssignment={mutation}

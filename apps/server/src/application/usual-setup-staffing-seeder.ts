@@ -1,95 +1,34 @@
-import type { Instant } from '@church/time';
+import type { EventId, MinistryId } from '../domain/branded-ids';
 import type {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  TemplateTimeBlockId,
-} from '../domain/branded-ids';
+  IncludedPlan,
+  IUsualSetupStaffingSeeder,
+  LoadUsualSetupSeedContextInput,
+  PlanForInput,
+  SeedParticipationBlockInput,
+  SeedStaffingInput,
+  StaffingSeedEventTimeBlock,
+  UsualSetupSeedContext,
+  UsualSetupStaffingSeederDependencies,
+  WritePlanInput,
+} from '../domain/contracts/application/usual-setup-staffing-seeder';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import type { TransactionContext } from '../domain/contracts/infrastructure/transaction-context';
 import type { UsualSetupRepository } from '../domain/contracts/infrastructure/usual-setup.repository';
-import type { DefaultDirection } from '../domain/entities/ministry';
-import type { MinistryParticipation } from '../domain/entities/ministry-participation';
 import { Shift } from '../domain/entities/shift';
-import {
-  type ParticipationSeedPlan,
-  ProfileSeeder,
-  type ProfileSeederEntry,
-} from '../domain/services/profile-seeder';
-
-/** The Church's Usual setup as read inside the seeding transaction. */
-export interface UsualSetupSeedContext {
-  entriesByMinistry: Map<MinistryId, ProfileSeederEntry[]>;
-  /** Active Ministries only; a Ministry absent here is never seeded. */
-  directionByMinistry: Map<MinistryId, DefaultDirection>;
-  globalDefaultAllIn: boolean;
-  timeZone: string;
-}
-
-/** An actual EventTimeBlock copy; its bounds are never changed by seeding. */
-export interface StaffingSeedEventTimeBlock {
-  eventId: EventId;
-  eventTimeBlockId: EventTimeBlockId;
-  sourceTemplateTimeBlockId?: TemplateTimeBlockId;
-  startTime: Instant;
-  endTime: Instant;
-}
-
-export interface LoadUsualSetupSeedContextInput {
-  churchId: ChurchId;
-  timeZone: string;
-  tx: TransactionContext;
-}
-
-export interface SeedStaffingInput {
-  churchId: ChurchId;
-  eventTimeBlocks: StaffingSeedEventTimeBlock[];
-  setup: UsualSetupSeedContext;
-  tx: TransactionContext;
-}
-
-export interface SeedParticipationBlockInput {
-  churchId: ChurchId;
-  participation: MinistryParticipation;
-  block: StaffingSeedEventTimeBlock;
-  setup: UsualSetupSeedContext;
-  tx: TransactionContext;
-}
-
-interface PlanForInput {
-  participation: MinistryParticipation;
-  block: StaffingSeedEventTimeBlock;
-  setup: UsualSetupSeedContext;
-}
-
-interface WritePlanInput extends IncludedPlan {
-  churchId: ChurchId;
-  tx: TransactionContext;
-}
-
-interface IncludedPlan {
-  block: StaffingSeedEventTimeBlock;
-  participation: MinistryParticipation;
-  plan: ParticipationSeedPlan;
-}
-
-interface UsualSetupStaffingSeederDependencies {
-  participationRepository: MinistryParticipationRepository;
-  shiftRepository: ShiftRepository;
-  usualSetupRepository: UsualSetupRepository;
-  ministryRepository: MinistryRepository;
-}
+import type {
+  IProfileSeeder,
+  ParticipationSeedPlan,
+  ProfileSeederEntry,
+} from '../domain/services/church-identity/profile-seeder.types';
 
 /**
  * Pre-fills inclusions, Shifts and positive ShiftRequirements from the Usual
  * setup, inside the caller's transaction. Send uses it for a whole Cycle;
  * Apply on an already-Sent Cycle uses it for the blocks it adds.
  */
-export class UsualSetupStaffingSeeder {
-  private readonly profileSeeder = new ProfileSeeder();
+export class UsualSetupStaffingSeeder implements IUsualSetupStaffingSeeder {
+  private readonly profileSeeder: IProfileSeeder;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly shiftRepository: ShiftRepository;
   private readonly usualSetupRepository: UsualSetupRepository;
@@ -100,7 +39,9 @@ export class UsualSetupStaffingSeeder {
     shiftRepository,
     usualSetupRepository,
     ministryRepository,
+    profileSeeder,
   }: UsualSetupStaffingSeederDependencies) {
+    this.profileSeeder = profileSeeder;
     this.participationRepository = participationRepository;
     this.shiftRepository = shiftRepository;
     this.usualSetupRepository = usualSetupRepository;

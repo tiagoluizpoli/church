@@ -1,6 +1,7 @@
 import { NotFoundError } from '@church/core';
 import {
   event,
+  eventTimeBlock,
   ministry,
   ministryParticipation,
   role,
@@ -21,6 +22,7 @@ import type {
   ListRequirementsByParticipationInput,
   ListShiftConflictFactsInput,
   ListShiftsByEventTimeBlockInput,
+  ListShiftsByIdsInput,
   ListShiftsByParticipationInput,
   SaveShiftRequirementInput,
   ShiftConflictFacts,
@@ -31,12 +33,13 @@ import type { Shift } from '../../domain/entities/shift';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleShiftRepositoryInput {
-  db: AnyDrizzleDb;
-}
+import {
+  liveEventTimeBlock,
+  shownEventTimeBlock,
+} from './live-event-time-block';
 
 export class DrizzleShiftRepository implements ShiftRepository {
   constructor({ db }: DrizzleShiftRepositoryInput) {
@@ -109,6 +112,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
     }
 
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one shift by primary key
     const [row] = await db
       .select()
       .from(shift)
@@ -126,22 +130,44 @@ export class DrizzleShiftRepository implements ShiftRepository {
     return mapShift(row);
   }
 
+  async listByIds({
+    churchId,
+    shiftIds,
+    tx,
+  }: ListShiftsByIdsInput): Promise<Shift[]> {
+    if (shiftIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select()
+      .from(shift)
+      .where(
+        and(
+          inArray(shift.id, shiftIds),
+          withChurchIsolation({ table: shift, churchId }),
+        ),
+      )
+      .orderBy(asc(shift.startTime), asc(shift.id));
+    return rows.map(mapShift);
+  }
+
   async listByParticipation(
     input: ListShiftsByParticipationInput,
   ): Promise<Shift[]> {
     const db = getClient({ db: this.db, tx: input.tx });
     const rows = await db
-      .select()
+      .select({ shift })
       .from(shift)
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .where(
         and(
           eq(shift.participationId, input.participationId),
           withChurchIsolation({ table: shift, churchId: input.churchId }),
+          input.shownOnly ? shownEventTimeBlock() : undefined,
         ),
       )
       .orderBy(asc(shift.startTime), asc(shift.id));
 
-    return rows.map(mapShift);
+    return rows.map((row) => mapShift(row.shift));
   }
 
   async listByEventTimeBlock(
@@ -263,6 +289,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
       throw new Error('Shift requirement upsert failed');
     }
 
+    // list-order: one sector by primary key
     const [named] = await db
       .select({ name: sector.name })
       .from(sector)
@@ -296,6 +323,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
   ): Promise<ShiftRequirement[]> {
     if (input.shiftRequirementIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: callers read the requirements into a Map by id or a Set of Shift ids
     const rows = await db
       .select({ requirement: shiftRequirement, sectorName: sector.name })
       .from(shiftRequirement)
@@ -324,6 +352,9 @@ export class DrizzleShiftRepository implements ShiftRepository {
       .from(shiftRequirement)
       .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
       .innerJoin(role, eq(role.id, shiftRequirement.roleId))
+      .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .where(
         and(
           eq(shiftRequirement.participationId, input.participationId),
@@ -331,6 +362,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
             table: shiftRequirement,
             churchId: input.churchId,
           }),
+          input.requirements === 'live' ? liveEventTimeBlock() : undefined,
         ),
       )
       .orderBy(
@@ -364,6 +396,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
       withChurchIsolation({ table: shift, churchId: input.churchId }),
     ];
     const requirementPredicate = and(...requirementConditions);
+    // list-order: one requirement by id, joined to its own shift and sector
     const [row] = await db
       .select({
         requirement: shiftRequirement,

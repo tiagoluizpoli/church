@@ -3,17 +3,19 @@ import {
   event,
   eventTimeBlock,
   ministryParticipation,
+  role,
   sector,
   shift,
   shiftRequirement,
 } from '@church/db';
 import { nowAsDate } from '@church/time';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { MinistryId } from '../../domain/branded-ids';
 import type {
   CreateEventRepositoryInput,
   EventRepository,
   GetEventInput,
+  ListEventsByIdsInput,
   ListEventsByMinistryInput,
   UpdateEventRepositoryInput,
   UpdateEventStatusRepositoryInput,
@@ -25,12 +27,9 @@ import type {
 import { mapEvent } from '../mappers/event.mapper';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type { DrizzleEventRepositoryInput } from './drizzle-event.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleEventRepositoryInput {
-  db: AnyDrizzleDb;
-}
 
 export class DrizzleEventRepository implements EventRepository {
   constructor({ db }: DrizzleEventRepositoryInput) {
@@ -64,6 +63,7 @@ export class DrizzleEventRepository implements EventRepository {
       throw new NotFoundError(`Event not found: ${eventId}`);
     }
     const db = getClient({ db: this.db, tx });
+    // list-order: one event by primary key
     const [row] = await db
       .select()
       .from(event)
@@ -75,6 +75,25 @@ export class DrizzleEventRepository implements EventRepository {
       );
     if (!row) throw new NotFoundError(`Event not found: ${eventId}`);
     return mapEvent(row);
+  }
+
+  async listByIds({
+    churchId,
+    eventIds,
+    tx,
+  }: ListEventsByIdsInput): Promise<Event[]> {
+    if (eventIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select()
+      .from(event)
+      .where(
+        and(
+          inArray(event.id, eventIds),
+          withChurchIsolation({ table: event, churchId }),
+        ),
+      )
+      .orderBy(asc(event.start), asc(event.id));
+    return rows.map(mapEvent);
   }
 
   async getWithEventTimeBlocks({
@@ -93,7 +112,8 @@ export class DrizzleEventRepository implements EventRepository {
           eq(eventTimeBlock.eventId, eventId),
           withChurchIsolation({ table: eventTimeBlock, churchId }),
         ),
-      );
+      )
+      .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
 
     const eventTimeBlocks = await Promise.all(
       eventTimeBlockRows.map(async (eventTimeBlockRow) => {
@@ -102,7 +122,13 @@ export class DrizzleEventRepository implements EventRepository {
           .from(shiftRequirement)
           .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
           .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-          .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id));
+          .innerJoin(role, eq(role.id, shiftRequirement.roleId))
+          .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id))
+          .orderBy(
+            asc(sql`lower(${sector.name})`),
+            asc(sql`lower(${role.name})`),
+            asc(shiftRequirement.id),
+          );
         const requirements = reqRows.map(({ requirement, sectorName }) =>
           mapShiftRequirement({
             row: requirement,

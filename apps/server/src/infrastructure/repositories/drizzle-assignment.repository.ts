@@ -1,10 +1,13 @@
 import { NotFoundError } from '@church/core';
 import {
   assignment,
+  event,
   eventTimeBlock,
+  ministryParticipation,
   shift,
   shiftRequirement,
 } from '@church/db';
+import { toDate } from '@church/time';
 import {
   and,
   asc,
@@ -13,10 +16,13 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
   lt,
+  not,
+  or,
   type SQL,
+  sql,
 } from 'drizzle-orm';
-import type { ChurchId, VolunteerId } from '../../domain/branded-ids';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,
@@ -26,36 +32,33 @@ import type {
   FindAssignmentByEventTimeBlockAndVolunteerInput,
   GetAssignmentInput,
   ListAssignmentsByParticipationInput,
+  ListAssignmentsByParticipationsInput,
   ListAssignmentsByRangeInput,
   ListAssignmentsByShiftInput,
-  ListAssignmentsByVolunteerInput,
   ListAssignmentsByVolunteerInRangeInput,
   ListAssignmentsByVolunteersInput,
+  ListPublishedAssignmentsByVolunteerInput,
   MoveAssignmentRepositoryInput,
+  PublishedAssignment,
   UpdateAssignmentStatusRepositoryInput,
 } from '../../domain/contracts/infrastructure/assignment.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
-import type { Assignment } from '../../domain/entities/assignment';
+import {
+  ACTIVE_ASSIGNMENT_STATUSES,
+  type Assignment,
+  PUBLISHED_ASSIGNMENT_STATUSES,
+} from '../../domain/entities/assignment';
 import { mapAssignment } from '../mappers/assignment.mapper';
+import type {
+  DrizzleAssignmentRepositoryInput,
+  ListRangeInput,
+  RowsInput,
+} from './drizzle-assignment.repository.types';
+import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleAssignmentRepositoryInput {
-  db: AnyDrizzleDb;
-}
-
-interface ListRangeInput {
-  churchId: ChurchId;
-  timeCondition: SQL;
-  volunteerId?: VolunteerId;
-  tx?: TransactionContext;
-}
-
-interface RowsInput {
-  churchId: ChurchId;
-  conditions: SQL[];
-  tx?: TransactionContext;
-}
+import {
+  liveEventTimeBlock,
+  shownEventTimeBlock,
+} from './live-event-time-block';
 
 export class DrizzleAssignmentRepository implements AssignmentRepository {
   constructor({ db }: DrizzleAssignmentRepositoryInput) {
@@ -64,22 +67,26 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
 
   private readonly db: AnyDrizzleDb;
 
+  /** `leadingOrder` sorts ahead of the usual earliest-Shift-first order. */
   private async rows({
     churchId,
     conditions,
+    leadingOrder = [],
     tx,
   }: RowsInput): Promise<Assignment[]> {
     const rows = await getClient({ db: this.db, tx })
       .select({ assignment, eventTimeBlockId: shift.eventTimeBlockId })
       .from(assignment)
       .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .where(
         and(
           withChurchIsolation({ table: assignment, churchId }),
           ...conditions,
         ),
       )
-      .orderBy(asc(shift.startTime), asc(assignment.id));
+      .orderBy(...leadingOrder, asc(shift.startTime), asc(assignment.id));
     return rows.map((row) =>
       mapAssignment({
         row: row.assignment,
@@ -122,6 +129,7 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       conditions.push(requestedParticipation);
     }
     const requirementPredicate = and(...conditions);
+    // list-order: one requirement by id, joined to its own shift
     const [selected] = await db
       .select({ requirement: shiftRequirement, targetShift: shift })
       .from(shiftRequirement)
@@ -159,6 +167,7 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
   }: GetAssignmentInput): Promise<Assignment> {
     if (!isValidUuid(assignmentId))
       throw new NotFoundError(`Assignment not found: ${assignmentId}`);
+    // list-order: lookup by primary key
     const query = getClient({ db: this.db, tx })
       .select({ assignment, eventTimeBlockId: shift.eventTimeBlockId })
       .from(assignment)
@@ -246,6 +255,31 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
     });
   }
 
+  async listByParticipations({
+    churchId,
+    participationIds,
+    assignments,
+    tx,
+  }: ListAssignmentsByParticipationsInput): Promise<Assignment[]> {
+    if (participationIds.length === 0) return [];
+    const conditions: SQL[] = [
+      inArray(assignment.participationId, participationIds),
+    ];
+    if (assignments === 'active')
+      conditions.push(inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES));
+    const askedOrder = sql.join(
+      participationIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    );
+    const position = sql`array_position(array[${askedOrder}], ${assignment.participationId})`;
+    return this.rows({
+      churchId,
+      conditions,
+      leadingOrder: [asc(position)],
+      tx,
+    });
+  }
+
   listByShift({
     churchId,
     shiftId,
@@ -258,16 +292,58 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
     });
   }
 
-  listByVolunteer({
+  async listPublishedByVolunteer({
     churchId,
     volunteerId,
+    cancelledWork,
+    endingAfter,
     tx,
-  }: ListAssignmentsByVolunteerInput): Promise<Assignment[]> {
-    return this.rows({
-      churchId,
-      conditions: [eq(assignment.volunteerId, volunteerId)],
-      tx,
-    });
+  }: ListPublishedAssignmentsByVolunteerInput): Promise<PublishedAssignment[]> {
+    const cancelledScope = not(liveEventTimeBlock());
+    const published = inArray(assignment.status, [
+      ...PUBLISHED_ASSIGNMENT_STATUSES,
+    ]);
+    // TS twin: `isListedAssignment` (domain/services/scheduling/listed-assignment.ts).
+    const cancelledWithItsScope = and(
+      cancelledScope,
+      eq(assignment.status, 'cancelled'),
+      or(isNull(assignment.reason), eq(assignment.reason, '')),
+    );
+    const listed =
+      cancelledWork === 'left-out'
+        ? and(published, liveEventTimeBlock())
+        : or(published, cancelledWithItsScope);
+    const conditions = [
+      withChurchIsolation({ table: assignment, churchId }),
+      eq(assignment.volunteerId, volunteerId),
+      eq(ministryParticipation.state, 'published'),
+      shownEventTimeBlock(),
+      listed,
+    ];
+    if (endingAfter) {
+      const earliestEnd = toDate({ instant: endingAfter });
+      conditions.push(gt(shift.endTime, earliestEnd));
+    }
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        assignment,
+        eventTimeBlockId: shift.eventTimeBlockId,
+        cancelled: sql<boolean>`${cancelledScope}`,
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .where(and(...conditions))
+      .orderBy(asc(shift.startTime), asc(assignment.id));
+    return rows.map(({ assignment: row, eventTimeBlockId, cancelled }) => ({
+      assignment: mapAssignment({ row, eventTimeBlockId }),
+      cancelled,
+    }));
   }
 
   async listByVolunteers({
@@ -399,6 +475,7 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
     eventId,
     tx,
   }: AssignmentsByEventInput): Promise<void> {
+    // list-order: ids feed the delete below; order unused
     const rows = await getClient({ db: this.db, tx })
       .select({ id: assignment.id })
       .from(assignment)

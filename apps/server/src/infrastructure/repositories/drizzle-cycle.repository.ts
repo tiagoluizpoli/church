@@ -28,7 +28,9 @@ import type {
   FindLatestCycleEndInput,
   FindOverlappingCyclesInput,
   GetCycleInput,
+  ListCyclesByIdsInput,
   ListCyclesInput,
+  RefuseExclusionRaceInput,
   ResolveElapsedCyclesInput,
   UpdateCycleInput,
   UpdateCycleStateInput,
@@ -40,13 +42,14 @@ import type {
 } from '../../domain/entities/cycle';
 import { OverlappingCycleError } from '../../domain/errors/overlapping-cycle';
 import { mapCycle } from '../mappers/cycle.mapper';
+import type { DrizzleCycleRepositoryInput } from './drizzle-cycle.repository.types';
+import type { AnyDrizzleDb } from './drizzle-db.types';
 import {
   containsPattern,
   getClient,
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
-import type { AnyDrizzleDb } from './types';
 import {
   isConstraintViolation,
   PG_EXCLUSION_VIOLATION,
@@ -54,11 +57,6 @@ import {
 
 /** The Church-scoped inclusive daterange exclusion (migration 0042). */
 const CHURCH_DATE_EXCLUSION_CONSTRAINT = 'cycle_church_date_excl';
-
-interface RefuseExclusionRaceInput {
-  error: unknown;
-  range: Omit<FindOverlappingCyclesInput, 'tx'>;
-}
 
 /** The Church's Cycles narrowed by `list`'s optional filters. */
 function listConditions(input: ListCyclesInput) {
@@ -80,10 +78,6 @@ function listConditions(input: ListCyclesInput) {
     conditions.push(lte(cycle.startDate, input.to));
   }
   return and(...conditions);
-}
-
-interface DrizzleCycleRepositoryInput {
-  db: AnyDrizzleDb;
 }
 
 export class DrizzleCycleRepository implements CycleRepository {
@@ -157,6 +151,7 @@ export class DrizzleCycleRepository implements CycleRepository {
     input: CountCyclesByStateInput,
   ): Promise<CycleStateCounts> {
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: grouped counts read into a per-state record
     const rows = await db
       .select({ state: cycle.state, total: count() })
       .from(cycle)
@@ -187,6 +182,7 @@ export class DrizzleCycleRepository implements CycleRepository {
       return {};
     }
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: grouped counts read into a per-cycle record
     const rows = await db
       .select({ cycleId: event.cycleId, total: count() })
       .from(event)
@@ -207,6 +203,7 @@ export class DrizzleCycleRepository implements CycleRepository {
     }
 
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one cycle by primary key
     const [row] = await db
       .select()
       .from(cycle)
@@ -224,6 +221,25 @@ export class DrizzleCycleRepository implements CycleRepository {
     return mapCycle(row);
   }
 
+  async listByIds({
+    churchId,
+    cycleIds,
+    tx,
+  }: ListCyclesByIdsInput): Promise<Cycle[]> {
+    if (cycleIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select()
+      .from(cycle)
+      .where(
+        and(
+          inArray(cycle.id, cycleIds),
+          withChurchIsolation({ table: cycle, churchId }),
+        ),
+      )
+      .orderBy(desc(cycle.startDate), desc(cycle.endDate), cycle.id);
+    return rows.map(mapCycle);
+  }
+
   async findOverlapping(input: FindOverlappingCyclesInput): Promise<Cycle[]> {
     const db = getClient({ db: this.db, tx: input.tx });
     const rows = await db
@@ -236,7 +252,8 @@ export class DrizzleCycleRepository implements CycleRepository {
           gte(cycle.endDate, input.startDate),
           input.excludeCycleId ? ne(cycle.id, input.excludeCycleId) : undefined,
         ),
-      );
+      )
+      .orderBy(cycle.startDate, cycle.id);
 
     return rows.map(mapCycle);
   }

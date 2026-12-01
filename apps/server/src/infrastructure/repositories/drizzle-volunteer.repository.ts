@@ -33,17 +33,18 @@ import type {
 import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';
 import type { Volunteer } from '../../domain/entities/volunteer';
 import { mapVolunteer } from '../mappers/volunteer.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  DrizzleVolunteerRepositoryInput,
+  GroupByMembershipInput,
+  MembershipScopedRow,
+} from './drizzle-volunteer.repository.types';
 import {
   getClient,
   isValidUuid,
   withActiveVolunteer,
   withChurchIsolation,
 } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleVolunteerRepositoryInput {
-  db: AnyDrizzleDb;
-}
 
 export class DrizzleVolunteerRepository implements VolunteerRepository {
   constructor({ db }: DrizzleVolunteerRepositoryInput) {
@@ -61,6 +62,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
       throw new NotFoundError(`Volunteer not found: ${id}`);
     }
     const db = getClient({ db: this.db, tx });
+    // list-order: one volunteer by primary key
     const [row] = await db
       .select()
       .from(volunteer)
@@ -80,6 +82,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
     tx,
   }: FindVolunteerByUserIdInput): Promise<Volunteer | null> {
     const db = getClient({ db: this.db, tx });
+    // list-order: the one live volunteer profile per user (unique index)
     const [row] = await db
       .select()
       .from(volunteer)
@@ -125,6 +128,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
     tx,
   }: HasMembershipInMinistryInput): Promise<boolean> {
     const db = getClient({ db: this.db, tx });
+    // list-order: existence check; any row answers it
     const [row] = await db
       .select({ id: ministryMembership.id })
       .from(ministryMembership)
@@ -350,7 +354,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.status, 'active'),
         ),
       )
-      .orderBy(asc(ministryMembership.ministryId));
+      .orderBy(asc(ministryMembership.ministryId), asc(ministryMembership.id));
     return rows.map((r) => r.ministryId as MinistryId);
   }
 
@@ -396,6 +400,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
         .orderBy(
           asc(ministryMembershipRole.ministryMembershipId),
           asc(ministryMembershipRole.roleId),
+          asc(ministryMembershipRole.id),
         ),
     ]);
 
@@ -429,7 +434,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.ministryAccessLevel, 'leader'),
         ),
       )
-      .orderBy(asc(volunteer.userId));
+      .orderBy(asc(volunteer.userId), asc(ministryMembership.id));
     return rows.map((r) => r.userId as UserId);
   }
 
@@ -456,21 +461,16 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
           eq(ministryMembership.ministryAccessLevel, 'leader'),
         ),
       )
-      .orderBy(asc(volunteer.userId), asc(ministryMembership.ministryId));
+      .orderBy(
+        asc(volunteer.userId),
+        asc(ministryMembership.ministryId),
+        asc(ministryMembership.id),
+      );
     return rows.map((row) => ({
       userId: row.userId as UserId,
       ministryId: row.ministryId as MinistryId,
     }));
   }
-}
-
-interface MembershipScopedRow {
-  membershipId: string;
-}
-
-interface GroupByMembershipInput<TRow extends MembershipScopedRow, TValue> {
-  rows: TRow[];
-  select: (row: TRow) => TValue;
 }
 
 /** Collect junction-table rows into a `membershipId -> values` lookup. */

@@ -20,13 +20,14 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import type { CycleId } from '../../domain/branded-ids';
+import type { CycleId, MinistryId } from '../../domain/branded-ids';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
   GetMinistryByIdInput,
   GetMinistrySettingsInput,
   ListMinistriesByChurchInput,
+  ListMinistriesNeedingReviewInput,
   ListMinistryPageInput,
   ListUnendedParticipationCyclesInput,
   LockActiveMinistryInput,
@@ -47,13 +48,18 @@ import {
   encodeMinistryListCursor,
 } from '../../domain/ministry-list-cursor';
 import { mapMinistry } from '../mappers/ministry.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  DrizzleMinistryRepositoryInput,
+  RefuseNameInUseInput,
+} from './drizzle-ministry.repository.types';
 import {
   containsPattern,
   getClient,
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
-import type { AnyDrizzleDb } from './types';
+import { ministryNeedsReview } from './ministry-needs-review.sql';
 import { isUniqueViolation } from './unique-violation';
 
 const ACTIVE_NAME_CONSTRAINT = 'ministry_church_active_name_idx';
@@ -62,10 +68,6 @@ const NO_MINISTRIES: MinistryListCounts = { total: 0, review: 0, noSectors: 0 };
 
 function countWhere(condition: SQL) {
   return sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
-}
-
-interface RefuseNameInUseInput<T> {
-  write: Promise<T>;
 }
 
 /** The active-name index refusal, including races, as the domain conflict. */
@@ -80,10 +82,6 @@ async function refuseNameInUse<T>({
     }
     throw error;
   }
-}
-
-interface DrizzleMinistryRepositoryInput {
-  db: AnyDrizzleDb;
 }
 
 export class DrizzleMinistryRepository implements MinistryRepository {
@@ -133,7 +131,6 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     ids,
     search,
     status,
-    reviewIds,
     cursor,
     limit,
   }: ListMinistryPageInput): Promise<MinistryPageRecord> {
@@ -144,8 +141,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
       isNull(ministry.deletedAt),
       ids ? inArray(ministry.id, ids) : undefined,
     );
-    const needsReview =
-      reviewIds.length > 0 ? inArray(ministry.id, reviewIds) : sql`false`;
+    const needsReview = ministryNeedsReview({ client, churchId });
     const withoutSectors = notExists(
       client
         .select({ id: sector.id })
@@ -155,6 +151,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
         ),
     );
     // Header totals for the whole scope; the filters and cursor never apply.
+    // list-order: aggregate header totals: one row
     const [counts] = await client
       .select({
         total: count(),
@@ -193,6 +190,26 @@ export class DrizzleMinistryRepository implements MinistryRepository {
           : undefined,
       counts: counts ?? NO_MINISTRIES,
     };
+  }
+
+  async listNeedingReviewIds({
+    churchId,
+    ministryIds,
+  }: ListMinistriesNeedingReviewInput): Promise<MinistryId[]> {
+    if (ministryIds.length === 0) return [];
+    const client = getClient({ db: this.db });
+    const rows = await client
+      .select({ id: ministry.id })
+      .from(ministry)
+      .where(
+        and(
+          withChurchIsolation({ table: ministry, churchId }),
+          inArray(ministry.id, ministryIds),
+          ministryNeedsReview({ client, churchId }),
+        ),
+      )
+      .orderBy(asc(ministry.id));
+    return rows.map((row) => row.id as MinistryId);
   }
 
   async create({

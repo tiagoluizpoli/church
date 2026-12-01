@@ -1,17 +1,41 @@
+import type { AppConfig } from '@church/app-config';
 import type { CalendarDay, Instant } from '@church/time';
 import type {
   AssignmentId,
   AvailabilityCheckId,
   ChurchId,
   CycleId,
+  EventTimeBlockId,
   MinistryId,
   ShiftId,
   UserId,
   VolunteerId,
 } from '../../branded-ids';
+import type { Assignment } from '../../entities/assignment';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
+import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { Notification } from '../../entities/notification';
-import type { CheckDayState } from '../../services/availability-check-days';
+import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { CheckDayState } from '../../services/scheduling/availability-check-days.types';
+import type { IAuthorityManager } from './authority-manager';
+import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
+import type {
+  AvailabilityCheckRepository,
+  CheckContext,
+} from '@/domain/contracts/infrastructure/availability-check.repository';
+import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
+import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
+import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
+import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
+import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
+import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
+import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
+import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
+import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
+import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 
 export interface DashboardAssignmentItem {
   assignmentId: string;
@@ -81,6 +105,8 @@ export interface VolunteerScheduleAssignment {
   roleId: string;
   roleName: string;
   status: 'pending';
+  /** Its Event or EventTimeBlock is cancelled; listed until the Shift's start. */
+  cancelled: boolean;
   /** An open Swap request on a not-yet-started Shift. */
   swapRequested: boolean;
 }
@@ -126,6 +152,8 @@ export interface MinistryScheduleRow {
   shiftEnd: string;
   sectorName: string;
   roleName: string;
+  /** The Shift's Event or EventTimeBlock is cancelled. */
+  cancelled: boolean;
   /** Absent for an unfilled place ('Open'). */
   volunteerDisplayName?: string;
 }
@@ -135,6 +163,7 @@ export interface MinistryScheduleEvent {
   title: string;
   start: string;
   end: string;
+  cancelled: boolean;
   assignmentCount: number;
   rows: MinistryScheduleRow[];
 }
@@ -244,9 +273,26 @@ export interface VolunteerAvailabilityCheckDetail {
   counts: VolunteerAvailabilityCheckCounts;
 }
 
-export interface ListAvailabilityChecksInput {
+export interface CountAvailabilityChecksInput {
   volunteerId: VolunteerId;
   churchId: ChurchId;
+}
+
+export interface ListAvailabilityChecksInput
+  extends CountAvailabilityChecksInput {
+  /** Omitted: every state. */
+  state?: AvailabilityCheckState;
+}
+
+export interface CheckStateInput {
+  state: AvailabilityCheckState;
+}
+
+/** The Volunteer's checks in every state, whatever the list is filtered by. */
+export interface VolunteerAvailabilityCheckStateCounts {
+  total: number;
+  pending: number;
+  confirmed: number;
 }
 
 export interface GetAvailabilityCheckInput {
@@ -305,10 +351,88 @@ export interface IVolunteerManager {
   listAvailabilityChecks(
     input: ListAvailabilityChecksInput,
   ): Promise<VolunteerAvailabilityCheckSummary[]>;
+  countAvailabilityChecks(
+    input: CountAvailabilityChecksInput,
+  ): Promise<VolunteerAvailabilityCheckStateCounts>;
   getAvailabilityCheck(
     input: GetAvailabilityCheckInput,
   ): Promise<VolunteerAvailabilityCheckDetail>;
   answerAvailabilityCheck(
     input: AnswerAvailabilityCheckInput,
   ): Promise<VolunteerAvailabilityCheckDetail>;
+}
+
+export interface DashboardAssignmentGroupDraft {
+  eventId: string;
+  eventTitle: string;
+  ministryId: string;
+  ministryName: string;
+  eventStart: string;
+  items: DashboardAssignmentItem[];
+}
+
+export interface InCancelledScopeInput {
+  /** The Assignment's or Shift's Event with its blocks; absent reads as live. */
+  group: EventWithEventTimeBlocks | undefined;
+  eventTimeBlockId: EventTimeBlockId;
+}
+
+export interface CompareTextInput {
+  left: string;
+  right: string;
+}
+
+export interface CapUpcomingAssignmentsInput {
+  groups: DashboardAssignmentGroup[];
+  limit: number;
+}
+
+export interface ServingMonthsInput {
+  churchDay: CalendarDay;
+  count: number;
+}
+
+export interface RequirementCoverageInput {
+  requirement: ShiftRequirement;
+  assignments: Assignment[];
+}
+
+export interface ScheduleShiftLabelInput {
+  label?: string;
+  startTime: Instant;
+  endTime: Instant;
+}
+
+export interface GetOwnedCheckContextInput extends GetAvailabilityCheckInput {
+  lockForAnswer?: boolean;
+  tx?: TransactionContext;
+}
+
+export interface ResolveCheckDetailInput {
+  context: CheckContext;
+  input: GetAvailabilityCheckInput;
+}
+
+export interface DbVolunteerManagerDependencies {
+  volunteerRepo: VolunteerRepository;
+  assignmentRepo: AssignmentRepository;
+  swapRequestRepo: SwapRequestRepository;
+  unavailableShiftRepo: UnavailableShiftRepository;
+  notificationRepo: NotificationRepository;
+  cycleRepo: CycleRepository;
+  eventRepo: EventRepository;
+  shiftRepo: ShiftRepository;
+  ministryRepo: MinistryRepository;
+  participationRepo: MinistryParticipationRepository;
+  roleRepo: RoleRepository;
+  availabilityCheckRepo: AvailabilityCheckRepository;
+  churchRepo: ChurchRepository;
+  authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
+  unitOfWork: UnitOfWork;
+  config: AppConfig;
+}
+
+export interface HasStartedInput {
+  startTime: Instant;
+  at: Instant;
 }

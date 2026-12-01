@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubLocalMode } from './shared-services-env';
 import {
   DATABASE_PURPOSES,
   type DatabasePurpose,
@@ -81,6 +82,7 @@ describe('purpose database URL getters', () => {
       ENV_KEYS.map((key) => [key, process.env[key]]),
     );
     process.env.NODE_ENV = 'test';
+    stubLocalMode();
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
@@ -91,6 +93,7 @@ describe('purpose database URL getters', () => {
       else process.env[key] = value;
     }
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('has a getter for every database purpose', () => {

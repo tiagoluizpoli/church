@@ -2,23 +2,28 @@ import { allowedOrigins, DESKTOP_ORIGIN } from '@church/auth/allowed-origins';
 import { DomainError } from '@church/core';
 import { env } from '@church/env/server';
 import { m } from '@church/i18n/messages';
-import type { Locale } from '@church/i18n/runtime';
 import fastifyCors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import apiReference from '@scalar/fastify-api-reference';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   isResponseSerializationError,
   jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
+  type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
-import pino, { type DestinationStream } from 'pino';
+import pino from 'pino';
 import PinoPretty from 'pino-pretty';
+import {
+  originErrorResponses,
+  requestValidationErrorResponses,
+} from '../../api/dtos/error-response.dto';
 import { connectionErrorCode } from '../../api/utils/connection-error';
 import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
+import { declareRefusals } from '../../api/utils/declare-refusals';
 import { registerE2eTargetHeader } from '../../api/utils/e2e-target-header';
 import {
   archiveBlockers,
@@ -38,36 +43,31 @@ import {
   validationReason,
 } from '../../api/utils/error-messages';
 import { errorStatus } from '../../api/utils/error-table';
+import { RefusalError } from '../../api/utils/refusal-error';
 import { refuse } from '../../api/utils/refuse';
 import { requestLocale } from '../../api/utils/request-locale';
+import { ChurchId, UserId, VolunteerId } from '../../domain/branded-ids';
 import { HardConstraintError } from '../../domain/conflict/errors/hard-constraint-error';
-import type { ErrorReporter } from '../../domain/contracts/infrastructure/error-reporter';
 import {
   redactUrl,
   serializeError,
   serializeRequest,
 } from '../../infrastructure/privacy/privacy';
+import { AuthBackendUnavailableError } from '../../infrastructure/services/auth-backend-unavailable-error';
 import { auth } from '../di/server-auth';
 import { fastifyOtel } from '../instrumentation';
 import { requestId } from './request-id';
+import type {
+  CreateFastifyInput,
+  FastifyFactory,
+  LoggingOptionsInput,
+  ReportUnexpectedInput,
+  SendServiceUnavailableInput,
+} from './setup.types';
 
 // moduleResolution:bundler cannot expose call signatures for CJS export= packages.
 // Cast to a concrete factory type so TypeScript knows the return value is a FastifyInstance.
-type FastifyFactory = (opts?: Record<string, unknown>) => FastifyInstance;
 const createFastifyInstance = Fastify as unknown as FastifyFactory;
-
-export interface LocaleSettings {
-  localeCookieName: string;
-  defaultLocale: Locale;
-}
-
-interface CreateFastifyInput {
-  locale: LocaleSettings;
-  /** The composition root's reporter, for unexpected 500s. */
-  errorReporter: ErrorReporter;
-  /** Forces logging to this stream in any mode; tests capture log lines here. */
-  logStream?: DestinationStream;
-}
 
 const logSerializers = { req: serializeRequest, err: serializeError };
 
@@ -91,16 +91,15 @@ function reportUnexpected({
   });
 }
 
-interface ReportUnexpectedInput {
-  errorReporter: ErrorReporter;
-  error: unknown;
-  request: FastifyRequest;
-}
-
-interface LoggingOptionsInput {
-  logStream: DestinationStream | undefined;
-  isTest: boolean;
-  isProd: boolean;
+/** A transient outage (auth backend or database): retry shortly, nothing to report. */
+function sendServiceUnavailable({
+  reply,
+  message,
+}: SendServiceUnavailableInput) {
+  return reply.status(503).header('Retry-After', '5').send({
+    error: 'SERVICE_UNAVAILABLE',
+    message,
+  });
 }
 
 /** Fastify's logger options for the mode; a given stream wins in any mode. */
@@ -139,7 +138,7 @@ export async function createFastify({
     genReqId: requestId,
     trustProxy: env.TRUST_PROXY_HOPS,
     ...logging,
-  });
+  }).withTypeProvider<ZodTypeProvider>();
 
   // First, so its onRequest hook runs right after genReqId (see request-id.ts).
   await app.register(fastifyOtel.plugin());
@@ -163,9 +162,23 @@ export async function createFastify({
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  app.decorateRequest('userId', '');
-  app.decorateRequest('volunteerId', '');
-  app.decorateRequest('churchId', '');
+  // The validator refuses a route's params, query, body or headers with 422
+  // before its handler runs: every validated route declares that refusal. A
+  // route with `attachValidation` answers its own 422 instead.
+  app.addHook('onRoute', (routeOptions) => {
+    const { schema } = routeOptions;
+    const validated =
+      schema?.params ?? schema?.querystring ?? schema?.body ?? schema?.headers;
+    if (validated === undefined || routeOptions.attachValidation) return;
+    routeOptions.schema = declareRefusals({
+      schema,
+      refusals: requestValidationErrorResponses,
+    });
+  });
+
+  app.decorateRequest('userId', UserId.from(''));
+  app.decorateRequest('volunteerId', VolunteerId.from(''));
+  app.decorateRequest('churchId', ChurchId.from(''));
   app.decorateRequest('locale', localeSettings.defaultLocale);
   app.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
@@ -179,12 +192,27 @@ export async function createFastify({
   // on every non-GET; an allowed one may be cross-site (CORS), any other
   // Origin, or a cross-site request without one, is refused. After the
   // locale hook, so the refusal reads in the request locale.
-  app.addHook('onRequest', async (request, reply) => {
+  app.addHook('onRequest', async (request) => {
     if (SAFE_METHODS.has(request.method)) return;
     const { origin, 'sec-fetch-site': fetchSite } = request.headers;
     const allowed = origin !== undefined && allowedOrigins.includes(origin);
     if (allowed || (origin === undefined && fetchSite !== 'cross-site')) return;
-    return refuse({ reply, request, code: 'FORBIDDEN' });
+    throw new RefusalError({ code: 'FORBIDDEN' });
+  });
+
+  // A non-GET route without a 403 is public: the Origin check is its only
+  // 403. A guarded route already declares the session's `{ error, message }`.
+  app.addHook('onRoute', (routeOptions) => {
+    const methods = [routeOptions.method].flat();
+    if (methods.every((method) => SAFE_METHODS.has(method))) return;
+    const response = routeOptions.schema?.response as
+      | Record<string, unknown>
+      | undefined;
+    if (response?.[403] !== undefined) return;
+    routeOptions.schema = declareRefusals({
+      schema: routeOptions.schema,
+      refusals: originErrorResponses,
+    });
   });
 
   await app.register(swagger, {
@@ -256,6 +284,9 @@ export async function createFastify({
     const { locale } = request;
     const url = redactUrl({ url: request.url });
     const genericError = m.common_generic_error({}, { locale });
+    if (error instanceof RefusalError) {
+      return refuse({ reply, request, code: error.code });
+    }
     if (error instanceof DomainError) {
       const status = errorStatus({ code: error.code }) ?? 500;
       request.log.warn(
@@ -313,6 +344,24 @@ export async function createFastify({
       });
     }
 
+    // Fastify's own client errors (415 media type, 413 body size, 400 bad JSON)
+    // are the caller's fault: answer their status, never report them as a crash.
+    if (
+      error instanceof Error &&
+      'statusCode' in error &&
+      typeof error.statusCode === 'number' &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500
+    ) {
+      const { statusCode } = error;
+      const code = 'code' in error ? error.code : undefined;
+      request.log.warn({ code, statusCode, url }, 'Client error');
+      return reply.status(statusCode).send({
+        error: 'CLIENT_ERROR',
+        message: genericError,
+      });
+    }
+
     if (isResponseSerializationError(error)) {
       request.log.error(
         { issues: error.cause.issues, url },
@@ -326,6 +375,14 @@ export async function createFastify({
       });
     }
 
+    if (error instanceof AuthBackendUnavailableError) {
+      // A transient auth outage is a 503, never a 401 the client reads as a sign-out.
+      // The cause's code only, as for the database: its message may carry the connection string.
+      const code = connectionErrorCode({ error }) ?? null;
+      request.log.error({ code, url }, 'Auth backend failure');
+      return sendServiceUnavailable({ reply, message: genericError });
+    }
+
     const connectionCode = connectionErrorCode({ error });
     if (connectionCode) {
       // Log the code only: the error message may carry the connection string.
@@ -333,10 +390,7 @@ export async function createFastify({
         { code: connectionCode, url },
         'Database connection failure',
       );
-      return reply.status(503).header('Retry-After', '5').send({
-        error: 'SERVICE_UNAVAILABLE',
-        message: genericError,
-      });
+      return sendServiceUnavailable({ reply, message: genericError });
     }
 
     request.log.error({ err: error, url }, 'Unhandled error');

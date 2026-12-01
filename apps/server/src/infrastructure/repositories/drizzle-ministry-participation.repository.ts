@@ -37,9 +37,9 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
-import type { ChurchId, CycleId, MinistryId } from '../../domain/branded-ids';
 import type {
   AddInclusionInput,
+  AssignmentCountInput,
   CountSchedulesByStageInput,
   CreateParticipationInput,
   CycleStaffingRow,
@@ -52,8 +52,10 @@ import type {
   ListMinistryStaffingInput,
   ListParticipationsByEventInput,
   ListParticipationsByIdsInput,
+  ListParticipationsByMinistriesInput,
   ListParticipationsByMinistryInput,
   ListScheduleLastToldInput,
+  ListSchedulePairFactsInput,
   ListScheduleRowsInput,
   ListScheduleSummariesInput,
   ListSchedulesFactsInput,
@@ -61,24 +63,24 @@ import type {
   LockScheduleParticipationsInput,
   MinistryParticipationRepository,
   MinistryStaffingRow,
+  OpenSwapRequestCountsInput,
+  PublishedScheduleParticipation,
   RemoveInclusionInput,
+  RequirementStaffingScopeInput,
   SaveScheduleLastToldInput,
   ScheduleCheckCountRow,
   ScheduleCountRow,
+  ScheduleLastToldBySchedulesRow,
   ScheduleLastToldRow,
   ScheduleRowsPage,
   ScheduleServingStateRow,
   ScheduleStageCountRow,
+  ScheduleStagesInput,
   ScheduleSummaryRow,
   TouchParticipationInput,
   UpdateParticipationStateInput,
 } from '../../domain/contracts/infrastructure/ministry-participation.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
-import {
-  ACTIVE_ASSIGNMENT_STATUSES,
-  type AssignmentStatus,
-} from '../../domain/entities/assignment';
-import type { CycleState } from '../../domain/entities/cycle';
+import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { MinistryParticipation } from '../../domain/entities/ministry-participation';
 import {
   aggregateCyclePrepareStatus,
@@ -89,35 +91,26 @@ import {
 import type { ParticipationEventTimeBlockInclusion } from '../../domain/entities/participation-event-time-block-inclusion';
 import { SCHEDULE_LIST_PAST_BUCKET } from '../../domain/schedule-list-cursor';
 import { mapCycle } from '../mappers/cycle.mapper';
+import { mapEvent } from '../mappers/event.mapper';
 import { mapMinistry } from '../mappers/ministry.mapper';
 import {
   mapMinistryParticipation,
   mapParticipationEventTimeBlockInclusion,
 } from '../mappers/ministry-participation.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  AfterPositionInput,
+  DrizzleMinistryParticipationRepositoryInput,
+  InSchedulesInput,
+  StepCaseInput,
+} from './drizzle-ministry-participation.repository.types';
 import {
   containsPattern,
   getClient,
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface ScheduleStagesInput {
-  churchId: ChurchId;
-  ministryIds?: MinistryId[];
-  ministryId?: MinistryId;
-  cycleId?: CycleId;
-  cycleStates: CycleState[];
-  search?: string;
-  tx?: TransactionContext;
-}
-
-interface OpenSwapRequestCountsInput {
-  churchId: ChurchId;
-  ministryIds?: MinistryId[];
-  cycleIds?: CycleId[];
-  tx?: TransactionContext;
-}
+import { liveEventTimeBlock } from './live-event-time-block';
 
 const NOT_SERVING: ScheduleStage = 'not_serving';
 
@@ -129,11 +122,6 @@ const SERVING_STEP = sql`case ${ministryParticipation.state} ${sql.join(
   sql` `,
 )} end`;
 
-interface StepCaseInput {
-  step: SQLWrapper;
-  literalOf: (stage: ScheduleStage) => string;
-}
-
 /** Maps a Schedule's lowest step to a value of its stage; no step means not serving. */
 function caseOfStep({ step, literalOf }: StepCaseInput): SQL {
   return sql`case ${step} ${sql.join(
@@ -144,8 +132,19 @@ function caseOfStep({ step, literalOf }: StepCaseInput): SQL {
   )} else ${sql.raw(literalOf(NOT_SERVING))} end`;
 }
 
-interface AssignmentCountInput {
-  statuses: readonly AssignmentStatus[];
+/** Rows of exactly these (Ministry, Cycle) pairs. */
+function inSchedules({
+  ministryColumn,
+  cycleColumn,
+  schedules,
+}: InSchedulesInput): SQL {
+  const pairs = sql.join(
+    schedules.map(
+      ({ ministryId, cycleId }) => sql`(${ministryId}::uuid, ${cycleId}::uuid)`,
+    ),
+    sql`, `,
+  );
+  return sql`(${ministryColumn}, ${cycleColumn}) in (${pairs})`;
 }
 
 /** Assignments of one requirement row in the given statuses; correlated, so a grouped query sums it. */
@@ -165,22 +164,6 @@ function staffingTotals() {
   };
 }
 
-interface RequirementStaffingScopeInput {
-  churchId: ChurchId;
-  ministryIds?: MinistryId[];
-}
-
-interface ListKey {
-  column: SQLWrapper;
-  value: unknown;
-  descending?: boolean;
-}
-
-interface AfterPositionInput {
-  /** The list order's keys, most significant first. */
-  keys: ListKey[];
-}
-
 /** Keyset predicate: rows strictly after the position in the order the keys describe. */
 function afterPosition({ keys }: AfterPositionInput): SQL {
   return keys.reduceRight<SQL>(
@@ -188,10 +171,6 @@ function afterPosition({ keys }: AfterPositionInput): SQL {
       sql`(${column} ${sql.raw(descending ? '<' : '>')} ${value} or (${column} = ${value} and ${rest}))`,
     sql`false`,
   );
-}
-
-interface DrizzleMinistryParticipationRepositoryInput {
-  db: AnyDrizzleDb;
 }
 
 export class DrizzleMinistryParticipationRepository
@@ -207,6 +186,7 @@ export class DrizzleMinistryParticipationRepository
     input: ListScheduleLastToldInput,
   ): Promise<ScheduleLastToldRow[]> {
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: volunteer_id is unique in one Schedule (schedule_last_told_scope_idx); no id column
     const rows = await db
       .select()
       .from(scheduleLastTold)
@@ -222,6 +202,74 @@ export class DrizzleMinistryParticipationRepository
       volunteerId: row.volunteerId as ScheduleLastToldRow['volunteerId'],
       assignments: row.assignments as ScheduleLastToldRow['assignments'],
       toldAt: fromDate({ date: row.toldAt }),
+    }));
+  }
+
+  async listScheduleLastToldBySchedules({
+    churchId,
+    schedules,
+    tx,
+  }: ListSchedulePairFactsInput): Promise<ScheduleLastToldBySchedulesRow[]> {
+    if (schedules.length === 0) return [];
+    const asked = inSchedules({
+      ministryColumn: scheduleLastTold.ministryId,
+      cycleColumn: scheduleLastTold.cycleId,
+      schedules,
+    });
+    // list-order: (Ministry, Cycle, volunteer) is unique in a Church (schedule_last_told_scope_idx); no id column
+    const rows = await getClient({ db: this.db, tx })
+      .select()
+      .from(scheduleLastTold)
+      .where(and(eq(scheduleLastTold.churchId, churchId), asked))
+      .orderBy(
+        asc(scheduleLastTold.ministryId),
+        asc(scheduleLastTold.cycleId),
+        asc(scheduleLastTold.volunteerId),
+      );
+    return rows.map((row) => ({
+      ministryId:
+        row.ministryId as ScheduleLastToldBySchedulesRow['ministryId'],
+      cycleId: row.cycleId as ScheduleLastToldBySchedulesRow['cycleId'],
+      volunteerId: row.volunteerId as ScheduleLastToldRow['volunteerId'],
+      assignments: row.assignments as ScheduleLastToldRow['assignments'],
+      toldAt: fromDate({ date: row.toldAt }),
+    }));
+  }
+
+  async listPublishedScheduleParticipations({
+    churchId,
+    schedules,
+    tx,
+  }: ListSchedulePairFactsInput): Promise<PublishedScheduleParticipation[]> {
+    if (schedules.length === 0) return [];
+    const asked = inSchedules({
+      ministryColumn: ministryParticipation.ministryId,
+      cycleColumn: event.cycleId,
+      schedules,
+    });
+    const rows = await getClient({ db: this.db, tx })
+      .select({ participation: ministryParticipation, event })
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          withChurchIsolation({ table: event, churchId }),
+          asked,
+          eq(ministryParticipation.state, 'published'),
+          ne(event.status, 'cancelled'),
+        ),
+      )
+      .orderBy(
+        asc(event.start),
+        asc(event.end),
+        asc(event.title),
+        asc(event.id),
+        asc(ministryParticipation.id),
+      );
+    return rows.map((row) => ({
+      participation: mapMinistryParticipation(row.participation),
+      event: mapEvent(row.event),
     }));
   }
 
@@ -255,6 +303,7 @@ export class DrizzleMinistryParticipationRepository
     }
 
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one participation by primary key
     const [row] = await db
       .select()
       .from(ministryParticipation)
@@ -286,6 +335,7 @@ export class DrizzleMinistryParticipationRepository
       throw new NotFoundError(`Participation not found: ${participationId}`);
     }
 
+    // list-order: locks one participation by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select()
       .from(ministryParticipation)
@@ -418,6 +468,28 @@ export class DrizzleMinistryParticipationRepository
       .where(and(...conditions))
       .orderBy(asc(event.start), asc(ministryParticipation.id));
 
+    return rows.map(mapMinistryParticipation);
+  }
+
+  async listByMinistries({
+    churchId,
+    ministryIds,
+    state,
+    tx,
+  }: ListParticipationsByMinistriesInput): Promise<MinistryParticipation[]> {
+    if (ministryIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select(getTableColumns(ministryParticipation))
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(
+        and(
+          inArray(ministryParticipation.ministryId, ministryIds),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          state ? eq(ministryParticipation.state, state) : undefined,
+        ),
+      )
+      .orderBy(asc(event.start), asc(ministryParticipation.id));
     return rows.map(mapMinistryParticipation);
   }
 
@@ -586,6 +658,7 @@ export class DrizzleMinistryParticipationRepository
       .orderBy(
         asc(participationEventTimeBlockInclusion.participationId),
         asc(participationEventTimeBlockInclusion.eventTimeBlockId),
+        asc(participationEventTimeBlockInclusion.id),
       );
 
     return rows.map(mapParticipationEventTimeBlockInclusion);
@@ -681,6 +754,7 @@ export class DrizzleMinistryParticipationRepository
 
     // Ministry-scoped participations joined to their cycle, church-isolated
     // on both sides of the join. No fanout risk here (one row per event).
+    // list-order: reduced to per-cycle counts
     const participations = await db
       .select({
         id: ministryParticipation.id,
@@ -710,7 +784,8 @@ export class DrizzleMinistryParticipationRepository
     const eventTimeBlockCounts =
       participationIds.length === 0
         ? []
-        : await db
+        : // list-order: one row per participation: grouped and ordered by participation_id
+          await db
             .select({
               participationId:
                 participationEventTimeBlockInclusion.participationId,
@@ -898,6 +973,7 @@ export class DrizzleMinistryParticipationRepository
       cycleStates: ['sent'],
       tx,
     });
+    // list-order: one row per stage: grouped and ordered by it
     return getClient({ db: this.db, tx })
       .select({ stage: schedules.stage, count: sql<number>`count(*)::int` })
       .from(schedules)
@@ -907,7 +983,7 @@ export class DrizzleMinistryParticipationRepository
 
   /**
    * Every active Ministry × Cycle pair in scope with its stage, list bucket and open Swap requests.
-   * The stage is the furthest-behind state serving a block, read from the domain's own table.
+   * The stage is the furthest-behind state serving a live block, read from the domain's own table.
    */
   private scheduleStages({
     churchId,
@@ -931,7 +1007,6 @@ export class DrizzleMinistryParticipationRepository
         and(
           withChurchIsolation({ table: ministryParticipation, churchId }),
           withChurchIsolation({ table: event, churchId }),
-          ne(event.status, 'cancelled'),
           ministryIds
             ? inArray(ministryParticipation.ministryId, ministryIds)
             : undefined,
@@ -939,6 +1014,13 @@ export class DrizzleMinistryParticipationRepository
             client
               .select({ one: sql`1` })
               .from(participationEventTimeBlockInclusion)
+              .innerJoin(
+                eventTimeBlock,
+                eq(
+                  eventTimeBlock.id,
+                  participationEventTimeBlockInclusion.eventTimeBlockId,
+                ),
+              )
               .where(
                 and(
                   withChurchIsolation({
@@ -949,6 +1031,8 @@ export class DrizzleMinistryParticipationRepository
                     participationEventTimeBlockInclusion.participationId,
                     ministryParticipation.id,
                   ),
+                  // A cancelled Event or block asks for nobody: it serves nothing.
+                  liveEventTimeBlock(),
                 ),
               ),
           ),
@@ -1012,6 +1096,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: ListSchedulesFactsInput): Promise<ScheduleServingStateRow[]> {
+    // list-order: distinct rows, ordered by every selected column
     return getClient({ db: this.db, tx })
       .selectDistinct({
         ministryId: ministryParticipation.ministryId,
@@ -1053,6 +1138,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryParticipation.ministryId,
@@ -1115,6 +1201,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: OpenSwapRequestCountsInput) {
+    // list-order: a builder: each caller orders it or aliases it as a subquery
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryParticipation.ministryId,
@@ -1152,6 +1239,7 @@ export class DrizzleMinistryParticipationRepository
   }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
     // Per-requirement shortfall via a correlated count: one batched query, no fan-out.
     const assigned = sql<number>`(select count(*) from ${assignment} where ${assignment.shiftRequirementId} = ${shiftRequirement.id} and ${inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES)})`;
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryParticipation.ministryId,
@@ -1174,8 +1262,7 @@ export class DrizzleMinistryParticipationRepository
       .where(
         and(
           withChurchIsolation({ table: shiftRequirement, churchId }),
-          eq(eventTimeBlock.status, 'active'),
-          ne(event.status, 'cancelled'),
+          liveEventTimeBlock(),
           gt(shift.startTime, nowAsDate()),
           isNull(sector.archivedAt),
           isNull(role.archivedAt),
@@ -1193,6 +1280,7 @@ export class DrizzleMinistryParticipationRepository
     cycleIds,
     tx,
   }: ListSchedulesFactsInput): Promise<ScheduleCheckCountRow[]> {
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
     return getClient({ db: this.db, tx })
       .select({
         ministryId: ministryMembership.ministryId,
@@ -1367,8 +1455,7 @@ export class DrizzleMinistryParticipationRepository
   }: RequirementStaffingScopeInput): SQL | undefined {
     return and(
       withChurchIsolation({ table: shiftRequirement, churchId }),
-      eq(eventTimeBlock.status, 'active'),
-      ne(event.status, 'cancelled'),
+      liveEventTimeBlock(),
       isNull(ministry.deletedAt),
       isNull(sector.archivedAt),
       isNull(role.archivedAt),

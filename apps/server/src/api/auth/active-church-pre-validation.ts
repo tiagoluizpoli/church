@@ -1,27 +1,13 @@
-import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ChurchId, UserId } from '../../domain/branded-ids';
-import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
-import { auth } from '../../main/di/server-auth';
-import { headersFromRequest } from '../utils/headers';
+import { activeChurchErrorResponses } from '../dtos/error-response.dto';
+import { declareRefusals } from '../utils/declare-refusals';
 import { refuse } from '../utils/refuse';
+import type {
+  ActiveChurchPreValidation,
+  CreateActiveChurchPreValidationInput,
+  RegisterActiveChurchPreValidationInput,
+} from './active-church-pre-validation.types';
+import { requireSession } from './require-session';
 import { resolveActiveChurchAndPersist } from './resolve-active-church-and-persist';
-
-export interface CreateActiveChurchPreValidationInput {
-  resolver: IActiveChurchResolver;
-  /**
-   * The route serves the caller's own Volunteer — e.g. their dashboard — so it
-   * needs an active serving Membership, not just a leftover profile. A Church
-   * admin with no Volunteer profile is a valid caller everywhere else, per the
-   * authority matrix.
-   */
-  requireVolunteer?: boolean;
-}
-
-// named-parameters-ignore: Fastify preValidation hook signature (request, reply)
-type ActiveChurchPreValidation = (
-  request: FastifyRequest,
-  reply: FastifyReply,
-) => Promise<FastifyReply | undefined>;
 
 /**
  * The one Active-Church resolution every protected controller registers as
@@ -34,25 +20,18 @@ type ActiveChurchPreValidation = (
 export function createActiveChurchPreValidation(
   input: CreateActiveChurchPreValidationInput,
 ): ActiveChurchPreValidation {
-  const { resolver, requireVolunteer = false } = input;
+  const { resolver, sessionGateway, requireVolunteer = false } = input;
 
   // named-parameters-ignore: Fastify preValidation hook signature (request, reply)
   return async (request, reply) => {
-    const headers = headersFromRequest(request);
-    const session = await auth.api.getSession({ headers }).catch(() => null);
-    if (!session?.user) {
-      return refuse({ reply, request, code: 'UNAUTHORIZED' });
-    }
-
-    const userId = UserId.from(session.user.id);
-    const activeOrganizationId = session.session.activeOrganizationId;
+    const session = await requireSession({ sessionGateway, request });
+    const { userId, activeOrganizationId } = session;
     const resolution = await resolveActiveChurchAndPersist({
       resolver,
+      sessionGateway,
       request,
       userId,
-      activeOrganizationId: activeOrganizationId
-        ? ChurchId.from(activeOrganizationId)
-        : null,
+      activeOrganizationId,
     });
 
     if (resolution.status === 'selection_required') {
@@ -73,10 +52,28 @@ export function createActiveChurchPreValidation(
       return refuse({ reply, request, code: 'FORBIDDEN' });
     }
 
-    request.userId = session.user.id;
+    request.userId = userId;
     request.churchId = resolution.churchId;
+    request.actor = resolution.actor;
     if (resolution.volunteerId) {
       request.volunteerId = resolution.volunteerId;
     }
   };
+}
+
+/**
+ * Guards every route the controller registers after this call with the
+ * Active Church hook, and declares the hook's 409 on each of them.
+ */
+export function registerActiveChurchPreValidation({
+  app,
+  ...input
+}: RegisterActiveChurchPreValidationInput): void {
+  app.addHook('onRoute', (routeOptions) => {
+    routeOptions.schema = declareRefusals({
+      schema: routeOptions.schema,
+      refusals: activeChurchErrorResponses,
+    });
+  });
+  app.addHook('preValidation', createActiveChurchPreValidation(input));
 }

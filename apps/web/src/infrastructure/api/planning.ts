@@ -21,8 +21,6 @@ import type {
   CreatePlanningEventBody,
   CreatePlanningEventTimeBlock201,
   CreatePlanningEventTimeBlockBody,
-  DeletePlanningEvent204,
-  DeletePlanningEventTimeBlock204,
   EditPlanningEvent200,
   EditPlanningEventBody,
   GetCycle200,
@@ -46,9 +44,10 @@ import type {
   PreviewPlanningEventTimeBlockCancellation200,
   PreviewPlanningEventTimeBlockMove200,
   PreviewPlanningEventTimeBlockMoveBody,
-  SendCycle204,
   SetMinistryDefaultDirection200,
   SetMinistryDefaultDirectionBody,
+  SetPlanningEventHiddenBody,
+  SetPlanningEventTimeBlockHiddenBody,
   UpdateCycle200,
   UpdateCycleBody,
   UpdateEventTemplate200,
@@ -140,7 +139,7 @@ const updateCycle = (
 const deleteCycle = (
     cycleId: string,
  ) => {
-      return apiClient<void>(
+      return apiClient<null>(
       {url: `/api/v1/admin/cycles/${cycleId}`, method: 'DELETE'
     },
       );
@@ -164,7 +163,7 @@ const getCycleSendSummary = (
 const sendCycle = (
     cycleId: string,
  ) => {
-      return apiClient<SendCycle204>(
+      return apiClient<null>(
       {url: `/api/v1/admin/cycles/${cycleId}/send`, method: 'POST'
     },
       );
@@ -229,7 +228,7 @@ const updateEventTemplate = (
 const deleteEventTemplate = (
     templateId: string,
  ) => {
-      return apiClient<void>(
+      return apiClient<null>(
       {url: `/api/v1/admin/event-templates/${templateId}`, method: 'DELETE'
     },
       );
@@ -328,7 +327,7 @@ const deletePlanningEvent = (
     cycleId: string,
     eventId: string,
  ) => {
-      return apiClient<DeletePlanningEvent204>(
+      return apiClient<null>(
       {url: `/api/v1/admin/cycles/${cycleId}/events/${eventId}`, method: 'DELETE'
     },
       );
@@ -375,6 +374,39 @@ const cancelPlanningEvent = (
       {url: `/api/v1/admin/cycles/${cycleId}/events/${eventId}/cancel`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: cancelPlanningEventBody
+    },
+      );
+    }
+  /**
+ * Hide a cancelled Event, with every EventTimeBlock in it, from everyone but ChurchAdmins planning the Cycle, or show it again. Allowed at any time, after its start too, and sends nothing. Refuses an Event that is not cancelled (ILLEGAL_STATE_TRANSITION); an unknown, foreign or wrong-Cycle Event is 404.
+ * @summary Hide or show a cancelled Event
+ */
+const setPlanningEventHidden = (
+    cycleId: string,
+    eventId: string,
+    setPlanningEventHiddenBody: SetPlanningEventHiddenBody,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/admin/cycles/${cycleId}/events/${eventId}/hidden`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setPlanningEventHiddenBody
+    },
+      );
+    }
+  /**
+ * Set a cancelled EventTimeBlock's own hidden choice; a block of a hidden Event stays hidden whatever its own. Allowed at any time and sends nothing. Refuses a block that is not itself cancelled (ILLEGAL_STATE_TRANSITION); an unknown, foreign or wrong-Cycle block is 404.
+ * @summary Hide or show a cancelled EventTimeBlock
+ */
+const setPlanningEventTimeBlockHidden = (
+    cycleId: string,
+    eventId: string,
+    eventTimeBlockId: string,
+    setPlanningEventTimeBlockHiddenBody: SetPlanningEventTimeBlockHiddenBody,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/admin/cycles/${cycleId}/events/${eventId}/event-time-blocks/${eventTimeBlockId}/hidden`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setPlanningEventTimeBlockHiddenBody
     },
       );
     }
@@ -549,7 +581,7 @@ const deletePlanningEventTimeBlock = (
     eventId: string,
     eventTimeBlockId: string,
  ) => {
-      return apiClient<DeletePlanningEventTimeBlock204>(
+      return apiClient<null>(
       {url: `/api/v1/admin/cycles/${cycleId}/events/${eventId}/event-time-blocks/${eventTimeBlockId}`, method: 'DELETE'
     },
       );
@@ -569,7 +601,7 @@ const setMinistryDefaultDirection = (
     },
       );
     }
-  return {createCycle,listCycles,getCycleAnchors,getCycle,updateCycle,deleteCycle,getCycleSendSummary,sendCycle,createEventTemplate,listEventTemplates,getEventTemplate,updateEventTemplate,deleteEventTemplate,getEventTemplateUsage,listTemplatePrecedences,changeTemplatePrecedence,applyPlanningTemplates,createPlanningEvent,updatePlanningEvent,deletePlanningEvent,updatePlanningEventDetails,previewPlanningEventCancellation,cancelPlanningEvent,previewPlanningEventMove,movePlanningEvent,previewPlanningEventEdit,editPlanningEvent,createPlanningEventTimeBlock,previewPlanningEventTimeBlockMove,movePlanningEventTimeBlock,previewPlanningEventTimeBlockCancellation,cancelPlanningEventTimeBlock,updatePlanningEventTimeBlock,deletePlanningEventTimeBlock,setMinistryDefaultDirection}};
+  return {createCycle,listCycles,getCycleAnchors,getCycle,updateCycle,deleteCycle,getCycleSendSummary,sendCycle,createEventTemplate,listEventTemplates,getEventTemplate,updateEventTemplate,deleteEventTemplate,getEventTemplateUsage,listTemplatePrecedences,changeTemplatePrecedence,applyPlanningTemplates,createPlanningEvent,updatePlanningEvent,deletePlanningEvent,updatePlanningEventDetails,previewPlanningEventCancellation,cancelPlanningEvent,setPlanningEventHidden,setPlanningEventTimeBlockHidden,previewPlanningEventMove,movePlanningEvent,previewPlanningEventEdit,editPlanningEvent,createPlanningEventTimeBlock,previewPlanningEventTimeBlockMove,movePlanningEventTimeBlock,previewPlanningEventTimeBlockCancellation,cancelPlanningEventTimeBlock,updatePlanningEventTimeBlock,deletePlanningEventTimeBlock,setMinistryDefaultDirection}};
 export type CreateCycleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['createCycle']>>>
 export type ListCyclesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['listCycles']>>>
 export type GetCycleAnchorsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['getCycleAnchors']>>>
@@ -593,6 +625,8 @@ export type DeletePlanningEventResult = NonNullable<Awaited<ReturnType<ReturnTyp
 export type UpdatePlanningEventDetailsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['updatePlanningEventDetails']>>>
 export type PreviewPlanningEventCancellationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['previewPlanningEventCancellation']>>>
 export type CancelPlanningEventResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['cancelPlanningEvent']>>>
+export type SetPlanningEventHiddenResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['setPlanningEventHidden']>>>
+export type SetPlanningEventTimeBlockHiddenResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['setPlanningEventTimeBlockHidden']>>>
 export type PreviewPlanningEventMoveResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['previewPlanningEventMove']>>>
 export type MovePlanningEventResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['movePlanningEvent']>>>
 export type PreviewPlanningEventEditResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPlanning>['previewPlanningEventEdit']>>>

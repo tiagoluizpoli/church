@@ -20,7 +20,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
@@ -52,8 +51,10 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
@@ -76,11 +77,13 @@ beforeAll(async () => {
     membershipRepository: new DrizzleChurchMembershipRepository({ db }),
   });
   const controller = new VolunteerController({
+    sessionGateway: testSessionGateway(),
     volunteerManager: managers.volunteerManager,
     activeChurchResolver,
   });
-  const assignController = new AssignController({
-    participationManager: managers.participationManager,
+  const assignController = new AssignControllers({
+    sessionGateway: testSessionGateway(),
+    ...managers.participationModules,
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard: {

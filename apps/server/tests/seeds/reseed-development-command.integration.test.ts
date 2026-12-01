@@ -7,7 +7,9 @@ import {
   GetBucketPolicyCommand,
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
+import { expectedDatabaseName } from '@church/db/database-target-resolver';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
+import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { scratchDatabaseName } from '@church/db/scratch-database-name';
 import { env } from '@church/env/server';
 import { fromDate, today } from '@church/time';
@@ -26,27 +28,33 @@ const RESEED_COMMAND = join(
   'development',
   'reseed-dev.ts',
 );
-const SCRATCH_DATABASE = scratchDatabaseName({
-  purpose: 'reseed',
-  kind: 'dev',
+/** CHURCH_WORKTREE is an unscoped identity: the command adds the machine
+ * prefix in shared mode (ADR-0018). Three-letter purposes keep
+ * `church_<46-character identity>__<purpose>_dev` within PostgreSQL's 63
+ * bytes in local mode. */
+const IDENTITY = process.env.CHURCH_WORKTREE ?? 'unspecified';
+const SCRATCH_WORKTREE = `${IDENTITY}__rsd`;
+const ABSENT_WORKTREE = `${IDENTITY}__abs`;
+/** The worktree the command reports: SCRATCH_WORKTREE as scoped. */
+const SCOPED_SCRATCH_WORKTREE = declaredScopedWorktree({
+  worktree: SCRATCH_WORKTREE,
 });
-const SCRATCH_E2E_DATABASE = scratchDatabaseName({
-  purpose: 'reseed',
-  kind: 'e2e',
+const SCRATCH_DATABASE = expectedDatabaseName({
+  purpose: 'development',
+  worktree: SCOPED_SCRATCH_WORKTREE,
+});
+const SCRATCH_E2E_DATABASE = expectedDatabaseName({
+  purpose: 'e2e',
+  worktree: SCOPED_SCRATCH_WORKTREE,
 });
 const OTHER_WORKTREE_DATABASE = scratchDatabaseName({
   purpose: 'other',
   kind: 'dev',
 });
-const ABSENT_DATABASE = scratchDatabaseName({
-  purpose: 'absent',
-  kind: 'dev',
+const ABSENT_DATABASE = expectedDatabaseName({
+  purpose: 'development',
+  worktree: declaredScopedWorktree({ worktree: ABSENT_WORKTREE }),
 });
-const SCRATCH_WORKTREE = SCRATCH_DATABASE.slice(
-  'church_'.length,
-  -'_dev'.length,
-);
-const ABSENT_WORKTREE = ABSENT_DATABASE.slice('church_'.length, -'_dev'.length);
 const SENTINEL_TABLE = 'reseed_dev_sentinel';
 const PHASE_LINES = [
   '[1/5] reset: ok',
@@ -290,7 +298,7 @@ describe('db:reseed:dev command', () => {
     const secondGraph = await snapshotGraph({ database: SCRATCH_DATABASE });
 
     expect(first.output).toContain(
-      `purpose=development worktree=${SCRATCH_WORKTREE}`,
+      `purpose=development worktree=${SCOPED_SCRATCH_WORKTREE}`,
     );
     expect(first.output).toContain(`database=${SCRATCH_DATABASE}`);
     expect(first.output).not.toContain(credentials);
@@ -360,7 +368,8 @@ describe('db:reseed:dev command', () => {
     expect(result.status, result.output).toBe(0);
     const anchor = /anchor=(\d{4}-\d{2}-\d{2})/.exec(result.output)?.[1];
     expect([before, after]).toContain(anchor);
-  });
+    // A full reseed: 34-66s against a remote PostgreSQL, like its siblings'.
+  }, 60_000);
 
   it('refuses an invalid anchor before resolving or resetting anything', async () => {
     await plantSentinel({ database: SCRATCH_DATABASE });

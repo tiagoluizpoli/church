@@ -32,7 +32,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -86,7 +86,7 @@ jobs:
       - id: checkout
         name: Checkout repository
         timeout-minutes: 2
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -103,6 +103,7 @@ jobs:
         run: bun run validate:api-generated
 
       - name: Validation tests (affected-plan, date-time seam fixture)
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run test:validation
 
       - name: Fast + affected gate (lint, typecheck, unit, integration)
@@ -111,6 +112,7 @@ jobs:
         # suite is release-gate-only (develop to master). --skip-e2e: any
         # affected browser journeys run in the sibling develop-browser job
         # instead, concurrently.
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run validate:affected -- --base "origin/${{ github.base_ref }}" --daily-gate --skip-e2e
 
       - id: report-failure-phase
@@ -125,7 +127,7 @@ jobs:
         # job uploads them, and only for seven days. Forced cancellation or
         # runner termination can prevent this post-action from running.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/church-failure-bundles
@@ -151,7 +153,7 @@ jobs:
     # CI evidence records this deliberate boot overhead (#593).
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -214,7 +216,7 @@ jobs:
       - id: checkout
         name: Checkout repository
         timeout-minutes: 2
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -272,6 +274,7 @@ jobs:
         # so this step — and therefore the job — still succeeds without
         # waiting on browser setup.
         if: steps.plan.outputs.needs_e2e == 'true'
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run validate:affected -- --base "origin/${{ github.base_ref }}" --daily-gate --only-e2e
 
       - id: report-failure-phase
@@ -286,7 +289,7 @@ jobs:
         # job uploads them, and only for seven days. Forced cancellation or
         # runner termination can prevent this post-action from running.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/church-failure-bundles
@@ -348,7 +351,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -406,9 +409,11 @@ jobs:
       - id: checkout
         name: Checkout repository
         timeout-minutes: 2
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The constitution version guard in lint compares against the base branch.
+          fetch-depth: 0
 
       # The checkout is the host runner's; the container runs as root. Owning
       # it keeps git's ownership check passing for every process, including
@@ -429,19 +434,34 @@ jobs:
       # per step, except its integration lane: that runs in
       # release-integration below, where PostgreSQL is on loopback.
       # tooling/tests/env/ci-integration-lane.test.ts keeps them in step.
+      # The diff guards (web-types ratchet, constitution version) already ran
+      # per PR against develop; against master every file changed since the
+      # last release reads as touched and trips the ratchet. A branch's
+      # validateBase wins over GITHUB_BASE_REF (tooling/validation/base-commit.ts),
+      # which the runner will not let a step override.
+      - name: Compare diff guards with develop
+        run: |
+          git switch --quiet --create release-gate
+          git config branch.release-gate.validateBase origin/develop
+
       - name: Lint
         run: bun run lint
 
       - name: Type check
         run: bun run typecheck
 
+      - name: Bundle budget
+        run: bun run validate:bundle-budget
+
       - name: Unit tests
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run test:unit
 
       - name: Create the storage bucket
         run: bun tooling/worktree/storage-buckets.ts church-unspecified
 
       - name: Full E2E
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run test:e2e
 
       - id: report-failure-phase
@@ -456,7 +476,7 @@ jobs:
         # job uploads them, and only for seven days. Forced cancellation or
         # runner termination can prevent this post-action from running.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/church-failure-bundles
@@ -482,7 +502,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -531,7 +551,7 @@ jobs:
       - id: checkout
         name: Checkout repository
         timeout-minutes: 2
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -544,6 +564,7 @@ jobs:
         run: bun tooling/worktree/storage-buckets.ts church-unspecified
 
       - name: Integration tests
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run test:integration
 
       - id: report-failure-phase
@@ -555,7 +576,7 @@ jobs:
       - name: Upload failure bundles
         # ADR-0005: as in release-gate; only a failed job uploads them.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/church-failure-bundles
@@ -572,7 +593,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -620,9 +641,11 @@ jobs:
       - id: checkout
         name: Checkout repository
         timeout-minutes: 2
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The constitution version guard in lint compares against the base branch.
+          fetch-depth: 0
 
       - id: setup
         name: Shared CI setup
@@ -642,11 +665,13 @@ jobs:
         run: bun run lint
 
       - name: Validation tests (affected-plan, date-time seam fixture)
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run test:validation
 
       # shortcut: no --coverage. i18n's compile rejects the flag and server
       # coverage is far below its thresholds; re-add once coverage is restored.
       - name: Run tests
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bunx turbo test:unit test:integration
 
       - id: report-failure-phase
@@ -661,7 +686,7 @@ jobs:
         # job uploads them, and only for seven days. Forced cancellation or
         # runner termination can prevent this post-action from running.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/church-failure-bundles
@@ -680,7 +705,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -740,7 +765,7 @@ jobs:
       - id: checkout
         name: Checkout repository
         timeout-minutes: 2
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -760,6 +785,7 @@ jobs:
         run: bun tooling/worktree/storage-buckets.ts church-unspecified
 
       - name: Run E2E tests
+        shell: bash tooling/ci/record-test-output.sh {0}
         run: bun run test:e2e
 
       - id: report-failure-phase
@@ -774,7 +800,7 @@ jobs:
         # job uploads them, and only for seven days. Forced cancellation or
         # runner termination can prevent this post-action from running.
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-bundles-${{ github.job }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/church-failure-bundles

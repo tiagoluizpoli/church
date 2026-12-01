@@ -1,4 +1,3 @@
-import type { AppConfig } from '@church/app-config';
 import {
   church,
   invitation as churchInvitation,
@@ -71,7 +70,6 @@ import type {
   SupersedeUnsentChainedOutboxInput,
   UpgradeChurchInvitationToAdminInput,
 } from '../../domain/contracts/infrastructure/ministry-invitation.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
 import type {
   PublicRedemptionMinistry,
   PublicRedemptionPreview,
@@ -82,11 +80,16 @@ import type {
 } from '../../domain/entities/redemption-bundle';
 import { PendingChurchInvitationExistsError } from '../../domain/errors/pending-church-invitation-exists';
 import { PendingMinistryInvitationExistsError } from '../../domain/errors/pending-ministry-invitation-exists';
-import { resolveInvitationEmail } from '../../domain/services/resolve-invitation-email';
+import { resolveInvitationEmail } from '../../domain/services/invitations/resolve-invitation-email';
 import { mapMinistryInvitation } from '../mappers/ministry-invitation.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  ChurchAccessLevelOfInput,
+  DrizzleMinistryInvitationRepositoryInput,
+  HydrateMinistryInvitationInput,
+} from './drizzle-ministry-invitation.repository.types';
 import { currentEmailDeliveryMode } from './drizzle-runtime-configuration.repository';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
 import { isUniqueViolation } from './unique-violation';
 
 /** The database backstops behind the locked duplicate recheck. */
@@ -95,25 +98,11 @@ const PENDING_HALF_CONSTRAINTS = [
   'ministry_invitation_ministry_church_invitation_pending_idx',
 ];
 
-interface ChurchAccessLevelOfInput {
-  role: string | null;
-}
-
 /** The Church Access Level a stored Church Invitation role grants. */
 function churchAccessLevelOf({
   role,
 }: ChurchAccessLevelOfInput): ChurchInvitationAccessLevel {
   return role === 'admin' ? 'admin' : 'member';
-}
-
-interface HydrateMinistryInvitationInput {
-  row: typeof ministryInvitation.$inferSelect;
-  tx?: TransactionContext;
-}
-
-interface DrizzleMinistryInvitationRepositoryInput {
-  db: AnyDrizzleDb;
-  config: AppConfig;
 }
 
 export class DrizzleMinistryInvitationRepository
@@ -415,6 +404,7 @@ export class DrizzleMinistryInvitationRepository
     now,
   }: FindPublicRedemptionPreviewInput): Promise<PublicRedemptionPreview | null> {
     if (!isValidUuid(churchInvitationId)) return null;
+    // list-order: one church invitation by primary key
     const [found] = await this.db
       .select({
         churchId: churchInvitation.organizationId,
@@ -548,7 +538,8 @@ export class DrizzleMinistryInvitationRepository
         eq(ministryInvitationRole.ministryInvitationId, ministryInvitation.id),
       )
       .leftJoin(role, eq(role.id, ministryInvitationRole.roleId))
-      .where(eq(ministryInvitation.id, ministryInvitationId));
+      .where(eq(ministryInvitation.id, ministryInvitationId))
+      .orderBy(asc(sql`lower(${role.name})`), asc(role.id));
     const first = rows[0];
     if (!first) return null;
     const roleIds = rows.flatMap((row) =>
@@ -589,7 +580,8 @@ export class DrizzleMinistryInvitationRepository
     const standaloneMinistryInvitationId =
       'ministryInvitation' in input ? input.ministryInvitation.id : '';
     const [parent] = churchInvitationId
-      ? await db
+      ? // list-order: one church invitation by primary key
+        await db
           .select({
             status: churchInvitation.status,
             role: churchInvitation.role,
@@ -675,6 +667,7 @@ export class DrizzleMinistryInvitationRepository
     tx,
   }: FindChurchInvitationContextInput): Promise<ChurchInvitationContext | null> {
     if (!isValidUuid(churchInvitationId)) return null;
+    // list-order: one church invitation by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select({
         churchId: churchInvitation.organizationId,
@@ -1027,10 +1020,13 @@ export class DrizzleMinistryInvitationRepository
   }
 
   private async hydrate({ row, tx }: HydrateMinistryInvitationInput) {
+    // The invitation emails list the Roles in this order.
     const roleRows = await getClient({ db: this.db, tx })
       .select({ roleId: ministryInvitationRole.roleId })
       .from(ministryInvitationRole)
-      .where(eq(ministryInvitationRole.ministryInvitationId, row.id));
+      .innerJoin(role, eq(role.id, ministryInvitationRole.roleId))
+      .where(eq(ministryInvitationRole.ministryInvitationId, row.id))
+      .orderBy(asc(sql`lower(${role.name})`), asc(role.id));
     return mapMinistryInvitation({
       row,
       roleIds: roleRows.map((r) => r.roleId as RoleId),

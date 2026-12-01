@@ -1,10 +1,11 @@
 import { appConfig } from '@church/app-config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { RedemptionController } from '@/api/controllers/redemption-controller';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -21,7 +22,8 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new RedemptionController({
+  const controller = new RedemptionControllers({
+    sessionGateway: testSessionGateway(),
     redemptionManager: {} as never,
     volunteerTransferManager: {} as never,
     config: appConfig,

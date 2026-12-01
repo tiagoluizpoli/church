@@ -6,14 +6,21 @@ import type {
   MinistrySchedule,
   MinistryScheduleEvent,
   VolunteerAvailabilityCheckDetail,
+  VolunteerAvailabilityCheckStateCounts,
   VolunteerAvailabilityCheckSummary,
   VolunteerDashboard,
 } from '../../domain/contracts/application/volunteer-manager';
+import { AVAILABILITY_CHECK_STATE_OPTIONS } from '../../domain/entities/availability-check';
 import {
   type AssignmentResponse,
   assignmentMapper,
   assignmentResponseSchema,
 } from './assignment.dto';
+import {
+  availabilityCheckIdSchema,
+  idSchema,
+  ministryIdSchema,
+} from './id.dto';
 import {
   memberNotificationMapper,
   memberNotificationResponseSchema,
@@ -39,9 +46,13 @@ export type AvailabilityCheckSummaryResponse = z.infer<
   typeof availabilityCheckSummarySchema
 >;
 
+export const availabilityCheckListQuerystringSchema = z.object({
+  state: z.enum(AVAILABILITY_CHECK_STATE_OPTIONS).optional(),
+});
+
 export const availabilityCheckListResponseSchema = z.object({
   checks: z.array(availabilityCheckSummarySchema),
-  /** Header totals; the list is never paged or filtered, so it is the whole scope. */
+  /** Header totals; the list is never paged and they ignore `state`, so they are the whole scope. */
   counts: z.object({
     total: z.number().int(),
     pending: z.number().int(),
@@ -93,12 +104,14 @@ export type AvailabilityCheckDetailResponse = z.infer<
 >;
 
 export const answerAvailabilityCheckBodySchema = z.object({
-  shiftIds: z.array(z.uuid()),
+  shiftIds: z.array(idSchema),
   wholeDayDates: z.array(calendarDaySchema).optional(),
 });
 
 export const answerConflictResponseSchema = z.object({
   error: z.enum([
+    // The Active Church hook's refusal, sent before the handler runs.
+    'ACTIVE_CHURCH_SELECTION_REQUIRED',
     'SHIFT_PUBLISHED',
     'ILLEGAL_STATE_TRANSITION',
     'CROSS_MINISTRY_SCOPE',
@@ -168,7 +181,7 @@ export const volunteerScheduleQuerystringSchema = z.object({
     .string()
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
     .optional(),
-  ministryId: z.string().uuid().optional(),
+  ministryId: ministryIdSchema.optional(),
 });
 
 const volunteerScheduleAssignmentSchema = z.object({
@@ -184,6 +197,7 @@ const volunteerScheduleAssignmentSchema = z.object({
   roleId: z.string(),
   roleName: z.string(),
   status: z.enum(['pending']),
+  cancelled: z.boolean(),
   swapRequested: z.boolean(),
 });
 
@@ -215,6 +229,7 @@ const ministryScheduleEventResponseSchema = z.object({
   title: z.string(),
   start: instantSchema,
   end: instantSchema,
+  cancelled: z.boolean(),
   assignmentCount: z.number(),
   rows: z.array(
     z.object({
@@ -224,6 +239,7 @@ const ministryScheduleEventResponseSchema = z.object({
       shiftEnd: instantSchema,
       sectorName: z.string(),
       roleName: z.string(),
+      cancelled: z.boolean(),
       volunteerDisplayName: z.string().optional(),
     }),
   ),
@@ -394,6 +410,7 @@ function ministryScheduleEventToResponse(
     title: event.title,
     start: parseInstant({ value: event.start }),
     end: parseInstant({ value: event.end }),
+    cancelled: event.cancelled,
     assignmentCount: event.assignmentCount,
     rows: event.rows.map((row) => ({
       ...row,
@@ -416,24 +433,34 @@ function ministryScheduleToResponse(
   };
 }
 
+interface AvailabilityCheckPageResponseInput {
+  summaries: VolunteerAvailabilityCheckSummary[];
+  counts: VolunteerAvailabilityCheckStateCounts;
+}
+
 export const volunteerMapper = {
   dashboardToResponse,
   ministryScheduleToResponse,
+  /** The rows only: `counts` cover every state, so the route reads them. */
   availabilityCheckListToResponse(
     summaries: VolunteerAvailabilityCheckSummary[],
   ) {
-    const pending = summaries.filter(
-      (summary) => summary.state === 'pending',
-    ).length;
+    return { checks: summaries.map(availabilityCheckSummaryToResponse) };
+  },
+  /** The listed checks with the counts of every state. */
+  availabilityCheckPageToResponse({
+    summaries,
+    counts,
+  }: AvailabilityCheckPageResponseInput) {
     return {
-      checks: summaries.map(availabilityCheckSummaryToResponse),
-      counts: {
-        total: summaries.length,
-        pending,
-        confirmed: summaries.length - pending,
-      },
+      ...volunteerMapper.availabilityCheckListToResponse(summaries),
+      counts,
     };
   },
   availabilityCheckDetailToResponse,
   assignmentToResponse,
 };
+
+export const availabilityCheckParamsSchema = z.object({
+  checkId: availabilityCheckIdSchema,
+});

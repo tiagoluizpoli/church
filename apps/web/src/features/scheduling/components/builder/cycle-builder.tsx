@@ -3,18 +3,22 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
+  DownloadIcon,
+  HistoryIcon,
+  SendIcon,
+  WandSparklesIcon,
+} from 'lucide-react';
+import {
+  type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { toast } from 'sonner';
-import {
-  CYCLE_BUILDER_QUERY_KEY,
-  type CycleBuilderData,
-} from '../../hooks/use-cycle-builder';
+import { CYCLE_BUILDER_QUERY_KEY } from '../../hooks/use-cycle-builder';
+import type { CycleBuilderData } from '../../hooks/use-cycle-builder.types';
 import {
   type CycleBuilderMutations,
   useCycleBuilderActions,
@@ -24,6 +28,7 @@ import {
   summarizeCycleCounts,
   summarizeCycleStaffing,
 } from '../../utils/builder/cycle-builder-staffing.utils';
+import { isCancelledEvent } from '../../utils/scheduling-rules';
 import { UnavailableConfirmDialog } from './assignment/unavailable-confirm-dialog';
 import {
   AssignmentProposalPreview,
@@ -34,7 +39,13 @@ import {
 import { AuditLogPanel } from './audit-log-panel';
 import { CycleBuilderMatrix } from './board/cycle-builder-matrix';
 import { RecentlyAddedProvider } from './board/recently-added-context';
+import {
+  CycleBuilderAnswersActions,
+  CycleBuilderAnswersMeter,
+} from './cycle-builder-answers';
 import { CycleBuilderHeader } from './cycle-builder-header';
+import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
+import type { WorkBarAction } from './cycle-builder-work-bar.types';
 import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import {
   type LeaderSwapRequest,
@@ -50,13 +61,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { WorkspacePage } from '@/components/workspace-page';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import type { CycleBuilderHeaderProps } from '@/features/scheduling/components/builder/cycle-builder-header.types';
+import { useBlockAvailability } from '@/features/scheduling/hooks/use-block-availability';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { randomId } from '@/shared/utils/id';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
@@ -64,9 +72,7 @@ import { adminApi } from '@/utils/api-instances';
 
 interface CycleBuilderProps {
   data: CycleBuilderData;
-  onPublish: (confirmBelowFull: boolean) => void;
   onSendUpdates?: () => void;
-  isPublishing: boolean;
   isSendingUpdates?: boolean;
   cycleId: string;
   ministryId: string;
@@ -86,15 +92,25 @@ interface CycleBuilderProps {
   /** The date strip's selected days, kept in the route's `?days=`. */
   selectedDates: string[];
   onSelectedDatesChange: (dates: string[]) => void;
+  /** Exportar's surface, owned by the route because its URL can open it. */
+  exportAction?: ReactNode;
+  /** Opens Exportar, from its button or the "Mais ações" row. */
+  onOpenExport?: () => void;
+  /** The Schedule page / Montar escala switch, first in the action bar. */
+  screenSwitch?: ReactNode;
+  /** Publicar, owned by the route; shown while an Event can be published. */
+  publishAction?: ReactNode;
+  /** The server's Cycle state says it is past: the Schedule is a record. */
+  pastCycle?: boolean;
+  /** The Schedule's stage, from its summary, for the header line. */
+  stage?: CycleBuilderHeaderProps['stage'];
 }
 
 const EMPTY_SWAP_REQUESTS: LeaderSwapRequest[] = [];
 
 export function CycleBuilder({
   data,
-  onPublish,
   onSendUpdates,
-  isPublishing,
   isSendingUpdates = false,
   cycleId,
   ministryId,
@@ -112,36 +128,48 @@ export function CycleBuilder({
   onSelectSwapRequest,
   selectedDates,
   onSelectedDatesChange,
+  exportAction,
+  onOpenExport,
+  screenSwitch,
+  publishAction,
+  pastCycle = false,
+  stage,
 }: CycleBuilderProps) {
   const { auditPanel } = appConfig.parked;
-  const isMobile = useMediaQuery('(max-width: 767px)');
+  // Below `lg` the work bar keeps its primary inline and folds the rest into "Mais ações".
+  const compact = !useMediaQuery(LG_MEDIA_QUERY);
   const [selectedVolunteerId, setSelectedVolunteerId] = useState<
     string | undefined
   >();
   const [auditOpen, setAuditOpen] = useState(false);
-  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null);
   const staffing = summarizeCycleStaffing({ data });
   const counts = summarizeCycleCounts({ data, assignedCount: staffing.filled });
   const publishableEvents = data.events.filter(
     (event) =>
-      event.status !== 'cancelled' &&
+      !isCancelledEvent({ eventStatus: event.status }) &&
       (event.state === 'assigning' || event.state === 'availability_requested'),
   );
-  const proposalDisabledReasonId = useId();
-  let proposalDisabledReason: string | null = null;
-  if (publishableEvents.length === 0) {
-    proposalDisabledReason = data.events.some(
-      (event) => event.state === 'published',
-    )
-      ? m.builder_proposal_disabled_published()
-      : m.builder_proposal_disabled_no_availability();
-  }
-  const publishStaffing = summarizeCycleStaffing({
-    data: { ...data, events: publishableEvents },
+  const published = data.events.some((event) => event.state === 'published');
+  // Asked once any Event's availability was requested, even if since published.
+  const asked = publishableEvents.length > 0 || published;
+  // Who answered available per block, for each Shift's footer; read by the same "asked" as Respostas.
+  const blockAvailability = useBlockAvailability({
+    ministryId,
+    cycleId,
+    asked,
+    answersOpen: data.events.some(
+      (event) => event.state === 'availability_requested',
+    ),
+    past: pastCycle,
   });
-  const belowFullCount = publishStaffing.shiftsBelowTarget;
-  const emptyPlaces = publishStaffing.required - publishStaffing.coveredPlaces;
+  // A past Cycle is a record: nothing that writes shows, Sugerir included.
+  const proposalHidden =
+    pastCycle || (publishableEvents.length === 0 && published);
+  const proposalDisabledReason =
+    publishableEvents.length === 0
+      ? m.builder_proposal_disabled_no_availability()
+      : null;
   const queryClient = useQueryClient();
   const refreshBoard = () =>
     void queryClient.invalidateQueries({ queryKey: CYCLE_BUILDER_QUERY_KEY });
@@ -292,82 +320,68 @@ export function CycleBuilder({
     ({ id }) => id === selectedSwapRequestId,
   );
 
-  // Rendered on the filter toolbar's own row (B-4 header pass) rather than
-  // the header — audit/publish sit with the rest of this screen's controls
-  // instead of stretching a panel that otherwise only carries title + stats.
-  const toolbarActions = (
-    <>
-      {auditPanel ? (
-        <Button
-          type="button"
-          size={isMobile ? 'touch' : 'sm'}
-          variant="outline"
-          onClick={() => setAuditOpen(true)}
-        >
-          {m.builder_ui_audit()}
-        </Button>
-      ) : null}
-      {(data.affectedVolunteerCount ?? 0) > 0 ? (
-        <Button
-          type="button"
-          size={isMobile ? 'touch' : 'sm'}
-          disabled={!onSendUpdates || isSendingUpdates || actions.isSaving}
-          onClick={onSendUpdates}
-        >
-          {m.builder_send_updates({ count: data.affectedVolunteerCount ?? 0 })}
-        </Button>
-      ) : null}
-      {proposalDisabledReason ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              // aria-disabled (not disabled) keeps the button focusable and
-              // tappable, so the reason reaches keyboard and touch users too.
-              <Button
-                type="button"
-                size={isMobile ? 'touch' : 'sm'}
-                variant="outline"
-                aria-disabled="true"
-                aria-describedby={proposalDisabledReasonId}
-                className="aria-disabled:opacity-50"
-                onClick={() => toast.info(proposalDisabledReason)}
-              >
-                {m.builder_proposal_open()}
-              </Button>
-            }
-          />
-          <TooltipContent>{proposalDisabledReason}</TooltipContent>
-          <span className="sr-only" id={proposalDisabledReasonId}>
-            {proposalDisabledReason}
-          </span>
-        </Tooltip>
-      ) : (
-        <Button
-          type="button"
-          size={isMobile ? 'touch' : 'sm'}
-          variant="outline"
-          disabled={proposal.isPending || isPublishing}
-          onClick={requestProposal}
-        >
-          {proposal.isPending ? <Spinner /> : null}
-          {proposal.isPending
-            ? m.builder_proposal_loading()
-            : m.builder_proposal_open()}
-        </Button>
-      )}
-      {publishableEvents.length > 0 ? (
-        <Button
-          type="button"
-          size={isMobile ? 'touch' : 'sm'}
-          disabled={isPublishing || actions.isSaving}
-          onClick={() => setPublishDialogOpen(true)}
-        >
-          {isPublishing ? m.builder_ui_publishing() : m.builder_ui_publish()}
-        </Button>
-      ) : null}
-    </>
-  );
+  // The action row's Schedule actions, in row order; one primary at its end.
+  const hasPublish =
+    !pastCycle && publishableEvents.length > 0 && Boolean(publishAction);
+  const unsentCount = data.affectedVolunteerCount ?? 0;
+  // Enviar atualizações never shows on a past Cycle.
+  const sendableCount = pastCycle ? 0 : unsentCount;
+  const openSwapRequestCount = swapRequests.filter(
+    ({ status }) => status === 'open',
+  ).length;
+  const sendUpdatesButton =
+    sendableCount > 0 ? (
+      <Button
+        type="button"
+        size={compact ? 'touch' : 'sm'}
+        disabled={!onSendUpdates || isSendingUpdates || actions.isSaving}
+        onClick={onSendUpdates}
+      >
+        {isSendingUpdates ? <Spinner /> : <SendIcon />}
+        {m.builder_send_updates({ count: unsentCount })}
+      </Button>
+    ) : null;
+  const scheduleActions: WorkBarAction[] = [];
+  if (auditPanel)
+    scheduleActions.push({
+      id: 'audit',
+      label: m.builder_ui_audit(),
+      icon: <HistoryIcon />,
+      onSelect: () => setAuditOpen(true),
+    });
+  if (onOpenExport)
+    scheduleActions.push({
+      id: 'export',
+      label: m.export_open(),
+      icon: <DownloadIcon />,
+      onSelect: onOpenExport,
+    });
+  // Sugerir leaves once the Schedule is published; before asking it waits, with a reason.
+  if (!proposalHidden)
+    scheduleActions.push({
+      id: 'proposal',
+      label: proposal.isPending
+        ? m.builder_proposal_loading()
+        : m.builder_proposal_open(),
+      icon: <WandSparklesIcon />,
+      onSelect: requestProposal,
+      disabled: proposal.isPending,
+      pending: proposal.isPending,
+      unavailableReason: proposalDisabledReason ?? undefined,
+    });
+  // Beside Publicar, Enviar atualizações is one more secondary action.
+  if (sendableCount > 0 && hasPublish)
+    scheduleActions.push({
+      id: 'send-updates',
+      label: m.builder_send_updates({ count: unsentCount }),
+      icon: <SendIcon />,
+      onSelect: () => onSendUpdates?.(),
+      disabled: !onSendUpdates || isSendingUpdates || actions.isSaving,
+      pending: isSendingUpdates,
+    });
 
+  // Published, or past: the answers are a record.
+  const answersReadOnly = pastCycle || publishableEvents.length === 0;
   return (
     <SwapRequestBoardProvider value={swapRequestContext}>
       <RecentlyAddedProvider value={recentlyAdded}>
@@ -383,14 +397,46 @@ export function CycleBuilder({
             cycleName={cycleName}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
-            staffing={staffing}
             counts={counts}
+            stage={stage}
+            openSwapRequestCount={openSwapRequestCount}
+            unsentCount={unsentCount}
+            pastCycle={pastCycle}
             syncedAt={syncedAt}
             isRefreshing={isRefreshing}
           />
 
+          <CycleBuilderWorkBar
+            screenSwitch={screenSwitch}
+            meterActions={
+              <CycleBuilderAnswersActions
+                cycleId={cycleId}
+                ministryId={ministryId}
+                asked={asked}
+                readOnly={answersReadOnly}
+                compact={compact}
+              />
+            }
+            meters={
+              <>
+                <CycleBuilderAnswersMeter
+                  cycleId={cycleId}
+                  ministryId={ministryId}
+                  asked={asked}
+                  readOnly={answersReadOnly}
+                />
+                <EscalaMeter staffing={staffing} />
+              </>
+            }
+            actions={scheduleActions}
+            primary={hasPublish ? publishAction : sendUpdatesButton}
+            compact={compact}
+          />
+          {exportAction}
+
           <CycleBuilderMatrix
             data={data}
+            blockAvailability={blockAvailability}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
             selectedDates={selectedDates}
@@ -404,7 +450,6 @@ export function CycleBuilder({
             onSelectAssignment={actions.handleSelectAssignment}
             onMoveAssignment={actions.handleMove}
             onRemoveAssignment={setPendingRemovalId}
-            actions={toolbarActions}
             failedWrites={actions.boardFailedWrites}
             onRetryFailedWrite={actions.retryFailedWrite}
             onDismissFailedWrite={actions.dismissFailedWrite}
@@ -457,43 +502,6 @@ export function CycleBuilder({
                   {deleteAssignment.isPending
                     ? m.builder_ui_removing()
                     : m.builder_ui_remove()}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{m.builder_ui_publish_title()}</DialogTitle>
-                <DialogDescription>
-                  {belowFullCount > 0
-                    ? m.builder_ui_publish_gaps({
-                        places: emptyPlaces,
-                        shifts: belowFullCount,
-                      })
-                    : m.builder_ui_publish_full()}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPublishDialogOpen(false)}
-                >
-                  {m.builder_ui_cancel()}
-                </Button>
-                <Button
-                  type="button"
-                  disabled={isPublishing}
-                  onClick={() => {
-                    setPublishDialogOpen(false);
-                    onPublish(belowFullCount > 0);
-                  }}
-                >
-                  {isPublishing
-                    ? m.builder_ui_publishing()
-                    : m.builder_ui_publish()}
                 </Button>
               </DialogFooter>
             </DialogContent>

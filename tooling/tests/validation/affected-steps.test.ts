@@ -23,6 +23,18 @@ const NAMED_PARAMETERS_STEP = {
   label: 'named-parameters',
 };
 
+const SERVER_TYPES_STEP = {
+  args: ['run', 'validate:server-types'],
+  command: 'bun',
+  label: 'server-types',
+};
+
+const WEB_TYPES_STEP = {
+  args: ['run', 'validate:web-types'],
+  command: 'bun',
+  label: 'web-types',
+};
+
 const JOURNEY_MAP_STEP = {
   args: ['run', 'validate:journey-map'],
   command: 'bun',
@@ -39,6 +51,30 @@ const DATE_TIME_SEAM_STEP = {
   args: ['run', 'validate:date-time-seam'],
   command: 'bun',
   label: 'date-time-seam',
+};
+
+const BUN_VERSION_STEP = {
+  args: ['run', 'validate:bun-version'],
+  command: 'bun',
+  label: 'bun-version',
+};
+
+const CONSTITUTION_VERSION_STEP = {
+  args: ['run', 'validate:constitution-version'],
+  command: 'bun',
+  label: 'constitution-version',
+};
+
+const LIST_ORDER_STEP = {
+  args: ['run', 'validate:list-order'],
+  command: 'bun',
+  label: 'list-order',
+};
+
+const TOOLING_TYPECHECK_STEP = {
+  args: ['run', 'typecheck:tooling'],
+  command: 'bun',
+  label: 'typecheck:tooling',
 };
 
 describe('buildValidationSteps', () => {
@@ -63,19 +99,53 @@ describe('buildValidationSteps', () => {
       TEST_PLACEMENT_STEP,
       I18N_PARITY_STEP,
       NAMED_PARAMETERS_STEP,
+      SERVER_TYPES_STEP,
+      WEB_TYPES_STEP,
       JOURNEY_MAP_STEP,
       PRESENTATION_TEXT_STEP,
       DATE_TIME_SEAM_STEP,
+      BUN_VERSION_STEP,
+      CONSTITUTION_VERSION_STEP,
+      LIST_ORDER_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
     expect(steps.checkedLabels).toContain('i18n-parity');
     expect(steps.checkedLabels).toContain('named-parameters');
+    expect(steps.checkedLabels).toContain('server-types');
+    expect(steps.checkedLabels).toContain('web-types');
     expect(steps.checkedLabels).toContain('journey-map');
     expect(steps.checkedLabels).toContain('presentation-text');
     expect(steps.checkedLabels).toContain('date-time-seam');
+    expect(steps.checkedLabels).toContain('bun-version');
+    expect(steps.checkedLabels).toContain('constitution-version');
+    expect(steps.checkedLabels).toContain('list-order');
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
     expect(steps.e2eSteps).toEqual([]);
+  });
+
+  it('typechecks the tooling after the guards when a tooling file changed', () => {
+    const steps = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({
+        toolingTestPaths: ['tooling/validation/list-order-guard.ts'],
+      }),
+      skipE2e: false,
+    });
+
+    expect(steps.checkLane.at(-1)).toEqual(TOOLING_TYPECHECK_STEP);
+    expect(steps.checkedLabels).toContain('typecheck:tooling');
+  });
+
+  it('does not typecheck the tooling when no tooling file changed', () => {
+    const steps = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({ workspaceNames: ['@church/core'] }),
+      skipE2e: false,
+    });
+
+    expect(steps.checkLane).not.toContainEqual(TOOLING_TYPECHECK_STEP);
+    expect(steps.checkedLabels).not.toContain('typecheck:tooling');
   });
 
   it('runs the journey-map guard for a Playwright-test-only change', () => {
@@ -96,7 +166,7 @@ describe('buildValidationSteps', () => {
       onlyE2e: false,
       plan: makePlan({
         lintPaths: [LINT_PATH, 'does/not/exist.ts'],
-        workspaceNames: ['web', '@church/core'],
+        workspaceNames: ['@church/web', '@church/core'],
       }),
       skipE2e: false,
     });
@@ -110,21 +180,31 @@ describe('buildValidationSteps', () => {
       TEST_PLACEMENT_STEP,
       I18N_PARITY_STEP,
       NAMED_PARAMETERS_STEP,
+      SERVER_TYPES_STEP,
+      WEB_TYPES_STEP,
       JOURNEY_MAP_STEP,
       PRESENTATION_TEXT_STEP,
       DATE_TIME_SEAM_STEP,
+      BUN_VERSION_STEP,
+      CONSTITUTION_VERSION_STEP,
+      LIST_ORDER_STEP,
       {
         args: [
           'turbo',
           'typecheck',
           '--concurrency=2',
           '--filter',
-          'web',
+          '@church/web',
           '--filter',
           '@church/core',
         ],
         command: 'bunx',
         label: 'typecheck',
+      },
+      {
+        args: ['run', 'validate:bundle-budget'],
+        command: 'bun',
+        label: 'bundle-budget',
       },
     ]);
   });
@@ -138,15 +218,15 @@ describe('buildValidationSteps', () => {
           {
             testLayer: 'test:unit',
             testPath: 'src/a.test.ts',
-            workspaceName: 'web',
+            workspaceName: '@church/web',
           },
           {
             testLayer: 'test:unit',
             testPath: 'src/b.test.ts',
-            workspaceName: 'web',
+            workspaceName: '@church/web',
           },
         ],
-        workspaceNames: ['web', 'server'],
+        workspaceNames: ['@church/web', '@church/server'],
       }),
       skipE2e: false,
       wholeUnitSuites: true,
@@ -160,7 +240,7 @@ describe('buildValidationSteps', () => {
           'test:unit',
           '--concurrency=2',
           '--filter',
-          'server',
+          '@church/server',
           '--only',
           '--',
         ],
@@ -173,7 +253,7 @@ describe('buildValidationSteps', () => {
           'test:unit',
           '--concurrency=2',
           '--filter',
-          'web',
+          '@church/web',
           '--only',
           '--',
           'src/a.test.ts',
@@ -190,7 +270,7 @@ describe('buildValidationSteps', () => {
       onlyE2e: false,
       plan: makePlan({
         testLayers: ['test:integration'],
-        workspaceNames: ['server'],
+        workspaceNames: ['@church/server'],
       }),
       skipE2e: false,
     });
@@ -203,7 +283,7 @@ describe('buildValidationSteps', () => {
           'test:integration',
           '--concurrency=3',
           '--filter',
-          'server',
+          '@church/server',
           '--only',
           '--',
         ],
@@ -261,7 +341,7 @@ describe('buildValidationSteps', () => {
     });
 
     expect(unitLane).toContainEqual({
-      args: ['test', 'tooling'],
+      args: ['run', 'test:validation'],
       command: 'bun',
       label: 'test:tooling',
     });
@@ -276,7 +356,7 @@ describe('buildValidationSteps', () => {
     });
 
     expect(unitLane).not.toContainEqual({
-      args: ['test', 'tooling'],
+      args: ['run', 'test:validation'],
       command: 'bun',
       label: 'test:tooling',
     });
@@ -289,7 +369,7 @@ describe('buildValidationSteps', () => {
         lintPaths: [LINT_PATH],
         testLayers: ['test:unit', 'test:integration'],
         requiresFullE2e: true,
-        workspaceNames: ['web'],
+        workspaceNames: ['@church/web'],
       }),
       skipE2e: false,
     });

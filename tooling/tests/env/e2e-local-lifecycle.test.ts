@@ -5,10 +5,12 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { sharedValuesContent } from '../worktree/shared-values-fixture';
 
 /**
  * Drives the real local E2E lifecycle wrapper with no-op shell commands in a
@@ -118,6 +120,23 @@ function readPid(input: WaitForFileInput): number {
   return Number(readFileSync(input.path, 'utf8').trim());
 }
 
+/**
+ * Waits for the pid a shell writes with `echo $$ > path`. The redirect
+ * creates the file before `echo` writes to it, so the file can exist while
+ * still empty; its trailing newline marks the pid as whole.
+ */
+async function waitForPid(input: WaitForFileInput): Promise<number> {
+  const deadline = Date.now() + 10_000;
+  let content = '';
+  while (!content.endsWith('\n')) {
+    if (Date.now() > deadline)
+      throw new Error(`${input.path} never held a pid`);
+    await Bun.sleep(10);
+    content = existsSync(input.path) ? readFileSync(input.path, 'utf8') : '';
+  }
+  return Number(content.trim());
+}
+
 function logLines(): string[] {
   return readFileSync(log, 'utf8').trim().split('\n');
 }
@@ -182,6 +201,26 @@ describe('local E2E lifecycle', () => {
     expect(next.stderr).not.toContain('Waiting for the local E2E lock');
   });
 
+  it('stops a shared-mode run with the outage message before the command starts', () => {
+    // `.invalid` never resolves, so no shared service can answer.
+    writeFileSync(
+      join(primary, '.git', 'church-shared.env'),
+      sharedValuesContent(),
+    );
+
+    const result = runLifecycle({
+      cwd: feature,
+      script: `echo ran >> ${log}`,
+      env: { CHURCH_EXEC_PURPOSE: 'e2e' },
+    });
+
+    expect(result.status).toBe(1);
+    expect(existsSync(log)).toBe(false);
+    expect(result.stderr).toContain(
+      '✖ The shared services do not answer: PostgreSQL at db.shared.invalid:6543 and storage at storage.shared.invalid:443.',
+    );
+  });
+
   it('removes processes that escaped the command before releasing the lock', async () => {
     const pidFile = join(sandbox, 'escaped.pid');
 
@@ -202,8 +241,7 @@ describe('local E2E lifecycle', () => {
       cwd: primary,
       script: `sh -c 'echo $$ > ${pidFile}; exec sleep 30'`,
     });
-    await waitForFile({ path: pidFile });
-    const orphan = readPid({ path: pidFile });
+    const orphan = await waitForPid({ path: pidFile });
 
     const waiter = startLifecycle({
       cwd: feature,
@@ -231,8 +269,7 @@ describe('local E2E lifecycle', () => {
       cwd: other,
       script: `sh -c 'echo $$ > ${pidFile}; exec sleep 30'`,
     });
-    await waitForFile({ path: pidFile });
-    const otherChild = readPid({ path: pidFile });
+    const otherChild = await waitForPid({ path: pidFile });
 
     const result = runLifecycle({ cwd: primary, script: 'true' });
     const survived = isAlive({ pid: otherChild });

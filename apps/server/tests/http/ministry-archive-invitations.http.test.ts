@@ -44,6 +44,7 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -79,6 +80,7 @@ async function buildApp({ wrapRepo = (repo) => repo }: BuildAppInput = {}) {
     errorReporter: testErrorReporter,
   });
   const controller = new MinistryController({
+    sessionGateway: testSessionGateway(),
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo: harness.ministryRepository,
@@ -87,8 +89,6 @@ async function buildApp({ wrapRepo = (repo) => repo }: BuildAppInput = {}) {
       unitOfWork: harness.unitOfWork,
       sectorRepo: {} as never,
       roleRepo: {} as never,
-      usualSetupRepo: {} as never,
-      templateRepo: {} as never,
     }),
     ministryInvitationManager: harness.manager,
     activeChurchResolver: activeChurchResolver as never,

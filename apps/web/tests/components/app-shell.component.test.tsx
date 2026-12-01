@@ -499,6 +499,7 @@ describe('AppShell flat nav per persona (F7)', () => {
   it.each([
     ['operational', () => m.ministry_tab_structure()],
     ['usual-setup', () => m.ministry_tab_usual_setup()],
+    ['event-groups', () => m.ministry_tab_event_groups()],
     ['settings', () => m.ministry_tab_settings()],
   ])('reads Home › Ministries › name › tab on the Ministry %s tab', (tab, label) => {
     asPersona({ isChurchAdmin: true });
@@ -554,11 +555,17 @@ describe('AppShell flat nav per persona (F7)', () => {
     ]);
   });
 
-  it('links Home then Schedules then the qualified Schedule, without a Ministry intermediate link', () => {
+  it.each([
+    { screenPath: '/assign', screenLabel: m.breadcrumb_assign() },
+    { screenPath: '', screenLabel: m.schedule_switch_prepare() },
+  ])('names the Schedule and its screen ($screenLabel) as text, leaving navigation to the screen switch', ({
+    screenPath,
+    screenLabel,
+  }) => {
     asPersona({ leadsMinistries: true });
     const ministryId = '33333333-3333-4333-8333-333333333331';
     const cycleId = '44444444-4444-4444-8444-444444444441';
-    mockPathname = `/app/schedules/${ministryId}/${cycleId}/assign`;
+    mockPathname = `/app/schedules/${ministryId}/${cycleId}${screenPath}`;
     renderWithProviders(
       <AppShell
         notificationBell={null}
@@ -575,18 +582,17 @@ describe('AppShell flat nav per persona (F7)', () => {
       within(breadcrumbs)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual([
-      HOME,
-      m.nav_schedules(),
-      'Kids · Outubro 2026',
-      m.breadcrumb_assign(),
-    ]);
+    ).toEqual([HOME, m.nav_schedules(), 'Kids · Outubro 2026', screenLabel]);
+    // BreadcrumbPage carries role="link" (aria-disabled); only anchors navigate.
     expect(
-      within(breadcrumbs).getByRole('link', { name: 'Kids · Outubro 2026' }),
-    ).toHaveAttribute('href', `/app/schedules/${ministryId}/${cycleId}`);
-    expect(
-      within(breadcrumbs).queryByRole('link', { name: 'Kids' }),
-    ).not.toBeInTheDocument();
+      [...breadcrumbs.querySelectorAll('a[href]')].map(
+        (link) => link.textContent,
+      ),
+    ).toEqual([HOME, m.nav_schedules()]);
+    expect(within(breadcrumbs).getByText(screenLabel)).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('hides an opaque id segment from breadcrumbs when no override is supplied', () => {

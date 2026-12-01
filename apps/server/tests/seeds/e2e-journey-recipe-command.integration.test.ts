@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrateDevelopmentSchema } from '@church/db/development-database-reset';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
+import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { fromDate, today } from '@church/time';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,10 +25,15 @@ const RECIPE = E2E_JOURNEY_RECIPE_NAMES.volunteerAssignments;
 /** Fixed scratch names collide across worktrees sharing one Postgres, so
  * every one carries this worktree's name. */
 const SCRATCH_WORKTREE = `${process.env.CHURCH_WORKTREE ?? 'unspecified'}_e2e_recipe_cmd`;
-const SCRATCH_DEV_DATABASE = `church_${SCRATCH_WORKTREE}_dev`;
-const SCRATCH_E2E_DATABASE = `church_${SCRATCH_WORKTREE}_e2e`;
-const SCRATCH_INTEGRATION_DATABASE = `church_${SCRATCH_WORKTREE}_int`;
-const OTHER_WORKTREE_E2E_DATABASE = `church_${SCRATCH_WORKTREE}_other_e2e`;
+/** The worktree the loader resolves and reports: CHURCH_WORKTREE carries the
+ * unscoped identity, which the loader prefixes in shared mode (ADR-0018). */
+const SCOPED_SCRATCH_WORKTREE = declaredScopedWorktree({
+  worktree: SCRATCH_WORKTREE,
+});
+const SCRATCH_DEV_DATABASE = `church_${SCOPED_SCRATCH_WORKTREE}_dev`;
+const SCRATCH_E2E_DATABASE = `church_${SCOPED_SCRATCH_WORKTREE}_e2e`;
+const SCRATCH_INTEGRATION_DATABASE = `church_${SCOPED_SCRATCH_WORKTREE}_int`;
+const OTHER_WORKTREE_E2E_DATABASE = `church_${SCOPED_SCRATCH_WORKTREE}_other_e2e`;
 const UNMANAGED_DATABASE = 'postgres';
 const PREFLIGHT_LINE = 'purpose=e2e worktree=';
 
@@ -308,7 +314,9 @@ describe('E2E journey recipe loader command', () => {
     const second = runLoader({ databaseUrl });
     expect(second.status, second.output).toBe(0);
 
-    expect(first.output).toContain(`${PREFLIGHT_LINE}${SCRATCH_WORKTREE}`);
+    expect(first.output).toContain(
+      `${PREFLIGHT_LINE}${SCOPED_SCRATCH_WORKTREE}`,
+    );
     expect(first.output).toContain(`database=${SCRATCH_E2E_DATABASE}`);
     expect(first.output).not.toContain(credentials);
     expect(first.output.indexOf(PREFLIGHT_LINE)).toBeLessThan(

@@ -1,32 +1,14 @@
-import type { CycleBuilderData } from '../../hooks/use-cycle-builder';
-
-export interface CountedEventTimeBlock {
-  included: boolean;
-  cancelled: boolean;
-}
-
-/** A time block asks for people only when this Ministry serves it and neither it nor its Event was cancelled. */
-export function isStaffedEventTimeBlock({
-  included,
-  cancelled,
-}: CountedEventTimeBlock): boolean {
-  return included && !cancelled;
-}
-
-interface RequirementCoverage {
-  id: string;
-  peopleNeeded: number;
-}
-
-interface AssignmentCoverage {
-  shiftRequirementId: string;
-  status: string;
-}
-
-interface CountCoveredPlacesInput {
-  requirements: readonly RequirementCoverage[];
-  assignments: readonly AssignmentCoverage[];
-}
+import { isActiveAssignment } from '../scheduling-rules';
+import { isStaffedEventTimeBlock, shiftVerdict } from '../shift-verdict';
+import type {
+  CountCoveredPlacesInput,
+  CycleCountsSummary,
+  CycleStaffingSummary,
+  StaffingStatusClasses,
+  StaffingStatusClassesInput,
+  SummarizeCycleCountsInput,
+  SummarizeCycleStaffingInput,
+} from './cycle-builder-staffing.utils.types';
 
 /** Overstaffing one Sector cannot fill a different Sector's places. */
 export function countCoveredPlaces({
@@ -35,7 +17,7 @@ export function countCoveredPlaces({
 }: CountCoveredPlacesInput): number {
   const activeByRequirement = new Map<string, number>();
   for (const assignment of assignments) {
-    if (assignment.status === 'cancelled') continue;
+    if (!isActiveAssignment(assignment)) continue;
     const { shiftRequirementId } = assignment;
     const activeCount = activeByRequirement.get(shiftRequirementId) ?? 0;
     activeByRequirement.set(shiftRequirementId, activeCount + 1);
@@ -47,22 +29,6 @@ export function countCoveredPlaces({
   }, 0);
 }
 
-export interface CycleStaffingSummary {
-  /** Active assignments standing against the cycle's included shifts. */
-  filled: number;
-  /** Places covered, capped per requirement; filled retains the actual Assignment total. */
-  coveredPlaces: number;
-  /** Headcount those shifts ask for. */
-  required: number;
-  /** Covered places / required, capped separately for each requirement. */
-  percent: number;
-  shiftsBelowTarget: number;
-}
-
-interface SummarizeCycleStaffingInput {
-  data: CycleBuilderData;
-}
-
 /**
  * The one number a coordinator building a 40-assignment schedule never had: how
  * much of the cycle is done. Counted over *staffed* time blocks only — a time block this
@@ -71,20 +37,24 @@ interface SummarizeCycleStaffingInput {
  */
 export function summarizeCycleStaffing({
   data,
+  openAt,
 }: SummarizeCycleStaffingInput): CycleStaffingSummary {
   let filled = 0;
   let covered = 0;
   let required = 0;
-  let shiftsBelowTarget = 0;
   for (const event of data.events) {
     for (const eventTimeBlock of event.eventTimeBlocks) {
       if (!isStaffedEventTimeBlock(eventTimeBlock)) continue;
       for (const shift of eventTimeBlock.shifts) {
+        if (
+          openAt &&
+          shiftVerdict({ shift, currentInstant: openAt }) === 'started'
+        )
+          continue;
         const coveredPlaces = countCoveredPlaces(shift);
         covered += coveredPlaces;
         filled += shift.assignedCount;
         required += shift.peopleNeeded;
-        if (coveredPlaces < shift.peopleNeeded) shiftsBelowTarget += 1;
       }
     }
   }
@@ -93,24 +63,7 @@ export function summarizeCycleStaffing({
     coveredPlaces: covered,
     required,
     percent: required === 0 ? 0 : Math.round((covered / required) * 100),
-    shiftsBelowTarget,
   };
-}
-
-export interface CycleCountsSummary {
-  eventCount: number;
-  /** Included time blocks only — the same scope `summarizeCycleStaffing` uses. */
-  eventTimeBlockCount: number;
-  shiftCount: number;
-  /** Active assignments across included shifts, i.e. `staffing.filled`. */
-  assignedCount: number;
-}
-
-interface SummarizeCycleCountsInput {
-  data: CycleBuilderData;
-  /** `summarizeCycleStaffing(...).filled` — passed in so the two summaries
-   * don't each sum every shift's `assignedCount` themselves. */
-  assignedCount: number;
 }
 
 /**
@@ -137,16 +90,6 @@ export function summarizeCycleCounts({
     shiftCount,
     assignedCount,
   };
-}
-
-interface StaffingStatusClassesInput {
-  percent: number;
-  hasRequirement: boolean;
-}
-
-export interface StaffingStatusClasses {
-  text: string;
-  bar: string;
 }
 
 /** Same green/amber/destructive semantic palette used for volunteer

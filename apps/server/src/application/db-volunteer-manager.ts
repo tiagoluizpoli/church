@@ -1,8 +1,8 @@
-import type { AppConfig } from '@church/app-config';
 import { NotFoundError } from '@church/core';
 import {
   addCalendarMonths,
   type CalendarDay,
+  calendarDayBounds,
   compareCalendarDays,
   compareInstants,
   firstOfMonth,
@@ -14,27 +14,36 @@ import {
   today,
   toTimeOfDay,
 } from '@church/time';
-import {
-  CycleId,
-  type EventTimeBlockId,
-  type MinistryId,
-  type ShiftId,
-} from '../domain/branded-ids';
+import { CycleId, type MinistryId, type ShiftId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   AnswerAvailabilityCheckInput,
   AssignmentDetail,
+  CapUpcomingAssignmentsInput,
+  CheckStateInput,
+  CompareTextInput,
+  CountAvailabilityChecksInput,
   DashboardAssignmentGroup,
+  DashboardAssignmentGroupDraft,
   DashboardAssignmentItem,
+  DbVolunteerManagerDependencies,
   GetAssignmentDetailInput,
   GetAvailabilityCheckInput,
   GetDashboardInput,
   GetMinistryScheduleInput,
+  GetOwnedCheckContextInput,
   GetPublishedScheduleInput,
+  HasStartedInput,
+  InCancelledScopeInput,
   IVolunteerManager,
   ListAvailabilityChecksInput,
   MinistrySchedule,
+  RequirementCoverageInput,
+  ResolveCheckDetailInput,
+  ScheduleShiftLabelInput,
+  ServingMonthsInput,
   VolunteerAvailabilityCheckDetail,
+  VolunteerAvailabilityCheckStateCounts,
   VolunteerAvailabilityCheckSummary,
   VolunteerCheckShift,
   VolunteerDashboard,
@@ -57,49 +66,32 @@ import type { NotificationRepository } from '../domain/contracts/infrastructure/
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
-import type { TransactionContext } from '../domain/contracts/infrastructure/transaction-context';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
-import {
-  type Assignment,
-  type AssignmentStatus,
-  isActiveAssignmentStatus,
+import type {
+  Assignment,
+  AssignmentStatus,
 } from '../domain/entities/assignment';
-import type { EventWithEventTimeBlocks } from '../domain/entities/event';
-import type { ShiftRequirement } from '../domain/entities/shift-requirement';
 import { isSwapRequestExpired } from '../domain/entities/swap-request';
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import { CheckAccessDeniedError } from '../domain/errors/check-access-denied';
 import { IllegalStateTransitionError } from '../domain/errors/illegal-state-transition';
 import { IsolationBreachError } from '../domain/errors/isolation-breach-error';
 import { ShiftPublishedError } from '../domain/errors/shift-published';
+import { isEventTimeBlockCancelled } from '../domain/event-time-block-cancellation';
 import {
   groupCheckDays,
   isShiftAnswerable,
-} from '../domain/services/availability-check-days';
+} from '../domain/services/scheduling/availability-check-days';
+import { isListedAssignment } from '../domain/services/scheduling/listed-assignment';
 import {
   assertUnavailableShiftsWithinScope,
   expandWholeDayShiftIds,
   resolveShiftAvailability,
-} from '../domain/services/unavailable-shifts';
+} from '../domain/services/scheduling/unavailable-shifts';
 
 const NOTIFICATION_PREVIEW_LIMIT = 3;
-
-interface DashboardAssignmentGroupDraft {
-  eventId: string;
-  eventTitle: string;
-  ministryId: string;
-  ministryName: string;
-  eventStart: string;
-  items: DashboardAssignmentItem[];
-}
-
-interface InCancelledScopeInput {
-  /** The Assignment's or Shift's Event with its blocks; absent reads as live. */
-  group: EventWithEventTimeBlocks | undefined;
-  eventTimeBlockId: EventTimeBlockId;
-}
 
 /** Cancelled work: its Event or its own EventTimeBlock is cancelled. */
 function inCancelledScope({
@@ -108,25 +100,16 @@ function inCancelledScope({
 }: InCancelledScopeInput): boolean {
   if (!group) return false;
   const { event, eventTimeBlocks } = group;
-  const blockCancelled = eventTimeBlocks.some(
-    ({ id, status }) => id === eventTimeBlockId && status === 'cancelled',
+  const eventTimeBlock = eventTimeBlocks.find(
+    ({ id }) => id === eventTimeBlockId,
   );
-  return event.status === 'cancelled' || blockCancelled;
-}
-
-interface CompareTextInput {
-  left: string;
-  right: string;
+  if (!eventTimeBlock) return event.status === 'cancelled';
+  return isEventTimeBlockCancelled({ event, eventTimeBlock });
 }
 
 /** Byte-order text comparison, so tie-breaks don't depend on the runtime locale. */
 function compareText({ left, right }: CompareTextInput): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-interface CapUpcomingAssignmentsInput {
-  groups: DashboardAssignmentGroup[];
-  limit: number;
 }
 
 /** The first `limit` assignments in group order, dropping groups left empty. */
@@ -148,11 +131,6 @@ function capUpcomingAssignments({
 /** How many Church months the dashboard's serving history covers, the current one included. */
 const SERVING_HISTORY_MONTHS = 6;
 
-interface ServingMonthsInput {
-  churchDay: CalendarDay;
-  count: number;
-}
-
 /** First days of the `count` months ending at `churchDay`'s month, oldest first. */
 function servingMonths({
   churchDay,
@@ -167,22 +145,14 @@ function isPublishedStatus(status: AssignmentStatus): status is 'pending' {
   return status === 'pending';
 }
 
-interface RequirementCoverageStatusInput {
-  status: AssignmentStatus;
+function hasStarted({ startTime, at }: HasStartedInput): boolean {
+  return compareInstants({ left: startTime, right: at }) <= 0;
 }
 
-function countsTowardRequirementCoverage({
-  status,
-}: RequirementCoverageStatusInput): boolean {
-  return isActiveAssignmentStatus(status);
-}
-
-interface RequirementCoverageInput {
-  requirement: ShiftRequirement;
-  assignments: Assignment[];
-}
-
-/** The Assignments bound to one requirement, and how many places stay open. */
+/**
+ * The Assignments bound to one requirement, and how many places stay open.
+ * Callers pass only the Assignments that hold a place.
+ */
 function projectRequirementCoverage({
   requirement,
   assignments,
@@ -190,16 +160,8 @@ function projectRequirementCoverage({
   const bound = assignments.filter(
     (assignment) => assignment.shiftRequirementId === requirement.id,
   );
-  const filled = bound.filter((assignment) =>
-    countsTowardRequirementCoverage({ status: assignment.status }),
-  ).length;
-  return { bound, openCount: Math.max(0, requirement.peopleNeeded - filled) };
-}
-
-interface ScheduleShiftLabelInput {
-  label?: string;
-  startTime: Instant;
-  endTime: Instant;
+  const openCount = Math.max(0, requirement.peopleNeeded - bound.length);
+  return { bound, openCount };
 }
 
 /** Fallback label when a Shift has none. No Church Timezone is available at
@@ -220,35 +182,6 @@ function scheduleVolunteerName(name: string | undefined): string | undefined {
   const [firstName, ...rest] = name.trim().split(/\s+/);
   const lastName = rest.at(-1);
   return lastName ? `${firstName} ${lastName.charAt(0)}.` : firstName;
-}
-
-interface GetOwnedCheckContextInput extends GetAvailabilityCheckInput {
-  lockForAnswer?: boolean;
-  tx?: TransactionContext;
-}
-
-interface ResolveCheckDetailInput {
-  context: CheckContext;
-  input: GetAvailabilityCheckInput;
-}
-
-interface DbVolunteerManagerDependencies {
-  volunteerRepo: VolunteerRepository;
-  assignmentRepo: AssignmentRepository;
-  swapRequestRepo: SwapRequestRepository;
-  unavailableShiftRepo: UnavailableShiftRepository;
-  notificationRepo: NotificationRepository;
-  cycleRepo: CycleRepository;
-  eventRepo: EventRepository;
-  shiftRepo: ShiftRepository;
-  ministryRepo: MinistryRepository;
-  participationRepo: MinistryParticipationRepository;
-  roleRepo: RoleRepository;
-  availabilityCheckRepo: AvailabilityCheckRepository;
-  churchRepo: ChurchRepository;
-  authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
-  unitOfWork: UnitOfWork;
-  config: AppConfig;
 }
 
 export class DbVolunteerManager implements IVolunteerManager {
@@ -321,11 +254,30 @@ export class DbVolunteerManager implements IVolunteerManager {
 
     const ministryById = new Map(ministries.map((m) => [m.id, m]));
 
-    // Assignment groups: upcoming published assignments grouped by event
-    const allAssignments = await this.listPublishedAssignmentsForVolunteer({
+    const { timezone: timeZone } = await this.churchRepo.getById({
+      id: churchId,
+    });
+    const months = servingMonths({
+      churchDay: today({ instant: now, timeZone }),
+      count: SERVING_HISTORY_MONTHS,
+    });
+    const servedByMonth = new Map(
+      months.map((month) => [month, { month, served: 0 }]),
+    );
+    const [oldestMonth] = months as [CalendarDay];
+    const { start: historyStart } = calendarDayBounds({
+      day: oldestMonth,
+      timeZone,
+    });
+
+    // Everything the history window and the upcoming list can show.
+    const published = await this.assignmentRepo.listPublishedByVolunteer({
       churchId,
       volunteerId,
+      cancelledWork: 'left-out',
+      endingAfter: historyStart,
     });
+    const allAssignments = published.map(({ assignment }) => assignment);
     const participationIds = [
       ...new Set(
         allAssignments
@@ -349,9 +301,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       ]),
     );
     const eventIds = [...new Set(participations.map((item) => item.eventId))];
-    const events = await Promise.all(
-      eventIds.map((eventId) => this.eventRepo.getById({ churchId, eventId })),
-    );
+    const events = await this.eventRepo.listByIds({ churchId, eventIds });
     const eventsById = new Map(
       events.map((event) => [event.id as string, event]),
     );
@@ -367,14 +317,10 @@ export class DbVolunteerManager implements IVolunteerManager {
           ),
       ),
     ];
-    const assignmentShifts = await Promise.all(
-      assignmentShiftIds.map((shiftId) =>
-        this.shiftRepo.getById({
-          churchId,
-          shiftId,
-        }),
-      ),
-    );
+    const assignmentShifts = await this.shiftRepo.listByIds({
+      churchId,
+      shiftIds: assignmentShiftIds,
+    });
     const assignmentShiftsById = new Map(
       assignmentShifts.map((shift) => [shift.id as string, shift]),
     );
@@ -388,19 +334,14 @@ export class DbVolunteerManager implements IVolunteerManager {
     const requirementsById = new Map(
       requirements.map((item) => [item.id, item]),
     );
-
-    const { timezone: timeZone } = await this.churchRepo.getById({
-      id: churchId,
-    });
-    const servedByMonth = new Map(
-      servingMonths({
-        churchDay: today({ instant: now, timeZone }),
-        count: SERVING_HISTORY_MONTHS,
-      }).map((month) => [month, { month, served: 0 }]),
-    );
+    const roleIds = [...new Set(allAssignments.map((item) => item.roleId))];
+    const roles = await this.roleRepo.listByIds({ churchId, roleIds });
+    const rolesById = new Map(roles.map((role) => [role.id as string, role]));
 
     for (const assignment of allAssignments) {
-      if (!isPublishedStatus(assignment.status)) continue;
+      const { status } = assignment;
+      // Narrows the type; the read returns published Assignments only.
+      if (!isPublishedStatus(status)) continue;
 
       const shift = assignmentShiftsById.get(assignment.shiftId as string);
       const participation = participationsById.get(
@@ -411,7 +352,6 @@ export class DbVolunteerManager implements IVolunteerManager {
       if (
         shift &&
         servedEvent &&
-        servedEvent.status !== 'cancelled' &&
         compareInstants({ left: shift.startTime, right: now }) <= 0
       ) {
         const bucket = servedByMonth.get(
@@ -432,12 +372,8 @@ export class DbVolunteerManager implements IVolunteerManager {
 
       // The inner join to sector guarantees a name for every found requirement.
       const requirement = requirementsById.get(assignment.shiftRequirementId);
-      if (!requirement) continue;
-
-      const role = await this.roleRepo.getById({
-        churchId,
-        id: assignment.roleId,
-      });
+      const role = rolesById.get(assignment.roleId as string);
+      if (!requirement || !role) continue;
       const timingState: 'in_progress' | 'upcoming' =
         compareInstants({ left: shift.startTime, right: now }) <= 0
           ? 'in_progress'
@@ -453,7 +389,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         sectorName: requirement.sectorName,
         startTime: shift.startTime,
         endTime: shift.endTime,
-        status: assignment.status,
+        status,
         timingState,
       };
 
@@ -573,52 +509,47 @@ export class DbVolunteerManager implements IVolunteerManager {
       churchId,
       volunteerId,
     });
-    const publishedLists = memberMinistryIds.map((ministryId) =>
-      this.participationRepo.listByMinistry({
-        churchId,
-        ministryId,
-        state: 'published',
-      }),
-    );
-    const [allMinistries, assignments, publishedByMinistry, church] =
+    const [allMinistries, listedAssignments, memberPublished, church] =
       await Promise.all([
         this.ministryRepo.listByChurch({ churchId }),
-        this.listPublishedAssignmentsForVolunteer(input),
-        Promise.all(publishedLists),
+        // Ended Shifts never list, so they are not read at all.
+        this.assignmentRepo.listPublishedByVolunteer({
+          churchId,
+          volunteerId,
+          endingAfter: now,
+        }),
+        this.participationRepo.listByMinistries({
+          churchId,
+          ministryIds: memberMinistryIds,
+          state: 'published',
+        }),
         this.churchRepo.getById({ id: churchId }),
       ]);
     const { timezone: timeZone } = church;
+    const assignments = listedAssignments.map(({ assignment }) => assignment);
     const ministryNames = new Map(
       allMinistries.map((ministry) => [ministry.id as string, ministry.name]),
     );
-    const assignmentParticipationIds = [
-      ...new Set(assignments.map((a) => a.participationId)),
-    ].filter((id): id is NonNullable<typeof id> => id != null);
-    const assignmentParticipations =
-      assignmentParticipationIds.length === 0
-        ? []
-        : await this.participationRepo.listByIds({
-            churchId,
-            participationIds: assignmentParticipationIds,
-          });
-    const allParticipations = [
-      ...publishedByMinistry.flat(),
-      ...assignmentParticipations,
-    ];
+    const assignmentParticipations = await this.participationRepo.listByIds({
+      churchId,
+      participationIds: [
+        ...new Set(assignments.map((a) => a.participationId)),
+      ].filter((id): id is NonNullable<typeof id> => id != null),
+    });
+    const allParticipations = [...memberPublished, ...assignmentParticipations];
     const participationsById = new Map(
       allParticipations.map((p) => [p.id as string, p]),
     );
-    const eventIds = [...new Set(allParticipations.map((p) => p.eventId))];
-    const eventEntries = await Promise.all(
-      eventIds.map(async (eventId) => {
-        const event = await this.eventRepo.getById({ churchId, eventId });
-        return [eventId as string, event] as const;
-      }),
+    const events = await this.eventRepo.listByIds({
+      churchId,
+      eventIds: [...new Set(allParticipations.map((p) => p.eventId))],
+    });
+    const eventsById = new Map(
+      events.map((event) => [event.id as string, event]),
     );
-    const eventsById = new Map(eventEntries);
 
     const schedules = new Map<string, VolunteerPublishedScheduleSummary>();
-    for (const participation of publishedByMinistry.flat()) {
+    for (const participation of memberPublished) {
       const event = eventsById.get(participation.eventId as string);
       const ministryName = ministryNames.get(
         participation.ministryId as string,
@@ -633,19 +564,15 @@ export class DbVolunteerManager implements IVolunteerManager {
         cycleName: '',
       });
     }
-    const cycleIds = [
-      ...new Set([...schedules.values()].map((s) => s.cycleId)),
-    ];
-    const cycleEntries = await Promise.all(
-      cycleIds.map(async (cycleId) => {
-        const cycle = await this.cycleRepo.getById({
-          churchId,
-          cycleId: CycleId.from(cycleId),
-        });
-        return [cycleId, cycle] as const;
-      }),
+    const cycleList = await this.cycleRepo.listByIds({
+      churchId,
+      cycleIds: [...new Set([...schedules.values()].map((s) => s.cycleId))].map(
+        (cycleId) => CycleId.from(cycleId),
+      ),
+    });
+    const cycles = new Map(
+      cycleList.map((cycle) => [cycle.id as string, cycle]),
     );
-    const cycles = new Map(cycleEntries);
     const churchToday = today({ instant: now, timeZone });
     // A Cycle that ended before today in the Church Timezone is a past one (ADR-0003).
     const currentSchedules = [...schedules.values()].filter((schedule) => {
@@ -669,62 +596,74 @@ export class DbVolunteerManager implements IVolunteerManager {
         assignmentIds: assignments.map((a) => a.id),
       }),
     );
-    const items = await Promise.all(
-      assignments.map(async (assignment) => {
-        const participation = participationsById.get(
-          assignment.participationId as string,
-        );
-        const { shiftId, roleId } = assignment;
-        const requirementsRead = participation
-          ? this.shiftRepo.listRequirementsByParticipation({
-              churchId,
-              participationId: participation.id,
-            })
-          : [];
-        const [shift, role, requirements] = await Promise.all([
-          this.shiftRepo.getById({
-            churchId,
-            shiftId: shiftId as NonNullable<Assignment['shiftId']>,
-          }),
-          this.roleRepo.getById({ churchId, id: roleId }),
-          requirementsRead,
-        ]);
-        const event = participation
-          ? eventsById.get(participation.eventId as string)
-          : undefined;
-        const shiftOver =
-          compareInstants({ left: shift.endTime, right: now }) <= 0;
-        // In progress counts: only Shifts already over drop out.
-        if (!participation || !event || shiftOver) return undefined;
-        const ownRequirement = requirements.find(
-          (r) => r.id === assignment.shiftRequirementId,
-        );
-        const item: VolunteerScheduleAssignment = {
-          assignmentId: assignment.id as string,
-          eventId: event.id as string,
-          eventTitle: event.title,
-          shiftId: shift.id as string,
-          startTime: shift.startTime,
-          endTime: shift.endTime,
-          ministryId: participation.ministryId as string,
-          ministryName:
-            ministryNames.get(participation.ministryId as string) ?? '',
-          sectorName: ownRequirement?.sectorName ?? '',
-          roleId: roleId as string,
-          roleName: role.name,
-          status: assignment.status as VolunteerScheduleAssignment['status'],
-          // Same rule as the detail read: open past the Shift's start is expired.
-          swapRequested:
-            openSwapIds.has(assignment.id as string) &&
-            !isSwapRequestExpired({
-              status: 'open',
-              shiftStart: shift.startTime,
-              at: now,
-            }),
-        };
-        return item;
+    const [shifts, roles, requirements] = await Promise.all([
+      this.shiftRepo.listByIds({
+        churchId,
+        shiftIds: assignments.map((a) => a.shiftId as ShiftId),
       }),
+      this.roleRepo.listByIds({
+        churchId,
+        roleIds: [...new Set(assignments.map((a) => a.roleId))],
+      }),
+      this.shiftRepo.listRequirementsByIds({
+        churchId,
+        shiftRequirementIds: assignments.map((a) => a.shiftRequirementId),
+      }),
+    ]);
+    const shiftsById = new Map(
+      shifts.map((shift) => [shift.id as string, shift]),
     );
+    const rolesById = new Map(roles.map((role) => [role.id as string, role]));
+    const requirementsById = new Map(
+      requirements.map((item) => [item.id, item]),
+    );
+    const items = listedAssignments.map(({ assignment, cancelled }) => {
+      const participation = participationsById.get(
+        assignment.participationId as string,
+      );
+      const { shiftId, roleId } = assignment;
+      const shift = shiftsById.get(shiftId as string);
+      const role = rolesById.get(roleId as string);
+      const event = participation
+        ? eventsById.get(participation.eventId as string)
+        : undefined;
+      if (!shift || !role) return undefined;
+      const shiftOver =
+        compareInstants({ left: shift.endTime, right: now }) <= 0;
+      // In progress counts: only Shifts already over drop out. Cancelled
+      // work never runs, so it drops out at its Shift's start.
+      const gone = cancelled
+        ? hasStarted({ startTime: shift.startTime, at: now })
+        : shiftOver;
+      if (!participation || !event || gone) return undefined;
+      const requirement = requirementsById.get(assignment.shiftRequirementId);
+      const item: VolunteerScheduleAssignment = {
+        assignmentId: assignment.id as string,
+        eventId: event.id as string,
+        eventTitle: event.title,
+        shiftId: shift.id as string,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        ministryId: participation.ministryId as string,
+        ministryName:
+          ministryNames.get(participation.ministryId as string) ?? '',
+        sectorName: requirement?.sectorName ?? '',
+        roleId: roleId as string,
+        roleName: role.name,
+        // Published, whether or not since cancelled: `cancelled` marks that.
+        status: 'pending',
+        cancelled,
+        // Same rule as the detail read: open past the Shift's start is expired.
+        swapRequested:
+          openSwapIds.has(assignment.id as string) &&
+          !isSwapRequestExpired({
+            status: 'open',
+            shiftStart: shift.startTime,
+            at: now,
+          }),
+      };
+      return item;
+    });
 
     const listed = items
       .filter((item): item is VolunteerScheduleAssignment => item != null)
@@ -735,6 +674,8 @@ export class DbVolunteerManager implements IVolunteerManager {
     const monthOf = (item: VolunteerScheduleAssignment) =>
       today({ instant: item.startTime, timeZone }).slice(0, 7);
     const currentMonth = churchToday.slice(0, 7);
+    // Counters and the next shift are about serving, so cancelled work is out.
+    const serving = listed.filter((item) => !item.cancelled);
     const { search, month, ministryId } = input.filters ?? {};
     const needle = search?.toLocaleLowerCase();
     // shortcut: filters run over the assembled list, not in SQL; a Volunteer's own upcoming Assignments stay few. Move into the repository read if that list ever pages.
@@ -748,12 +689,12 @@ export class DbVolunteerManager implements IVolunteerManager {
       assignments: filtered,
       schedules: scheduleList,
       counts: {
-        upcoming: listed.length,
-        thisMonth: listed.filter((item) => monthOf(item) === currentMonth)
+        upcoming: serving.length,
+        thisMonth: serving.filter((item) => monthOf(item) === currentMonth)
           .length,
-        openSwaps: listed.filter((item) => item.swapRequested).length,
+        openSwaps: serving.filter((item) => item.swapRequested).length,
       },
-      next: listed[0] ?? null,
+      next: serving[0] ?? null,
       options: {
         months: [...new Set(listed.map(monthOf))],
         ministries: memberMinistryIds
@@ -770,6 +711,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     input: GetMinistryScheduleInput,
   ): Promise<MinistrySchedule> {
     const { churchId, ministryId, volunteerId, cycleId } = input;
+    const now = nowInstant();
 
     const memberMinistryIds = await this.volunteerRepo.listMemberMinistryIds({
       churchId,
@@ -794,7 +736,12 @@ export class DbVolunteerManager implements IVolunteerManager {
         const { id: participationId, eventId } = participation;
         const [group, shifts, requirements, assignments] = await Promise.all([
           this.eventRepo.getWithEventTimeBlocks({ churchId, eventId }),
-          this.shiftRepo.listByParticipation({ churchId, participationId }),
+          // Hidden cancelled work is out of every Volunteer read.
+          this.shiftRepo.listByParticipation({
+            churchId,
+            participationId,
+            shownOnly: true,
+          }),
           this.shiftRepo.listRequirementsByParticipation({
             churchId,
             participationId,
@@ -804,21 +751,34 @@ export class DbVolunteerManager implements IVolunteerManager {
             participationId,
           }),
         ]);
-        // Cancelled work leaves the Volunteer's Schedule: a cancelled
-        // Event drops out below, a cancelled block's Shifts drop out here.
-        const liveShifts = shifts.filter(
-          ({ eventTimeBlockId }) =>
-            !inCancelledScope({ group, eventTimeBlockId }),
+        // Cancelled work stays, marked, until its Shift would have started.
+        const cancelledShiftIds = new Set(
+          shifts
+            .filter(({ eventTimeBlockId }) =>
+              inCancelledScope({ group, eventTimeBlockId }),
+            )
+            .map(({ id }) => id as string),
         );
-        const liveIds = new Set(liveShifts.map(({ id }) => id as string));
+        const shownShifts = shifts.filter(
+          ({ id, startTime }) =>
+            !cancelledShiftIds.has(id as string) ||
+            !hasStarted({ startTime, at: now }),
+        );
+        const shownIds = new Set(shownShifts.map(({ id }) => id as string));
         return {
           event: group.event,
-          shifts: liveShifts,
+          cancelledShiftIds,
+          shifts: shownShifts,
           requirements: requirements.filter(({ shiftId }) =>
-            liveIds.has(shiftId as string),
+            shownIds.has(shiftId as string),
           ),
-          assignments: assignments.filter(({ shiftId }) =>
-            liveIds.has(shiftId as string),
+          assignments: assignments.filter(
+            (assignment) =>
+              shownIds.has(assignment.shiftId as string) &&
+              isListedAssignment({
+                assignment,
+                cancelled: cancelledShiftIds.has(assignment.shiftId as string),
+              }),
           ),
         };
       }),
@@ -827,11 +787,13 @@ export class DbVolunteerManager implements IVolunteerManager {
       (item) => item.event.cycleId === cycleId,
     );
     const eventData = cycleEventData.filter(
-      ({ event }) => event.status !== 'cancelled',
+      ({ event, shifts }) =>
+        !event.isHidden &&
+        (event.status !== 'cancelled' ||
+          shifts.length > 0 ||
+          !hasStarted({ startTime: event.start, at: now })),
     );
-    const assignments = eventData
-      .flatMap((item) => item.assignments)
-      .filter((assignment) => isPublishedStatus(assignment.status));
+    const assignments = eventData.flatMap((item) => item.assignments);
     const volunteerIds = [
       ...new Set(assignments.map((item) => item.volunteerId)),
     ];
@@ -847,12 +809,15 @@ export class DbVolunteerManager implements IVolunteerManager {
     );
 
     const events = eventData.map(
-      ({ event, shifts, requirements, assignments: eventAssignments }) => {
-        const activeAssignments = eventAssignments.filter((assignment) =>
-          countsTowardRequirementCoverage({ status: assignment.status }),
-        );
+      ({
+        event,
+        cancelledShiftIds,
+        shifts,
+        requirements,
+        assignments: eventAssignments,
+      }) => {
         const rows = shifts.flatMap((shift) => {
-          const shiftAssignments = activeAssignments.filter(
+          const shiftAssignments = eventAssignments.filter(
             (assignment) => assignment.shiftId === shift.id,
           );
           const shiftRequirements = requirements.filter(
@@ -875,6 +840,7 @@ export class DbVolunteerManager implements IVolunteerManager {
               ...shiftIdentity,
               sectorName: requirement.sectorName,
               roleName,
+              cancelled: cancelledShiftIds.has(shift.id as string),
             };
             const assignmentRows = bound
               .map((assignment) => ({
@@ -905,7 +871,8 @@ export class DbVolunteerManager implements IVolunteerManager {
           title: event.title,
           start: event.start,
           end: event.end,
-          assignmentCount: activeAssignments.length,
+          cancelled: event.status === 'cancelled',
+          assignmentCount: eventAssignments.length,
           rows,
         };
       },
@@ -1111,7 +1078,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       this.availabilityCheckRepo.listCheckShifts({
         churchId: input.churchId,
         checkId: input.checkId,
-        heldRolesOnly: true,
+        shifts: 'held-roles',
       }),
       this.unavailableShiftRepo.listUnavailableShiftsByCheck({
         churchId: input.churchId,
@@ -1170,46 +1137,68 @@ export class DbVolunteerManager implements IVolunteerManager {
     const contexts = await this.availabilityCheckRepo.listByVolunteer({
       churchId: input.churchId,
       volunteerId: input.volunteerId,
+      state: input.state,
     });
-
-    return Promise.all(
-      contexts.map(async (context) => {
-        const checkId = context.check.id;
-        const [shifts, unavailableShifts] = await Promise.all([
-          this.availabilityCheckRepo.listCheckShifts({
-            churchId: input.churchId,
-            checkId,
-            heldRolesOnly: true,
-          }),
-          this.unavailableShiftRepo.listUnavailableShiftsByCheck({
-            churchId: input.churchId,
-            availabilityCheckId: checkId,
-          }),
-        ]);
-        const now = nowInstant();
-        const openShifts = shifts.filter((shift) =>
-          isShiftAnswerable({ readOnly: context.readOnly, shift, now }),
-        );
-        // While Shifts are open the summary counts those, like the detail page;
-        // once none are, it reports the whole answer as it stands.
-        const countedShifts = openShifts.length > 0 ? openShifts : shifts;
-
-        return {
-          id: checkId as string,
-          cycleId: context.check.cycleId as string,
-          cycleName: context.cycleName,
-          ministryId: context.ministryId as string,
-          ministryName: context.ministryName,
-          state: context.check.state,
-          confirmedAt: context.check.confirmedAt,
-          answerBy: context.answerBy,
-          totalShiftCount: countedShifts.length,
-          unavailableShiftCount: countedShifts.filter((shift) =>
-            unavailableShifts.some((mark) => mark.shiftId === shift.shiftId),
-          ).length,
-        };
+    const checkIds = contexts.map((context) => context.check.id);
+    const [allShifts, allMarks] = await Promise.all([
+      this.availabilityCheckRepo.listCheckShiftsByChecks({
+        churchId: input.churchId,
+        checkIds,
+        shifts: 'held-roles',
       }),
-    );
+      this.unavailableShiftRepo.listUnavailableShiftsByChecks({
+        churchId: input.churchId,
+        availabilityCheckIds: checkIds,
+      }),
+    ]);
+
+    return contexts.map((context) => {
+      const checkId = context.check.id;
+      const shifts = allShifts.filter(
+        (shift) => shift.availabilityCheckId === checkId,
+      );
+      const markedShiftIds = new Set(
+        allMarks
+          .filter((mark) => mark.availabilityCheckId === checkId)
+          .map((mark) => mark.shiftId),
+      );
+      const now = nowInstant();
+      const openShifts = shifts.filter((shift) =>
+        isShiftAnswerable({ readOnly: context.readOnly, shift, now }),
+      );
+      // While Shifts are open the summary counts those, like the detail page;
+      // once none are, it reports the whole answer as it stands.
+      const countedShifts = openShifts.length > 0 ? openShifts : shifts;
+
+      return {
+        id: checkId as string,
+        cycleId: context.check.cycleId as string,
+        cycleName: context.cycleName,
+        ministryId: context.ministryId as string,
+        ministryName: context.ministryName,
+        state: context.check.state,
+        confirmedAt: context.check.confirmedAt,
+        answerBy: context.answerBy,
+        totalShiftCount: countedShifts.length,
+        unavailableShiftCount: countedShifts.filter((shift) =>
+          markedShiftIds.has(shift.shiftId),
+        ).length,
+      };
+    });
+  }
+
+  async countAvailabilityChecks(
+    input: CountAvailabilityChecksInput,
+  ): Promise<VolunteerAvailabilityCheckStateCounts> {
+    const rows = await this.availabilityCheckRepo.countByVolunteer({
+      churchId: input.churchId,
+      volunteerId: input.volunteerId,
+    });
+    const countOf = ({ state }: CheckStateInput) =>
+      rows.find((row) => row.state === state)?.checkCount ?? 0;
+    const pending = countOf({ state: 'pending' });
+    const confirmed = countOf({ state: 'confirmed' });
+    return { total: pending + confirmed, pending, confirmed };
   }
 
   async getAvailabilityCheck(
@@ -1241,7 +1230,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       const shifts = await this.availabilityCheckRepo.listCheckShifts({
         churchId: input.churchId,
         checkId: input.checkId,
-        heldRolesOnly: true,
+        shifts: 'held-roles',
         tx,
       });
 
@@ -1321,63 +1310,5 @@ export class DbVolunteerManager implements IVolunteerManager {
     });
 
     return this.resolveCheckDetail({ context, input });
-  }
-
-  private async listPublishedAssignmentsForVolunteer({
-    volunteerId,
-    churchId,
-  }: GetPublishedScheduleInput): Promise<Assignment[]> {
-    const assignments = await this.assignmentRepo.listByVolunteer({
-      churchId,
-      volunteerId,
-    });
-    const participationIds = [
-      ...new Set(
-        assignments
-          .map((assignment) => assignment.participationId)
-          .filter(
-            (
-              participationId,
-            ): participationId is NonNullable<Assignment['participationId']> =>
-              participationId != null,
-          ),
-      ),
-    ];
-    if (participationIds.length === 0) {
-      return [];
-    }
-
-    const participations = await this.participationRepo.listByIds({
-      churchId,
-      participationIds,
-    });
-    const published = participations.filter(
-      (participation) => participation.state === 'published',
-    );
-    const eventIds = [...new Set(published.map(({ eventId }) => eventId))];
-    const groups = await Promise.all(
-      eventIds.map((eventId) =>
-        this.eventRepo.getWithEventTimeBlocks({ churchId, eventId }),
-      ),
-    );
-    const groupsByEvent = new Map(
-      groups.map((group) => [group.event.id as string, group]),
-    );
-    const groupsByParticipation = new Map(
-      published.map(({ id, eventId }) => [
-        id as string,
-        groupsByEvent.get(eventId as string),
-      ]),
-    );
-
-    return assignments.filter(
-      ({ status, participationId, eventTimeBlockId }) =>
-        isPublishedStatus(status) &&
-        groupsByParticipation.has(participationId as string) &&
-        !inCancelledScope({
-          group: groupsByParticipation.get(participationId as string),
-          eventTimeBlockId,
-        }),
-    );
   }
 }

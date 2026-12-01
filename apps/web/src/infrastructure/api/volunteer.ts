@@ -15,9 +15,9 @@ import type {
   GetPublishedVolunteerScheduleParams,
   GetVolunteerDashboard200,
   ListAvailabilityChecks200,
+  ListAvailabilityChecksParams,
   RaiseSwapRequest201,
-  RaiseSwapRequestBody,
-  WithdrawSwapRequest204
+  RaiseSwapRequestBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -65,14 +65,15 @@ const getMinistrySchedule = (
       );
     }
   /**
- * List the current Volunteer's AvailabilityChecks.
+ * List the current Volunteer's AvailabilityChecks. `state` narrows `checks` only: `counts` covers every state.
  * @summary List the caller's AvailabilityChecks
  */
 const listAvailabilityChecks = (
-
+    params?: ListAvailabilityChecksParams,
  ) => {
       return apiClient<ListAvailabilityChecks200>(
-      {url: `/api/v1/volunteer/availability-checks`, method: 'GET'
+      {url: `/api/v1/volunteer/availability-checks`, method: 'GET',
+        params
     },
       );
     }
@@ -138,7 +139,7 @@ const raiseSwapRequest = (
 const withdrawSwapRequest = (
     assignmentId: string,
  ) => {
-      return apiClient<WithdrawSwapRequest204>(
+      return apiClient<null>(
       {url: `/api/v1/volunteer/assignments/${assignmentId}/swap-requests/current`, method: 'DELETE'
     },
       );

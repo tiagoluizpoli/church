@@ -1,29 +1,21 @@
+import { availableParallelism } from 'node:os';
 import { env } from '@church/env/server';
 import { BetterAuthRedemptionIdentityGateway } from '../../infrastructure/services/better-auth-redemption-identity-gateway';
+import { BetterAuthSessionGateway } from '../../infrastructure/services/better-auth-session-gateway';
 import { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
 import { HttpWebShell } from '../../infrastructure/services/http-web-shell';
 import { OtelTracing } from '../../infrastructure/services/otel-tracing';
 import { SentryErrorReporter } from '../../infrastructure/services/sentry-error-reporter';
 import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage';
-import type { CompositionRootDependencies } from './dependencies';
+import { TypstCliRenderer } from '../../infrastructure/typst/typst-cli-renderer';
+import {
+  TYPST_BINARY,
+  TYPST_FONTS_DIR,
+  TYPST_TEMPLATES_DIR,
+} from '../../infrastructure/typst/typst-paths';
+import type { BuildServicesInput, Services } from './build-services.types';
 import { auth, createServerAuth, useResetMailSender } from './server-auth';
 import { serverEmailSender } from './server-email-sender';
-
-export type Services = Pick<
-  CompositionRootDependencies,
-  | 'redemptionIdentityGateway'
-  | 'emailSender'
-  | 'errorReporter'
-  | 'tracing'
-  | 'objectStorage'
-  | 'webShell'
-> &
-  // Absent unless the sender is capture.
-  Partial<Pick<CompositionRootDependencies, 'verificationCodeInspector'>>;
-
-export interface BuildServicesInput {
-  overrides: Partial<CompositionRootDependencies>;
-}
 
 export function buildServices({ overrides }: BuildServicesInput): Services {
   const redemptionIdentityGateway =
@@ -32,6 +24,8 @@ export function buildServices({ overrides }: BuildServicesInput): Services {
       auth,
       createTransactionAuth: createServerAuth,
     });
+  const sessionGateway =
+    overrides.sessionGateway ?? new BetterAuthSessionGateway({ auth });
   const emailSender = overrides.emailSender ?? serverEmailSender;
   useResetMailSender(emailSender);
   const verificationCodeInspector =
@@ -51,6 +45,20 @@ export function buildServices({ overrides }: BuildServicesInput): Services {
       publicUrl: env.STORAGE_PUBLIC_URL,
     });
 
+  const typstRenderer =
+    overrides.typstRenderer ??
+    new TypstCliRenderer({
+      objectStorage,
+      config: {
+        binary: TYPST_BINARY,
+        fontsDir: TYPST_FONTS_DIR,
+        templatesDir: TYPST_TEMPLATES_DIR,
+        timeoutMs: 10_000,
+        cacheBytes: 100 * 1024 * 1024,
+        concurrency: availableParallelism(),
+      },
+    });
+
   const webShell =
     overrides.webShell ??
     new HttpWebShell({
@@ -61,10 +69,12 @@ export function buildServices({ overrides }: BuildServicesInput): Services {
   return {
     webShell,
     redemptionIdentityGateway,
+    sessionGateway,
     emailSender,
     verificationCodeInspector,
     errorReporter,
     tracing,
     objectStorage,
+    typstRenderer,
   };
 }

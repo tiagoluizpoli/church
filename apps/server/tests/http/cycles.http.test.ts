@@ -31,7 +31,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchAdminController } from '@/api/controllers/church-admin-controller';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
@@ -47,8 +46,8 @@ import {
   VolunteerId,
 } from '@/domain/branded-ids';
 import { OverlappingCycleError } from '@/domain/errors/overlapping-cycle';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
+import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
@@ -58,7 +57,6 @@ import { DrizzleMinistryParticipationRepository } from '@/infrastructure/reposit
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
@@ -78,9 +76,12 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -110,6 +111,7 @@ beforeAll(async () => {
   });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
   const staffingSeeder = new UsualSetupStaffingSeeder({
+    profileSeeder: new ProfileSeeder(),
     participationRepository,
     shiftRepository: new DrizzleShiftRepository({ db }),
     usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
@@ -121,7 +123,8 @@ beforeAll(async () => {
   });
   // Real managers, repositories and AuthorityService decision; only the
   // session, the Active Church selection and the actor lookup are seams.
-  const controller = new ChurchAdminController({
+  const controller = new ChurchAdminControllers({
+    sessionGateway: testSessionGateway(),
     cycleManager: new DbCycleManager({
       cycleRepository,
       eventRepository,
@@ -136,6 +139,7 @@ beforeAll(async () => {
       }),
     }),
     planningEventManager: new DbPlanningEventManager({
+      cycleEventGenerator: new CycleEventGenerator(),
       cycleRepository,
       eventRepository,
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -143,9 +147,8 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentRepository: new DrizzleAssignmentRepository({ db }),
-      auditRepository: new DrizzleAssignmentAuditRepository({ db }),
-      swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
+      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
+        .assignmentLifecycle,
       recipients: new ChurchRecipients({
         churchRepository,
         volunteerRepository: new DrizzleVolunteerRepository({ db }),
@@ -1104,6 +1107,160 @@ describe('GET /admin/cycles', () => {
 
     expect(forbidden.statusCode).toBe(403);
     expect(signedOut.statusCode).toBe(401);
+  });
+});
+
+describe('GET /admin/cycles/:cycleId', () => {
+  const START = parseInstant({ value: '2026-10-18T13:00:00Z' });
+  const END = parseInstant({ value: '2026-10-18T15:00:00Z' });
+
+  it('returns cancelled Events and EventTimeBlocks with their status', async () => {
+    const seed = await signIn();
+    const sent = await seedCycle({
+      churchId: seed.churchAId,
+      startDate: '2026-10-12',
+      endDate: '2026-10-25',
+      state: 'sent',
+    });
+    for (const status of ['scheduled', 'cancelled'] as const) {
+      const seeded = await buildEvent({
+        db,
+        churchId: seed.churchAId,
+        cycleId: sent.id,
+        title: status,
+        start: START,
+        end: END,
+        status,
+      });
+      for (const blockStatus of ['active', 'cancelled'] as const) {
+        const block = await buildEventTimeBlock({
+          db,
+          churchId: seed.churchAId,
+          eventId: seeded.id,
+          label: blockStatus,
+          start: START,
+          end: END,
+        });
+        await db
+          .update(eventTimeBlock)
+          .set({ status: blockStatus })
+          .where(eq(eventTimeBlock.id, block.id));
+      }
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/admin/cycles/${sent.id}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const read = response
+      .json()
+      .events.map(
+        (graph: {
+          event: { title: string; status: string };
+          eventTimeBlocks: { label: string; status: string }[];
+        }) => ({
+          title: graph.event.title,
+          status: graph.event.status,
+          blocks: graph.eventTimeBlocks
+            .map(({ label, status }) => `${label}:${status}`)
+            .sort(),
+        }),
+      );
+    const blocks = ['active:active', 'cancelled:cancelled'];
+    expect(read).toEqual([
+      { title: 'cancelled', status: 'cancelled', blocks },
+      { title: 'scheduled', status: 'scheduled', blocks },
+    ]);
+    // Only the scheduled Event and its active block are still planned.
+    expect(response.json().counts).toEqual({
+      eventCount: 1,
+      eventTimeBlockCount: 1,
+    });
+  });
+
+  it('marks hidden Events and blocks, a block also through its Event, counting only planned ones', async () => {
+    const seed = await signIn();
+    const sent = await seedCycle({
+      churchId: seed.churchAId,
+      startDate: '2026-10-12',
+      endDate: '2026-10-25',
+      state: 'sent',
+    });
+    for (const [title, status, isHidden] of [
+      ['hidden', 'cancelled', true],
+      ['scheduled', 'scheduled', false],
+      ['shown', 'cancelled', false],
+    ] as const) {
+      const seeded = await buildEvent({
+        db,
+        churchId: seed.churchAId,
+        cycleId: sent.id,
+        title,
+        start: START,
+        end: END,
+        status,
+      });
+      await db.update(event).set({ isHidden }).where(eq(event.id, seeded.id));
+      for (const [label, blockStatus, blockHidden] of [
+        ['active', 'active', false],
+        ['hidden', 'cancelled', true],
+        ['shown', 'cancelled', false],
+      ] as const) {
+        const block = await buildEventTimeBlock({
+          db,
+          churchId: seed.churchAId,
+          eventId: seeded.id,
+          label,
+          start: START,
+          end: END,
+        });
+        await db
+          .update(eventTimeBlock)
+          .set({ status: blockStatus, isHidden: blockHidden })
+          .where(eq(eventTimeBlock.id, block.id));
+      }
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/admin/cycles/${sent.id}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const read = Object.fromEntries(
+      response
+        .json()
+        .events.map(
+          (graph: {
+            event: { title: string; isHidden: boolean };
+            eventTimeBlocks: { label: string; isHidden: boolean }[];
+          }) => [
+            graph.event.title,
+            {
+              isHidden: graph.event.isHidden,
+              blocks: Object.fromEntries(
+                graph.eventTimeBlocks.map((b) => [b.label, b.isHidden]),
+              ),
+            },
+          ],
+        ),
+    );
+    const ownChoices = { active: false, hidden: true, shown: false };
+    expect(read).toEqual({
+      hidden: {
+        isHidden: true,
+        blocks: { active: true, hidden: true, shown: true },
+      },
+      scheduled: { isHidden: false, blocks: ownChoices },
+      shown: { isHidden: false, blocks: ownChoices },
+    });
+    // Only the scheduled Event and its active block are still planned.
+    expect(response.json().counts).toEqual({
+      eventCount: 1,
+      eventTimeBlockCount: 1,
+    });
   });
 });
 

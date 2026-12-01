@@ -9,14 +9,13 @@ import {
   S3Client,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
-import {
-  LOCAL_STORAGE_CREDENTIAL,
-  LOCAL_STORAGE_ENDPOINT,
-} from './storage-targets';
+import { LOCAL_STORAGE_TARGET, type StorageTarget } from './storage-targets';
 
 /**
  * Bucket lifecycle on the root Compose RustFS (docker-compose.yml `storage`,
- * ADR-0005) for worktree bootstrap, prune and removal, and CI.
+ * ADR-0005) or shared mode's storage (ADR-0018) for worktree bootstrap,
+ * prune and removal, and CI. Only ever `church-*` buckets; listing uses
+ * `ListAllMyBuckets`, which a shared-mode key scoped to them is granted.
  */
 
 export interface BucketInput {
@@ -111,35 +110,37 @@ export async function listBuckets(
   return Buckets.flatMap(({ Name }) => (Name ? [Name] : []));
 }
 
-/** The root Compose RustFS's admin client (path-style, local credentials). */
-interface LocalStorageClientInput {
-  /** Defaults to the local RustFS; CI container jobs reach their service by name. */
-  endpoint?: string;
+interface StorageClientInput {
+  /** Defaults to the root Compose RustFS and its local credentials. */
+  target?: StorageTarget;
 }
 
-export function localStorageClient({
-  endpoint = LOCAL_STORAGE_ENDPOINT,
-}: LocalStorageClientInput = {}): S3Client {
+/** A path-style client for the target's endpoint, with its key. */
+export function storageClient({
+  target = LOCAL_STORAGE_TARGET,
+}: StorageClientInput = {}): S3Client {
+  const { endpoint, accessKeyId, secretAccessKey } = target;
   return new S3Client({
     endpoint,
     region: 'us-east-1',
     forcePathStyle: true,
-    credentials: {
-      accessKeyId: LOCAL_STORAGE_CREDENTIAL,
-      secretAccessKey: LOCAL_STORAGE_CREDENTIAL,
-    },
+    credentials: { accessKeyId, secretAccessKey },
   });
 }
 
 // CI has no db:bootstrap: `bun tooling/worktree/storage-buckets.ts <bucket>`
 // creates the job's bucket on its RustFS service container (at S3_ENDPOINT
-// when set, as in the container-based E2E jobs).
+// with the S3_* key when set, as in the E2E jobs and shared-mode reseeds).
 if (import.meta.main) {
   const [bucket] = process.argv.slice(2);
   if (!bucket) throw new Error('Usage: storage-buckets.ts <bucket>');
-  await ensurePublicReadBucket({
-    client: localStorageClient({ endpoint: process.env.S3_ENDPOINT }),
-    bucket,
-  });
+  const { S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = process.env;
+  const target = {
+    endpoint: S3_ENDPOINT ?? LOCAL_STORAGE_TARGET.endpoint,
+    accessKeyId: S3_ACCESS_KEY_ID ?? LOCAL_STORAGE_TARGET.accessKeyId,
+    secretAccessKey:
+      S3_SECRET_ACCESS_KEY ?? LOCAL_STORAGE_TARGET.secretAccessKey,
+  };
+  await ensurePublicReadBucket({ client: storageClient({ target }), bucket });
   console.log(`storage bucket ${bucket}: ready, public/* readable`);
 }

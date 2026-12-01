@@ -2,6 +2,14 @@ import { instantSchema } from '@church/time';
 import { z } from 'zod';
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
 import type { ShiftRequirement } from '../../domain/entities/shift-requirement';
+import { cycleIdSchema, eventIdSchema, eventTimeBlockIdSchema } from './id.dto';
+
+/** Path params of a route on one EventTimeBlock of a planning Event. */
+export const cycleEventTimeBlockParamsSchema = z.object({
+  cycleId: cycleIdSchema,
+  eventId: eventIdSchema,
+  eventTimeBlockId: eventTimeBlockIdSchema,
+});
 
 export const createEventTimeBlockBodySchema = z.object({
   startTime: z.string().datetime(),

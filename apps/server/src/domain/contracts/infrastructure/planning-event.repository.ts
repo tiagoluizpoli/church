@@ -15,12 +15,12 @@ import type {
   EventStatus,
   EventWithEventTimeBlocks,
 } from '../../entities/event';
-import type { CancellationScopeAssignment } from '../../services/event-cancellation';
+import type { CancellationScopeAssignment } from '../../services/planning/event-cancellation.types';
 import type {
   InstantBounds,
   MoveClashCandidate,
   MoveScopeAssignment,
-} from '../../services/event-move';
+} from '../../services/planning/event-move.types';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreatePlanningEventInput {
@@ -46,6 +46,7 @@ export interface UpdatePlanningEventInput {
   start?: Date;
   end?: Date;
   status?: EventStatus;
+  isHidden?: boolean;
   tx?: TransactionContext;
 }
 
@@ -64,7 +65,23 @@ export interface DeletePlanningEventInput {
 export interface ListCycleEventsInput {
   churchId: ChurchId;
   cycleId: CycleId;
+  /** Leave out hidden Events and EventTimeBlocks, as every non-admin read does. */
+  shownOnly?: boolean;
   tx?: TransactionContext;
+}
+
+export interface ListCycleCancellationsInput {
+  churchId: ChurchId;
+  cycleIds: CycleId[];
+  tx?: TransactionContext;
+}
+
+/** What one Cycle has cancelled: whole Events and the Shifts of cancelled time blocks. */
+export interface CycleCancellations {
+  cycleId: CycleId;
+  eventIds: EventId[];
+  /** Shifts with a requirement whose block, or whose Event, is cancelled. */
+  shiftIds: ShiftId[];
 }
 
 export interface CreatePlanningEventTimeBlockInput {
@@ -181,6 +198,8 @@ export interface ListCancellationScopeAssignmentsInput {
 export interface CancelEventTimeBlockInput {
   churchId: ChurchId;
   eventTimeBlockId: EventTimeBlockId;
+  /** Absent: shown. */
+  isHidden?: boolean;
   tx: TransactionContext;
 }
 
@@ -214,6 +233,13 @@ export interface PlanningEventRepository {
   listCycleEvents(
     input: ListCycleEventsInput,
   ): Promise<EventWithEventTimeBlocks[]>;
+  /**
+   * The cancelled Events and cancelled-block Shifts of the Cycles, in one read;
+   * a Cycle with nothing cancelled is absent. Hidden scopes included.
+   */
+  listCycleCancellations(
+    input: ListCycleCancellationsInput,
+  ): Promise<CycleCancellations[]>;
   createEventTimeBlock(
     input: CreatePlanningEventTimeBlockInput,
   ): Promise<EventTimeBlockId>;

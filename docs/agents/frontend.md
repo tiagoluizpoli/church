@@ -11,3 +11,21 @@ Load for frontend or UI work.
 - Gate parked UI at the mount point (do not render it), not with CSS.
 - Component tests flip parked switches by mocking `@church/app-config` with
   `withAllParkedOn`.
+- Component tests pick a Select option with
+  `await screen.findByRole('option', { name })`. Base UI mounts the options
+  while the list is still closed (`pointer-events: none`) and opens it a frame
+  later. A role query waits for the open list.
+- Animation frames are slow in component tests (`tests/setup/slow-frames.ts`),
+  so wait on UI state, never on a frame landing in time; after opening a dialog,
+  `await waitForDialogFocus()` before typing or moving focus.
+- Interfaces and types: a large interface, or several that serve one file, get
+  their own file next to their domain concept. A single small one may stay at
+  the top of its file. A split must make sense to a human reader: never split
+  just for the sake of splitting. `bun run validate:web-types` fails a file
+  with more than one type; a file in its baseline must be cleaned once a
+  branch touches it ([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md),
+  [tooling](tooling.md#web-types)).
+  [Backend: Contracts and composition](backend.md#contracts-and-composition)
+  holds the server's stricter rule.
+- A script that runs before the app (`apps/web/index.html`) reads each stored
+  value as the app does, and the tests of both cover an invalid stored value.

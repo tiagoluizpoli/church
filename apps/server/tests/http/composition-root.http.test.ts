@@ -61,10 +61,33 @@ describe('composition root', () => {
     }
   });
 
-  it('builds twenty controllers', () => {
+  it('registers every redemption route once, in order', async () => {
+    const routes = await registeredRoutes();
+    const redemptionRoutes = routes.filter(
+      (route) =>
+        route.includes(' /api/v1/redemption') && !route.startsWith('HEAD '),
+    );
+    expect(redemptionRoutes).toEqual([
+      'GET /api/v1/redemption/church/:invitationId',
+      'POST /api/v1/redemption/church/:invitationId/code',
+      'POST /api/v1/redemption/church/:invitationId/redeem',
+      'POST /api/v1/redemption/church/:invitationId/decline',
+      'GET /api/v1/redemption/church/:invitationId/review',
+      'POST /api/v1/redemption/church/:invitationId/accept',
+      'GET /api/v1/redemption/ministry/:invitationId',
+      'POST /api/v1/redemption/ministry/:invitationId/accept',
+      'POST /api/v1/redemption/ministry/:invitationId/decline',
+      'GET /api/v1/redemption/transfer/:invitationId/preview',
+      'POST /api/v1/redemption/transfer/:invitationId/confirm',
+      'GET /api/v1/redemption/church/:invitationId/debug-code',
+      'GET /api/v1/redemption/debug-invitation-link',
+    ]);
+  });
+
+  it('builds thirty-two controllers', () => {
     const { controllers } = createCompositionRoot();
-    expect(controllers).toHaveLength(20);
-    expect(new Set(controllers.map((c) => c.constructor)).size).toBe(20);
+    expect(controllers).toHaveLength(32);
+    expect(new Set(controllers.map((c) => c.constructor)).size).toBe(32);
   });
 
   it('reads the debug code back from an overridden capture email sender', async () => {

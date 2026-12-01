@@ -6,16 +6,21 @@ import type {
   CycleAnchors,
   CycleList,
 } from '../../domain/entities/cycle';
+import type { EventWithEventTimeBlocks } from '../../domain/entities/event';
+import { isEventTimeBlockHidden } from '../../domain/event-time-block-cancellation';
+import { errorResponseSchema } from './error-response.dto';
+import { eventMapper, eventResponseSchema } from './event.dto';
 import {
-  eventGraphMapper,
-  eventGraphResponseSchema,
-} from './planning-event.dto';
+  eventTimeBlockMapper,
+  eventTimeBlockResponseSchema,
+} from './event-time-block.dto';
+import { cycleIdSchema } from './id.dto';
 
 /** Matches the `cycle.name` column length. */
 const CYCLE_NAME_MAX_LENGTH = 255;
 
 /** The `:cycleId` route param. */
-export const cycleParamsSchema = z.object({ cycleId: z.guid() });
+export const cycleParamsSchema = z.object({ cycleId: cycleIdSchema });
 
 export const createCycleBodySchema = z.object({
   name: z.string().trim().min(1).max(CYCLE_NAME_MAX_LENGTH),
@@ -36,9 +41,7 @@ const conflictingCyclesSchema = z.array(
 );
 
 /** A 409 `OVERLAPPING_CYCLE`: the localized envelope plus each colliding Cycle. */
-export const overlappingCycleResponseSchema = z.object({
-  error: z.string(),
-  message: z.string(),
+export const overlappingCycleResponseSchema = errorResponseSchema.extend({
   conflictingCycles: conflictingCyclesSchema,
 });
 
@@ -47,9 +50,7 @@ export const overlappingCycleResponseSchema = z.object({
  * `EVENT_OUTSIDE_CYCLE` with every excluded Event, or a bare
  * `ILLEGAL_STATE_TRANSITION` envelope.
  */
-export const updateCycleConflictResponseSchema = z.object({
-  error: z.string(),
-  message: z.string(),
+export const updateCycleConflictResponseSchema = errorResponseSchema.extend({
   conflictingCycles: conflictingCyclesSchema.optional(),
   outsideEvents: z
     .array(
@@ -74,9 +75,7 @@ export const cycleSendSummaryResponseSchema = z.object({
  * `ILLEGAL_STATE_TRANSITION`, or `INVALID_CYCLE_EVENTS` naming every Event
  * of this Cycle to repair.
  */
-export const sendCycleConflictResponseSchema = z.object({
-  error: z.string(),
-  message: z.string(),
+export const sendCycleConflictResponseSchema = errorResponseSchema.extend({
   invalidEvents: z
     .array(
       z.object({
@@ -143,9 +142,36 @@ export const cycleAnchorsResponseSchema = z.object({
   next: cycleResponseSchema.nullable(),
 });
 
+/** The Planning read alone carries the hidden flags: only ChurchAdmins read it. */
+const plannedEventGraphResponseSchema = z.object({
+  event: eventResponseSchema.extend({ isHidden: z.boolean() }),
+  eventTimeBlocks: z.array(
+    eventTimeBlockResponseSchema.extend({
+      /** Hidden itself or through its Event. */
+      isHidden: z.boolean(),
+    }),
+  ),
+});
+
+function toPlannedEventGraph(graph: EventWithEventTimeBlocks) {
+  const { event, eventTimeBlocks } = graph;
+  return {
+    event: { ...eventMapper.toResponse(event), isHidden: event.isHidden },
+    eventTimeBlocks: eventTimeBlocks.map((eventTimeBlock) => ({
+      ...eventTimeBlockMapper.toResponse(eventTimeBlock),
+      isHidden: isEventTimeBlockHidden({ event, eventTimeBlock }),
+    })),
+  };
+}
+
 export const cycleDetailsResponseSchema = z.object({
   cycle: cycleResponseSchema,
-  events: z.array(eventGraphResponseSchema),
+  events: z.array(plannedEventGraphResponseSchema),
+  /** Events and EventTimeBlocks that are not cancelled. */
+  counts: z.object({
+    eventCount: z.number().int(),
+    eventTimeBlockCount: z.number().int(),
+  }),
 });
 
 export type CycleResponse = z.infer<typeof cycleResponseSchema>;
@@ -193,7 +219,8 @@ export const cycleMapper = {
   detailsToResponse(details: CycleDetails) {
     return {
       cycle: toCycleResponse(details.cycle),
-      events: details.events.map(eventGraphMapper.toResponse),
+      events: details.events.map(toPlannedEventGraph),
+      counts: details.counts,
     };
   },
 };

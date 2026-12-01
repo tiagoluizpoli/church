@@ -12,11 +12,16 @@ import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  SHARED_DATABASE_PASSWORD,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * Drives the real `worktree:bootstrap` command with `bun` replaced on PATH
  * by a recorder, asserting the commands it runs, their order, and how it
- * reports a failed step.
+ * reports a failed step. `GIT_DIR` points it at a throwaway repository, so
+ * the machine-shared values it reads are the test's own.
  */
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
@@ -28,9 +33,14 @@ const BOOTSTRAP_SCRIPT = resolve(
 let sandbox: string;
 let log: string;
 let bundlesDir: string;
+let gitDir: string;
+
+const SHARED_CHECK = 'bun tooling/worktree/shared-services-check.ts';
 
 interface RunInput {
   failOn?: string;
+  /** A command line the recorder runs with the real `bun` after recording. */
+  passThrough?: string;
 }
 
 interface RunResult {
@@ -38,22 +48,35 @@ interface RunResult {
   output: string;
 }
 
-/** A PATH command that records its command line and fails when that line
- * is exactly `$FAIL_ON`. */
+/** A PATH command that records its command line, fails when that line is
+ * exactly `$FAIL_ON` and runs the real `bun` when it is `$PASS_THROUGH`. */
 function recorder(): string {
   return `#!/bin/sh
 line="$(basename "$0") $*"
 echo "$line" >> "${log}"
 [ "$line" = "$FAIL_ON" ] && exit 3
+[ "$line" = "$PASS_THROUGH" ] && exec "${process.execPath}" "$@"
 exit 0
 `;
 }
+
+interface SharedValuesInput {
+  content: string;
+}
+
+function writeSharedValues(input: SharedValuesInput): void {
+  writeFileSync(join(gitDir, 'church-shared.env'), input.content);
+}
+
+const SHARED_MODE = sharedValuesContent();
 
 function run(input: RunInput): RunResult {
   const env: Record<string, string | undefined> = {
     ...process.env,
     PATH: `${sandbox}:${process.env.PATH}`,
     FAIL_ON: input.failOn ?? '',
+    PASS_THROUGH: input.passThrough ?? '',
+    GIT_DIR: gitDir,
     CHURCH_FAILURE_BUNDLES_DIR: bundlesDir,
   };
   delete env.CHURCH_FAILURE_BUNDLE_OWNER;
@@ -80,6 +103,8 @@ beforeEach(() => {
   sandbox = mkdtempSync(join(tmpdir(), 'church-bootstrap-'));
   log = join(sandbox, 'commands.log');
   bundlesDir = join(sandbox, 'bundles');
+  gitDir = join(sandbox, 'repository.git');
+  spawnSync('git', ['init', '-q', '--bare', gitDir]);
   writeFileSync(join(sandbox, 'bun'), recorder());
   chmodSync(join(sandbox, 'bun'), 0o755);
 });
@@ -89,12 +114,13 @@ afterEach(() => {
 });
 
 describe('worktree:bootstrap', () => {
-  it('installs, verifies the shared PostgreSQL, generates configuration, then provisions databases', () => {
+  it('installs dependencies and Typst, verifies the shared PostgreSQL, generates configuration, then provisions databases', () => {
     const result = run({});
 
     expect(result.status, result.output).toBe(0);
     expect(recorded()).toEqual([
       'bun install --frozen-lockfile',
+      'bun run typst:install',
       'bun run db:start',
       'bun run env:local',
       'bun run db:bootstrap',
@@ -135,9 +161,43 @@ describe('worktree:bootstrap', () => {
     expect(result.status).not.toBe(0);
     expect(recorded()).toEqual([
       'bun install --frozen-lockfile',
+      'bun run typst:install',
       'bun run db:start',
     ]);
     expect(result.output).toContain('failed at "postgres"');
+  });
+
+  it('in shared mode checks the shared services first and never starts local services', () => {
+    writeSharedValues({ content: SHARED_MODE });
+
+    const result = run({});
+
+    expect(result.status, result.output).toBe(0);
+    expect(recorded()).toEqual([
+      SHARED_CHECK,
+      'bun install --frozen-lockfile',
+      'bun run typst:install',
+      'bun run env:local',
+      'bun run db:bootstrap',
+    ]);
+  });
+
+  it('in shared mode stops at its first step when the shared services are unreachable, naming what failed and how to switch to local', () => {
+    writeSharedValues({ content: SHARED_MODE });
+
+    const result = run({ passThrough: SHARED_CHECK });
+
+    expect(result.status).not.toBe(0);
+    expect(recorded()).toEqual([SHARED_CHECK]);
+    expect(result.output).toContain('failed at "shared services"');
+    expect(result.output).toContain('PostgreSQL at db.shared.invalid:6543');
+    expect(result.output).toContain('storage at storage.shared.invalid:443');
+    expect(result.output).toContain('remove CHURCH_SHARED_DATABASE_URL');
+    expect(result.output).not.toContain(SHARED_DATABASE_PASSWORD);
+    expect(result.output).toContain(join(gitDir, 'church-shared.env'));
+    expect(result.output).toContain(
+      'then run `bun run db:start`, `bun run env:local` and `bun run db:bootstrap`',
+    );
   });
 
   it('loads before dependencies are installed, since its first step installs them', async () => {

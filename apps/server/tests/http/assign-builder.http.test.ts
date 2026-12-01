@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { eventTimeBlock } from '@church/db';
+import { event, eventTimeBlock } from '@church/db';
 import { parseInstant } from '@church/time';
 import { eq } from 'drizzle-orm';
-import pg from 'pg';
 import {
   afterAll,
   beforeAll,
@@ -14,7 +13,6 @@ import {
   vi,
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
@@ -49,8 +47,11 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
@@ -68,8 +69,9 @@ beforeAll(async () => {
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const ministryRepository = new DrizzleMinistryRepository({ db });
   const managers = createSchedulingManagers();
-  const controller = new AssignController({
-    participationManager: managers.participationManager,
+  const controller = new AssignControllers({
+    sessionGateway: testSessionGateway(),
+    ...managers.participationModules,
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: new DbActiveChurchResolver({
       actorRepository,
@@ -252,6 +254,133 @@ describe('builder read', () => {
     });
   });
 
+  /** A live Event, a cancelled Event, and a scheduled one with a cancelled block. */
+  async function seedCancelledBoard() {
+    const seed = await seedSchedulingPhase3Base();
+    const cycle = await createSchedulingPhase3Cycle({
+      churchId: seed.churchAId,
+      name: 'August',
+      startDate: new Date('2026-08-01T00:00:00Z'),
+      endDate: new Date('2026-08-31T00:00:00Z'),
+      state: 'sent',
+    });
+    const graphOn = (title: string, day: string) =>
+      createSchedulingPhase3EventGraph({
+        churchId: seed.churchAId,
+        cycleId: cycle.id,
+        ministryId: seed.ministryAId,
+        title,
+        start: new Date(`${day}T09:00:00Z`),
+        end: new Date(`${day}T11:00:00Z`),
+        status: 'scheduled',
+      });
+    const live = await graphOn('Live', '2026-08-02');
+    const cancelledEvent = await graphOn('Cancelled Event', '2026-08-09');
+    const cancelledBlock = await graphOn('Cancelled Block', '2026-08-16');
+    const sibling = await buildEventTimeBlock({
+      db,
+      churchId: seed.churchAId,
+      eventId: cancelledBlock.event.id,
+      start: parseInstant({ value: '2026-08-16T11:00:00Z' }),
+      end: parseInstant({ value: '2026-08-16T12:00:00Z' }),
+      label: 'Sibling',
+    });
+    await db
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, cancelledEvent.event.id));
+    await db
+      .update(eventTimeBlock)
+      .set({ status: 'cancelled' })
+      .where(eq(eventTimeBlock.id, cancelledBlock.eventTimeBlock.id));
+    const leader = await buildVolunteerWithMembership({
+      db,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Leader',
+      email: `${randomUUID()}@test.com`,
+      roleIds: [],
+      ministryAccessLevel: 'leader',
+    });
+    await buildChurchMembership({
+      db,
+      churchId: seed.churchAId,
+      userId: leader.user.id,
+      accessLevel: 'member',
+    });
+    getSession.mockResolvedValue({
+      user: { id: leader.user.id },
+      session: { activeOrganizationId: seed.churchAId },
+    } as never);
+    /** Event title → its blocks as `[id, cancelled]`, in block order. */
+    const readBoard = async () => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/assign/cycles/${cycle.id}/builder?ministryId=${seed.ministryAId}`,
+      });
+      expect(response.statusCode).toBe(200);
+      const events: {
+        event: { title: string };
+        eventTimeBlocks: {
+          eventTimeBlock: { id: string };
+          cancelled: boolean;
+        }[];
+      }[] = response.json().events;
+      return Object.fromEntries(
+        events.map((item) => [
+          item.event.title,
+          item.eventTimeBlocks.map((b) => [b.eventTimeBlock.id, b.cancelled]),
+        ]),
+      );
+    };
+    return { live, cancelledEvent, cancelledBlock, sibling, readBoard };
+  }
+
+  it('marks the blocks of a cancelled Event and a cancelled block as cancelled', async () => {
+    const { live, cancelledEvent, cancelledBlock, sibling, readBoard } =
+      await seedCancelledBoard();
+
+    expect(await readBoard()).toEqual({
+      Live: [[live.eventTimeBlock.id, false]],
+      'Cancelled Event': [[cancelledEvent.eventTimeBlock.id, true]],
+      'Cancelled Block': [
+        [cancelledBlock.eventTimeBlock.id, true],
+        [sibling.id, false],
+      ],
+    });
+  });
+
+  it('leaves hidden scopes out and brings them back marked cancelled', async () => {
+    const { live, cancelledEvent, cancelledBlock, sibling, readBoard } =
+      await seedCancelledBoard();
+    const setHidden = async (isHidden: boolean) => {
+      await db
+        .update(event)
+        .set({ isHidden })
+        .where(eq(event.id, cancelledEvent.event.id));
+      await db
+        .update(eventTimeBlock)
+        .set({ isHidden })
+        .where(eq(eventTimeBlock.id, cancelledBlock.eventTimeBlock.id));
+    };
+
+    await setHidden(true);
+    expect(await readBoard()).toEqual({
+      Live: [[live.eventTimeBlock.id, false]],
+      'Cancelled Block': [[sibling.id, false]],
+    });
+
+    await setHidden(false);
+    expect(await readBoard()).toEqual({
+      Live: [[live.eventTimeBlock.id, false]],
+      'Cancelled Event': [[cancelledEvent.eventTimeBlock.id, true]],
+      'Cancelled Block': [
+        [cancelledBlock.eventTimeBlock.id, true],
+        [sibling.id, false],
+      ],
+    });
+  });
+
   it('preserves signed-out, non-manager and other-Ministry leader access decisions', async () => {
     const seed = await seedSchedulingPhase3Base();
     const cycle = await createSchedulingPhase3Cycle({
@@ -429,27 +558,20 @@ it('keeps builder and eligible read query counts bounded as assignment history g
   ];
   for (const url of urls)
     expect((await app.inject({ method: 'GET', url })).statusCode).toBe(200);
-  // Observe real driver statements without replacing storage or authorization.
-  const queries = vi.spyOn(pg.Client.prototype, 'query');
-  const readCounts = async () => {
-    const counts: number[] = [];
-    for (const url of urls) {
-      queries.mockClear();
-      const response = await app.inject({ method: 'GET', url });
-      expect(response.statusCode).toBe(200);
-      expect(response.body).toContain('Holder');
-      expect(response.body).toContain('2026-07-02T09:00:00.000Z');
-      counts.push(queries.mock.calls.length);
-    }
-    return counts;
-  };
-  try {
-    const smallHistory = await readCounts();
-    expect(smallHistory.every((count) => count > 0)).toBe(true);
-    for (let index = 1; index < 9; index++) await addHistory(index);
-    const largeHistory = await readCounts();
-    expect(largeHistory).toEqual(smallHistory);
-  } finally {
-    queries.mockRestore();
+  const { small, large } = await compareStatementCounts({
+    app,
+    requests: urls.map((url) => ({ method: 'GET', url })),
+    grow: async () => {
+      for (let index = 1; index < 9; index++) await addHistory(index);
+    },
+  });
+  for (const { response } of [...small, ...large]) {
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('Holder');
+    expect(response.body).toContain('2026-07-02T09:00:00.000Z');
   }
+  const smallHistory = small.map(({ statements }) => statements);
+  expect(smallHistory.every((count) => count > 0)).toBe(true);
+  const largeHistory = large.map(({ statements }) => statements);
+  expect(largeHistory).toEqual(smallHistory);
 });

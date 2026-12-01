@@ -5,7 +5,7 @@ import { MINISTRY_INVITATION_DELIVERY_STATUS_OPTIONS } from '../../domain/contra
 import type { MinistryInvitation } from '../../domain/entities/ministry-invitation';
 import { MINISTRY_INVITATION_STATUS_OPTIONS } from '../../domain/entities/ministry-invitation';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
-import { redemptionPathFor } from '../../domain/services/ministry-invitation-redemption-path';
+import { redemptionPathFor } from '../../domain/services/invitations/ministry-invitation-redemption-path';
 import { validationErrorResponseSchema } from './validation-error.dto';
 
 export const mintMinistryInvitationBodySchema = z.object({
@@ -31,6 +31,8 @@ export const ministryInvitationResponseSchema = z.object({
 /** 409 refusals; a duplicate points at the scope-checked original offer. */
 export const mintMinistryInvitationConflictSchema = z.object({
   error: z.enum([
+    // The Active Church hook's refusal, sent before the handler runs.
+    'ACTIVE_CHURCH_SELECTION_REQUIRED',
     'PENDING_MINISTRY_INVITATION_EXISTS',
     'INVITEE_ALREADY_MINISTRY_MEMBER',
   ]),

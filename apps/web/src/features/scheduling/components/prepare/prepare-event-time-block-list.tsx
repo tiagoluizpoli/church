@@ -11,12 +11,17 @@ import {
   weekdayIndex,
 } from '@church/time';
 import { Link } from '@tanstack/react-router';
-import { ChevronRightIcon, TriangleAlertIcon } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { CancelledBadge } from '../cancelled-badge';
-import { blockTitle, coverageTone } from '../participation-prepare.utils';
+import { blockTitle } from '../participation-prepare.utils';
+import type {
+  BlockLeaf,
+  BlockSummaryInput,
+  PrepareEventTimeBlockListProps,
+} from './prepare-event-time-block-list.types';
+import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
@@ -31,10 +36,6 @@ import {
   useGroupCollapse,
 } from '@/components/ui/data-table-groups';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type {
-  GetCycleParticipation200EventsItem,
-  GetCycleParticipation200EventsItemEventTimeBlocksItem,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
@@ -44,46 +45,11 @@ import {
 } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 
-export interface PrepareEventTimeBlockListProps {
-  events: GetCycleParticipation200EventsItem[];
-  ministryId: string;
-  cycleId: string;
-  selectedBlockId?: string;
-  /** A block is open beside the list: keep the columns that decide, one status each. */
-  compact?: boolean;
-  stage?: string;
-  /** Asked volunteers who have not answered yet (cycle-wide); only tones
-   * coverage, never shown per row. */
-  pendingAnswers?: number;
-  /** The deadline passed or the Schedule is past asking. */
-  answersClosed?: boolean;
-  /** No filter is on: fold weeks that have fully elapsed on first render.
-   * False (filtering) shows every group unfolded, so every match is visible. */
-  foldElapsedWeeks?: boolean;
-  /** The cycle's first and last day: a week label never runs past them. */
-  cycleStart?: CalendarDay;
-  cycleEnd?: CalendarDay;
-}
-
-interface BlockLeaf {
-  event: GetCycleParticipation200EventsItem;
-  block: GetCycleParticipation200EventsItemEventTimeBlocksItem;
-  /** Church day of the start, and the Sunday that opens its week. */
-  day: CalendarDay;
-  week: CalendarDay;
-  /** It or its Event was cancelled: shown, but nothing to open or staff. */
-  cancelled: boolean;
-}
-
 /** Week, then day, then time block. */
 const WEEK_DEPTH = 0;
 const DAYS_IN_WEEK = 7;
 const LEVELS = [(leaf: BlockLeaf) => leaf.week, (leaf: BlockLeaf) => leaf.day];
 const leafKey = (leaf: BlockLeaf) => leaf.block.eventTimeBlock.id;
-
-interface BlockSummaryInput {
-  block: GetCycleParticipation200EventsItemEventTimeBlocksItem;
-}
 
 function blockSummary({ block }: BlockSummaryInput): string {
   const shiftCount = block.shifts.length;
@@ -122,9 +88,6 @@ export const PrepareEventTimeBlockList = memo(
     cycleId,
     selectedBlockId,
     compact = false,
-    stage,
-    pendingAnswers = 0,
-    answersClosed = stage === 'assigning',
     foldElapsedWeeks = false,
     cycleStart,
     cycleEnd,
@@ -179,7 +142,7 @@ export const PrepareEventTimeBlockList = memo(
       setShown({ events, foldElapsedWeeks });
       if (!foldElapsedWeeks) filtering.setCollapsed(new Set());
     }
-    // Fresh rows on every render of this (memoised) list: cells also follow selection and stage.
+    // Fresh rows on every render of this (memoised) list: cells also follow selection.
     const items = visible({ rows });
     const selectedPathKey = rows
       .find(
@@ -199,35 +162,6 @@ export const PrepareEventTimeBlockList = memo(
       );
     }, [selectedPathKey, setCollapsed]);
 
-    const showsCoverage = stage === 'asking' || stage === 'assigning';
-    function coverage({ block }: Pick<BlockLeaf, 'block'>) {
-      const { available, needed } = block.answerCoverage;
-      if (!showsCoverage || needed === null) return null;
-      const tone = coverageTone({
-        available,
-        needed,
-        pending: pendingAnswers,
-        answersClosed,
-      });
-      return (
-        <Badge
-          variant="outline"
-          className={cn(
-            'tabular-nums',
-            tone === 'neutral' && 'text-muted-foreground',
-            tone === 'short' &&
-              'border-destructive/40 bg-destructive/8 text-destructive',
-            tone === 'low' &&
-              'border-amber-600/40 bg-amber-500/8 text-amber-800 dark:text-amber-200',
-          )}
-        >
-          {tone === 'neutral' ? null : <TriangleAlertIcon aria-hidden="true" />}
-          {available === 1
-            ? m.prepare_answer_coverage_one({ needed })
-            : m.prepare_answer_coverage({ available, needed })}
-        </Badge>
-      );
-    }
     function notServed() {
       return (
         <Badge variant="secondary" className="text-muted-foreground">
@@ -248,7 +182,6 @@ export const PrepareEventTimeBlockList = memo(
     function hasStatus({ block, event, cancelled }: BlockLeaf) {
       return Boolean(
         cancelled ||
-          (showsCoverage && block.answerCoverage.needed !== null) ||
           !event.generatedFromTemplate ||
           !block.included ||
           block.shifts.some((shift) => shift.flagged) ||
@@ -282,7 +215,6 @@ export const PrepareEventTimeBlockList = memo(
       if (leaf.cancelled) return <CancelledBadge />;
       return (
         <span className="inline-flex flex-wrap items-center gap-2">
-          {coverage({ block })}
           {!event.generatedFromTemplate ? (
             <Badge variant="outline">{m.prepare_one_off()}</Badge>
           ) : null}
@@ -302,7 +234,7 @@ export const PrepareEventTimeBlockList = memo(
       if (cancelled) return <CancelledBadge />;
       if (!block.included) return notServed();
       if (block.shifts.some((shift) => shift.flagged)) return needsHeadcount();
-      return coverage({ block });
+      return null;
     }
     function weekLabel(week: CalendarDay) {
       const end = weekEnd(week);
@@ -368,10 +300,8 @@ export const PrepareEventTimeBlockList = memo(
             <span className="tabular-nums">{timeRange(leaf)}</span>{' '}
             <span>{title(leaf)}</span>
           </span>
-          {/* Coverage replaces the summary; an unserved or cancelled block says so in its badge. */}
-          {(showsCoverage && block.answerCoverage.needed !== null) ||
-          !block.included ||
-          leaf.cancelled ? null : (
+          {/* An unserved or cancelled block says so in its badge. */}
+          {!block.included || leaf.cancelled ? null : (
             <span className="block text-muted-foreground text-xs">
               {blockSummary({ block })}
             </span>
@@ -435,23 +365,41 @@ export const PrepareEventTimeBlockList = memo(
           ]),
       { id: 'actions', name: m.people_column_actions() },
     ];
+    const groupKeys = rows.flatMap((row) =>
+      row.kind === 'group' ? [row.key] : [],
+    );
     return (
       <Card className="surface-panel">
-        <CardContent>
+        <CardContent className="space-y-3">
+          {groupKeys.length > 0 ? (
+            // As My schedule and the Cycle review: fold or unfold every week and day at once.
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+                onClick={() => setCollapsed(new Set())}
+              >
+                {m.cycle_review_expand_all()}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+                onClick={() => setCollapsed(new Set(groupKeys))}
+              >
+                {m.cycle_review_collapse_all()}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             aria-label={m.prepare_table_event()}
             items={items}
             columns={columns}
             // Cells read these besides their row; react-aria re-renders rows only when they change.
-            dependencies={[
-              selectedBlockId,
-              stage,
-              pendingAnswers,
-              answersClosed,
-              churchDay,
-              isMobile,
-              toggle,
-            ]}
+            dependencies={[selectedBlockId, churchDay, isMobile, toggle]}
             rowId={({ item }) =>
               item.kind === 'group'
                 ? `prepare-${item.depth === WEEK_DEPTH ? 'week' : 'day'}-${item.key}`

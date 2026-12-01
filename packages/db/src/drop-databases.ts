@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { markedMachine } from './machine-scope';
 
 /**
  * Drops worktree databases (ADR-0005 removal and pruning). Only names of the
@@ -132,6 +133,62 @@ export function listWorktreeDatabases(
   });
 }
 
+interface DatabaseCommentRow extends DatabaseNameRow {
+  comment: string | null;
+}
+
+/** The machine each marked worktree database belongs to (shared-mode
+ * bootstrap's `COMMENT ON DATABASE` mark), by database name. */
+export function listMachineMarks(
+  input: DatabaseServerInput,
+): Promise<Map<string, string>> {
+  return withAdminSession({
+    serverUrl: input.serverUrl,
+    run: ({ admin }) =>
+      withStep({
+        step: 'list',
+        run: async () => {
+          const result = await admin.query<DatabaseCommentRow>(
+            "select datname, shobj_description(oid, 'pg_database') as comment from pg_database",
+          );
+          const marks = new Map<string, string>();
+          for (const { datname: database, comment } of result.rows) {
+            const machine = markedMachine({ comment });
+            if (machine && isWorktreeDatabaseName({ database })) {
+              marks.set(database, machine);
+            }
+          }
+          return marks;
+        },
+      }),
+  });
+}
+
+export interface DropDatabaseInput {
+  admin: pg.ClientBase | pg.Pool;
+  /** A validated managed name: interpolated as a quoted identifier. */
+  database: string;
+}
+
+/**
+ * Ends the sessions in `database` that the connected role may end, then
+ * drops it. `WITH (FORCE)` instead signals every backend there and fails a
+ * non-superuser (shared mode, ADR-0018) on one it may not end, such as an
+ * autovacuum worker; plain `DROP DATABASE` cancels autovacuum itself and
+ * waits a few seconds for other sessions to leave. A superuser may end every
+ * session, as `FORCE` did.
+ */
+export async function dropDatabase(input: DropDatabaseInput): Promise<void> {
+  const { admin, database } = input;
+  await admin.query(
+    `select pg_terminate_backend(pid) from pg_stat_activity
+     where datname = $1 and pid <> pg_backend_pid()
+       and pg_has_role(usesysid, 'usage')`,
+    [database],
+  );
+  await admin.query(`drop database if exists "${database}"`);
+}
+
 export interface DropDatabasesInput extends DatabaseServerInput {
   databases: string[];
 }
@@ -170,11 +227,8 @@ export async function dropDatabases(
               'select 1 from pg_database where datname = $1',
               [database],
             );
-            // Safe to interpolate: validated as [a-z0-9_] above. FORCE
-            // terminates the database's active connections before dropping.
-            await admin.query(
-              `drop database if exists "${database}" with (force)`,
-            );
+            // Safe to interpolate: validated as [a-z0-9_] above.
+            await dropDatabase({ admin, database });
             return existing.rowCount === 1;
           },
         });

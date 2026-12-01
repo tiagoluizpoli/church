@@ -1,0 +1,404 @@
+# Homelab observability stack (#920). Runbook: docs/operations/observability.md.
+# Deployed as the Dokploy compose "observability" (homelab, products), pasted raw:
+# every config file is inline below. Secrets come from the Dokploy environment.
+# Every port binds the homelab's tailnet address only (TAILNET_IP), never the LAN.
+x-tailnet-ip: &tailnet-ip ${TAILNET_IP:?TAILNET_IP is the homelab tailnet address}
+# Probe every 5 s while starting, so depends_on (service_healthy) waits seconds, not a minute.
+x-healthcheck-timing: &healthcheck-timing
+  interval: 60s
+  timeout: 10s
+  retries: 3
+  start_period: 120s
+  start_interval: 5s
+
+services:
+  glitchtip:
+    image: glitchtip/glitchtip:7.0.0
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      # Web, worker and scheduler in one process; Postgres is the queue (no Valkey).
+      SERVER_ROLE: all_in_one
+      VALKEY_URL: ""
+      DATABASE_URL: ${GLITCHTIP_DATABASE_URL:?GLITCHTIP_DATABASE_URL is required}
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?GLITCHTIP_SECRET_KEY is required}
+      GLITCHTIP_DOMAIN: http://${TAILNET_IP}:8300
+      DEFAULT_FROM_EMAIL: glitchtip@lunalabs.invalid
+      # Alerts go to ntfy and the n8n webhook (docs/operations/alerting.md), not email.
+      EMAIL_URL: consolemail://
+      ENABLE_USER_REGISTRATION: "False"
+      ENABLE_ORGANIZATION_CREATION: "False"
+      GLITCHTIP_ENABLE_LOGS: "False"
+      GLITCHTIP_ENABLE_UPTIME: "False"
+      # ADR 0014: error events are kept 30 days in every environment.
+      GLITCHTIP_RETENTION_DAYS: "30"
+      DJANGO_SUPERUSER_PASSWORD: ${GLITCHTIP_ADMIN_PASSWORD:?GLITCHTIP_ADMIN_PASSWORD is required}
+    ports:
+      - target: 8000
+        published: 8300
+        host_ip: *tailnet-ip
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    networks: [default, database]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/_health/', timeout=5)"]
+      <<: *healthcheck-timing
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    configs:
+      - source: loki
+        target: /etc/loki/loki.yaml
+    ports:
+      - target: 3100
+        published: 3100
+        host_ip: *tailnet-ip
+    volumes:
+      - loki-data:/loki
+    # The images have no shell or HTTP client; the binaries probe /ready themselves.
+    healthcheck:
+      test: ["CMD", "/usr/bin/loki", "-health", "-health.url=http://localhost:3100/ready"]
+      <<: *healthcheck-timing
+
+  tempo:
+    image: grafana/tempo:3.1.1
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    configs:
+      - source: tempo
+        target: /etc/tempo/tempo.yaml
+    ports:
+      # OTLP/HTTP from the servers (OTEL_EXPORTER_OTLP_ENDPOINT).
+      - target: 4318
+        published: 4318
+        host_ip: *tailnet-ip
+    volumes:
+      - tempo-data:/var/tempo
+    healthcheck:
+      test: ["CMD", "/tempo", "-health", "-health.url=http://localhost:3200/ready"]
+      <<: *healthcheck-timing
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    # Idles near 330 MB.
+    mem_limit: 512m
+    environment:
+      GF_SERVER_ROOT_URL: http://${TAILNET_IP}:3300
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    configs:
+      - source: grafana-datasources
+        target: /etc/grafana/provisioning/datasources/datasources.yaml
+      - source: grafana-alerting
+        target: /etc/grafana/provisioning/alerting/church.yaml
+    ports:
+      - target: 3000
+        published: 3300
+        host_ip: *tailnet-ip
+    volumes:
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/health"]
+      <<: *healthcheck-timing
+    depends_on:
+      loki:
+        condition: service_healthy
+      tempo:
+        condition: service_healthy
+
+  # The homelab's log shipper; the VPS runs the same config in its own compose.
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    mem_limit: 256m
+    # The loki.write WAL (disk buffer for outages) is experimental in v1.22.
+    command: ["run", "--storage.path=/var/lib/alloy", "--stability.level=experimental", "/etc/alloy/config.alloy"]
+    environment:
+      LOKI_PUSH_URL: http://loki:3100/loki/api/v1/push
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy
+    # No HTTP client in the image: bash asks Alloy's own /-/ready.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      <<: *healthcheck-timing
+    depends_on:
+      loki:
+        condition: service_healthy
+
+configs:
+  loki:
+    content: |
+      auth_enabled: false
+      server:
+        http_listen_port: 3100
+      common:
+        path_prefix: /loki
+        replication_factor: 1
+        ring:
+          kvstore:
+            store: inmemory
+        storage:
+          s3:
+            endpoint: ${OBSERVABILITY_S3_HOST:?OBSERVABILITY_S3_HOST is required}
+            region: us-east-1
+            bucketnames: observability-loki
+            access_key_id: ${OBSERVABILITY_S3_ACCESS_KEY:?OBSERVABILITY_S3_ACCESS_KEY is required}
+            secret_access_key: ${OBSERVABILITY_S3_SECRET_KEY:?OBSERVABILITY_S3_SECRET_KEY is required}
+            s3forcepathstyle: true
+      schema_config:
+        configs:
+          - from: 2026-11-01
+            store: tsdb
+            object_store: s3
+            schema: v13
+            index:
+              prefix: index_
+              period: 24h
+      compactor:
+        working_directory: /loki/compactor
+        retention_enabled: true
+        delete_request_store: s3
+      # ADR 0014: staging and production keep logs 30 days, development 7.
+      limits_config:
+        retention_period: 720h
+        retention_stream:
+          - selector: '{environment="development"}'
+            priority: 1
+            period: 168h
+      analytics:
+        reporting_enabled: false
+
+  tempo:
+    content: |
+      server:
+        http_listen_port: 3200
+      distributor:
+        receivers:
+          otlp:
+            protocols:
+              http:
+                endpoint: 0.0.0.0:4318
+      storage:
+        trace:
+          backend: s3
+          wal:
+            path: /var/tempo/wal
+          s3:
+            bucket: observability-tempo
+            endpoint: ${OBSERVABILITY_S3_HOST:?OBSERVABILITY_S3_HOST is required}
+            region: us-east-1
+            access_key: ${OBSERVABILITY_S3_ACCESS_KEY:?OBSERVABILITY_S3_ACCESS_KEY is required}
+            secret_key: ${OBSERVABILITY_S3_SECRET_KEY:?OBSERVABILITY_S3_SECRET_KEY is required}
+            forcepathstyle: true
+      # Traces carry what logs carry, so they keep the shortest log retention (7 days).
+      backend_worker:
+        compaction:
+          block_retention: 168h
+      backend_scheduler:
+        provider:
+          compaction:
+            compaction:
+              block_retention: 168h
+      usage_report:
+        reporting_enabled: false
+
+  grafana-datasources:
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Loki
+          type: loki
+          uid: loki
+          access: proxy
+          url: http://loki:3100
+          isDefault: true
+          jsonData:
+            maxLines: 1000
+            derivedFields:
+              # reqId is the W3C trace id (apps/server/src/main/fastify/request-id.ts).
+              - name: Trace
+                datasourceUid: tempo
+                matcherRegex: '"reqId":"([0-9a-f]{32})"'
+                url: '$$$${__value.raw}'
+                urlDisplayLabel: View trace
+        - name: Tempo
+          type: tempo
+          uid: tempo
+          access: proxy
+          url: http://tempo:3200
+          jsonData:
+            tracesToLogsV2:
+              datasourceUid: loki
+              spanStartTimeShift: -5m
+              spanEndTimeShift: 5m
+              customQuery: true
+              query: '{service="server"} |= "$$$${__trace.traceId}"'
+
+  # #923: production alerts to Telegram and ntfy (docs/operations/alerting.md).
+  # One group per rule and a 4 h repeat, so an outage can't flood either channel.
+  grafana-alerting:
+    content: |
+      apiVersion: 1
+      contactPoints:
+        - orgId: 1
+          name: church-alerts
+          receivers:
+            - uid: church-telegram
+              type: telegram
+              settings:
+                bottoken: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN is required}
+                chatid: "${TELEGRAM_CHAT_ID:?TELEGRAM_CHAT_ID is required}"
+                disable_web_page_preview: true
+            - uid: church-ntfy
+              type: webhook
+              settings:
+                url: https://ntfy.lunalabs.com.br/alerts-critical?template=grafana&auth=${NTFY_ALERTS_AUTH:?NTFY_ALERTS_AUTH is required}
+                httpMethod: POST
+      policies:
+        - orgId: 1
+          receiver: church-alerts
+          group_by: [alertname]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 4h
+      groups:
+        - orgId: 1
+          name: church-production
+          folder: Church
+          interval: 1m
+          rules:
+            - uid: church-error-log-spike
+              title: Production error-log spike
+              condition: C
+              for: 0s
+              noDataState: OK
+              execErrState: Error
+              annotations:
+                summary: More than 10 error lines from the production server in 5 minutes.
+              data:
+                - refId: A
+                  datasourceUid: loki
+                  relativeTimeRange: { from: 300, to: 0 }
+                  model:
+                    refId: A
+                    queryType: instant
+                    expr: sum(count_over_time({environment="production", service="server"} | json | level >= 50 [5m]))
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { refId: B, type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: B
+                    conditions: [{ evaluator: { type: gt, params: [10] } }]
+            - uid: church-outbox-drain-failing
+              title: Production outbox drain failing
+              condition: C
+              for: 0s
+              noDataState: OK
+              execErrState: Error
+              annotations:
+                summary: The production outbox poller's drain tick failed; notifications are not going out.
+              data:
+                - refId: A
+                  datasourceUid: loki
+                  relativeTimeRange: { from: 600, to: 0 }
+                  model:
+                    refId: A
+                    queryType: instant
+                    expr: sum(count_over_time({environment="production", service="server"} |= "[OutboxPoller] drain tick failed" | json | level >= 50 [10m]))
+                - refId: B
+                  datasourceUid: __expr__
+                  model: { refId: B, type: reduce, expression: A, reducer: last }
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: B
+                    conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+  alloy:
+    content: |
+      // Ships the stdout of containers labelled church.environment
+      // (deployment/compose.yml: migrate and server) to Loki.
+      discovery.docker "church" {
+        host = "unix:///var/run/docker.sock"
+        filter {
+          name   = "label"
+          values = ["church.environment"]
+        }
+      }
+
+      discovery.relabel "church" {
+        targets = discovery.docker.church.targets
+        rule {
+          source_labels = ["__meta_docker_container_label_church_environment"]
+          target_label  = "environment"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_church_revision"]
+          target_label  = "revision"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+          target_label  = "service"
+        }
+      }
+
+      loki.source.docker "church" {
+        host       = "unix:///var/run/docker.sock"
+        targets    = discovery.relabel.church.output
+        forward_to = [loki.process.pino.receiver]
+      }
+
+      // reqId (the trace id) becomes structured metadata: | reqId="<id>".
+      loki.process "pino" {
+        stage.json {
+          expressions = { reqId = "reqId" }
+        }
+        stage.structured_metadata {
+          values = { reqId = "" }
+        }
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      loki.write "loki" {
+        endpoint {
+          url                 = sys.env("LOKI_PUSH_URL")
+          max_backoff_period  = "5m"
+          max_backoff_retries = 0
+        }
+        // Buffers on disk while Loki is unreachable.
+        wal {
+          enabled         = true
+          max_segment_age = "24h"
+        }
+      }
+
+networks:
+  # Reaches the homelab's shared PostgreSQL (pg-shared-db), like the church composes.
+  database:
+    name: dokploy-network
+    external: true
+
+volumes:
+  glitchtip-uploads:
+  loki-data:
+  tempo-data:
+  grafana-data:
+  alloy-data:

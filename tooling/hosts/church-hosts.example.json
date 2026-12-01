@@ -1,0 +1,16 @@
+{
+  "local": {
+    "name": "this-machine",
+    "services": "local",
+    "workerCap": 4
+  },
+  "machines": [
+    {
+      "name": "example-server",
+      "ssh": "user@example-server",
+      "clonePath": "~/church",
+      "services": "local",
+      "workerCap": 2
+    }
+  ]
+}

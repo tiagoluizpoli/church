@@ -1,37 +1,39 @@
 import type { FastifyController } from '../../api/contracts/fastify-controller';
 import {
   ActiveChurchController,
-  AssignController,
+  AssignCycleController,
+  AssignStaffingController,
   CallerCapabilitiesController,
-  ChurchAdminController,
+  ChurchInvitationRedemptionController,
   ChurchSettingsController,
+  CycleAdminController,
   EventController,
+  EventGroupController,
+  EventTemplateAdminController,
+  EventTimeBlockAdminController,
   InvitationController,
+  MinistryAdminController,
   MinistryController,
+  MinistryInvitationRedemptionController,
   MinistryRoleController,
   NotificationController,
   PeopleController,
-  PrepareController,
+  PlanningEventAdminController,
+  PrepareAvailabilityController,
+  PrepareParticipationController,
+  PrepareScheduleController,
   PublicChurchProfileController,
-  RedemptionController,
+  RedemptionDebugController,
+  ScheduleExportController,
   SectorController,
   SwapRequestController,
   SwapRequestListController,
   UsualSetupController,
   VolunteerController,
   VolunteerScheduleController,
+  VolunteerTransferController,
 } from '../../api/controllers';
-import type { Auth } from './build-auth';
-import type { Managers } from './build-managers';
-import type { Services } from './build-services';
-import type { CompositionRootDependencies } from './dependencies';
-
-export interface BuildControllersInput {
-  config: CompositionRootDependencies['config'];
-  managers: Managers;
-  services: Pick<Services, 'webShell'>;
-  auth: Auth;
-}
+import type { BuildControllersInput } from './build-controllers.types';
 
 export function buildControllers({
   config,
@@ -50,7 +52,14 @@ export function buildControllers({
     volunteerManager,
     swapRequestManager,
     swapRequestListManager,
-    participationManager,
+    prepareManager,
+    usualSetupManager,
+    scheduleBuilderReader,
+    assignmentProposalManager,
+    scheduleReadModel,
+    scheduleExportReader,
+    eventGroupManager,
+    schedulePublisher,
     availabilityCheckManager,
     activeChurchSelectionManager,
     notificationManager,
@@ -63,74 +72,147 @@ export function buildControllers({
     churchAccessManager,
     ministryMembershipManager,
   },
-  services: { webShell },
+  services: { webShell, sessionGateway },
   auth: { authorityGuard, activeChurchResolver },
 }: BuildControllersInput): FastifyController[] {
   return [
     new ActiveChurchController({
       activeChurchResolver,
+      sessionGateway,
       selectionManager: activeChurchSelectionManager,
     }),
-    new ChurchAdminController({
+    new CycleAdminController({
       cycleManager,
+      setupProgressManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new EventTemplateAdminController({
       eventTemplateManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new PlanningEventAdminController({
       planningEventManager,
       activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new EventTimeBlockAdminController({
+      planningEventManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new MinistryAdminController({
       ministryManager,
-      setupProgressManager,
+      activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
     new ChurchSettingsController({
       churchSettingsManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
-    new EventController({ eventManager, activeChurchResolver, authorityGuard }),
+    new EventController({
+      eventManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
     new MinistryController({
       ministryManager,
       ministryInvitationManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
       config,
     }),
     new MinistryRoleController({
       ministryRoleManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
     new SectorController({
       ministryManager,
       sectorManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
     new UsualSetupController({
       ministryManager,
-      participationManager,
+      usualSetupManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
-    new PrepareController({
-      participationManager,
+    new PrepareScheduleController({
+      scheduleReadModel,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+      config,
+    }),
+    new PrepareParticipationController({
+      prepareManager,
+      scheduleReadModel,
       availabilityCheckManager,
       activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new PrepareAvailabilityController({
+      availabilityCheckManager,
+      activeChurchResolver,
+      sessionGateway,
       authorityGuard,
       config,
     }),
-    new AssignController({
-      participationManager,
+    new AssignCycleController({
+      scheduleBuilderReader,
+      assignmentProposalManager,
+      schedulePublisher,
       assignmentManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
       config,
+    }),
+    new AssignStaffingController({
+      scheduleBuilderReader,
+      scheduleReadModel,
+      assignmentManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new ScheduleExportController({
+      scheduleExportReader,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new EventGroupController({
+      eventGroupManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
     }),
     new CallerCapabilitiesController({
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
     new NotificationController({
       notificationManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
       maxPageSize: config.notifications.maxPageSize,
     }),
@@ -138,6 +220,7 @@ export function buildControllers({
       invitationListManager,
       ministryInvitationManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
       maxPageSize: config.invitations.maxPageSize,
     }),
@@ -146,27 +229,50 @@ export function buildControllers({
       churchAccessManager,
       ministryMembershipManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
       config,
     }),
-    new RedemptionController({
+    new ChurchInvitationRedemptionController({
       redemptionManager,
-      volunteerTransferManager,
+      sessionGateway,
       config,
     }),
+    new MinistryInvitationRedemptionController({
+      redemptionManager,
+      sessionGateway,
+    }),
+    new VolunteerTransferController({
+      volunteerTransferManager,
+      sessionGateway,
+    }),
+    new RedemptionDebugController({ redemptionManager }),
     new PublicChurchProfileController({
       publicChurchProfileManager,
       publicEventManager,
       webShell,
       config,
     }),
-    new VolunteerController({ volunteerManager, activeChurchResolver }),
-    new VolunteerScheduleController({ volunteerManager, activeChurchResolver }),
-    new SwapRequestController({ swapRequestManager, activeChurchResolver }),
+    new VolunteerController({
+      volunteerManager,
+      activeChurchResolver,
+      sessionGateway,
+    }),
+    new VolunteerScheduleController({
+      volunteerManager,
+      activeChurchResolver,
+      sessionGateway,
+    }),
+    new SwapRequestController({
+      swapRequestManager,
+      activeChurchResolver,
+      sessionGateway,
+    }),
     new SwapRequestListController({
       swapRequestListManager,
       swapRequestManager,
       activeChurchResolver,
+      sessionGateway,
       authorityGuard,
     }),
   ];

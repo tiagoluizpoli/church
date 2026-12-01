@@ -533,6 +533,27 @@
       "when": 1795515229475,
       "tag": "0075_drop-confirmed-assignment-status",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1795752808072,
+      "tag": "0076_red_whirlwind",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1795807818178,
+      "tag": "0077_solid_adam_warlock",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795846604932,
+      "tag": "0078_event_groups",
+      "breakpoints": true
     }
   ]
 }

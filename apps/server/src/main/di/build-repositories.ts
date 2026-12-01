@@ -7,6 +7,7 @@ import {
   DrizzleChurchProgrammeRepository,
   DrizzleChurchRepository,
   DrizzleCycleRepository,
+  DrizzleEventGroupRepository,
   DrizzleEventRepository,
   DrizzleEventTemplateRepository,
   DrizzleEventTimeBlockRepository,
@@ -23,6 +24,7 @@ import {
   DrizzlePublicEventRepository,
   DrizzleRedemptionRepository,
   DrizzleRoleRepository,
+  DrizzleScheduleExportRepository,
   DrizzleSectorRepository,
   DrizzleSecurityLogRepository,
   DrizzleSetupProgressRepository,
@@ -35,52 +37,10 @@ import {
   DrizzleVolunteerRepository,
   DrizzleVolunteerTransferRepository,
 } from '../../infrastructure/repositories';
-import type { CompositionRootDependencies } from './dependencies';
-
-export type Repositories = Pick<
-  CompositionRootDependencies,
-  | 'eventRepository'
-  | 'eventTemplateRepository'
-  | 'templatePrecedenceRepository'
-  | 'cycleRepository'
-  | 'planningEventRepository'
-  | 'volunteerRepository'
-  | 'assignmentRepository'
-  | 'swapRequestRepository'
-  | 'assignmentAuditRepository'
-  | 'assignmentProposalApplicationRepository'
-  | 'unavailableShiftRepository'
-  | 'availabilityCheckRepository'
-  | 'ministryParticipationRepository'
-  | 'usualSetupRepository'
-  | 'shiftRepository'
-  | 'churchRepository'
-  | 'publicEventRepository'
-  | 'churchProgrammeRepository'
-  | 'ministryRepository'
-  | 'invitationVerificationCodeRepository'
-  | 'redemptionRepository'
-  | 'volunteerTransferRepository'
-  | 'securityLogRepository'
-  | 'ministryInvitationRepository'
-  | 'outboxRepository'
-  | 'roleRepository'
-  | 'sectorRepository'
-  | 'eventTimeBlockRepository'
-  | 'notificationRepository'
-  | 'invitationListRepository'
-  | 'peopleListRepository'
-  | 'setupProgressRepository'
-  | 'churchAccessRepository'
-  | 'ministryMembershipRepository'
-  | 'unitOfWork'
->;
-
-export interface BuildRepositoriesInput {
-  config: CompositionRootDependencies['config'];
-  database: CompositionRootDependencies['db'];
-  overrides: Partial<CompositionRootDependencies>;
-}
+import type {
+  BuildRepositoriesInput,
+  Repositories,
+} from './build-repositories.types';
 
 export function buildRepositories({
   config,
@@ -162,6 +122,12 @@ export function buildRepositories({
     overrides.roleRepository ?? new DrizzleRoleRepository({ db: database });
   const sectorRepository =
     overrides.sectorRepository ?? new DrizzleSectorRepository({ db: database });
+  const scheduleExportRepository =
+    overrides.scheduleExportRepository ??
+    new DrizzleScheduleExportRepository({ db: database });
+  const eventGroupRepository =
+    overrides.eventGroupRepository ??
+    new DrizzleEventGroupRepository({ db: database });
   const eventTimeBlockRepository =
     overrides.eventTimeBlockRepository ??
     new DrizzleEventTimeBlockRepository({ db: database });
@@ -215,6 +181,8 @@ export function buildRepositories({
     outboxRepository,
     roleRepository,
     sectorRepository,
+    scheduleExportRepository,
+    eventGroupRepository,
     eventTimeBlockRepository,
     notificationRepository,
     invitationListRepository,

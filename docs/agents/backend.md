@@ -8,6 +8,9 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
 - Preserve the Clean Architecture boundary between domain, persistence, and
   infrastructure. Use Fastify/OpenAPI/orval at API boundaries, Zod for runtime
   validation, and Drizzle for database access.
+- When a strict and a loose validation rule both work, use the strict one and
+  make fixtures realistic (real RFC UUIDs). Review flags any weakening "because
+  the strict rule would break existing fixtures".
 - Outbox delivery facts are frozen at enqueue and rendered later. When you add
   or rename a field in a delivery-facts or email payload shape, rows enqueued
   before the deploy still carry the old shape: treat a missing required fact as
@@ -35,6 +38,73 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
   may import it (constitution, Shared domain rules package).
 - Select backend and test specialist skills when their descriptions fit the
   identified work.
+
+## Contracts and composition
+
+Owner rule. `bun run lint` and `validate:affected` fail on an `interface` or
+`type` declared in a server implementation file
+([the server types guard](tooling.md#server-types)).
+
+- An implementation file holds only implementation. Each type has one home:
+  - An application class: its public inputs and outputs, private helper inputs,
+    result shapes and `...Dependencies` bag go in
+    `domain/contracts/application/<name>.ts`.
+  - A repository: `domain/contracts/infrastructure/<name>.repository.ts`.
+    Drizzle row and query types cannot enter the domain, so they sit in the
+    repository's sibling `.types.ts`.
+  - Any other adapter: what callers see goes in
+    `domain/contracts/infrastructure/<name>.ts`. A type that names a
+    third-party client stays beside the adapter in its `.types.ts`.
+  - HTTP shapes (`api/`) and composition-root shapes (`main/`): a sibling
+    `.types.ts`, unless a domain contract already covers them. `api/dtos/`
+    holds the schemas and their types.
+- Each application class implements its `I<Name>`. Repository and other
+  infrastructure contracts keep their names without the `I`
+  (`ChurchRepository`, `EmailSender`). Controllers implement
+  `FastifyController` (`api/contracts/fastify-controller.ts`).
+- A controller guards its routes with `registerActiveChurchPreValidation`,
+  never a bare `preValidation` hook: it also declares the hook's 409. A
+  refusal sent before a handler runs is declared through `declareRefusals`
+  and a shared set in `api/dtos/error-response.dto.ts`, where the hook or
+  check applies, never code by code on each route.
+- Build each class once in the composition root (`main/di/`) and inject it,
+  typed by its contract. A class never constructs another injectable class.
+  Reads that several modules share become a small injected reader with its own
+  contract.
+- A contract imports another contract by its full alias, such as
+  `@/domain/contracts/infrastructure/transaction-context`. Biome's
+  domain-layer rule allows only import paths that contain `domain`.
+- Pure domain rules (`domain/services/`) are grouped by domain concept
+  (`scheduling/`, `planning/`, `invitations/`, `notifications/`,
+  `church-identity/`), and each rule's types sit in a sibling
+  `<rule>.types.ts`, never in an application contract. `validate:server-types`
+  fails a file outside those concept folders; a new concept is added to its
+  list on purpose. A rule gets its own folder inside a concept only at three
+  or more files.
+- A rule takes the entities themselves. Behaviour that belongs to one entity is
+  a method on it, such as `Shift.overlaps`; a type that only copies an
+  entity's fields is the smell that points there.
+
+## List queries
+
+Owner rules: the backend owns ordering and filtering.
+
+- Every list query ends in a total `ORDER BY`: its last key is the `id`
+  tiebreaker (`.orderBy(asc(role.name), asc(role.id))`), so equal sort values
+  still come back in one fixed order. An ordered `.limit(1)` read ends in the
+  id too. Never sort on the client or in application code. The only exception
+  is one documented where the sort happens.
+- List filters, search and counts are query parameters applied in SQL. Loading
+  rows and then filtering them in memory is a smell.
+- `bun run lint` and `validate:affected` flag a Drizzle select in
+  `infrastructure/` that can return several rows and has no `.orderBy()`, or
+  whose `.orderBy()` does not end in an `id` column
+  ([the list-order guard](tooling.md#list-order)). A read whose order does not
+  matter says why on a one-line `// list-order: <reason>` comment. Examples: a
+  lookup by a primary or unique key, a row lock, an aggregate, or rows read
+  into a `Set`, a `Map` or a write. A total order that cannot take the id
+  (grouped by its keys, `DISTINCT` over its keys, a table with no `id`) names
+  its unique key the same way.
 
 ## Rollback-compatible migrations
 

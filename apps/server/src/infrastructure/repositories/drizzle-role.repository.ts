@@ -19,6 +19,7 @@ import type {
   CreateRoleRecordInput,
   GetRoleByIdInput,
   ListRoleArchiveBlockersInput,
+  ListRolesByIdsInput,
   ListRolesByMinistryInput,
   LockActiveRoleForArchiveInput,
   LockActiveRolesForUseInput,
@@ -28,15 +29,16 @@ import type {
 import type { Role } from '../../domain/entities/role';
 import { RoleNameInUseError } from '../../domain/errors/role-name-in-use';
 import { mapRole } from '../mappers/role.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  ActiveInMinistryInput,
+  DrizzleRoleRepositoryInput,
+  RefuseNameInUseInput,
+} from './drizzle-role.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
 import { isUniqueViolation } from './unique-violation';
 
 const ACTIVE_NAME_CONSTRAINT = 'role_ministry_active_name_idx';
-
-interface RefuseNameInUseInput<T> {
-  write: Promise<T>;
-}
 
 /** The active-name index refusal, including races, as the domain conflict. */
 async function refuseNameInUse<T>({
@@ -50,15 +52,6 @@ async function refuseNameInUse<T>({
     }
     throw error;
   }
-}
-
-interface DrizzleRoleRepositoryInput {
-  db: AnyDrizzleDb;
-}
-
-interface ActiveInMinistryInput {
-  churchId: string;
-  ministryId: string;
 }
 
 function activeInMinistry({ churchId, ministryId }: ActiveInMinistryInput) {
@@ -81,6 +74,7 @@ export class DrizzleRoleRepository implements RoleRepository {
       throw new NotFoundError(`Role not found: ${id}`);
     }
     const db = getClient({ db: this.db, tx });
+    // list-order: one role by primary key
     const [row] = await db
       .select()
       .from(role)
@@ -89,6 +83,25 @@ export class DrizzleRoleRepository implements RoleRepository {
       );
     if (!row) throw new NotFoundError(`Role not found: ${id}`);
     return mapRole(row);
+  }
+
+  async listByIds({
+    churchId,
+    roleIds,
+    tx,
+  }: ListRolesByIdsInput): Promise<Role[]> {
+    if (roleIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select()
+      .from(role)
+      .where(
+        and(
+          inArray(role.id, roleIds),
+          withChurchIsolation({ table: role, churchId }),
+        ),
+      )
+      .orderBy(asc(role.name), asc(role.id));
+    return rows.map(mapRole);
   }
 
   async listByMinistry({
@@ -127,6 +140,7 @@ export class DrizzleRoleRepository implements RoleRepository {
     ministryIds,
   }: CountActiveRolesByMinistryInput): Promise<Map<MinistryId, number>> {
     if (ministryIds.length === 0) return new Map();
+    // list-order: grouped counts read into a Map by ministry
     const rows = await this.db
       .select({ ministryId: role.ministryId, total: count() })
       .from(role)
@@ -208,6 +222,7 @@ export class DrizzleRoleRepository implements RoleRepository {
     if (!isValidUuid(roleId)) {
       throw new NotFoundError(`Role not found: ${roleId}`);
     }
+    // list-order: locks one role by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select()
       .from(role)
@@ -252,7 +267,12 @@ export class DrizzleRoleRepository implements RoleRepository {
           gt(event.end, toDate({ instant: now })),
         ),
       )
-      .orderBy(asc(event.start), asc(event.id), asc(shift.eventTimeBlockId));
+      .orderBy(
+        asc(event.start),
+        asc(event.id),
+        asc(shift.eventTimeBlockId),
+        asc(ministry.id),
+      );
     const usualSetups = await db
       .select({
         ministryId: ministry.id,

@@ -5,12 +5,13 @@ import {
   SectorId,
   type TemplateTimeBlockId,
 } from '../../domain/branded-ids';
-import type { UsualSetupBlockView } from '../../domain/contracts/application/participation-manager';
+import type { UsualSetupBlockView } from '../../domain/contracts/application/usual-setup-manager';
 import type {
   UsualSetup,
   UsualSetupEntryInput,
   UsualSetupShiftSplit,
 } from '../../domain/entities/usual-setup';
+import { ministryParamsSchema, templateTimeBlockIdSchema } from './id.dto';
 
 const usualSetupHeadcountSchema = z.object({
   shiftIndex: z.number().int().min(0),
@@ -69,9 +70,6 @@ type UsualSetupBlockListResponse = z.infer<
 export const setDefaultDirectionBodySchema = z.object({
   defaultDirection: z.enum(['all_in', 'all_out']),
 });
-export type SetDefaultDirectionBody = z.infer<
-  typeof setDefaultDirectionBodySchema
->;
 
 function toShiftSplit(
   shiftSplit: UsualSetupShiftSplitBody,
@@ -144,3 +142,7 @@ export const usualSetupMapper = {
     return { blocks: views.map(usualSetupMapper.toBlockResponse) };
   },
 };
+
+export const usualSetupBlockParamsSchema = ministryParamsSchema.extend({
+  sourceTemplateTimeBlockId: templateTimeBlockIdSchema,
+});

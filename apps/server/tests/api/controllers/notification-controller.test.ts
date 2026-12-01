@@ -16,6 +16,7 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -46,6 +47,7 @@ beforeAll(async () => {
     errorReporter: testErrorReporter,
   });
   const controller = new NotificationController({
+    sessionGateway: testSessionGateway(),
     notificationManager: notificationManager as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
@@ -192,6 +194,35 @@ describe('Notification routes refusals', () => {
     }
     expect(notificationManager.list).not.toHaveBeenCalled();
     expect(notificationManager.markRead).not.toHaveBeenCalled();
+  });
+
+  it('names the refused field in the issues of its 422', async () => {
+    const badRequests = [
+      {
+        request: {
+          method: 'PATCH' as const,
+          url: '/api/v1/notifications/not-a-uuid',
+        },
+        instancePath: '/notificationId',
+      },
+      {
+        request: {
+          method: 'GET' as const,
+          url: '/api/v1/notifications?limit=0',
+        },
+        instancePath: '/limit',
+      },
+    ];
+    for (const { request, instancePath } of badRequests) {
+      const response = await app.inject(request);
+
+      expect(response.statusCode, request.url).toBe(422);
+      expect(response.json(), request.url).toEqual({
+        error: 'VALIDATION_ERROR',
+        message: m.common_validation_error(),
+        issues: [expect.objectContaining({ instancePath })],
+      });
+    }
   });
 
   it('returns the one generic 404 for a missing, foreign-User or foreign-Church item', async () => {

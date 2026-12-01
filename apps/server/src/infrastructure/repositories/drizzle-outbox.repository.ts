@@ -26,13 +26,13 @@ import type {
   RecordOutboxEmailDestinationConfirmedInput,
   RecordOutboxEmailPreparedInput,
 } from '../../domain/contracts/infrastructure/outbox.repository';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  DrizzleOutboxRepositoryInput,
+  OutboxMessageRow,
+} from './drizzle-outbox.repository.types';
 import { currentEmailDeliveryMode } from './drizzle-runtime-configuration.repository';
 import { getClient, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleOutboxRepositoryInput {
-  db: AnyDrizzleDb;
-}
 
 export class DrizzleOutboxRepository implements OutboxRepository {
   constructor({ db }: DrizzleOutboxRepositoryInput) {
@@ -187,6 +187,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     input: FindOutboxEmailDeliveryInput,
   ): Promise<OutboxEmailDelivery | null> {
     const { id, tx } = input;
+    // list-order: one outbox message by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select()
       .from(outboxMessage)
@@ -227,8 +228,6 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     return row?.status ?? null;
   }
 }
-
-type OutboxMessageRow = typeof outboxMessage.$inferSelect;
 
 /**
  * `payload` is jsonb — its shape is only as trustworthy as whatever enqueued

@@ -4,11 +4,11 @@ import { fromDate } from '@church/time';
 import { and, eq } from 'drizzle-orm';
 import { DbAssignmentManager } from '@/application/db-assignment-manager';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbParticipationManager } from '@/application/db-participation-manager';
 import { DbVolunteerManager } from '@/application/db-volunteer-manager';
 import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
+import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
@@ -43,7 +43,12 @@ import {
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
 import { schedulingTestDb } from '@/tests/scheduling-reshape/setup';
+import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
+import {
+  buildParticipationModules,
+  type ParticipationModules,
+} from '@/tests/test-support/participation-modules';
 
 /**
  * The managers and seed steps the assign (phase 6) and live-change
@@ -52,7 +57,7 @@ import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifi
 
 export interface SchedulingManagers {
   assignmentManager: DbAssignmentManager;
-  participationManager: DbParticipationManager;
+  participationModules: ParticipationModules;
   volunteerManager: DbVolunteerManager;
   assignmentRepo: DrizzleAssignmentRepository;
   participationRepo: DrizzleMinistryParticipationRepository;
@@ -106,31 +111,27 @@ export function createSchedulingManagers({
     db: schedulingTestDb,
   });
 
+  const { assignmentLifecycle, assignmentFactsReader } =
+    buildDrizzleAssignmentLifecycle({ db: schedulingTestDb });
+
   return {
     assignmentManager: new DbAssignmentManager({
       assignmentRepo,
       auditRepo: new DrizzleAssignmentAuditRepository({ db: schedulingTestDb }),
       shiftRepository: shiftRepo,
       participationRepository: participationRepo,
-      volunteerRepository: volunteerRepo,
-      unavailableShiftRepository: unavailableShiftRepo,
       cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
-      eventRepository: plainEventRepo,
-      eventTimeBlockRepository: eventTimeBlockRepo,
-      swapRequestRepo: new DrizzleSwapRequestRepository({
-        db: schedulingTestDb,
-      }),
+      assignmentLifecycle,
+      assignmentFactsReader,
       unitOfWork,
     }),
-    participationManager: new DbParticipationManager({
+    participationModules: buildParticipationModules({
       availabilityCheckRepository: availabilityCheckRepo,
       participationRepository: participationRepo,
       shiftRepository: shiftRepo,
       eventRepository: eventRepo,
       assignmentRepository: assignmentRepo,
-      auditRepository: new DrizzleAssignmentAuditRepository({
-        db: schedulingTestDb,
-      }),
+      assignmentLifecycle,
       proposalApplicationRepository:
         new DrizzleAssignmentProposalApplicationRepository({
           db: schedulingTestDb,
@@ -145,6 +146,7 @@ export function createSchedulingManagers({
         db: schedulingTestDb,
       }),
       staffingSeeder: new UsualSetupStaffingSeeder({
+        profileSeeder: new ProfileSeeder(),
         participationRepository: participationRepo,
         shiftRepository: shiftRepo,
         usualSetupRepository,

@@ -9,20 +9,29 @@ import {
   now as nowInstant,
   toDate,
 } from '@church/time';
-import type { ChurchId, MinistryId, UserId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { ChurchIdentitySnapshotter } from '../domain/contracts/application/church-identity-snapshotter';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   AdminInvitation,
   ChurchInvitationResend,
+  DbMinistryInvitationManagerDependencies,
+  EnqueueMemberNotificationInput,
+  EnsureMintableScopeInput,
+  EnsureOfferAuthorityInput,
+  EnsureResendAllowedInput,
+  ExpiryFromInput,
   GetMinistryInvitationDeliveryStatusInput,
   IMinistryInvitationManager,
+  LockActiveMinistryForMintInput,
   MinistryInvitationDeliveryStatus,
   MintAdminInvitationInput,
+  MintChainedInput,
+  MintForExistingMemberInput,
   MintMinistryInvitationInput,
   ResendChurchInvitationInput,
   ResendMinistryInvitationInput,
+  ResolveChainedChurchInvitationInput,
   RevokeChurchInvitationInput,
   RevokeMinistryInvitationInput,
 } from '../domain/contracts/application/ministry-invitation-manager';
@@ -35,10 +44,8 @@ import type {
 } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { OutboxRepository } from '../domain/contracts/infrastructure/outbox.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
-import type { TransactionContext } from '../domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { MinistryInvitation } from '../domain/entities/ministry-invitation';
-import type { MinistryAccessLevel } from '../domain/entities/ministry-membership';
 import { InsufficientInvitationAuthorityError } from '../domain/errors/insufficient-invitation-authority';
 import { InvalidInvitationRoleError } from '../domain/errors/invalid-invitation-role';
 import { InvitationNotPendingError } from '../domain/errors/invitation-not-pending';
@@ -51,80 +58,14 @@ import { PendingChurchInvitationExistsError } from '../domain/errors/pending-chu
 import { PendingMinistryInvitationExistsError } from '../domain/errors/pending-ministry-invitation-exists';
 import { ResendCooldownActiveError } from '../domain/errors/resend-cooldown-active';
 import { ResendDailyCapExceededError } from '../domain/errors/resend-daily-cap-exceeded';
-import { normalizeInvitationEmail } from '../domain/services/normalize-invitation-email';
+import { normalizeInvitationEmail } from '../domain/services/invitations/normalize-invitation-email';
 import {
   hasResendDailyCapExceeded,
   isResendCooldownActive,
   nextResendThrottleState,
-  type ResendThrottleState,
-} from '../domain/services/resend-throttle';
+} from '../domain/services/invitations/resend-throttle';
+import type { ResendThrottleState } from '../domain/services/invitations/resend-throttle.types';
 import { revokeChurchOffer, revokeMinistryHalf } from './invitation-revocation';
-
-interface ExpiryFromInput {
-  milliseconds: number;
-  from?: Instant;
-}
-
-interface EnsureMintableScopeInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  callerId: UserId;
-}
-
-interface EnsureOfferAuthorityInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  callerId: UserId;
-  /** The offer's stored (or, on mint, requested) Ministry Access Level. */
-  ministryAccessLevel: MinistryAccessLevel;
-  tx?: TransactionContext;
-}
-
-interface MintForExistingMemberInput extends MintMinistryInvitationInput {
-  inviteeUserId: UserId;
-  tx: TransactionContext;
-}
-
-interface MintChainedInput extends MintMinistryInvitationInput {
-  tx: TransactionContext;
-}
-
-interface ResolveChainedChurchInvitationInput {
-  churchId: MintMinistryInvitationInput['churchId'];
-  email: string;
-  inviterId: UserId;
-  tx: TransactionContext;
-}
-
-interface EnqueueMemberNotificationInput {
-  churchId: ChurchId;
-  userId: UserId;
-  ministryInvitationId: string;
-  tx: TransactionContext;
-}
-
-interface EnsureResendAllowedInput {
-  throttleState: ResendThrottleState;
-  now: Instant;
-}
-
-interface LockActiveMinistryForMintInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  tx: TransactionContext;
-}
-
-interface DbMinistryInvitationManagerDependencies {
-  repo: MinistryInvitationRepository;
-  roleRepository: RoleRepository;
-  ministryRepository: MinistryRepository;
-  authorityManager: IAuthorityManager;
-  unitOfWork: UnitOfWork;
-  outboxRepository: OutboxRepository;
-  notifications: IChurchNotifications;
-  churchIdentity: ChurchIdentitySnapshotter;
-  config: AppConfig;
-}
 
 export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private readonly repo: MinistryInvitationRepository;
@@ -167,7 +108,8 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   }
 
   async mint(input: MintMinistryInvitationInput): Promise<MinistryInvitation> {
-    const { churchId, ministryId, inviterId, ministryAccessLevel } = input;
+    const { churchId, ministryId, inviterId, ministryAccessLevel, actor } =
+      input;
     const email = normalizeInvitationEmail({ email: input.email });
     const roleIds = [...new Set(input.roleIds)];
 
@@ -175,11 +117,13 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       churchId,
       ministryId,
       callerId: inviterId,
+      actor,
     });
     await this.ensureOfferAuthority({
       churchId,
       ministryId,
       callerId: inviterId,
+      actor,
       ministryAccessLevel,
     });
 
@@ -424,12 +368,14 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   async resend(
     input: ResendMinistryInvitationInput,
   ): Promise<MinistryInvitation> {
-    const { churchId, ministryId, ministryInvitationId, callerId } = input;
+    const { churchId, ministryId, ministryInvitationId, callerId, actor } =
+      input;
 
     await this.ensureMintableScope({
       churchId,
       ministryId,
       callerId,
+      actor,
     });
 
     return this.unitOfWork.run(async (tx) => {
@@ -450,6 +396,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         churchId,
         ministryId,
         callerId,
+        actor,
         ministryAccessLevel: target.ministryAccessLevel,
         tx,
       });
@@ -555,12 +502,14 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   }
 
   async revoke(input: RevokeMinistryInvitationInput): Promise<void> {
-    const { churchId, ministryId, ministryInvitationId, callerId } = input;
+    const { churchId, ministryId, ministryInvitationId, callerId, actor } =
+      input;
 
     await this.ensureMintableScope({
       churchId,
       ministryId,
       callerId,
+      actor,
     });
 
     await this.unitOfWork.run(async (tx) => {
@@ -578,6 +527,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         churchId,
         ministryId,
         callerId,
+        actor,
         ministryAccessLevel: target.ministryAccessLevel,
         tx,
       });
@@ -797,7 +747,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private async ensureMintableScope(
     input: EnsureMintableScopeInput,
   ): Promise<void> {
-    const { churchId, ministryId, callerId } = input;
+    const { churchId, ministryId, callerId, actor } = input;
 
     try {
       await this.ministryRepository.getById({ churchId, id: ministryId });
@@ -812,6 +762,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       churchId,
       ministryId,
       userId: callerId,
+      actor,
     });
     if (!canManage) throw new MinistryInvitationNotFoundError();
   }
@@ -820,10 +771,12 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private async ensureOfferAuthority(
     input: EnsureOfferAuthorityInput,
   ): Promise<void> {
-    const { churchId, callerId, ministryId, ministryAccessLevel, tx } = input;
+    const { churchId, callerId, actor, ministryId, ministryAccessLevel, tx } =
+      input;
     const [allowed] = await this.authorityManager.canManageInvitations({
       churchId,
       userId: callerId,
+      actor,
       invitations: [{ ministryId, ministryAccessLevel }],
       tx,
     });

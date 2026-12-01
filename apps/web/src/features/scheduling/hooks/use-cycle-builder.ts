@@ -4,12 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { builderErrorMessage } from '../utils/builder/cycle-builder-error.utils';
-import {
-  type CountedEventTimeBlock,
-  countCoveredPlaces,
-  isStaffedEventTimeBlock,
-} from '../utils/builder/cycle-builder-staffing.utils';
-import { isCancelledEventTimeBlock } from '../utils/event-time-block-cancellation';
+import { countCoveredPlaces } from '../utils/builder/cycle-builder-staffing.utils';
+import { isActiveAssignment } from '../utils/scheduling-rules';
+import { isStaffedEventTimeBlock } from '../utils/shift-verdict';
 import {
   addOptimisticAssignment,
   type CycleBuilderQueryData,
@@ -18,180 +15,31 @@ import {
   replaceOptimisticAssignmentVolunteer,
 } from './use-cycle-builder.optimistic';
 import type {
-  CreateParticipationAssignmentBody,
-  GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItem,
-  MoveParticipationAssignmentBody,
-  ReassignParticipationAssignmentBody,
-} from '@/infrastructure/api/churchAPI.schemas';
+  ApplyOptimisticInput,
+  AssignedCountEventTimeBlock,
+  CreateCycleAssignmentParams,
+  CycleBuilderData,
+  CycleBuilderOptimisticContext,
+  MoveCycleAssignmentParams,
+  PeopleNeededEventTimeBlock,
+  ReassignCycleAssignmentParams,
+  RollbackOptimisticInput,
+  UseCycleBuilderParams,
+} from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { adminApi } from '@/utils/api-instances';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
-interface UseCycleBuilderParams {
-  cycleId: string;
-  ministryId: string;
-}
-
-interface CreateCycleAssignmentParams {
-  shiftId: string;
-  body: CreateParticipationAssignmentBody;
-}
-
-interface ReassignCycleAssignmentParams {
-  assignmentId: string;
-  body: ReassignParticipationAssignmentBody;
-}
-
-interface MoveCycleAssignmentParams {
-  assignmentId: string;
-  body: MoveParticipationAssignmentBody;
-}
-
-interface OptimisticUpdateInput {
-  data: CycleBuilderQueryData;
-}
-
-interface CycleBuilderOptimisticContext {
-  previous?: CycleBuilderQueryData;
-}
-
-interface ApplyOptimisticInput {
-  update: (input: OptimisticUpdateInput) => CycleBuilderQueryData;
-}
-
-interface RollbackOptimisticInput {
-  context?: CycleBuilderOptimisticContext;
-}
-
-export interface CycleBuilderRequirementSummary {
-  id: string;
-  roleId: string;
-  sectorName: string;
-  sectorId?: string;
-  peopleNeeded: number;
-}
-
-export interface CycleBuilderEligibleVolunteerSummary {
-  volunteerId: string;
-  volunteerName: string;
-  answerState: 'available' | 'unanswered' | 'not_asked' | 'unavailable';
-  conflict: {
-    assignmentId: string;
-    ministryName: string;
-    eventTitle: string;
-    startTime: string;
-    endTime: string;
-  } | null;
-  lastServedAt?: string;
-  qualifiedRoleIds: string[];
-  ministryAccessLevel: AssigneeMembership['ministryAccessLevel'];
-}
-
-interface CycleBuilderAssignmentDetails {
-  volunteerName?: string;
-  membership?: AssigneeMembership;
-}
-
-interface PeopleNeededShift {
-  requirements: CycleBuilderRequirementSummary[];
-}
-
-interface AssignedCountAssignment {
-  status: string;
-}
-
-interface AssignedCountShift {
-  assignments: AssignedCountAssignment[];
-}
-
-interface PeopleNeededEventTimeBlock extends CountedEventTimeBlock {
-  shifts: PeopleNeededShift[];
-}
-
-interface AssignedCountEventTimeBlock extends CountedEventTimeBlock {
-  shifts: AssignedCountShift[];
-}
-
-export interface CycleBuilderShiftSummary {
-  shiftId: string;
-  eventTimeBlockId: string;
-  label?: string;
-  startTime: string;
-  endTime: string;
-  /** Its time block or Event was cancelled: read-only, asks for nobody. */
-  cancelled: boolean;
-  peopleNeeded: number;
-  assignedCount: number;
-  requirements: CycleBuilderRequirementSummary[];
-  assignments: CycleBuilderAssignment[];
-  eligibleVolunteerCount: number;
-  eligibleVolunteers: CycleBuilderEligibleVolunteerSummary[];
-}
-
-export type CycleBuilderAssignment =
-  GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItem &
-    CycleBuilderAssignmentDetails;
-
-/**
- * The only assignment statuses that count toward fairness and workload
- * (FR-017). Stated as an allowlist rather than "everything except cancelled": the two are equivalent only while the domain enum has exactly
- * these members, and a status added later must not silently start
- * counting.
- */
-const ACTIVE_ASSIGNMENT_STATUSES: ReadonlySet<string> = new Set([
-  'draft',
-  'pending',
-]);
-
-interface IsActiveAssignmentInput {
-  status: string;
-}
-
-export function isActiveAssignment({
-  status,
-}: IsActiveAssignmentInput): boolean {
-  return ACTIVE_ASSIGNMENT_STATUSES.has(status);
-}
-
-export interface CycleBuilderEventTimeBlockSummary {
-  eventTimeBlockId: string;
-  label?: string;
-  startTime: string;
-  endTime: string;
-  included: boolean;
-  /** The time block or its Event was cancelled. */
-  cancelled: boolean;
-  peopleNeeded: number;
-  assignedCount: number;
-  shiftCount: number;
-  shifts: CycleBuilderShiftSummary[];
-}
-
-export interface CycleBuilderEventSummary {
-  participationId: string;
-  state: string;
-  eventId: string;
-  title: string;
-  start: string;
-  end: string;
-  status: string;
-  fillRatio: number;
-  peopleNeeded: number;
-  assignedCount: number;
-  eventTimeBlockCount: number;
-  eventTimeBlocks: CycleBuilderEventTimeBlockSummary[];
-}
-
-export interface CycleBuilderData {
-  affectedVolunteerCount?: number;
-  events: CycleBuilderEventSummary[];
-  assignments: CycleBuilderAssignment[];
-  roles: CycleBuilderRoleOption[];
-}
-
-export interface CycleBuilderRoleOption {
-  id: string;
-  name: string;
-}
+// The board's read model, where its readers have always imported it from.
+export type {
+  CycleBuilderAssignment,
+  CycleBuilderData,
+  CycleBuilderEligibleVolunteerSummary,
+  CycleBuilderEventSummary,
+  CycleBuilderEventTimeBlockSummary,
+  CycleBuilderRequirementSummary,
+  CycleBuilderRoleOption,
+  CycleBuilderShiftSummary,
+} from '@/features/scheduling/hooks/use-cycle-builder.types';
 
 export const CYCLE_BUILDER_QUERY_KEY = ['cycle-builder'] as const;
 
@@ -225,9 +73,7 @@ function sumAssignedCount(
       eventTimeBlock.shifts.reduce(
         (eventTimeBlockTotal, shift) =>
           eventTimeBlockTotal +
-          shift.assignments.filter(
-            (assignment) => assignment.status !== 'cancelled',
-          ).length,
+          shift.assignments.filter(isActiveAssignment).length,
         0,
       )
     );
@@ -265,18 +111,14 @@ function mapCycleBuilderData(
   );
   const events = data.events.map((item) => {
     const eventTimeBlocks = item.eventTimeBlocks.map((eventTimeBlockItem) => {
-      const cancelled = isCancelledEventTimeBlock({
-        eventStatus: item.event.status,
-        eventTimeBlockStatus: eventTimeBlockItem.eventTimeBlock.status,
-      });
+      const { cancelled } = eventTimeBlockItem;
       const shifts = eventTimeBlockItem.shifts.map((shiftItem) => {
         const peopleNeeded = shiftItem.requirements.reduce(
           (total, requirement) => total + requirement.peopleNeeded,
           0,
         );
-        const assignedCount = shiftItem.assignments.filter(
-          (assignment) => assignment.status !== 'cancelled',
-        ).length;
+        const assignedCount =
+          shiftItem.assignments.filter(isActiveAssignment).length;
 
         return {
           shiftId: shiftItem.shift.id,
@@ -370,36 +212,6 @@ export function useCycleBuilder({
     queryFn: () => adminApi.getCycleBuilderData(cycleId, { ministryId }),
     refetchOnWindowFocus: true,
     refetchInterval: 30_000,
-  });
-
-  const publish = useMutation({
-    mutationFn: (confirmBelowFull: boolean) =>
-      adminApi.publishCycle(cycleId, { confirmBelowFull }, { ministryId }),
-    onSuccess: async (result) => {
-      await queryClient.invalidateQueries({
-        queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
-      });
-      // Publishing is the most consequential action in the builder and was the
-      // only mutation here that reported nothing back. `published` is false
-      // when the cycle is below its staffing target and the leader has not
-      // confirmed, so the two outcomes must read differently.
-      if (result.published) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['prepare-schedules'] }),
-          queryClient.invalidateQueries({
-            queryKey: ['prepare-cycle-participation', ministryId, cycleId],
-          }),
-        ]);
-        toast.success(m.builder_logic_cycle_published());
-        return;
-      }
-      toast.warning(m.builder_logic_cycle_not_published());
-    },
-    onError: (error) => {
-      toast.error(
-        builderErrorMessage({ error, fallback: m.common_publish_failed() }),
-      );
-    },
   });
 
   const sendUpdates = useMutation({
@@ -516,7 +328,6 @@ export function useCycleBuilder({
   return {
     query,
     data,
-    publish,
     sendUpdates,
     createAssignment,
     deleteAssignment,

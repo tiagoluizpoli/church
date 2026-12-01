@@ -22,13 +22,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
 import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
-import {
-  proposalReviewTokenFor,
-  type ReviewedAddition,
-} from '@/domain/services/assignment-proposal';
+import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
+import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
@@ -53,8 +50,10 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -86,8 +85,9 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new AssignController({
-    participationManager: managers.participationManager,
+  const controller = new AssignControllers({
+    sessionGateway: testSessionGateway(),
+    ...managers.participationModules,
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
@@ -99,6 +99,7 @@ beforeAll(async () => {
         prefix: controller.prefix,
       });
       const volunteerController = new VolunteerController({
+        sessionGateway: testSessionGateway(),
         volunteerManager: managers.volunteerManager,
         activeChurchResolver: activeChurchResolver as never,
       });

@@ -5,48 +5,28 @@ import {
   ministryMembershipRole,
   volunteer,
 } from '@church/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type {
   AuthorityActor,
   ChurchAccessLevel,
   ChurchMembershipFact,
   MinistryMembershipFact,
 } from '../../domain/authority/types';
-import type {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  UserId,
-  VolunteerId,
-} from '../../domain/branded-ids';
+import type { MinistryId, RoleId, VolunteerId } from '../../domain/branded-ids';
 import type {
   AuthorityActorRepository,
+  MembershipFacts,
   ResolveAuthorityActorInput,
 } from '../../domain/contracts/infrastructure/authority-actor.repository';
 import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';
+import type { AnyDrizzleDb } from '../repositories/drizzle-db.types';
 import { getClient, withActiveVolunteer } from '../repositories/helpers';
-import type { AnyDrizzleDb } from '../repositories/types';
-
-interface ChurchScopedLookupInput {
-  db: AnyDrizzleDb;
-  churchId: ChurchId;
-  userId: UserId;
-}
-
-interface ResolveMembershipFactsInput {
-  db: AnyDrizzleDb;
-  churchId: ChurchId;
-  volunteerId: VolunteerId;
-}
-
-interface MembershipFacts {
-  ministryMemberships: MinistryMembershipFact[];
-}
-
-interface MembershipRoleRow {
-  membershipId: string;
-  roleId: string;
-}
+import type {
+  ChurchScopedLookupInput,
+  DrizzleAuthorityActorResolverInput,
+  MembershipRoleRow,
+  ResolveMembershipFactsInput,
+} from './drizzle-authority-actor-resolver.types';
 
 /** Collect junction-table rows into a `membershipId -> row` lookup. */
 function groupByMembership<TRow extends { membershipId: string }>(
@@ -62,10 +42,6 @@ function groupByMembership<TRow extends { membershipId: string }>(
     grouped.set(row.membershipId, [row]);
   }
   return grouped;
-}
-
-interface DrizzleAuthorityActorResolverInput {
-  db: AnyDrizzleDb;
 }
 
 /**
@@ -165,6 +141,7 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
       .select({
         id: ministryMembership.id,
         ministryId: ministryMembership.ministryId,
+        ministryName: ministry.name,
         ministryAccessLevel: ministryMembership.ministryAccessLevel,
         ministryArchivedAt: ministry.deletedAt,
       })
@@ -176,6 +153,12 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
           eq(ministryMembership.churchId, churchId),
           eq(ministryMembership.status, 'active'),
         ),
+      )
+      // Ministry name order: the caller capabilities list led Ministries as read.
+      .orderBy(
+        asc(sql`lower(${ministry.name})`),
+        asc(ministry.id),
+        asc(ministryMembership.id),
       );
 
     if (rows.length === 0) {
@@ -191,6 +174,12 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
       .from(ministryMembershipRole)
       .where(
         inArray(ministryMembershipRole.ministryMembershipId, membershipIds),
+      )
+      // No caller shows an order: natural key, then id.
+      .orderBy(
+        asc(ministryMembershipRole.ministryMembershipId),
+        asc(ministryMembershipRole.roleId),
+        asc(ministryMembershipRole.id),
       );
 
     const rolesByMembership = groupByMembership<MembershipRoleRow>(roleRows);
@@ -198,6 +187,7 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
     const ministryMemberships: MinistryMembershipFact[] = rows.map((row) => ({
       churchId,
       ministryId: row.ministryId as MinistryId,
+      ministryName: row.ministryName,
       // An archived Ministry keeps its Members' historical reads but grants no leadership.
       accessLevel: row.ministryArchivedAt
         ? 'volunteer'

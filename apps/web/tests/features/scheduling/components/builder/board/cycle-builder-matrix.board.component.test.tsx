@@ -331,7 +331,7 @@ describe('CycleBuilderMatrix', () => {
       ),
     ).toBeVisible();
     expect(screen.getByTestId('cycle-shift-footer-shift-1')).toHaveTextContent(
-      '2 empty',
+      '1 of 3 placed',
     );
 
     await user.click(within(kidsCell).getByRole('button', { name: 'Add' }));
@@ -439,7 +439,7 @@ describe('CycleBuilderMatrix', () => {
       renderBoard([sameShiftAssignment]),
     );
     expect(screen.getByTestId('cycle-shift-footer-shift-1')).toHaveTextContent(
-      '1 empty',
+      '1 of 2 placed',
     );
     const secondAssignment = {
       ...sameShiftAssignment,
@@ -448,26 +448,26 @@ describe('CycleBuilderMatrix', () => {
     };
     rerender(renderBoard([sameShiftAssignment, secondAssignment]));
     expect(screen.getByTestId('cycle-shift-footer-shift-1')).toHaveTextContent(
-      'Full',
+      '2 of 2 placed',
     );
     rerender(renderBoard([secondAssignment]));
     expect(screen.getByTestId('cycle-shift-footer-shift-1')).toHaveTextContent(
-      '1 empty',
+      '1 of 2 placed',
     );
     overwriteGetLocale(() => 'pt-BR');
     try {
       rerender(renderBoard([secondAssignment]));
       expect(
         screen.getByTestId('cycle-shift-footer-shift-1'),
-      ).toHaveTextContent(m.builder_ui_empty_one());
+      ).toHaveTextContent('1 de 2 escalados');
       rerender(renderBoard([sameShiftAssignment, secondAssignment]));
       expect(
         screen.getByTestId('cycle-shift-footer-shift-1'),
-      ).toHaveTextContent(m.builder_ui_full());
+      ).toHaveTextContent('2 de 2 escalados');
       rerender(renderBoard([]));
       expect(
         screen.getByTestId('cycle-shift-footer-shift-1'),
-      ).toHaveTextContent(m.builder_ui_empty_many({ count: 2 }));
+      ).toHaveTextContent('0 de 2 escalados');
     } finally {
       overwriteGetLocale(() => 'en');
     }

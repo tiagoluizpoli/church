@@ -30,7 +30,6 @@ import {
   isNull,
   ne,
   not,
-  type SQL,
   sql,
 } from 'drizzle-orm';
 import type { PgSelect } from 'drizzle-orm/pg-core';
@@ -50,12 +49,16 @@ import type {
   AvailabilityCheckRepository,
   CheckContext,
   CheckMarkCountRow,
+  CheckShiftOfCheckRow,
   CheckShiftRow,
+  CheckStateCountRow,
   ConfirmCheckInput,
+  CountChecksByVolunteerInput,
   CreateAskRecordInput,
   CreateChecksInput,
   GetCheckContextInput,
   ListActiveMembershipsInput,
+  ListCheckShiftsByChecksInput,
   ListCheckShiftsInput,
   ListChecksByCycleInput,
   ListChecksByVolunteerInput,
@@ -68,16 +71,17 @@ import type {
   SetAnswerByInput,
   StampRemindedInput,
 } from '../../domain/contracts/infrastructure/availability-check.repository';
-import type { TransactionContext } from '../../domain/contracts/infrastructure/transaction-context';
 import { PUBLISHED_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { AvailabilityCheck } from '../../domain/entities/availability-check';
 import { mapAvailabilityCheck } from '../mappers/availability-check.mapper';
+import type {
+  DrizzleAvailabilityCheckRepositoryInput,
+  SelectActiveMembershipsInput,
+  ShareLockMembershipsInput,
+} from './drizzle-availability-check.repository.types';
+import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient, withChurchIsolation } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleAvailabilityCheckRepositoryInput {
-  db: AnyDrizzleDb;
-}
+import { liveEventTimeBlock } from './live-event-time-block';
 
 /** A check that can still be answered: not withdrawn, on an active Ministry Membership (joined by the caller). */
 export const actionable = () =>
@@ -86,14 +90,14 @@ export const actionable = () =>
     eq(ministryMembership.status, 'active'),
   );
 
-interface SelectActiveMembershipsInput extends ListActiveMembershipsInput {
-  filter?: SQL;
-}
-
-interface ShareLockMembershipsInput<Query extends PgSelect> {
-  query: Query;
-  tx?: TransactionContext;
-}
+/** A Volunteer's own checks that still matter: actionable, outside Past Cycles (membership and Cycle joined by the caller). */
+const ofVolunteer = ({ churchId, volunteerId }: CountChecksByVolunteerInput) =>
+  and(
+    eq(ministryMembership.volunteerId, volunteerId),
+    ne(cycle.state, 'past'),
+    actionable(),
+    withChurchIsolation({ table: availabilityCheck, churchId }),
+  );
 
 /** In a transaction, waits out a concurrent removal and re-reads the membership after it. */
 function shareLockMembershipsInTx<Query extends PgSelect>({
@@ -137,8 +141,7 @@ export class DrizzleAvailabilityCheckRepository
           withChurchIsolation({ table: shiftRequirement, churchId }),
           eq(ministryParticipation.ministryId, ministryId),
           eq(event.cycleId, cycleId),
-          ne(event.status, 'cancelled'),
-          ne(eventTimeBlock.status, 'cancelled'),
+          liveEventTimeBlock(),
         ),
       )
       .as('served_requirement');
@@ -188,6 +191,7 @@ export class DrizzleAvailabilityCheckRepository
   }
 
   async findAskRecord(input: ScheduleScopeInput): Promise<AskRecordRow | null> {
+    // list-order: one ask per church, ministry and cycle (unique index)
     const [row] = await getClient({ db: this.db, tx: input.tx })
       .select({ lastRemindedAt: availabilityAsk.lastRemindedAt })
       .from(availabilityAsk)
@@ -309,6 +313,7 @@ export class DrizzleAvailabilityCheckRepository
   }
 
   async findAnswerBy(input: ScheduleScopeInput): Promise<CalendarDay | null> {
+    // list-order: one ask per church, ministry and cycle (unique index)
     const [ask] = await getClient({ db: this.db, tx: input.tx })
       .select({ answerBy: availabilityAsk.answerBy })
       .from(availabilityAsk)
@@ -342,8 +347,7 @@ export class DrizzleAvailabilityCheckRepository
           withChurchIsolation({ table: shift, churchId }),
           eq(ministryParticipation.ministryId, ministryId),
           eq(event.cycleId, cycleId),
-          ne(event.status, 'cancelled'),
-          ne(eventTimeBlock.status, 'cancelled'),
+          liveEventTimeBlock(),
         ),
       )
       .groupBy(shift.id, event.id, eventTimeBlock.id)
@@ -509,6 +513,7 @@ export class DrizzleAvailabilityCheckRepository
 
   async getCheckContext(input: GetCheckContextInput): Promise<CheckContext> {
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one check by primary key
     const query = db
       .select(this.contextSelection())
       .from(availabilityCheck)
@@ -548,6 +553,7 @@ export class DrizzleAvailabilityCheckRepository
 
     let check = row.check;
     if (input.tx && input.lockForAnswer) {
+      // list-order: locks one check by primary key
       const [locked] = await db
         .select()
         .from(availabilityCheck)
@@ -604,13 +610,8 @@ export class DrizzleAvailabilityCheckRepository
       )
       .where(
         and(
-          eq(ministryMembership.volunteerId, input.volunteerId),
-          ne(cycle.state, 'past'),
-          actionable(),
-          withChurchIsolation({
-            table: availabilityCheck,
-            churchId: input.churchId,
-          }),
+          ofVolunteer(input),
+          input.state ? eq(availabilityCheck.state, input.state) : undefined,
         ),
       )
       // Enum order puts pending first, by nearest Deadline (undated last) then
@@ -635,10 +636,42 @@ export class DrizzleAvailabilityCheckRepository
     }));
   }
 
-  async listCheckShifts(input: ListCheckShiftsInput): Promise<CheckShiftRow[]> {
+  async countByVolunteer(
+    input: CountChecksByVolunteerInput,
+  ): Promise<CheckStateCountRow[]> {
+    // list-order: one row per state: grouped and ordered by it
+    return getClient({ db: this.db, tx: input.tx })
+      .select({ state: availabilityCheck.state, checkCount: count() })
+      .from(availabilityCheck)
+      .innerJoin(
+        ministryMembership,
+        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
+      )
+      .innerJoin(cycle, eq(cycle.id, availabilityCheck.cycleId))
+      .where(ofVolunteer(input))
+      .groupBy(availabilityCheck.state)
+      .orderBy(asc(availabilityCheck.state));
+  }
+
+  async listCheckShifts({
+    checkId,
+    ...input
+  }: ListCheckShiftsInput): Promise<CheckShiftRow[]> {
+    const rows = await this.listCheckShiftsByChecks({
+      ...input,
+      checkIds: [checkId],
+    });
+    return rows.map(({ availabilityCheckId: _, ...row }) => row);
+  }
+
+  async listCheckShiftsByChecks(
+    input: ListCheckShiftsByChecksInput,
+  ): Promise<CheckShiftOfCheckRow[]> {
+    if (input.checkIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
     const rows = await db
       .select({
+        availabilityCheckId: availabilityCheck.id,
         shiftId: shift.id,
         eventId: event.id,
         eventTitle: event.title,
@@ -683,11 +716,10 @@ export class DrizzleAvailabilityCheckRepository
       .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
       .where(
         and(
-          eq(availabilityCheck.id, input.checkId),
+          inArray(availabilityCheck.id, input.checkIds),
           // Cancelled work leaves the check: no Shift of a cancelled Event or block.
-          ne(event.status, 'cancelled'),
-          ne(eventTimeBlock.status, 'cancelled'),
-          input.heldRolesOnly
+          liveEventTimeBlock(),
+          input.shifts === 'held-roles'
             ? exists(
                 db
                   .select({ id: shiftRequirement.id })
@@ -716,6 +748,7 @@ export class DrizzleAvailabilityCheckRepository
       .orderBy(asc(shift.startTime), asc(shift.id));
 
     return rows.map((row) => ({
+      availabilityCheckId: row.availabilityCheckId as AvailabilityCheckId,
       shiftId: row.shiftId as ShiftId,
       eventId: row.eventId as EventId,
       eventTitle: row.eventTitle,
@@ -753,6 +786,7 @@ export class DrizzleAvailabilityCheckRepository
       .orderBy(
         asc(ministryMembership.ministryId),
         asc(ministryMembership.volunteerId),
+        asc(ministryMembership.id),
       );
 
     return rows.map((row) => ({

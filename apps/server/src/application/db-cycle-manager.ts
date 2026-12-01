@@ -1,7 +1,6 @@
 import {
   addCalendarDays,
   addCalendarMonths,
-  type CalendarDay,
   compareCalendarDays,
   firstOfMonth,
   fromDateColumn,
@@ -11,31 +10,35 @@ import {
   today,
   toInstant,
 } from '@church/time';
-import type {
-  ChurchId,
-  CycleId,
-  MinistryId,
-  UserId,
-} from '../domain/branded-ids';
+import type { MinistryId, UserId } from '../domain/branded-ids';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   CreateCycleManagerInput,
   CycleDetails,
   CycleSendSummary,
+  DbCycleManagerDependencies,
   DeleteCycleManagerInput,
+  EnqueueCycleReadyInput,
+  EnsureResolvedCycleInput,
   GetCycleAnchorsManagerInput,
   GetCycleManagerInput,
   GetSendSummaryManagerInput,
   ICycleManager,
   ListCyclesManagerInput,
+  LoadSendableCycleInput,
+  SendableCycle,
   SendCycleManagerInput,
+  SuggestNextCycleInput,
   UpdateCycleManagerInput,
 } from '../domain/contracts/application/cycle-manager';
+import type {
+  IUsualSetupStaffingSeeder,
+  StaffingSeedEventTimeBlock,
+} from '../domain/contracts/application/usual-setup-staffing-seeder';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
-import type { TransactionContext } from '../domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import {
@@ -55,16 +58,7 @@ import {
   InvalidCycleEventsError,
   OverlappingCycleError,
 } from '../domain/errors';
-import { assertEventGraph } from '../domain/services/event-graph';
-import type {
-  StaffingSeedEventTimeBlock,
-  UsualSetupStaffingSeeder,
-} from './usual-setup-staffing-seeder';
-
-interface SuggestNextCycleInput {
-  latestEnd: CalendarDay | null;
-  churchToday: CalendarDay;
-}
+import { assertEventGraph } from '../domain/services/planning/event-graph';
 
 /** The day after the latest Cycle, never before this month, to its month's end. */
 export function suggestNextCycle({
@@ -98,42 +92,6 @@ const PERIOD_STATES: Record<CyclePeriod, CycleState[]> = {
   past: ['past'],
 };
 
-interface EnsureResolvedCycleInput {
-  cycle: Cycle;
-  churchTimeZone: string;
-  /** A write's open transaction, so its rollback undoes the Past flip. */
-  tx?: TransactionContext;
-}
-
-interface LoadSendableCycleInput {
-  churchId: ChurchId;
-  cycleId: CycleId;
-  timeZone: string;
-  tx: TransactionContext;
-}
-
-interface SendableCycle {
-  cycle: Cycle;
-  draftEvents: EventWithEventTimeBlocks[];
-}
-
-interface EnqueueCycleReadyInput {
-  churchId: ChurchId;
-  cycleId: CycleId;
-  tx: TransactionContext;
-}
-
-interface DbCycleManagerDependencies {
-  cycleRepository: CycleRepository;
-  eventRepository: PlanningEventRepository;
-  churchRepository: ChurchRepository;
-  unitOfWork: UnitOfWork;
-  participationRepository: MinistryParticipationRepository;
-  staffingSeeder: UsualSetupStaffingSeeder;
-  volunteerRepository: VolunteerRepository;
-  notifications: IChurchNotifications;
-}
-
 /** The pre-fill input for every block of the Events Send schedules. */
 function seedBlocksOf(
   draftEvents: EventWithEventTimeBlocks[],
@@ -155,7 +113,7 @@ export class DbCycleManager implements ICycleManager {
   private readonly churchRepository: ChurchRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly participationRepository: MinistryParticipationRepository;
-  private readonly staffingSeeder: UsualSetupStaffingSeeder;
+  private readonly staffingSeeder: IUsualSetupStaffingSeeder;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly notifications: IChurchNotifications;
 
@@ -305,8 +263,16 @@ export class DbCycleManager implements ICycleManager {
       churchId: input.churchId,
       cycleId: input.cycleId,
     });
+    // A cancelled Event takes its EventTimeBlocks with it, whatever theirs say.
+    const planned = events.filter(({ event }) => event.status !== 'cancelled');
+    const counts = {
+      eventCount: planned.length,
+      eventTimeBlockCount: planned
+        .flatMap(({ eventTimeBlocks }) => eventTimeBlocks)
+        .filter(({ status }) => status !== 'cancelled').length,
+    };
 
-    return { cycle, events };
+    return { cycle, events, counts };
   }
 
   async getSendSummary(

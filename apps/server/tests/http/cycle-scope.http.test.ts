@@ -12,8 +12,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AssignController } from '@/api/controllers/assign-controller';
-import { PrepareController } from '@/api/controllers/prepare-controller';
 import { DbAvailabilityCheckManager } from '@/application';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -31,9 +29,12 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -71,16 +72,18 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const assign = new AssignController({
-    participationManager: managers.participationManager,
+  const assign = new AssignControllers({
+    sessionGateway: testSessionGateway(),
+    ...managers.participationModules,
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
     config: withAllParkedOn(appConfig),
   });
-  const prepare = new PrepareController({
+  const prepare = new PrepareControllers({
+    sessionGateway: testSessionGateway(),
     config: appConfig,
-    participationManager: managers.participationManager,
+    ...managers.participationModules,
     availabilityCheckManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,

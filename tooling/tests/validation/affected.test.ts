@@ -2,12 +2,13 @@ import { describe, expect, it } from 'bun:test';
 import {
   classifyChanges,
   explainPlan,
-  formatTimingSummary,
   isScriptsOnlyAddition,
   parseArguments,
   readSeedImpactTrailers,
 } from '../../validation/affected';
+import type { TestLayer } from '../../validation/affected-plan';
 import { CRITICAL_SMOKE_SPEC_PATHS } from '../../validation/journey-map';
+import type { SeedImpactArea } from '../../validation/seed-impact';
 
 describe('parseArguments', () => {
   it('defaults to no base ref for a local working-tree diff', () => {
@@ -55,7 +56,7 @@ describe('classifyChanges', () => {
       changedPaths: ['apps/web/src/utils/format-volunteer-initials.ts'],
     });
 
-    expect(plan.workspaceNames).toEqual(['web']);
+    expect(plan.workspaceNames).toEqual(['@church/web']);
     expect(plan.testLayers).toEqual(['test:unit']);
     expect(plan.requiresFullE2e).toBe(false);
   });
@@ -65,7 +66,7 @@ describe('classifyChanges', () => {
       changedPaths: ['packages/core/src/entity.ts'],
     });
 
-    expect(plan.workspaceNames).toEqual(['@church/core', 'server']);
+    expect(plan.workspaceNames).toEqual(['@church/core', '@church/server']);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 
@@ -78,9 +79,9 @@ describe('classifyChanges', () => {
     expect(plan.workspaceNames).toEqual([
       '@church/auth',
       '@church/db',
+      '@church/server',
       '@church/time',
-      'server',
-      'web',
+      '@church/web',
     ]);
   });
 
@@ -216,7 +217,6 @@ describe('classifyChanges', () => {
   it('selects the route-protection journey for the authenticated guard, sign-in route, and landing redirect', () => {
     for (const changedPath of [
       'apps/web/src/routes/app.tsx',
-      'apps/web/src/routes/login.tsx',
       'apps/web/src/shared/utils/return-target.ts',
       'apps/web/src/routes/app/_active-church/index.tsx',
     ]) {
@@ -227,6 +227,18 @@ describe('classifyChanges', () => {
       ]);
       expect(plan.missingJourneyMappings).toEqual([]);
     }
+  });
+
+  it('selects the route-protection and boot-shell journeys for the sign-in route', () => {
+    const plan = classifyChanges({
+      changedPaths: ['apps/web/src/routes/login.tsx'],
+    });
+
+    expect(plan.e2eSpecPaths).toEqual([
+      'tests/identity/route-protection.spec.ts',
+      'tests/identity/sign-in-boot-shell.spec.ts',
+    ]);
+    expect(plan.missingJourneyMappings).toEqual([]);
   });
 
   it('selects the transfer journey for the volunteer-transfer feature and its transfer manager', () => {
@@ -243,22 +255,26 @@ describe('classifyChanges', () => {
     }
   });
 
-  it('selects the Church Invitation and transfer journeys for the shared redemption controller', () => {
-    const plan = classifyChanges({
-      changedPaths: [
-        'apps/server/src/api/controllers/redemption-controller.ts',
-      ],
-    });
+  it('selects the Church Invitation and transfer journeys for each redemption controller', () => {
+    for (const changedPath of [
+      'apps/server/src/api/auth/require-redeemer.ts',
+      'apps/server/src/api/controllers/church-invitation-redemption-controller.ts',
+      'apps/server/src/api/controllers/ministry-invitation-redemption-controller.ts',
+      'apps/server/src/api/controllers/volunteer-transfer-controller.ts',
+      'apps/server/src/api/controllers/redemption-debug-controller.ts',
+    ]) {
+      const plan = classifyChanges({ changedPaths: [changedPath] });
 
-    expect(plan.e2eSpecPaths).toEqual([
-      'tests/identity/first-admin-onboarding.spec.ts',
-      'tests/identity/invitation-journey.spec.ts',
-      'tests/identity/redemption-church-only-sign-in.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
-      'tests/identity/redemption-new-user.spec.ts',
-      'tests/identity/volunteer-transfer-journey.spec.ts',
-    ]);
-    expect(plan.missingJourneyMappings).toEqual([]);
+      expect(plan.e2eSpecPaths).toEqual([
+        'tests/identity/first-admin-onboarding.spec.ts',
+        'tests/identity/invitation-journey.spec.ts',
+        'tests/identity/redemption-church-only-sign-in.spec.ts',
+        'tests/identity/redemption-existing-member.spec.ts',
+        'tests/identity/redemption-new-user.spec.ts',
+        'tests/identity/volunteer-transfer-journey.spec.ts',
+      ]);
+      expect(plan.missingJourneyMappings).toEqual([]);
+    }
   });
 
   it('selects the Church Invitation journeys for a redemption API client change', () => {
@@ -461,17 +477,29 @@ describe('classifyChanges', () => {
     expect(plan.missingJourneyMappings).toEqual([]);
   });
 
-  it('selects only the notification-bell journey for the bell, inbox route, and inbox hook', () => {
+  it('selects only the notification-bell journey for the inbox route', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'apps/web/src/routes/app/_active-church/notifications.tsx',
+      ],
+    });
+
+    expect(plan.e2eSpecPaths).toEqual([
+      'tests/volunteer-dashboard/us-notification-bell.spec.ts',
+    ]);
+    expect(plan.missingJourneyMappings).toEqual([]);
+  });
+
+  it('selects the notification-bell and planning handoff journeys for the notifications feature', () => {
     for (const changedPath of [
-      'apps/web/src/features/volunteers/components/notification-bell.tsx',
-      'apps/web/src/routes/app/_active-church/notifications.tsx',
-      'apps/web/src/features/volunteers/components/notifications-inbox-section.tsx',
-      'apps/web/src/features/volunteers/hooks/use-notification-inbox.ts',
-      'apps/web/src/features/volunteers/lib/notification-navigation.ts',
+      'apps/web/src/features/notifications/components/notification-bell.tsx',
+      'apps/web/src/features/notifications/components/notifications-inbox-section.tsx',
+      'apps/web/src/features/notifications/hooks/use-notification-inbox.ts',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
       expect(plan.e2eSpecPaths).toEqual([
+        'tests/scheduling/us1-admin-plan.spec.ts',
         'tests/volunteer-dashboard/us-notification-bell.spec.ts',
       ]);
       expect(plan.missingJourneyMappings).toEqual([]);
@@ -542,26 +570,13 @@ describe('classifyChanges', () => {
     expect(plan.missingJourneyMappings).toEqual([]);
   });
 
-  it('selects the guard-matrix journey for the prepare route, and only the capability-index journey for the scheduling index route', () => {
+  it('selects the guard-matrix journey for the prepare route', () => {
     const preparePlan = classifyChanges({
       changedPaths: ['apps/web/src/routes/app/_active-church/schedules.tsx'],
     });
     expect(preparePlan.e2eSpecPaths).toContain(
       'tests/scheduling/planning-role-guard-matrix.spec.ts',
     );
-
-    // #288 — the index route's own spec (capability-index.spec.ts) is the
-    // only one that navigates to the bare `/scheduling` route this file
-    // renders; it no longer pulls in smoke/schedule-publish/guard-matrix via
-    // the removed broad `.../scheduling` prefix.
-    const indexPlan = classifyChanges({
-      changedPaths: [
-        'apps/web/src/routes/app/_active-church/scheduling/index.tsx',
-      ],
-    });
-    expect(indexPlan.e2eSpecPaths).toEqual([
-      'tests/scheduling/capability-index.spec.ts',
-    ]);
   });
 
   it('selects the builder journey for the cycle-builder hooks, volunteer-pool hook, drag-scroll hook, and builder utils', () => {
@@ -627,7 +642,7 @@ describe('classifyChanges', () => {
   it('selects the #217 guard/edge journeys for the church-admin, assign, and volunteer controllers', () => {
     const churchAdminPlan = classifyChanges({
       changedPaths: [
-        'apps/server/src/api/controllers/church-admin-controller.ts',
+        'apps/server/src/api/controllers/cycle-admin-controller.ts',
       ],
     });
     expect(churchAdminPlan.e2eSpecPaths).toEqual([
@@ -816,7 +831,7 @@ describe('classifyChanges', () => {
       {
         testLayer: 'test:unit',
         testPath: 'src/utils/format-volunteer-initials.unit.test.ts',
-        workspaceName: 'web',
+        workspaceName: '@church/web',
       },
     ]);
   });
@@ -832,7 +847,7 @@ describe('classifyChanges', () => {
       {
         testLayer: 'test:integration',
         testPath: 'tests/application/planning-phase3.managers.test.ts',
-        workspaceName: 'server',
+        workspaceName: '@church/server',
       },
     ]);
   });
@@ -902,7 +917,7 @@ describe('classifyChanges', () => {
     expect(plan.workspaceSelectionReasons).toContainEqual({
       changedPath: 'packages/core/src/entity.ts',
       detail: 'dependent-of:@church/core',
-      workspaceName: 'server',
+      workspaceName: '@church/server',
     });
   });
 
@@ -921,13 +936,13 @@ describe('classifyChanges', () => {
       changedPath: 'packages/core/src/entity.ts',
       detail: 'dependent-of:@church/core',
       testLayer: 'test:unit',
-      workspaceName: 'server',
+      workspaceName: '@church/server',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
       changedPath: 'packages/core/src/entity.ts',
       detail: 'dependent-of:@church/core',
       testLayer: 'test:integration',
-      workspaceName: 'server',
+      workspaceName: '@church/server',
     });
   });
 
@@ -946,6 +961,40 @@ describe('classifyChanges', () => {
       testLayer: 'test:integration',
       workspaceName: '@church/config',
     });
+  });
+
+  it('maps index.html and the first-paint stylesheet to the boot-shell journey', () => {
+    const plan = classifyChanges({
+      changedPaths: ['apps/web/index.html', 'apps/web/src/first-paint.css'],
+    });
+
+    expect(plan.e2eSpecPaths).toEqual([
+      'tests/identity/sign-in-boot-shell.spec.ts',
+    ]);
+    expect(plan.missingJourneyMappings).toEqual([]);
+  });
+
+  it('keeps the critical smoke set for a shared control the sign-in forms are built from', () => {
+    const plan = classifyChanges({
+      changedPaths: ['apps/web/src/components/ui/input.tsx'],
+    });
+
+    expect(plan.e2eSpecPaths).toEqual(
+      [
+        'tests/identity/sign-in-boot-shell.spec.ts',
+        ...CRITICAL_SMOKE_SPEC_PATHS,
+      ].sort(),
+    );
+  });
+
+  it('treats an unmapped web stylesheet as a production change', () => {
+    const plan = classifyChanges({
+      changedPaths: ['apps/web/src/features/some-page.css'],
+    });
+
+    expect(plan.missingJourneyMappings).toEqual([
+      'apps/web/src/features/some-page.css',
+    ]);
   });
 
   it('records the critical-smoke-fallback reason for an unmapped production change', () => {
@@ -1018,14 +1067,14 @@ describe('explainPlan', () => {
     const explanation = explainPlan({ baseRef: 'develop', plan });
 
     expect(explanation).toContain('Base ref: develop');
-    expect(explanation).toContain('web');
+    expect(explanation).toContain('@church/web');
     expect(explanation).toContain(
       'direct <- apps/web/src/shared/utils/active-church-switch.ts',
     );
     expect(explanation).toContain('Test layers selected:');
     expect(explanation).toContain('  - test:unit');
     expect(explanation).toContain(
-      'direct <- apps/web/src/shared/utils/active-church-switch.ts (web)',
+      'direct <- apps/web/src/shared/utils/active-church-switch.ts (@church/web)',
     );
     expect(explanation).toContain(
       'tests/identity/active-church-switching.spec.ts',
@@ -1077,52 +1126,8 @@ describe('explainPlan', () => {
   });
 });
 
-describe('formatTimingSummary', () => {
-  it('renders a markdown table with each check and its elapsed seconds', () => {
-    const summary = formatTimingSummary({
-      timings: [
-        { label: 'lint', ms: 1234 },
-        { label: 'typecheck', ms: 5000 },
-      ],
-    });
-
-    expect(summary).toBe(
-      [
-        '| Check | Elapsed |',
-        '| --- | --- |',
-        '| lint | 1.2s |',
-        '| typecheck | 5.0s |',
-      ].join('\n'),
-    );
-  });
-
-  it('renders just the header rows for no timings', () => {
-    expect(formatTimingSummary({ timings: [] })).toBe(
-      ['| Check | Elapsed |', '| --- | --- |'].join('\n'),
-    );
-  });
-
-  it('renders a skipped check as "skipped" instead of a zero duration', () => {
-    const summary = formatTimingSummary({
-      timings: [
-        { label: 'lint', ms: 0, skipped: true },
-        { label: 'typecheck', ms: 5000 },
-      ],
-    });
-
-    expect(summary).toBe(
-      [
-        '| Check | Elapsed |',
-        '| --- | --- |',
-        '| lint | skipped |',
-        '| typecheck | 5.0s |',
-      ].join('\n'),
-    );
-  });
-});
-
 describe('server test routing', () => {
-  it.each([
+  it.each<[string, TestLayer]>([
     [
       'apps/server/tests/seeds/minimal-church.integration.test.ts',
       'test:integration',
@@ -1144,12 +1149,12 @@ describe('server test routing', () => {
     expect(plan.testTargets).toContainEqual({
       testLayer,
       testPath: changedPath.replace('apps/server/', ''),
-      workspaceName: 'server',
+      workspaceName: '@church/server',
     });
     expect(plan.testTargets.at(0)).toEqual({
       testLayer,
       testPath: changedPath.replace('apps/server/', ''),
-      workspaceName: 'server',
+      workspaceName: '@church/server',
     });
   });
 });
@@ -1161,7 +1166,7 @@ describe('deleted paths', () => {
       deletedPaths: ['apps/server/tests/seeds/retired.integration.test.ts'],
     });
 
-    expect(plan.workspaceNames).toContain('server');
+    expect(plan.workspaceNames).toContain('@church/server');
     expect(plan.testTargets).toEqual([]);
   });
 
@@ -1171,7 +1176,7 @@ describe('deleted paths', () => {
       deletedPaths: ['apps/server/src/scripts/seed-dev-users.ts'],
     });
 
-    expect(plan.workspaceNames).toContain('server');
+    expect(plan.workspaceNames).toContain('@church/server');
     expect(plan.missingJourneyMappings).toEqual([]);
     expect(plan.e2eSpecPaths).toEqual([]);
   });
@@ -1199,7 +1204,7 @@ describe('deleted paths', () => {
 });
 
 describe('seed impact', () => {
-  it.each([
+  it.each<[SeedImpactArea, string]>([
     ['schema', 'packages/db/src/schema/volunteer.ts'],
     ['schema', 'packages/db/src/migrations/0099_next.sql'],
     [
@@ -1384,7 +1389,9 @@ describe('init-system journey mapping', () => {
 describe('classifyChanges test narrowing', () => {
   const webTest = 'apps/web/tests/components/foo.component.test.tsx';
   const webTargets = (plan: ReturnType<typeof classifyChanges>) =>
-    plan.testTargets.filter(({ workspaceName }) => workspaceName === 'web');
+    plan.testTargets.filter(
+      ({ workspaceName }) => workspaceName === '@church/web',
+    );
 
   it('runs the whole web layer when a dependency source changes with a web test', () => {
     const plan = classifyChanges({
@@ -1412,7 +1419,7 @@ describe('classifyChanges test narrowing', () => {
       {
         testLayer: 'test:unit',
         testPath: 'tests/components/foo.component.test.tsx',
-        workspaceName: 'web',
+        workspaceName: '@church/web',
       },
     ]);
   });
@@ -1434,7 +1441,7 @@ describe('classifyChanges test narrowing', () => {
     });
 
     expect(plan.testTargets.map(({ workspaceName }) => workspaceName)).toEqual([
-      'server',
+      '@church/server',
     ]);
   });
 });
@@ -1492,7 +1499,7 @@ describe('package.json scripts-only addition', () => {
   it('keeps the full workspace selection for any other package.json change', () => {
     const plan = classifyChanges({ changedPaths: ['package.json'] });
 
-    expect(plan.workspaceNames).toContain('server');
+    expect(plan.workspaceNames).toContain('@church/server');
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
   });
 });

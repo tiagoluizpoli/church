@@ -22,7 +22,6 @@ import {
 import * as React from 'react';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
 import {
-  type CallerCapabilities,
   isAdminOrLeader,
   useCallerCapabilities,
 } from '../shared/hooks/use-caller-capabilities';
@@ -32,6 +31,19 @@ import { CommandPalette } from './command-palette';
 import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
 import UserMenu from './user-menu';
+import type {
+  AppShellProps,
+  BreadcrumbItemModel,
+  ChurchNameProps,
+  GetSelectChurchDestinationInput,
+  IsEntryActiveInput,
+  IsOpaqueIdSegmentInput,
+  NavEntry,
+  NavGroup,
+  NavGroupModel,
+  NavListProps,
+  ResolveBreadcrumbLabelInput,
+} from '@/components/app-shell.types';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -50,66 +62,7 @@ import {
 } from '@/components/ui/tooltip';
 import { activeChurchApi } from '@/utils/api-instances';
 
-export interface BreadcrumbSegmentOverride {
-  segment: string;
-  /** Null hides the segment's crumb. */
-  label: string | null;
-}
-
-interface AppShellProps {
-  children: React.ReactNode;
-  breadcrumbOverrides?: BreadcrumbSegmentOverride[];
-  notificationBell: React.ReactNode;
-}
-interface NavIconProps {
-  className?: string;
-}
-
-type NavGroup = 'home' | 'serving' | 'scheduling' | 'church';
-
-interface NavEntry {
-  group: NavGroup;
-  label: () => string;
-  to: string;
-  icon: React.ComponentType<NavIconProps>;
-  isVisible: (capabilities: CallerCapabilities) => boolean;
-}
-
-interface IsOpaqueIdSegmentInput {
-  segment: string;
-}
-
-interface IsEntryActiveInput {
-  pathname: string;
-  entry: NavEntry;
-}
-
-interface ResolveBreadcrumbLabelInput {
-  segment: string;
-  overridesBySegment: Map<string, string | null>;
-}
-
-interface BreadcrumbItemModel {
-  label: string;
-  to: string;
-  isLast: boolean;
-}
-
-interface GetSelectChurchDestinationInput {
-  destination: string;
-}
-
-interface NavListProps {
-  groups: NavGroupModel[];
-  pathname: string;
-  variant: 'sidebar' | 'collapsed' | 'drawer';
-  onNavigate?: () => void;
-}
-
-interface NavGroupModel {
-  group: NavGroup;
-  entries: NavEntry[];
-}
+export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
 
 const APP_HOME = '/app';
 
@@ -220,6 +173,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   sectors: () => m.ministry_tab_sectors(),
   roles: () => m.ministry_tab_roles(),
   'usual-setup': () => m.ministry_tab_usual_setup(),
+  'event-groups': () => m.ministry_tab_event_groups(),
   settings: () => m.ministry_tab_settings(),
 };
 
@@ -264,10 +218,6 @@ function resolveBreadcrumbLabel({
   }
 
   return toBreadcrumbLabel({ segment });
-}
-
-interface ChurchNameProps {
-  name: string | null;
 }
 
 function ChurchName({ name }: ChurchNameProps) {
@@ -473,11 +423,30 @@ export function AppShell({
       ]),
     [breadcrumbOverrides],
   );
+  // A Schedule is Ministry × Cycle; the Ministry has no intermediate page.
+  const isSchedulePath = pathSegments[0] === 'schedules';
+  // From the Schedule on, the screen switch navigates: these crumbs only say where you are.
+  const scheduleScreenCrumb =
+    isSchedulePath && pathSegments.length >= 3 && pathSegments[3] !== 'assign'
+      ? [
+          {
+            key: 'schedule-screen',
+            label: m.schedule_switch_prepare(),
+            to: `${APP_HOME}/${pathSegments.slice(0, 3).join('/')}`,
+            isLast: pathSegments.length === 3,
+            linked: false,
+          },
+        ]
+      : [];
   const breadcrumbs: BreadcrumbItemModel[] = [
-    { label: m.nav_home(), to: APP_HOME, isLast: pathSegments.length === 0 },
+    {
+      key: APP_HOME,
+      label: m.nav_home(),
+      to: APP_HOME,
+      isLast: pathSegments.length === 0,
+      linked: true,
+    },
     ...pathSegments.flatMap((segment, index) => {
-      // A Schedule is Ministry × Cycle; the Ministry has no intermediate page.
-      const isSchedulePath = pathSegments[0] === 'schedules';
       if (isSchedulePath && index === 1) return [];
       const segmentLabel = resolveBreadcrumbLabel({
         segment,
@@ -497,13 +466,16 @@ export function AppShell({
       }
 
       const to = `${APP_HOME}/${pathSegments.slice(0, index + 1).join('/')}`;
-      return [
-        {
-          label,
-          to,
-          isLast: index === pathSegments.length - 1,
-        },
-      ];
+      const crumb = {
+        key: to,
+        label,
+        to,
+        isLast: index === pathSegments.length - 1,
+        linked: !(isSchedulePath && index >= 2),
+      };
+      return isSchedulePath && index === 2
+        ? [{ ...crumb, isLast: false }, ...scheduleScreenCrumb]
+        : [crumb];
     }),
   ];
 
@@ -652,13 +624,17 @@ export function AppShell({
                 {breadcrumbs.map((crumb, index) => {
                   const isLast = crumb.isLast;
                   return (
-                    <React.Fragment key={crumb.to}>
+                    <React.Fragment key={crumb.key}>
                       {index > 0 && <BreadcrumbSeparator />}
                       <BreadcrumbItem>
                         {isLast ? (
                           <BreadcrumbPage className="font-semibold">
                             {crumb.label}
                           </BreadcrumbPage>
+                        ) : !crumb.linked ? (
+                          <span className="text-muted-foreground">
+                            {crumb.label}
+                          </span>
                         ) : (
                           <BreadcrumbLink
                             render={

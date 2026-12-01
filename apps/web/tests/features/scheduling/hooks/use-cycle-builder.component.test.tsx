@@ -3,12 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CycleBuilderHeader } from '@/features/scheduling/components/builder/cycle-builder-header';
+import { EscalaMeter } from '@/features/scheduling/components/builder/cycle-builder-work-bar';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
-import {
-  summarizeCycleCounts,
-  summarizeCycleStaffing,
-} from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import { summarizeCycleStaffing } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
 import type {
   GetCycleBuilderData200,
   GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItem,
@@ -101,6 +98,7 @@ function makeCycleBuilderData(): GetCycleBuilderData200 {
               requirements: [],
             },
             included: true,
+            cancelled: false,
             shifts: [
               {
                 shift: {
@@ -186,10 +184,7 @@ function StaffingBoard() {
   const staffing = summarizeCycleStaffing({ data });
   return (
     <>
-      <CycleBuilderHeader
-        staffing={staffing}
-        counts={summarizeCycleCounts({ data, assignedCount: staffing.filled })}
-      />
+      <EscalaMeter staffing={staffing} />
       <button
         type="button"
         onClick={() =>
@@ -206,7 +201,7 @@ function StaffingBoard() {
 }
 
 describe('useCycleBuilder optimistic assignments', () => {
-  it('updates the header total when an Assignment is made', async () => {
+  it('updates the Vagas meter as soon as an Assignment is made', async () => {
     const pending = defer<unknown>();
     adminApiMock.createParticipationAssignment.mockReturnValue(pending.promise);
     const client = new QueryClient({
@@ -217,17 +212,26 @@ describe('useCycleBuilder optimistic assignments', () => {
         <StaffingBoard />
       </QueryClientProvider>,
     );
-    expect(
-      await screen.findByText(
-        m.builder_header_filled({ filled: 1, needed: 2 }),
-      ),
-    ).toBeVisible();
+    const meter = await screen.findByRole('progressbar', {
+      name: m.builder_meter_places(),
+    });
+    expect(meter).toHaveAttribute(
+      'aria-valuetext',
+      m.builder_header_filled({ filled: 1, needed: 2 }),
+    );
+    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
+      '1/2',
+    );
     screen.getByRole('button', { name: 'Assign Bruno' }).click();
-    expect(
-      await screen.findByText(
+    await waitFor(() =>
+      expect(meter).toHaveAttribute(
+        'aria-valuetext',
         m.builder_header_filled({ filled: 2, needed: 2 }),
       ),
-    ).toBeVisible();
+    );
+    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
+      '2/2',
+    );
     pending.resolve({});
   });
 
@@ -284,6 +288,8 @@ describe('useCycleBuilder optimistic assignments', () => {
     if (!item || !block) throw new Error('Missing Event fixture');
     if (scope === 'event') item.event.status = 'cancelled';
     else block.eventTimeBlock.status = 'cancelled';
+    // The server flags a block cancelled by either (#1123).
+    block.cancelled = true;
     adminApiMock.getCycleBuilderData.mockResolvedValue(data);
     const { result } = renderCycleBuilder();
     await waitFor(() => expect(result.current.data).toBeDefined());

@@ -23,12 +23,15 @@ import {
 } from '@/components/workspace-page';
 import { formatCycleDateRange } from '@/features/scheduling/components/builder/cycle-builder-header';
 import { ScheduleStatus } from '@/features/scheduling/components/prepare/schedule-rows';
+import type {
+  FilterBarProps,
+  SchedulesListPageProps,
+} from '@/features/scheduling/components/prepare/schedules-list-page.types';
 import {
   type ScheduleFilters,
   useScheduleList,
 } from '@/features/scheduling/hooks/use-schedule';
 import {
-  type ListSchedules200Options,
   type ListSchedules200SchedulesItem,
   ListSchedulesPeriod,
   ListSchedulesStage,
@@ -82,27 +85,36 @@ function CycleCell({ cycle }: ListSchedules200SchedulesItem) {
   );
 }
 
-function OpenAction(row: ListSchedules200SchedulesItem) {
-  return (
-    <Link
-      to="/app/schedules/$ministryId/$cycleId"
-      params={{ ministryId: row.ministry.id, cycleId: row.cycle.id }}
-      aria-label={m.schedules_open_label({ name: titleOf(row) })}
-      className={buttonVariants({
-        variant: 'outline',
-        size: 'xs',
-        className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
-      })}
-    >
-      {m.schedules_open()}
-    </Link>
-  );
-}
+const screenLink = buttonVariants({
+  variant: 'outline',
+  size: 'xs',
+  className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
+});
 
-interface FilterBarProps {
-  filters: ScheduleFilters;
-  options?: ListSchedules200Options;
-  onChange: (filters: ScheduleFilters) => void;
+/** Both screens of the Schedule, as its switch names them: pick blocks, or place people. */
+function OpenAction(row: ListSchedules200SchedulesItem) {
+  const params = { ministryId: row.ministry.id, cycleId: row.cycle.id };
+  const name = titleOf(row);
+  return (
+    <span className="flex justify-end gap-2">
+      <Link
+        to="/app/schedules/$ministryId/$cycleId"
+        params={params}
+        aria-label={m.schedules_open_prepare_label({ name })}
+        className={screenLink}
+      >
+        {m.schedule_switch_prepare()}
+      </Link>
+      <Link
+        to="/app/schedules/$ministryId/$cycleId/assign"
+        params={params}
+        aria-label={m.schedules_open_assign_label({ name })}
+        className={screenLink}
+      >
+        {m.schedule_switch_assign()}
+      </Link>
+    </span>
+  );
 }
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
@@ -248,11 +260,6 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
       </div>
     </form>
   );
-}
-
-interface SchedulesListPageProps {
-  filters: ScheduleFilters;
-  onFiltersChange: (filters: ScheduleFilters) => void;
 }
 
 /** The caller's Schedules in server order: actionable stages first, Past behind the Period filter. */

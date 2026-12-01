@@ -1,9 +1,10 @@
-# VPS alert channels and outside watchdog (#919). Runbook: docs/operations/alerting.md.
+# VPS alert channels and outside watchdog (#919), and the VPS log shipper (#920).
+# Runbooks: docs/operations/alerting.md, docs/operations/observability.md.
 # Deployed as the Dokploy compose "observability" (VPS, Products). NTFY_AUTH_* come
 # from the Dokploy environment as single-quoted literals (bcrypt hashes contain $).
 services:
   ntfy:
-    image: binwiederhier/ntfy:v2.38.1
+    image: binwiederhier/ntfy:v2.38.3
     command: serve
     restart: unless-stopped
     environment:
@@ -34,6 +35,91 @@ services:
       UPTIME_KUMA_PORT: "3002"
     volumes:
       - uptime-kuma-data:/app/data
+  # Ships staging and production logs to Loki on the homelab over the tailnet.
+  # Host networking, like Kuma: FORWARD drops tailnet traffic from compose networks.
+  # Same config as the homelab's (homelab.compose.yml), held equal by
+  # tooling/tests/deployment/observability-compose.test.ts.
+  alloy:
+    image: grafana/alloy:v1.22.0
+    restart: unless-stopped
+    mem_limit: 256m
+    network_mode: host
+    # The loki.write WAL (disk buffer for outages) is experimental in v1.22.
+    # Alloy's own UI listens on the tailnet address only.
+    command: ["run", "--storage.path=/var/lib/alloy", "--stability.level=experimental", "--server.http.listen-addr=100.119.105.21:12345", "/etc/alloy/config.alloy"]
+    environment:
+      LOKI_PUSH_URL: http://100.82.30.95:3100/loki/api/v1/push
+    configs:
+      - source: alloy
+        target: /etc/alloy/config.alloy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy
+    # No HTTP client in the image: bash asks Alloy's own /-/ready.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/100.119.105.21/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
 volumes:
   ntfy-data:
   uptime-kuma-data:
+  alloy-data:
+configs:
+  alloy:
+    content: |
+      // Ships the stdout of containers labelled church.environment
+      // (deployment/compose.yml: migrate and server) to Loki.
+      discovery.docker "church" {
+        host = "unix:///var/run/docker.sock"
+        filter {
+          name   = "label"
+          values = ["church.environment"]
+        }
+      }
+
+      discovery.relabel "church" {
+        targets = discovery.docker.church.targets
+        rule {
+          source_labels = ["__meta_docker_container_label_church_environment"]
+          target_label  = "environment"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_church_revision"]
+          target_label  = "revision"
+        }
+        rule {
+          source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+          target_label  = "service"
+        }
+      }
+
+      loki.source.docker "church" {
+        host       = "unix:///var/run/docker.sock"
+        targets    = discovery.relabel.church.output
+        forward_to = [loki.process.pino.receiver]
+      }
+
+      // reqId (the trace id) becomes structured metadata: | reqId="<id>".
+      loki.process "pino" {
+        stage.json {
+          expressions = { reqId = "reqId" }
+        }
+        stage.structured_metadata {
+          values = { reqId = "" }
+        }
+        forward_to = [loki.write.loki.receiver]
+      }
+
+      loki.write "loki" {
+        endpoint {
+          url                 = sys.env("LOKI_PUSH_URL")
+          max_backoff_period  = "5m"
+          max_backoff_retries = 0
+        }
+        // Buffers on disk while Loki is unreachable.
+        wal {
+          enabled         = true
+          max_segment_age = "24h"
+        }
+      }

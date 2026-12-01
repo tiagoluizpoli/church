@@ -3,6 +3,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  SHARED_DATABASE_PASSWORD,
+  sharedValuesContent,
+} from './shared-values-fixture';
 
 /**
  * The failure paths `db:bootstrap` reports before it touches PostgreSQL;
@@ -78,5 +82,22 @@ describe('db:bootstrap', () => {
 
     expect(result.status).toBe(1);
     expect(result.output).toContain('bun run env:local');
+  });
+
+  it('names the unreachable shared services in shared mode instead of suggesting db:start', () => {
+    writeFileSync(
+      join(checkout, '.git', 'church-shared.env'),
+      sharedValuesContent(),
+    );
+    execFileSync('bun', [LOCAL_ENV_SCRIPT], { cwd: checkout, stdio: 'ignore' });
+
+    const result = run();
+
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      'shared database server db.shared.invalid:6543 and storage https://storage.shared.invalid',
+    );
+    expect(result.output).not.toContain('bun run db:start');
+    expect(result.output).not.toContain(SHARED_DATABASE_PASSWORD);
   });
 });

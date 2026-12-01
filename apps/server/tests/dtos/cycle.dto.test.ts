@@ -13,38 +13,38 @@ import { EventTimeBlock } from '@/domain/entities/event-time-block';
 function createCycle() {
   return new Cycle({
     props: {
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       name: 'July 2026',
       startDate: parseCalendarDay({ value: '2026-07-01' }),
       endDate: parseCalendarDay({ value: '2026-08-01' }),
     },
-    id: '22222222-2222-2222-2222-222222222222',
+    id: '22222222-2222-4222-8222-222222222222',
   });
 }
 
 function createEvent() {
   return new Event({
     props: {
-      churchId: '11111111-1111-1111-1111-111111111111',
-      cycleId: '22222222-2222-2222-2222-222222222222',
+      churchId: '11111111-1111-4111-8111-111111111111',
+      cycleId: '22222222-2222-4222-8222-222222222222',
       title: 'Sunday Service',
       start: parseInstant({ value: '2026-07-05T13:00:00.000Z' }),
       end: parseInstant({ value: '2026-07-05T15:00:00.000Z' }),
     },
-    id: '33333333-3333-3333-3333-333333333333',
+    id: '33333333-3333-4333-8333-333333333333',
   });
 }
 
 function createEventTimeBlock() {
   return new EventTimeBlock({
     props: {
-      churchId: '11111111-1111-1111-1111-111111111111',
-      eventId: '33333333-3333-3333-3333-333333333333',
+      churchId: '11111111-1111-4111-8111-111111111111',
+      eventId: '33333333-3333-4333-8333-333333333333',
       startTime: parseInstant({ value: '2026-07-05T13:00:00.000Z' }),
       endTime: parseInstant({ value: '2026-07-05T14:00:00.000Z' }),
       label: 'Worship',
     },
-    id: '44444444-4444-4444-4444-444444444444',
+    id: '44444444-4444-4444-8444-444444444444',
   });
 }
 
@@ -54,8 +54,8 @@ describe('cycleMapper', () => {
 
     const response = cycleMapper.toResponse(cycle);
 
-    expect(response.id).toBe('22222222-2222-2222-2222-222222222222');
-    expect(response.churchId).toBe('11111111-1111-1111-1111-111111111111');
+    expect(response.id).toBe('22222222-2222-4222-8222-222222222222');
+    expect(response.churchId).toBe('11111111-1111-4111-8111-111111111111');
     expect(response.name).toBe('July 2026');
     expect(response.startDate).toBe('2026-07-01');
     expect(response.endDate).toBe('2026-08-01');
@@ -74,7 +74,7 @@ describe('cycleMapper', () => {
     const response = cycleMapper.listToResponse({
       cycles: [createCycle()],
       counts,
-      eventCounts: { '22222222-2222-2222-2222-222222222222': 4 },
+      eventCounts: { '22222222-2222-4222-8222-222222222222': 4 },
       pastMatching: 0,
       currentCycleId: null,
       next: {
@@ -85,7 +85,7 @@ describe('cycleMapper', () => {
     });
 
     expect(response.cycles).toHaveLength(1);
-    expect(response.cycles[0]?.id).toBe('22222222-2222-2222-2222-222222222222');
+    expect(response.cycles[0]?.id).toBe('22222222-2222-4222-8222-222222222222');
     expect(response.counts).toEqual(counts);
     expect(response.cycles[0]?.eventCount).toBe(4);
   });
@@ -113,13 +113,13 @@ describe('cycleMapper', () => {
     const eventTimeBlockOne = createEventTimeBlock();
     const eventTimeBlockTwo = new EventTimeBlock({
       props: {
-        churchId: '11111111-1111-1111-1111-111111111111',
-        eventId: '33333333-3333-3333-3333-333333333333',
+        churchId: '11111111-1111-4111-8111-111111111111',
+        eventId: '33333333-3333-4333-8333-333333333333',
         startTime: parseInstant({ value: '2026-07-05T14:00:00.000Z' }),
         endTime: parseInstant({ value: '2026-07-05T15:00:00.000Z' }),
         label: 'Fellowship',
       },
-      id: '55555555-5555-5555-5555-555555555555',
+      id: '55555555-5555-4555-8555-555555555555',
     });
 
     const response = cycleMapper.detailsToResponse({
@@ -127,12 +127,18 @@ describe('cycleMapper', () => {
       events: [
         { event, eventTimeBlocks: [eventTimeBlockOne, eventTimeBlockTwo] },
       ],
+      counts: { eventCount: 1, eventTimeBlockCount: 2 },
     });
 
-    expect(response.cycle.id).toBe('22222222-2222-2222-2222-222222222222');
+    expect(response.counts).toEqual({
+      eventCount: 1,
+      eventTimeBlockCount: 2,
+    });
+
+    expect(response.cycle.id).toBe('22222222-2222-4222-8222-222222222222');
     expect(response.events).toHaveLength(1);
     expect(response.events[0]?.event.id).toBe(
-      '33333333-3333-3333-3333-333333333333',
+      '33333333-3333-4333-8333-333333333333',
     );
     expect(response.events[0]?.eventTimeBlocks).toHaveLength(2);
     expect(
@@ -140,8 +146,8 @@ describe('cycleMapper', () => {
         (eventTimeBlock) => eventTimeBlock.id,
       ),
     ).toEqual([
-      '44444444-4444-4444-4444-444444444444',
-      '55555555-5555-5555-5555-555555555555',
+      '44444444-4444-4444-8444-444444444444',
+      '55555555-5555-4555-8555-555555555555',
     ]);
   });
 
@@ -151,6 +157,7 @@ describe('cycleMapper', () => {
     const response = cycleMapper.detailsToResponse({
       cycle,
       events: [],
+      counts: { eventCount: 0, eventTimeBlockCount: 0 },
     });
 
     expect(response.events).toEqual([]);
@@ -163,6 +170,7 @@ describe('cycleMapper', () => {
     const response = cycleMapper.detailsToResponse({
       cycle,
       events: [{ event, eventTimeBlocks: [] }],
+      counts: { eventCount: 1, eventTimeBlockCount: 0 },
     });
 
     expect(response.events).toHaveLength(1);

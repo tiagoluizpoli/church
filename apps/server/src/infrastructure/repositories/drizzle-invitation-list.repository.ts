@@ -4,6 +4,7 @@ import {
   ministry,
   ministryInvitation,
   ministryInvitationRole,
+  outboxInvitationSubject,
   outboxMessage,
   role,
   user,
@@ -32,52 +33,35 @@ import type {
   InvitationClosure,
   InvitationEmailDelivery,
   InvitationListCounts,
-  InvitationListFilters,
-  InvitationListKind,
   InvitationListOptions,
   InvitationListRole,
   InvitationListRow,
   InvitationListRowsPage,
-  InvitationListScope,
 } from '../../domain/entities/invitation-list-item';
 import { MinistryInvitationNotFoundError } from '../../domain/errors/ministry-invitation-not-found';
 import {
   decodeInvitationListCursor,
   encodeInvitationListCursor,
-  type InvitationListCursorPosition,
 } from '../../domain/invitation-list-cursor';
-import { projectInvitationEmailDelivery } from '../../domain/services/invitation-email-delivery';
+import { projectInvitationEmailDelivery } from '../../domain/services/invitations/invitation-email-delivery';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  AfterCursorInput,
+  ChurchStatus,
+  ClosureFacts,
+  ClosuresInput,
+  CountScopeInput,
+  DeliveryFacts,
+  DeliveryLookupInput,
+  DrizzleInvitationListRepositoryInput,
+  FilterOptionsInput,
+  IsBeforeInput,
+  KindQueryInput,
+  MinistryQueryInput,
+  RolesByInvitationInput,
+  TallyInput,
+} from './drizzle-invitation-list.repository.types';
 import { containsPattern, getClient } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleInvitationListRepositoryInput {
-  db: AnyDrizzleDb;
-}
-
-interface KindQueryInput {
-  churchId: string;
-  limit: number;
-  position?: InvitationListCursorPosition;
-  filters: InvitationListFilters;
-  now: Date;
-}
-
-interface MinistryQueryInput extends KindQueryInput {
-  ministryIds?: string[];
-}
-
-interface DeliveryFacts {
-  latest: Map<string, InvitationEmailDelivery>;
-  lastSent: Map<string, Date>;
-}
-
-interface DeliveryLookupInput {
-  churchId: string;
-  ministryInvitationIds: string[];
-  churchInvitationIds: string[];
-  /** Ministry row id → its paired Church Invitation, whose T1 may deliver it. */
-  pairedParents: Map<string, string>;
-}
 
 const NO_OFFERS: InvitationListCounts = {
   pending: 0,
@@ -104,59 +88,6 @@ const DISPLAY_STATUS = {
 
 const inviter = alias(user, 'inviter');
 const invitee = alias(user, 'invitee');
-
-interface FilterOptionsInput {
-  churchId: string;
-  scope: InvitationListScope;
-}
-
-interface CountScopeInput extends FilterOptionsInput {
-  now: Date;
-}
-
-interface TallyInput {
-  status: SQL;
-  expiresAt: SQL;
-  /** Extra condition an offer must meet to count as pending or expired. */
-  outstanding?: SQL;
-}
-
-interface ClosuresInput {
-  churchId: string;
-  rows: { kind: InvitationListKind; id: string; closureFacts: ClosureFacts }[];
-}
-
-type ChurchStatus = 'pending' | 'accepted' | 'rejected' | 'canceled';
-
-/** What the row itself recorded about its closure; the audit trail adds the Ministry-side actor. */
-interface ClosureFacts {
-  status: ChurchStatus;
-  at?: Date;
-  actorId?: string;
-  reason?: string;
-}
-
-interface RowOrderKey {
-  createdAt: Date;
-  kind: InvitationListKind;
-  id: string;
-}
-
-interface IsBeforeInput {
-  a: RowOrderKey;
-  b: RowOrderKey;
-}
-
-interface AfterCursorInput {
-  kind: InvitationListKind;
-  position?: InvitationListCursorPosition;
-  createdAt: Parameters<typeof lt>[0];
-  id: Parameters<typeof lt>[0];
-}
-
-interface RolesByInvitationInput {
-  ids: string[];
-}
 
 /** Newest first; equal Instants fall back to kind then id, compared byte-wise like the SQL `COLLATE "C"`. */
 function isBefore({ a, b }: IsBeforeInput): boolean {
@@ -331,6 +262,7 @@ export class DrizzleInvitationListRepository
     };
     const client = getClient({ db: this.db });
     const [[ministryRow], [churchRow]] = await Promise.all([
+      // list-order: aggregate tally: one row
       client
         .select(
           tally({
@@ -352,7 +284,8 @@ export class DrizzleInvitationListRepository
         ),
       // Standalone admin grants are never visible to a Ministry leader.
       scope.kind === 'church'
-        ? client
+        ? // list-order: aggregate tally: one row
+          client
             .select(
               tally({
                 status: sql`${churchInvitation.status}`,
@@ -460,6 +393,7 @@ export class DrizzleInvitationListRepository
     }
     const names = new Map<string, string>();
     if (actorIds.size > 0) {
+      // list-order: read into a Map of names by user id
       const users = await getClient({ db: this.db })
         .select({ id: user.id, name: user.name })
         .from(user)
@@ -728,48 +662,74 @@ export class DrizzleInvitationListRepository
   }: DeliveryLookupInput): Promise<DeliveryFacts> {
     const latest = new Map<string, InvitationEmailDelivery>();
     const lastSent = new Map<string, Date>();
-    const subjects: SQL[] = [];
-    if (ministryInvitationIds.length > 0) {
-      subjects.push(
-        sql`(${outboxMessage.kind} = 'invitation.chained' AND ${outboxMessage.payload} ->> 'ministryInvitationId' IN ${ministryInvitationIds})`,
-        sql`(${outboxMessage.kind} = 'notification' AND ${outboxMessage.payload} ->> 'kind' = 'ministry_invitation' AND ${outboxMessage.payload} -> 'data' ->> 'ministryInvitationId' IN ${ministryInvitationIds})`,
-      );
-    }
     const offerIds = [
       ...new Set([...churchInvitationIds, ...pairedParents.values()]),
     ];
-    if (offerIds.length > 0) {
-      subjects.push(
-        sql`(${outboxMessage.kind} = 'invitation.church-bootstrap' AND ${outboxMessage.payload} ->> 'churchInvitationId' IN ${offerIds})`,
-      );
-    }
-    if (subjects.length === 0) return { latest, lastSent };
+    const subjectIds = [...ministryInvitationIds, ...offerIds];
+    if (subjectIds.length === 0) return { latest, lastSent };
 
-    const rows = await getClient({ db: this.db })
-      .select()
+    const subject = outboxInvitationSubject(outboxMessage.payload);
+    // Mirrors the rows `projectInvitationEmailDelivery` reads as sent with a time.
+    const isSent = sql<boolean>`CASE WHEN ${outboxMessage.kind} = 'notification' THEN ${outboxMessage.channelOutcomes} ->> 'email' = 'delivered' AND COALESCE(${outboxMessage.emailDeliveredAt}, ${outboxMessage.sentAt}) IS NOT NULL ELSE ${outboxMessage.status} = 'sent' AND ${outboxMessage.sentAt} IS NOT NULL END`;
+    const newestFirst = sql`${outboxMessage.createdAt} DESC, ${outboxMessage.id} DESC`;
+    const client = getClient({ db: this.db });
+    const ranked = client
+      .select({
+        id: outboxMessage.id,
+        subjectId: subject.as('subject_id'),
+        kind: outboxMessage.kind,
+        status: outboxMessage.status,
+        channelOutcomes: outboxMessage.channelOutcomes,
+        sentAt: outboxMessage.sentAt,
+        emailDeliveredAt: outboxMessage.emailDeliveredAt,
+        createdAt: outboxMessage.createdAt,
+        isSent: isSent.as('is_sent'),
+        rank: sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${newestFirst})`.as(
+          'rank',
+        ),
+        sentRank:
+          sql<number>`row_number() OVER (PARTITION BY ${subject}, ${isSent} ORDER BY ${newestFirst})`.as(
+            'sent_rank',
+          ),
+      })
       .from(outboxMessage)
-      .where(and(eq(outboxMessage.churchId, churchId), or(...subjects)))
-      .orderBy(desc(outboxMessage.createdAt), desc(outboxMessage.id));
+      .where(
+        and(
+          eq(outboxMessage.churchId, churchId),
+          inArray(subject, subjectIds),
+          or(
+            inArray(outboxMessage.kind, [
+              'invitation.chained',
+              'invitation.church-bootstrap',
+            ]),
+            sql`${outboxMessage.kind} = 'notification' AND ${outboxMessage.payload} ->> 'kind' = 'ministry_invitation'`,
+          ),
+        ),
+      )
+      .as('ranked');
+    // Per subject: its newest row and its newest sent row, nothing else.
+    const rows = await client
+      .select()
+      .from(ranked)
+      .where(
+        or(
+          eq(ranked.rank, 1),
+          and(eq(ranked.isSent, true), eq(ranked.sentRank, 1)),
+        ),
+      )
+      .orderBy(desc(ranked.createdAt), desc(ranked.id));
 
     for (const row of rows) {
-      const payload = (row.payload ?? {}) as Record<string, unknown>;
       // An admin-upgraded pair's halves are delivered by the offer's one T1.
       const subjects =
         row.kind === 'invitation.church-bootstrap'
           ? [
-              `church:${payload.churchInvitationId}`,
+              `church:${row.subjectId}`,
               ...[...pairedParents]
-                .filter(([, parent]) => parent === payload.churchInvitationId)
+                .filter(([, parent]) => parent === row.subjectId)
                 .map(([halfId]) => `ministry:${halfId}`),
             ]
-          : [
-              `ministry:${
-                row.kind === 'notification'
-                  ? (payload.data as Record<string, unknown> | undefined)
-                      ?.ministryInvitationId
-                  : payload.ministryInvitationId
-              }`,
-            ];
+          : [`ministry:${row.subjectId}`];
       const delivery = projectInvitationEmailDelivery({
         kind: row.kind,
         status: row.status,

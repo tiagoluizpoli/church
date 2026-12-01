@@ -97,7 +97,12 @@ async function reseedDevelopmentDatabase(): Promise<void> {
   // A checkout bootstrapped before #1014 has no bucket; the load uploads the seeded logo.
   const bucket = spawnSync('bun', [ENSURE_BUCKET_SCRIPT, env.S3_BUCKET], {
     encoding: 'utf8',
-    env: { ...process.env, S3_ENDPOINT: env.S3_ENDPOINT },
+    env: {
+      ...process.env,
+      S3_ENDPOINT: env.S3_ENDPOINT,
+      S3_ACCESS_KEY_ID: env.S3_ACCESS_KEY_ID,
+      S3_SECRET_ACCESS_KEY: env.S3_SECRET_ACCESS_KEY,
+    },
   });
   if (bucket.status !== 0) {
     throw new Error(

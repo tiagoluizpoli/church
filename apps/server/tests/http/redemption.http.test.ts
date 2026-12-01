@@ -17,7 +17,6 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RedemptionController } from '@/api/controllers/redemption-controller';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { revokeMinistryHalf } from '@/application/invitation-revocation';
@@ -73,6 +72,8 @@ import {
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 type IdentityFault = 'after-account' | 'after-church-admission';
 
@@ -280,7 +281,8 @@ async function createHarness({
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new RedemptionController({
+  const controller = new RedemptionControllers({
+    sessionGateway: testSessionGateway(),
     redemptionManager,
     volunteerTransferManager,
     config: suiteConfig,

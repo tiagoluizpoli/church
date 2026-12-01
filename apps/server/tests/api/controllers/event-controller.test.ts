@@ -14,6 +14,7 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: {
@@ -46,7 +47,7 @@ let app: FastifyTypedInstance;
 function createActiveChurchResolution() {
   return {
     status: 'resolved' as const,
-    churchId: '11111111-1111-1111-1111-111111111111',
+    churchId: '11111111-1111-4111-8111-111111111111',
     volunteerId: '44444444-4444-4444-8444-444444444444',
     autoSelected: false,
   };
@@ -58,6 +59,7 @@ beforeAll(async () => {
     errorReporter: testErrorReporter,
   });
   const controller = new EventController({
+    sessionGateway: testSessionGateway(),
     eventManager: eventManager as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
@@ -119,13 +121,13 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666',
     });
 
     expect(response.statusCode).toBe(200);
     expect(eventManager.getScheduleBuilderData).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
-      eventId: '66666666-6666-6666-6666-666666666666',
+      churchId: '11111111-1111-4111-8111-111111111111',
+      eventId: '66666666-6666-4666-8666-666666666666',
       userId: 'admin-leader-user',
       ministryId: undefined,
     });
@@ -147,7 +149,7 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666',
     });
 
     expect(response.statusCode).toBe(200);
@@ -162,7 +164,7 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666',
     });
 
     expect(response.statusCode).toBe(403);
@@ -180,7 +182,7 @@ describe('Event controller authorization wiring', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-6666-6666-666666666666&ministryId=99999999-9999-4999-8999-999999999999',
+      url: '/api/v1/events/schedule-builder?eventId=66666666-6666-4666-8666-666666666666&ministryId=99999999-9999-4999-8999-999999999999',
     });
 
     expect(response.statusCode).toBe(404);
@@ -200,11 +202,11 @@ describe('Event controller authorization wiring', () => {
 
     expect(response.statusCode).toBe(200);
     expect(authorityGuard.decideManageAnyMinistry).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       userId: 'admin-leader-user',
     });
     expect(authorityGuard.decideManageMinistry).toHaveBeenCalledWith({
-      churchId: '11111111-1111-1111-1111-111111111111',
+      churchId: '11111111-1111-4111-8111-111111111111',
       ministryId: '22222222-2222-2222-8222-222222222222',
       userId: 'admin-leader-user',
     });
@@ -261,5 +263,43 @@ describe('Event controller authorization wiring', () => {
     });
 
     expect(response.statusCode).toBe(200);
+  });
+});
+
+describe('Event controller query validation (#1222)', () => {
+  it.each([
+    ['GET /events without a ministryId', '/api/v1/events'],
+    [
+      'GET /events with an unknown status',
+      '/api/v1/events?ministryId=22222222-2222-2222-8222-222222222222&status=archived',
+    ],
+    [
+      'GET /events/schedule-builder without an eventId',
+      '/api/v1/events/schedule-builder',
+    ],
+  ])('%s answers 422 VALIDATION_ERROR', async (_case, url) => {
+    const response = await app.inject({ method: 'GET', url });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({ error: 'VALIDATION_ERROR' });
+    expect(eventManager.listEvents).not.toHaveBeenCalled();
+    expect(eventManager.getScheduleBuilderData).not.toHaveBeenCalled();
+  });
+
+  it('GET /events passes the queried Ministry and status to the manager', async () => {
+    eventManager.listEvents.mockResolvedValue([]);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/events?ministryId=22222222-2222-2222-8222-222222222222&status=draft',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(eventManager.listEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ministryId: '22222222-2222-2222-8222-222222222222',
+        status: 'draft',
+      }),
+    );
   });
 });

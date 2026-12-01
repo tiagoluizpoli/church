@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { formatCalendarDay, parseCalendarDay } from '@church/time';
+import { formatDayAndMonth, parseCalendarDay } from '@church/time';
 import { expect, test } from '@playwright/test';
 import { fillDatePickerField } from './date-picker.helpers';
 import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
@@ -201,49 +201,73 @@ for (const viewport of [
       .getByRole('button', { name: m.prepare_ask({}, LOCALE), exact: true })
       .click();
     await expect(dialog).not.toBeVisible();
-    const answers = page.getByTestId('availability-status-list');
+    // Answers and the reminder live on Montar escala, not on the Schedule page.
+    // Once asked, the action row holds only the screen switch.
+    const actionRow = page.getByTestId('prepare-action-row');
+    await expect(
+      actionRow.getByRole('navigation', {
+        name: m.schedule_switch_label({}, LOCALE),
+      }),
+    ).toBeVisible();
+    await expect(
+      actionRow.getByRole('button', { name: m.prepare_ask({}, LOCALE) }),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('availability-status-list')).toHaveCount(0);
+    await expect(page.getByTestId('prepare-stat-deadline')).toHaveCount(0);
+    await page
+      .getByRole('link', {
+        name: m.schedule_switch_assign({}, LOCALE),
+        exact: true,
+      })
+      .click();
+    // The Respostas meter: "0/2 até 05/12", the full sentence as the bar's value.
+    const answers = page.getByTestId('cycle-builder-answers');
     await expect(answers.getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
-      m.answers_count({ confirmed: 0, asked: 2 }, LOCALE),
+      m.answers_confirmed_count({ confirmed: 0, asked: 2 }, LOCALE),
     );
-    const disclosure = answers.getByRole('button', {
+    await expect(answers).toContainText('0/2');
+    const dateText = m.builder_meter_deadline(
+      {
+        date: formatDayAndMonth({ day: parseCalendarDay({ value: answerBy }) }),
+      },
+      LOCALE,
+    );
+    await expect(answers).toContainText(dateText);
+    // Ver respostas and Lembrar sit in the action row, beside the meters.
+    const answersActions = page
+      .getByTestId('cycle-builder-work-bar')
+      .getByTestId('cycle-builder-answers-actions');
+    const viewAnswers = answersActions.getByRole('button', {
       name: m.answers_view_roster({}, LOCALE),
       exact: true,
     });
-    await expect(
-      answers.getByText(journey.pool.ana.name, { exact: true }),
-    ).toHaveCount(0);
-    await disclosure.click();
-    const pending = answers.getByRole('list', {
-      name: m.answers_pending({}, LOCALE),
-      exact: true,
+    const sheet = page.getByRole('dialog', {
+      name: m.answers_title({}, LOCALE),
     });
-    const pendingPeople = pending.getByRole('listitem');
+    const pendingPeople = sheet
+      .getByRole('list', { name: m.answers_pending({}, LOCALE), exact: true })
+      .getByRole('listitem');
+    await viewAnswers.click();
     await expect(pendingPeople).toHaveCount(2);
-    await expect(pending).toContainText(journey.pool.ana.name);
-    await expect(pending).toContainText(journey.pool.bruno.name);
-    const deadline = page.getByTestId('prepare-stat-deadline');
-    const dateText = formatCalendarDay({
-      day: parseCalendarDay({ value: answerBy }),
-    });
-    await expect(deadline).toContainText(dateText);
-    await page
-      .getByText(m.prepare_ask_sent({}, LOCALE), { exact: true })
-      .waitFor({ state: 'hidden' });
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(sheet).toContainText(journey.pool.ana.name);
+    await expect(sheet).toContainText(journey.pool.bruno.name);
     await page.screenshot({
       path: testInfo.outputPath(`answers-${viewport.name}.png`),
       fullPage: false,
       animations: 'disabled',
     });
-    await answers
+    await page.keyboard.press('Escape');
+    await expect(sheet).not.toBeVisible();
+    await answersActions
       .getByRole('button', {
+        // Short on screen at every width; the full sentence names it.
         name: m.answers_remind({ count: 2 }, LOCALE),
         exact: true,
       })
       .click();
     // Lembrar keeps its slot with a short label; the full sentence is its description.
-    const cooldown = answers.getByRole('button', {
+    const cooldown = answersActions.getByRole('button', {
       name: new RegExp(m.answers_remind_at({ time: '\\d{2}:\\d{2}' }, LOCALE)),
     });
     await expect(cooldown).toHaveAttribute('aria-disabled', 'true');
@@ -253,11 +277,10 @@ for (const viewport of [
     // Reload proves both the Deadline and cooldown came from the server.
     await page.reload();
     await expect(cooldown).toHaveAttribute('aria-disabled', 'true');
-    await expect(pendingPeople).toHaveCount(0);
-    await disclosure.click();
+    await expect(answers).toContainText(dateText);
+    await viewAnswers.click();
     await expect(pendingPeople).toHaveCount(2);
-    await expect(deadline).toContainText(dateText);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.keyboard.press('Escape');
     await page.screenshot({
       path: testInfo.outputPath(`cooldown-${viewport.name}.png`),
       fullPage: false,

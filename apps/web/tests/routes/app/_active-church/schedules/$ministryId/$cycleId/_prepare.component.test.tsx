@@ -91,23 +91,42 @@ beforeEach(() => {
   });
 });
 
-it('puts the Schedule actions at the end of the Respostas row with 44px touch targets on phones and desktop density elsewhere', async () => {
+it('leads the action row with the screen switch, Pedir disponibilidade at its other end', async () => {
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  const builder = await screen.findByRole('link', {
-    name: m.prepare_open_builder(),
+  const screens = await screen.findByRole('navigation', {
+    name: m.schedule_switch_label(),
   });
-  const actions = builder.parentElement as HTMLElement;
-  // No box of its own: the actions join the row they sit in, flush right, wrapping as one group.
+  const row = screen.getByTestId('prepare-action-row');
+  const switchRow = screen.getByTestId('schedule-screen-switch-row');
+  // One row: the switch first, then the actions pushed to its end.
+  expect(row.children).toHaveLength(2);
+  expect(row.firstElementChild).toBe(switchRow);
+  expect(switchRow).toContainElement(screens);
+  const actions = row.lastElementChild as HTMLElement;
+  expect(actions).not.toContainElement(screens);
+  expect(actions).toHaveClass('lg:ml-auto');
+  expect(
+    within(actions).getByRole('button', { name: m.prepare_ask() }),
+  ).toBeVisible();
+});
+
+it('puts the Schedule actions at the end of their row with 44px touch targets on phones and desktop density elsewhere', async () => {
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const row = await screen.findByTestId('prepare-action-row');
+  expect(row).toHaveClass('flex', 'flex-wrap', 'items-center');
+  expect(row).not.toHaveClass('justify-end');
+  const group = row.lastElementChild as HTMLElement;
+  // The group goes flush right on desktop and wraps under the switch below `lg`.
+  expect(group).toHaveClass('flex', 'flex-wrap', 'items-center', 'lg:ml-auto');
+  const actions = group.firstElementChild as HTMLElement;
+  // No box of its own: the actions join the group they sit in.
   expect(actions).toHaveClass('contents');
-  expect(actions.parentElement).toHaveClass(
-    'flex',
-    'flex-wrap',
-    'items-center',
-    'justify-end',
-  );
   expect(actions).toHaveClass(
     'max-md:[&_a]:min-h-11',
     'max-md:[&_button]:min-h-11',
@@ -141,9 +160,27 @@ it('shows a leader-callable Schedule with a link to edit one Time block and no i
   expect(
     screen.queryByTestId('save-and-ask-availability-button'),
   ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole('link', { name: m.prepare_open_builder() }),
-  ).toHaveAttribute('href', `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`);
+  const screens = screen.getByRole('navigation', {
+    name: m.schedule_switch_label(),
+  });
+  const prepare = within(screens).getByRole('link', {
+    name: m.schedule_switch_prepare(),
+  });
+  const assign = within(screens).getByRole('link', {
+    name: m.schedule_switch_assign(),
+  });
+  expect(prepare).toHaveAttribute(
+    'href',
+    `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+  );
+  expect(prepare).toHaveAttribute('aria-current', 'page');
+  expect(assign).toHaveAttribute(
+    'href',
+    `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`,
+  );
+  expect(assign).not.toHaveAttribute('aria-current');
+  // The switch replaced the old one-way link to Montar escala.
+  expect(screen.queryByTestId('open-assign-link')).not.toBeInTheDocument();
   expect(api.listMinistries).not.toHaveBeenCalled();
   expect(api.listScheduleSummaries).not.toHaveBeenCalled();
 });
@@ -197,27 +234,271 @@ it('keeps a published Schedule preparable without asking again, so an added Even
   ).not.toBeInTheDocument();
 });
 
-it('shows the swap request count on the badge and links to the Assign board', async () => {
+it.each([
+  'asking',
+  'assigning',
+  'published',
+] as const)('offers no Publicar and no Enviar atualizações while %s: both live on Montar escala', async (stage) => {
   api.getSchedule.mockResolvedValue({
     ...SCHEDULE,
-    stage: 'published',
-    openSwapRequestCount: 2,
-  });
-  api.getCycleParticipation.mockResolvedValue({
-    events: [],
-    dayMarkers: [],
-    totals: { blocks: 0, needsAttention: 0 },
+    stage,
+    gapCount: 1,
+    affectedVolunteerCount: 2,
   });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  expect(await screen.findByText(m.schedules_published())).toBeVisible();
+  await screen.findByTestId('schedule-screen-switch-row');
   expect(
-    screen.getByRole('link', {
-      name: m.schedules_swap_requests_link({ count: 2 }),
+    screen.queryByRole('button', { name: m.builder_ui_publish() }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', {
+      name: m.builder_send_updates({ count: 2 }),
     }),
-  ).toHaveAttribute('href', `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/assign`);
+  ).not.toBeInTheDocument();
+});
+
+it('keeps only the screen switch in the action row once availability is asked: nothing else to offer', async () => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const switchRow = await screen.findByTestId('schedule-screen-switch-row');
+  const row = screen.getByTestId('prepare-action-row');
+  expect(row.children).toHaveLength(1);
+  expect(row.firstElementChild).toBe(switchRow);
+  expect(
+    within(row).queryByRole('button', { name: m.prepare_ask() }),
+  ).toBeNull();
+});
+
+it('keeps the screen switch on its own row once availability is asked', async () => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const switchRow = await screen.findByTestId('schedule-screen-switch-row');
+  expect(
+    within(switchRow).getByRole('navigation', {
+      name: m.schedule_switch_label(),
+    }),
+  ).toBeInTheDocument();
+});
+
+it('counts the served days, blocks of all and Shifts beside the stage and "precisa de atenção": every people count lives on Montar escala', async () => {
+  api.getSchedule.mockResolvedValue({
+    ...SCHEDULE,
+    stage: 'published',
+    openSwapRequestCount: 2,
+    affectedVolunteerCount: 3,
+  });
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    asked: 18,
+    confirmed: 12,
+    counts: { pending: 6, available: 10, unavailable: 2 },
+    answerBy: '2027-01-02',
+    remindAvailableAt: null,
+    statuses: [],
+    nextCursor: null,
+  });
+  const block = (
+    id: string,
+    startTime: string,
+    shifts: number,
+    state: { included?: boolean; cancelled?: boolean } = {},
+  ) => ({
+    ...BLOCK,
+    ...state,
+    eventTimeBlock: { ...BLOCK.eventTimeBlock, id, startTime },
+    shifts: Array.from({ length: shifts }, (_, index) => ({
+      ...BLOCK.shifts[0],
+      id: `${id}-shift-${index}`,
+    })),
+  });
+  api.getCycleParticipation.mockResolvedValue({
+    events: [
+      {
+        ...EVENT,
+        eventTimeBlocks: [
+          // 22:00 on the 3rd in São Paulo, though the 4th in UTC.
+          BLOCK,
+          // The 4th, morning: a second church day.
+          block('block-2', '2027-01-04T12:00:00.000Z', 2),
+          // Not served, and cancelled: neither is a day or a Shift.
+          block('block-3', '2027-01-05T12:00:00.000Z', 1, { included: false }),
+          block('block-4', '2027-01-06T12:00:00.000Z', 1, { cancelled: true }),
+        ],
+      },
+    ],
+    dayMarkers: ['2027-01-03'],
+    totals: { blocks: 4, needsAttention: 2 },
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const stage = await screen.findByTestId('prepare-stat-stage');
+  expect(stage).toHaveTextContent(`${m.prepare_stage_label()}Publicada`);
+  expect(screen.getByTestId('prepare-stat-days')).toHaveTextContent(
+    `${m.prepare_stat_days()}2`,
+  );
+  // Served of every block not cancelled.
+  expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
+    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 3 })}`,
+  );
+  expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
+    `${m.builder_header_shifts()}3`,
+  );
+  const attention = screen.getByTestId('prepare-stat-attention');
+  expect(attention).toHaveTextContent(`${m.prepare_attention_label()}2`);
+  const chips = stage.parentElement as HTMLElement;
+  // Stage, Dias, Blocos, Turnos, and the attention chip in its toggle button.
+  expect(chips.children).toHaveLength(5);
+  expect(within(chips).queryByText(m.answers_title())).toBeNull();
+  expect(within(chips).queryByText(m.answers_deadline())).toBeNull();
+  expect(screen.queryByTestId('prepare-stat-answers')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('prepare-stat-deadline')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('prepare-stat-swaps')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('prepare-stat-unsent')).not.toBeInTheDocument();
+});
+
+it("keeps the whole Schedule's counts in the header while a list filter is active", async () => {
+  const secondBlock = {
+    ...BLOCK,
+    eventTimeBlock: {
+      ...BLOCK.eventTimeBlock,
+      id: 'block-2',
+      startTime: '2027-01-04T12:00:00.000Z',
+    },
+    shifts: [
+      { ...BLOCK.shifts[0], id: 'block-2-shift-0' },
+      { ...BLOCK.shifts[0], id: 'block-2-shift-1' },
+    ],
+  };
+  // The filtered read holds only the first block; the whole Schedule has both.
+  api.getCycleParticipation.mockImplementation(async (_cycleId, params) => ({
+    events: [
+      {
+        ...EVENT,
+        eventTimeBlocks: params.q ? [BLOCK] : [BLOCK, secondBlock],
+      },
+    ],
+    dayMarkers: ['2027-01-03'],
+    totals: { blocks: 2, needsAttention: 0 },
+  }));
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}?q=Ana`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+
+  expect(
+    await screen.findByTestId(
+      `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
+    ),
+  ).toBeVisible();
+  expect(api.getCycleParticipation).toHaveBeenCalledWith(
+    CYCLE_ID,
+    expect.objectContaining({ q: 'Ana' }),
+  );
+  expect(await screen.findByTestId('prepare-stat-days')).toHaveTextContent(
+    `${m.prepare_stat_days()}2`,
+  );
+  expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
+    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 2 })}`,
+  );
+  expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
+    `${m.builder_header_shifts()}3`,
+  );
+  // The list still shows the filtered rows only.
+  expect(
+    screen.queryByTestId('prepare-event-time-block-row-block-2'),
+  ).toBeNull();
+});
+
+it('offers no link to the swap requests: they open on Montar escala', async () => {
+  api.getSchedule.mockResolvedValue({
+    ...SCHEDULE,
+    stage: 'published',
+    openSwapRequestCount: 2,
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  await screen.findByTestId('schedule-screen-switch-row');
+  expect(screen.queryByTestId('swap-requests-link')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Pedidos de troca/)).toBeNull();
+});
+
+it.each([
+  [
+    'to_prepare',
+    'Escolha os horários em que o ministério serve e quantas pessoas cada um precisa. Depois, peça a disponibilidade.',
+  ],
+  [
+    'not_serving',
+    'Escolha os horários em que o ministério serve e quantas pessoas cada um precisa. Depois, peça a disponibilidade.',
+  ],
+  [
+    'asking',
+    'A disponibilidade já foi pedida. Aqui você ainda pode mudar quais horários o ministério serve.',
+  ],
+  [
+    'assigning',
+    'A disponibilidade já foi pedida. Aqui você ainda pode mudar quais horários o ministério serve.',
+  ],
+  [
+    'published',
+    'A escala já foi publicada. Aqui você ainda pode incluir horários, como os de um evento novo.',
+  ],
+] as const)('describes the %s Schedule page by picking and asking only', async (stage, description) => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  await screen.findByTestId('schedule-screen-switch-row');
+  const page = screen.getByTestId('prepare-workspace-page');
+  expect(
+    within(page).getByText(`01/01/2027 – 31/01/2027 · ${description}`),
+  ).toBeVisible();
+  // Nothing that moved to Montar escala.
+  expect(
+    within(page).queryByText(/cobertura|lembre|publicar|atualizações/i),
+  ).toBeNull();
+});
+
+it('shows no availability coverage on a block: Montar escala counts who is available', async () => {
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'assigning' });
+  api.getCycleParticipation.mockResolvedValue({
+    events: [
+      {
+        ...EVENT,
+        eventTimeBlocks: [
+          { ...BLOCK, answerCoverage: { available: 2, needed: 5 } },
+        ],
+      },
+    ],
+    dayMarkers: ['2027-01-03'],
+    totals: { blocks: 1, needsAttention: 0 },
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const row = await screen.findByTestId(
+    `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
+  );
+  const page = screen.getByTestId('prepare-workspace-page');
+  expect(row).toBeVisible();
+  expect(within(page).queryByText(/2 disponíveis de 5/)).toBeNull();
+  expect(
+    within(page).queryByRole('button', { name: /Como ler a cobertura/ }),
+  ).toBeNull();
 });
 
 it('distinguishes an empty Schedule from filters with no matches', async () => {
@@ -252,6 +533,12 @@ it('opens the nested block page with no page-level leave confirmation', async ()
     `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/slots/${BLOCK.eventTimeBlock.id}`,
   );
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  // An open block is still the Schedule page: Horários stays current.
+  expect(
+    within(
+      screen.getByRole('navigation', { name: m.schedule_switch_label() }),
+    ).getByRole('link', { name: m.schedule_switch_prepare() }),
+  ).toHaveAttribute('aria-current', 'page');
 });
 
 it('queries name and day filters on the server and retains unfiltered day markers and totals', async () => {
@@ -546,7 +833,13 @@ it('disables Ask while Shifts are flagged and links the affected rows in Church 
   );
 });
 
-it('hides Ask when the Ministry serves nothing in the Cycle', async () => {
+// An all-cancelled Schedule reads as `not_serving`; a live block with no Shifts stays `to_prepare`.
+it.each([
+  'to_prepare',
+  'not_serving',
+])('shows Ask disabled with its reason when a %s Schedule has no live Shifts', async (stage) => {
+  const user = userEvent.setup();
+  api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage });
   api.getAskPreview.mockResolvedValue({
     eligibleVolunteerCount: 0,
     shiftCount: 0,
@@ -558,17 +851,15 @@ it('hides Ask when the Ministry serves nothing in the Cycle', async () => {
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  await screen.findByTestId('prepare-calendar');
-  await waitFor(() =>
-    expect(api.getAskPreview).toHaveBeenCalledWith(CYCLE_ID, {
-      ministryId: MINISTRY_ID,
-    }),
-  );
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: m.prepare_ask() }),
-    ).not.toBeInTheDocument(),
-  );
+  expect(await screen.findByText(m.prepare_ask_no_live_shifts())).toBeVisible();
+  const ask = screen.getByRole('button', { name: m.prepare_ask() });
+  expect(ask).toHaveAttribute('aria-disabled', 'true');
+  expect(ask).toHaveAccessibleDescription(m.prepare_ask_no_live_shifts());
+  expect(ask).toBeEnabled();
+  ask.focus();
+  expect(ask).toHaveFocus();
+  await user.click(ask);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 it('previews counts and unheld Roles with People and Invitations links that open in new tabs', async () => {
@@ -589,6 +880,10 @@ it('previews counts and unheld Roles with People and Invitations links that open
   });
   const ask = await screen.findByRole('button', { name: m.prepare_ask() });
   await waitFor(() => expect(ask).toBeEnabled());
+  expect(ask).not.toHaveAttribute('aria-disabled');
+  expect(
+    screen.queryByText(m.prepare_ask_no_live_shifts()),
+  ).not.toBeInTheDocument();
   await user.click(ask);
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(
@@ -962,28 +1257,38 @@ it('refreshes the stage after another tab has already Asked so the dialog cannot
 it('restores validated URL filters on entry and clears them without losing unrelated search state', async () => {
   const user = userEvent.setup();
   const { router } = renderRoute({
-    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}?q=Sunday&needsAttention=true&timeFrom=09%3A00&timeTo=invalid&swapRequest=request`,
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}?q=Sunday&needsAttention=true&timeFrom=09%3A00&timeTo=invalid&from=home`,
     churchTimezone: 'America/Sao_Paulo',
   });
   await screen.findByTestId(
     `prepare-event-time-block-row-${BLOCK.eventTimeBlock.id}`,
   );
-  expect(api.getCycleParticipation).toHaveBeenLastCalledWith(CYCLE_ID, {
-    ministryId: MINISTRY_ID,
-    day: undefined,
-    q: 'Sunday',
-    timeMode: 'starts',
-    timeFrom: '09:00',
-    timeTo: undefined,
-    needsAttention: 'true',
-  });
+  // The list reads the filtered rows; the header, the whole Schedule.
+  expect(api.getCycleParticipation.mock.calls).toEqual(
+    expect.arrayContaining([
+      [
+        CYCLE_ID,
+        {
+          ministryId: MINISTRY_ID,
+          day: undefined,
+          q: 'Sunday',
+          timeMode: 'starts',
+          timeFrom: '09:00',
+          timeTo: undefined,
+          needsAttention: 'true',
+        },
+      ],
+      [CYCLE_ID, { ministryId: MINISTRY_ID }],
+    ]),
+  );
+  expect(api.getCycleParticipation).toHaveBeenCalledTimes(2);
   await user.click(
     screen.getByRole('button', {
       name: m.prepare_clear_filters(),
     }),
   );
   await waitFor(() =>
-    expect(router.state.location.search).toEqual({ swapRequest: 'request' }),
+    expect(router.state.location.search).toEqual({ from: 'home' }),
   );
   expect(api.getCycleParticipation).toHaveBeenLastCalledWith(CYCLE_ID, {
     ministryId: MINISTRY_ID,

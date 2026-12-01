@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { runWithPurpose } from '../../env/run-with-purpose';
+import { SHARED_VALUES } from './shared-values-fixture';
 
 /**
  * Uses the real root `.env.schema` beneath a service schema that imports it,
@@ -54,9 +55,11 @@ afterEach(() => {
 
 interface ForwardedValuesInput {
   env?: NodeJS.ProcessEnv;
+  keys?: string[];
 }
 
 function forwardedValues(input: ForwardedValuesInput): Record<string, string> {
+  const keys = input.keys ?? Object.keys(GENERATED_VALUES);
   const outputPath = join(rootDir, 'output.json');
   const inherited = process.env;
   process.env = { ...inherited, ...input.env };
@@ -68,7 +71,7 @@ function forwardedValues(input: ForwardedValuesInput): Record<string, string> {
       command: [
         'node',
         '-e',
-        `require('fs').writeFileSync(${JSON.stringify(outputPath)}, JSON.stringify(Object.fromEntries(${JSON.stringify(Object.keys(GENERATED_VALUES))}.map((key) => [key, process.env[key]]))))`,
+        `require('fs').writeFileSync(${JSON.stringify(outputPath)}, JSON.stringify(Object.fromEntries(${JSON.stringify(keys)}.map((key) => [key, process.env[key]]))))`,
       ],
     });
   } finally {
@@ -109,5 +112,17 @@ describe('root .env.schema', () => {
     expect(() =>
       forwardedValues({ env: { ...GENERATED_VALUES, [key]: value } }),
     ).toThrow();
+  });
+
+  it('forwards the machine-shared shared-mode values env:local copies', () => {
+    const shared = SHARED_VALUES;
+    writeFileSync(
+      join(rootDir, '.env.local'),
+      Object.entries({ ...GENERATED_VALUES, ...shared })
+        .map(([key, value]) => `${key}=${value}\n`)
+        .join(''),
+    );
+
+    expect(forwardedValues({ keys: Object.keys(shared) })).toEqual(shared);
   });
 });

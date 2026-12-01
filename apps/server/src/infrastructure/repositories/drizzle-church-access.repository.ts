@@ -10,12 +10,9 @@ import type {
   LockChurchAccessInput,
   SaveChurchAccessChangeInput,
 } from '../../domain/contracts/infrastructure/church-access.repository';
+import type { DrizzleChurchAccessRepositoryInput } from './drizzle-church-access.repository.types';
+import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient } from './helpers';
-import type { AnyDrizzleDb } from './types';
-
-interface DrizzleChurchAccessRepositoryInput {
-  db: AnyDrizzleDb;
-}
 
 /** Church access on Better Auth's `member.role`, audited in `identity_audit`. */
 export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
@@ -27,6 +24,7 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
 
   async lockChurch({ churchId, tx }: LockChurchAccessInput): Promise<void> {
     // NO KEY UPDATE serializes access changes without blocking the Church's FK inserts (KEY SHARE).
+    // list-order: locks one church by primary key; no rows read
     await getClient({ db: this.db, tx })
       .select({ id: church.id })
       .from(church)
@@ -39,6 +37,7 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
     memberId,
     tx,
   }: FindChurchAccessTargetInput): Promise<ChurchAccessTarget | undefined> {
+    // list-order: one member by primary key
     const [row] = await getClient({ db: this.db, tx })
       .select({ userId: member.userId, role: member.role })
       .from(member)

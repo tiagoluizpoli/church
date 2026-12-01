@@ -14,6 +14,9 @@ import type {
   GetEventTemplateInput,
   GetEventTemplatesByIdsInput,
   ListEventTemplatesInput,
+  RefuseUniqueViolationsInput,
+  RetainedBlockInput,
+  TemplateNotFoundInput,
   UpdateEventTemplateInput,
 } from '../../domain/contracts/infrastructure/event-template.repository';
 import type {
@@ -23,26 +26,21 @@ import type {
 import { DuplicateTemplateBlockLabelError } from '../../domain/errors/duplicate-template-block-label';
 import { DuplicateTemplateNameError } from '../../domain/errors/duplicate-template-name';
 import { mapEventTemplate } from '../mappers/event-template.mapper';
+import type { AnyDrizzleDb } from './drizzle-db.types';
+import type {
+  DrizzleEventTemplateRepositoryInput,
+  MapTemplateGraphsInput,
+} from './drizzle-event-template.repository.types';
 import {
   assertPlaceAddresses,
   getClient,
   isValidUuid,
   withChurchIsolation,
 } from './helpers';
-import type { AnyDrizzleDb } from './types';
 import { isUniqueViolation } from './unique-violation';
-
-interface MapTemplateGraphsInput {
-  templates: (typeof eventTemplate.$inferSelect)[];
-  tx?: CreateEventTemplateInput['tx'];
-}
 
 const NAME_UNIQUE_CONSTRAINT = 'event_template_church_name_idx';
 const BLOCK_LABEL_UNIQUE_CONSTRAINT = 'template_time_block_template_label_idx';
-
-interface RefuseUniqueViolationsInput<T> {
-  write: Promise<T>;
-}
 
 /**
  * Turns the case-insensitive name and block-label index violations, including
@@ -66,28 +64,16 @@ async function refuseUniqueViolations<T>({
   }
 }
 
-interface TemplateNotFoundInput {
-  templateId: string;
-}
-
 function templateNotFound({
   templateId,
 }: TemplateNotFoundInput): NotFoundError {
   return new NotFoundError(`Event template not found: ${templateId}`);
 }
 
-type RetainedBlockInput = EventTemplateTimeBlockInput & {
-  id: TemplateTimeBlockId;
-};
-
 function isRetainedBlock(
   block: EventTemplateTimeBlockInput,
 ): block is RetainedBlockInput {
   return block.id !== undefined;
-}
-
-interface DrizzleEventTemplateRepositoryInput {
-  db: AnyDrizzleDb;
 }
 
 export class DrizzleEventTemplateRepository implements EventTemplateRepository {
@@ -164,6 +150,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
 
     // Row lock serializes concurrent edits of one template, so each validated
     // desired state (unique labels, contiguous order) is applied whole.
+    // list-order: locks one template by primary key
     const [locked] = await db
       .select({ id: eventTemplate.id })
       .from(eventTemplate)
@@ -184,6 +171,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
       addressIds: input.blocks.map((block) => block.placeAddressId),
     });
 
+    // list-order: read into a Set of block ids
     const currentRows = await db
       .select({ id: templateTimeBlock.id })
       .from(templateTimeBlock)
@@ -293,7 +281,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
       .leftJoin(usualSetup, setupJoin)
       .where(scope)
       .groupBy(templateTimeBlock.id, templateTimeBlock.order)
-      .orderBy(asc(templateTimeBlock.order));
+      .orderBy(asc(templateTimeBlock.order), asc(templateTimeBlock.id));
     const [total] = await db
       .select({
         ministryCount: sql<number>`count(distinct ${usualSetup.ministryId})::int`,
@@ -357,6 +345,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
     }
 
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: one template by primary key
     const [templateRow] = await db
       .select()
       .from(eventTemplate)
@@ -389,6 +378,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
     }
 
     const db = getClient({ db: this.db, tx: input.tx });
+    // list-order: callers index the templates by id; only inserts and counts follow
     const templateRows = await db
       .select()
       .from(eventTemplate)
@@ -422,7 +412,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
           input.templates.map((template) => template.id),
         ),
       )
-      .orderBy(asc(templateTimeBlock.order));
+      .orderBy(asc(templateTimeBlock.order), asc(templateTimeBlock.id));
 
     const blocksByTemplate = new Map<string, (typeof blockRows)[number][]>();
     for (const block of blockRows) {

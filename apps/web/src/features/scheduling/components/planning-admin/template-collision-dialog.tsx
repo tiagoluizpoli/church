@@ -1,8 +1,6 @@
 import { m } from '@church/i18n/messages';
-import {
-  type PrecedenceAnswer,
-  PrecedenceAnswerRadios,
-} from './precedence-answer-radios';
+import { PrecedenceAnswerRadios } from './precedence-answer-radios';
+import type { TemplateCollisionDialogProps } from './template-collision-dialog.types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,22 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import type { CreateEventTemplate409CollisionsItem } from '@/infrastructure/api/churchAPI.schemas';
 
-export interface TemplateCollisionAnswerInput {
-  otherTemplateId: string;
-  answer: PrecedenceAnswer;
-}
-
-export interface TemplateCollisionDialogProps {
-  /** The pairs the server could not save without an answer; empty closes the dialog. */
-  collisions: CreateEventTemplate409CollisionsItem[];
-  answers: Record<string, PrecedenceAnswer>;
-  pending: boolean;
-  onAnswer: (input: TemplateCollisionAnswerInput) => void;
-  onConfirm: () => void;
-  onCancel: () => void;
-}
+export type {
+  TemplateCollisionAnswerInput,
+  TemplateCollisionDialogProps,
+} from './template-collision-dialog.types';
 
 /** Asks once per unanswered colliding pair, then resubmits the save with the answers. */
 export function TemplateCollisionDialog({

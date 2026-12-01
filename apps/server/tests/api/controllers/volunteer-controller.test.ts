@@ -16,6 +16,7 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: {
@@ -54,6 +55,7 @@ beforeAll(async () => {
     errorReporter: testErrorReporter,
   });
   const controller = new VolunteerController({
+    sessionGateway: testSessionGateway(),
     volunteerManager: volunteerManager as never,
     activeChurchResolver: activeChurchResolver as never,
   });
@@ -252,6 +254,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
           title: 'Sunday',
           start: '2026-07-06T09:00:00.000Z',
           end: '2026-07-06T11:00:00.000Z',
+          cancelled: false,
           assignmentCount: 1,
           rows: [
             {
@@ -261,6 +264,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
               shiftEnd: '2026-07-06T10:00:00.000Z',
               sectorName: 'Babies Room',
               roleName: 'Teacher',
+              cancelled: false,
               volunteerDisplayName: 'Alice T.',
             },
             {
@@ -270,6 +274,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
               shiftEnd: '2026-07-06T10:00:00.000Z',
               sectorName: 'Kids Room',
               roleName: 'Teacher',
+              cancelled: false,
             },
           ],
         },

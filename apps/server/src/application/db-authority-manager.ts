@@ -1,10 +1,10 @@
 import { NotFoundError } from '@church/core';
 import { AuthorityService } from '../domain/authority/authority-service';
 import type {
+  AuthorityActor,
   AuthorityDecision,
-  MinistryMembershipOperation,
 } from '../domain/authority/types';
-import type { ChurchId, UserId } from '../domain/branded-ids';
+import type { ChurchId, MinistryId } from '../domain/branded-ids';
 import type {
   CallerCapabilitiesProjection,
   CanManageChurchInput,
@@ -15,12 +15,15 @@ import type {
   CanManageMinistryMembershipsInput,
   CanManageParticipationInput,
   CanManageShiftInput,
+  DbAuthorityManagerDependencies,
   DecideAuthorityInput,
   DecideManageMinistryMembershipInput,
-  HasSchedulingAccessInput,
   IAuthorityManager,
+  LedMinistryCapability,
+  ListSchedulingChurchIdsInput,
+  MinistryMembershipHintInput,
   MinistryMembershipHints,
-  MinistryMembershipHintTarget,
+  ResolveActorInput,
   ResolveCallerCapabilitiesInput,
 } from '../domain/contracts/application/authority-manager';
 import type { AuthorityActorRepository } from '../domain/contracts/infrastructure/authority-actor.repository';
@@ -28,26 +31,6 @@ import type { EventRepository } from '../domain/contracts/infrastructure/event.r
 import type { EventTimeBlockRepository } from '../domain/contracts/infrastructure/event-time-block.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { SchedulingScopeRepository } from '../domain/contracts/infrastructure/scheduling-scope.repository';
-import type { TransactionContext } from '../domain/contracts/infrastructure/transaction-context';
-
-interface MinistryMembershipHintInput {
-  target: MinistryMembershipHintTarget;
-  operation: MinistryMembershipOperation;
-}
-
-interface ResolveActorInput {
-  churchId: ChurchId;
-  userId: UserId;
-  tx?: TransactionContext;
-}
-
-interface DbAuthorityManagerDependencies {
-  actorRepository: AuthorityActorRepository;
-  scopeRepository: SchedulingScopeRepository;
-  eventRepository: EventRepository;
-  eventTimeBlockRepository: EventTimeBlockRepository;
-  ministryRepository: MinistryRepository;
-}
 
 export class DbAuthorityManager implements IAuthorityManager {
   private readonly actorRepository: AuthorityActorRepository;
@@ -190,7 +173,7 @@ export class DbAuthorityManager implements IAuthorityManager {
   async decideManageMinistry(
     input: CanManageMinistryInput,
   ): Promise<AuthorityDecision> {
-    const { churchId, ministryId, userId } = input;
+    const { churchId, ministryId, userId, actor } = input;
     try {
       await this.ministryRepository.getById({ churchId, id: ministryId });
     } catch (error) {
@@ -202,6 +185,7 @@ export class DbAuthorityManager implements IAuthorityManager {
     return this.decideAuthority({
       churchId,
       userId,
+      actor,
       action: 'manage',
       resource: { type: 'ministry', churchId, ministryId },
       scope: 'object',
@@ -211,7 +195,7 @@ export class DbAuthorityManager implements IAuthorityManager {
   async decideManageParticipation(
     input: CanManageParticipationInput,
   ): Promise<AuthorityDecision> {
-    const { churchId, participationId, userId } = input;
+    const { churchId, participationId, userId, actor } = input;
     const ministryId = await this.scopeRepository.resolveParticipationMinistry({
       churchId,
       participationId,
@@ -220,6 +204,7 @@ export class DbAuthorityManager implements IAuthorityManager {
     return this.decideAuthority({
       churchId,
       userId,
+      actor,
       action: 'manage',
       resource: { type: 'ministry', churchId, ministryId },
       scope: 'object',
@@ -229,7 +214,7 @@ export class DbAuthorityManager implements IAuthorityManager {
   async decideManageShift(
     input: CanManageShiftInput,
   ): Promise<AuthorityDecision> {
-    const { churchId, shiftId, userId } = input;
+    const { churchId, shiftId, userId, actor } = input;
     const ministryId = await this.scopeRepository.resolveShiftMinistry({
       churchId,
       shiftId,
@@ -238,6 +223,7 @@ export class DbAuthorityManager implements IAuthorityManager {
     return this.decideAuthority({
       churchId,
       userId,
+      actor,
       action: 'manage',
       resource: { type: 'ministry', churchId, ministryId },
       scope: 'object',
@@ -298,54 +284,69 @@ export class DbAuthorityManager implements IAuthorityManager {
       action: 'participate',
       resource: churchResource,
     });
-    const ledMinistryIds = new Set(
-      actor.ministryMemberships.flatMap((membership) => {
-        if (
-          !actor.volunteerId ||
-          membership.accessLevel !== 'leader' ||
-          membership.churchId !== churchId
-        )
-          return [];
-        const decision = AuthorityService.authorize({
-          actor,
-          action: 'manage',
-          resource: {
-            type: 'ministry',
-            churchId,
-            ministryId: membership.ministryId,
-          },
-        });
-        return decision.allowed ? [membership.ministryId] : [];
-      }),
-    );
-    const ledMinistries = await Promise.all(
-      [...ledMinistryIds].map(async (ministryId) => {
-        const ministry = await this.ministryRepository.getById({
+    // Keyed by Ministry, in membership order, so one Ministry is listed once.
+    const ledMinistries = new Map<MinistryId, LedMinistryCapability>();
+    for (const membership of actor.ministryMemberships) {
+      if (
+        !actor.volunteerId ||
+        membership.accessLevel !== 'leader' ||
+        membership.churchId !== churchId
+      )
+        continue;
+      const decision = AuthorityService.authorize({
+        actor,
+        action: 'manage',
+        resource: {
+          type: 'ministry',
           churchId,
-          id: ministryId,
+          ministryId: membership.ministryId,
+        },
+      });
+      if (decision.allowed && !ledMinistries.has(membership.ministryId)) {
+        ledMinistries.set(membership.ministryId, {
+          ministryId: membership.ministryId,
+          name: membership.ministryName,
         });
-        return { ministryId, name: ministry.name };
-      }),
-    );
+      }
+    }
     return {
       churchId,
       isChurchAdmin: churchDecision.allowed,
-      ledMinistries,
+      ledMinistries: [...ledMinistries.values()],
       hasVolunteerMembership: servingDecision.allowed,
     };
   }
 
-  async hasSchedulingAccess(input: HasSchedulingAccessInput): Promise<boolean> {
-    const { isChurchAdmin, ledMinistries } =
-      await this.resolveCallerCapabilities(input);
-    return isChurchAdmin || ledMinistries.length > 0;
+  async listSchedulingChurchIds(
+    input: ListSchedulingChurchIdsInput,
+  ): Promise<ChurchId[]> {
+    const scopes = await this.scopeRepository.listSchedulingScopes(input);
+    return scopes
+      .filter(
+        ({ churchAccessLevel, leadsMinistry }) =>
+          AuthorityService.isChurchAdmin({ accessLevel: churchAccessLevel }) ||
+          leadsMinistry,
+      )
+      .map(({ churchId }) => churchId);
   }
 
-  private async resolveActor(input: ResolveActorInput) {
+  /**
+   * The request's own caller when it is this User in this Church; otherwise, and
+   * always inside a `tx` (a check under the caller's locks), a fresh read.
+   */
+  private async resolveActor({
+    churchId,
+    userId,
+    actor,
+    tx,
+  }: ResolveActorInput): Promise<AuthorityActor> {
+    if (!tx && actor?.userId === userId && actor.activeChurchId === churchId) {
+      return actor;
+    }
     return this.actorRepository.resolveActor({
-      userId: input.userId,
-      activeChurchId: input.churchId,
-      tx: input.tx,
+      userId,
+      activeChurchId: churchId,
+      tx,
     });
   }
 }

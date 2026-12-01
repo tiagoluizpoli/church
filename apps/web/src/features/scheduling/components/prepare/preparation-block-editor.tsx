@@ -7,7 +7,6 @@ import { isAxiosError } from 'axios';
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { CancelledBadge } from '../cancelled-badge';
 import { blockTitle } from '../participation-prepare.utils';
 import {
   initialPreparationDraft,
@@ -28,6 +27,7 @@ import {
   type PrepareListSearch,
   prepareParticipationQuery,
 } from './prepare-participation-query';
+import { CancelledBadge } from '@/components/cancelled-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -46,14 +46,23 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSectorList } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
+import { availabilityStatusQueryKey } from '@/features/scheduling/components/availability-status-query';
 import {
   HeadcountGrid,
-  type HeadcountGridCatalogItem,
-  type HeadcountGridMinimums,
   type HeadcountGridValues,
   headcountGridKey,
   normalizeHeadcountGrid,
 } from '@/features/scheduling/components/headcount-grid/headcount-grid';
+import type {
+  BlockMomentInput,
+  NeighbourButtonProps,
+  NeighbourNameInput,
+  NeighbourNames,
+  PreparationBlockEditorProps,
+  PreparationBlockFormProps,
+  RefusedMinimums,
+  SaveTarget,
+} from '@/features/scheduling/components/prepare/preparation-block-editor.types';
 import {
   isShiftSplitValid,
   type ShiftSplitDraft,
@@ -63,21 +72,14 @@ import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type {
   GetCycleParticipation200EventsItem,
-  GetCycleParticipation200EventsItemEventTimeBlocksItem,
   SaveEventTimeBlockPreparationBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
-
-export interface PreparationBlockEditorProps {
-  ministryId: string;
-  cycleId: string;
-  eventTimeBlockId: string;
-}
-
 export function PreparationBlockEditor({
   ministryId,
   cycleId,
@@ -197,28 +199,6 @@ export function PreparationBlockEditor({
     </div>
   );
 }
-
-interface RefusedMinimums {
-  sourceVersion: number;
-  values: HeadcountGridMinimums;
-}
-
-type EventTimeBlock =
-  GetCycleParticipation200EventsItemEventTimeBlocksItem['eventTimeBlock'];
-
-interface NeighbourNames {
-  full: string;
-  short: string;
-}
-
-interface NeighbourButtonProps {
-  direction: 'previous' | 'next';
-  /** Undefined at either end of the list. */
-  names?: NeighbourNames;
-  disabled: boolean;
-  onClick: () => void;
-}
-
 /** Half of the prev/next row: a chevron and a short, truncating name; the full name is its
  * accessible name and tooltip. 44px on touch, dense for a mouse beside the list. */
 function NeighbourButton({
@@ -256,45 +236,10 @@ function NeighbourButton({
   );
 }
 
-interface NeighbourNameInput {
-  start: string;
-  served: boolean;
-}
-
-interface BlockMomentInput {
-  start: string;
-  timeZone: string;
-}
-
 /** `Dom. 15/11 10:30`: the day and start a block editor names. */
 function blockMoment({ start, timeZone }: BlockMomentInput): string {
   const day = dayOf({ value: start, timeZone });
   return `${formatWeekdayShort({ day, locale: getLocale() })} ${formatDayAndMonth({ day })} ${formatTimeOf({ value: start, timeZone })}`;
-}
-
-interface SaveTarget {
-  thenOpen?: string;
-}
-
-interface PreparationBlockFormProps {
-  previousBlock?: EventTimeBlock;
-  nextBlock?: EventTimeBlock;
-  /** False when that neighbour is not served, which its name then says. */
-  previousServed: boolean;
-  nextServed: boolean;
-  sourceVersion: number;
-  participationId: string;
-  /** Its Event or EventTimeBlock was cancelled: shown read-only, never saved. */
-  cancelled: boolean;
-  readOnly: boolean;
-  ministryId: string;
-  cycleId: string;
-  block: GetCycleParticipation200EventsItemEventTimeBlocksItem;
-  eventTitle: string;
-  /** Ministry and Cycle, named where the list and its header are hidden. */
-  context: string;
-  sectors: HeadcountGridCatalogItem[];
-  roles: HeadcountGridCatalogItem[];
 }
 
 function PreparationBlockForm({
@@ -520,7 +465,7 @@ function PreparationBlockForm({
           queryKey: ['prepare-ask-preview', ministryId, cycleId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['availability-status', cycleId, ministryId],
+          queryKey: availabilityStatusQueryKey({ cycleId, ministryId }),
         }),
       ]);
       toast.success(m.prepare_block_saved());
@@ -608,7 +553,7 @@ function PreparationBlockForm({
                     aria-describedby="preparation-block-when"
                     className={cn(
                       'font-semibold text-lg outline-none',
-                      cancelled && 'text-muted-foreground line-through',
+                      cancelled && STRUCK,
                     )}
                   >
                     {blockTitle({

@@ -18,17 +18,19 @@ services:
         condition: service_started
 
   mailpit:
-    image: axllent/mailpit:v1.21
+    image: axllent/mailpit:v1.34
     restart: unless-stopped
     environment:
       MP_DATABASE: /data/mailpit.db
       # Captured login codes and invitations are deleted after seven days.
       MP_MAX_AGE: 7d
-    # SMTP stays on the project network. The inbox is published only on the
-    # host's Tailscale address, so it is reachable from the tailnet alone;
-    # it has no Dokploy domain and no public route.
+    # The inbox and SMTP are published only on the host's Tailscale address,
+    # so they are reachable from the tailnet alone; no Dokploy domain, no
+    # public route. SMTP is published so shared-mode worktrees on every
+    # machine send into this one inbox (ADR-0018).
     ports:
       - "${MAILPIT_TAILSCALE_IP:?MAILPIT_TAILSCALE_IP is required}:8025:8025"
+      - "${MAILPIT_TAILSCALE_IP:?MAILPIT_TAILSCALE_IP is required}:1025:1025"
     volumes:
       - mailpit-data:/data
     networks: [default]

@@ -1,4 +1,5 @@
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
+import { declaredSharedServices } from '@church/db/machine-scope';
 import { cloneDatabasesFromTemplate } from '@church/db/provision-databases';
 import { integrationWorkerDatabase } from './integration-database-worker';
 import { INTEGRATION_WORKER_COUNT } from './integration-worker-count';
@@ -10,5 +11,11 @@ export async function setup(): Promise<void> {
     (_, index) => integrationWorkerDatabase({ workerId: index + 1 }),
   );
 
-  await cloneDatabasesFromTemplate({ templateUrl, databaseNames });
+  const services = declaredSharedServices();
+
+  await cloneDatabasesFromTemplate({
+    templateUrl,
+    databaseNames,
+    machine: services?.machine,
+  });
 }

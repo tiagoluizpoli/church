@@ -24,14 +24,12 @@ import { MinistryController } from '@/api/controllers/ministry-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
@@ -53,6 +51,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -76,6 +75,7 @@ beforeAll(async () => {
   // Real manager, repositories and AuthorityService; only the session and
   // Active Church selection are seams.
   const controller = new MinistryController({
+    sessionGateway: testSessionGateway(),
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo,
@@ -87,8 +87,6 @@ beforeAll(async () => {
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: new DrizzleSectorRepository({ db }),
       roleRepo: new DrizzleRoleRepository({ db }),
-      usualSetupRepo: new DrizzleUsualSetupRepository({ db }),
-      templateRepo: new DrizzleEventTemplateRepository({ db }),
     }),
     ministryInvitationManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
@@ -329,12 +327,7 @@ describe('GET /ministries/:ministryId', () => {
     expect((await detail(fixture.kidsId)).statusCode).toBe(404);
 
     signIn('admin');
-    for (const id of [
-      fixture.archivedId,
-      fixture.foreignId,
-      randomUUID(),
-      'nope',
-    ]) {
+    for (const id of [fixture.archivedId, fixture.foreignId, randomUUID()]) {
       const res = await detail(id);
       expect(res.statusCode).toBe(404);
       expect(res.json()).toEqual({
@@ -342,6 +335,13 @@ describe('GET /ministries/:ministryId', () => {
         message: m.error_not_found({}, PT_BR),
       });
     }
+    // A malformed id fails validation (#1221).
+    const malformed = await detail('nope');
+    expect(malformed.statusCode).toBe(422);
+    expect(malformed.json()).toMatchObject({
+      error: 'VALIDATION_ERROR',
+      message: m.common_validation_error({}, PT_BR),
+    });
   });
 
   it('refuses a Volunteer with 403 before looking the Ministry up', async () => {
@@ -707,14 +707,16 @@ describe('POST /ministries/:ministryId/archive', () => {
 
   it('answers 404 for an archived, foreign, missing or malformed Ministry and 401 without a session', async () => {
     signIn('admin');
-    for (const id of [
-      fixture.archivedId,
-      fixture.foreignId,
-      randomUUID(),
-      'nope',
-    ]) {
+    for (const id of [fixture.archivedId, fixture.foreignId, randomUUID()]) {
       expect((await archive(id)).statusCode).toBe(404);
     }
+    // A malformed id fails validation (#1221).
+    const malformed = await archive('nope');
+    expect(malformed.statusCode).toBe(422);
+    expect(malformed.json()).toMatchObject({
+      error: 'VALIDATION_ERROR',
+      message: m.common_validation_error({}, PT_BR),
+    });
 
     mockGetSession.mockResolvedValue(null as never);
     expect((await archive(fixture.worshipId)).statusCode).toBe(401);

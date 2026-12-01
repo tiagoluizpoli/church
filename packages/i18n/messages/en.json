@@ -1347,6 +1347,7 @@
   "builder_meter_deadline": "by {date}",
   "builder_meter_deadline_overdue": "was due {date}",
   "builder_meter_not_asked": "not asked",
+  "builder_meter_not_asked_info": "About availability not asked yet",
   "builder_meter_nobody": "nobody asked",
   "builder_meter_error": "didn't load",
   "builder_meter_no_places": "no places",

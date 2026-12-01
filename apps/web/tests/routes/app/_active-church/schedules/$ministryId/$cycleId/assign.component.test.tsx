@@ -1230,16 +1230,23 @@ describe('Assign board route: answers', () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: [], state: 'preparing' }),
     );
-    const { bar, meter } = await openAnswersRow();
+    const { user, bar, meter } = await openAnswersRow();
 
     expect(meterWords(meter)).toEqual({
       title: m.answers_title(),
       value: '',
       note: m.builder_meter_not_asked(),
     });
+    // The full sentence is a tap or a keypress away, not hover-only.
+    await user.click(
+      within(meter).getByRole('button', {
+        name: m.builder_meter_not_asked_info(),
+      }),
+    );
     expect(
-      within(meter).getByTitle(m.builder_answers_not_asked_line()),
-    ).toBeInTheDocument();
+      await screen.findByText(m.builder_answers_not_asked_line()),
+    ).toBeVisible();
+    expect(within(meter).queryByTitle(/./)).toBeNull();
     expect(within(meter).queryByRole('progressbar')).toBeNull();
     expect(
       within(bar).queryByTestId('cycle-builder-answers-actions'),

@@ -7,10 +7,15 @@ import {
   today,
 } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
-import { RotateCwIcon, UsersIcon } from 'lucide-react';
+import { InfoIcon, RotateCwIcon, UsersIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { AnswersRemindButton } from '@/features/scheduling/components/answers-remind-button';
 import { availabilityStatusQuery } from '@/features/scheduling/components/availability-status-query';
@@ -68,8 +73,8 @@ function useAnswersView({ cycleId, ministryId, asked }: AnswersViewInput) {
 
 /**
  * Montar escala's Respostas row, under the header badges: "Respostas ━━ 42/58
- * até 15/12". Before availability is asked the track is dashed and says so;
- * an ask that reached no one says so in place of the count. The sentence
+ * até 15/12". Before availability is asked the track is dashed and says so,
+ * with an info button whose popover explains it; an ask that reached no one says so in place of the count. The sentence
  * ("42 de 58 confirmaram") is the bar's accessible value.
  */
 export function CycleBuilderAnswersMeter({
@@ -86,7 +91,28 @@ export function CycleBuilderAnswersMeter({
     answerBy && !readOnly ? formatDayAndMonth({ day: answerBy }) : undefined;
   const loadFailed = Boolean(asked && view.isError && !data);
   const note = !asked ? (
-    m.builder_meter_not_asked()
+    <span className="inline-flex items-center gap-1">
+      {m.builder_meter_not_asked()}
+      <Popover>
+        <PopoverTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              // A 24px icon, with its hit area grown to a touch target.
+              className="relative text-muted-foreground after:absolute after:-inset-2.5"
+              aria-label={m.builder_meter_not_asked_info()}
+            />
+          }
+        >
+          <InfoIcon aria-hidden="true" />
+        </PopoverTrigger>
+        <PopoverContent className="text-sm leading-relaxed">
+          {m.builder_answers_not_asked_line()}
+        </PopoverContent>
+      </Popover>
+    </span>
   ) : loadFailed ? (
     <span className="inline-flex items-center gap-1">
       <span role="alert" className="text-destructive">
@@ -140,10 +166,7 @@ export function CycleBuilderAnswersMeter({
           />
         ) : (
           // Nothing to measure: an empty, dashed track.
-          <span
-            className="block h-1 rounded-full border border-border border-dashed"
-            title={!asked ? m.builder_answers_not_asked_line() : undefined}
-          />
+          <span className="block h-1 rounded-full border border-border border-dashed" />
         )
       }
     />

@@ -434,13 +434,18 @@ jobs:
       # per step, except its integration lane: that runs in
       # release-integration below, where PostgreSQL is on loopback.
       # tooling/tests/env/ci-integration-lane.test.ts keeps them in step.
+      # The diff guards (web-types ratchet, constitution version) already ran
+      # per PR against develop; against master every file changed since the
+      # last release reads as touched and trips the ratchet. A branch's
+      # validateBase wins over GITHUB_BASE_REF (tooling/validation/base-commit.ts),
+      # which the runner will not let a step override.
+      - name: Compare diff guards with develop
+        run: |
+          git switch --quiet --create release-gate
+          git config branch.release-gate.validateBase origin/develop
+
       - name: Lint
         run: bun run lint
-        env:
-          # The diff guards (web-types ratchet, constitution version) already
-          # ran per PR against develop; against master every file changed since
-          # the last release reads as touched and trips the ratchet.
-          GITHUB_BASE_REF: develop
 
       - name: Type check
         run: bun run typecheck

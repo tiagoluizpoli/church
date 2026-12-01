@@ -129,11 +129,79 @@ it('distinguishes Not served and flagged Shifts without rendering preparation co
   ).not.toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
-  // The only buttons are the week and day fold toggles, in the table and the phone list.
+  // The only buttons are Expandir and Recolher tudo, then the week and day fold
+  // toggles, in the table and the phone list.
   const buttons = screen.getAllByRole('button');
-  expect(buttons).toHaveLength(4);
-  for (const button of buttons)
+  expect(buttons).toHaveLength(6);
+  expect(buttons.slice(0, 2).map((button) => button.textContent)).toEqual([
+    m.cycle_review_expand_all(),
+    m.cycle_review_collapse_all(),
+  ]);
+  for (const button of buttons.slice(2))
     expect(button).toHaveAttribute('aria-expanded', 'true');
+});
+
+it('folds and unfolds every week and day at once from Recolher and Expandir tudo', async () => {
+  const user = userEvent.setup();
+  const later = {
+    ...BLOCK,
+    eventTimeBlock: {
+      ...BLOCK.eventTimeBlock,
+      id: 'later',
+      startTime: '2027-01-10T13:00:00.000Z',
+      endTime: '2027-01-10T14:00:00.000Z',
+    },
+  };
+  const { unmount } = renderList(
+    <PrepareEventTimeBlockList
+      ministryId={MINISTRY_ID}
+      cycleId={CYCLE_ID}
+      events={[{ ...EVENT, eventTimeBlocks: [BLOCK, later] }]}
+    />,
+  );
+  const blockRows = () =>
+    [BLOCK.eventTimeBlock.id, 'later'].map((id) =>
+      screen.queryByTestId(`prepare-event-time-block-row-${id}`),
+    );
+  const toggles = () =>
+    screen
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-expanded'));
+  // Two weeks, a day in each, in the table and the phone list.
+  expect(toggles()).toHaveLength(8);
+
+  await user.click(
+    screen.getByRole('button', { name: m.cycle_review_collapse_all() }),
+  );
+  // Only the two weeks remain, folded; no block shows.
+  expect(toggles()).toHaveLength(4);
+  for (const toggle of toggles())
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(blockRows()).toEqual([null, null]);
+
+  await user.click(
+    screen.getByRole('button', { name: m.cycle_review_expand_all() }),
+  );
+  expect(toggles()).toHaveLength(8);
+  for (const toggle of toggles())
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  for (const row of blockRows()) expect(row).toBeInTheDocument();
+
+  // Nothing to fold: no bulk buttons.
+  unmount();
+  renderList(
+    <PrepareEventTimeBlockList
+      ministryId={MINISTRY_ID}
+      cycleId={CYCLE_ID}
+      events={[]}
+    />,
+  );
+  expect(
+    screen.queryByRole('button', { name: m.cycle_review_expand_all() }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: m.cycle_review_collapse_all() }),
+  ).toBeNull();
 });
 
 it('nests server-ordered Time blocks under Sunday-first weeks, then days, in the Church Timezone', () => {

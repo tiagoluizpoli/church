@@ -6,7 +6,7 @@ import {
   CycleBuilderWorkBar,
   EscalaMeter,
 } from '@/features/scheduling/components/builder/cycle-builder-work-bar';
-import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils.types';
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
 
@@ -15,7 +15,6 @@ const staffing: CycleStaffingSummary = {
   coveredPlaces: 42,
   required: 48,
   percent: 88,
-  shiftsBelowTarget: 6,
 };
 
 interface MeterProps {
@@ -85,7 +84,6 @@ describe('Vagas meter', () => {
           coveredPlaces: 48,
           required: 48,
           percent: 104,
-          shiftsBelowTarget: 0,
         }}
       />,
     );
@@ -131,7 +129,6 @@ describe('Vagas meter', () => {
           coveredPlaces: 0,
           required: 0,
           percent: 0,
-          shiftsBelowTarget: 0,
         }}
       />,
     );

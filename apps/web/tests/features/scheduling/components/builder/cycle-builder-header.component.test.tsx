@@ -5,7 +5,7 @@ import {
   CycleBuilderHeader,
   formatCycleDateRange,
 } from '@/features/scheduling/components/builder/cycle-builder-header';
-import type { CycleCountsSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { CycleCountsSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils.types';
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
 

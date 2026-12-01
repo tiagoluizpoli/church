@@ -1,4 +1,4 @@
-import type { CycleCountsSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { CycleCountsSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils.types';
 import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface FormatCycleDateRangeInput {

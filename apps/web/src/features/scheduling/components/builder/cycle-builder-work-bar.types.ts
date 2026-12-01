@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils.types';
 
 /** One secondary action of the action row: a button, or a "Mais ações" row below `lg`. */
 export interface WorkBarAction {

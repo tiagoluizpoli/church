@@ -120,7 +120,6 @@ describe('summarizeCycleStaffing (B-4)', () => {
       coveredPlaces: 1,
       required: 2,
       percent: 50,
-      shiftsBelowTarget: 1,
     });
   });
 
@@ -155,7 +154,6 @@ describe('summarizeCycleStaffing (B-4)', () => {
       coveredPlaces: 3,
       required: 5,
       percent: 60,
-      shiftsBelowTarget: 1,
     });
   });
 
@@ -191,7 +189,6 @@ describe('summarizeCycleStaffing (B-4)', () => {
       coveredPlaces: 1,
       required: 2,
       percent: 50,
-      shiftsBelowTarget: 1,
     });
   });
 
@@ -227,7 +224,6 @@ describe('summarizeCycleStaffing (B-4)', () => {
       coveredPlaces: 1,
       required: 2,
       percent: 50,
-      shiftsBelowTarget: 1,
     });
     expect(summarizeCycleCounts({ data, assignedCount: 1 })).toEqual({
       eventCount: 1,
@@ -255,7 +251,6 @@ describe('summarizeCycleStaffing (B-4)', () => {
       coveredPlaces: 0,
       required: 0,
       percent: 0,
-      shiftsBelowTarget: 0,
     });
   });
 });

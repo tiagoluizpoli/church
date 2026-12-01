@@ -91,7 +91,7 @@ beforeEach(() => {
   });
 });
 
-it('puts the screen switch on its own left-aligned row under the header, as Montar escala does', async () => {
+it('leads the action row with the screen switch, Pedir disponibilidade at its other end', async () => {
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
@@ -99,21 +99,18 @@ it('puts the screen switch on its own left-aligned row under the header, as Mont
   const screens = await screen.findByRole('navigation', {
     name: m.schedule_switch_label(),
   });
+  const row = screen.getByTestId('prepare-action-row');
   const switchRow = screen.getByTestId('schedule-screen-switch-row');
+  // One row: the switch first, then the actions pushed to its end.
+  expect(row.children).toHaveLength(2);
+  expect(row.firstElementChild).toBe(switchRow);
   expect(switchRow).toContainElement(screens);
-  expect(switchRow).not.toHaveClass('justify-end');
-  // Its own row: nothing else sits beside it, and the actions follow below.
-  expect(switchRow.children).toHaveLength(1);
+  const actions = row.lastElementChild as HTMLElement;
+  expect(actions).not.toContainElement(screens);
+  expect(actions).toHaveClass('lg:ml-auto');
   expect(
-    within(screen.getByTestId('prepare-action-row')).queryByRole('navigation', {
-      name: m.schedule_switch_label(),
-    }),
-  ).toBeNull();
-  expect(
-    switchRow.compareDocumentPosition(
-      screen.getByTestId('prepare-action-row'),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+    within(actions).getByRole('button', { name: m.prepare_ask() }),
+  ).toBeVisible();
 });
 
 it('puts the Schedule actions at the end of their row with 44px touch targets on phones and desktop density elsewhere', async () => {
@@ -122,10 +119,14 @@ it('puts the Schedule actions at the end of their row with 44px touch targets on
     churchTimezone: 'America/Sao_Paulo',
   });
   const row = await screen.findByTestId('prepare-action-row');
-  const actions = row.firstElementChild as HTMLElement;
-  // No box of its own: the actions join the row they sit in, flush right, wrapping as one group.
+  expect(row).toHaveClass('flex', 'flex-wrap', 'items-center');
+  expect(row).not.toHaveClass('justify-end');
+  const group = row.lastElementChild as HTMLElement;
+  // The group goes flush right on desktop and wraps under the switch below `lg`.
+  expect(group).toHaveClass('flex', 'flex-wrap', 'items-center', 'lg:ml-auto');
+  const actions = group.firstElementChild as HTMLElement;
+  // No box of its own: the actions join the group they sit in.
   expect(actions).toHaveClass('contents');
-  expect(row).toHaveClass('flex', 'flex-wrap', 'items-center', 'justify-end');
   expect(actions).toHaveClass(
     'max-md:[&_a]:min-h-11',
     'max-md:[&_button]:min-h-11',
@@ -259,14 +260,19 @@ it.each([
   ).not.toBeInTheDocument();
 });
 
-it('leaves out the action row once availability is asked: it has nothing to offer', async () => {
+it('keeps only the screen switch in the action row once availability is asked: nothing else to offer', async () => {
   api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
-  await screen.findByTestId('schedule-screen-switch-row');
-  expect(screen.queryByTestId('prepare-action-row')).toBeNull();
+  const switchRow = await screen.findByTestId('schedule-screen-switch-row');
+  const row = screen.getByTestId('prepare-action-row');
+  expect(row.children).toHaveLength(1);
+  expect(row.firstElementChild).toBe(switchRow);
+  expect(
+    within(row).queryByRole('button', { name: m.prepare_ask() }),
+  ).toBeNull();
 });
 
 it('keeps the screen switch on its own row once availability is asked', async () => {
@@ -283,7 +289,7 @@ it('keeps the screen switch on its own row once availability is asked', async ()
   ).toBeInTheDocument();
 });
 
-it('shows only the stage and "precisa de atenção" chips: every people count lives on Montar escala', async () => {
+it('counts the served days, blocks of all and Shifts beside the stage and "precisa de atenção": every people count lives on Montar escala', async () => {
   api.getSchedule.mockResolvedValue({
     ...SCHEDULE,
     stage: 'published',
@@ -299,22 +305,59 @@ it('shows only the stage and "precisa de atenção" chips: every people count li
     statuses: [],
     nextCursor: null,
   });
+  const block = (
+    id: string,
+    startTime: string,
+    shifts: number,
+    state: { included?: boolean; cancelled?: boolean } = {},
+  ) => ({
+    ...BLOCK,
+    ...state,
+    eventTimeBlock: { ...BLOCK.eventTimeBlock, id, startTime },
+    shifts: Array.from({ length: shifts }, (_, index) => ({
+      ...BLOCK.shifts[0],
+      id: `${id}-shift-${index}`,
+    })),
+  });
   api.getCycleParticipation.mockResolvedValue({
-    events: [EVENT],
+    events: [
+      {
+        ...EVENT,
+        eventTimeBlocks: [
+          // 22:00 on the 3rd in São Paulo, though the 4th in UTC.
+          BLOCK,
+          // The 4th, morning: a second church day.
+          block('block-2', '2027-01-04T12:00:00.000Z', 2),
+          // Not served, and cancelled: neither is a day or a Shift.
+          block('block-3', '2027-01-05T12:00:00.000Z', 1, { included: false }),
+          block('block-4', '2027-01-06T12:00:00.000Z', 1, { cancelled: true }),
+        ],
+      },
+    ],
     dayMarkers: ['2027-01-03'],
-    totals: { blocks: 1, needsAttention: 2 },
+    totals: { blocks: 4, needsAttention: 2 },
   });
   renderRoute({
     initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     churchTimezone: 'America/Sao_Paulo',
   });
   const stage = await screen.findByTestId('prepare-stat-stage');
-  expect(stage).toHaveTextContent('Publicada');
+  expect(stage).toHaveTextContent(`${m.prepare_stage_label()}Publicada`);
+  expect(screen.getByTestId('prepare-stat-days')).toHaveTextContent(
+    `${m.prepare_stat_days()}2`,
+  );
+  // Served of every block not cancelled.
+  expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
+    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 3 })}`,
+  );
+  expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
+    `${m.builder_header_shifts()}3`,
+  );
   const attention = screen.getByTestId('prepare-stat-attention');
-  expect(attention).toHaveTextContent('2');
+  expect(attention).toHaveTextContent(`${m.prepare_attention_label()}2`);
   const chips = stage.parentElement as HTMLElement;
-  // The attention chip sits in its toggle button: two chips, nothing else.
-  expect(chips.children).toHaveLength(2);
+  // Stage, Dias, Blocos, Turnos, and the attention chip in its toggle button.
+  expect(chips.children).toHaveLength(5);
   expect(within(chips).queryByText(m.answers_title())).toBeNull();
   expect(within(chips).queryByText(m.answers_deadline())).toBeNull();
   expect(screen.queryByTestId('prepare-stat-answers')).not.toBeInTheDocument();

@@ -14,7 +14,7 @@ const option = cn(
 );
 
 /**
- * "O que servir · Montar escala": each side is its own address, like tabs, the
+ * "Horários · Montar escala": each side is its own address, like tabs, the
  * current one marked. Both screens show it in the same place: alone on a
  * left-aligned row under the header, spanning the width below `lg`.
  */

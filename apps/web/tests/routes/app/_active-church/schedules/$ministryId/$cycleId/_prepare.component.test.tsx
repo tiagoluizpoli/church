@@ -437,7 +437,7 @@ it('opens the nested block page with no page-level leave confirmation', async ()
     `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}/slots/${BLOCK.eventTimeBlock.id}`,
   );
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  // An open block is still the Schedule page: O que servir stays current.
+  // An open block is still the Schedule page: Horários stays current.
   expect(
     within(
       screen.getByRole('navigation', { name: m.schedule_switch_label() }),

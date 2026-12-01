@@ -39,8 +39,10 @@ import { ScheduleAsk } from '@/features/scheduling/components/prepare/schedule-a
 import { scheduleStageLabel } from '@/features/scheduling/components/prepare/schedule-rows';
 import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import { servedSummary } from '@/features/scheduling/utils/served-summary';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { SCHEDULE_TITLE_TRANSITION } from '@/shared/utils/view-transition-names';
@@ -142,6 +144,7 @@ function PrepareWorkspaceRoute() {
       needsAttention: undefined,
     });
   }
+  const { churchTimezone } = useTimezone();
   const schedules = useSchedule({ ministryId, cycleId });
   const { filtered: hasActiveFilters, ...participationQuery } =
     prepareParticipationQuery({ ministryId, cycleId, search });
@@ -164,6 +167,12 @@ function PrepareWorkspaceRoute() {
     () => new Set(dayMarkers ?? []),
     [dayMarkers],
   );
+  const served = participation.data
+    ? servedSummary({
+        events: participation.data.events,
+        timeZone: churchTimezone,
+      })
+    : undefined;
   const hasTimeBlocks = (participation.data?.totals.blocks ?? 0) > 0;
   const filteredEvents = events;
   const filteredBlockCount = events.reduce(
@@ -289,6 +298,28 @@ function PrepareWorkspaceRoute() {
                   stage: schedule.stage,
                 })}
               />
+              {served ? (
+                <>
+                  <HeaderStatChip
+                    testId="prepare-stat-days"
+                    label={m.prepare_stat_days()}
+                    value={served.days}
+                  />
+                  <HeaderStatChip
+                    testId="prepare-stat-blocks"
+                    label={m.builder_header_time_blocks()}
+                    value={m.prepare_stat_served_of({
+                      served: served.servedBlocks,
+                      total: served.blocks,
+                    })}
+                  />
+                  <HeaderStatChip
+                    testId="prepare-stat-shifts"
+                    label={m.builder_header_shifts()}
+                    value={served.shifts}
+                  />
+                </>
+              ) : null}
               {(participation.data?.totals.needsAttention ?? 0) > 0 ? (
                 <button
                   type="button"
@@ -330,22 +361,24 @@ function PrepareWorkspaceRoute() {
       ) : (
         <>
           {/* Full width above the split: opening a block reflows nothing already read. */}
-          <ScheduleScreenSwitch
-            ministryId={ministryId}
-            cycleId={cycleId}
-            className={selectedBlockId ? 'max-xl:hidden' : undefined}
-          />
-          {pageActions ? (
-            <div
-              className={cn(
-                'flex flex-wrap items-center justify-end gap-2',
-                selectedBlockId && 'max-xl:hidden',
-              )}
-              data-testid="prepare-action-row"
-            >
-              {pageActions}
-            </div>
-          ) : null}
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-2',
+              selectedBlockId && 'max-xl:hidden',
+            )}
+            data-testid="prepare-action-row"
+          >
+            <ScheduleScreenSwitch
+              ministryId={ministryId}
+              cycleId={cycleId}
+              className="max-lg:w-full"
+            />
+            {pageActions ? (
+              <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+                {pageActions}
+              </div>
+            ) : null}
+          </div>
           <div
             className={cn(
               'relative',

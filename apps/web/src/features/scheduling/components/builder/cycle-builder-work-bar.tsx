@@ -20,21 +20,21 @@ import type {
   EscalaMeterProps,
   WorkBarAction,
 } from '@/features/scheduling/components/builder/cycle-builder-work-bar.types';
+import { MeterLine } from '@/features/scheduling/components/builder/meter-line';
 import { staffingStatusClasses } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
 import { cn } from '@/lib/utils';
 
 /**
- * Montar escala's work bar, under the header and not sticky: the screen switch
- * on its own row, then one surface of two columns, Respostas | Escala (side by
- * side from `xl`, stacked below). Each column holds a meter and, under it, the
- * actions on that meter. The Escala column ends in the one primary; below
- * `lg` the primary fills its row and the rest move into "Mais ações", unless
- * there is no primary, when they stay inline.
+ * Montar escala's action row, under the header and not sticky: the screen
+ * switch first, then the answers actions, the Schedule's secondary actions,
+ * and the one primary at the right end. Below `lg` the switch takes its own
+ * line, the primary fills the next beside "Mais ações", unless there is no
+ * primary, when the actions stay inline.
  */
 export function CycleBuilderWorkBar({
   screenSwitch,
-  answers,
-  staffing,
+  leading,
+  meters,
   actions,
   primary,
   compact,
@@ -75,141 +75,135 @@ export function CycleBuilderWorkBar({
     );
   };
   return (
-    <div className="flex flex-col gap-3" data-testid="cycle-builder-work-bar">
-      {screenSwitch}
-      <div
-        className={cn(
-          'surface-panel grid overflow-hidden p-0',
-          answers && 'xl:grid-cols-[5fr_7fr]',
-        )}
-        data-testid="cycle-builder-work-panel"
-      >
-        {answers ? (
-          <div className="border-border border-b p-4 xl:border-r xl:border-b-0">
-            {answers}
+    <div
+      className="flex flex-wrap items-center gap-2"
+      data-testid="cycle-builder-work-bar"
+    >
+      {screenSwitch ? (
+        <div className="flex items-center gap-2 max-lg:w-full max-lg:*:flex-1">
+          {screenSwitch}
+          <span
+            aria-hidden="true"
+            className="mx-1 h-6 w-px bg-border max-lg:hidden"
+          />
+        </div>
+      ) : null}
+      {leading}
+      <div className="contents" data-testid="cycle-builder-schedule-actions">
+        {menu ? null : actions.map(renderButton)}
+        {meters ? (
+          // The row's free space, just left of the primary: the two meters stacked.
+          <div className="grid w-full grid-cols-[auto_minmax(4rem,1fr)_auto_auto] gap-y-1 max-lg:order-first lg:ml-auto lg:w-72">
+            {meters}
           </div>
         ) : null}
-        <section
-          aria-labelledby={`${reasonId}-title`}
-          className="flex min-w-0 flex-col gap-3 p-4"
-        >
-          <EscalaMeter staffing={staffing} titleId={`${reasonId}-title`} />
+        {primary ? (
           <div
-            className="flex flex-wrap items-center gap-2"
-            data-testid="cycle-builder-schedule-actions"
+            className={cn(
+              'flex',
+              !meters && 'lg:ml-auto',
+              compact && 'flex-1 *:min-h-11 *:flex-1 *:text-sm',
+            )}
           >
-            {menu ? null : actions.map(renderButton)}
-            {primary ? (
-              <div
-                className={cn(
-                  'flex lg:ml-auto',
-                  compact && 'flex-1 *:min-h-11 *:flex-1 *:text-sm',
-                )}
-              >
-                {primary}
-              </div>
-            ) : null}
-            {menu ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      size="icon-touch"
-                      variant="outline"
-                      aria-label={m.builder_more_actions()}
-                    >
-                      <EllipsisIcon />
-                    </Button>
-                  }
-                />
-                <DropdownMenuContent align="end" className="w-auto min-w-48">
-                  {actions.map((action) => (
-                    <DropdownMenuItem
-                      key={action.id}
-                      className="min-h-11 text-sm"
-                      disabled={action.disabled}
-                      onClick={
-                        action.unavailableReason
-                          ? () => toast.info(action.unavailableReason)
-                          : action.onSelect
-                      }
-                    >
-                      {action.pending ? <Spinner /> : action.icon}
-                      {action.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+            {primary}
           </div>
-          {unavailable?.unavailableReason ? (
-            compact ? (
-              // Touch has no hover: the reason is written out.
-              <p id={reasonId} className="text-muted-foreground text-xs">
-                {unavailable.unavailableReason}
-              </p>
-            ) : (
-              <span id={reasonId} className="sr-only">
-                {unavailable.unavailableReason}
-              </span>
-            )
-          ) : null}
-        </section>
+        ) : null}
+        {menu ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-touch"
+                  variant="outline"
+                  aria-label={m.builder_more_actions()}
+                >
+                  <EllipsisIcon />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end" className="w-auto min-w-48">
+              {actions.map((action) => (
+                <DropdownMenuItem
+                  key={action.id}
+                  className="min-h-11 text-sm"
+                  disabled={action.disabled}
+                  onClick={
+                    action.unavailableReason
+                      ? () => toast.info(action.unavailableReason)
+                      : action.onSelect
+                  }
+                >
+                  {action.pending ? <Spinner /> : action.icon}
+                  {action.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
+      {unavailable?.unavailableReason ? (
+        compact ? (
+          // Touch has no hover: the reason is written out.
+          <p id={reasonId} className="w-full text-muted-foreground text-xs">
+            {unavailable.unavailableReason}
+          </p>
+        ) : (
+          <span id={reasonId} className="sr-only">
+            {unavailable.unavailableReason}
+          </span>
+        )
+      ) : null}
     </div>
   );
 }
 
-/** "Escala · X de Y vagas preenchidas · N%", its status-coloured track and the Shifts below target. */
-function EscalaMeter({ staffing, titleId }: EscalaMeterProps) {
+/** "Vagas ━━ 0/168", under Respostas; the colour carries the staffing state, the sentence the bar's accessible value. */
+export function EscalaMeter({ staffing }: EscalaMeterProps) {
+  const titleId = useId();
   const statusBarClass = staffingStatusClasses({
     percent: staffing.percent,
     hasRequirement: staffing.required > 0,
   }).bar;
+  const sentence =
+    staffing.required > 0
+      ? staffing.required === 1
+        ? m.builder_header_filled_one({ filled: staffing.coveredPlaces })
+        : m.builder_header_filled({
+            filled: staffing.coveredPlaces,
+            needed: staffing.required,
+          })
+      : m.builder_header_no_staffing();
   return (
-    <div className="space-y-1.5" data-testid="cycle-builder-progress">
-      <p className="flex items-baseline gap-2 text-sm">
-        <span id={titleId} className="font-semibold">
-          {m.builder_work_schedule_title()}
-        </span>
-        <span className="text-muted-foreground tabular-nums">
-          {staffing.required > 0
-            ? staffing.required === 1
-              ? m.builder_header_filled_one({
-                  filled: staffing.coveredPlaces,
-                })
-              : m.builder_header_filled({
-                  filled: staffing.coveredPlaces,
-                  needed: staffing.required,
-                })
-            : m.builder_header_no_staffing()}
-        </span>
-        {/* The number stays on `--foreground`: `--destructive` measures
-            4.45:1 against the app background at 14px, just under the AA
-            floor axe enforces (`a11y-builder.spec.ts`). The bar below
-            carries the status colour, where a 3:1 non-text ratio applies. */}
-        {staffing.required > 0 ? (
-          <span className="ml-auto font-semibold tabular-nums">
-            {staffing.percent}%
-          </span>
-        ) : null}
-      </p>
-      <span className="block h-1.5 overflow-hidden rounded-full bg-muted">
+    <MeterLine
+      testId="cycle-builder-progress"
+      titleId={titleId}
+      title={m.builder_meter_places()}
+      value={
+        staffing.required > 0
+          ? m.builder_meter_ratio({
+              done: staffing.coveredPlaces,
+              total: staffing.required,
+            })
+          : ''
+      }
+      note={staffing.required > 0 ? undefined : m.builder_meter_no_places()}
+      track={
         <span
-          className={cn('block h-full', statusBarClass)}
-          style={{ width: `${Math.min(staffing.percent, 100)}%` }}
-        />
-      </span>
-      <p className="text-muted-foreground text-xs">
-        {staffing.shiftsBelowTarget > 0
-          ? staffing.shiftsBelowTarget === 1
-            ? m.builder_header_below_one()
-            : m.builder_header_below_many({
-                count: staffing.shiftsBelowTarget,
-              })
-          : m.builder_header_all_full()}
-      </p>
-    </div>
+          role="progressbar"
+          aria-labelledby={titleId}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.min(staffing.percent, 100)}
+          aria-valuetext={sentence}
+          className="block h-1 overflow-hidden rounded-full bg-muted"
+        >
+          <span
+            className={cn('block h-full', statusBarClass)}
+            style={{ width: `${Math.min(staffing.percent, 100)}%` }}
+          />
+        </span>
+      }
+    />
   );
 }

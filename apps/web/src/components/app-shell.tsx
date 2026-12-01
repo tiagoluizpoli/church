@@ -93,6 +93,8 @@ interface BreadcrumbItemModel {
   label: string;
   to: string;
   isLast: boolean;
+  /** False for a crumb that names where you are without navigating. */
+  linked: boolean;
 }
 
 interface GetSelectChurchDestinationInput {
@@ -474,11 +476,28 @@ export function AppShell({
       ]),
     [breadcrumbOverrides],
   );
+  // A Schedule is Ministry × Cycle; the Ministry has no intermediate page.
+  const isSchedulePath = pathSegments[0] === 'schedules';
+  // From the Schedule on, the screen switch navigates: these crumbs only say where you are.
+  const scheduleScreenCrumb =
+    isSchedulePath && pathSegments.length >= 3 && pathSegments[3] !== 'assign'
+      ? [
+          {
+            label: m.schedule_switch_prepare(),
+            to: `${APP_HOME}/${pathSegments.slice(0, 3).join('/')}#screen`,
+            isLast: pathSegments.length === 3,
+            linked: false,
+          },
+        ]
+      : [];
   const breadcrumbs: BreadcrumbItemModel[] = [
-    { label: m.nav_home(), to: APP_HOME, isLast: pathSegments.length === 0 },
+    {
+      label: m.nav_home(),
+      to: APP_HOME,
+      isLast: pathSegments.length === 0,
+      linked: true,
+    },
     ...pathSegments.flatMap((segment, index) => {
-      // A Schedule is Ministry × Cycle; the Ministry has no intermediate page.
-      const isSchedulePath = pathSegments[0] === 'schedules';
       if (isSchedulePath && index === 1) return [];
       const segmentLabel = resolveBreadcrumbLabel({
         segment,
@@ -498,13 +517,15 @@ export function AppShell({
       }
 
       const to = `${APP_HOME}/${pathSegments.slice(0, index + 1).join('/')}`;
-      return [
-        {
-          label,
-          to,
-          isLast: index === pathSegments.length - 1,
-        },
-      ];
+      const crumb = {
+        label,
+        to,
+        isLast: index === pathSegments.length - 1,
+        linked: !(isSchedulePath && index >= 2),
+      };
+      return isSchedulePath && index === 2
+        ? [{ ...crumb, isLast: false }, ...scheduleScreenCrumb]
+        : [crumb];
     }),
   ];
 
@@ -660,6 +681,10 @@ export function AppShell({
                           <BreadcrumbPage className="font-semibold">
                             {crumb.label}
                           </BreadcrumbPage>
+                        ) : !crumb.linked ? (
+                          <span className="text-muted-foreground">
+                            {crumb.label}
+                          </span>
                         ) : (
                           <BreadcrumbLink
                             render={

@@ -160,7 +160,7 @@ describe('Assign board route', () => {
     ).toBeVisible();
   });
 
-  it('shows the screen switch with Montar escala as the current screen and O que servir one click away', async () => {
+  it('shows the screen switch with Montar escala as the current screen and Horários one click away', async () => {
     renderRoute({
       initialPath: '/app/schedules/ministry-1/cycle-1/assign?days=2026-07-12',
       churchTimezone: 'UTC',

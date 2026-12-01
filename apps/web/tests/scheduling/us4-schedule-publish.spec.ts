@@ -101,11 +101,11 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     )?.participation.state,
   ).toBe('availability_requested');
 
-  // Availability is asked, so the Schedules list opens this Schedule on Montar escala.
+  // The Schedules list opens either screen; the leader goes to Montar escala.
   await page.goto('/app/schedules');
   await page
     .getByRole('link', {
-      name: m.schedules_open_label(
+      name: m.schedules_open_assign_label(
         { name: `${journey.ministries.worship.name} · ${journey.cycle.name}` },
         { locale: 'pt-BR' },
       ),

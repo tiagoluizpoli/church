@@ -628,7 +628,11 @@ describe('Montar escala work bar', () => {
     const meter = within(bar).getByTestId('cycle-builder-progress');
     // One shift, one required role, nobody on it yet — read straight off the
     // builder data, so it tracks every write the board applies.
-    expect(meter).toHaveTextContent(`${m.builder_meter_places()}0/1`);
+    // The visible cells, without the progressbar's hidden screen-reader text.
+    const [title, , value] = Array.from(meter.children);
+    expect(`${title?.textContent}${value?.textContent}`).toBe(
+      `${m.builder_meter_places()}0/1`,
+    );
     expect(within(meter).getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
       '0 of 1 place filled',

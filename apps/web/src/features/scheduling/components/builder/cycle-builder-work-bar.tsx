@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import {
   Tooltip,
@@ -20,7 +21,10 @@ import type {
   EscalaMeterProps,
   WorkBarAction,
 } from '@/features/scheduling/components/builder/cycle-builder-work-bar.types';
-import { MeterLine } from '@/features/scheduling/components/builder/meter-line';
+import {
+  MeterLine,
+  meterTrackClassName,
+} from '@/features/scheduling/components/builder/meter-line';
 import { staffingStatusClasses } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
 import { cn } from '@/lib/utils';
 
@@ -190,20 +194,13 @@ export function EscalaMeter({ staffing }: EscalaMeterProps) {
       }
       note={staffing.required > 0 ? undefined : m.builder_meter_no_places()}
       track={
-        <span
-          role="progressbar"
+        <Progress
           aria-labelledby={titleId}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.min(staffing.percent, 100)}
           aria-valuetext={sentence}
-          className="block h-1 overflow-hidden rounded-full bg-muted"
-        >
-          <span
-            className={cn('block h-full', statusBarClass)}
-            style={{ width: `${Math.min(staffing.percent, 100)}%` }}
-          />
-        </span>
+          value={Math.min(staffing.percent, 100)}
+          trackClassName={meterTrackClassName}
+          indicatorClassName={statusBarClass}
+        />
       }
     />
   );

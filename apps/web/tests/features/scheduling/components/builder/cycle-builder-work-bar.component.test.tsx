@@ -22,6 +22,12 @@ interface MeterProps {
   staffing: CycleStaffingSummary;
 }
 
+/** The meter row's visible words: its title, value and note, without the track. */
+function meterText(meter: HTMLElement) {
+  const [title, , value, note] = Array.from(meter.children);
+  return [title, value, note].map((cell) => cell?.textContent).join('');
+}
+
 /** The work bar with no actions: only the Vagas meter. */
 function Meter({ staffing }: MeterProps) {
   return (
@@ -52,8 +58,8 @@ describe('Vagas meter', () => {
     render(<Meter staffing={staffing} />);
 
     const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('Places42/48');
-    expect(progress).not.toHaveTextContent('%');
+    expect(meterText(progress)).toBe('Places42/48');
+    expect(meterText(progress)).not.toContain('%');
     const bar = within(progress).getByRole('progressbar');
     expect(bar).toHaveAttribute('aria-valuenow', '88');
     expect(bar).toHaveAttribute('aria-valuetext', '42 of 48 places filled');
@@ -85,11 +91,36 @@ describe('Vagas meter', () => {
     );
 
     const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('Places48/48');
+    expect(meterText(progress)).toBe('Places48/48');
     expect(within(progress).getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
       '100',
     );
+  });
+
+  it('colours the bar by the staffing state, on a track that still shows when empty', () => {
+    const { rerender } = render(<Meter staffing={staffing} />);
+    const bar = () =>
+      within(screen.getByTestId('cycle-builder-progress')).getByRole(
+        'progressbar',
+        { name: m.builder_meter_places() },
+      );
+    const indicator = () =>
+      bar().querySelector('[data-slot="progress-indicator"]');
+    const track = () => bar().querySelector('[data-slot="progress-track"]');
+
+    expect(indicator()).toHaveClass('bg-meter-warning');
+    expect(bar()).toHaveAttribute('aria-valuetext', '42 of 48 places filled');
+
+    rerender(
+      <Meter staffing={{ ...staffing, coveredPlaces: 0, percent: 0 }} />,
+    );
+    expect(indicator()).toHaveClass('bg-meter-danger');
+    expect(bar()).toHaveAttribute('aria-valuenow', '0');
+    expect(bar()).toHaveAttribute('aria-valuetext', '0 of 48 places filled');
+    // The page's muted tone vanishes on the background; the border tone shows.
+    expect(track()).toHaveClass('bg-border');
+    expect(track()).not.toHaveClass('bg-muted');
   });
 
   it('says there are no places, with no ratio, for a cycle that asks for nobody', () => {
@@ -106,8 +137,8 @@ describe('Vagas meter', () => {
     );
 
     const progress = screen.getByTestId('cycle-builder-progress');
-    expect(progress).toHaveTextContent('Placesno places');
-    expect(progress).not.toHaveTextContent('0/0');
+    expect(meterText(progress)).toBe('Placesno places');
+    expect(meterText(progress)).not.toContain('0/0');
     expect(within(progress).getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
       'No staffing required yet',
@@ -124,7 +155,7 @@ it('renders the Vagas meter and its sentences in Portuguese', () => {
         'progressbar',
         { name: 'Vagas' },
       );
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
+    expect(meterText(screen.getByTestId('cycle-builder-progress'))).toBe(
       'Vagas42/48',
     );
     expect(bar()).toHaveAttribute(
@@ -140,7 +171,7 @@ it('renders the Vagas meter and its sentences in Portuguese', () => {
         staffing={{ ...staffing, coveredPlaces: 0, required: 0, percent: 0 }}
       />,
     );
-    expect(screen.getByTestId('cycle-builder-progress')).toHaveTextContent(
+    expect(meterText(screen.getByTestId('cycle-builder-progress'))).toBe(
       'Vagassem vagas',
     );
   } finally {

@@ -25,7 +25,10 @@ import type {
   CycleBuilderAnswersActionsProps,
   CycleBuilderAnswersMeterProps,
 } from '@/features/scheduling/components/builder/cycle-builder-answers.types';
-import { MeterLine } from '@/features/scheduling/components/builder/meter-line';
+import {
+  MeterLine,
+  meterTrackClassName,
+} from '@/features/scheduling/components/builder/meter-line';
 import { useAnswersRemind } from '@/features/scheduling/hooks/use-answers-remind';
 import { answersProgress } from '@/features/scheduling/utils/answers-progress';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -162,7 +165,7 @@ export function CycleBuilderAnswersMeter({
               asked: data.asked,
             })}
             value={percent}
-            className="[&_[data-slot=progress-track]]:h-1 [&_[data-slot=progress-track]]:rounded-full"
+            trackClassName={meterTrackClassName}
           />
         ) : (
           // Nothing to measure: an empty, dashed track.

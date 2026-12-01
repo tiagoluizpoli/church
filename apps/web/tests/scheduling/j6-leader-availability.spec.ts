@@ -261,10 +261,8 @@ for (const viewport of [
     await expect(sheet).not.toBeVisible();
     await answersActions
       .getByRole('button', {
-        name:
-          viewport.name === 'desktop'
-            ? m.answers_remind({ count: 2 }, LOCALE)
-            : m.builder_answers_remind_short({ count: 2 }, LOCALE),
+        // Short on screen at every width; the full sentence names it.
+        name: m.answers_remind({ count: 2 }, LOCALE),
         exact: true,
       })
       .click();

@@ -1063,7 +1063,16 @@ describe('Assign board route: answers', () => {
       within(answersActions)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual([m.answers_view_roster(), m.answers_remind({ count: 2 })]);
+    ).toEqual([
+      m.answers_view_roster(),
+      // Short on screen so Publicar keeps the row at 1440; the full sentence names it.
+      m.builder_answers_remind_short({ count: 2 }),
+    ]);
+    expect(
+      within(answersActions).getByRole('button', {
+        name: m.answers_remind({ count: 2 }),
+      }),
+    ).toHaveTextContent(m.builder_answers_remind_short({ count: 2 }));
   });
 
   it('opens the answers panel in a sheet with its roster, filters and search', async () => {

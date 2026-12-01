@@ -42,6 +42,8 @@ function useAnswersView({ cycleId, ministryId, asked }: AnswersViewInput) {
   const query = useQuery({
     ...availabilityStatusQuery({ cycleId, ministryId }),
     enabled: asked,
+    // The meter says so itself, with its own retry: no app-wide toast too.
+    meta: { showsOwnError: true },
   });
   const { data } = query;
   // The ask went out but reached no one: nothing to count, so no meter.
@@ -219,7 +221,8 @@ export function CycleBuilderAnswersActions({
             remind={remind}
             count={pendingCount}
             size={size}
-            short={compact}
+            // Short at every width: the full label pushes Publicar onto a second line at 1440.
+            short
           />
         ) : null}
       </div>

@@ -22,7 +22,6 @@ import {
 import * as React from 'react';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
 import {
-  type CallerCapabilities,
   isAdminOrLeader,
   useCallerCapabilities,
 } from '../shared/hooks/use-caller-capabilities';
@@ -32,6 +31,19 @@ import { CommandPalette } from './command-palette';
 import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
 import UserMenu from './user-menu';
+import type {
+  AppShellProps,
+  BreadcrumbItemModel,
+  ChurchNameProps,
+  GetSelectChurchDestinationInput,
+  IsEntryActiveInput,
+  IsOpaqueIdSegmentInput,
+  NavEntry,
+  NavGroup,
+  NavGroupModel,
+  NavListProps,
+  ResolveBreadcrumbLabelInput,
+} from '@/components/app-shell.types';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -50,68 +62,7 @@ import {
 } from '@/components/ui/tooltip';
 import { activeChurchApi } from '@/utils/api-instances';
 
-export interface BreadcrumbSegmentOverride {
-  segment: string;
-  /** Null hides the segment's crumb. */
-  label: string | null;
-}
-
-interface AppShellProps {
-  children: React.ReactNode;
-  breadcrumbOverrides?: BreadcrumbSegmentOverride[];
-  notificationBell: React.ReactNode;
-}
-interface NavIconProps {
-  className?: string;
-}
-
-type NavGroup = 'home' | 'serving' | 'scheduling' | 'church';
-
-interface NavEntry {
-  group: NavGroup;
-  label: () => string;
-  to: string;
-  icon: React.ComponentType<NavIconProps>;
-  isVisible: (capabilities: CallerCapabilities) => boolean;
-}
-
-interface IsOpaqueIdSegmentInput {
-  segment: string;
-}
-
-interface IsEntryActiveInput {
-  pathname: string;
-  entry: NavEntry;
-}
-
-interface ResolveBreadcrumbLabelInput {
-  segment: string;
-  overridesBySegment: Map<string, string | null>;
-}
-
-interface BreadcrumbItemModel {
-  label: string;
-  to: string;
-  isLast: boolean;
-  /** False for a crumb that names where you are without navigating. */
-  linked: boolean;
-}
-
-interface GetSelectChurchDestinationInput {
-  destination: string;
-}
-
-interface NavListProps {
-  groups: NavGroupModel[];
-  pathname: string;
-  variant: 'sidebar' | 'collapsed' | 'drawer';
-  onNavigate?: () => void;
-}
-
-interface NavGroupModel {
-  group: NavGroup;
-  entries: NavEntry[];
-}
+export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
 
 const APP_HOME = '/app';
 
@@ -267,10 +218,6 @@ function resolveBreadcrumbLabel({
   }
 
   return toBreadcrumbLabel({ segment });
-}
-
-interface ChurchNameProps {
-  name: string | null;
 }
 
 function ChurchName({ name }: ChurchNameProps) {

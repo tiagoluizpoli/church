@@ -142,7 +142,35 @@ _Avoid_: Volunteer reassignment, Church-approved transfer
 A scheduled gathering owned by the Church (e.g., "Sunday Service" or a multi-day retreat). An Event belongs to exactly one Cycle and may span one day or several. Its start and end are always Instants, given to it rather than implied by any kind of Event, and it holds at least one EventTimeBlock, every one within its bounds; a manually added Event starts with one EventTimeBlock covering the whole Event, which may be kept or replaced by finer ones (a retreat may be one block or one per session). It belongs to the CalendarDay its start falls on, so a gathering running from 22:00 Friday to 01:00 Saturday is a Friday Event. Many Ministries participate in a single Event; the Event itself is not owned by any one Ministry. Its lifecycle is `draft → scheduled` (its Cycle sent) `→ cancelled` (pt-BR: Cancelado) / `→ past`. Once its Cycle is sent, a ChurchAdmin may still **move** it (a new start, same duration, its EventTimeBlocks and Shifts moving with it) or **cancel** it, until it starts; a cancellation is final (no reopening), and the Event stays visible as cancelled. An Event is never "published" — publishing is per Schedule, not per Event.
 _Avoid_: Gathering, service
 
+## Check-in
+
+Shared machinery that Kids uses now and other Modules may use later, such as courses. It knows nothing about churches or children: the Module that uses it gives its Places their meaning, decides when they are open, and decides what each tag shows.
+
+**Place** (pt-BR: Local):
+Somewhere people are checked in, such as a Kids Room. The Module using it decides when it is open and may give it a maximum number of people looked after there, which only measures how full it is and never turns anyone away.
+_Avoid_: Room (for the shared idea), venue, location
+
+**Stay** (pt-BR: Presença):
+Someone's time at a Place, from being checked in until being checked out, during one occasion the using Module names, such as a Kids Occurrence. Each Stay says whether its person is looked after there, such as a Child, or works there, such as a team member who joined a Room; a Place's maximum counts only those looked after. A Stay starts only while the using Module says the Place is open.
+_Avoid_: Attendance, session, visit
+
+**Check-in point** (pt-BR: Ponto de check-in):
+A place at the venue where people are checked in and come back to be checked out, shown as a QR code and served by one Tag output. It names a place, not a room, and serves one or more Places. Its QR code stands for one fixed address for the point's whole life: restyling it, such as adding the Church logo, redraws the image and never changes the address. The code alone lets nobody in without the person's own login. In Kids, Guardians check Children in here, Children whose Room it does not serve are Awaiting drop-off, and check-out happens here, though a Room's people may also check a Child out when needed.
+_Avoid_: Station, kiosk, totem, room QR
+
+**Tag output** (pt-BR: Saída de etiquetas):
+How one Check-in point produces the tags the using Module asks for. The Module decides what each tag shows and whether it may be produced again: in Kids a Child tag may be, a Guardian tag never once produced. A point with none still checks people in, and Kids Children wait "sem etiqueta" until a tag is produced. Each point chooses its own, so a Church never depends on one kind of printer.
+_Avoid_: Printer setting, print config
+
+**Virtual printer** (pt-BR: Impressora virtual):
+A Tag output that shows the tags still to be produced on a page opened at the Check-in point, at label size, where the team may print them themselves; it keeps no history of past tags. It needs no installed printer, and a real printer later replaces it at the same point.
+_Avoid_: Print preview, printer emulator (an emulator is a test tool, not this)
+
 ## Kids
+
+**Occurrence** (pt-BR: Ocorrência):
+One time block of an EventTemplate on one CalendarDay, such as "Culto manhã · 6 dez", or a one-off a Kids leader opens by hand for anything no template covers. A Ministry that serves Kids chooses which template blocks it serves, and only those open its Rooms. When Volunteer Scheduling is on, the Event made from that block decides instead: if it was moved, Kids follows it, and if it was cancelled, there is no Occurrence.
+_Avoid_: Service, session, meeting
 
 **Family** (pt-BR: Família):
 The Guardians and the Children they share. Each Child belongs to exactly one Family, and every Guardian in it may check in and manage every Child in it. A Guardian may belong to several Families, and separated parents stay Guardians of the same Family. A Guardian may leave the Family at any time, except the Guardian who made an open Check-in, who stays until its Children are checked out; a Family cannot be unlinked from a Church while a Check-in there is open.
@@ -173,23 +201,14 @@ A Guardian known only by name and phone, with no login, as registered at the des
 _Avoid_: Visitor account, guest user
 
 **Check-in** (pt-BR: Check-in):
-A Child's stay in Kids at one Church, from the moment it is checked in until a volunteer releases it at check-out. A Guardian starts it by scanning a Check-in point with their own phone, or a desk volunteer starts it for a Guardian or an Authorised adult who brought the Child; it is never started before the Child is there. One scan may check in several Children of the same Family. A Child has at most one open Check-in, but once checked out it may be checked in again at once, as many times a day as needed, each time with a new Pickup code. A Check-in belongs to the EventTimeBlock it starts in; one still open when its Ministry's Wrap-up time after the block's last Shift ends is an anomaly for the Kids leaders, never taken as picked up. A new Check-in of the same Child at that Church closes a forgotten one, recorded as never checked out.
+A Child's Stay in Kids at one Church, from the moment it is checked in until a volunteer releases it at check-out. A Guardian starts it by scanning a Check-in point with their own phone, or a desk volunteer starts it for a Guardian or an Authorised adult who brought the Child; it is never started before the Child is there. One scan may check in several Children of the same Family. A Child has at most one open Check-in, but once checked out it may be checked in again at once, as many times a day as needed, each time with a new Pickup code. A Check-in belongs to the Occurrence it starts in; one still open when its Ministry's Wrap-up time ends is an anomaly for the Kids leaders, never taken as picked up. A new Check-in of the same Child at that Church closes a forgotten one, recorded as never checked out.
 _Avoid_: Attendance (for the open stay), session, drop-off
 
-**Check-in point** (pt-BR: Ponto de check-in):
-A place at the venue where Guardians check Children in and come back to pick them up, shown as a QR code and served by one Tag output. It names a place, not a room, and serves one or more Rooms; Children whose Room it does not serve are Awaiting drop-off. Its QR code stands for one fixed address for the point's whole life: restyling it, such as adding the Church logo, redraws the image and never changes the address. The code alone lets nobody in without a Guardian's own login. Check-out happens here; a Room's people may also check a Child out when needed.
-_Avoid_: Station, kiosk, totem, room QR
 
-**Tag output** (pt-BR: Saída de etiquetas):
-How one Check-in point produces its Child tags and Guardian tags. A point with none still checks Children in, and they wait "sem etiqueta" until a tag is produced. Each tag is produced once: a Child tag may be produced again, a Guardian tag never once it has been produced. Each point chooses its own, so a Church never depends on one kind of printer.
-_Avoid_: Printer setting, print config
 
-**Virtual printer** (pt-BR: Impressora virtual):
-A Tag output that shows the tags still to be produced on a page opened at the Check-in point, at label size, where the team may print them themselves; it keeps no history of past tags. It needs no installed printer, and a real printer later replaces it at the same point.
-_Avoid_: Print preview, printer emulator (an emulator is a test tool, not this)
 
 **Room** (pt-BR: Sala):
-A Sector where Children are checked in, in a Ministry that has check-in turned on, such as "Berçário" or "Sala sensorial". It is a Sector, so the Volunteers placed there are the room's people; other Sectors of the same Ministry stay duties. A Room is open for check-in while its Ministry serves that Sector in a Shift, from a lead time the Room sets until the last such Shift of the EventTimeBlock ends, or when a Kids leader opens it by hand. It may name an age range, which lets the app place Children there by age; a Room without one, such as a sensory room, is reached only by a move. It may also name a maximum number of Children and a number of Children per volunteer, which only show leaders how well the room is covered and never turn a Child away.
+A Sector of a Ministry that serves Kids where Children are checked in, such as "Berçário" or "Sala sensorial"; Kids makes it a Place. Its people are the team members who joined it for the running Occurrence and, when Volunteer Scheduling is on, those assigned to it in the running Shift; other Sectors of the same Ministry stay duties. A Room is open for check-in from a lead time the Room sets before an Occurrence its Ministry serves until that Occurrence ends, or when a Kids leader opens it by hand. It may name an age range, which lets the app place Children there by age; a Room without one, such as a sensory room, is reached only by a move. It may also name a maximum number of Children and a number of Children per team member present, which only show leaders how well the room is covered and never turn a Child away; coverage counts who joined, not who was scheduled.
 _Avoid_: Classroom, area, check-in point
 
 **Room placement** (pt-BR: Sala fixa):
@@ -245,7 +264,7 @@ A message telling a Guardian about a change to a Check-in that asks nothing of t
 _Avoid_: Call, alert
 
 **Check-in close** (pt-BR: Fim do check-in):
-When a Ministry's Rooms stop taking new Check-ins in an EventTimeBlock, set by that Ministry as a time after the block starts or before it ends. Children already checked in stay until checked out.
+When a Ministry's Rooms stop taking new Check-ins in an Occurrence, set by that Ministry as a time after it starts or before it ends. Children already checked in stay until checked out.
 _Avoid_: Room closing, cut-off
 
 **Big-screen request** (pt-BR: Pedido para o telão):
@@ -253,7 +272,7 @@ A Call number with the Child's first name sent to the person on duty for the Chu
 _Avoid_: Screen notification, projection alert
 
 **Call number** (pt-BR: Número de chamada):
-A short number given to each Check-in, counted from 1 in each EventTimeBlock of a Church and shared by the Children it covers. It is not secret: it is printed on the Child tag and Guardian tag, shown in every Guardian's app, and shown on the big screen with the Child's first name when the room cannot reach a Guardian through a Call. It never releases a Child.
+A short number given to each Check-in, counted from 1 in each Occurrence of a Church and shared by the Children it covers. It is not secret: it is printed on the Child tag and Guardian tag, shown in every Guardian's app, and shown on the big screen with the Child's first name when the room cannot reach a Guardian through a Call. It never releases a Child.
 _Avoid_: Code, pickup number, ticket number
 
 **Room list** (pt-BR: Lista da sala):
@@ -261,12 +280,12 @@ The Children checked in to one Room right now, with those still Awaiting drop-of
 _Avoid_: Roster, attendance list, chamada
 
 **Kids leader** (pt-BR: Líder do Kids):
-A Person who leads a Ministry with check-in turned on, or any ChurchAdmin of that Church. A Church may turn check-in on for several Ministries; their Rooms form one pool, and a Kids leader of any of them acts across all of the Church's check-in. Only a Kids leader gives a Release override, sets a Pickup restriction or a Room placement, adds or removes people on a running Shift, and resolves Kids alerts.
+A Person who leads a Ministry that serves Kids, or any ChurchAdmin of that Church. Several Ministries of a Church may serve Kids; their Rooms form one pool, and a Kids leader of any of them acts across all of the Church's check-in. Only a Kids leader gives a Release override, sets a Pickup restriction or a Room placement, adds or removes people on a running Shift, and resolves Kids alerts.
 _Avoid_: Kids admin, coordinator, supervisor
 
 **Kids team on duty** (pt-BR: Equipe do Kids em serviço):
-Everyone with an Assignment in the running Shift of a Ministry with check-in turned on, at any of its Sectors, plus the Kids leaders. They do the desk work: checking in a Family that cannot scan, registering a visitor Family and producing tags. Those assigned to a Room are also that Room's people.
-_Avoid_: Desk volunteer (as a separate role), staff
+The Kids leaders, every Volunteer of a Ministry that serves Kids who joined one of its Rooms or a Check-in point for the running Occurrence, and, when Volunteer Scheduling is on, everyone with an Assignment in that Ministry's running Shift. Joining is a Stay of someone who works there: it ends when they leave or switch Room, or when the Ministry's Wrap-up time runs out. They do the desk work: checking in a Family that cannot scan, registering a visitor Family and producing tags.
+_Avoid_: Desk volunteer (as a separate role), staff, on-duty volunteer (for scheduling's Assignment alone)
 
 **Kids alert** (pt-BR: Alerta do Kids):
 Something on a service day that needs a Kids leader now, such as a Child placed outside its Room's range, a Check-in still open after the service, or a volunteer asking for the leadership at the door. It reaches the Kids leaders with an Assignment in the running Shift, or every Kids leader when none has one, and stays listed until one of them resolves it with a note.
@@ -352,7 +371,7 @@ A Ministry's subdivision of an EventTimeBlock inside its MinistryParticipation �
 _Avoid_: Sub-slot, slot, block, period
 
 **Wrap-up time** (pt-BR: Tempo de encerramento):
-How long a Ministry's people keep working after its last Shift of an EventTimeBlock ends, handing Children over, tidying or putting things away. Each Ministry sets its own. A Shift is completely done only when its wrap-up time is over. Assigning someone whose wrap-up time runs into another Assignment of theirs only warns the leader doing the assigning; it never blocks.
+How long a Ministry's people keep working after an Occurrence ends, or after the Ministry's last Shift in it when Volunteer Scheduling is on, handing Children over, tidying or putting things away. Each Ministry sets its own. A Shift is completely done only when its wrap-up time is over. Assigning someone whose wrap-up time runs into another Assignment of theirs only warns the leader doing the assigning; it never blocks.
 _Avoid_: Pickup time, buffer, overtime
 
 **ShiftRequirement** (UI: People needed · pt-BR: Pessoas necessárias):

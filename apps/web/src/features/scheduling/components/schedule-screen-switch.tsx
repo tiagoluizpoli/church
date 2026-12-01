@@ -14,9 +14,9 @@ const option = cn(
 );
 
 /**
- * "O que servir · Montar escala": each side is its own address, like tabs, the
- * current one marked. Both screens show it in the same place: alone on a
- * left-aligned row under the header, spanning the width below `lg`.
+ * "Horários · Montar escala": each side is its own address, like tabs, the
+ * current one marked. Both screens show it in the same place: first in the
+ * action row under the header, on a line of its own, full width, below `lg`.
  */
 export function ScheduleScreenSwitch({
   ministryId,

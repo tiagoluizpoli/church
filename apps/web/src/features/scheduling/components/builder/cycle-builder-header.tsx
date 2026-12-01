@@ -37,8 +37,8 @@ export function formatCycleDateRange({
  * card, no page shell — while every other scheduling screen (Planning,
  * Prepare) sits inside `WorkspaceIntroPanel`. That made the builder read as
  * a different product mid-workflow. This now renders through the same shell.
- * It holds counters and informational badges only: every action, and the
- * Escala meter they act on, sit in the work bar below it (#1348's layout).
+ * It holds counters and badges (top right, as everywhere); the Respostas and
+ * Vagas meters and every action sit in the action row below.
  */
 export function CycleBuilderHeader({
   cycleName,
@@ -69,58 +69,61 @@ export function CycleBuilderHeader({
         description={description}
         autoFocusTitle
         aside={
-          // The only place a background refetch is attributable.
-          <p className="text-muted-foreground text-xs xl:pt-2 xl:text-right">
-            <SyncedAgoLabel syncedAt={syncedAt} isRefreshing={isRefreshing} />
-          </p>
+          // Top right, as every other page's header badges.
+          <div className="flex flex-col gap-1.5 xl:items-end">
+            <div className="flex flex-wrap gap-2 md:justify-end [&>div]:whitespace-nowrap">
+              <HeaderStatChip
+                testIdOnValue
+                testId="cycle-builder-event-count"
+                label={m.builder_header_events()}
+                value={counts.eventCount}
+              />
+              <HeaderStatChip
+                testIdOnValue
+                testId="cycle-builder-event-time-block-count"
+                label={m.builder_header_time_blocks()}
+                value={counts.eventTimeBlockCount}
+              />
+              <HeaderStatChip
+                testIdOnValue
+                testId="cycle-builder-shift-count"
+                label={m.builder_header_shifts()}
+                value={counts.shiftCount}
+              />
+              {/* Assignments, not covered places: over a Shift's target it reads
+                higher than the Escala meter's vagas preenchidas. */}
+              <HeaderStatChip
+                testIdOnValue
+                testId="cycle-builder-assigned-count"
+                label={m.builder_header_assigned()}
+                value={counts.assignedCount}
+              />
+              {/* Information only: the requests open on the board, and Enviar
+                atualizações sits in the action row. A past Cycle is a record: neither shows. */}
+              {!pastCycle && openSwapRequestCount > 0 ? (
+                <HeaderStatChip
+                  testIdOnValue
+                  testId="cycle-builder-swap-request-count"
+                  label={m.builder_header_swap_requests()}
+                  value={openSwapRequestCount}
+                />
+              ) : null}
+              {!pastCycle && unsentCount > 0 ? (
+                <HeaderStatChip
+                  testIdOnValue
+                  testId="cycle-builder-unsent-count"
+                  label={m.builder_header_unsent()}
+                  value={unsentCount}
+                />
+              ) : null}
+            </div>
+            {/* The only place a background refetch is attributable. */}
+            <p className="text-muted-foreground text-xs xl:text-right">
+              <SyncedAgoLabel syncedAt={syncedAt} isRefreshing={isRefreshing} />
+            </p>
+          </div>
         }
       >
-        <div className="flex flex-wrap gap-2">
-          <HeaderStatChip
-            testIdOnValue
-            testId="cycle-builder-event-count"
-            label={m.builder_header_events()}
-            value={counts.eventCount}
-          />
-          <HeaderStatChip
-            testIdOnValue
-            testId="cycle-builder-event-time-block-count"
-            label={m.builder_header_time_blocks()}
-            value={counts.eventTimeBlockCount}
-          />
-          <HeaderStatChip
-            testIdOnValue
-            testId="cycle-builder-shift-count"
-            label={m.builder_header_shifts()}
-            value={counts.shiftCount}
-          />
-          {/* Assignments, not covered places: over a Shift's target it reads
-              higher than the Escala meter's vagas preenchidas. */}
-          <HeaderStatChip
-            testIdOnValue
-            testId="cycle-builder-assigned-count"
-            label={m.builder_header_assigned()}
-            value={counts.assignedCount}
-          />
-          {/* Information only: the requests open on the board, and Enviar
-              atualizações sits in the work bar. A past Cycle is a record: neither shows. */}
-          {!pastCycle && openSwapRequestCount > 0 ? (
-            <HeaderStatChip
-              testIdOnValue
-              testId="cycle-builder-swap-request-count"
-              label={m.builder_header_swap_requests()}
-              value={openSwapRequestCount}
-            />
-          ) : null}
-          {!pastCycle && unsentCount > 0 ? (
-            <HeaderStatChip
-              testIdOnValue
-              testId="cycle-builder-unsent-count"
-              label={m.builder_header_unsent()}
-              value={unsentCount}
-            />
-          ) : null}
-        </div>
         {pastCycle ? (
           <p
             className="flex items-center gap-1.5 text-muted-foreground text-sm"

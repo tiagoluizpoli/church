@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils';
+import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils.types';
 
-/** One secondary action of the Escala column: a button, or a "Mais ações" row below `lg`. */
+/** One secondary action of the action row: a button, or a "Mais ações" row below `lg`. */
 export interface WorkBarAction {
   id: string;
   label: string;
@@ -14,14 +14,15 @@ export interface WorkBarAction {
 }
 
 export interface CycleBuilderWorkBarProps {
-  /** The Schedule page / Montar escala switch, alone on its row. */
+  /** The Horários / Montar escala switch, first in the row. */
   screenSwitch?: ReactNode;
-  /** The Respostas column, left of Escala from `xl`, above it below. */
-  answers?: ReactNode;
-  staffing: CycleStaffingSummary;
-  /** The Escala column's secondary actions, in bar order. */
+  /** The answers actions (Ver respostas, Lembrar), on the right beside the meters. */
+  meterActions?: ReactNode;
+  /** The Respostas and Vagas meters, stacked just left of the primary. */
+  meters?: ReactNode;
+  /** The Schedule's secondary actions, in row order. */
   actions: WorkBarAction[];
-  /** The one primary, at the Escala column's right end. */
+  /** The one primary, at the row's right end. */
   primary?: ReactNode;
   /** True below `lg`: the primary fills its row beside "Mais ações". */
   compact: boolean;
@@ -29,6 +30,4 @@ export interface CycleBuilderWorkBarProps {
 
 export interface EscalaMeterProps {
   staffing: CycleStaffingSummary;
-  /** Names the Escala column. */
-  titleId: string;
 }

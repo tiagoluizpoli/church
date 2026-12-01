@@ -605,32 +605,40 @@ describe('CycleBuilder header (B-4)', () => {
 });
 
 describe('Montar escala work bar', () => {
-  it('puts the switch, which brings its own row, above the Escala column', () => {
+  it('puts the switch first in the action row, ahead of the Schedule actions', () => {
     renderBuilder();
 
     const bar = screen.getByTestId('cycle-builder-work-bar');
     const screens = within(bar).getByRole('navigation', {
       name: m.schedule_switch_label(),
     });
-    const panel = within(bar).getByTestId('cycle-builder-work-panel');
-    expect(screens.nextElementSibling).toBe(panel);
-    expect(panel).not.toContainElement(screens);
+    const actions = within(bar).getByTestId('cycle-builder-schedule-actions');
+    expect(bar.firstElementChild).toContainElement(screens);
+    expect(actions).not.toContainElement(screens);
+    expect(
+      screens.compareDocumentPosition(actions) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it('meters the filled places in the Escala column, how many Shifts are short, and its actions under it', () => {
+  it('meters the filled places as Vagas in the action row, with the actions in row order', () => {
     renderBuilder();
 
-    const column = screen.getByRole('region', {
-      name: m.builder_work_schedule_title(),
-    });
-    const meter = within(column).getByTestId('cycle-builder-progress');
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    const meter = within(bar).getByTestId('cycle-builder-progress');
     // One shift, one required role, nobody on it yet — read straight off the
     // builder data, so it tracks every write the board applies.
-    expect(meter).toHaveTextContent('0 of 1 place filled');
-    expect(meter).toHaveTextContent('0%');
-    expect(meter).toHaveTextContent('1 shift is below target');
+    // The visible cells, without the progressbar's hidden screen-reader text.
+    const [title, , value] = Array.from(meter.children);
+    expect(`${title?.textContent}${value?.textContent}`).toBe(
+      `${m.builder_meter_places()}0/1`,
+    );
+    expect(within(meter).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      '0 of 1 place filled',
+    );
     const actions = within(
-      within(column).getByTestId('cycle-builder-schedule-actions'),
+      within(bar).getByTestId('cycle-builder-schedule-actions'),
     ).getAllByRole('button');
     expect(actions.map((button) => button.textContent)).toEqual([
       m.builder_ui_audit(),
@@ -656,10 +664,8 @@ describe('Montar escala work bar', () => {
     const onSendUpdates = vi.fn();
     renderBuilder({ data, onSendUpdates });
 
-    const column = screen.getByRole('region', {
-      name: m.builder_work_schedule_title(),
-    });
-    const send = within(column).getByRole('button', {
+    const bar = screen.getByTestId('cycle-builder-work-bar');
+    const send = within(bar).getByRole('button', {
       name: m.builder_send_updates({ count: 3 }),
     });
     expect(send).toHaveClass('bg-primary');
@@ -708,17 +714,15 @@ describe('Montar escala work bar', () => {
     it('shows the primary beside Mais ações, which holds Exportar and Sugerir in bar order', async () => {
       const { onOpenExport } = renderBuilder({ data: boardData({}) });
 
-      const column = screen.getByRole('region', {
-        name: m.builder_work_schedule_title(),
-      });
+      const bar = screen.getByTestId('cycle-builder-work-bar');
       expect(
-        within(column).getByRole('button', { name: m.builder_ui_publish() }),
+        within(bar).getByRole('button', { name: m.builder_ui_publish() }),
       ).toBeVisible();
       expect(
-        within(column).queryByRole('button', { name: m.export_open() }),
+        within(bar).queryByRole('button', { name: m.export_open() }),
       ).not.toBeInTheDocument();
       await userEvent.click(
-        within(column).getByRole('button', { name: m.builder_more_actions() }),
+        within(bar).getByRole('button', { name: m.builder_more_actions() }),
       );
       const items = await screen.findAllByRole('menuitem');
       expect(items.map((item) => item.textContent)).toEqual([
@@ -737,27 +741,24 @@ describe('Montar escala work bar', () => {
       try {
         renderBuilder({ data: boardData({ state: 'preparing' }) });
 
-        const column = screen.getByRole('region', {
-          name: m.builder_work_schedule_title(),
-        });
+        const bar = screen.getByTestId('cycle-builder-work-bar');
         expect(
-          within(column).getByRole('button', { name: m.export_open() }),
+          within(bar).getByRole('button', { name: m.export_open() }),
         ).toBeVisible();
         expect(
-          within(column).getByRole('button', {
+          within(bar).getByRole('button', {
             name: m.builder_proposal_open(),
           }),
         ).toHaveAttribute('aria-disabled', 'true');
         expect(
-          within(column).queryByRole('button', {
+          within(bar).queryByRole('button', {
             name: m.builder_more_actions(),
           }),
         ).not.toBeInTheDocument();
         expect(
-          within(column).getByText(
-            m.builder_proposal_disabled_no_availability(),
-            { selector: 'p' },
-          ),
+          within(bar).getByText(m.builder_proposal_disabled_no_availability(), {
+            selector: 'p',
+          }),
         ).toBeVisible();
       } finally {
         parked.auditPanel = true;

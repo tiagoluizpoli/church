@@ -160,7 +160,7 @@ describe('Assign board route', () => {
     ).toBeVisible();
   });
 
-  it('shows the screen switch with Montar escala as the current screen and O que servir one click away', async () => {
+  it('shows the screen switch with Montar escala as the current screen and Horários one click away', async () => {
     renderRoute({
       initialPath: '/app/schedules/ministry-1/cycle-1/assign?days=2026-07-12',
       churchTimezone: 'UTC',
@@ -975,16 +975,25 @@ describe('Assign board route: send updates', () => {
 });
 
 /** Opens Montar escala and resolves to its Respostas column. */
-async function openAnswersColumn() {
+/** A meter row's visible words, track aside: its title, short value and note. */
+function meterWords(meter: HTMLElement) {
+  const [title, , value, note] = Array.from(meter.children);
+  return {
+    title: title?.textContent,
+    value: value?.textContent,
+    note: note?.textContent,
+  };
+}
+
+/** Opens Montar escala; resolves to its action row, where the answers live. */
+async function openAnswersRow() {
   const user = userEvent.setup();
   renderRoute({
     initialPath: '/app/schedules/ministry-1/cycle-1/assign',
     churchTimezone: 'UTC',
   });
-  const column = await screen.findByRole('region', {
-    name: m.answers_title(),
-  });
-  return { user, column };
+  const bar = await screen.findByTestId('cycle-builder-work-bar');
+  return { user, bar, meter: within(bar).getByTestId('cycle-builder-answers') };
 }
 
 describe('Assign board route: answers', () => {
@@ -1001,37 +1010,76 @@ describe('Assign board route: answers', () => {
     );
   });
 
-  it('meters who answered, with the pending count and the deadline under it', async () => {
-    const { column } = await openAnswersColumn();
+  it('meters who answered as a short ratio and the deadline, with the full sentence as the bar value', async () => {
+    const { bar, meter } = await openAnswersRow();
 
-    const meter = await within(column).findByRole('progressbar', {
+    const progress = await within(meter).findByRole('progressbar', {
       name: m.answers_title(),
     });
-    expect(meter).toHaveAttribute(
+    expect(progress).toHaveAttribute(
       'aria-valuetext',
       m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
     );
+    expect(progress).toHaveAttribute('aria-valuenow', '33');
+    expect(meterWords(meter)).toEqual({
+      title: m.answers_title(),
+      value: '1/3',
+      note: m.builder_meter_deadline({ date: '20/08' }),
+    });
     expect(
-      within(column).getByText(
-        m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
-      ),
-    ).toBeVisible();
-    expect(within(column).getByText('33%')).toBeVisible();
+      within(meter).getByText(m.builder_meter_deadline({ date: '20/08' })),
+    ).not.toHaveClass('text-destructive');
+    // Who is still to answer is the reminder's count, in the same row.
     expect(
-      within(column).getByText(m.builder_answers_pending({ count: 2 })),
-    ).toBeVisible();
-    expect(
-      within(column).getByText(
-        m.builder_answers_deadline({ date: '20/08/2030' }),
-      ),
+      await within(bar).findByRole('button', {
+        name: m.answers_remind({ count: 2 }),
+      }),
     ).toBeVisible();
   });
 
+  it('says the deadline has passed, in the danger tone, while someone is still to answer', async () => {
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1, answerBy: '2020-08-20' }),
+    );
+    const { meter } = await openAnswersRow();
+
+    expect(
+      await within(meter).findByText(
+        m.builder_meter_deadline_overdue({ date: '20/08' }),
+      ),
+    ).toHaveClass('text-destructive');
+  });
+
+  it('puts Ver respostas and Lembrar among the Schedule actions, once availability is asked', async () => {
+    const { bar } = await openAnswersRow();
+
+    const answersActions = await within(bar).findByTestId(
+      'cycle-builder-answers-actions',
+    );
+    expect(
+      within(bar).getByTestId('cycle-builder-schedule-actions'),
+    ).toContainElement(answersActions);
+    expect(
+      within(answersActions)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      m.answers_view_roster(),
+      // Short on screen so Publicar keeps the row at 1440; the full sentence names it.
+      m.builder_answers_remind_short({ count: 2 }),
+    ]);
+    expect(
+      within(answersActions).getByRole('button', {
+        name: m.answers_remind({ count: 2 }),
+      }),
+    ).toHaveTextContent(m.builder_answers_remind_short({ count: 2 }));
+  });
+
   it('opens the answers panel in a sheet with its roster, filters and search', async () => {
-    const { user, column } = await openAnswersColumn();
+    const { user, bar } = await openAnswersRow();
 
     await user.click(
-      await within(column).findByRole('button', {
+      await within(bar).findByRole('button', {
         name: m.answers_view_roster(),
       }),
     );
@@ -1051,7 +1099,7 @@ describe('Assign board route: answers', () => {
     ).toBeVisible();
   });
 
-  it('moves the deadline from the sheet and shows it under the meter', async () => {
+  it('moves the deadline from the sheet and shows it beside the meter', async () => {
     let answerBy = '2030-08-20';
     getCycleAvailabilityStatus.mockImplementation(async () =>
       answersRead({ asked: 3, confirmed: 1, answerBy }),
@@ -1060,9 +1108,9 @@ describe('Assign board route: answers', () => {
       answerBy = body.answerBy;
       return { answerBy };
     });
-    const { user, column } = await openAnswersColumn();
+    const { user, bar, meter } = await openAnswersRow();
     await user.click(
-      await within(column).findByRole('button', {
+      await within(bar).findByRole('button', {
         name: m.answers_view_roster(),
       }),
     );
@@ -1088,13 +1136,13 @@ describe('Assign board route: answers', () => {
       }),
     );
     expect(
-      await within(column).findByText(
-        m.builder_answers_deadline({ date: '25/08/2030' }),
+      await within(meter).findByText(
+        m.builder_meter_deadline({ date: '25/08' }),
       ),
     ).toBeInTheDocument();
   });
 
-  it('reminds who has not answered from the work bar, then waits out the cooldown', async () => {
+  it('reminds who has not answered from the action row, then waits out the cooldown', async () => {
     remindSchedule.mockImplementation(async () => {
       getCycleAvailabilityStatus.mockResolvedValue(
         answersRead({
@@ -1109,10 +1157,10 @@ describe('Assign board route: answers', () => {
         remindAvailableAt: '2099-01-01T17:00:00Z',
       };
     });
-    const { user, column } = await openAnswersColumn();
+    const { user, bar } = await openAnswersRow();
 
     await user.click(
-      await within(column).findByRole('button', {
+      await within(bar).findByRole('button', {
         name: m.answers_remind({ count: 2 }),
       }),
     );
@@ -1120,7 +1168,7 @@ describe('Assign board route: answers', () => {
     expect(remindSchedule).toHaveBeenCalledExactlyOnceWith('cycle-1', {
       ministryId: 'ministry-1',
     });
-    const cooling = await within(column).findByRole('button', {
+    const cooling = await within(bar).findByRole('button', {
       name: m.answers_remind_at({ time: '17:00' }),
     });
     expect(cooling).toHaveAttribute('aria-disabled', 'true');
@@ -1132,49 +1180,90 @@ describe('Assign board route: answers', () => {
     getCycleAvailabilityStatus.mockResolvedValue(
       answersRead({ asked: 3, confirmed: 3 }),
     );
-    const { column } = await openAnswersColumn();
+    const { bar, meter } = await openAnswersRow();
 
     expect(
-      await within(column).findByText(m.builder_answers_all_answered()),
+      await within(bar).findByRole('button', { name: m.answers_view_roster() }),
     ).toBeVisible();
-    expect(
-      within(column).getByRole('button', { name: m.answers_view_roster() }),
-    ).toBeVisible();
-    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+    expect(meterWords(meter)).toEqual({
+      title: m.answers_title(),
+      value: '3/3',
+      note: '',
+    });
+    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
   });
 
-  it('says nobody was asked, with no count, percentage or reminder, when the ask reached no one', async () => {
-    getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
-    const { column } = await openAnswersColumn();
+  it('says briefly that the answers did not load, and reads them again from Retry', async () => {
+    getCycleAvailabilityStatus.mockRejectedValueOnce(new Error('offline'));
+    const { user, meter } = await openAnswersRow();
 
-    expect(await within(column).findByText(m.answers_empty())).toBeVisible();
+    const alert = await within(meter).findByRole('alert');
+    expect(alert).toHaveTextContent(m.builder_meter_error());
+    expect(alert).toHaveClass('text-destructive');
+    expect(within(meter).queryByRole('progressbar')).toBeNull();
+    await user.click(
+      within(meter).getByRole('button', { name: m.schedules_retry() }),
+    );
+
     expect(
-      within(column).queryByText(
-        m.answers_confirmed_count({ confirmed: 0, asked: 0 }),
-      ),
-    ).toBeNull();
+      await within(meter).findByRole('progressbar', {
+        name: m.answers_title(),
+      }),
+    ).toHaveAttribute(
+      'aria-valuetext',
+      m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
+    );
+    expect(within(meter).queryByRole('alert')).toBeNull();
+  });
+
+  it('says nobody was asked, with no ratio, bar, answers or reminder, when the ask reached no one', async () => {
+    getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
+    const { bar, meter } = await openAnswersRow();
+
     expect(
-      within(column).queryByText(m.builder_answers_all_answered()),
+      await within(meter).findByText(m.builder_meter_nobody()),
+    ).toBeVisible();
+    expect(meterWords(meter)).toEqual({
+      title: m.answers_title(),
+      value: '',
+      note: m.builder_meter_nobody(),
+    });
+    expect(within(meter).queryByRole('progressbar')).toBeNull();
+    expect(
+      within(bar).queryByTestId('cycle-builder-answers-actions'),
     ).toBeNull();
-    expect(within(column).queryByText('0%')).toBeNull();
-    expect(within(column).queryByRole('progressbar')).toBeNull();
-    expect(within(column).queryByTestId('answers-remind')).toBeNull();
+    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
   });
 
   it('says availability has not been asked yet, with no answers or reminder', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: [], state: 'preparing' }),
     );
-    const { column } = await openAnswersColumn();
+    const { user, bar, meter } = await openAnswersRow();
 
+    expect(meterWords(meter)).toEqual({
+      title: m.answers_title(),
+      value: '',
+      note: m.builder_meter_not_asked(),
+    });
+    // The full sentence is a tap or a keypress away, not hover-only.
+    await user.click(
+      within(meter).getByRole('button', {
+        name: m.builder_meter_not_asked_info(),
+      }),
+    );
     expect(
-      within(column).getByText(m.builder_answers_not_asked_line()),
+      await screen.findByText(m.builder_answers_not_asked_line()),
     ).toBeVisible();
+    expect(within(meter).queryByTitle(/./)).toBeNull();
+    expect(within(meter).queryByRole('progressbar')).toBeNull();
     expect(
-      within(column).getByText(m.builder_answers_not_asked()),
-    ).toBeVisible();
-    expect(within(column).queryByRole('progressbar')).toBeNull();
-    expect(within(column).queryByRole('button')).toBeNull();
+      within(bar).queryByTestId('cycle-builder-answers-actions'),
+    ).toBeNull();
+    expect(
+      within(bar).queryByRole('button', { name: m.answers_view_roster() }),
+    ).toBeNull();
+    expect(getCycleAvailabilityStatus).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1192,18 +1281,19 @@ describe('Assign board route: answers', () => {
       stage: 'asking',
       cycle: { ...SCHEDULE.cycle, state: cycleState },
     });
-    const { user, column } = await openAnswersColumn();
+    const { user, bar, meter } = await openAnswersRow();
 
-    await within(column).findByText(m.builder_answers_pending({ count: 2 }));
-    expect(within(column).queryByTestId('answers-remind')).toBeNull();
-    expect(
-      within(column).queryByText(
-        m.builder_answers_deadline({ date: '20/08/2030' }),
-      ),
-    ).toBeNull();
-    await user.click(
-      within(column).getByRole('button', { name: m.answers_view_roster() }),
-    );
+    const view = await within(bar).findByRole('button', {
+      name: m.answers_view_roster(),
+    });
+    // The deadline is the open ask's: a record names none.
+    expect(meterWords(meter)).toEqual({
+      title: m.answers_title(),
+      value: '1/3',
+      note: '',
+    });
+    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
+    await user.click(view);
     const sheet = await screen.findByRole('dialog', {
       name: m.answers_title(),
     });

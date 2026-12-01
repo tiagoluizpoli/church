@@ -85,25 +85,35 @@ function CycleCell({ cycle }: ListSchedules200SchedulesItem) {
   );
 }
 
+const screenLink = buttonVariants({
+  variant: 'outline',
+  size: 'xs',
+  className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
+});
+
+/** Both screens of the Schedule, as its switch names them: pick blocks, or place people. */
 function OpenAction(row: ListSchedules200SchedulesItem) {
+  const params = { ministryId: row.ministry.id, cycleId: row.cycle.id };
+  const name = titleOf(row);
   return (
-    <Link
-      // Opens where the Schedule's next work is: picking before the ask, people after.
-      to={
-        row.stage === 'to_prepare' || row.stage === 'not_serving'
-          ? '/app/schedules/$ministryId/$cycleId'
-          : '/app/schedules/$ministryId/$cycleId/assign'
-      }
-      params={{ ministryId: row.ministry.id, cycleId: row.cycle.id }}
-      aria-label={m.schedules_open_label({ name: titleOf(row) })}
-      className={buttonVariants({
-        variant: 'outline',
-        size: 'xs',
-        className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
-      })}
-    >
-      {m.schedules_open()}
-    </Link>
+    <span className="flex justify-end gap-2">
+      <Link
+        to="/app/schedules/$ministryId/$cycleId"
+        params={params}
+        aria-label={m.schedules_open_prepare_label({ name })}
+        className={screenLink}
+      >
+        {m.schedule_switch_prepare()}
+      </Link>
+      <Link
+        to="/app/schedules/$ministryId/$cycleId/assign"
+        params={params}
+        aria-label={m.schedules_open_assign_label({ name })}
+        className={screenLink}
+      >
+        {m.schedule_switch_assign()}
+      </Link>
+    </span>
   );
 }
 

@@ -96,7 +96,6 @@ describe('active Assignment counts', () => {
       coveredPlaces: 2,
       required: 3,
       percent: 67,
-      shiftsBelowTarget: 1,
     });
     expect(
       summarizeCycleCounts({ data, assignedCount: staffing.filled })

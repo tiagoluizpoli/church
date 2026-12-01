@@ -39,9 +39,12 @@ import {
 import { AuditLogPanel } from './audit-log-panel';
 import { CycleBuilderMatrix } from './board/cycle-builder-matrix';
 import { RecentlyAddedProvider } from './board/recently-added-context';
-import { CycleBuilderAnswers } from './cycle-builder-answers';
+import {
+  CycleBuilderAnswersActions,
+  CycleBuilderAnswersMeter,
+} from './cycle-builder-answers';
 import { CycleBuilderHeader } from './cycle-builder-header';
-import { CycleBuilderWorkBar } from './cycle-builder-work-bar';
+import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
 import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import {
@@ -317,7 +320,7 @@ export function CycleBuilder({
     ({ id }) => id === selectedSwapRequestId,
   );
 
-  // The Escala column of the work bar, in bar order; one primary at its end.
+  // The action row's Schedule actions, in row order; one primary at its end.
   const hasPublish =
     !pastCycle && publishableEvents.length > 0 && Boolean(publishAction);
   const unsentCount = data.affectedVolunteerCount ?? 0;
@@ -377,6 +380,8 @@ export function CycleBuilder({
       pending: isSendingUpdates,
     });
 
+  // Published, or past: the answers are a record.
+  const answersReadOnly = pastCycle || publishableEvents.length === 0;
   return (
     <SwapRequestBoardProvider value={swapRequestContext}>
       <RecentlyAddedProvider value={recentlyAdded}>
@@ -403,17 +408,26 @@ export function CycleBuilder({
 
           <CycleBuilderWorkBar
             screenSwitch={screenSwitch}
-            answers={
-              <CycleBuilderAnswers
+            meterActions={
+              <CycleBuilderAnswersActions
                 cycleId={cycleId}
                 ministryId={ministryId}
                 asked={asked}
-                // Published, or past: the answers are a record.
-                readOnly={pastCycle || publishableEvents.length === 0}
+                readOnly={answersReadOnly}
                 compact={compact}
               />
             }
-            staffing={staffing}
+            meters={
+              <>
+                <CycleBuilderAnswersMeter
+                  cycleId={cycleId}
+                  ministryId={ministryId}
+                  asked={asked}
+                  readOnly={answersReadOnly}
+                />
+                <EscalaMeter staffing={staffing} />
+              </>
+            }
             actions={scheduleActions}
             primary={hasPublish ? publishAction : sendUpdatesButton}
             compact={compact}

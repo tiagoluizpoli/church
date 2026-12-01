@@ -21,7 +21,7 @@ import type {
 } from './prepare-event-time-block-list.types';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
@@ -365,9 +365,35 @@ export const PrepareEventTimeBlockList = memo(
           ]),
       { id: 'actions', name: m.people_column_actions() },
     ];
+    const groupKeys = rows.flatMap((row) =>
+      row.kind === 'group' ? [row.key] : [],
+    );
     return (
       <Card className="surface-panel">
-        <CardContent>
+        <CardContent className="space-y-3">
+          {groupKeys.length > 0 ? (
+            // As My schedule and the Cycle review: fold or unfold every week and day at once.
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+                onClick={() => setCollapsed(new Set())}
+              >
+                {m.cycle_review_expand_all()}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 md:min-h-0"
+                onClick={() => setCollapsed(new Set(groupKeys))}
+              >
+                {m.cycle_review_collapse_all()}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             aria-label={m.prepare_table_event()}
             items={items}

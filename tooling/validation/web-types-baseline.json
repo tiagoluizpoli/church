@@ -1,5 +1,4 @@
 {
-  "apps/web/src/components/app-shell.tsx": 13,
   "apps/web/src/components/auth-scenes/gathering-scene.tsx": 18,
   "apps/web/src/components/auth-scenes/sanctuary-light-scene.tsx": 8,
   "apps/web/src/components/auth-scenes/scene-motion.ts": 2,
@@ -154,7 +153,6 @@
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-fit.utils.ts": 6,
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-ranking.utils.ts": 4,
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-shift-lookup.utils.ts": 7,
-  "apps/web/src/features/scheduling/utils/builder/cycle-builder-staffing.utils.ts": 9,
   "apps/web/src/features/scheduling/utils/builder/volunteer-pool-groups.ts": 7,
   "apps/web/src/features/scheduling/utils/builder/volunteer-pool-rows.ts": 3,
   "apps/web/src/features/scheduling/utils/scheduling-rules.ts": 2,

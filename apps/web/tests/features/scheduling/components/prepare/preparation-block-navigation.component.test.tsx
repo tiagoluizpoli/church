@@ -85,15 +85,25 @@ it('loads a deep link with Home-first Schedule and Church-Timezone block breadcr
   await waitFor(() =>
     expect(
       within(breadcrumbs)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
     ).toEqual([
       m.nav_home(),
       m.nav_schedules(),
       'Worship · January 2027',
+      m.schedule_switch_prepare(),
       '03/01/2027 22:00 – 04/01/2027 02:00',
     ]),
   );
+  // The Schedule and its screen are text: the screen switch navigates.
+  expect(
+    [...breadcrumbs.querySelectorAll('a[href]')].map(
+      (link) => link.textContent,
+    ),
+  ).toEqual([m.nav_home(), m.nav_schedules()]);
+  expect(
+    within(breadcrumbs).getByText('03/01/2027 22:00 – 04/01/2027 02:00'),
+  ).toHaveAttribute('aria-current', 'page');
   expect(api.listMinistries).not.toHaveBeenCalled();
   expect(api.listScheduleSummaries).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: 'Sunday · Night' })).toBeVisible();

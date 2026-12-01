@@ -328,10 +328,14 @@ describe.each(cases)('Schedule builder: $name', (shiftCase, expected) => {
 });
 
 describe('Empty places on a started Shift', () => {
-  it('keeps the started Shift in the Escala meter', () => {
+  it('keeps the started Shift in the Vagas meter', () => {
     renderBuilder(startedAndUpcomingData());
-    expect(
-      screen.getByText(m.builder_header_below_many({ count: 2 })),
-    ).toBeInTheDocument();
+    // Both Shifts ask for 2; only the started one holds an Assignment.
+    const meter = screen.getByTestId('cycle-builder-progress');
+    expect(meter).toHaveTextContent('1/4');
+    expect(within(meter).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuetext',
+      m.builder_header_filled({ filled: 1, needed: 4 }),
+    );
   });
 });

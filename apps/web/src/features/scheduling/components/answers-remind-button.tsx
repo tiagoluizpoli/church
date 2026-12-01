@@ -28,6 +28,12 @@ export function AnswersRemindButton({
         aria-describedby={remind.coolingDown ? cooldownId : undefined}
         title={remind.coolingDown ? cooldownText : undefined}
         onClick={remind.remind}
+        // The short label still names the whole action.
+        aria-label={
+          short && !remind.pending && !remind.coolingDown
+            ? m.answers_remind({ count })
+            : undefined
+        }
       >
         <BellIcon />
         {remind.pending

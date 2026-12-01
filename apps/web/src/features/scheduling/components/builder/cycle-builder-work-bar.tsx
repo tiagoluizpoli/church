@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils';
  */
 export function CycleBuilderWorkBar({
   screenSwitch,
-  leading,
+  meterActions,
   meters,
   actions,
   primary,
@@ -96,7 +96,7 @@ export function CycleBuilderWorkBar({
         {menu ? null : actions.map(renderButton)}
         {/* Right side: the answers actions beside the meters they read, then the primary. */}
         <div className="flex items-center gap-2 max-lg:contents lg:ml-auto">
-          {leading}
+          {meterActions}
           {meters ? (
             <div className="grid w-full grid-cols-[auto_minmax(4rem,1fr)_auto_auto] gap-y-1 max-lg:order-first lg:w-72">
               {meters}

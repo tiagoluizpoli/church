@@ -408,7 +408,7 @@ export function CycleBuilder({
 
           <CycleBuilderWorkBar
             screenSwitch={screenSwitch}
-            leading={
+            meterActions={
               <CycleBuilderAnswersActions
                 cycleId={cycleId}
                 ministryId={ministryId}

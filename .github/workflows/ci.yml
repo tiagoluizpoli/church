@@ -436,6 +436,11 @@ jobs:
       # tooling/tests/env/ci-integration-lane.test.ts keeps them in step.
       - name: Lint
         run: bun run lint
+        env:
+          # The diff guards (web-types ratchet, constitution version) already
+          # ran per PR against develop; against master every file changed since
+          # the last release reads as touched and trips the ratchet.
+          GITHUB_BASE_REF: develop
 
       - name: Type check
         run: bun run typecheck

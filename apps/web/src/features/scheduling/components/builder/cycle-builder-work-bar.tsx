@@ -31,9 +31,9 @@ import { cn } from '@/lib/utils';
 /**
  * Montar escala's action row, under the header and not sticky: the screen
  * switch and the Schedule's secondary actions on the left; on the right the
- * answers actions beside the Respostas and Vagas meters, then the primary. Below `lg` the switch takes its own
- * line, the primary fills the next beside "Mais ações", unless there is no
- * primary, when the actions stay inline.
+ * answers actions beside the Respostas and Vagas meters, then the primary.
+ * Below `lg` the switch takes its own line, the primary fills the next beside
+ * "Mais ações", unless there is no primary, when the actions stay inline.
  */
 export function CycleBuilderWorkBar({
   screenSwitch,

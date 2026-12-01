@@ -75,9 +75,10 @@ function useAnswersView({ cycleId, ministryId, asked }: AnswersViewInput) {
 }
 
 /**
- * Montar escala's Respostas row, under the header badges: "Respostas ━━ 42/58
- * até 15/12". Before availability is asked the track is dashed and says so,
- * with an info button whose popover explains it; an ask that reached no one says so in place of the count. The sentence
+ * Montar escala's Respostas meter, in the action row above Vagas:
+ * "Respostas ━━ 42/58 até 15/12". Before availability is asked the track is
+ * dashed and says so, with an info button whose popover explains it; an ask
+ * that reached no one says so in place of the count. The sentence
  * ("42 de 58 confirmaram") is the bar's accessible value.
  */
 export function CycleBuilderAnswersMeter({

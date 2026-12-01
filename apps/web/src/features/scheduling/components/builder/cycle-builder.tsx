@@ -320,7 +320,7 @@ export function CycleBuilder({
     ({ id }) => id === selectedSwapRequestId,
   );
 
-  // The Escala column of the work bar, in bar order; one primary at its end.
+  // The action row's Schedule actions, in row order; one primary at its end.
   const hasPublish =
     !pastCycle && publishableEvents.length > 0 && Boolean(publishAction);
   const unsentCount = data.affectedVolunteerCount ?? 0;

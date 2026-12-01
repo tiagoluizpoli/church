@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 export const meterTrackClassName = 'h-1 rounded-full bg-border';
 
 /**
- * One compact meter row under the header badges: "Label ━━━━ 42/58 note".
+ * One compact meter row in the action row: "Label ━━━━ 42/58 note".
  * Labels share one column so the two tracks start and end together; the
  * full sentence rides on the track's accessible value, not on screen.
  */

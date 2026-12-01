@@ -245,7 +245,7 @@ function PrepareWorkspaceRoute() {
   // A Schedule with nothing live reads as `not_serving`; Ask says why it can't.
   const canAsk =
     !readOnly && (stage === 'to_prepare' || stage === 'not_serving');
-  // The page's actions, on their own row under the screen switch; once asked there are none.
+  // The page's actions, at the action row's right after the screen switch; once asked there are none.
   const pageActions = useMemo(
     () =>
       canAsk ? (

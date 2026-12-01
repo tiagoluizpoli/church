@@ -37,8 +37,8 @@ export function formatCycleDateRange({
  * card, no page shell — while every other scheduling screen (Planning,
  * Prepare) sits inside `WorkspaceIntroPanel`. That made the builder read as
  * a different product mid-workflow. This now renders through the same shell.
- * It holds counters and badges (top right, as everywhere) and the Respostas
- * and Escala meters on one line; every action sits in the action row below.
+ * It holds counters and badges (top right, as everywhere); the Respostas and
+ * Vagas meters and every action sit in the action row below.
  */
 export function CycleBuilderHeader({
   cycleName,

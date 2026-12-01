@@ -7,7 +7,7 @@ import {
   today,
 } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
-import { UsersIcon } from 'lucide-react';
+import { RotateCwIcon, UsersIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
@@ -84,17 +84,36 @@ export function CycleBuilderAnswersMeter({
   const measured = Boolean(asked && data && !nobodyAsked);
   const deadlineDate =
     answerBy && !readOnly ? formatDayAndMonth({ day: answerBy }) : undefined;
-  const note = !asked
-    ? m.builder_meter_not_asked()
-    : view.isError && !data
-      ? m.answers_error()
-      : nobodyAsked
-        ? m.builder_meter_nobody()
-        : deadlineDate
-          ? overdue
-            ? m.builder_meter_deadline_overdue({ date: deadlineDate })
-            : m.builder_meter_deadline({ date: deadlineDate })
-          : undefined;
+  const loadFailed = Boolean(asked && view.isError && !data);
+  const note = !asked ? (
+    m.builder_meter_not_asked()
+  ) : loadFailed ? (
+    <span className="inline-flex items-center gap-1">
+      <span role="alert" className="text-destructive">
+        {m.builder_meter_error()}
+      </span>
+      {/* An icon: the words would overflow the meter's note cell. */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className="relative after:absolute after:-inset-2.5"
+        aria-label={m.schedules_retry()}
+        title={m.schedules_retry()}
+        onClick={() => void view.refetch()}
+      >
+        <RotateCwIcon aria-hidden="true" />
+      </Button>
+    </span>
+  ) : nobodyAsked ? (
+    m.builder_meter_nobody()
+  ) : deadlineDate ? (
+    overdue ? (
+      m.builder_meter_deadline_overdue({ date: deadlineDate })
+    ) : (
+      m.builder_meter_deadline({ date: deadlineDate })
+    )
+  ) : undefined;
 
   return (
     <MeterLine
@@ -107,15 +126,7 @@ export function CycleBuilderAnswersMeter({
           : ''
       }
       note={note}
-      noteTone={
-        view.isError && !data
-          ? 'danger'
-          : overdue
-            ? 'danger'
-            : dueSoon
-              ? 'warning'
-              : undefined
-      }
+      noteTone={overdue ? 'danger' : dueSoon ? 'warning' : undefined}
       track={
         measured && data ? (
           <Progress

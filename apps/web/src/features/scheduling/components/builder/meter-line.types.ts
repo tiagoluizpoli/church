@@ -6,8 +6,8 @@ export interface MeterLineProps {
   title: string;
   /** The short reading, e.g. "42/58"; empty when there is nothing to count. */
   value: string;
-  /** A few words after the value, e.g. the deadline. */
-  note?: string;
+  /** A few words after the value, e.g. the deadline, or a short error and its retry. */
+  note?: ReactNode;
   noteTone?: 'danger' | 'warning';
   track: ReactNode;
   testId?: string;

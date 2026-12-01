@@ -1348,6 +1348,7 @@
   "builder_meter_deadline_overdue": "was due {date}",
   "builder_meter_not_asked": "not asked",
   "builder_meter_nobody": "nobody asked",
+  "builder_meter_error": "didn't load",
   "builder_meter_no_places": "no places",
   "builder_more_actions": "More actions",
   "answers_confirmed_count": "{confirmed} of {asked} answered",

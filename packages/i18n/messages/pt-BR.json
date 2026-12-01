@@ -1348,6 +1348,7 @@
   "builder_meter_deadline_overdue": "venceu {date}",
   "builder_meter_not_asked": "não pedida",
   "builder_meter_nobody": "ninguém consultado",
+  "builder_meter_error": "não carregou",
   "builder_meter_no_places": "sem vagas",
   "builder_more_actions": "Mais ações",
   "answers_confirmed_count": "{confirmed} de {asked} confirmaram",

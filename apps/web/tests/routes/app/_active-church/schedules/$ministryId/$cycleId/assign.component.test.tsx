@@ -1184,6 +1184,29 @@ describe('Assign board route: answers', () => {
     expect(within(bar).queryByTestId('answers-remind')).toBeNull();
   });
 
+  it('says briefly that the answers did not load, and reads them again from Retry', async () => {
+    getCycleAvailabilityStatus.mockRejectedValueOnce(new Error('offline'));
+    const { user, meter } = await openAnswersRow();
+
+    const alert = await within(meter).findByRole('alert');
+    expect(alert).toHaveTextContent(m.builder_meter_error());
+    expect(alert).toHaveClass('text-destructive');
+    expect(within(meter).queryByRole('progressbar')).toBeNull();
+    await user.click(
+      within(meter).getByRole('button', { name: m.schedules_retry() }),
+    );
+
+    expect(
+      await within(meter).findByRole('progressbar', {
+        name: m.answers_title(),
+      }),
+    ).toHaveAttribute(
+      'aria-valuetext',
+      m.answers_confirmed_count({ confirmed: 1, asked: 3 }),
+    );
+    expect(within(meter).queryByRole('alert')).toBeNull();
+  });
+
   it('says nobody was asked, with no ratio, bar, answers or reminder, when the ask reached no one', async () => {
     getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
     const { bar, meter } = await openAnswersRow();

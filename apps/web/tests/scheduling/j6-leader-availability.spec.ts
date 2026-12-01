@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { formatCalendarDay, parseCalendarDay } from '@church/time';
+import { formatDayAndMonth, parseCalendarDay } from '@church/time';
 import { expect, test } from '@playwright/test';
 import { fillDatePickerField } from './date-picker.helpers';
 import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
@@ -202,7 +202,16 @@ for (const viewport of [
       .click();
     await expect(dialog).not.toBeVisible();
     // Answers and the reminder live on Montar escala, not on the Schedule page.
-    await expect(page.getByTestId('schedule-screen-switch-row')).toBeVisible();
+    // Once asked, the action row holds only the screen switch.
+    const actionRow = page.getByTestId('prepare-action-row');
+    await expect(
+      actionRow.getByRole('navigation', {
+        name: m.schedule_switch_label({}, LOCALE),
+      }),
+    ).toBeVisible();
+    await expect(
+      actionRow.getByRole('button', { name: m.prepare_ask({}, LOCALE) }),
+    ).toHaveCount(0);
     await expect(page.getByTestId('availability-status-list')).toHaveCount(0);
     await expect(page.getByTestId('prepare-stat-deadline')).toHaveCount(0);
     await page
@@ -211,16 +220,25 @@ for (const viewport of [
         exact: true,
       })
       .click();
+    // The Respostas meter: "0/2 até 05/12", the full sentence as the bar's value.
     const answers = page.getByTestId('cycle-builder-answers');
     await expect(answers.getByRole('progressbar')).toHaveAttribute(
       'aria-valuetext',
       m.answers_confirmed_count({ confirmed: 0, asked: 2 }, LOCALE),
     );
-    const dateText = formatCalendarDay({
-      day: parseCalendarDay({ value: answerBy }),
-    });
+    await expect(answers).toContainText('0/2');
+    const dateText = m.builder_meter_deadline(
+      {
+        date: formatDayAndMonth({ day: parseCalendarDay({ value: answerBy }) }),
+      },
+      LOCALE,
+    );
     await expect(answers).toContainText(dateText);
-    const viewAnswers = answers.getByRole('button', {
+    // Ver respostas and Lembrar sit in the action row, beside the meters.
+    const answersActions = page
+      .getByTestId('cycle-builder-work-bar')
+      .getByTestId('cycle-builder-answers-actions');
+    const viewAnswers = answersActions.getByRole('button', {
       name: m.answers_view_roster({}, LOCALE),
       exact: true,
     });
@@ -241,7 +259,7 @@ for (const viewport of [
     });
     await page.keyboard.press('Escape');
     await expect(sheet).not.toBeVisible();
-    await answers
+    await answersActions
       .getByRole('button', {
         name:
           viewport.name === 'desktop'
@@ -251,7 +269,7 @@ for (const viewport of [
       })
       .click();
     // Lembrar keeps its slot with a short label; the full sentence is its description.
-    const cooldown = answers.getByRole('button', {
+    const cooldown = answersActions.getByRole('button', {
       name: new RegExp(m.answers_remind_at({ time: '\\d{2}:\\d{2}' }, LOCALE)),
     });
     await expect(cooldown).toHaveAttribute('aria-disabled', 'true');

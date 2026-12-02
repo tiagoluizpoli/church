@@ -55,7 +55,7 @@ The sign-in-free, publicly reachable page of a Church that any visitor can read 
 _Avoid_: Church landing page, church website, public page
 
 **Platform Operator**:
-The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church and exists only to create a Church and invite its first ChurchAdmin.
+The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church and exists only to create a Church and invite its first ChurchAdmin, and to publish Legal texts.
 _Avoid_: Superadmin, root user, system user
 
 **Church Provisioning**:
@@ -185,7 +185,7 @@ A single-use link a Guardian shares, by WhatsApp or email, for another adult to 
 _Avoid_: Share link, family code
 
 **Child** (pt-BR: Criança):
-A child a Family brings to Kids. A Child is not a Person: it has no User, no Church Membership and no login, and holds only what check-in needs.
+A child a Family brings to Kids. A Child is not a Person: it has no User, no Church Membership and no login, and holds only what check-in needs. A Child with no Check-in at any Church for 18 months is deleted, its attendance anonymised, 30 days after its Guardians are warned, unless one of them keeps it.
 _Avoid_: Kid, minor, dependent, member (for a Child)
 
 **Care notes** (pt-BR: Cuidados):
@@ -278,6 +278,24 @@ _Avoid_: Desk volunteer (as a separate role), staff, on-duty volunteer (for sche
 **Kids alert** (pt-BR: Alerta do Kids):
 Something on a service day that needs a Kids leader now, such as a Child placed outside its Room's range, a Check-in still open after the service, or a volunteer asking for the leadership at the door. It is pushed to the Kids leaders on duty, or to every Kids leader when none is on duty, any Kids leader may see and act on it, and it stays listed until one of them resolves it with a note.
 _Avoid_: Anomaly, error, notification (for an alert), Call
+
+## Privacy
+
+**Legal text** (pt-BR: Texto legal):
+A text the platform shows people about their data and its use: the Privacy notice, a Consent text or the Church terms. Each is published in numbered versions that never change once published; a new version is either a wording fix or a material change. Only the Platform Operator publishes them, and only in pt-BR.
+_Avoid_: Policy, document, terms (for any Legal text)
+
+**Privacy notice** (pt-BR: Aviso de privacidade):
+The public Legal text that tells everyone what the platform collects, why, who sees it and how to exercise their rights, with a section on Kids and a short version written for children. People are informed of it, never asked to accept it; a material change is announced the next time they open the app.
+_Avoid_: Privacy policy, política de privacidade
+
+**Consent** (pt-BR: Consentimento):
+A Guardian's recorded agreement to one Consent text, for check-in, the photo, Care notes or showing Care stamps on the tag, kept with the version agreed, when and by whom. One Guardian's Consent covers the Family. A material change asks again the next time a Guardian uses Kids; until then the earlier Consent still covers what it covered, and check-in never waits for it. Withdrawing a Consent deletes the data it covered.
+_Avoid_: Opt-in (for Consent), acceptance, authorisation
+
+**Church terms** (pt-BR: Termos da igreja):
+The Legal text a Church accepts to use Kids, under which the Church answers for the attendance it records and the platform keeps it on the Church's behalf. A ChurchAdmin accepts them while setting Kids up. A material change takes effect on a date at least 30 days after it is published; a Church that has not accepted by then stops checking in, may still export its attendance or accept for 30 more days, and then has that attendance anonymised.
+_Avoid_: Contract, DPA, platform terms (for the Church terms)
 
 ## Time
 

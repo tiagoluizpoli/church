@@ -40,10 +40,10 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
   await expect(sheet.getByText(title, { exact: true })).toBeVisible();
   await expect(bellTrigger.locator('[data-slot="badge"]')).toHaveCount(0);
 
-  // A window shorter than the detail (about 186px tall on a phone) forces the
-  // overflow: the detail stays inside the screen with its title, close button
-  // and action in reach.
-  const shortWindow = { width: 390, height: 180 };
+  // A window shorter than the detail forces the overflow: the detail stays
+  // inside the screen with its title, close button and action in reach. The
+  // width stays desktop: crossing the bell's breakpoint remounts the detail.
+  const shortWindow = { width: 1280, height: 180 };
   await page.setViewportSize(shortWindow);
   // base-ui moves focus into the dialog a frame after it opens.
   await expect
@@ -53,12 +53,15 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
       ),
     )
     .toBe(true);
-  const box = await sheet.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box?.y).toBeGreaterThanOrEqual(0);
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
-    shortWindow.height,
-  );
+  // The viewport units settle a frame after the resize: poll the box.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return (
+        box !== null && box.y >= 0 && box.y + box.height <= shortWindow.height
+      );
+    })
+    .toBe(true);
   await expect(sheet.getByText(title, { exact: true })).toBeInViewport({
     ratio: 1,
   });

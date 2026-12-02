@@ -3,8 +3,10 @@ import type { NotificationInboxItem } from '../hooks/use-notification-inbox';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -34,16 +36,16 @@ export function NotificationDetailSheet({
             {notification?.createdAtLabel ?? ''}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <DialogBody>
           <p className="whitespace-pre-line text-sm leading-6">
             {notification?.body}
           </p>
-          <div className="flex justify-end">
-            <Button type="button" onClick={onOpenContext}>
-              {notification?.actionLabel ?? m.notification_open_context()}
-            </Button>
-          </div>
-        </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" onClick={onOpenContext}>
+            {notification?.actionLabel ?? m.notification_open_context()}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

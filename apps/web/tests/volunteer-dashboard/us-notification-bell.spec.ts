@@ -39,11 +39,38 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText(title, { exact: true })).toBeVisible();
   await expect(bellTrigger.locator('[data-slot="badge"]')).toHaveCount(0);
-  await sheet
-    .getByRole('button', {
-      name: m.notification_ministry_invitation_action({}, { locale: 'pt-BR' }),
-    })
-    .click();
+
+  // A window shorter than the detail (about 186px tall on a phone) forces the
+  // overflow: the detail stays inside the screen with its title, close button
+  // and action in reach.
+  const shortWindow = { width: 390, height: 180 };
+  await page.setViewportSize(shortWindow);
+  // base-ui moves focus into the dialog a frame after it opens.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Boolean(document.activeElement?.closest('[role="dialog"]')),
+      ),
+    )
+    .toBe(true);
+  const box = await sheet.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.y).toBeGreaterThanOrEqual(0);
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+    shortWindow.height,
+  );
+  await expect(sheet.getByText(title, { exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  const close = sheet.getByRole('button', {
+    name: m.shell_close({}, { locale: 'pt-BR' }),
+  });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const action = sheet.getByRole('button', {
+    name: m.notification_ministry_invitation_action({}, { locale: 'pt-BR' }),
+  });
+  await expect(action).toBeInViewport({ ratio: 1 });
+  await action.click();
   await expect(page).toHaveURL(/\/invitations\/ministry\//);
 
   await page.goto('/app/notifications');

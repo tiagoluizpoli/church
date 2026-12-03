@@ -6,18 +6,15 @@ import { usePersonBreadcrumb } from '@/features/people/people-queries';
 import { useCycleBreadcrumb } from '@/features/scheduling/hooks/use-cycle-breadcrumb';
 import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-event-breadcrumbs';
 import { useMinistryBreadcrumb } from '@/features/scheduling/hooks/use-ministry-breadcrumb';
-import {
-  type PreparationBreadcrumbOverride,
-  usePreparationBlockBreadcrumbs,
-} from '@/features/scheduling/hooks/use-preparation-block-breadcrumbs';
+import { usePreparationBlockBreadcrumbs } from '@/features/scheduling/hooks/use-preparation-block-breadcrumbs';
 import { useTemplateBreadcrumb } from '@/features/scheduling/hooks/use-template-breadcrumb';
 import { useAssignmentBreadcrumb } from '@/features/volunteers/hooks/use-assignment-breadcrumb';
 import { useAvailabilityCheckBreadcrumb } from '@/features/volunteers/hooks/use-availability-check-breadcrumb';
 import { useMyMinistryScheduleBreadcrumb } from '@/features/volunteers/hooks/use-my-ministry-schedule-breadcrumb';
-import type { GetActiveChurchStatus200 } from '@/infrastructure/api/churchAPI.schemas';
-import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
+import type { ActiveChurchContentsProps } from '@/routes/app/-active-church.types';
+import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
-import { TimezoneProvider } from '@/shared/components/timezone-provider';
+import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import {
   extractRequestedChurchId,
   resolveCrossChurchDeepLink,
@@ -28,41 +25,6 @@ import {
   invalidateActiveChurchStatus,
 } from '@/shared/utils/entry-gate-cache';
 import { activeChurchApi } from '@/utils/api-instances';
-
-interface ResolvedStatusDiscriminant {
-  status: 'resolved';
-}
-
-/** The resolved entry-gate status — the same shape the status and select calls both return. */
-type ResolvedActiveChurchStatus = Extract<
-  GetActiveChurchStatus200,
-  ResolvedStatusDiscriminant
->;
-
-interface RequireChurchTimezoneInput {
-  status: ResolvedActiveChurchStatus;
-}
-
-interface ChurchTimezoneContext {
-  churchId: string;
-  churchTimezone: string;
-}
-
-/**
- * A resolved status always carries its Church Timezone (ADR-0003). One
- * without it is a broken contract, and guessing a zone would silently shift
- * every time on screen (#150) — so this throws and the route fails instead.
- */
-function requireChurchTimezone({
-  status,
-}: RequireChurchTimezoneInput): ChurchTimezoneContext {
-  if (!status.timezone) {
-    throw new Error(
-      'The Active Church status did not resolve with a Church Timezone',
-    );
-  }
-  return { churchId: status.churchId, churchTimezone: status.timezone };
-}
 
 export const Route = createFileRoute('/app/_active-church')({
   component: ActiveChurchLayout,
@@ -183,19 +145,14 @@ function ActiveChurchLayout() {
   const breadcrumbOverrides = overrides.length > 0 ? overrides : undefined;
 
   return (
-    <CallerCapabilitiesScopeProvider
+    <ActiveChurchProviders
       churchId={churchId}
+      churchTimezone={churchTimezone}
       userId={session?.data?.user.id ?? null}
     >
-      <TimezoneProvider churchTimezone={churchTimezone}>
-        <ActiveChurchContents breadcrumbOverrides={breadcrumbOverrides} />
-      </TimezoneProvider>
-    </CallerCapabilitiesScopeProvider>
+      <ActiveChurchContents breadcrumbOverrides={breadcrumbOverrides} />
+    </ActiveChurchProviders>
   );
-}
-
-interface ActiveChurchContentsProps {
-  breadcrumbOverrides?: PreparationBreadcrumbOverride[];
 }
 
 function ActiveChurchContents({

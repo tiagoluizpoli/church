@@ -1,6 +1,12 @@
+import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
+import {
+  callerCapabilitiesApiMock,
+  callerCapabilitiesFixture,
+} from '@/tests/setup/caller-capabilities';
 import { renderRoute } from '@/tests/setup/render-route';
 
 interface SignOutOptions {
@@ -17,6 +23,8 @@ const declineChurchInvitation = vi.fn();
 const getMinistryInvitationStatus = vi.fn();
 const listActiveChurchOptions = vi.fn();
 const selectActiveChurch = vi.fn();
+const getActiveChurchStatus = vi.fn();
+const getNotifications = vi.fn();
 
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
@@ -28,7 +36,12 @@ vi.mock('@/lib/auth-client', () => ({
   },
 }));
 
-vi.mock('@/utils/api-instances', () => ({
+vi.mock('@/utils/api-instances', async () => ({
+  callerCapabilitiesApi: (await import('@/tests/setup/caller-capabilities'))
+    .callerCapabilitiesApiMock,
+  notificationsApi: {
+    getNotifications: (...args: unknown[]) => getNotifications(...args),
+  },
   redemptionApi: {
     getChurchInvitationReviewStatus: (...args: unknown[]) =>
       getChurchInvitationReviewStatus(...args),
@@ -40,6 +53,8 @@ vi.mock('@/utils/api-instances', () => ({
       getMinistryInvitationStatus(...args),
   },
   activeChurchApi: {
+    getActiveChurchStatus: (...args: unknown[]) =>
+      getActiveChurchStatus(...args),
     listActiveChurchOptions: (...args: unknown[]) =>
       listActiveChurchOptions(...args),
     selectActiveChurch: (...args: unknown[]) => selectActiveChurch(...args),
@@ -81,6 +96,11 @@ describe('the signed-in Church Invitation review route', () => {
     getSession.mockResolvedValue({
       data: { user: { id: 'u1' }, session: {} },
     });
+    getActiveChurchStatus.mockResolvedValue(resolvedActiveChurchStatus());
+    callerCapabilitiesApiMock.getCallerCapabilities.mockReturnValue(
+      new Promise(() => undefined),
+    );
+    getNotifications.mockReturnValue(new Promise(() => undefined));
   });
 
   it('shows a shared skeleton while loading', async () => {
@@ -113,6 +133,60 @@ describe('the signed-in Church Invitation review route', () => {
     expect(getChurchInvitationReviewStatus).toHaveBeenCalledWith(
       'invitation-1',
     );
+  });
+
+  it('with a resolved Active Church, shows that Church, the sections the caller can reach and the bell', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        { ...CHURCH_OPTION, churchId: 'church-1', name: 'Grace Chapel' },
+      ],
+    });
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true }),
+    );
+    await setup();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
+      }),
+    ).toBeVisible();
+    expect((await screen.findAllByText('Grace Chapel')).length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      (await screen.findAllByRole('link', { name: m.nav_people() })).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole('link', { name: m.nav_church_settings() }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole('button', { name: m.notification_bell_label() })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('with no Active Church, shows the review as the full-screen card with no sidebar', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    getActiveChurchStatus.mockResolvedValue({ status: 'no_membership' });
+    await setup();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(appConfig.appName)).toBeVisible();
+    expect(screen.queryByRole('link', { name: m.nav_home() })).toBeNull();
+    expect(
+      screen.queryByRole('navigation', { name: m.shell_breadcrumb() }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: m.notification_bell_label() }),
+    ).toBeNull();
   });
 
   it('replaces itself with the Ministry review on paired', async () => {

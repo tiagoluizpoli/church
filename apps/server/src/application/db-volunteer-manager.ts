@@ -6,13 +6,11 @@ import {
   compareCalendarDays,
   compareInstants,
   firstOfMonth,
-  formatTimeOfDay,
   type Instant,
   now as nowInstant,
   parseCalendarDay,
   toDate,
   today,
-  toTimeOfDay,
 } from '@church/time';
 import { CycleId, type MinistryId, type ShiftId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
@@ -40,7 +38,6 @@ import type {
   MinistrySchedule,
   RequirementCoverageInput,
   ResolveCheckDetailInput,
-  ScheduleShiftLabelInput,
   ServingMonthsInput,
   VolunteerAvailabilityCheckDetail,
   VolunteerAvailabilityCheckStateCounts,
@@ -162,19 +159,6 @@ function projectRequirementCoverage({
   );
   const openCount = Math.max(0, requirement.peopleNeeded - bound.length);
   return { bound, openCount };
-}
-
-/** Fallback label when a Shift has none. No Church Timezone is available at
- * this layer, so this reads UTC — a seam-armed swap of the prior raw
- * `toLocaleTimeString`, not a timezone-correctness fix. */
-function scheduleShiftLabel(shift: ScheduleShiftLabelInput): string {
-  const start = formatTimeOfDay({
-    time: toTimeOfDay({ instant: shift.startTime, timeZone: 'UTC' }),
-  });
-  const end = formatTimeOfDay({
-    time: toTimeOfDay({ instant: shift.endTime, timeZone: 'UTC' }),
-  });
-  return shift.label ?? `${start} - ${end}`;
 }
 
 function scheduleVolunteerName(name: string | undefined): string | undefined {
@@ -825,7 +809,8 @@ export class DbVolunteerManager implements IVolunteerManager {
           );
           const shiftIdentity = {
             shiftId: shift.id as string,
-            shiftLabel: scheduleShiftLabel(shift),
+            // The client formats an unlabelled Shift's time in the Church Timezone.
+            shiftLabel: shift.label ?? null,
             shiftStart: shift.startTime,
             shiftEnd: shift.endTime,
           };

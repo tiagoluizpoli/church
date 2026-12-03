@@ -234,7 +234,7 @@ const ministryScheduleEventResponseSchema = z.object({
   rows: z.array(
     z.object({
       shiftId: z.string(),
-      shiftLabel: z.string(),
+      shiftLabel: z.string().nullable(),
       shiftStart: instantSchema,
       shiftEnd: instantSchema,
       sectorName: z.string(),

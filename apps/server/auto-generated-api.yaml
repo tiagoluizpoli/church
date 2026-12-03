@@ -32208,6 +32208,7 @@ paths:
                               shiftId:
                                 type: string
                               shiftLabel:
+                                nullable: true
                                 type: string
                               shiftStart:
                                 type: string

@@ -57,11 +57,18 @@ interface ShiftGroup {
   rows: ScheduleRow[];
 }
 
-function groupByShift(rows: ScheduleRow[]) {
+interface GroupByShiftInput {
+  rows: ScheduleRow[];
+  timeZone: string;
+}
+
+function groupByShift({ rows, timeZone }: GroupByShiftInput) {
   const shifts = new Map<string, ShiftGroup>();
   for (const row of rows) {
     const shift = shifts.get(row.shiftId) ?? {
-      label: row.shiftLabel,
+      label:
+        row.shiftLabel ??
+        `${formatTimeOf({ value: row.shiftStart, timeZone })}–${formatTimeOf({ value: row.shiftEnd, timeZone })}`,
       cancelled: row.cancelled,
       rows: [],
     };
@@ -181,7 +188,10 @@ export function MyMinistrySchedulePage({
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            {groupByShift(event.rows).map(([blockId, shift]) => (
+            {groupByShift({
+              rows: event.rows,
+              timeZone: churchTimezone,
+            }).map(([blockId, shift]) => (
               <section key={blockId} className="space-y-2">
                 <div className="flex items-center gap-2">
                   <h3 className={cn('font-medium', shift.cancelled && STRUCK)}>

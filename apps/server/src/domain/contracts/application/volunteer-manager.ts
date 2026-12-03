@@ -147,7 +147,8 @@ export interface VolunteerPublishedSchedule {
 
 export interface MinistryScheduleRow {
   shiftId: string;
-  shiftLabel: string;
+  /** The Shift's own label; null when unlabelled (the client shows its time). */
+  shiftLabel: string | null;
   shiftStart: string;
   shiftEnd: string;
   sectorName: string;
@@ -395,12 +396,6 @@ export interface ServingMonthsInput {
 export interface RequirementCoverageInput {
   requirement: ShiftRequirement;
   assignments: Assignment[];
-}
-
-export interface ScheduleShiftLabelInput {
-  label?: string;
-  startTime: Instant;
-  endTime: Instant;
 }
 
 export interface GetOwnedCheckContextInput extends GetAvailabilityCheckInput {

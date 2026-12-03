@@ -64,7 +64,7 @@ export const cachedMyScheduleSchema = z.object({
 
 const ministryRowSchema = z.object({
   shiftId: z.string(),
-  shiftLabel: z.string(),
+  shiftLabel: z.string().nullable(),
   shiftStart: z.string(),
   shiftEnd: z.string(),
   sectorName: z.string(),

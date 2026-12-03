@@ -120,6 +120,26 @@ describe.each([
     });
   });
 
+  it("shows an unlabelled Shift's time in the Church Timezone", async () => {
+    const [event] = SCHEDULE.events;
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: event.rows.map((row) => ({ ...row, shiftLabel: null })),
+        },
+      ],
+    });
+    renderWithProviders(
+      <MyMinistrySchedulePage ministryId="kids" cycleId="october" />,
+      { churchTimezone: 'America/Sao_Paulo' },
+    );
+
+    // 12:00Z–13:00Z is 09:00–10:00 in São Paulo, as on the Assignment page.
+    expect(await screen.findByText('09:00–10:00')).toBeTruthy();
+  });
+
   it('groups rows per Shift, not per Event time block', async () => {
     const [first] = SCHEDULE.events;
     const [row] = first?.rows ?? [];

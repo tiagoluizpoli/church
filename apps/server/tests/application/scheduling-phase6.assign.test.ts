@@ -781,6 +781,52 @@ describe('Assignment and publication managers', () => {
     ).toHaveBeenCalledWith({ churchId, ministryId, state: 'published' });
   });
 
+  it('names a Shift only by its own label, leaving its time to the client', async () => {
+    const f = createHarness();
+    const unlabelled = new Shift({
+      id: shiftId,
+      props: {
+        churchId,
+        participationId,
+        eventTimeBlockId: EventTimeBlockId.from('block'),
+        startTime: f.shift.startTime,
+        endTime: f.shift.endTime,
+      },
+    });
+    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
+    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
+      f.participation,
+    ]);
+    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
+      event: f.event,
+      eventTimeBlocks: [],
+    });
+    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+      f.requirement,
+    ]);
+    f.assignmentRepository.listByParticipation.mockResolvedValue([]);
+    f.roleRepository.listByMinistry.mockResolvedValue([]);
+    const read = async () =>
+      (
+        await f.volunteerManager.getMinistrySchedule({
+          churchId,
+          ministryId,
+          cycleId,
+          volunteerId,
+        })
+      ).events[0]?.rows[0];
+
+    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
+    expect(await read()).toMatchObject({ shiftLabel: 'Morning' });
+    // No UTC clock text: the client formats shiftStart/shiftEnd in the Church Timezone.
+    f.shiftRepository.listByParticipation.mockResolvedValue([unlabelled]);
+    expect(await read()).toMatchObject({
+      shiftLabel: null,
+      shiftStart: f.shift.startTime,
+      shiftEnd: f.shift.endTime,
+    });
+  });
+
   it('warns when an assignment is requested for an unavailable volunteer', async () => {
     const f = createHarness();
     f.unavailableShiftRepository.listByVolunteers.mockResolvedValue([

@@ -173,7 +173,7 @@ One time block of an EventTemplate on one CalendarDay, such as "Culto manhã · 
 _Avoid_: Service, session, meeting
 
 **Family** (pt-BR: Família):
-The Guardians and the Children they share. Each Child belongs to exactly one Family, and every Guardian in it may check in and manage every Child in it. A Guardian may belong to several Families, and separated parents stay Guardians of the same Family. A Guardian may leave the Family at any time, except the Guardian who made an open Check-in, who stays until its Children are checked out; a Family cannot be unlinked from a Church while a Check-in there is open.
+The Guardians and the Children they share. Each Child belongs to exactly one Family, and every Guardian in it may check in and manage every Child in it. A Guardian may belong to several Families, and separated parents stay Guardians of the same Family. A Guardian may leave the Family at any time, except the Guardian who made an open Check-in, who stays until its Children are checked out; a Family cannot be unlinked from a Church while a Check-in there is open. Every Guardian is told when another Guardian joins or leaves, but nobody can veto it. A Child never moves to another Family; one that must is deleted and registered again in the right Family.
 _Avoid_: Household, family group, grupo familiar, casa
 
 **Family Link** (pt-BR: Vínculo da família):
@@ -240,7 +240,7 @@ One short line a Guardian writes to print beside the Care stamps, saying how to 
 _Avoid_: Sticker note, care summary
 
 **Pickup restriction** (pt-BR: Restrição de retirada):
-A Church's own record that a named Guardian must not take a Child away from it, set by its Kids leadership after seeing a court order in person; the reason is seen by Kids leaders only. A restricted Guardian stays in the Family but cannot check that Child in or out at that Church, receives no Calls or Notices about that Child there, and is told only to speak to the Kids leadership. An adult who is not a Guardian needs no restriction: without a Pickup code only a Release override lets them take a Child. It belongs to the Church, never to the Family, so it does not follow the Child to another Church.
+A Church's own record that a named Guardian must not take a Child away from it, set by its Kids leadership after seeing a court order in person; the reason is seen by Kids leaders only. A restricted Guardian stays in the Family but cannot check that Child in or out at that Church, receives no Calls or Notices about that Child there, and is told only to speak to the Kids leadership. An adult who is not a Guardian needs no restriction: without a Pickup code only a Release override lets them take a Child. It belongs to the Church, never to the Family, so it does not follow the Child to another Church. While it lasts, the restricted Guardian is frozen in the whole Family, at every Church: they may still see the Children's basic data and leave the Family, but may not invite anyone, approve a join request, change or delete a Child, or withdraw a consent, and are pointed to that Church's Kids leadership. Lifting the restriction ends the freeze at once.
 _Avoid_: Custody block, ban, removing a Guardian
 
 **Release override** (pt-BR: Liberação manual):

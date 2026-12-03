@@ -13,7 +13,7 @@ Kids check-in needs children in the system, yet "every Person has exactly one Us
 - **A Child is not a Person.** It has no User, no Church Membership and no login, and holds only name, birth date, an optional photo (for pickup verification only) and optional care notes, each under its own Guardian consent. The one-User-per-Person invariant is untouched.
 - **A Family belongs to its Guardians, at platform level.** A Guardian is a Person, or a Guardian contact (name and phone, no login) until that adult has an account. A Family is made known to a Church by a **Family Link**, which needs no Church Membership; only linked Churches see its Children.
 - **No child CPF or other national identifier.** De-duplication is an invitation from the first Guardian, with a safety net: an exact normalized full-name and birth-date match among Families linked to the same Church asks the existing Guardians to approve a join request. A match never locks anyone out; there is no merge.
-- **The app never decides custody.** A Guardian may leave a Family; nobody removes another Guardian. A court order is handled by the Church in person, through its own pickup restriction.
+- **The app never decides custody.** A Guardian may leave a Family; nobody removes another Guardian. A court order is handled by the Church in person, through its own pickup restriction. A restricted Guardian is frozen in the whole Family, not removed: read-only and free to leave, for as long as any Church's restriction on them lasts ([#1372](https://github.com/tiagoluizpoli/church/issues/1372)), because the Family is platform-level and a Church-only block would still let them delete the Child or invite another adult.
 
 ## Considered Options
 

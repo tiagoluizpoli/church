@@ -161,7 +161,7 @@ function ShiftBlock({
     shift.yourAssignmentId === fromAssignmentId;
   const time = timeRange({ start: shift.start, end: shift.end, timeZone });
   return (
-    <div className="@container space-y-2">
+    <div className="@container flex flex-1 flex-col gap-2">
       {showTime || shift.label ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3
@@ -246,7 +246,7 @@ function ShiftBlock({
           to="/app/my-schedule/$assignmentId"
           params={{ assignmentId: shift.yourAssignmentId }}
           ref={cameFrom ? revealWayBack : undefined}
-          className="radius-control -mx-1 inline-flex min-h-11 items-center gap-1 px-1 font-medium text-primary text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+          className="radius-control -mx-1 mt-auto inline-flex min-h-11 items-center gap-1 self-start px-1 font-medium text-primary text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
         >
           {/* The shift screen's link style: text that underlines, never a button slab. Back points back; onward points on. */}
           {cameFrom ? (
@@ -278,10 +278,10 @@ function EventBody({ view, timeZone, fromAssignmentId }: EventCardProps) {
   return (
     <div
       className={cn(
-        'space-y-4',
+        // Fills the card, so each Shift's link settles at the card's bottom.
+        'flex flex-1 flex-col gap-4',
         // A wide card sets its Shifts side by side, so it stays as short as a one-Shift card.
-        shifts.length > 1 &&
-          'xl:grid xl:grid-cols-2 xl:gap-x-6 xl:gap-y-4 xl:space-y-0',
+        shifts.length > 1 && 'xl:grid xl:grid-cols-2 xl:gap-x-6 xl:gap-y-4',
       )}
     >
       {shifts.map((shift) => (
@@ -312,7 +312,7 @@ function EventCard({ view, timeZone, fromAssignmentId }: EventCardProps) {
     <section
       aria-labelledby={`${cardId}-title`}
       className={cn(
-        'surface-panel workspace-panel space-y-3',
+        'surface-panel workspace-panel flex flex-col gap-3',
         wide && 'xl:col-span-2',
         // Your dates carry the attention band's tint, so they read before the rest.
         yours && 'border-primary/35 ring-1 ring-primary/15',

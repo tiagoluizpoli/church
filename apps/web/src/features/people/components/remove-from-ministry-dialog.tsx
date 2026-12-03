@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -100,16 +101,20 @@ export function RemoveFromMinistryDialog({
               {m.people_remove_from_ministry_description(names)}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {failure?.kind === 'blocked' ? (
-            <UpcomingAssignmentsAlert
-              title={m.people_remove_blocked_title({ name: personName })}
-              assignments={failure.assignments}
-            />
-          ) : null}
-          {failure?.kind === 'message' ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{failure.message}</AlertDescription>
-            </Alert>
+          {failure ? (
+            // Only with a refusal: an empty body would add a gap.
+            <AlertDialogBody>
+              {failure.kind === 'blocked' ? (
+                <UpcomingAssignmentsAlert
+                  title={m.people_remove_blocked_title({ name: personName })}
+                  assignments={failure.assignments}
+                />
+              ) : (
+                <Alert variant="destructive" role="alert">
+                  <AlertDescription>{failure.message}</AlertDescription>
+                </Alert>
+              )}
+            </AlertDialogBody>
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>

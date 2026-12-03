@@ -5,6 +5,10 @@ import { m } from '@church/i18n/messages';
 import { XIcon } from 'lucide-react';
 import type * as React from 'react';
 import { Button } from '@/components/ui/button';
+import type {
+  DialogContentProps,
+  DialogFooterProps,
+} from '@/components/ui/dialog.types';
 import { cn } from '@/lib/utils';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -68,13 +72,6 @@ function wrapTab(event: React.KeyboardEvent<HTMLDivElement>) {
   wrapTo.focus();
 }
 
-type DialogContentProps = DialogPrimitive.Popup.Props & {
-  showCloseButton?: boolean;
-  closeDisabled?: boolean;
-  /** The × button's name, when the footer already has a "Close" of its own. */
-  closeLabel?: string;
-};
-
 function DialogContent({
   className,
   children,
@@ -90,7 +87,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          'radius-floating data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 bg-popover p-4 text-popover-foreground text-xs/relaxed outline-none ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in sm:max-w-sm',
+          'radius-floating data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto bg-popover p-4 text-popover-foreground text-xs/relaxed outline-none ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in sm:max-w-sm has-data-[slot=dialog-body]:flex has-data-[slot=dialog-body]:flex-col',
           className,
         )}
         onKeyDown={(event) => {
@@ -125,15 +122,29 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn('flex flex-col gap-1 text-left', className)}
+      className={cn('flex shrink-0 flex-col gap-1 text-left', className)}
       {...props}
     />
   );
 }
 
-type DialogFooterProps = React.ComponentProps<'div'> & {
-  showCloseButton?: boolean;
-};
+/**
+ * The part between header and footer that scrolls on its own, so a long body
+ * keeps the title, close button and actions on screen. A dialog that has one
+ * lays out as a column; one without keeps the grid and scrolls as a whole.
+ * Not a tab stop: its controls scroll it into view.
+ * Its 8px padding, cancelled by the margin, keeps a focus ring or a widened
+ * hit area at its edge from being clipped or scrolling it.
+ */
+function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn('-mx-4 -my-2 min-h-0 overflow-y-auto px-4 py-2', className)}
+      {...props}
+    />
+  );
+}
 
 function DialogFooter({
   className,
@@ -145,7 +156,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
+        'flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}
@@ -188,6 +199,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,

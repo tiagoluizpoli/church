@@ -1,0 +1,30 @@
+import type { Instant } from '@church/time';
+
+export interface BoundsRange {
+  start: string;
+  end: string;
+}
+
+export interface EventMovePreviewProps {
+  cycleId: string;
+  eventId: string;
+  title: string;
+  /** Moves only this EventTimeBlock (the Event stretches) instead of the Event. */
+  eventTimeBlockId?: string;
+  /** The scope's current start, the field's initial value. */
+  start: Instant;
+  size?: 'touch' | 'icon-xs';
+}
+
+export interface MoveClashRow {
+  assignmentId: string;
+  volunteer: { name: string };
+  ministry: { name: string };
+  proposedStart: string;
+  proposedEnd: string;
+}
+
+export interface ClashListProps {
+  clashes: MoveClashRow[];
+  range: (value: BoundsRange) => string;
+}

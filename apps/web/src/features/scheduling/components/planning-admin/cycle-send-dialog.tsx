@@ -3,10 +3,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  CycleSendActionProps,
+  CycleSendDialogProps,
+  RefusalBody,
+  RefusalInput,
+} from './cycle-send-dialog.types';
 import { RetryAlert } from './retry-alert';
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -21,12 +28,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
-
-export interface CycleSendActionProps {
-  cycleId: string;
-  cycleName: string;
-  eventCount: number;
-}
 
 /** Send to Ministries, disabled with its reason while the Draft is empty. */
 export function CycleSendAction({
@@ -64,26 +65,6 @@ export function CycleSendAction({
       ) : null}
     </div>
   );
-}
-
-export interface CycleSendDialogProps {
-  cycleId: string;
-  cycleName: string;
-  onClose: () => void;
-}
-
-interface InvalidEvent {
-  id: string;
-  title: string;
-}
-
-interface RefusalBody {
-  error?: string;
-  invalidEvents?: InvalidEvent[];
-}
-
-interface RefusalInput {
-  error: unknown;
 }
 
 /** The Events a 409 INVALID_CYCLE_EVENTS names for repair, if any. */
@@ -199,49 +180,54 @@ export function CycleSendDialog({
             {m.cycle_send_irreversible()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {summary.isPending ? (
-          <Pending label={m.cycle_send_summary_loading()} className="space-y-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-2/3" />
-          </Pending>
-        ) : canRetrySummary ? (
-          <RetryAlert
-            message={m.cycle_send_summary_error()}
-            testId="cycle-send-summary-error"
-            onRetry={() => summary.refetch()}
-            disabled={summary.isFetching}
-          />
-        ) : summary.data ? (
-          <ul className="space-y-1 text-sm" data-testid="cycle-send-summary">
-            <li>
-              {pluralMessage({
-                count: summary.data.eventCount,
-                one: m.cycle_send_events_one,
-                other: () =>
-                  m.cycle_send_events_other({
-                    count: summary.data.eventCount,
-                  }),
-              })}
-            </li>
-            <li>{prefillMessage(summary.data.prefilledMinistryCount)}</li>
-          </ul>
-        ) : null}
-        {send.isError || (summary.isError && !canRetrySummary) ? (
-          <div
-            className="space-y-1 text-destructive text-sm"
-            role="alert"
-            data-testid="cycle-send-error"
-          >
-            <p>{refusalMessage({ error: send.error ?? summary.error })}</p>
-            {invalidEvents.length > 0 ? (
-              <ul className="list-disc ps-5">
-                {invalidEvents.map((invalid) => (
-                  <li key={invalid.id}>{invalid.title}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
+        <AlertDialogBody className="grid gap-4">
+          {summary.isPending ? (
+            <Pending
+              label={m.cycle_send_summary_loading()}
+              className="space-y-2"
+            >
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </Pending>
+          ) : canRetrySummary ? (
+            <RetryAlert
+              message={m.cycle_send_summary_error()}
+              testId="cycle-send-summary-error"
+              onRetry={() => summary.refetch()}
+              disabled={summary.isFetching}
+            />
+          ) : summary.data ? (
+            <ul className="space-y-1 text-sm" data-testid="cycle-send-summary">
+              <li>
+                {pluralMessage({
+                  count: summary.data.eventCount,
+                  one: m.cycle_send_events_one,
+                  other: () =>
+                    m.cycle_send_events_other({
+                      count: summary.data.eventCount,
+                    }),
+                })}
+              </li>
+              <li>{prefillMessage(summary.data.prefilledMinistryCount)}</li>
+            </ul>
+          ) : null}
+          {send.isError || (summary.isError && !canRetrySummary) ? (
+            <div
+              className="space-y-1 text-destructive text-sm"
+              role="alert"
+              data-testid="cycle-send-error"
+            >
+              <p>{refusalMessage({ error: send.error ?? summary.error })}</p>
+              {invalidEvents.length > 0 ? (
+                <ul className="list-disc ps-5">
+                  {invalidEvents.map((invalid) => (
+                    <li key={invalid.id}>{invalid.title}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </AlertDialogBody>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={send.isPending}>
             {m.cycle_send_cancel()}

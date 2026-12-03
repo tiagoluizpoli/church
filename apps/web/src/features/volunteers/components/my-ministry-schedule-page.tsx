@@ -149,10 +149,11 @@ function ShiftBlock({
   showTime,
   eventCancelled,
   timeZone,
+  fromAssignmentId,
 }: ShiftBlockProps) {
   const time = timeRange({ start: shift.start, end: shift.end, timeZone });
   return (
-    <div className="space-y-2">
+    <div className="@container space-y-2">
       {showTime || shift.label ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3
@@ -177,19 +178,28 @@ function ShiftBlock({
           <p className="mb-0.5 font-semibold text-sm">{sector.sectorName}</p>
           <ul>
             {sector.roles.map((role) => (
-              // The Role sits in its own column, so the names line up down the card.
+              // A roomy Shift sets the Role in its own column so names line up; a narrow one stacks it above.
               <li
                 key={role.roleName}
-                className="grid grid-cols-[5.5rem_1fr] gap-x-3 py-0.5 text-sm"
+                className="grid @[26rem]:grid-cols-[5.5rem_1fr] @[26rem]:items-baseline gap-1 @[26rem]:gap-x-3 py-1 text-sm"
               >
-                <span className="break-words text-muted-foreground">
+                <span className="break-words @[26rem]:pt-0.5 text-muted-foreground">
                   {role.roleName}
                 </span>{' '}
                 {/* Wraps between names and before the empty seats, never inside one. */}
-                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <span className="flex flex-wrap items-center gap-1.5">
                   {role.people.map((person, index) => (
                     // Names can repeat within a role; order is stable per read.
-                    <span key={index} className="whitespace-nowrap">
+                    // Each person a seat; the empty ones (below) dashed.
+                    <span
+                      key={index}
+                      className={cn(
+                        'radius-control inline-flex items-center whitespace-nowrap px-2 leading-6',
+                        person.isYou
+                          ? 'bg-primary/10 pr-0.5 ring-1 ring-primary/30'
+                          : 'bg-muted',
+                      )}
+                    >
                       {/* The name alone in its element, so it reads (and matches) as itself. */}
                       <span
                         className={cn(person.isYou && 'font-semibold')}
@@ -198,11 +208,14 @@ function ShiftBlock({
                         {person.name}
                       </span>
                       {person.isYou ? (
-                        <Badge className="ml-1 align-middle">
+                        <Badge className="ml-1.5">
                           {m.assignment_roster_you()}
                         </Badge>
                       ) : null}
-                      {index < role.people.length - 1 ? ', ' : null}
+                      {/* The seats show the separation; a screen reader hears it. */}
+                      {index < role.people.length - 1 ? (
+                        <span className="sr-only">, </span>
+                      ) : null}
                     </span>
                   ))}
                   {role.openCount > 0 ? (
@@ -224,9 +237,16 @@ function ShiftBlock({
         <Link
           to="/app/my-schedule/$assignmentId"
           params={{ assignmentId: shift.yourAssignmentId }}
-          className="radius-control -mx-2 flex min-h-11 items-center justify-between gap-2 px-2 font-medium text-primary text-sm outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(
+            'radius-control -mx-2 flex min-h-11 items-center justify-between gap-2 px-2 font-medium text-primary text-sm outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring',
+            // Where you came from is easy to spot on the way back.
+            shift.yourAssignmentId === fromAssignmentId && 'bg-primary/10',
+          )}
         >
-          {m.my_schedule_ministry_see_shift()}
+          {/* The Shift you came from: its link is the way back. */}
+          {shift.yourAssignmentId === fromAssignmentId
+            ? m.my_schedule_ministry_back_to_shift()
+            : m.my_schedule_ministry_see_shift()}
           <ChevronRight aria-hidden="true" className="size-4" />
         </Link>
       ) : null}
@@ -234,7 +254,7 @@ function ShiftBlock({
   );
 }
 
-function EventBody({ view, timeZone }: EventCardProps) {
+function EventBody({ view, timeZone, fromAssignmentId }: EventCardProps) {
   const { event, shifts, unstaffed, openCount } = view;
   if (unstaffed && !event.cancelled) {
     return (
@@ -259,6 +279,7 @@ function EventBody({ view, timeZone }: EventCardProps) {
           showTime={shifts.length > 1}
           eventCancelled={event.cancelled}
           timeZone={timeZone}
+          fromAssignmentId={fromAssignmentId}
         />
       ))}
     </div>
@@ -266,7 +287,7 @@ function EventBody({ view, timeZone }: EventCardProps) {
 }
 
 /** One date: the day first (what people scan for), then who serves. */
-function EventCard({ view, timeZone }: EventCardProps) {
+function EventCard({ view, timeZone, fromAssignmentId }: EventCardProps) {
   const { event, shifts, dayLabel, past, yours, unstaffed, next } = view;
   // Bento: a staffed date with two Shifts takes two columns on wide screens.
   const wide = shifts.length > 1 && !unstaffed && !past;
@@ -327,11 +348,19 @@ function EventCard({ view, timeZone }: EventCardProps) {
             />
           </summary>
           <div className="pt-2">
-            <EventBody view={view} timeZone={timeZone} />
+            <EventBody
+              view={view}
+              timeZone={timeZone}
+              fromAssignmentId={fromAssignmentId}
+            />
           </div>
         </details>
       ) : (
-        <EventBody view={view} timeZone={timeZone} />
+        <EventBody
+          view={view}
+          timeZone={timeZone}
+          fromAssignmentId={fromAssignmentId}
+        />
       )}
     </section>
   );
@@ -380,6 +409,7 @@ export function MyMinistrySchedulePage({
     // A new filter keeps the last dates on screen, dimmed, until its read lands.
     placeholderData: filtered ? keepPreviousData : cached.placeholderData,
   });
+  // A dead end has no cards, so it keeps the way back to the Shift you came from.
   const backLink = <MyScheduleBackLink assignmentId={fromAssignmentId} />;
 
   if (query.isPending) {
@@ -448,7 +478,8 @@ export function MyMinistrySchedulePage({
   if (nextView) nextView.next = true;
   return (
     <WorkspacePage>
-      {backLink}
+      {/* The header leads; the way back to your Shift is its own card's link. */}
+      <MyScheduleBackLink />
       <WorkspaceIntroPanel
         title={`${schedule.ministryName} · ${schedule.cycleName}`}
         description={m.my_schedule_ministry_description()}
@@ -501,6 +532,7 @@ export function MyMinistrySchedulePage({
                 key={view.event.eventId}
                 view={view}
                 timeZone={churchTimezone}
+                fromAssignmentId={fromAssignmentId}
               />
             ))}
           </div>

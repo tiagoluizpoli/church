@@ -64,6 +64,8 @@ export interface TimeZoneProps {
 
 export interface EventCardProps extends TimeZoneProps {
   view: EventView;
+  /** The Assignment the Volunteer came from; its Shift links back there. */
+  fromAssignmentId?: string;
 }
 
 export interface ShiftBlockProps extends TimeZoneProps {
@@ -71,6 +73,7 @@ export interface ShiftBlockProps extends TimeZoneProps {
   /** Name the Shift by its time: only when the Event has more than one. */
   showTime: boolean;
   eventCancelled: boolean;
+  fromAssignmentId?: string;
 }
 
 export interface ScheduleCountsProps {

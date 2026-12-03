@@ -1,5 +1,10 @@
 import { m } from '@church/i18n/messages';
-import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  FilterIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { MINISTRY_SCHEDULE_SEARCH_MAX_LENGTH } from '../lib/ministry-schedule-filters';
@@ -173,17 +178,20 @@ export function MinistryScheduleFilterBar({
             </Select>
           </div>
         ) : null}
-        {/* The group toggles' pattern: one pressed-or-not button. */}
+        {/* The group toggles' pattern: one pressed-or-not button, tinted and checked when on. */}
         <Button
           type="button"
-          variant={filters.mine ? 'secondary' : 'outline'}
+          variant="outline"
           aria-pressed={Boolean(filters.mine)}
           disabled={disabled}
-          className="col-span-2 min-h-11 md:min-h-0"
+          className="col-span-2 min-h-11 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15 md:min-h-0"
           onClick={() =>
             onChange({ ...filters, mine: filters.mine ? undefined : true })
           }
         >
+          {filters.mine ? (
+            <CheckIcon aria-hidden="true" data-icon="inline-start" />
+          ) : null}
           {m.my_schedule_ministry_filter_mine()}
         </Button>
       </div>

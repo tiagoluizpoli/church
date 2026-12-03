@@ -419,8 +419,18 @@ describe('MyMinistrySchedulePage month view', () => {
     expect(onFiltersChange).toHaveBeenCalledWith({});
   });
 
-  it('goes back to the shift you came from', async () => {
-    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+  it('goes back to the shift you came from from its own card, keeping the header first', async () => {
+    const [event] = SCHEDULE.events;
+    const [row] = event.rows;
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: [{ ...row, isYou: true, assignmentId: 'assignment-1' }],
+        },
+      ],
+    });
     renderWithProviders(
       <MyMinistrySchedulePage
         ministryId="kids"
@@ -429,14 +439,18 @@ describe('MyMinistrySchedulePage month view', () => {
       />,
     );
 
+    const back = await screen.findByRole('link', {
+      name: m.my_schedule_ministry_back_to_shift(),
+    });
+    expect(back).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
+    expect(back.closest('section')).toHaveTextContent('Sunday Service');
     expect(
-      await screen.findByRole('link', {
-        name: m.my_schedule_ministry_back_to_shift(),
-      }),
-    ).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
-    expect(
-      screen.queryByRole('link', { name: m.nav_my_schedule() }),
+      screen.queryByRole('link', { name: m.my_schedule_ministry_see_shift() }),
     ).toBeNull();
+    // Above the header only the phone's way up remains.
+    expect(
+      screen.getByRole('link', { name: m.nav_my_schedule() }),
+    ).toHaveAttribute('href', '/app/my-schedule');
   });
 
   it('folds who served on a date that already happened', async () => {

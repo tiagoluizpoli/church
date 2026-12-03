@@ -394,6 +394,21 @@ describe('MyMinistrySchedulePage month view', () => {
     expect(fold).toContainElement(screen.getByText('Alice T.'));
   });
 
+  it('keeps a live date with no places here as just its heading', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [{ ...event, rows: [] }],
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /Sunday Service/ }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(m.my_schedule_ministry_unstaffed(), { exact: false }),
+    ).toBeNull();
+  });
+
   it('says when a published schedule has nothing in it', async () => {
     api.getMinistrySchedule.mockResolvedValue({ ...SCHEDULE, events: [] });
     renderPage();

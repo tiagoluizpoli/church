@@ -116,7 +116,10 @@ function toView({ event, timeZone }: ToViewInput): EventView {
         right: now(),
       }) <= 0,
     yours: event.rows.some((row) => row.isYou),
-    unstaffed: !event.rows.some((row) => row.volunteerDisplayName),
+    // A live Event can list no places here (its block cancelled and gone): that is not unstaffed.
+    unstaffed:
+      event.rows.length > 0 &&
+      !event.rows.some((row) => row.volunteerDisplayName),
     openCount: event.rows.filter((row) => !row.volunteerDisplayName).length,
   };
 }
@@ -278,7 +281,14 @@ function EventBody({ view, timeZone }: EventCardProps) {
     );
   }
   return (
-    <div className="space-y-4">
+    <div
+      className={cn(
+        'space-y-4',
+        // A wide card sets its Shifts side by side, so it stays as short as a one-Shift card.
+        shifts.length > 1 &&
+          'xl:grid xl:grid-cols-2 xl:gap-x-6 xl:gap-y-4 xl:space-y-0',
+      )}
+    >
       {shifts.map((shift) => (
         <ShiftBlock
           key={shift.shiftId}
@@ -294,7 +304,9 @@ function EventBody({ view, timeZone }: EventCardProps) {
 
 /** One date: the day first (what people scan for), then who serves. */
 function EventCard({ view, timeZone }: EventCardProps) {
-  const { event, shifts, dayLabel, past, yours } = view;
+  const { event, shifts, dayLabel, past, yours, unstaffed } = view;
+  // Bento: a staffed date with two Shifts takes two columns on wide screens.
+  const wide = shifts.length > 1 && !unstaffed && !past;
   const cardId = `event-${event.eventId}`;
   const times = shifts
     .map((shift) => timeRange({ start: shift.start, end: shift.end, timeZone }))
@@ -306,6 +318,7 @@ function EventCard({ view, timeZone }: EventCardProps) {
       tabIndex={-1}
       className={cn(
         'surface-panel workspace-panel scroll-mt-20 space-y-3 outline-none',
+        wide && 'xl:col-span-2',
         // Your dates carry the attention band's tint, so they read before the rest.
         yours && 'border-primary/35 ring-1 ring-primary/15',
       )}
@@ -331,10 +344,12 @@ function EventCard({ view, timeZone }: EventCardProps) {
         </h2>
         {event.cancelled ? <CancelledBadge /> : null}
       </div>
-      <p className="text-muted-foreground text-sm tabular-nums">
-        {past ? `${m.my_schedule_ministry_past()} · ${times}` : times}
-      </p>
-      {past ? (
+      {times ? (
+        <p className="text-muted-foreground text-sm tabular-nums">
+          {past ? `${m.my_schedule_ministry_past()} · ${times}` : times}
+        </p>
+      ) : null}
+      {shifts.length === 0 ? null : past ? (
         <details className="group">
           <summary className="radius-control -mx-2 flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-2 font-medium text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             {m.my_schedule_ministry_past_show()}
@@ -404,7 +419,7 @@ export function MyMinistrySchedulePage({
         <WorkspacePage>
           <Skeleton className="radius-surface h-32 w-full" />
           <Skeleton className="radius-surface h-11 w-full" />
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Skeleton className="radius-surface h-56" />
             <Skeleton className="radius-surface h-56" />
             <Skeleton className="radius-surface h-56" />
@@ -479,8 +494,8 @@ export function MyMinistrySchedulePage({
       ) : (
         <>
           <MonthStrip views={views} onJump={jumpTo} />
-          {/* Date order reads across, then down; cards keep their own height. */}
-          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {/* Date order reads across, then down; a row's cards share its height. */}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {views.map((view) => (
               <EventCard
                 key={view.event.eventId}

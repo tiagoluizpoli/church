@@ -32,9 +32,20 @@ import type {
 } from './assignment-detail-page.types';
 import { MyScheduleBackLink } from './my-schedule-back-link';
 import { MyScheduleOfflineBanner } from './my-schedule-offline-banner';
+import {
+  VariantCHeaderChip,
+  VOLUNTEER_STATES,
+  VOLUNTEER_VARIANTS,
+  type VolunteerProtoState,
+  VolunteerSwapPrototype,
+} from './swap-request.prototype';
 import { SwapRequestSheet } from './swap-request-sheet';
 import { SwapWithdrawButton } from './swap-withdraw-button';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import {
+  PrototypeSwitcher,
+  usePrototypeParams,
+} from '@/components/prototype-switcher';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -305,6 +316,10 @@ function AssignmentView({
 }: AssignmentViewProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const [swapOpen, setSwapOpen] = useState(false);
+  // PROTOTYPE #1378
+  const proto = usePrototypeParams(VOLUNTEER_VARIANTS, VOLUNTEER_STATES);
+  const protoOn = proto.variant !== '0';
+  const protoState = proto.state as VolunteerProtoState;
   const timing = shiftTiming(detail);
   // A Swap request is for upcoming Assignments without one already open.
   const canSwap =
@@ -350,19 +365,38 @@ function AssignmentView({
                 value={detail.leaderName}
               />
             ) : null}
+            {proto.variant === 'C' ? (
+              <VariantCHeaderChip state={protoState} />
+            ) : null}
           </div>
         }
       />
-      <SwapStatus detail={detail} />
-      {canSwap ? (
-        // Offline the request cannot be sent; the banner says why.
-        <SwapAction disabled={!isOnline} onAsk={() => setSwapOpen(true)} />
-      ) : null}
+      {protoOn ? (
+        <VolunteerSwapPrototype
+          variant={proto.variant}
+          detail={detail}
+          state={protoState}
+          setState={(state) => proto.set({ state })}
+          isOnline={isOnline}
+        />
+      ) : (
+        <>
+          <SwapStatus detail={detail} />
+          {canSwap ? (
+            // Offline the request cannot be sent; the banner says why.
+            <SwapAction disabled={!isOnline} onAsk={() => setSwapOpen(true)} />
+          ) : null}
+        </>
+      )}
       <Roster detail={detail} past={past} />
       <SwapRequestSheet
         assignmentId={detail.assignmentId}
         open={swapOpen}
         onOpenChange={setSwapOpen}
+      />
+      <PrototypeSwitcher
+        variants={VOLUNTEER_VARIANTS}
+        states={VOLUNTEER_STATES}
       />
     </WorkspacePage>
   );

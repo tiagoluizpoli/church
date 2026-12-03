@@ -25,6 +25,8 @@ const assignSearchSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}(,\d{4}-\d{2}-\d{2})*$/)
     .optional()
     .catch(undefined),
+  // PROTOTYPE #1378
+  variant: z.string().optional(),
   /** Opens Exportar, as the Event groups tab's way back does. */
   export: z.boolean().optional().catch(undefined),
 });

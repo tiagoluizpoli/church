@@ -46,11 +46,21 @@ import {
 import { CycleBuilderHeader } from './cycle-builder-header';
 import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
+import {
+  LEADER_VARIANTS,
+  ProtoBanner,
+  ProtoBoardProvider,
+  ProtoPanel,
+} from './swap-request/swap-request-board.prototype';
 import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import {
   type LeaderSwapRequest,
   SwapRequestSheet,
 } from './swap-request/swap-request-sheet';
+import {
+  PrototypeSwitcher,
+  usePrototypeParams,
+} from '@/components/prototype-switcher';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -382,172 +392,185 @@ export function CycleBuilder({
 
   // Published, or past: the answers are a record.
   const answersReadOnly = pastCycle || publishableEvents.length === 0;
+  // PROTOTYPE #1378
+  const proto = usePrototypeParams(LEADER_VARIANTS);
   return (
-    <SwapRequestBoardProvider value={swapRequestContext}>
-      <RecentlyAddedProvider value={recentlyAdded}>
-        <WorkspacePage data-testid="cycle-builder">
-          <p
-            aria-live="polite"
-            className="sr-only"
-            data-testid="cycle-builder-announcer"
-          >
-            {actions.announcement}
-          </p>
-          <CycleBuilderHeader
-            cycleName={cycleName}
-            cycleStartDate={cycleStartDate}
-            cycleEndDate={cycleEndDate}
-            counts={counts}
-            stage={stage}
-            openSwapRequestCount={openSwapRequestCount}
-            unsentCount={unsentCount}
-            pastCycle={pastCycle}
-            syncedAt={syncedAt}
-            isRefreshing={isRefreshing}
-          />
+    <ProtoBoardProvider
+      variant={proto.variant}
+      data={data}
+      setCoverAssignmentId={setCoverAssignmentId}
+    >
+      <SwapRequestBoardProvider value={swapRequestContext}>
+        <RecentlyAddedProvider value={recentlyAdded}>
+          <WorkspacePage data-testid="cycle-builder">
+            <p
+              aria-live="polite"
+              className="sr-only"
+              data-testid="cycle-builder-announcer"
+            >
+              {actions.announcement}
+            </p>
+            <CycleBuilderHeader
+              cycleName={cycleName}
+              cycleStartDate={cycleStartDate}
+              cycleEndDate={cycleEndDate}
+              counts={counts}
+              stage={stage}
+              openSwapRequestCount={openSwapRequestCount}
+              unsentCount={unsentCount}
+              pastCycle={pastCycle}
+              syncedAt={syncedAt}
+              isRefreshing={isRefreshing}
+            />
+            <ProtoBanner />
 
-          <CycleBuilderWorkBar
-            screenSwitch={screenSwitch}
-            meterActions={
-              <CycleBuilderAnswersActions
-                cycleId={cycleId}
-                ministryId={ministryId}
-                asked={asked}
-                readOnly={answersReadOnly}
-                compact={compact}
-              />
-            }
-            meters={
-              <>
-                <CycleBuilderAnswersMeter
+            <CycleBuilderWorkBar
+              screenSwitch={screenSwitch}
+              meterActions={
+                <CycleBuilderAnswersActions
                   cycleId={cycleId}
                   ministryId={ministryId}
                   asked={asked}
                   readOnly={answersReadOnly}
+                  compact={compact}
                 />
-                <EscalaMeter staffing={staffing} />
-              </>
-            }
-            actions={scheduleActions}
-            primary={hasPublish ? publishAction : sendUpdatesButton}
-            compact={compact}
-          />
-          {exportAction}
-
-          <CycleBuilderMatrix
-            data={data}
-            blockAvailability={blockAvailability}
-            cycleStartDate={cycleStartDate}
-            cycleEndDate={cycleEndDate}
-            selectedDates={selectedDates}
-            onSelectedDatesChange={onSelectedDatesChange}
-            selectedVolunteerId={selectedVolunteerId}
-            onSelectVolunteer={(volunteerId) =>
-              setSelectedVolunteerId((current) =>
-                current === volunteerId ? undefined : volunteerId,
-              )
-            }
-            onSelectAssignment={actions.handleSelectAssignment}
-            onMoveAssignment={actions.handleMove}
-            onRemoveAssignment={setPendingRemovalId}
-            failedWrites={actions.boardFailedWrites}
-            onRetryFailedWrite={actions.retryFailedWrite}
-            onDismissFailedWrite={actions.dismissFailedWrite}
-          />
-
-          {auditPanel ? (
-            <AuditLogPanel
-              open={auditOpen}
-              onOpenChange={setAuditOpen}
-              assignments={data.assignments}
-              cycleId={cycleId}
-              ministryId={ministryId}
+              }
+              meters={
+                <>
+                  <CycleBuilderAnswersMeter
+                    cycleId={cycleId}
+                    ministryId={ministryId}
+                    asked={asked}
+                    readOnly={answersReadOnly}
+                  />
+                  <EscalaMeter staffing={staffing} />
+                </>
+              }
+              actions={scheduleActions}
+              primary={hasPublish ? publishAction : sendUpdatesButton}
+              compact={compact}
             />
-          ) : null}
+            {exportAction}
 
-          <Dialog
-            open={pendingRemovalId !== null}
-            onOpenChange={(open) => !open && setPendingRemovalId(null)}
-          >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{m.builder_ui_remove_title()}</DialogTitle>
-                <DialogDescription>
-                  {m.builder_ui_remove_description()}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPendingRemovalId(null)}
-                >
-                  {m.builder_ui_keep()}
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={deleteAssignment.isPending}
-                  onClick={() => {
-                    if (!pendingRemovalId) return;
-                    void actions
-                      .removeAssignment({
-                        assignmentId: pendingRemovalId,
-                        volunteerName: removedVolunteerName,
-                      })
-                      .then(() => setPendingRemovalId(null));
-                  }}
-                >
-                  {deleteAssignment.isPending ? <Spinner /> : null}
-                  {deleteAssignment.isPending
-                    ? m.builder_ui_removing()
-                    : m.builder_ui_remove()}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          {proposal.data ? (
-            <AssignmentProposalPreview
+            <CycleBuilderMatrix
               data={data}
-              proposal={proposal.data}
-              applyState={applyState}
-              exclusions={exclusions}
-              onApply={applyProposal.mutate}
-              onReviewNew={reviewNewProposal}
-              onDiscard={discardProposal}
+              blockAvailability={blockAvailability}
+              cycleStartDate={cycleStartDate}
+              cycleEndDate={cycleEndDate}
+              selectedDates={selectedDates}
+              onSelectedDatesChange={onSelectedDatesChange}
+              selectedVolunteerId={selectedVolunteerId}
+              onSelectVolunteer={(volunteerId) =>
+                setSelectedVolunteerId((current) =>
+                  current === volunteerId ? undefined : volunteerId,
+                )
+              }
+              onSelectAssignment={actions.handleSelectAssignment}
+              onMoveAssignment={actions.handleMove}
+              onRemoveAssignment={setPendingRemovalId}
+              failedWrites={actions.boardFailedWrites}
+              onRetryFailedWrite={actions.retryFailedWrite}
+              onDismissFailedWrite={actions.dismissFailedWrite}
             />
-          ) : proposal.isPending ? (
-            <ProposalLoading onCancel={cancelProposal} />
-          ) : null}
 
-          <UnavailableConfirmDialog
-            open={actions.unavailable !== null}
-            onOpenChange={(open) => !open && actions.setUnavailable(null)}
-            volunteerName={actions.unavailable?.volunteerName ?? ''}
-            volunteerMembership={actions.unavailable?.volunteerMembership}
-            eventTimeBlockLabel={
-              actions.unavailable?.input.eventTimeBlockLabel ??
-              m.builder_ui_this_shift()
-            }
-            isPending={actions.isSaving}
-            onConfirm={actions.confirmUnavailable}
-          />
+            {auditPanel ? (
+              <AuditLogPanel
+                open={auditOpen}
+                onOpenChange={setAuditOpen}
+                assignments={data.assignments}
+                cycleId={cycleId}
+                ministryId={ministryId}
+              />
+            ) : null}
 
-          {selectedSwapRequest ? (
-            <SwapRequestSheet
-              ministryId={ministryId}
-              request={selectedSwapRequest}
-              onCover={() => {
-                // Cover only leads to the board actions; the Assignment change closes the request.
-                setCoverAssignmentId(selectedSwapRequest.assignmentId);
-                onSelectSwapRequest?.(undefined);
-              }}
-              onOpenChange={(open) => !open && onSelectSwapRequest?.(undefined)}
+            <Dialog
+              open={pendingRemovalId !== null}
+              onOpenChange={(open) => !open && setPendingRemovalId(null)}
+            >
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{m.builder_ui_remove_title()}</DialogTitle>
+                  <DialogDescription>
+                    {m.builder_ui_remove_description()}
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPendingRemovalId(null)}
+                  >
+                    {m.builder_ui_keep()}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={deleteAssignment.isPending}
+                    onClick={() => {
+                      if (!pendingRemovalId) return;
+                      void actions
+                        .removeAssignment({
+                          assignmentId: pendingRemovalId,
+                          volunteerName: removedVolunteerName,
+                        })
+                        .then(() => setPendingRemovalId(null));
+                    }}
+                  >
+                    {deleteAssignment.isPending ? <Spinner /> : null}
+                    {deleteAssignment.isPending
+                      ? m.builder_ui_removing()
+                      : m.builder_ui_remove()}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            {proposal.data ? (
+              <AssignmentProposalPreview
+                data={data}
+                proposal={proposal.data}
+                applyState={applyState}
+                exclusions={exclusions}
+                onApply={applyProposal.mutate}
+                onReviewNew={reviewNewProposal}
+                onDiscard={discardProposal}
+              />
+            ) : proposal.isPending ? (
+              <ProposalLoading onCancel={cancelProposal} />
+            ) : null}
+
+            <UnavailableConfirmDialog
+              open={actions.unavailable !== null}
+              onOpenChange={(open) => !open && actions.setUnavailable(null)}
+              volunteerName={actions.unavailable?.volunteerName ?? ''}
+              volunteerMembership={actions.unavailable?.volunteerMembership}
+              eventTimeBlockLabel={
+                actions.unavailable?.input.eventTimeBlockLabel ??
+                m.builder_ui_this_shift()
+              }
+              isPending={actions.isSaving}
+              onConfirm={actions.confirmUnavailable}
             />
-          ) : null}
-        </WorkspacePage>
-      </RecentlyAddedProvider>
-    </SwapRequestBoardProvider>
+
+            {selectedSwapRequest ? (
+              <SwapRequestSheet
+                ministryId={ministryId}
+                request={selectedSwapRequest}
+                onCover={() => {
+                  // Cover only leads to the board actions; the Assignment change closes the request.
+                  setCoverAssignmentId(selectedSwapRequest.assignmentId);
+                  onSelectSwapRequest?.(undefined);
+                }}
+                onOpenChange={(open) =>
+                  !open && onSelectSwapRequest?.(undefined)
+                }
+              />
+            ) : null}
+            <ProtoPanel />
+            <PrototypeSwitcher variants={LEADER_VARIANTS} />
+          </WorkspacePage>
+        </RecentlyAddedProvider>
+      </SwapRequestBoardProvider>
+    </ProtoBoardProvider>
   );
 }

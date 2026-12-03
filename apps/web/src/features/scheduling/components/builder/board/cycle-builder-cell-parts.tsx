@@ -12,6 +12,11 @@ import { isOptimisticAssignmentId } from '../../../hooks/use-cycle-builder.optim
 import type { PickerVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
 import { AssignmentChip } from '../assignment/assignment-chip';
 import { AssignmentPicker } from '../assignment/assignment-picker';
+import {
+  ProtoMarker,
+  ProtoMarkerFrame,
+  useProtoBoard,
+} from '../swap-request/swap-request-board.prototype';
 import { useSwapRequestBoard } from '../swap-request/swap-request-context';
 import { useBoardDragIdentity } from './board-drag-identity';
 import { useRecentlyAdded } from './recently-added-context';
@@ -71,7 +76,11 @@ export function AssignmentButton({
     coverAssignmentId,
     onCoverHandled,
   } = useSwapRequestBoard();
-  const openSwapRequestId = openRequestByAssignment.get(assignment.id);
+  const proto = useProtoBoard();
+  const protoCovering = proto?.isCovering(assignment.id) ?? false;
+  const openSwapRequestId = proto
+    ? undefined
+    : openRequestByAssignment.get(assignment.id);
   const coverRequested = coverAssignmentId === assignment.id;
   useEffect(() => {
     if (!coverRequested) return;
@@ -94,66 +103,81 @@ export function AssignmentButton({
   );
 
   return (
-    <AssignmentDropTarget
-      assignmentId={assignment.id}
-      shiftId={shiftId}
-      shiftRequirementId={shiftRequirementId}
-      disabled={isPending || !isEditable || Boolean(moving)}
-      readOnly={isPending || !isEditable}
-    >
-      {!isPending && isEditable && moveTargets?.length ? (
-        <AssignmentDragGrip
-          assignment={assignment}
-          shiftId={shiftId}
-          shiftRequirementId={shiftRequirementId}
-          roleId={roleId}
-        />
-      ) : null}
-      {openSwapRequestId ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={m.swap_board_warning_label({
-            name: assignment.volunteerName ?? assignment.volunteerId,
-          })}
-          data-testid="swap-request-warning"
-          onClick={() => onOpenSwapRequest(openSwapRequestId)}
-        >
-          ⚠
-        </Button>
-      ) : null}
-      {assignment.lateMark ? (
-        <Tooltip>
-          <TooltipTrigger
-            aria-label={m.builder_late_mark_tooltip({ shift: shiftLabel })}
+    <ProtoMarkerFrame assignmentId={assignment.id}>
+      <AssignmentDropTarget
+        assignmentId={assignment.id}
+        shiftId={shiftId}
+        shiftRequirementId={shiftRequirementId}
+        disabled={isPending || !isEditable || Boolean(moving)}
+        readOnly={isPending || !isEditable}
+      >
+        {!isPending && isEditable && moveTargets?.length ? (
+          <AssignmentDragGrip
+            assignment={assignment}
+            shiftId={shiftId}
+            shiftRequirementId={shiftRequirementId}
+            roleId={roleId}
+          />
+        ) : null}
+        {openSwapRequestId ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={m.swap_board_warning_label({
+              name: assignment.volunteerName ?? assignment.volunteerId,
+            })}
+            data-testid="swap-request-warning"
+            onClick={() => onOpenSwapRequest(openSwapRequestId)}
           >
             ⚠
-          </TooltipTrigger>
-          <TooltipContent>
-            {m.builder_late_mark_tooltip({ shift: shiftLabel })}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
-      {isPending || !isEditable ? (
-        chip
-      ) : (
-        <AssignmentPicker
-          open={open}
-          onOpenChange={(nextOpen) => {
-            setOpen(nextOpen);
-            if (nextOpen) onFocus();
-          }}
-          trigger={chip}
-          volunteers={pickerVolunteers}
-          hasAssignment
-          onSelect={(volunteerId) => onSelect({ volunteerId })}
-          onRemove={onRemove}
-          moveTargets={moveTargets}
-          onMove={onMove}
-        />
-      )}
-    </AssignmentDropTarget>
+          </Button>
+        ) : null}
+        <ProtoMarker assignmentId={assignment.id} />
+        {assignment.lateMark ? (
+          <Tooltip>
+            <TooltipTrigger
+              aria-label={m.builder_late_mark_tooltip({ shift: shiftLabel })}
+            >
+              ⚠
+            </TooltipTrigger>
+            <TooltipContent>
+              {m.builder_late_mark_tooltip({ shift: shiftLabel })}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+        {isPending || !isEditable ? (
+          chip
+        ) : (
+          <AssignmentPicker
+            open={open}
+            onOpenChange={(nextOpen) => {
+              setOpen(nextOpen);
+              if (nextOpen) onFocus();
+            }}
+            trigger={chip}
+            volunteers={pickerVolunteers}
+            hasAssignment
+            onSelect={(volunteerId) =>
+              protoCovering
+                ? proto?.onCoverPicked(
+                    assignment.id,
+                    pickerVolunteers.find(({ id }) => id === volunteerId)
+                      ?.name ?? volunteerId,
+                  )
+                : onSelect({ volunteerId })
+            }
+            onRemove={
+              protoCovering
+                ? () => proto?.onCoverPicked(assignment.id, null)
+                : onRemove
+            }
+            moveTargets={protoCovering ? undefined : moveTargets}
+            onMove={onMove}
+          />
+        )}
+      </AssignmentDropTarget>
+    </ProtoMarkerFrame>
   );
 }
 

@@ -5,6 +5,10 @@ import {
   parseCalendarDay,
 } from '@church/time';
 import { LockIcon } from 'lucide-react';
+import {
+  ProtoHeaderCount,
+  useProtoBoard,
+} from './swap-request/swap-request-board.prototype';
 import { SyncedAgoLabel } from './synced-ago-label';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { WorkspaceIntroPanel } from '@/components/workspace-page';
@@ -52,6 +56,7 @@ export function CycleBuilderHeader({
   syncedAt,
   isRefreshing,
 }: CycleBuilderHeaderProps) {
+  const proto = useProtoBoard();
   const dateRange = formatCycleDateRange({
     startDate: cycleStartDate,
     endDate: cycleEndDate,
@@ -100,7 +105,8 @@ export function CycleBuilderHeader({
               />
               {/* Information only: the requests open on the board, and Enviar
                 atualizações sits in the action row. A past Cycle is a record: neither shows. */}
-              {!pastCycle && openSwapRequestCount > 0 ? (
+              <ProtoHeaderCount />
+              {!proto && !pastCycle && openSwapRequestCount > 0 ? (
                 <HeaderStatChip
                   testIdOnValue
                   testId="cycle-builder-swap-request-count"

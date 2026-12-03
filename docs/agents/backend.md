@@ -15,6 +15,10 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
   integration suite.
 - Enforce Church tenancy with `church_id`. Keep credential-sensitive work on
   the server.
+- An Access Role grant has one prerequisite only: holding the Scoped
+  Membership of its scope (Church or Ministry); ending it removes the grants.
+  Role-to-role prerequisites ("role F needs role C") were deliberately
+  deferred: if a case seems to need one, raise it with the owner first.
 - Functions, methods, constructors and function types take at most one
   parameter: a named object type. Transaction handles, signals and options go
   inside it. Inline object types are not allowed, as required by the

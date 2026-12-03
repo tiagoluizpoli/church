@@ -63,7 +63,7 @@ The act of bringing a Church into existence: the Platform Operator atomically cr
 _Avoid_: Church signup, tenant creation, onboarding
 
 **Owner** (pt-BR: Responsável):
-The one Church Member who holds every permission in a Church. The first ChurchAdmin admitted by Church Provisioning becomes the Owner; ownership moves only when the Owner hands it to another Church Member, and no ChurchAdmin can lower or remove the Owner.
+The Access Role held by exactly one Church Member, which holds every permission in its Church, including those of Modules added later. The first ChurchAdmin admitted by Church Provisioning becomes the Owner. It is never granted or revoked: only the Owner hands it to another Church Member, and the previous Owner then becomes a ChurchAdmin. The Owner cannot leave the Church without handing it on; if the Owner is gone for good, the Platform Operator reassigns it.
 _Avoid_: Super admin, main admin, account holder
 
 **Module** (pt-BR: Módulo):
@@ -83,7 +83,7 @@ The band of Church Member counts (for example, fewer than 500) that a Church fal
 _Avoid_: Tier, plan size, seat count
 
 **Finance** (pt-BR: Financeiro):
-The role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
+The Access Role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
 _Avoid_: Billing admin, treasurer
 
 **Module Onboarding** (pt-BR: Implantação):
@@ -91,7 +91,7 @@ The setup a Church goes through before it can use a Module that needs on-site or
 _Avoid_: Installation, setup fee, activation
 
 **Church Membership**:
-The Scoped Membership that grants a Person access to a Church. Its Access Level is `member` (pt-BR: Membro) or `admin` (UI: Admin · pt-BR: Administrador), and it is independent of whether the Person is a Volunteer. Only a ChurchAdmin raises a Church Member to `admin` or lowers one to `member`; a Church always keeps at least one ChurchAdmin, so the last one cannot be lowered.
+The Scoped Membership that grants a Person access to a Church. It carries the automatic Member Access Role (pt-BR: Membro) and may carry granted ones such as Admin (UI: Admin · pt-BR: Administrador) or Finance; it is independent of whether the Person is a Volunteer. The Owner grants and revokes any Access Role; a ChurchAdmin grants and revokes any but Finance, which only the Owner grants.
 _Avoid_: Organization membership, tenant membership
 
 **Church Member** (pt-BR: Membro):
@@ -99,7 +99,7 @@ A Person associated with a Church through Church Membership: anyone registered i
 _Avoid_: Organization member, tenant member
 
 **Church Invitation** (pt-BR: Convite para a igreja):
-An email-addressed invitation for a person outside a Church to become a Church Member, creating or connecting their User identity as needed. It grants the `member` or `admin` Access Level; only a ChurchAdmin may invite at `admin`. A person has at most one pending Church Invitation per Church: inviting them as admin while a `member` one is pending raises that one to `admin`, keeping any Ministry Invitation paired with it.
+An email-addressed invitation for a person outside a Church to become a Church Member, creating or connecting their User identity as needed. It may also grant the Admin Access Role; only a ChurchAdmin may invite as Admin. A person has at most one pending Church Invitation per Church: inviting them as admin while a `member` one is pending raises that one to `admin`, keeping any Ministry Invitation paired with it.
 _Avoid_: Sign-up link, magic link, organization invitation
 
 **Ministry Invitation** (pt-BR: Convite para o ministério):
@@ -111,12 +111,12 @@ The Church selected as the current scope of an authenticated session. Every prot
 _Avoid_: Active organization, current tenant
 
 **Scoped Membership**:
-An association granting a Person access within one domain scope, such as a Church, Ministry, or Team. Each Scoped Membership carries an Access Level defined by that scope.
+An association granting a Person access within one domain scope, such as a Church, Ministry, or Team. Access Roles are granted at a Church or a Ministry scope, and only to someone holding that scope's Scoped Membership; ending it removes them.
 _Avoid_: Global role, system role
 
-**Access Level**:
-A named level of permitted actions within one Scoped Membership. Access Levels are scope-specific and do not describe the functions a Volunteer performs.
-_Avoid_: Role, permission flag
+**Access Role** (pt-BR: Perfil de acesso):
+A bundle of permissions, defined by the platform and owned by one Module, that a Church Member holds at a scope: their Church, or one Ministry in it. A person may hold any number of them, and their permissions add up. Most are granted by a person; automatic ones (Member, Volunteer) come and go with the fact they follow and are never granted or revoked by hand. Churches assign Access Roles, never invent them. It never describes the functions a Volunteer performs; that is a Role.
+_Avoid_: Role, Access Level, permission group, custom role
 
 **Ministry** (pt-BR: Ministério):
 A high-level department or service area within a Church (e.g., "Kids Ministry", "Worship Ministry"). Carries a ministry-wide `defaultDirection` (all-out by default; all-in is retained but dormant, with no UI toggle) that decides, at Send, what a source-linked EventTimeBlock with no UsualSetup entry gets: all-out excludes it, all-in includes it as one whole-block Shift with no requirements. An explicit UsualSetup entry always wins, a source-less EventTimeBlock is never auto-seeded, and the leader's manual per-EventTimeBlock choices override either. `defaultDirection` is not a template concept. Only a ChurchAdmin creates, renames, or archives a Ministry; it is archived, never deleted, and cannot be archived while it still takes part in an Event that is not yet past.
@@ -127,7 +127,7 @@ The Scoped Membership that grants a Volunteer access to one Ministry. It carries
 _Avoid_: Organization team membership, ministry volunteer
 
 **Ministry Access Level**:
-The permission level attached to one Ministry Membership: `volunteer` (pt-BR: Voluntário) or `leader` (pt-BR: Líder). It applies only within that Ministry; Team leadership is granted separately per Team. A `leader` may hold no Roles, leading without serving, but is still a Volunteer of that Church, so a Person leads Ministries only in the one Church where they volunteer.
+Whether one Ministry Membership carries only the automatic Volunteer Access Role (`volunteer`, pt-BR: Voluntário) or also the granted Ministry Leader Access Role (`leader`, pt-BR: Líder). It applies only within that Ministry; Team leadership is granted separately per Team. A `leader` may hold no Roles, leading without serving, but is still a Volunteer of that Church, so a Person leads Ministries only in the one Church where they volunteer.
 _Avoid_: System role, global role
 
 **Team** (pt-BR: Equipe):
@@ -135,11 +135,11 @@ A specific group of Volunteers within a Ministry (e.g., "Acoustic Team", "Media 
 _Avoid_: Sub-group, crew
 
 **Team Membership**:
-The Scoped Membership assigned by an authorized leader to associate a Ministry Volunteer with one Team. Its Access Level is `member` or `leader`; it has no invitation or acceptance lifecycle.
+The Scoped Membership assigned by an authorized leader to associate a Ministry Volunteer with one Team. Its level is `member` or `leader`; it has no invitation or acceptance lifecycle.
 _Avoid_: Organization team membership
 
 **TeamLeader** (pt-BR: Líder de equipe):
-A Volunteer whose Team Membership has the `leader` Access Level. A Volunteer may lead multiple Teams without gaining authority over the rest of the Ministry.
+A Volunteer whose Team Membership has the `leader` level. A Volunteer may lead multiple Teams without gaining authority over the rest of the Ministry.
 _Avoid_: Sub-leader, deputy
 
 **Role** (pt-BR: Função):
@@ -266,7 +266,7 @@ The person who performed an audited action in the scheduling system. An Actor ma
 _Avoid_: Leader (when the action may also be performed by volunteers or admins)
 
 **ChurchAdmin** (UI: Admin · pt-BR: Administrador):
-A Church Member whose Church Membership grants management authority across every subordinate scope in that Church. Participation still requires the relevant Scoped Membership.
+A Church Member holding the Admin Access Role, which manages the whole Church, including turning Modules on and off, but neither sees bills nor manages payment (that is Finance) nor hands on ownership. Participation still requires the relevant Scoped Membership.
 _Avoid_: superadmin, manager
 
 **AvailabilityCheck** (UI: Availability · pt-BR: Disponibilidade):

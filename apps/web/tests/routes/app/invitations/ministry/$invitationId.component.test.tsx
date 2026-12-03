@@ -122,6 +122,22 @@ const CHURCH_OPTION = {
   lastOpenedAt: null,
 };
 
+/** The Active Church shell: its name and reachable sections in the sidebar, the bell in both headers. */
+async function expectChurchShell({ churchName }: { churchName: string }) {
+  const sidebar = await screen.findByTestId('sidebar');
+  expect(await within(sidebar).findByText(churchName)).toBeVisible();
+  expect(
+    await within(sidebar).findByRole('link', { name: m.nav_people() }),
+  ).toBeVisible();
+  expect(
+    within(sidebar).getByRole('link', { name: m.nav_church_settings() }),
+  ).toBeVisible();
+  // One bell in the mobile header, one in the desktop header.
+  expect(
+    screen.getAllByRole('button', { name: m.notification_bell_label() }),
+  ).toHaveLength(2);
+}
+
 describe('the existing-member Ministry Invitation redemption route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -241,19 +257,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
         m.ministry_invitation_title({ ministryName: 'Care' }),
       ),
     ).toBeVisible();
-    expect((await screen.findAllByText('Grace Chapel')).length).toBeGreaterThan(
-      0,
-    );
-    expect(
-      (await screen.findAllByRole('link', { name: m.nav_people() })).length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole('link', { name: m.nav_church_settings() }).length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole('button', { name: m.notification_bell_label() })
-        .length,
-    ).toBeGreaterThan(0);
+    await expectChurchShell({ churchName: 'Grace Chapel' });
   });
 
   it('with no Active Church, shows the invitation as the full-screen card with no sidebar', async () => {
@@ -275,6 +279,28 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(
       screen.queryByRole('button', { name: m.notification_bell_label() }),
     ).toBeNull();
+  });
+
+  it('on an unavailable invitation with a resolved Active Church, keeps that Church shell and offers no Entrar', async () => {
+    getMinistryInvitationStatus.mockResolvedValue({ kind: 'unavailable' });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [{ ...CHURCH_OPTION, name: 'Grace Chapel' }],
+    });
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true }),
+    );
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    expect(
+      await screen.findByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
+    ).toBeVisible();
+    await expectChurchShell({ churchName: 'Grace Chapel' });
+    const page = screen.getByRole('main');
+    expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
   });
 
   it('shows Leader access and no Roles for a leader invitation without Roles', async () => {
@@ -965,7 +991,9 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeVisible();
     // The page content, not the shell's user menu.
     const page = screen.getByRole('main');
-    expect(within(page).getByRole('button', { name: 'Voltar' })).toBeVisible();
+    expect(
+      within(page).getByRole('button', { name: m.ministry_invitation_back() }),
+    ).toBeVisible();
     expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByText(/Entre com o login/)).toBeNull();
@@ -984,7 +1012,9 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       params: { invitationId: 'invitation-1' },
     });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_invitation_back() }),
+    );
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app/notifications');
@@ -999,7 +1029,9 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       initialPath: '/app/invitations/ministry/invitation-1',
     });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_invitation_back() }),
+    );
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');

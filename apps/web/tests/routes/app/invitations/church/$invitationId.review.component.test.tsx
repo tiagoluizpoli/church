@@ -79,6 +79,22 @@ const CHURCH_OPTION = {
   lastOpenedAt: null,
 };
 
+/** The Active Church shell: its name and reachable sections in the sidebar, the bell in both headers. */
+async function expectChurchShell({ churchName }: { churchName: string }) {
+  const sidebar = await screen.findByTestId('sidebar');
+  expect(await within(sidebar).findByText(churchName)).toBeVisible();
+  expect(
+    await within(sidebar).findByRole('link', { name: m.nav_people() }),
+  ).toBeVisible();
+  expect(
+    within(sidebar).getByRole('link', { name: m.nav_church_settings() }),
+  ).toBeVisible();
+  // One bell in the mobile header, one in the desktop header.
+  expect(
+    screen.getAllByRole('button', { name: m.notification_bell_label() }),
+  ).toHaveLength(2);
+}
+
 async function setup() {
   const { default: userEvent } = await import('@testing-library/user-event');
   return { user: userEvent.setup(), ...renderRoute({ initialPath: PATH }) };
@@ -153,19 +169,7 @@ describe('the signed-in Church Invitation review route', () => {
         name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
       }),
     ).toBeVisible();
-    expect((await screen.findAllByText('Grace Chapel')).length).toBeGreaterThan(
-      0,
-    );
-    expect(
-      (await screen.findAllByRole('link', { name: m.nav_people() })).length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole('link', { name: m.nav_church_settings() }).length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole('button', { name: m.notification_bell_label() })
-        .length,
-    ).toBeGreaterThan(0);
+    await expectChurchShell({ churchName: 'Grace Chapel' });
   });
 
   it('with no Active Church, shows the review as the full-screen card with no sidebar', async () => {
@@ -187,6 +191,29 @@ describe('the signed-in Church Invitation review route', () => {
     expect(
       screen.queryByRole('button', { name: m.notification_bell_label() }),
     ).toBeNull();
+  });
+
+  it('on an unavailable status with a resolved Active Church, keeps that Church shell and offers no Entrar', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue({ kind: 'unavailable' });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        { ...CHURCH_OPTION, churchId: 'church-1', name: 'Grace Chapel' },
+      ],
+    });
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true }),
+    );
+    await setup();
+
+    expect(
+      await screen.findByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
+    ).toBeVisible();
+    await expectChurchShell({ churchName: 'Grace Chapel' });
+    const page = screen.getByRole('main');
+    expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
   });
 
   it('replaces itself with the Ministry review on paired', async () => {
@@ -282,12 +309,14 @@ describe('the signed-in Church Invitation review route', () => {
 
     expect(
       await screen.findByText(
-        'Ele pode ter vencido, sido cancelado ou já ter sido usado. Peça um novo convite para quem convidou você.',
+        m.ministry_invitation_unavailable_signed_in_description(),
       ),
     ).toBeVisible();
     // The page content, not the shell's user menu.
     const page = screen.getByRole('main');
-    expect(within(page).getByRole('button', { name: 'Voltar' })).toBeVisible();
+    expect(
+      within(page).getByRole('button', { name: m.ministry_invitation_back() }),
+    ).toBeVisible();
     expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByText(/Entre com o login/)).toBeNull();
@@ -310,7 +339,9 @@ describe('the signed-in Church Invitation review route', () => {
       params: { invitationId: 'invitation-1' },
     });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_invitation_back() }),
+    );
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app/notifications');
@@ -323,7 +354,9 @@ describe('the signed-in Church Invitation review route', () => {
     arrange();
     const { user, router } = await setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_invitation_back() }),
+    );
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');

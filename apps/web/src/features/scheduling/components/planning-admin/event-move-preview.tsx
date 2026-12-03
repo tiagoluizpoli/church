@@ -3,11 +3,17 @@ import type { Instant } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock } from 'lucide-react';
 import { useState } from 'react';
+import type {
+  BoundsRange,
+  ClashListProps,
+  EventMovePreviewProps,
+} from './event-move-preview.types';
 import { refreshPlanning } from './refresh-planning';
 import { InstantField } from '@/components/instant-field';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -23,29 +29,12 @@ import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
-export interface BoundsRange {
-  start: string;
-  end: string;
-}
-
-export interface EventMovePreviewProps {
-  cycleId: string;
-  eventId: string;
-  title: string;
-  /** Moves only this EventTimeBlock (the Event stretches) instead of the Event. */
-  eventTimeBlockId?: string;
-  /** The scope's current start, the field's initial value. */
-  start: Instant;
-  size?: 'touch' | 'icon-xs';
-}
-
-export interface MoveClashRow {
-  assignmentId: string;
-  volunteer: { name: string };
-  ministry: { name: string };
-  proposedStart: string;
-  proposedEnd: string;
-}
+export type {
+  BoundsRange,
+  ClashListProps,
+  EventMovePreviewProps,
+  MoveClashRow,
+} from './event-move-preview.types';
 
 /**
  * Previews moving a scheduled Event of a Sent Cycle: asks for the new start,
@@ -133,101 +122,108 @@ export function EventMovePreview({
               {m.event_move_preview_description()}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-1">
-            <Label id="event-move-start-label" htmlFor="event-move-start-date">
-              {m.event_move_preview_start_label()}
-            </Label>
-            <InstantField
-              idPrefix="event-move-start"
-              value={target}
-              timeZone={churchTimezone}
-              aria-labelledby="event-move-start-label"
-              onChange={setTarget}
-            />
-          </div>
-          {error ? (
-            <p role="alert" className="text-destructive text-sm">
-              {requestErrorMessage(error)}
-            </p>
-          ) : null}
-          {moved ? (
-            <div className="space-y-2 text-sm" data-testid="move-result">
-              <p className="font-medium">
-                {m.event_move_done({ range: movedRange ?? '' })}
-              </p>
-              {moved.withdrawn.length === 0 ? (
-                <p>{m.event_move_withdrawn_none()}</p>
-              ) : (
-                <div>
-                  <h4 className="font-medium text-destructive">
-                    {pluralMessage({
-                      count: moved.withdrawn.length,
-                      one: () => m.event_move_withdrawn_title_one(),
-                      other: () =>
-                        m.event_move_withdrawn_title_other({
-                          count: moved.withdrawn.length,
-                        }),
-                    })}
-                  </h4>
-                  <ClashList clashes={moved.withdrawn} range={range} />
-                </div>
-              )}
+          <DialogBody className="grid gap-4">
+            <div className="space-y-1">
+              <Label
+                id="event-move-start-label"
+                htmlFor="event-move-start-date"
+              >
+                {m.event_move_preview_start_label()}
+              </Label>
+              <InstantField
+                idPrefix="event-move-start"
+                value={target}
+                timeZone={churchTimezone}
+                aria-labelledby="event-move-start-label"
+                onChange={setTarget}
+              />
             </div>
-          ) : result ? (
-            <div
-              className="space-y-3 text-sm"
-              data-testid="move-preview-result"
-            >
-              <p className="text-muted-foreground">
-                {m.event_move_preview_current({ range: previousRange ?? '' })}
+            {error ? (
+              <p role="alert" className="text-destructive text-sm">
+                {requestErrorMessage(error)}
               </p>
-              <p className="font-medium">
-                {m.event_move_preview_proposed({ range: proposedRange ?? '' })}
-              </p>
-              <div>
-                <h4 className="font-medium">
-                  {m.event_move_preview_blocks_title()}
-                </h4>
-                <ul className="text-muted-foreground text-xs">
-                  {result.eventTimeBlocks.map(({ id, label, proposed }) => {
-                    const blockRange = range(proposed);
-                    return (
-                      <li key={id}>
-                        {m.event_move_preview_block({
-                          label: label ?? '',
-                          range: blockRange,
-                        })}
-                      </li>
-                    );
-                  })}
-                </ul>
+            ) : null}
+            {moved ? (
+              <div className="space-y-2 text-sm" data-testid="move-result">
+                <p className="font-medium">
+                  {m.event_move_done({ range: movedRange ?? '' })}
+                </p>
+                {moved.withdrawn.length === 0 ? (
+                  <p>{m.event_move_withdrawn_none()}</p>
+                ) : (
+                  <div>
+                    <h4 className="font-medium text-destructive">
+                      {pluralMessage({
+                        count: moved.withdrawn.length,
+                        one: () => m.event_move_withdrawn_title_one(),
+                        other: () =>
+                          m.event_move_withdrawn_title_other({
+                            count: moved.withdrawn.length,
+                          }),
+                      })}
+                    </h4>
+                    <ClashList clashes={moved.withdrawn} range={range} />
+                  </div>
+                )}
               </div>
-              {result.clashes.length === 0 ? (
-                <p data-testid="move-preview-no-clashes">
-                  {m.event_move_preview_no_clashes()}
+            ) : result ? (
+              <div
+                className="space-y-3 text-sm"
+                data-testid="move-preview-result"
+              >
+                <p className="text-muted-foreground">
+                  {m.event_move_preview_current({ range: previousRange ?? '' })}
                 </p>
-              ) : (
-                <div data-testid="move-preview-clashes">
-                  <h4 className="font-medium text-destructive">
-                    {pluralMessage({
-                      count: result.clashes.length,
-                      one: () => m.event_move_preview_clashes_title_one(),
-                      other: () =>
-                        m.event_move_preview_clashes_title_other({
-                          count: result.clashes.length,
-                        }),
-                    })}
+                <p className="font-medium">
+                  {m.event_move_preview_proposed({
+                    range: proposedRange ?? '',
+                  })}
+                </p>
+                <div>
+                  <h4 className="font-medium">
+                    {m.event_move_preview_blocks_title()}
                   </h4>
-                  <ClashList clashes={result.clashes} range={range} />
+                  <ul className="text-muted-foreground text-xs">
+                    {result.eventTimeBlocks.map(({ id, label, proposed }) => {
+                      const blockRange = range(proposed);
+                      return (
+                        <li key={id}>
+                          {m.event_move_preview_block({
+                            label: label ?? '',
+                            range: blockRange,
+                          })}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
-              )}
-              {canConfirm ? (
-                <p className="text-muted-foreground text-xs">
-                  {m.event_move_confirm_hint()}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+                {result.clashes.length === 0 ? (
+                  <p data-testid="move-preview-no-clashes">
+                    {m.event_move_preview_no_clashes()}
+                  </p>
+                ) : (
+                  <div data-testid="move-preview-clashes">
+                    <h4 className="font-medium text-destructive">
+                      {pluralMessage({
+                        count: result.clashes.length,
+                        one: () => m.event_move_preview_clashes_title_one(),
+                        other: () =>
+                          m.event_move_preview_clashes_title_other({
+                            count: result.clashes.length,
+                          }),
+                      })}
+                    </h4>
+                    <ClashList clashes={result.clashes} range={range} />
+                  </div>
+                )}
+                {canConfirm ? (
+                  <p className="text-muted-foreground text-xs">
+                    {m.event_move_confirm_hint()}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </DialogBody>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               {m.event_move_preview_close()}
@@ -265,11 +261,6 @@ export function EventMovePreview({
       </Dialog>
     </>
   );
-}
-
-export interface ClashListProps {
-  clashes: MoveClashRow[];
-  range: (value: BoundsRange) => string;
 }
 
 export function ClashList({ clashes, range }: ClashListProps) {

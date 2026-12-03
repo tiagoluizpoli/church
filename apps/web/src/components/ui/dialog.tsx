@@ -133,12 +133,14 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
  * keeps the title, close button and actions on screen. A dialog that has one
  * lays out as a column; one without keeps the grid and scrolls as a whole.
  * Not a tab stop: its controls scroll it into view.
+ * Its 8px padding, cancelled by the margin, keeps a focus ring or a widened
+ * hit area at its edge from being clipped or scrolling it.
  */
 function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="dialog-body"
-      className={cn('-mx-4 min-h-0 overflow-y-auto px-4', className)}
+      className={cn('-mx-4 -my-2 min-h-0 overflow-y-auto px-4 py-2', className)}
       {...props}
     />
   );

@@ -3,12 +3,19 @@ import { getLocale } from '@church/i18n/runtime';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  ApplyTemplatesDialogProps,
+  Leftover,
+  ReconcileSelectionInput,
+  Selection,
+} from './apply-templates-dialog.types';
 import { describeTemplate } from './planning-admin.utils';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -19,29 +26,11 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import type { ApplyPlanningTemplates201LeftoverEventTimeBlocksItem } from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
-
-interface ApplyTemplatesDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  cycleId: string;
-  selectedCycleName: string;
-}
-
-type Leftover = ApplyPlanningTemplates201LeftoverEventTimeBlocksItem;
-
-/** Template id → checked. `null` until the first list of the entry arrives. */
-type Selection = Record<string, boolean> | null;
-
-interface ReconcileSelectionInput {
-  selection: Selection;
-  templateIds: string[];
-}
 
 /**
  * Entry checks every template. Later lists keep the admin's choices, drop
@@ -164,113 +153,116 @@ export function ApplyTemplatesDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {leftovers.length > 0 ? (
-          <div className="space-y-2" data-testid="apply-leftovers">
-            <h3 className="font-medium text-sm">
-              {m.cycle_apply_leftover_title()}
-            </h3>
-            <p className="text-muted-foreground text-sm">
-              {m.cycle_apply_leftover_description()}
-            </p>
-            <ul className="max-h-[16rem] space-y-2 overflow-y-auto text-sm">
-              {leftovers.map((leftover) => (
-                <li
-                  key={leftover.eventTimeBlockId}
-                  className="surface-subtle workspace-panel"
-                  data-testid="apply-leftover-item"
-                >
-                  {m.cycle_apply_leftover_item({
-                    block: leftover.label ?? '',
-                    event: leftover.eventTitle,
-                    when: formatInstantRangeOf({
-                      start: leftover.startTime,
-                      end: leftover.endTime,
-                      timeZone: churchTimezone,
-                    }),
-                    loser: leftover.loserTemplateName,
-                    winner: leftover.winnerTemplateName,
-                  })}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : templatesQuery.isError && selection === null ? (
-          <div className="space-y-2">
-            <p className="text-destructive text-sm" role="alert">
-              {m.cycle_apply_load_failed()}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void templatesQuery.refetch()}
-            >
-              {m.cycle_apply_retry()}
-            </Button>
-          </div>
-        ) : templates === undefined || selection === null ? (
-          // Until the entry list seeds the selection, a box would show a
-          // state the next render overwrites, so a click could be lost.
-          <Pending label={m.cycle_apply_loading()} className="space-y-2">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </Pending>
-        ) : templates.length === 0 ? (
-          <p
-            className="text-muted-foreground text-sm"
-            data-testid="apply-templates-empty"
-          >
-            {m.cycle_apply_empty()}{' '}
-            {/* A new tab keeps this Cycle; focus refetches the list. */}
-            <a
-              href="/app/event-templates"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline"
-              data-testid="apply-templates-setup-link"
-            >
-              {m.cycle_apply_empty_link()}
-              <span className="sr-only"> {m.sectors_opens_new_tab()}</span>
-            </a>
-          </p>
-        ) : (
-          <div className="max-h-[22rem] space-y-3 overflow-y-auto pr-1">
-            {templates.map((template) => (
-              <Label
-                key={template.id}
-                className="surface-subtle workspace-panel cursor-pointer items-start gap-3"
-                data-testid="apply-template-option"
+        {/* The body is the one scroll area: its lists grow inside it. */}
+        <DialogBody className="grid gap-4">
+          {leftovers.length > 0 ? (
+            <div className="space-y-2" data-testid="apply-leftovers">
+              <h3 className="font-medium text-sm">
+                {m.cycle_apply_leftover_title()}
+              </h3>
+              <p className="text-muted-foreground text-sm">
+                {m.cycle_apply_leftover_description()}
+              </p>
+              <ul className="space-y-2 text-sm">
+                {leftovers.map((leftover) => (
+                  <li
+                    key={leftover.eventTimeBlockId}
+                    className="surface-subtle workspace-panel"
+                    data-testid="apply-leftover-item"
+                  >
+                    {m.cycle_apply_leftover_item({
+                      block: leftover.label ?? '',
+                      event: leftover.eventTitle,
+                      when: formatInstantRangeOf({
+                        start: leftover.startTime,
+                        end: leftover.endTime,
+                        timeZone: churchTimezone,
+                      }),
+                      loser: leftover.loserTemplateName,
+                      winner: leftover.winnerTemplateName,
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : templatesQuery.isError && selection === null ? (
+            <div className="space-y-2">
+              <p className="text-destructive text-sm" role="alert">
+                {m.cycle_apply_load_failed()}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void templatesQuery.refetch()}
               >
-                <Checkbox
-                  className="mt-0.5 shrink-0"
-                  data-testid="template-select-checkbox"
-                  checked={selection?.[template.id] ?? false}
-                  onCheckedChange={(checked) =>
-                    setSelection((current) => ({
-                      ...current,
-                      [template.id]: checked === true,
-                    }))
-                  }
-                />
-                <div className="space-y-1">
-                  <div className="font-medium">{template.name}</div>
-                  <div className="text-muted-foreground text-xs">
-                    {describeTemplate({ template, locale: getLocale() })}
+                {m.cycle_apply_retry()}
+              </Button>
+            </div>
+          ) : templates === undefined || selection === null ? (
+            // Until the entry list seeds the selection, a box would show a
+            // state the next render overwrites, so a click could be lost.
+            <Pending label={m.cycle_apply_loading()} className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </Pending>
+          ) : templates.length === 0 ? (
+            <p
+              className="text-muted-foreground text-sm"
+              data-testid="apply-templates-empty"
+            >
+              {m.cycle_apply_empty()}{' '}
+              {/* A new tab keeps this Cycle; focus refetches the list. */}
+              <a
+                href="/app/event-templates"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+                data-testid="apply-templates-setup-link"
+              >
+                {m.cycle_apply_empty_link()}
+                <span className="sr-only"> {m.sectors_opens_new_tab()}</span>
+              </a>
+            </p>
+          ) : (
+            <div className="space-y-3 pr-1">
+              {templates.map((template) => (
+                <Label
+                  key={template.id}
+                  className="surface-subtle workspace-panel cursor-pointer items-start gap-3"
+                  data-testid="apply-template-option"
+                >
+                  <Checkbox
+                    className="mt-0.5 shrink-0"
+                    data-testid="template-select-checkbox"
+                    checked={selection?.[template.id] ?? false}
+                    onCheckedChange={(checked) =>
+                      setSelection((current) => ({
+                        ...current,
+                        [template.id]: checked === true,
+                      }))
+                    }
+                  />
+                  <div className="space-y-1">
+                    <div className="font-medium">{template.name}</div>
+                    <div className="text-muted-foreground text-xs">
+                      {describeTemplate({ template, locale: getLocale() })}
+                    </div>
                   </div>
-                </div>
-              </Label>
-            ))}
-          </div>
-        )}
+                </Label>
+              ))}
+            </div>
+          )}
 
-        {applyMutation.error && (
-          <div
-            className="text-destructive text-sm"
-            data-testid="apply-templates-error"
-          >
-            {requestErrorMessage(applyMutation.error)}
-          </div>
-        )}
+          {applyMutation.error && (
+            <div
+              className="text-destructive text-sm"
+              data-testid="apply-templates-error"
+            >
+              {requestErrorMessage(applyMutation.error)}
+            </div>
+          )}
+        </DialogBody>
 
         <DialogFooter showCloseButton={leftovers.length === 0}>
           {leftovers.length > 0 ? (

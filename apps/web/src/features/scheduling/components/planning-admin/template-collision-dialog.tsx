@@ -4,6 +4,7 @@ import type { TemplateCollisionDialogProps } from './template-collision-dialog.t
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -44,7 +45,7 @@ export function TemplateCollisionDialog({
             {m.event_templates_collision_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div className="space-y-4">
+        <AlertDialogBody className="space-y-4">
           {collisions.map(({ templateId, name }) => (
             <fieldset
               key={templateId}
@@ -63,7 +64,7 @@ export function TemplateCollisionDialog({
               />
             </fieldset>
           ))}
-        </div>
+        </AlertDialogBody>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>
             {m.event_templates_cancel()}

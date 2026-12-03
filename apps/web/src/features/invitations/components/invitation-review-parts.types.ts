@@ -6,11 +6,6 @@ export interface AlertProps {
   children: ReactNode;
 }
 
-export interface UnavailableNoticeProps {
-  /** The way out the caller offers, such as Voltar on a signed-in page. */
-  action: ReactNode;
-}
-
 export interface ThrottledNoticeProps {
   onRetry: () => void;
 }

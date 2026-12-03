@@ -9,7 +9,6 @@ import type {
   ChurchAccessLevel,
   InvitationFactProps,
   ThrottledNoticeProps,
-  UnavailableNoticeProps,
   WrongLoginNoticeProps,
 } from '@/features/invitations/components/invitation-review-parts.types';
 
@@ -32,8 +31,8 @@ export function Alert({ children }: AlertProps) {
   );
 }
 
-/** Tells a signed-in person the invitation is gone and to ask for a new one. */
-export function UnavailableNotice({ action }: UnavailableNoticeProps) {
+/** Tells a signed-in person the invitation is gone and to ask for a new one, with Voltar. */
+export function UnavailableNotice() {
   return (
     <div className="space-y-4">
       <Alert>
@@ -44,13 +43,13 @@ export function UnavailableNotice({ action }: UnavailableNoticeProps) {
           {m.ministry_invitation_unavailable_signed_in_description()}
         </p>
       </Alert>
-      {action}
+      <BackOrHomeButton />
     </div>
   );
 }
 
 /** Voltar: back to the previous in-app page when there is one, otherwise Início. */
-export function BackOrHomeButton() {
+function BackOrHomeButton() {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const handleClick = (): void => {

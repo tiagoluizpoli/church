@@ -17,7 +17,6 @@ import { InvitationFrame } from '@/features/invitations/components/invitation-fr
 import {
   Alert,
   AlreadyAcceptedNotice,
-  BackOrHomeButton,
   CHURCH_ACCESS_LABELS,
   InvitationFact,
   THROTTLED_STATUS,
@@ -148,14 +147,14 @@ function ChurchInvitationReviewContent({
     return throttled ? (
       <ThrottledNotice onRetry={() => statusQuery.refetch()} />
     ) : (
-      <UnavailableNotice action={<BackOrHomeButton />} />
+      <UnavailableNotice />
     );
   }
 
   const status = statusQuery.data;
 
   if (!status || status.kind === 'unavailable') {
-    return <UnavailableNotice action={<BackOrHomeButton />} />;
+    return <UnavailableNotice />;
   }
 
   // A pending Ministry half: the Ministry review covers the whole offer.

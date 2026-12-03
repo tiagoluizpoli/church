@@ -21,7 +21,10 @@ import type {
   MinistryBlueprint,
 } from '../blueprints/directory/types';
 import type { SeededChurchSummary, SeedWriter } from '../recipe';
-import type { DevelopmentRecipeResult } from '../recipes/development';
+import {
+  type DevelopmentRecipeResult,
+  memberInboxInvitations,
+} from '../recipes/development';
 import { historyProblems } from './verify-history';
 
 export interface VerifyDevelopmentGraphInput {
@@ -70,6 +73,14 @@ function expectMinistry({
     expectation.memberships += size;
     if (seat.ministryLeader) expectation.leaders += size;
     expectation.qualifications += seat.roles.length * size;
+  }
+  // The primary ChurchAdmin joined through the invitations behind their inbox.
+  if (blueprint === DEVELOPMENT_BLUEPRINT.primary) {
+    for (const invitation of memberInboxInvitations({ blueprint })) {
+      if (invitation.ministry.name !== ministryBlueprint.name) continue;
+      expectation.memberships += 1;
+      expectation.qualifications += invitation.roleNames.length;
+    }
   }
   return expectation;
 }
@@ -268,11 +279,16 @@ function expectedPeople(): number {
 }
 
 function expectedCrossMinistryVolunteers(): number {
-  return new Set(
+  const emails = new Set(
     DEVELOPMENT_BLUEPRINT.churches.flatMap((blueprint) =>
       blueprint.crossMinistry.flatMap((group) => group.emails),
     ),
-  ).size;
+  );
+  const primary = DEVELOPMENT_BLUEPRINT.primary;
+  if (memberInboxInvitations({ blueprint: primary }).length > 1) {
+    emails.add(primary.churchAdmin.email);
+  }
+  return emails.size;
 }
 
 function expectedMultiChurchUsers(): number {

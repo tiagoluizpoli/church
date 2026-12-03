@@ -15,6 +15,7 @@ import {
   eventTimeBlock,
   member,
   ministry,
+  ministryInvitation,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
@@ -176,6 +177,15 @@ type NotificationRow = {
   inCycle: boolean;
   at: string;
   read: string | null;
+};
+
+type InvitationNotificationRow = {
+  email: string;
+  ministry: string;
+  status: string | null;
+  toUser: boolean | null;
+  sameMinistry: boolean | null;
+  holdsMembership: boolean;
 };
 
 type AuditRow = {
@@ -495,14 +505,14 @@ describe('development seed recipe', () => {
     );
   });
 
-  it('seats 305 Ministry Memberships in the primary Church', async () => {
+  it('seats 307 Ministry Memberships in the primary Church, two the ChurchAdmin accepted', async () => {
     expect(
       await activeMembershipCounts({ churchId: seeded.church.id }),
     ).toEqual([
       { ministry: 'Estacionamento', memberships: 40 },
       { ministry: 'Intercessão', memberships: 100 },
-      { ministry: 'Kids', memberships: 150 },
-      { ministry: 'Projeção', memberships: 15 },
+      { ministry: 'Kids', memberships: 151 },
+      { ministry: 'Projeção', memberships: 16 },
     ]);
   });
 
@@ -1468,6 +1478,42 @@ describe('development seed recipe', () => {
         inCycle: true,
         at: '2026-01-28T21:00Z',
         read: '2026-01-29T11:00Z',
+      },
+    ]);
+  });
+
+  it('points every ministry invitation Notification at an accepted Ministry Invitation its user holds', async () => {
+    const invitations = await testDb.execute<InvitationNotificationRow>(sql`
+      select u.email, n.data->>'ministryName' as ministry,
+        mi.status, mi.invitee_user_id = n.user_id as "toUser",
+        mi.ministry_id::text = n.data->>'ministryId' as "sameMinistry",
+        exists (select 1 from ${ministryMembership} mv
+          join ${volunteer} v on v.id = mv.volunteer_id
+          where v.user_id = n.user_id and v.church_id = mi.church_id
+            and mv.ministry_id = mi.ministry_id and mv.status = 'active'
+            and mv.left_at is null) as "holdsMembership"
+      from notification n
+      join ${user} u on u.id = n.user_id
+      left join ${ministryInvitation} mi
+        on mi.id::text = n.data->>'ministryInvitationId'
+      where n.kind = 'ministry_invitation'
+      order by u.email, ministry`);
+    expect(invitations.rows).toEqual([
+      {
+        email: 'helena.duarte@igreja-semente.test',
+        ministry: 'Kids',
+        status: 'accepted',
+        toUser: true,
+        sameMinistry: true,
+        holdsMembership: true,
+      },
+      {
+        email: 'helena.duarte@igreja-semente.test',
+        ministry: 'Projeção',
+        status: 'accepted',
+        toUser: true,
+        sameMinistry: true,
+        holdsMembership: true,
       },
     ]);
   });

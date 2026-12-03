@@ -257,6 +257,12 @@ export const ministryScheduleResponseSchema = z.object({
   cycleName: z.string(),
   published: z.boolean(),
   events: z.array(ministryScheduleEventResponseSchema),
+  counts: z.object({
+    yourShifts: z.number().int(),
+    events: z.number().int(),
+    openPlaces: z.number().int(),
+    people: z.number().int(),
+  }),
 });
 export type MinistryScheduleResponse = z.infer<
   typeof ministryScheduleResponseSchema
@@ -432,6 +438,7 @@ function ministryScheduleToResponse(
     cycleName: schedule.cycleName,
     published: schedule.published,
     events: schedule.events.map(ministryScheduleEventToResponse),
+    counts: schedule.counts,
   };
 }
 

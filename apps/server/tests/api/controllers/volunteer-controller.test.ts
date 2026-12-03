@@ -248,6 +248,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
       cycleId: CYCLE_ID,
       cycleName: 'Outubro 2026',
       published: true,
+      counts: { yourShifts: 0, events: 1, openPlaces: 1, people: 1 },
       events: [
         {
           eventId: 'event-1',
@@ -266,6 +267,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
               roleName: 'Teacher',
               cancelled: false,
               volunteerDisplayName: 'Alice T.',
+              isYou: false,
             },
             {
               shiftId: 'shift-1',
@@ -275,6 +277,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
               sectorName: 'Kids Room',
               roleName: 'Teacher',
               cancelled: false,
+              isYou: false,
             },
           ],
         },

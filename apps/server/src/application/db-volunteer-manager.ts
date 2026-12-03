@@ -792,6 +792,8 @@ export class DbVolunteerManager implements IVolunteerManager {
       volunteers.map((volunteer) => [volunteer.id as string, volunteer.name]),
     );
 
+    // Places a Volunteer could still be asked to fill: upcoming, live Shifts only.
+    let openPlaces = 0;
     const events = eventData
       .map(
         ({
@@ -828,6 +830,12 @@ export class DbVolunteerManager implements IVolunteerManager {
                 roleName,
                 cancelled: cancelledShiftIds.has(shift.id as string),
               };
+              if (
+                !place.cancelled &&
+                !hasStarted({ startTime: shift.startTime, at: now })
+              ) {
+                openPlaces += openCount;
+              }
               const assignmentRows = bound
                 .map((assignment) => ({
                   id: assignment.volunteerId as string,
@@ -882,6 +890,14 @@ export class DbVolunteerManager implements IVolunteerManager {
       // No published MinistryParticipation in the Cycle yet: "not published".
       published: cycleEventData.length > 0,
       events,
+      counts: {
+        yourShifts: events
+          .flatMap(({ rows }) => rows)
+          .filter(({ isYou }) => isYou).length,
+        events: events.length,
+        openPlaces,
+        people: volunteerIds.length,
+      },
     };
   }
 

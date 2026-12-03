@@ -137,6 +137,7 @@ describe('volunteerMapper', () => {
         cycleName: 'October',
         published: true,
         events: [],
+        counts: { yourShifts: 0, events: 0, openPlaces: 0, people: 0 },
       };
 
       const response = volunteerMapper.ministryScheduleToResponse(schedule);
@@ -151,6 +152,7 @@ describe('volunteerMapper', () => {
         cycleId: 'c1',
         cycleName: 'October',
         published: true,
+        counts: { yourShifts: 0, events: 1, openPlaces: 0, people: 0 },
         events: [
           {
             eventId: 'event-1',

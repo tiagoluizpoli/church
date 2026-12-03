@@ -32249,6 +32249,31 @@ paths:
                         - assignmentCount
                         - rows
                       additionalProperties: false
+                  counts:
+                    type: object
+                    properties:
+                      yourShifts:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      events:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      openPlaces:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      people:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - yourShifts
+                      - events
+                      - openPlaces
+                      - people
+                    additionalProperties: false
                 required:
                   - ministryId
                   - ministryName
@@ -32256,6 +32281,7 @@ paths:
                   - cycleName
                   - published
                   - events
+                  - counts
                 additionalProperties: false
         "401":
           description: Default Response

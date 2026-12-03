@@ -13660,6 +13660,29 @@ export type GetMinistrySchedule200EventsItem = {
   rows: GetMinistrySchedule200EventsItemRowsItem[];
 };
 
+export type GetMinistrySchedule200Counts = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  yourShifts: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  events: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  openPlaces: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  people: number;
+};
+
 export type GetMinistrySchedule200 = {
   ministryId: string;
   ministryName: string;
@@ -13667,6 +13690,7 @@ export type GetMinistrySchedule200 = {
   cycleName: string;
   published: boolean;
   events: GetMinistrySchedule200EventsItem[];
+  counts: GetMinistrySchedule200Counts;
 };
 
 export type GetMinistrySchedule401 = {

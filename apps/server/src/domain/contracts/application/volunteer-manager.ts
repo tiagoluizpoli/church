@@ -180,6 +180,18 @@ export interface MinistrySchedule {
   cycleName: string;
   published: boolean;
   events: MinistryScheduleEvent[];
+  counts: MinistryScheduleCounts;
+}
+
+/** The full schedule's header figures, counted over the listed Events. */
+export interface MinistryScheduleCounts {
+  /** Places the caller holds. */
+  yourShifts: number;
+  events: number;
+  /** Open places on Shifts that are neither cancelled nor started. */
+  openPlaces: number;
+  /** Distinct Volunteers holding a place. */
+  people: number;
 }
 
 export interface AssignmentRosterGroup {

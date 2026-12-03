@@ -773,6 +773,13 @@ describe('Assignment and publication managers', () => {
       }),
     ]);
     expect(schedule.events[0]?.rows[1]).not.toHaveProperty('assignmentId');
+    // Beta's place is still open on an upcoming Shift.
+    expect(schedule.counts).toEqual({
+      yourShifts: 1,
+      events: 1,
+      openPlaces: 1,
+      people: 1,
+    });
     expect(schedule.events[0]?.rows[0]).not.toHaveProperty('confirmationState');
     expect(schedule.events[0]?.rows[1]).not.toHaveProperty(
       'volunteerDisplayName',
@@ -859,6 +866,58 @@ describe('Assignment and publication managers', () => {
 
     // Still published: the Ministry takes part, it just has no places here.
     expect(schedule).toMatchObject({ published: true, events: [] });
+  });
+
+  it('counts open places only on upcoming Shifts', async () => {
+    const f = createHarness();
+    const threePlaces = new ShiftRequirement({
+      id: shiftRequirementId,
+      props: {
+        churchId,
+        participationId,
+        eventTimeBlockId: EventTimeBlockId.from('block'),
+        shiftId,
+        roleId: RoleId.from('role'),
+        sectorId: SectorId.from('sector'),
+        sectorName: 'Alpha',
+        peopleNeeded: 3,
+      },
+    });
+    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
+    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
+      f.participation,
+    ]);
+    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
+      event: f.event,
+      eventTimeBlocks: [],
+    });
+    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+      threePlaces,
+    ]);
+    f.assignmentRepository.listByParticipation.mockResolvedValue([
+      f.assignment,
+    ]);
+    f.roleRepository.listByMinistry.mockResolvedValue([]);
+    const counts = async () =>
+      (
+        await f.volunteerManager.getMinistrySchedule({
+          churchId,
+          ministryId,
+          cycleId,
+          volunteerId,
+        })
+      ).counts;
+
+    expect(await counts()).toEqual({
+      yourShifts: 1,
+      events: 1,
+      openPlaces: 2,
+      people: 1,
+    });
+    // Once the Shift starts nobody can fill it, so its places stop counting.
+    setTestClock({ instant: parseInstant({ value: '2026-08-10T09:30:00Z' }) });
+    expect(await counts()).toMatchObject({ openPlaces: 0, yourShifts: 1 });
   });
 
   it('warns when an assignment is requested for an unavailable volunteer', async () => {

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
-import type { GetAssignmentDetail200 } from '@/infrastructure/api/churchAPI.schemas';
+import { fetchAssignmentDetail } from '../lib/assignment-detail-read';
+import type { CachedAssignmentDetail } from '../lib/my-schedule-schemas.types';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import { volunteerApi } from '@/utils/api-instances';
 
 interface AssignmentBreadcrumb {
   segment: string;
@@ -14,19 +15,25 @@ interface AssignmentBreadcrumb {
 export function useAssignmentBreadcrumb(): AssignmentBreadcrumb | null {
   const { assignmentId } = useParams({ strict: false });
   const { churchTimezone } = useTimezone();
-  const query = useQuery<GetAssignmentDetail200>({
+  const { churchId = null, userId = null } = useCallerCapabilitiesScope() ?? {};
+  const query = useQuery<CachedAssignmentDetail>({
     queryKey: ['assignment-detail', assignmentId],
     // Same fn as the page, disabled: a skipToken here would replace the page's
     // fn on the shared query and make its invalidation refetch fail.
-    queryFn: () => volunteerApi.getAssignmentDetail(assignmentId as string),
+    queryFn: () =>
+      fetchAssignmentDetail({
+        assignmentId: assignmentId as string,
+        scope: churchId && userId ? { userId, churchId } : null,
+      }),
     enabled: false,
   });
   if (!assignmentId) return null;
   const detail = query.isError ? undefined : query.data;
   return {
     segment: assignmentId,
+    // The Sector is where the Volunteer serves; the Ministry can hold several.
     label: detail
-      ? `${assignmentDayLabel({ startTime: detail.startTime, timeZone: churchTimezone })} · ${detail.ministryName}`
+      ? `${assignmentDayLabel({ startTime: detail.startTime, timeZone: churchTimezone })} · ${detail.sectorName}`
       : null,
   };
 }

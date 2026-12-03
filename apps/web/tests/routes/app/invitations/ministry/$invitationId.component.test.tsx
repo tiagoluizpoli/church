@@ -303,6 +303,21 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
   });
 
+  it('while the Active Church status is still loading, shows a busy page, not a blank one', async () => {
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    getActiveChurchStatus.mockReturnValue(new Promise(() => undefined));
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    const busy = await screen.findByRole('status', {
+      name: m.shell_route_loading(),
+    });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(
+      screen.queryByText(m.ministry_invitation_title({ ministryName: 'Care' })),
+    ).toBeNull();
+  });
+
   it('shows Leader access and no Roles for a leader invitation without Roles', async () => {
     getMinistryInvitationStatus.mockResolvedValue({
       ...REDEEMABLE,

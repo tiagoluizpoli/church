@@ -1,9 +1,11 @@
+import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   AppShell,
   type BreadcrumbSegmentOverride,
 } from '@/components/app-shell';
+import { Pending } from '@/components/ui/pending';
 import { RedemptionCard } from '@/features/invitations/components/redemption-card';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
@@ -32,7 +34,14 @@ export function InvitationFrame({
   const { data: status, isPending } = useQuery(activeChurchStatusQuery());
 
   // Nothing to choose between yet: a wrong guess would flash the other frame.
-  if (isPending) return null;
+  // Shown as the Active Church gate shows its wait: the thin top progress bar.
+  if (isPending) {
+    return (
+      <Pending label={m.shell_route_loading()}>
+        <div className="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-primary motion-reduce:animate-none" />
+      </Pending>
+    );
+  }
 
   if (status?.status !== 'resolved') {
     return <RedemptionCard>{children}</RedemptionCard>;
@@ -49,10 +58,7 @@ export function InvitationFrame({
         breadcrumbOverrides={breadcrumbOverrides}
         notificationBell={<NotificationBell />}
       >
-        {/* Centred, not a WorkspacePage: an owner-approved exception for invitation screens. */}
-        <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
-          {children}
-        </div>
+        {children}
       </AppShell>
     </ActiveChurchProviders>
   );

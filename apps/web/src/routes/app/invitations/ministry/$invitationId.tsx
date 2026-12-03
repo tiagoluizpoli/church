@@ -5,11 +5,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
-import { AppShell } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
   AlreadyAcceptedNotice,
@@ -22,10 +22,14 @@ import {
 } from '@/features/invitations/components/invitation-review-parts';
 import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
 import type {
-  AcceptMinistryInvitation200,
-  DeclineMinistryInvitation200,
-  GetMinistryInvitationStatus200,
-} from '@/infrastructure/api/churchAPI.schemas';
+  AcceptFailureDescription,
+  DescribeAcceptFailureInput,
+  DescribeDeclineFailureInput,
+  MinistryInvitationContentProps,
+  RedeemableInvitationCardProps,
+  ReturnTargetInput,
+  ReviewedMinistryGrantProps,
+} from '@/routes/app/invitations/ministry/-ministry-invitation.types';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { randomId } from '@/shared/utils/id';
@@ -36,36 +40,6 @@ export const Route = createFileRoute('/app/invitations/ministry/$invitationId')(
     component: MinistryInvitationRoute,
   },
 );
-
-type RedeemableStatus = Extract<
-  GetMinistryInvitationStatus200,
-  { kind: 'redeemable' }
->;
-
-type AcceptFailure = Exclude<
-  AcceptMinistryInvitation200,
-  | { kind: 'full-success' }
-  | { kind: 'already-accepted' }
-  | { kind: 'church-only' }
-  | { kind: 'offer-changed' }
->;
-
-type ReviewedMinistry = RedeemableStatus['ministries'][number];
-
-type DeclineFailure = Exclude<
-  DeclineMinistryInvitation200,
-  { kind: 'declined' }
->;
-
-interface AcceptFailureDescription {
-  title: string;
-  description: string;
-  canRetry: boolean;
-}
-
-interface DescribeAcceptFailureInput {
-  outcome: AcceptFailure;
-}
 
 function describeAcceptFailure({
   outcome,
@@ -84,10 +58,6 @@ function describeAcceptFailure({
   };
 }
 
-interface DescribeDeclineFailureInput {
-  outcome: DeclineFailure;
-}
-
 function describeDeclineFailure({
   outcome,
 }: DescribeDeclineFailureInput): string {
@@ -96,16 +66,13 @@ function describeDeclineFailure({
     : m.ministry_invitation_unavailable_title();
 }
 
-interface ReturnTargetInput {
-  invitationId: string;
-}
-
 function returnTarget({ invitationId }: ReturnTargetInput): string {
   return `/app/invitations/ministry/${invitationId}`;
 }
 
 function MinistryInvitationRoute() {
   const { invitationId } = Route.useParams();
+  const { session } = Route.useRouteContext();
   // The path's own segments are not crumbs: Home › Ministry invitation.
   const breadcrumbOverrides = [
     { segment: 'invitations', label: null },
@@ -114,16 +81,13 @@ function MinistryInvitationRoute() {
   ];
 
   return (
-    <AppShell breadcrumbOverrides={breadcrumbOverrides} notificationBell={null}>
-      <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
-        <MinistryInvitationContent invitationId={invitationId} />
-      </div>
-    </AppShell>
+    <InvitationFrame
+      userId={session.data?.user.id ?? null}
+      breadcrumbOverrides={breadcrumbOverrides}
+    >
+      <MinistryInvitationContent invitationId={invitationId} />
+    </InvitationFrame>
   );
-}
-
-interface MinistryInvitationContentProps {
-  invitationId: string;
 }
 
 function MinistryInvitationContent({
@@ -280,10 +244,6 @@ function MinistryInvitationContent({
   );
 }
 
-interface ReviewedMinistryGrantProps {
-  ministry: ReviewedMinistry;
-}
-
 /** One Ministry grant of the reviewed offer, as a region named after its Ministry. */
 function ReviewedMinistryGrant({ ministry }: ReviewedMinistryGrantProps) {
   const accessLevelLabel =
@@ -328,21 +288,6 @@ function ReviewedMinistryGrant({ ministry }: ReviewedMinistryGrantProps) {
       </dl>
     </section>
   );
-}
-
-interface RedeemableInvitationCardProps {
-  status: RedeemableStatus;
-  /** The last acceptance was refused because the offer changed after review. */
-  offerChanged: boolean;
-  confirmingDecline: boolean;
-  isAccepting: boolean;
-  isDeclining: boolean;
-  acceptOutcome: AcceptFailure | null;
-  declineOutcome: DeclineFailure | null;
-  onAccept: () => void;
-  onRequestDecline: () => void;
-  onCancelDecline: () => void;
-  onConfirmDecline: () => void;
 }
 
 function RedeemableInvitationCard({

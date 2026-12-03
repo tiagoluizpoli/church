@@ -11,8 +11,8 @@ import {
   useNavigate,
 } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { CalendarClock, CircleAlert, MailCheck } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { CircleAlert, MailCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import {
   AlertDialog,
@@ -29,15 +29,24 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { RedemptionCard } from '@/features/invitations/components/redemption-card';
 import type {
-  PreviewChurchInvitation200,
   PreviewChurchInvitation200ChurchAccessLevel,
   PreviewChurchInvitation200MinistriesItemMinistryAccessLevel,
-  RedeemChurchInvitation200,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { authClient } from '@/lib/auth-client';
+import type {
+  ChurchOnlyWarningSearch,
+  DescribeRedemptionOutcomeInput,
+  FieldErrorsProps,
+  InvitationSummaryProps,
+  NoticeProps,
+  RedemptionFailureDescription,
+  RemainingCooldownSecondsInput,
+  SignedInReviewLinkProps,
+  StatusOfInput,
+} from '@/routes/invitations/church/-church-invitation.types';
 import { finishRedemptionAtHome } from '@/shared/utils/active-church-switch';
-import type { churchOnlyWarningSearchSchema } from '@/shared/utils/church-only-warning';
 import { randomId } from '@/shared/utils/id';
 import { redemptionApi } from '@/utils/api-instances';
 
@@ -59,8 +68,6 @@ function joinFormSchema() {
 
 type JoinFormValues = z.infer<ReturnType<typeof joinFormSchema>>;
 
-type ChurchOnlyWarningSearch = z.infer<typeof churchOnlyWarningSearchSchema>;
-
 const CHURCH_ACCESS_LABELS: Record<
   PreviewChurchInvitation200ChurchAccessLevel,
   () => string
@@ -77,11 +84,6 @@ const MINISTRY_ACCESS_LABELS: Record<
   leader: m.join_ministry_access_leader,
 };
 
-interface RemainingCooldownSecondsInput {
-  codeSentAt: number | null;
-  now: number;
-}
-
 function remainingCooldownSeconds({
   codeSentAt,
   now,
@@ -92,30 +94,8 @@ function remainingCooldownSeconds({
   return remainingMs > 0 ? Math.ceil(remainingMs / MS_PER_SECOND) : 0;
 }
 
-interface StatusOfInput {
-  error: unknown;
-}
-
 function statusOf({ error }: StatusOfInput): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
-}
-
-interface RedemptionFailureDescription {
-  title: string;
-  description: string;
-  canRetry: boolean;
-  clearCode: boolean;
-  /** The email has a login: the signed-in review is the way on. */
-  offersSignedInReview?: boolean;
-}
-
-interface DescribeRedemptionOutcomeInput {
-  outcome: Exclude<
-    RedeemChurchInvitation200,
-    { kind: 'full-success' } | { kind: 'church-only' }
-  >;
-  /** A paired offer can be reviewed and accepted signed in. */
-  paired: boolean;
 }
 
 function describeRedemptionOutcome({
@@ -254,25 +234,25 @@ function ChurchInvitationJoinRoute() {
 
   if (previewQuery.isLoading) {
     return (
-      <RedemptionShell>
+      <RedemptionCard>
         <Pending label={m.join_loading()} className="space-y-4">
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-10 w-full" />
         </Pending>
-      </RedemptionShell>
+      </RedemptionCard>
     );
   }
 
   if (previewQuery.isError) {
     return (
-      <RedemptionShell>
+      <RedemptionCard>
         {statusOf({ error: previewQuery.error }) === 429 ? (
           <Notice title={m.join_too_many_requests()} />
         ) : (
           <UnavailableNotice />
         )}
-      </RedemptionShell>
+      </RedemptionCard>
     );
   }
 
@@ -282,9 +262,9 @@ function ChurchInvitationJoinRoute() {
   const outcome = redeemMutation.data;
   if (outcome?.kind === 'full-success' || outcome?.kind === 'church-only') {
     return (
-      <RedemptionShell>
+      <RedemptionCard>
         <p className="text-muted-foreground text-sm">{m.join_welcome()}</p>
-      </RedemptionShell>
+      </RedemptionCard>
     );
   }
 
@@ -308,7 +288,7 @@ function ChurchInvitationJoinRoute() {
 
   if (declineMutation.isSuccess) {
     return (
-      <RedemptionShell>
+      <RedemptionCard>
         <div className="space-y-1.5">
           <h1 className="font-semibold text-2xl tracking-tight">
             {m.join_declined_title()}
@@ -317,7 +297,7 @@ function ChurchInvitationJoinRoute() {
             {m.join_declined_description()}
           </p>
         </div>
-      </RedemptionShell>
+      </RedemptionCard>
     );
   }
 
@@ -326,9 +306,9 @@ function ChurchInvitationJoinRoute() {
     statusOf({ error: declineMutation.error }) !== 429
   ) {
     return (
-      <RedemptionShell>
+      <RedemptionCard>
         <UnavailableNotice />
-      </RedemptionShell>
+      </RedemptionCard>
     );
   }
 
@@ -349,14 +329,14 @@ function ChurchInvitationJoinRoute() {
 
   if (codeRequestUnavailable) {
     return (
-      <RedemptionShell>
+      <RedemptionCard>
         <UnavailableNotice />
-      </RedemptionShell>
+      </RedemptionCard>
     );
   }
 
   return (
-    <RedemptionShell>
+    <RedemptionCard>
       <InvitationSummary preview={preview} />
 
       {codeSentAt === null ? (
@@ -540,14 +520,8 @@ function ChurchInvitationJoinRoute() {
           </Button>
         </form>
       )}
-    </RedemptionShell>
+    </RedemptionCard>
   );
-}
-
-interface SignedInReviewLinkProps {
-  churchInvitationId: string;
-  /** Set for a paired offer, which is reviewed through its Ministry half. */
-  ministryInvitationId: string | undefined;
 }
 
 const REVIEW_LINK_CLASS =
@@ -586,10 +560,6 @@ function SignedInReviewPrompt(props: SignedInReviewLinkProps) {
       {m.join_has_account()} <SignedInReviewLink {...props} />
     </p>
   );
-}
-
-interface InvitationSummaryProps {
-  preview: PreviewChurchInvitation200;
 }
 
 function InvitationSummary({ preview }: InvitationSummaryProps) {
@@ -632,26 +602,12 @@ function InvitationSummary({ preview }: InvitationSummaryProps) {
   );
 }
 
-interface FieldError {
-  message?: string;
-}
-
-interface FieldErrorsProps {
-  errors: ReadonlyArray<FieldError | undefined>;
-}
-
 function FieldErrors({ errors }: FieldErrorsProps) {
   return errors.map((error) => (
     <p key={error?.message} className="text-destructive text-xs">
       {error?.message}
     </p>
   ));
-}
-
-interface NoticeProps {
-  title: string;
-  description?: string;
-  children?: ReactNode;
 }
 
 function Notice({ title, description, children }: NoticeProps) {
@@ -682,27 +638,5 @@ function UnavailableNotice() {
         {m.join_log_in()}
       </Link>
     </Notice>
-  );
-}
-
-interface RedemptionShellProps {
-  children: ReactNode;
-}
-
-function RedemptionShell({ children }: RedemptionShellProps) {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
-      <main className="w-full max-w-md space-y-5 rounded-xl border bg-card p-6">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <CalendarClock className="size-5" />
-          </div>
-          <p className="font-semibold text-[1.05rem] tracking-tight">
-            {appConfig.appName}
-          </p>
-        </div>
-        {children}
-      </main>
-    </div>
   );
 }

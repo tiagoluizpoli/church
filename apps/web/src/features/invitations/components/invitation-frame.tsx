@@ -16,6 +16,8 @@ interface InvitationFrameProps {
   userId: string | null;
   /** Crumbs for the invitation's own path, used inside the Church shell. */
   breadcrumbOverrides: BreadcrumbSegmentOverride[];
+  /** In the Church shell, sets the page in a narrow centred column; the card already sets its width. */
+  centred?: boolean;
   children: ReactNode;
 }
 
@@ -29,6 +31,7 @@ interface InvitationFrameProps {
 export function InvitationFrame({
   userId,
   breadcrumbOverrides,
+  centred = false,
   children,
 }: InvitationFrameProps) {
   const { data: status, isPending } = useQuery(activeChurchStatusQuery());
@@ -58,7 +61,14 @@ export function InvitationFrame({
         breadcrumbOverrides={breadcrumbOverrides}
         notificationBell={<NotificationBell />}
       >
-        {children}
+        {centred ? (
+          // Centred, not a WorkspacePage: an owner-approved exception for invitation screens.
+          <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
+            {children}
+          </div>
+        ) : (
+          children
+        )}
       </AppShell>
     </ActiveChurchProviders>
   );

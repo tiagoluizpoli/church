@@ -84,11 +84,9 @@ function MinistryInvitationRoute() {
     <InvitationFrame
       userId={session.data?.user.id ?? null}
       breadcrumbOverrides={breadcrumbOverrides}
+      centred
     >
-      {/* Centred, not a WorkspacePage: an owner-approved exception for invitation screens. */}
-      <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
-        <MinistryInvitationContent invitationId={invitationId} />
-      </div>
+      <MinistryInvitationContent invitationId={invitationId} />
     </InvitationFrame>
   );
 }

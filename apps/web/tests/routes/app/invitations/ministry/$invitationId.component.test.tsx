@@ -926,22 +926,57 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(declineMinistryInvitation).not.toHaveBeenCalled();
   });
 
-  it('shows the agreed unavailable recovery with a Log in link back to the invitation', async () => {
+  it('on an unavailable invitation, says to ask for a new one and offers Voltar, not Entrar', async () => {
     getMinistryInvitationStatus.mockResolvedValue({ kind: 'unavailable' });
 
     renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
 
     expect(
-      await screen.findByText(m.ministry_invitation_unavailable_description()),
-    ).toBeVisible();
-    const hrefs = screen
-      .getAllByRole('link', { name: m.ministry_invitation_login() })
-      .map((link) => link.getAttribute('href'));
-    expect(hrefs).toContainEqual(
-      expect.stringContaining(
-        encodeURIComponent('/app/invitations/ministry/invitation-1'),
+      await screen.findByText(
+        'Ele pode ter vencido, sido cancelado ou já ter sido usado. Peça um novo convite para quem convidou você.',
       ),
-    );
+    ).toBeVisible();
+    // The page content, not the shell's user menu.
+    const page = screen.getByRole('main');
+    expect(within(page).getByRole('button', { name: 'Voltar' })).toBeVisible();
+    expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByText(/Entre com o login/)).toBeNull();
+  });
+
+  it('on an unavailable invitation reached from another page, Voltar returns to that page', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue({ kind: 'unavailable' });
+
+    const { router } = renderRoute({ initialPath: '/app/notifications' });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
+    await router.navigate({
+      to: '/app/invitations/ministry/$invitationId',
+      params: { invitationId: 'invitation-1' },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
+  });
+
+  it('on an unavailable invitation opened directly, Voltar goes to Início', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue({ kind: 'unavailable' });
+
+    const { router } = renderRoute({
+      initialPath: '/app/invitations/ministry/invitation-1',
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
   });
 
   it('keeps throttling distinct from unavailable and lets the person retry', async () => {

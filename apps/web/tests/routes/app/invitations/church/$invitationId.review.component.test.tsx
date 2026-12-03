@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
@@ -257,19 +257,77 @@ describe('the signed-in Church Invitation review route', () => {
     expect(router.state.location.search).toEqual({ redirect: PATH });
   });
 
-  it('shows the unavailable recovery with a Log in link back to the review', async () => {
-    getChurchInvitationReviewStatus.mockResolvedValue({ kind: 'unavailable' });
+  const UNAVAILABLE_STATES = [
+    {
+      state: 'an unavailable status',
+      arrange: () =>
+        getChurchInvitationReviewStatus.mockResolvedValue({
+          kind: 'unavailable',
+        }),
+    },
+    {
+      state: 'a failed status request',
+      arrange: () =>
+        getChurchInvitationReviewStatus.mockRejectedValue(new Error('gone')),
+    },
+  ];
+
+  it.each(
+    UNAVAILABLE_STATES,
+  )('on $state, says to ask for a new invitation and offers Voltar, not Entrar', async ({
+    arrange,
+  }) => {
+    arrange();
     await setup();
 
     expect(
-      await screen.findByText(m.ministry_invitation_unavailable_title()),
+      await screen.findByText(
+        'Ele pode ter vencido, sido cancelado ou já ter sido usado. Peça um novo convite para quem convidou você.',
+      ),
     ).toBeVisible();
-    const hrefs = screen
-      .getAllByRole('link', { name: m.ministry_invitation_login() })
-      .map((link) => link.getAttribute('href'));
-    expect(hrefs).toContainEqual(
-      expect.stringContaining(encodeURIComponent(PATH)),
-    );
+    // The page content, not the shell's user menu.
+    const page = screen.getByRole('main');
+    expect(within(page).getByRole('button', { name: 'Voltar' })).toBeVisible();
+    expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByText(/Entre com o login/)).toBeNull();
+  });
+
+  it.each(
+    UNAVAILABLE_STATES,
+  )('on $state reached from another page, Voltar returns to that page', async ({
+    arrange,
+  }) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    arrange();
+
+    const { router } = renderRoute({ initialPath: '/app/notifications' });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
+    await router.navigate({
+      to: '/app/invitations/church/$invitationId/review',
+      params: { invitationId: 'invitation-1' },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
+  });
+
+  it.each(
+    UNAVAILABLE_STATES,
+  )('on $state opened directly, Voltar goes to Início', async ({ arrange }) => {
+    arrange();
+    const { user, router } = await setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Voltar' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
   });
 
   it('accepts with the review token, then lands home in the invited Church', async () => {

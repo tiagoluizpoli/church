@@ -1,22 +1,24 @@
 import { m } from '@church/i18n/messages';
-import { Link } from '@tanstack/react-router';
+import { useCanGoBack, useRouter } from '@tanstack/react-router';
 import { ArrowRight, CircleAlert, ShieldAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import type {
+  AlertProps,
+  AlreadyAcceptedNoticeProps,
+  ChurchAccessLevel,
+  InvitationFactProps,
+  ThrottledNoticeProps,
+  UnavailableNoticeProps,
+  WrongLoginNoticeProps,
+} from '@/features/invitations/components/invitation-review-parts.types';
 
 export const THROTTLED_STATUS = 429;
-
-export type ChurchAccessLevel = 'member' | 'admin';
 
 export const CHURCH_ACCESS_LABELS: Record<ChurchAccessLevel, () => string> = {
   member: m.join_church_access_member,
   admin: m.join_church_access_admin,
 };
-
-interface AlertProps {
-  children: ReactNode;
-}
 
 export function Alert({ children }: AlertProps) {
   return (
@@ -30,12 +32,8 @@ export function Alert({ children }: AlertProps) {
   );
 }
 
-interface UnavailableNoticeProps {
-  /** Where sign-in sends the caller back to. */
-  returnTo: string;
-}
-
-export function UnavailableNotice({ returnTo }: UnavailableNoticeProps) {
+/** Tells a signed-in person the invitation is gone and to ask for a new one. */
+export function UnavailableNotice({ action }: UnavailableNoticeProps) {
   return (
     <div className="space-y-4">
       <Alert>
@@ -43,22 +41,30 @@ export function UnavailableNotice({ returnTo }: UnavailableNoticeProps) {
           {m.ministry_invitation_unavailable_title()}
         </p>
         <p className="text-muted-foreground">
-          {m.ministry_invitation_unavailable_description()}
+          {m.ministry_invitation_unavailable_signed_in_description()}
         </p>
       </Alert>
-      <Link
-        to="/login"
-        search={{ redirect: returnTo }}
-        className="inline-flex min-h-11 items-center font-medium text-primary text-sm underline-offset-4 hover:underline"
-      >
-        {m.ministry_invitation_login()}
-      </Link>
+      {action}
     </div>
   );
 }
 
-interface ThrottledNoticeProps {
-  onRetry: () => void;
+/** Voltar: back to the previous in-app page when there is one, otherwise Início. */
+export function BackOrHomeButton() {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  const handleClick = (): void => {
+    if (canGoBack) {
+      router.history.back();
+      return;
+    }
+    void router.navigate({ to: '/app' });
+  };
+  return (
+    <Button variant="outline" onClick={handleClick}>
+      {m.ministry_invitation_back()}
+    </Button>
+  );
 }
 
 export function ThrottledNotice({ onRetry }: ThrottledNoticeProps) {
@@ -75,13 +81,6 @@ export function ThrottledNotice({ onRetry }: ThrottledNoticeProps) {
       </Button>
     </div>
   );
-}
-
-interface WrongLoginNoticeProps {
-  maskedEmail: string;
-  onLogOut: () => void;
-  /** Shows the shield icon above the title. */
-  withIcon?: boolean;
 }
 
 export function WrongLoginNotice({
@@ -107,11 +106,6 @@ export function WrongLoginNotice({
   );
 }
 
-interface AlreadyAcceptedNoticeProps {
-  isPending: boolean;
-  onContinue: () => void;
-}
-
 export function AlreadyAcceptedNotice({
   isPending,
   onContinue,
@@ -130,11 +124,6 @@ export function AlreadyAcceptedNotice({
       </Button>
     </div>
   );
-}
-
-interface InvitationFactProps {
-  label: string;
-  value: string;
 }
 
 export function InvitationFact({ label, value }: InvitationFactProps) {

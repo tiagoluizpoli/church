@@ -43,7 +43,6 @@
   "apps/web/src/features/home/lib/agora.ts": 4,
   "apps/web/src/features/home/lib/home-query-keys.ts": 3,
   "apps/web/src/features/invitations/components/invitation-list-page.tsx": 12,
-  "apps/web/src/features/invitations/components/invitation-review-parts.tsx": 7,
   "apps/web/src/features/invitations/components/invite-dialog.tsx": 10,
   "apps/web/src/features/invitations/invitation-queries.ts": 3,
   "apps/web/src/features/ministries/components/ministry-list-page.tsx": 4,

@@ -13,6 +13,7 @@ import { InvitationFrame } from '@/features/invitations/components/invitation-fr
 import {
   Alert,
   AlreadyAcceptedNotice,
+  BackOrHomeButton,
   CHURCH_ACCESS_LABELS,
   InvitationFact,
   THROTTLED_STATUS,
@@ -170,14 +171,14 @@ function MinistryInvitationContent({
     return throttled ? (
       <ThrottledNotice onRetry={() => statusQuery.refetch()} />
     ) : (
-      <UnavailableNotice returnTo={returnTarget({ invitationId })} />
+      <UnavailableNotice action={<BackOrHomeButton />} />
     );
   }
 
   const status = statusQuery.data;
 
   if (!status || status.kind === 'unavailable') {
-    return <UnavailableNotice returnTo={returnTarget({ invitationId })} />;
+    return <UnavailableNotice action={<BackOrHomeButton />} />;
   }
 
   if (status.kind === 'identity-mismatch') {

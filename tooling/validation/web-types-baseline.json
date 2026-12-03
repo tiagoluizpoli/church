@@ -177,8 +177,6 @@
   "apps/web/src/routes/app/_active-church.tsx": 5,
   "apps/web/src/routes/app/invitations/church/$invitationId.review.tsx": 4,
   "apps/web/src/routes/app/invitations/ministry/$invitationId.tsx": 11,
-  "apps/web/src/routes/app/select-church.tsx": 6,
-  "apps/web/src/routes/app/switch-church-confirm.tsx": 5,
   "apps/web/src/routes/invitations/church/$invitationId.tsx": 12,
   "apps/web/src/shared/components/caller-capabilities-scope.tsx": 2,
   "apps/web/src/shared/components/route-fallbacks.tsx": 3,

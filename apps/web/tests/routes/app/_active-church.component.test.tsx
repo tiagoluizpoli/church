@@ -21,6 +21,9 @@ const { getActiveChurchStatus, listActiveChurchOptions, selectActiveChurch } =
   activeChurchApiMock;
 const listCycles = vi.fn();
 
+const reloadInto = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
+
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
@@ -154,6 +157,11 @@ describe('the Active Church guard (_active-church)', () => {
       expect(await screen.findByTestId('church-time')).toHaveTextContent(
         '04/01/2027 09:00',
       );
+      // A switch reloads the app into the destination; here the router
+      // stands in for the browser's page load.
+      reloadInto.mockImplementation(({ destination }) =>
+        router.history.push(destination),
+      );
 
       // A link into the other Church asks once, then switches for real.
       await act(() => router.history.push('/app/cycles?church=church-2'));
@@ -168,6 +176,7 @@ describe('the Active Church guard (_active-church)', () => {
           '04/01/2027 21:00',
         );
       });
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app/cycles' });
       expect(router.state.location.pathname).toBe('/app/cycles');
     });
 

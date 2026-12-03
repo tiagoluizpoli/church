@@ -316,6 +316,26 @@
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Choosing a Church: its logo grows into the opening screen (useChooseChurch). */
+::view-transition-group(church-opening-logo) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+::view-transition-old(church-opening-logo),
+::view-transition-new(church-opening-logo) {
+  height: 100%;
+  object-fit: cover;
+}
+/* The page leaves before the opening screen arrives: no double exposure. */
+html[data-church-switch]::view-transition-old(root) {
+  animation-duration: 150ms;
+}
+html[data-church-switch]::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-delay: 120ms;
+  animation-fill-mode: both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

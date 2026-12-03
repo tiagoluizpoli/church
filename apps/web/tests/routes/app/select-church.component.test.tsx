@@ -14,6 +14,9 @@ const getSession = vi.fn();
 const { getActiveChurchStatus, listActiveChurchOptions, selectActiveChurch } =
   activeChurchApiMock;
 
+const reloadInto = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
+
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
@@ -42,7 +45,15 @@ function renderSelectChurch(initialPath = '/app/select-church') {
   return renderRoute({ initialPath });
 }
 
-describe('select-church route (compare-access selector)', () => {
+async function findOpenButton(churchName: string): Promise<HTMLElement> {
+  const [button] = await screen.findAllByRole('button', {
+    name: new RegExp(`^${churchName}`),
+  });
+  if (!button) throw new Error(`No church card for ${churchName}`);
+  return button;
+}
+
+describe('select-church route (church lobby)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getSession.mockResolvedValue({
@@ -104,20 +115,19 @@ describe('select-church route (compare-access selector)', () => {
     });
     renderSelectChurch();
 
-    const withLogo = await screen.findAllByRole('img', {
-      name: 'Igreja church-a',
-    });
-    for (const logo of withLogo) {
+    await findOpenButton('Igreja church-a');
+    const tiles = screen.getAllByTestId('church-logo-tile');
+    const logos = tiles.flatMap((tile) => [...tile.querySelectorAll('img')]);
+    expect(logos.length).toBeGreaterThan(0);
+    for (const logo of logos) {
       expect(logo).toHaveAttribute('src', 'https://files.test/a.png');
     }
-    const plain = screen
-      .getAllByTestId('select-church-option-church-b')
-      .map((option) =>
-        option.querySelector('[data-testid="church-logo-tile"]'),
-      );
-    for (const tile of plain) {
-      expect(tile?.querySelector('img')).toBeNull();
+    const initials = tiles.filter((tile) => !tile.querySelector('img'));
+    expect(initials.length).toBeGreaterThan(0);
+    for (const tile of initials) {
       expect(tile).toHaveTextContent('IC');
+      // The name is said beside the tile, so the tile itself stays silent.
+      expect(tile).toHaveAttribute('aria-hidden', 'true');
     }
   });
 
@@ -141,15 +151,12 @@ describe('select-church route (compare-access selector)', () => {
     });
     renderSelectChurch();
 
-    const [first, second, third] = await Promise.all(
-      ['church-a', 'church-b', 'church-c'].map(
-        async (churchId) =>
-          (await screen.findAllByTestId(`select-church-option-${churchId}`))[0],
-      ),
-    );
-    expect(first).toHaveTextContent('Centro, Curitiba/PR');
-    expect(second).toHaveTextContent('Batel, Curitiba/PR');
-    expect(third).not.toHaveTextContent('/');
+    await findOpenButton('Igreja Central');
+    expect(screen.getAllByText('Centro, Curitiba/PR')).not.toHaveLength(0);
+    expect(screen.getAllByText('Batel, Curitiba/PR')).not.toHaveLength(0);
+    expect(
+      screen.getByTestId('select-church-option-church-c'),
+    ).not.toHaveTextContent('/');
   });
 
   it('clears cached caller capabilities when signing out from the selector', async () => {
@@ -169,7 +176,7 @@ describe('select-church route (compare-access selector)', () => {
     expect(queryClient.getQueryData(queryKey)).toBeUndefined();
   });
 
-  it('lists every Church Membership with identity, access, areas and last-opened', async () => {
+  it('lists every Church Membership with its name, role and last visit', async () => {
     listActiveChurchOptions.mockResolvedValue({
       churches: [
         {
@@ -198,14 +205,18 @@ describe('select-church route (compare-access selector)', () => {
       0,
     );
     expect(
-      await screen.findAllByText(m.select_church_access_admin()),
+      await screen.findAllByText(
+        new RegExp(`^${m.select_church_access_admin()} · `),
+      ),
     ).not.toHaveLength(0);
     expect(
-      await screen.findAllByText(m.select_church_access_member()),
+      await screen.findAllByText(
+        new RegExp(`^${m.select_church_access_member()} · `),
+      ),
     ).not.toHaveLength(0);
   });
 
-  it('selects a Church and navigates to the dashboard on success', async () => {
+  it('selects a Church and reloads the app into the dashboard', async () => {
     const user = userEvent.setup();
     listActiveChurchOptions.mockResolvedValue({
       churches: [
@@ -226,9 +237,8 @@ describe('select-church route (compare-access selector)', () => {
       resolvedActiveChurchStatus({ churchId: 'church-a' }),
     );
 
-    const { router } = renderSelectChurch();
-    const options = await screen.findAllByText('Igreja Central');
-    await user.click(options[0]);
+    renderSelectChurch();
+    await user.click(await findOpenButton('Igreja Central'));
 
     await waitFor(() => {
       expect(selectActiveChurch).toHaveBeenCalledWith({
@@ -236,7 +246,7 @@ describe('select-church route (compare-access selector)', () => {
       });
     });
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/app');
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' });
     });
   });
 
@@ -257,8 +267,7 @@ describe('select-church route (compare-access selector)', () => {
     selectActiveChurch.mockRejectedValue(new Error('network error'));
 
     const { router } = renderSelectChurch();
-    const options = await screen.findAllByText('Igreja Central');
-    await user.click(options[0]);
+    await user.click(await findOpenButton('Igreja Central'));
 
     expect(
       await screen.findByText(m.select_church_switch_error()),
@@ -300,8 +309,7 @@ describe('select-church route (compare-access selector)', () => {
     const { router } = renderSelectChurch(
       '/app/select-church?redirect=%2Fapp%2Fcycles',
     );
-    const options = await screen.findAllByText('Comunidade Esperança');
-    await user.click(options[0]);
+    await user.click(await findOpenButton('Comunidade Esperança'));
 
     expect(
       await screen.findByText(m.select_church_switch_error()),
@@ -321,7 +329,7 @@ describe('select-church route (compare-access selector)', () => {
     );
   });
 
-  it('navigates to the redirect target when the selected target Church has the required capability', async () => {
+  it('reloads into the redirect target when the selected Church has the required capability', async () => {
     const user = userEvent.setup();
     listActiveChurchOptions.mockResolvedValue({
       churches: [
@@ -342,14 +350,11 @@ describe('select-church route (compare-access selector)', () => {
       resolvedActiveChurchStatus({ churchId: 'church-a' }),
     );
 
-    const { router } = renderSelectChurch(
-      '/app/select-church?redirect=%2Fapp%2Fcycles',
-    );
-    const options = await screen.findAllByText('Igreja Central');
-    await user.click(options[0]);
+    renderSelectChurch('/app/select-church?redirect=%2Fapp%2Fcycles');
+    await user.click(await findOpenButton('Igreja Central'));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/app/cycles');
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app/cycles' });
     });
   });
 
@@ -374,14 +379,11 @@ describe('select-church route (compare-access selector)', () => {
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
     );
 
-    const { router } = renderSelectChurch(
-      '/app/select-church?redirect=%2Fapp%2Fcycles',
-    );
-    const options = await screen.findAllByText('Comunidade Esperança');
-    await user.click(options[0]);
+    renderSelectChurch('/app/select-church?redirect=%2Fapp%2Fcycles');
+    await user.click(await findOpenButton('Comunidade Esperança'));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/app');
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' });
     });
   });
 
@@ -406,6 +408,88 @@ describe('select-church route (compare-access selector)', () => {
         m.no_access_removed_from({ churchName: 'Igreja Central' }),
       ),
     ).toBeVisible();
+  });
+
+  describe('opened from inside the app', () => {
+    const TWO_CHURCHES = {
+      churches: [
+        {
+          churchId: 'church-a',
+          name: 'Igreja Central',
+          timezone: 'UTC',
+          accessLevel: 'member',
+          availableAreas: ['dashboard'],
+          lastOpenedAt: null,
+        },
+        {
+          churchId: 'church-b',
+          name: 'Comunidade Esperança',
+          timezone: 'UTC',
+          accessLevel: 'member',
+          availableAreas: ['dashboard'],
+          lastOpenedAt: null,
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      getSession.mockResolvedValue({
+        data: {
+          user: { id: 'u1', name: 'Dual Member' },
+          session: { activeOrganizationId: 'church-a' },
+        },
+      });
+      listActiveChurchOptions.mockResolvedValue(TWO_CHURCHES);
+    });
+
+    it('marks the Church you are in and offers a way back to it', async () => {
+      renderSelectChurch('/app/select-church?redirect=%2Fapp%2Favailability');
+
+      const current = await screen.findByTestId(
+        'select-church-option-church-a',
+      );
+      expect(current).toHaveAttribute('aria-current', 'true');
+      expect(current).toHaveTextContent(m.select_church_current());
+      expect(
+        screen.getByRole('link', {
+          name: m.select_church_back_to({ churchName: 'Igreja Central' }),
+        }),
+      ).toHaveAttribute('href', '/app/availability');
+    });
+
+    it('goes back without switching when the current Church is chosen', async () => {
+      const user = userEvent.setup();
+      const { router } = renderSelectChurch(
+        '/app/select-church?redirect=%2Fapp%2Favailability',
+      );
+
+      await user.click(
+        await screen.findByTestId('select-church-option-church-a'),
+      );
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/app/availability'),
+      );
+      expect(selectActiveChurch).not.toHaveBeenCalled();
+      expect(reloadInto).not.toHaveBeenCalled();
+    });
+
+    it('covers the page with the opening screen while the other Church opens', async () => {
+      const user = userEvent.setup();
+      selectActiveChurch.mockReturnValue(new Promise(() => undefined));
+      renderSelectChurch('/app/select-church?redirect=%2Fapp');
+
+      await user.click(
+        await screen.findByTestId('select-church-option-church-b'),
+      );
+
+      expect(
+        await screen.findByText(
+          m.church_opening({ churchName: 'Comunidade Esperança' }),
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(m.select_church_title())).toBeNull();
+    });
   });
 
   it('shows no removal notice on a plain, unprompted visit', async () => {

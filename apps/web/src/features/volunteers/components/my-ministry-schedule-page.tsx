@@ -4,7 +4,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { Fragment } from 'react';
 import { useOnlineState } from '../hooks/use-online-state';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
@@ -120,6 +119,7 @@ function toView({ event, timeZone }: ToViewInput): EventView {
       event.rows.length > 0 &&
       !event.rows.some((row) => row.volunteerDisplayName),
     openCount: event.rows.filter((row) => !row.volunteerDisplayName).length,
+    next: false,
   };
 }
 
@@ -174,37 +174,47 @@ function ShiftBlock({
       ) : null}
       {shift.sectors.map((sector) => (
         <div key={sector.sectorName}>
-          <p className="font-semibold text-muted-foreground text-sm">
-            {sector.sectorName}
-          </p>
+          <p className="mb-0.5 font-semibold text-sm">{sector.sectorName}</p>
           <ul>
             {sector.roles.map((role) => (
-              <li key={role.roleName} className="py-0.5 text-sm">
-                <span className="font-medium">{role.roleName}</span>{' '}
-                {role.people.map((person, index) => (
-                  // Names can repeat within a role; order is stable per read.
-                  <Fragment key={index}>
-                    {index > 0 ? ', ' : null}
-                    {/* The name alone in its element, so it reads (and matches) as itself. */}
-                    <span
-                      className={cn(person.isYou && 'font-semibold')}
-                      aria-current={person.isYou ? 'true' : undefined}
-                    >
-                      {person.name}
+              // The Role sits in its own column, so the names line up down the card.
+              <li
+                key={role.roleName}
+                className="grid grid-cols-[5.5rem_1fr] gap-x-3 py-0.5 text-sm"
+              >
+                <span className="break-words text-muted-foreground">
+                  {role.roleName}
+                </span>{' '}
+                {/* Wraps between names and before the empty seats, never inside one. */}
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  {role.people.map((person, index) => (
+                    // Names can repeat within a role; order is stable per read.
+                    <span key={index} className="whitespace-nowrap">
+                      {/* The name alone in its element, so it reads (and matches) as itself. */}
+                      <span
+                        className={cn(person.isYou && 'font-semibold')}
+                        aria-current={person.isYou ? 'true' : undefined}
+                      >
+                        {person.name}
+                      </span>
+                      {person.isYou ? (
+                        <Badge className="ml-1 align-middle">
+                          {m.assignment_roster_you()}
+                        </Badge>
+                      ) : null}
+                      {index < role.people.length - 1 ? ', ' : null}
                     </span>
-                    {person.isYou ? (
-                      <Badge className="ml-1 align-middle">
-                        {m.assignment_roster_you()}
-                      </Badge>
-                    ) : null}
-                  </Fragment>
-                ))}
-                {role.openCount > 0 ? (
-                  <span className="text-muted-foreground">
-                    {role.people.length > 0 ? ' · ' : null}
-                    {openPlaces(role.openCount)}
-                  </span>
-                ) : null}
+                  ))}
+                  {role.openCount > 0 ? (
+                    <span className="radius-control inline-flex items-center whitespace-nowrap border border-muted-foreground/45 border-dashed px-1.5 text-muted-foreground text-xs leading-5">
+                      {role.people.length > 0 ? (
+                        <span className="sr-only"> · </span>
+                      ) : null}
+                      {/* An empty seat: dashed, so a gap never reads as a name. */}
+                      {openPlaces(role.openCount)}
+                    </span>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>
@@ -257,11 +267,12 @@ function EventBody({ view, timeZone }: EventCardProps) {
 
 /** One date: the day first (what people scan for), then who serves. */
 function EventCard({ view, timeZone }: EventCardProps) {
-  const { event, shifts, dayLabel, past, yours, unstaffed } = view;
+  const { event, shifts, dayLabel, past, yours, unstaffed, next } = view;
   // Bento: a staffed date with two Shifts takes two columns on wide screens.
   const wide = shifts.length > 1 && !unstaffed && !past;
   const cardId = `event-${event.eventId}`;
-  const times = shifts
+  // Several Shifts each head their own block with their time; one Shift's time heads the card.
+  const times = (shifts.length > 1 ? [] : shifts)
     .map((shift) => timeRange({ start: shift.start, end: shift.end, timeZone }))
     .join(' · ');
   return (
@@ -293,11 +304,17 @@ function EventCard({ view, timeZone }: EventCardProps) {
             {event.title}
           </span>
         </h2>
-        {event.cancelled ? <CancelledBadge /> : null}
+        {event.cancelled ? (
+          <CancelledBadge />
+        ) : next ? (
+          <Badge variant="secondary">{m.my_schedule_ministry_next()}</Badge>
+        ) : null}
       </div>
-      {times ? (
+      {times || past ? (
         <p className="text-muted-foreground text-sm tabular-nums">
-          {past ? `${m.my_schedule_ministry_past()} · ${times}` : times}
+          {past
+            ? [m.my_schedule_ministry_past(), times].filter(Boolean).join(' · ')
+            : times}
         </p>
       ) : null}
       {shifts.length === 0 ? null : past ? (
@@ -426,6 +443,9 @@ export function MyMinistrySchedulePage({
   const views = schedule.events.map((event) =>
     toView({ event, timeZone: churchTimezone }),
   );
+  // The first date still ahead marks where "now" is in the month.
+  const nextView = views.find((view) => !view.past && !view.event.cancelled);
+  if (nextView) nextView.next = true;
   return (
     <WorkspacePage>
       {backLink}

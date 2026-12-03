@@ -54,6 +54,8 @@ export interface EventView {
   /** Nobody holds a place yet. */
   unstaffed: boolean;
   openCount: number;
+  /** The first date still ahead. */
+  next: boolean;
 }
 
 export interface TimeZoneProps {

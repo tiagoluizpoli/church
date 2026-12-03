@@ -463,6 +463,28 @@ describe('MyMinistrySchedulePage month view', () => {
     expect(fold).toContainElement(screen.getByText('Alice T.'));
   });
 
+  it('marks the first date still ahead as the next one', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          eventId: 'past',
+          title: 'Past Service',
+          start: '2020-01-05T12:00:00.000Z',
+          end: '2020-01-05T14:00:00.000Z',
+        },
+        { ...event, eventId: 'next', title: 'Next Service' },
+        { ...event, eventId: 'later', title: 'Later Service' },
+      ],
+    });
+    renderPage();
+
+    const marker = await screen.findByText(m.my_schedule_ministry_next());
+    expect(marker.closest('section')).toHaveTextContent('Next Service');
+    expect(screen.getAllByText(m.my_schedule_ministry_next())).toHaveLength(1);
+  });
+
   it('keeps a live date with no places here as just its heading', async () => {
     api.getMinistrySchedule.mockResolvedValue({
       ...SCHEDULE,

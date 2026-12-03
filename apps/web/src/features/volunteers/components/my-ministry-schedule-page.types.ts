@@ -11,17 +11,23 @@ export type ScheduleEvent = GetMinistrySchedule200['events'][number];
 
 export type ScheduleRow = ScheduleEvent['rows'][number];
 
+export type ScheduleCounts = GetMinistrySchedule200['counts'];
+
 export interface WhenInput {
   start: string;
   end: string;
   timeZone: string;
 }
 
-export interface PlaceGroup {
-  sectorName: string;
+export interface RoleLine {
   roleName: string;
   people: { name: string; isYou: boolean }[];
   openCount: number;
+}
+
+export interface SectorGroup {
+  sectorName: string;
+  roles: RoleLine[];
 }
 
 export interface ShiftGroup {
@@ -30,21 +36,43 @@ export interface ShiftGroup {
   start: string;
   end: string;
   cancelled: boolean;
-  places: PlaceGroup[];
+  /** The caller's own Assignment in this Shift, if any. */
+  yourAssignmentId: string | null;
+  sectors: SectorGroup[];
+}
+
+/** One Event as the page shows it: its Shifts grouped, and what it means for the caller. */
+export interface EventView {
+  event: ScheduleEvent;
+  shifts: ShiftGroup[];
+  dayLabel: string;
+  past: boolean;
+  yours: boolean;
+  /** Nobody holds a place yet. */
+  unstaffed: boolean;
+  openCount: number;
 }
 
 export interface TimeZoneProps {
   timeZone: string;
 }
 
-export interface YourShiftsProps extends TimeZoneProps {
-  events: ScheduleEvent[];
+export interface EventCardProps extends TimeZoneProps {
+  view: EventView;
 }
 
-export interface PlaceLineProps {
-  place: PlaceGroup;
+export interface ShiftBlockProps extends TimeZoneProps {
+  shift: ShiftGroup;
+  /** Name the Shift by its time: only when the Event has more than one. */
+  showTime: boolean;
+  eventCancelled: boolean;
 }
 
-export interface EventSectionProps extends TimeZoneProps {
-  event: ScheduleEvent;
+export interface MonthStripProps {
+  views: EventView[];
+  onJump: (eventId: string) => void;
+}
+
+export interface ScheduleCountsProps {
+  counts: ScheduleCounts;
 }

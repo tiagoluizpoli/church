@@ -87,6 +87,15 @@ export const cachedMinistryScheduleSchema = z.object({
       rows: z.array(ministryRowSchema),
     }),
   ),
+  // A copy cached before the read counted shows zeros until it refreshes.
+  counts: z
+    .object({
+      yourShifts: z.number(),
+      events: z.number(),
+      openPlaces: z.number(),
+      people: z.number(),
+    })
+    .default({ yourShifts: 0, events: 0, openPlaces: 0, people: 0 }),
 }) satisfies z.ZodType<GetMinistrySchedule200>;
 
 export const cachedAssignmentDetailSchema = z.object({

@@ -5,23 +5,24 @@ import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useOnlineState } from '../hooks/use-online-state';
-import {
-  assignmentDayLabel,
-  relativeDayName,
-} from '../lib/assignment-day-label';
+import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
 import { cachedMinistryScheduleSchema } from '../lib/my-schedule-schemas';
 import type {
-  EventSectionProps,
+  EventCardProps,
+  EventView,
+  MonthStripProps,
   MyMinistrySchedulePageProps,
-  PlaceLineProps,
+  ScheduleCountsProps,
+  ScheduleEvent,
   ScheduleRow,
+  ShiftBlockProps,
   ShiftGroup,
   WhenInput,
-  YourShiftsProps,
 } from './my-ministry-schedule-page.types';
 import { MyScheduleBackLink } from './my-schedule-back-link';
 import { CancelledBadge } from '@/components/cancelled-badge';
+import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { AnimatedNumber } from '@/features/home/components/animated-number';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -45,20 +47,20 @@ export const myMinistryScheduleKey = ({
 }: Pick<MyMinistrySchedulePageProps, 'ministryId' | 'cycleId'>) =>
   ['my-ministry-schedule', ministryId, cycleId] as const;
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
 /** `09:00–10:00` in the Church Timezone. */
 function timeRange({ start, end, timeZone }: WhenInput): string {
   return `${formatTimeOf({ value: start, timeZone })}–${formatTimeOf({ value: end, timeZone })}`;
 }
 
-/** `Sun 22 Nov · 18:00–20:00`, the day and time format of My schedule. */
-function dayAndTime({ start, end, timeZone }: WhenInput): string {
-  const day =
-    relativeDayName({ startTime: start, timeZone }) ??
-    assignmentDayLabel({ startTime: start, timeZone });
-  return `${day} · ${timeRange({ start, end, timeZone })}`;
+function openPlaces(count: number): string {
+  return count === 1
+    ? m.assignment_roster_open_one()
+    : m.assignment_roster_open_other({ count });
 }
 
-/** Rows (one per place, server-ordered) folded into Shifts, then into one line per Sector · Role. */
+/** Rows (one per place, server-ordered) folded into Shifts, Sectors and one line per Role. */
 function groupRows(rows: ScheduleRow[]): ShiftGroup[] {
   const shifts = new Map<string, ShiftGroup>();
   for (const row of rows) {
@@ -68,234 +70,304 @@ function groupRows(rows: ScheduleRow[]): ShiftGroup[] {
       start: row.shiftStart,
       end: row.shiftEnd,
       cancelled: row.cancelled,
-      places: [],
+      yourAssignmentId: null,
+      sectors: [],
     };
     shifts.set(row.shiftId, shift);
-    let place = shift.places.find(
-      (candidate) =>
-        candidate.sectorName === row.sectorName &&
-        candidate.roleName === row.roleName,
+    if (row.isYou && row.assignmentId) {
+      shift.yourAssignmentId = row.assignmentId;
+    }
+    let sector = shift.sectors.find(
+      (candidate) => candidate.sectorName === row.sectorName,
     );
-    if (!place) {
-      place = {
-        sectorName: row.sectorName,
-        roleName: row.roleName,
-        people: [],
-        openCount: 0,
-      };
-      shift.places.push(place);
+    if (!sector) {
+      sector = { sectorName: row.sectorName, roles: [] };
+      shift.sectors.push(sector);
+    }
+    let role = sector.roles.find(
+      (candidate) => candidate.roleName === row.roleName,
+    );
+    if (!role) {
+      role = { roleName: row.roleName, people: [], openCount: 0 };
+      sector.roles.push(role);
     }
     if (row.volunteerDisplayName) {
-      place.people.push({ name: row.volunteerDisplayName, isYou: row.isYou });
+      role.people.push({ name: row.volunteerDisplayName, isYou: row.isYou });
     } else {
-      place.openCount += 1;
+      role.openCount += 1;
     }
   }
   return [...shifts.values()];
 }
 
-function hasEnded(end: string): boolean {
-  return (
-    compareInstants({ left: parseInstant({ value: end }), right: now() }) <= 0
-  );
+interface ToViewInput {
+  event: ScheduleEvent;
+  timeZone: string;
 }
 
-/** The reason anyone opens this page: their own shifts, each a way into its Assignment. */
-function YourShifts({ events, timeZone }: YourShiftsProps) {
-  const own = events.flatMap((event) =>
-    event.rows
-      .filter((row) => row.isYou && row.assignmentId)
-      .map((row) => ({ event, row })),
-  );
-  if (own.length === 0) return null;
-  return (
-    <section
-      aria-labelledby="your-shifts"
-      className="surface-panel workspace-panel space-y-3"
-    >
-      <h2 id="your-shifts" className="workspace-section-title">
-        {m.my_schedule_ministry_yours_heading()}
-      </h2>
-      <ul className="-mx-2 grid">
-        {own.map(({ event, row }) => (
-          <li key={row.assignmentId}>
-            <Link
-              to="/app/my-schedule/$assignmentId"
-              params={{ assignmentId: row.assignmentId ?? '' }}
-              className="group radius-control flex min-h-11 items-center gap-3 px-2 py-2 outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="min-w-0 flex-1 md:flex md:items-baseline md:gap-3">
-                <span
-                  className={cn(
-                    'block whitespace-nowrap font-semibold text-sm tabular-nums',
-                    row.cancelled && STRUCK,
-                  )}
-                >
-                  {dayAndTime({
-                    start: row.shiftStart,
-                    end: row.shiftEnd,
-                    timeZone,
-                  })}
-                </span>{' '}
-                <span className="block break-words text-muted-foreground text-sm">
-                  {event.title} ·{' '}
-                  {m.my_schedule_ministry_sector_role({
-                    sector: row.sectorName,
-                    role: row.roleName,
-                  })}
-                </span>
-              </span>
-              {row.cancelled ? <CancelledBadge /> : null}
-              <ChevronRight
-                aria-hidden="true"
-                className="size-5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+function toView({ event, timeZone }: ToViewInput): EventView {
+  return {
+    event,
+    shifts: groupRows(event.rows),
+    dayLabel: assignmentDayLabel({ startTime: event.start, timeZone }),
+    past:
+      compareInstants({
+        left: parseInstant({ value: event.end }),
+        right: now(),
+      }) <= 0,
+    yours: event.rows.some((row) => row.isYou),
+    unstaffed: !event.rows.some((row) => row.volunteerDisplayName),
+    openCount: event.rows.filter((row) => !row.volunteerDisplayName).length,
+  };
 }
 
-/** One line: who holds the Sector · Role, and how many places are still open. */
-function PlaceLine({ place }: PlaceLineProps) {
+function ScheduleCounts({ counts }: ScheduleCountsProps) {
+  const chips = [
+    ['yours', m.my_schedule_ministry_count_yours(), counts.yourShifts],
+    ['dates', m.my_schedule_ministry_count_dates(), counts.events],
+    ['open', m.my_schedule_ministry_count_open(), counts.openPlaces],
+    ['people', m.my_schedule_ministry_count_people(), counts.people],
+  ] as const;
   return (
-    <li className="grid gap-x-4 gap-y-0.5 py-2 text-sm md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-      <span className="break-words text-muted-foreground">
-        {m.my_schedule_ministry_sector_role({
-          sector: place.sectorName,
-          role: place.roleName,
-        })}
-      </span>
-      <span className="break-words">
-        {place.people.map((person, index) => (
-          <span
-            // Names can repeat within a place; order is stable per read.
-            key={index}
-            className={cn('inline', person.isYou && 'font-semibold')}
-            aria-current={person.isYou ? 'true' : undefined}
-          >
-            {index > 0 ? ', ' : null}
-            {person.name}
-            {person.isYou ? (
-              <Badge className="ml-1.5 align-middle">
-                {m.assignment_roster_you()}
-              </Badge>
-            ) : null}
-          </span>
-        ))}
-        {place.openCount > 0 ? (
-          <span className="text-muted-foreground">
-            {place.people.length > 0 ? ' · ' : null}
-            {place.openCount === 1
-              ? m.my_schedule_ministry_open_one()
-              : m.my_schedule_ministry_open_many({ count: place.openCount })}
-          </span>
-        ) : null}
-      </span>
-    </li>
-  );
-}
-
-function EventShifts({ event, timeZone }: EventSectionProps) {
-  return (
-    <div className="space-y-4">
-      {groupRows(event.rows).map((shift) => (
-        <section
-          key={shift.shiftId}
-          aria-labelledby={`shift-${shift.shiftId}`}
-          className="space-y-1"
-        >
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h4
-              id={`shift-${shift.shiftId}`}
-              className={cn(
-                'font-semibold text-sm tabular-nums',
-                shift.cancelled && STRUCK,
-              )}
-            >
-              {timeRange({ start: shift.start, end: shift.end, timeZone })}
-              {shift.label ? (
-                <span className="font-normal text-muted-foreground">
-                  {' '}
-                  · {shift.label}
-                </span>
-              ) : null}
-            </h4>
-            {/* A cancelled Event already says it for all its Shifts. */}
-            {shift.cancelled && !event.cancelled ? <CancelledBadge /> : null}
-          </div>
-          <ul className="divide-y divide-border/70">
-            {shift.places.map((place) => (
-              <PlaceLine
-                key={`${place.sectorName}:${place.roleName}`}
-                place={place}
-              />
-            ))}
-          </ul>
-        </section>
+    <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
+      {chips.map(([id, label, value]) => (
+        <HeaderStatChip
+          key={id}
+          testId={`ministry-schedule-${id}-chip`}
+          label={label}
+          value={<AnimatedNumber value={value} />}
+        />
       ))}
     </div>
   );
 }
 
-function EventHeading({ event, timeZone }: EventSectionProps) {
+/** The month at a glance: one chip per date, your days filled. A chip brings its card into view. */
+function MonthStrip({ views, onJump }: MonthStripProps) {
   return (
-    <span className="min-w-0 flex-1">
-      <span className="flex flex-wrap items-center gap-2">
-        <span
-          className={cn(
-            'break-words font-semibold text-base',
-            event.cancelled && STRUCK,
-          )}
-        >
-          {event.title}
-        </span>
-        {event.cancelled ? <CancelledBadge /> : null}
-      </span>
-      <span className="block text-muted-foreground text-sm tabular-nums">
-        {dayAndTime({ start: event.start, end: event.end, timeZone })}
-      </span>
-    </span>
+    <nav aria-label={m.my_schedule_ministry_jump()}>
+      <ul className="flex flex-wrap gap-2">
+        {views.map(({ event, dayLabel, yours, past, unstaffed }) => (
+          <li key={event.eventId}>
+            <button
+              type="button"
+              onClick={() => onJump(event.eventId)}
+              aria-label={[
+                dayLabel,
+                event.title,
+                yours ? m.assignment_roster_you() : null,
+                unstaffed && !past ? m.my_schedule_ministry_unstaffed() : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              className={cn(
+                'radius-control relative flex min-h-11 min-w-14 flex-col items-center justify-center border px-2 py-1 text-sm tabular-nums leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                yours
+                  ? 'border-primary/30 bg-primary/12 font-semibold text-primary hover:bg-primary/18'
+                  : 'border-border bg-background/70 hover:bg-muted',
+                past && 'opacity-60',
+                event.cancelled && STRUCK,
+              )}
+            >
+              {/* `qua 3 fev` → `qua` over `3`: the month is the page's own. */}
+              {dayLabel
+                .split(' ')
+                .slice(0, 2)
+                .map((part) => (
+                  <span key={part}>{part}</span>
+                ))}
+              {unstaffed && !past ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500"
+                />
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
-/** An upcoming Event in full; one that already ended folds to its heading. */
-function EventSection({ event, timeZone }: EventSectionProps) {
-  const headingId = `event-${event.eventId}`;
-  if (hasEnded(event.end)) {
-    return (
-      <details className="group surface-subtle radius-surface">
-        <summary className="radius-surface flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <h3 id={headingId} className="contents">
-            <EventHeading event={event} timeZone={timeZone} />
+function ShiftBlock({
+  shift,
+  showTime,
+  eventCancelled,
+  timeZone,
+}: ShiftBlockProps) {
+  const time = timeRange({ start: shift.start, end: shift.end, timeZone });
+  return (
+    <div className="space-y-2">
+      {showTime || shift.label ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h3
+            className={cn(
+              'font-semibold text-sm tabular-nums',
+              shift.cancelled && STRUCK,
+            )}
+          >
+            {time}
+            {shift.label ? (
+              <span className="font-normal text-muted-foreground">
+                {' '}
+                · {shift.label}
+              </span>
+            ) : null}
           </h3>
-          <span className="shrink-0 text-muted-foreground text-sm">
-            {m.my_schedule_ministry_past()}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-          />
-        </summary>
-        <div className="px-4 pb-4">
-          <EventShifts event={event} timeZone={timeZone} />
+          {shift.cancelled && !eventCancelled ? <CancelledBadge /> : null}
         </div>
-      </details>
+      ) : null}
+      {shift.sectors.map((sector) => (
+        <div key={sector.sectorName}>
+          <p className="font-semibold text-muted-foreground text-sm">
+            {sector.sectorName}
+          </p>
+          <ul>
+            {sector.roles.map((role) => (
+              <li key={role.roleName} className="py-0.5 text-sm">
+                <span className="font-medium">{role.roleName}</span>{' '}
+                {role.people.map((person, index) => (
+                  <span
+                    // Names can repeat within a role; order is stable per read.
+                    key={index}
+                    className={cn(person.isYou && 'font-semibold')}
+                    aria-current={person.isYou ? 'true' : undefined}
+                  >
+                    {index > 0 ? ', ' : null}
+                    {person.name}
+                    {person.isYou ? (
+                      <Badge className="ml-1 align-middle">
+                        {m.assignment_roster_you()}
+                      </Badge>
+                    ) : null}
+                  </span>
+                ))}
+                {role.openCount > 0 ? (
+                  <span className="text-muted-foreground">
+                    {role.people.length > 0 ? ' · ' : null}
+                    {openPlaces(role.openCount)}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {shift.yourAssignmentId ? (
+        <Link
+          to="/app/my-schedule/$assignmentId"
+          params={{ assignmentId: shift.yourAssignmentId }}
+          className="radius-control -mx-2 flex min-h-11 items-center justify-between gap-2 px-2 font-medium text-primary text-sm outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {m.my_schedule_ministry_see_shift()}
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function EventBody({ view, timeZone }: EventCardProps) {
+  const { event, shifts, unstaffed, openCount } = view;
+  if (unstaffed && !event.cancelled) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        {m.my_schedule_ministry_unstaffed()} · {openPlaces(openCount)}
+      </p>
     );
   }
   return (
+    <div className="space-y-4">
+      {shifts.map((shift) => (
+        <ShiftBlock
+          key={shift.shiftId}
+          shift={shift}
+          showTime={shifts.length > 1}
+          eventCancelled={event.cancelled}
+          timeZone={timeZone}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** One date: the day first (what people scan for), then who serves. */
+function EventCard({ view, timeZone }: EventCardProps) {
+  const { event, shifts, dayLabel, past, yours } = view;
+  const cardId = `event-${event.eventId}`;
+  const times = shifts
+    .map((shift) => timeRange({ start: shift.start, end: shift.end, timeZone }))
+    .join(' · ');
+  return (
     <section
-      aria-labelledby={headingId}
-      className="surface-panel workspace-panel space-y-3"
+      id={cardId}
+      aria-labelledby={`${cardId}-title`}
+      tabIndex={-1}
+      className={cn(
+        'surface-panel workspace-panel scroll-mt-20 space-y-3 outline-none',
+        // Your dates carry the attention band's tint, so they read before the rest.
+        yours && 'border-primary/35 ring-1 ring-primary/15',
+      )}
     >
-      <h3 id={headingId} className="flex">
-        <EventHeading event={event} timeZone={timeZone} />
-      </h3>
-      <EventShifts event={event} timeZone={timeZone} />
+      <div className="flex items-start justify-between gap-3">
+        <h2 id={`${cardId}-title`} className="min-w-0">
+          <span
+            className={cn(
+              'block font-semibold text-lg tabular-nums leading-tight',
+              past && 'text-muted-foreground',
+            )}
+          >
+            {dayLabel}
+          </span>{' '}
+          <span
+            className={cn(
+              'block break-words font-medium text-base',
+              event.cancelled && STRUCK,
+            )}
+          >
+            {event.title}
+          </span>
+        </h2>
+        {event.cancelled ? <CancelledBadge /> : null}
+      </div>
+      <p className="text-muted-foreground text-sm tabular-nums">
+        {past ? `${m.my_schedule_ministry_past()} · ${times}` : times}
+      </p>
+      {past ? (
+        <details className="group">
+          <summary className="radius-control -mx-2 flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-2 font-medium text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            {m.my_schedule_ministry_past_show()}
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <div className="pt-2">
+            <EventBody view={view} timeZone={timeZone} />
+          </div>
+        </details>
+      ) : (
+        <EventBody view={view} timeZone={timeZone} />
+      )}
     </section>
   );
+}
+
+/** Brings a date's card into view and rings it once, so the eye lands on it. */
+function jumpTo(eventId: string) {
+  const card = document.getElementById(`event-${eventId}`);
+  if (!card) return;
+  const reduced = window.matchMedia(REDUCED_MOTION).matches;
+  card.scrollIntoView({
+    behavior: reduced ? 'auto' : 'smooth',
+    block: 'start',
+  });
+  card.focus({ preventScroll: true });
+  card.classList.remove('schedule-card-arrive');
+  // Reflow so a second jump to the same card replays the ring.
+  void card.offsetWidth;
+  card.classList.add('schedule-card-arrive');
 }
 
 export function MyMinistrySchedulePage({
@@ -331,8 +403,12 @@ export function MyMinistrySchedulePage({
       <Pending label={m.my_schedule_ministry_loading()}>
         <WorkspacePage>
           <Skeleton className="radius-surface h-32 w-full" />
-          <Skeleton className="radius-surface h-28 w-full" />
-          <Skeleton className="radius-surface h-64 w-full" />
+          <Skeleton className="radius-surface h-11 w-full" />
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <Skeleton className="radius-surface h-56" />
+            <Skeleton className="radius-surface h-56" />
+            <Skeleton className="radius-surface h-56" />
+          </div>
         </WorkspacePage>
       </Pending>
     );
@@ -380,37 +456,41 @@ export function MyMinistrySchedulePage({
     );
   }
 
+  const views = schedule.events.map((event) =>
+    toView({ event, timeZone: churchTimezone }),
+  );
   return (
     <WorkspacePage>
       {backLink}
       <WorkspaceIntroPanel
         title={`${schedule.ministryName} · ${schedule.cycleName}`}
         description={m.my_schedule_ministry_description()}
+        aside={<ScheduleCounts counts={schedule.counts} />}
       />
       {query.isRefetchError ? (
         <Alert>
           <AlertDescription>{m.my_schedule_refresh_failed()}</AlertDescription>
         </Alert>
       ) : null}
-      <YourShifts events={schedule.events} timeZone={churchTimezone} />
-      <section aria-labelledby="full-schedule" className="space-y-3">
-        <h2 id="full-schedule" className="workspace-section-title px-1">
-          {m.my_schedule_ministry_all_heading()}
-        </h2>
-        {schedule.events.length === 0 ? (
-          <p className="surface-subtle radius-surface px-4 py-3 text-muted-foreground text-sm">
-            {m.my_schedule_ministry_no_events()}
-          </p>
-        ) : (
-          schedule.events.map((event) => (
-            <EventSection
-              key={event.eventId}
-              event={event}
-              timeZone={churchTimezone}
-            />
-          ))
-        )}
-      </section>
+      {views.length === 0 ? (
+        <p className="surface-subtle radius-surface px-4 py-3 text-muted-foreground text-sm">
+          {m.my_schedule_ministry_no_events()}
+        </p>
+      ) : (
+        <>
+          <MonthStrip views={views} onJump={jumpTo} />
+          {/* Date order reads across, then down; cards keep their own height. */}
+          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {views.map((view) => (
+              <EventCard
+                key={view.event.eventId}
+                view={view}
+                timeZone={churchTimezone}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </WorkspacePage>
   );
 }

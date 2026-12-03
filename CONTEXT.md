@@ -115,7 +115,7 @@ An association granting a Person access within one domain scope, such as a Churc
 _Avoid_: Global role, system role
 
 **Access Role** (pt-BR: Perfil de acesso):
-A bundle of permissions, defined by the platform and owned by one Module, that a Church Member holds at a scope: their Church, or one Ministry in it. A person may hold any number of them, and their permissions add up. Most are granted by a person; automatic ones (Member, Volunteer) come and go with the fact they follow and are never granted or revoked by hand. Churches assign Access Roles, never invent them. It never describes the functions a Volunteer performs; that is a Role.
+A bundle of permissions, defined by the platform and owned by one Module, that a Church Member holds at a scope: their Church, or one Ministry in it. Other Modules may add their own permissions to it, and a Module's permissions count only while it is on. A person may hold any number of them, and their permissions add up. Most are granted by a person; automatic ones (Member, Volunteer) come and go with the fact they follow and are never granted or revoked by hand. Churches assign Access Roles, never invent them. It never describes the functions a Volunteer performs; that is a Role.
 _Avoid_: Role, Access Level, permission group, custom role
 
 **Ministry** (pt-BR: Ministério):

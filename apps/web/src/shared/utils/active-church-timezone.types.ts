@@ -1,6 +1,6 @@
 import type { GetActiveChurchStatus200 } from '@/infrastructure/api/churchAPI.schemas';
 
-export interface ResolvedStatusDiscriminant {
+interface ResolvedStatusDiscriminant {
   status: 'resolved';
 }
 

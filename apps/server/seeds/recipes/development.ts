@@ -465,7 +465,7 @@ async function loadMemberInbox({
       time: noon,
       timeZone: blueprint.church.timezone,
     });
-  const seededVolunteer = await buildVolunteer({
+  const adminVolunteer = await buildVolunteer({
     db,
     churchId: church.id,
     userId,
@@ -515,11 +515,11 @@ async function loadMemberInbox({
     await buildMinistryMembership({
       db,
       churchId: church.id,
-      volunteerId: seededVolunteer.id,
+      volunteerId: adminVolunteer.id,
       ministryId: structure.ministryId,
       id: deriveSeedId({
         kind: 'ministry-membership',
-        parentIds: [structure.ministryId, seededVolunteer.id],
+        parentIds: [structure.ministryId, adminVolunteer.id],
       }),
       ministryAccessLevel: invitation.ministryAccessLevel,
       roleIds,

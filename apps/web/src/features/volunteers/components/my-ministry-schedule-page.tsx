@@ -3,7 +3,7 @@ import { compareInstants, now, parseInstant } from '@church/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useOnlineState } from '../hooks/use-online-state';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
@@ -144,6 +144,11 @@ function ScheduleCounts({ counts }: ScheduleCountsProps) {
   );
 }
 
+/** Arriving from a Shift, its way back is on screen: scrolled to only when it starts below the fold. */
+function revealWayBack(node: HTMLAnchorElement | null) {
+  node?.scrollIntoView?.({ block: 'nearest' });
+}
+
 function ShiftBlock({
   shift,
   showTime,
@@ -151,6 +156,9 @@ function ShiftBlock({
   timeZone,
   fromAssignmentId,
 }: ShiftBlockProps) {
+  const cameFrom =
+    shift.yourAssignmentId !== null &&
+    shift.yourAssignmentId === fromAssignmentId;
   const time = timeRange({ start: shift.start, end: shift.end, timeZone });
   return (
     <div className="@container space-y-2">
@@ -237,17 +245,21 @@ function ShiftBlock({
         <Link
           to="/app/my-schedule/$assignmentId"
           params={{ assignmentId: shift.yourAssignmentId }}
-          className={cn(
-            'radius-control -mx-2 flex min-h-11 items-center justify-between gap-2 px-2 font-medium text-primary text-sm outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring',
-            // Where you came from is easy to spot on the way back.
-            shift.yourAssignmentId === fromAssignmentId && 'bg-primary/10',
-          )}
+          ref={cameFrom ? revealWayBack : undefined}
+          className="radius-control -mx-1 inline-flex min-h-11 items-center gap-1 px-1 font-medium text-primary text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
         >
-          {/* The Shift you came from: its link is the way back. */}
-          {shift.yourAssignmentId === fromAssignmentId
-            ? m.my_schedule_ministry_back_to_shift()
-            : m.my_schedule_ministry_see_shift()}
-          <ChevronRight aria-hidden="true" className="size-4" />
+          {/* The shift screen's link style: text that underlines, never a button slab. Back points back; onward points on. */}
+          {cameFrom ? (
+            <>
+              <ChevronLeft aria-hidden="true" className="-ml-1 size-4" />
+              {m.my_schedule_ministry_back_to_shift()}
+            </>
+          ) : (
+            <>
+              {m.my_schedule_ministry_see_shift()}
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </>
+          )}
         </Link>
       ) : null}
     </div>

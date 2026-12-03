@@ -15,12 +15,14 @@ vi.mock('@tanstack/react-router', () => ({
     to,
     children,
     className,
+    ref,
   }: {
     to: string;
     children: React.ReactNode;
     className?: string;
+    ref?: React.Ref<HTMLAnchorElement>;
   }) => (
-    <a href={to} className={className}>
+    <a href={to} className={className} ref={ref}>
       {children}
     </a>
   ),
@@ -431,6 +433,8 @@ describe('MyMinistrySchedulePage month view', () => {
         },
       ],
     });
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     renderWithProviders(
       <MyMinistrySchedulePage
         ministryId="kids"
@@ -443,6 +447,8 @@ describe('MyMinistrySchedulePage month view', () => {
       name: m.my_schedule_ministry_back_to_shift(),
     });
     expect(back).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
+    // Brought on screen only if it starts below the fold.
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     expect(back.closest('section')).toHaveTextContent('Sunday Service');
     expect(
       screen.queryByRole('link', { name: m.my_schedule_ministry_see_shift() }),

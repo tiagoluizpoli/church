@@ -842,32 +842,6 @@ describe('Assignment and publication managers', () => {
     });
   });
 
-  it('leaves out an Event with no places for the Ministry', async () => {
-    const f = createHarness();
-    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
-    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
-      f.participation,
-    ]);
-    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
-      event: f.event,
-      eventTimeBlocks: [],
-    });
-    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
-    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([]);
-    f.assignmentRepository.listByParticipation.mockResolvedValue([]);
-    f.roleRepository.listByMinistry.mockResolvedValue([]);
-
-    const schedule = await f.volunteerManager.getMinistrySchedule({
-      churchId,
-      ministryId,
-      cycleId,
-      volunteerId,
-    });
-
-    // Still published: the Ministry takes part, it just has no places here.
-    expect(schedule).toMatchObject({ published: true, events: [] });
-  });
-
   it('counts open places only on upcoming Shifts', async () => {
     const f = createHarness();
     const threePlaces = new ShiftRequirement({

@@ -794,93 +794,90 @@ export class DbVolunteerManager implements IVolunteerManager {
 
     // Places a Volunteer could still be asked to fill: upcoming, live Shifts only.
     let openPlaces = 0;
-    const events = eventData
-      .map(
-        ({
-          event,
-          cancelledShiftIds,
-          shifts,
-          requirements,
-          assignments: eventAssignments,
-        }) => {
-          const rows = shifts.flatMap((shift) => {
-            const shiftAssignments = eventAssignments.filter(
-              (assignment) => assignment.shiftId === shift.id,
-            );
-            const shiftRequirements = requirements.filter(
-              (requirement) => requirement.shiftId === shift.id,
-            );
-            const shiftIdentity = {
-              shiftId: shift.id as string,
-              // The client formats an unlabelled Shift's time in the Church Timezone.
-              shiftLabel: shift.label ?? null,
-              shiftStart: shift.startTime,
-              shiftEnd: shift.endTime,
-            };
-            return shiftRequirements.flatMap((requirement) => {
-              const { bound, openCount } = projectRequirementCoverage({
-                requirement,
-                assignments: shiftAssignments,
-              });
-              const roleName =
-                roleNames.get(requirement.roleId as string) ?? 'Unknown role';
-              const place = {
-                ...shiftIdentity,
-                sectorName: requirement.sectorName,
-                roleName,
-                cancelled: cancelledShiftIds.has(shift.id as string),
-              };
-              if (
-                !place.cancelled &&
-                !hasStarted({ startTime: shift.startTime, at: now })
-              ) {
-                openPlaces += openCount;
-              }
-              const assignmentRows = bound
-                .map((assignment) => ({
-                  id: assignment.volunteerId as string,
-                  volunteerDisplayName: scheduleVolunteerName(
-                    volunteerNames.get(assignment.volunteerId as string),
-                  ),
-                  // Only the caller's own place links to its Assignment.
-                  own:
-                    assignment.volunteerId === volunteerId
-                      ? { assignmentId: assignment.id as string }
-                      : null,
-                }))
-                // Alphabetical, as on the Assignment detail roster.
-                .sort(
-                  (a, b) =>
-                    (a.volunteerDisplayName ?? '').localeCompare(
-                      b.volunteerDisplayName ?? '',
-                    ) || a.id.localeCompare(b.id),
-                )
-                .map(({ volunteerDisplayName, own }) => ({
-                  ...place,
-                  volunteerDisplayName,
-                  isYou: own !== null,
-                  ...own,
-                }));
-              const openRows = Array.from({ length: openCount }, () => ({
-                ...place,
-                isYou: false,
-              }));
-              return [...assignmentRows, ...openRows];
-            });
-          });
-          return {
-            eventId: event.id as string,
-            title: event.title,
-            start: event.start,
-            end: event.end,
-            cancelled: event.status === 'cancelled',
-            assignmentCount: eventAssignments.length,
-            rows,
+    const events = eventData.map(
+      ({
+        event,
+        cancelledShiftIds,
+        shifts,
+        requirements,
+        assignments: eventAssignments,
+      }) => {
+        const rows = shifts.flatMap((shift) => {
+          const shiftAssignments = eventAssignments.filter(
+            (assignment) => assignment.shiftId === shift.id,
+          );
+          const shiftRequirements = requirements.filter(
+            (requirement) => requirement.shiftId === shift.id,
+          );
+          const shiftIdentity = {
+            shiftId: shift.id as string,
+            // The client formats an unlabelled Shift's time in the Church Timezone.
+            shiftLabel: shift.label ?? null,
+            shiftStart: shift.startTime,
+            shiftEnd: shift.endTime,
           };
-        },
-      )
-      // An Event with no places for this Ministry has nothing to show, unless it says "cancelled".
-      .filter(({ rows, cancelled }) => rows.length > 0 || cancelled);
+          return shiftRequirements.flatMap((requirement) => {
+            const { bound, openCount } = projectRequirementCoverage({
+              requirement,
+              assignments: shiftAssignments,
+            });
+            const roleName =
+              roleNames.get(requirement.roleId as string) ?? 'Unknown role';
+            const place = {
+              ...shiftIdentity,
+              sectorName: requirement.sectorName,
+              roleName,
+              cancelled: cancelledShiftIds.has(shift.id as string),
+            };
+            if (
+              !place.cancelled &&
+              !hasStarted({ startTime: shift.startTime, at: now })
+            ) {
+              openPlaces += openCount;
+            }
+            const assignmentRows = bound
+              .map((assignment) => ({
+                id: assignment.volunteerId as string,
+                volunteerDisplayName: scheduleVolunteerName(
+                  volunteerNames.get(assignment.volunteerId as string),
+                ),
+                // Only the caller's own place links to its Assignment.
+                own:
+                  assignment.volunteerId === volunteerId
+                    ? { assignmentId: assignment.id as string }
+                    : null,
+              }))
+              // Alphabetical, as on the Assignment detail roster.
+              .sort(
+                (a, b) =>
+                  (a.volunteerDisplayName ?? '').localeCompare(
+                    b.volunteerDisplayName ?? '',
+                  ) || a.id.localeCompare(b.id),
+              )
+              .map(({ volunteerDisplayName, own }) => ({
+                ...place,
+                volunteerDisplayName,
+                isYou: own !== null,
+                ...own,
+              }));
+            const openRows = Array.from({ length: openCount }, () => ({
+              ...place,
+              isYou: false,
+            }));
+            return [...assignmentRows, ...openRows];
+          });
+        });
+        return {
+          eventId: event.id as string,
+          title: event.title,
+          start: event.start,
+          end: event.end,
+          cancelled: event.status === 'cancelled',
+          assignmentCount: eventAssignments.length,
+          rows,
+        };
+      },
+    );
 
     return {
       ministryId: ministry.id as string,

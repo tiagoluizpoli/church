@@ -168,6 +168,7 @@ describe('volunteerMapper', () => {
                 sectorName: 'Sanctuary',
                 roleName: 'Vocalist',
                 cancelled: false,
+                isYou: false,
               },
             ],
           },

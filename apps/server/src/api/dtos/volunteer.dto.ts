@@ -241,6 +241,8 @@ const ministryScheduleEventResponseSchema = z.object({
       roleName: z.string(),
       cancelled: z.boolean(),
       volunteerDisplayName: z.string().optional(),
+      isYou: z.boolean(),
+      assignmentId: z.string().optional(),
     }),
   ),
 });

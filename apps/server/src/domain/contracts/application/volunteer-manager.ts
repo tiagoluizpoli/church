@@ -157,6 +157,10 @@ export interface MinistryScheduleRow {
   cancelled: boolean;
   /** Absent for an unfilled place ('Open'). */
   volunteerDisplayName?: string;
+  /** The caller holds this place. */
+  isYou: boolean;
+  /** Present only on the caller's own places, to link to the Assignment. */
+  assignmentId?: string;
 }
 
 export interface MinistryScheduleEvent {

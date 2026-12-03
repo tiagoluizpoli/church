@@ -32226,6 +32226,10 @@ paths:
                                 type: boolean
                               volunteerDisplayName:
                                 type: string
+                              isYou:
+                                type: boolean
+                              assignmentId:
+                                type: string
                             required:
                               - shiftId
                               - shiftLabel
@@ -32234,6 +32238,7 @@ paths:
                               - sectorName
                               - roleName
                               - cancelled
+                              - isYou
                             additionalProperties: false
                       required:
                         - eventId

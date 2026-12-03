@@ -592,7 +592,11 @@ describe('GET /volunteer/ministries/:ministryId/schedule (database-backed)', () 
       shiftId: seeded.shift.id,
       shiftLabel: 'Morning',
       volunteerDisplayName: 'Maria L.',
+      isYou: true,
+      assignmentId: expect.any(String),
     });
+    expect(event.rows[1]).toMatchObject({ isYou: false });
+    expect(event.rows[1]).not.toHaveProperty('assignmentId');
   });
 });
 

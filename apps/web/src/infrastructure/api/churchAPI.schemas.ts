@@ -13644,6 +13644,8 @@ export type GetMinistrySchedule200EventsItemRowsItem = {
   roleName: string;
   cancelled: boolean;
   volunteerDisplayName?: string;
+  isYou: boolean;
+  assignmentId?: string;
 };
 
 export type GetMinistrySchedule200EventsItem = {

@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import type {
-  GetMinistrySchedule200,
-  GetPublishedVolunteerSchedule200,
-} from '@/infrastructure/api/churchAPI.schemas';
+  CachedAssignmentDetail,
+  CachedMySchedule,
+} from './my-schedule-schemas.types';
+import type { GetMinistrySchedule200 } from '@/infrastructure/api/churchAPI.schemas';
+
+// Readers of the list's stored copy import its type from here.
+export type { CachedMySchedule } from './my-schedule-schemas.types';
 
 /** Runtime narrowing for stored copies of the reads; `satisfies` keeps them tied to the generated types. */
 const assignmentSchema = z.object({
@@ -29,16 +33,6 @@ const scheduleSummarySchema = z.object({
   cycleId: z.string(),
   cycleName: z.string(),
 });
-
-export type CachedMySchedule = Omit<
-  GetPublishedVolunteerSchedule200,
-  'counts' | 'next' | 'options'
-> &
-  Partial<
-    Pick<GetPublishedVolunteerSchedule200, 'counts' | 'next' | 'options'>
-  > & {
-    fetchedAt: string;
-  };
 
 export const cachedMyScheduleSchema = z.object({
   assignments: z.array(assignmentSchema),
@@ -91,3 +85,35 @@ export const cachedMinistryScheduleSchema = z.object({
     }),
   ),
 }) satisfies z.ZodType<GetMinistrySchedule200>;
+
+export const cachedAssignmentDetailSchema = z.object({
+  assignmentId: z.string(),
+  eventId: z.string(),
+  eventTitle: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  cycleId: z.string(),
+  ministryId: z.string(),
+  ministryName: z.string(),
+  sectorName: z.string(),
+  roleName: z.string(),
+  leaderName: z.string().nullable(),
+  roster: z.array(
+    z.object({
+      sectorName: z.string(),
+      roleName: z.string(),
+      people: z.array(z.object({ name: z.string(), isYou: z.boolean() })),
+      openCount: z.number(),
+    }),
+  ),
+  swapRequest: z
+    .object({
+      id: z.string(),
+      status: z.enum(['open', 'withdrawn', 'covered', 'kept', 'expired']),
+      note: z.string().nullable(),
+      reply: z.string().nullable(),
+      raisedAt: z.string(),
+    })
+    .nullable(),
+  fetchedAt: z.string(),
+}) satisfies z.ZodType<CachedAssignmentDetail>;

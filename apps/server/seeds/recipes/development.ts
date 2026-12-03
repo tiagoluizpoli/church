@@ -3,6 +3,7 @@ import {
   addCalendarDays,
   type CalendarDay,
   parseTimeOfDay,
+  toDate,
   toInstant,
 } from '@church/time';
 import { hashPassword } from 'better-auth/crypto';
@@ -30,7 +31,12 @@ import {
 } from '../builders/church';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildAuthenticatableUser } from '../builders/identity';
-import { buildMinistry, buildRole, buildSector } from '../builders/ministry';
+import {
+  buildMinistry,
+  buildMinistryInvitation,
+  buildRole,
+  buildSector,
+} from '../builders/ministry';
 import { buildNotification } from '../builders/notification';
 import { buildMinistryMembership, buildVolunteer } from '../builders/volunteer';
 import type { SeededChurchSummary, SeedRecipe, SeedWriter } from '../recipe';
@@ -382,11 +388,61 @@ interface LoadMemberInboxInput {
   userIdByEmail: Map<string, string>;
 }
 
+interface MemberInboxInvitationsInput {
+  blueprint: ChurchDirectoryBlueprint;
+}
+
+/** A Ministry Invitation the ChurchAdmin accepted, and the Roles it granted. */
+export interface MemberInboxInvitation {
+  ministry: MinistryBlueprint;
+  roleNames: readonly string[];
+}
+
 /**
- * Seeds each ChurchAdmin's private inbox, an admin with no Volunteer
- * profile, with one unread and one read Ministry invitation Notification
- * naming a Ministry of their own Church — enough to see the bell, the
- * unread count and the detail sheet, and never another Church's inbox.
+ * The Ministry Invitations behind the ChurchAdmin's inbox: the Church's first
+ * two Ministries, each granting its last-declared Role (Auxiliar in Kids,
+ * not Líder) as a plain volunteer.
+ */
+export function memberInboxInvitations({
+  blueprint,
+}: MemberInboxInvitationsInput): MemberInboxInvitation[] {
+  return blueprint.ministries.slice(0, 2).map((ministry) => ({
+    ministry,
+    roleNames: ministry.roles.slice(-1),
+  }));
+}
+
+interface InvitationLeaderInput {
+  ministry: MinistryBlueprint;
+  userIdByEmail: Map<string, string>;
+}
+
+/** The Ministry's first leader, who sent the seeded invitation. */
+function invitingLeader({
+  ministry,
+  userIdByEmail,
+}: InvitationLeaderInput): string {
+  const leader = ministry.schedule.find((group) => group.seat.ministryLeader)
+    ?.people[0];
+  if (!leader) {
+    throw new Error(
+      `Development blueprint Ministry ${ministry.name} has no leader to invite.`,
+    );
+  }
+  return requireId({
+    ids: userIdByEmail,
+    key: leader.email,
+    description: `User ${leader.email}`,
+  });
+}
+
+/**
+ * Seeds each ChurchAdmin's private inbox with one unread and one read
+ * Ministry invitation Notification naming a Ministry of their own Church —
+ * enough to see the bell, the unread count and the detail sheet, and never
+ * another Church's inbox. Each points to a real Ministry Invitation the
+ * admin accepted, so they hold its Ministry Membership through a Volunteer
+ * profile of their own.
  */
 async function loadMemberInbox({
   db,
@@ -402,15 +458,72 @@ async function loadMemberInbox({
     description: `User ${blueprint.churchAdmin.email}`,
   });
   const noon = parseTimeOfDay({ value: '12:00' });
+  const evening = parseTimeOfDay({ value: '18:00' });
   const sentOn = (days: number) =>
     toInstant({
       day: addCalendarDays({ day: anchor, days }),
       time: noon,
       timeZone: blueprint.church.timezone,
     });
-  let index = 0;
-  for (const [ministryName, structure] of ministries) {
-    if (index === 2) break;
+  const adminVolunteer = await buildVolunteer({
+    db,
+    churchId: church.id,
+    userId,
+    id: deriveSeedId({
+      kind: 'volunteer',
+      parentIds: [church.id, userId],
+    }),
+  });
+  for (const [
+    index,
+    { ministry: ministryBlueprint, roleNames },
+  ] of memberInboxInvitations({ blueprint }).entries()) {
+    const structure = requireMinistryIds({
+      ministries,
+      name: ministryBlueprint.name,
+    });
+    const sentAt = sentOn(-1 - index);
+    const acceptedAt = toInstant({
+      day: addCalendarDays({ day: anchor, days: -1 - index }),
+      time: evening,
+      timeZone: blueprint.church.timezone,
+    });
+    const roleIds = roleNames.map((name) =>
+      requireId({
+        ids: structure.roleIdByName,
+        key: name,
+        description: `Role ${name}`,
+      }),
+    );
+    const invitation = await buildMinistryInvitation({
+      db,
+      churchId: church.id,
+      ministryId: structure.ministryId,
+      inviteeUserId: userId,
+      inviterId: invitingLeader({ ministry: ministryBlueprint, userIdByEmail }),
+      id: deriveSeedId({
+        kind: 'ministry-invitation',
+        parentIds: [church.id, userId, structure.ministryId],
+      }),
+      ministryAccessLevel: 'volunteer',
+      status: 'accepted',
+      roleIds,
+      createdAt: toDate({ instant: sentAt }),
+      acceptedAt: toDate({ instant: acceptedAt }),
+      expiresAt: toDate({ instant: sentOn(6 - index) }),
+    });
+    await buildMinistryMembership({
+      db,
+      churchId: church.id,
+      volunteerId: adminVolunteer.id,
+      ministryId: structure.ministryId,
+      id: deriveSeedId({
+        kind: 'ministry-membership',
+        parentIds: [structure.ministryId, adminVolunteer.id],
+      }),
+      ministryAccessLevel: invitation.ministryAccessLevel,
+      roleIds,
+    });
     await buildNotification({
       db,
       userId,
@@ -426,19 +539,31 @@ async function loadMemberInbox({
       payload: {
         kind: 'ministry_invitation',
         data: {
-          ministryInvitationId: deriveSeedId({
-            kind: 'notification-ministry-invitation',
-            parentIds: [church.id, userId, structure.ministryId],
-          }),
+          ministryInvitationId: invitation.id,
           ministryId: structure.ministryId,
-          ministryName,
+          ministryName: ministryBlueprint.name,
         },
       },
-      createdAt: sentOn(-1 - index),
+      createdAt: sentAt,
       readAt: index === 0 ? undefined : sentOn(-index),
     });
-    index += 1;
   }
+}
+
+interface RequireMinistryIdsInput {
+  ministries: Map<string, SeededMinistryIds>;
+  name: string;
+}
+
+function requireMinistryIds({
+  ministries,
+  name,
+}: RequireMinistryIdsInput): SeededMinistryIds {
+  const structure = ministries.get(name);
+  if (!structure) {
+    throw new Error(`Development blueprint names an unknown Ministry ${name}.`);
+  }
+  return structure;
 }
 
 /**

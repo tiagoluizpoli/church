@@ -167,7 +167,10 @@ test.describe('DL#107 — an existing Church Member redeems a Ministry Invitatio
     await page.goto(invitation.redemptionPath);
     await expect(
       page.getByText(
-        m.ministry_invitation_unavailable_description({}, { locale: 'pt-BR' }),
+        m.ministry_invitation_unavailable_signed_in_description(
+          {},
+          { locale: 'pt-BR' },
+        ),
       ),
     ).toBeVisible();
   });

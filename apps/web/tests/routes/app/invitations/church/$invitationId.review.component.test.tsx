@@ -1,6 +1,12 @@
+import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
+import {
+  callerCapabilitiesApiMock,
+  callerCapabilitiesFixture,
+} from '@/tests/setup/caller-capabilities';
 import { renderRoute } from '@/tests/setup/render-route';
 
 interface SignOutOptions {
@@ -17,6 +23,8 @@ const declineChurchInvitation = vi.fn();
 const getMinistryInvitationStatus = vi.fn();
 const listActiveChurchOptions = vi.fn();
 const selectActiveChurch = vi.fn();
+const getActiveChurchStatus = vi.fn();
+const getNotifications = vi.fn();
 
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
@@ -28,7 +36,12 @@ vi.mock('@/lib/auth-client', () => ({
   },
 }));
 
-vi.mock('@/utils/api-instances', () => ({
+vi.mock('@/utils/api-instances', async () => ({
+  callerCapabilitiesApi: (await import('@/tests/setup/caller-capabilities'))
+    .callerCapabilitiesApiMock,
+  notificationsApi: {
+    getNotifications: (...args: unknown[]) => getNotifications(...args),
+  },
   redemptionApi: {
     getChurchInvitationReviewStatus: (...args: unknown[]) =>
       getChurchInvitationReviewStatus(...args),
@@ -40,6 +53,8 @@ vi.mock('@/utils/api-instances', () => ({
       getMinistryInvitationStatus(...args),
   },
   activeChurchApi: {
+    getActiveChurchStatus: (...args: unknown[]) =>
+      getActiveChurchStatus(...args),
     listActiveChurchOptions: (...args: unknown[]) =>
       listActiveChurchOptions(...args),
     selectActiveChurch: (...args: unknown[]) => selectActiveChurch(...args),
@@ -64,6 +79,22 @@ const CHURCH_OPTION = {
   lastOpenedAt: null,
 };
 
+/** The Active Church shell: its name and reachable sections in the sidebar, the bell in both headers. */
+async function expectChurchShell({ churchName }: { churchName: string }) {
+  const sidebar = await screen.findByTestId('sidebar');
+  expect(await within(sidebar).findByText(churchName)).toBeVisible();
+  expect(
+    await within(sidebar).findByRole('link', { name: m.nav_people() }),
+  ).toBeVisible();
+  expect(
+    within(sidebar).getByRole('link', { name: m.nav_church_settings() }),
+  ).toBeVisible();
+  // One bell in the mobile header, one in the desktop header.
+  expect(
+    screen.getAllByRole('button', { name: m.notification_bell_label() }),
+  ).toHaveLength(2);
+}
+
 async function setup() {
   const { default: userEvent } = await import('@testing-library/user-event');
   return { user: userEvent.setup(), ...renderRoute({ initialPath: PATH }) };
@@ -81,6 +112,11 @@ describe('the signed-in Church Invitation review route', () => {
     getSession.mockResolvedValue({
       data: { user: { id: 'u1' }, session: {} },
     });
+    getActiveChurchStatus.mockResolvedValue(resolvedActiveChurchStatus());
+    callerCapabilitiesApiMock.getCallerCapabilities.mockReturnValue(
+      new Promise(() => undefined),
+    );
+    getNotifications.mockReturnValue(new Promise(() => undefined));
   });
 
   it('shows a shared skeleton while loading', async () => {
@@ -113,6 +149,71 @@ describe('the signed-in Church Invitation review route', () => {
     expect(getChurchInvitationReviewStatus).toHaveBeenCalledWith(
       'invitation-1',
     );
+  });
+
+  it('with a resolved Active Church, shows that Church, the sections the caller can reach and the bell', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        { ...CHURCH_OPTION, churchId: 'church-1', name: 'Grace Chapel' },
+      ],
+    });
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true }),
+    );
+    await setup();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
+      }),
+    ).toBeVisible();
+    await expectChurchShell({ churchName: 'Grace Chapel' });
+  });
+
+  it('with no Active Church, shows the review as the full-screen card with no sidebar', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    getActiveChurchStatus.mockResolvedValue({ status: 'no_membership' });
+    await setup();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(appConfig.appName)).toBeVisible();
+    expect(screen.queryByRole('link', { name: m.nav_home() })).toBeNull();
+    expect(
+      screen.queryByRole('navigation', { name: m.shell_breadcrumb() }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: m.notification_bell_label() }),
+    ).toBeNull();
+  });
+
+  it('on an unavailable status with a resolved Active Church, keeps that Church shell and offers no Entrar', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue({ kind: 'unavailable' });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        { ...CHURCH_OPTION, churchId: 'church-1', name: 'Grace Chapel' },
+      ],
+    });
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true }),
+    );
+    await setup();
+
+    expect(
+      await screen.findByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
+    ).toBeVisible();
+    await expectChurchShell({ churchName: 'Grace Chapel' });
+    const page = screen.getByRole('main');
+    expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
   });
 
   it('replaces itself with the Ministry review on paired', async () => {
@@ -183,19 +284,83 @@ describe('the signed-in Church Invitation review route', () => {
     expect(router.state.location.search).toEqual({ redirect: PATH });
   });
 
-  it('shows the unavailable recovery with a Log in link back to the review', async () => {
-    getChurchInvitationReviewStatus.mockResolvedValue({ kind: 'unavailable' });
+  const UNAVAILABLE_STATES = [
+    {
+      state: 'an unavailable status',
+      arrange: () =>
+        getChurchInvitationReviewStatus.mockResolvedValue({
+          kind: 'unavailable',
+        }),
+    },
+    {
+      state: 'a failed status request',
+      arrange: () =>
+        getChurchInvitationReviewStatus.mockRejectedValue(new Error('gone')),
+    },
+  ];
+
+  it.each(
+    UNAVAILABLE_STATES,
+  )('on $state, says to ask for a new invitation and offers Voltar, not Entrar', async ({
+    arrange,
+  }) => {
+    arrange();
     await setup();
 
     expect(
-      await screen.findByText(m.ministry_invitation_unavailable_title()),
+      await screen.findByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
     ).toBeVisible();
-    const hrefs = screen
-      .getAllByRole('link', { name: m.ministry_invitation_login() })
-      .map((link) => link.getAttribute('href'));
-    expect(hrefs).toContainEqual(
-      expect.stringContaining(encodeURIComponent(PATH)),
+    // The page content, not the shell's user menu.
+    const page = screen.getByRole('main');
+    expect(
+      within(page).getByRole('button', { name: m.ministry_invitation_back() }),
+    ).toBeVisible();
+    expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
+    expect(within(page).queryByText(/Entre com o login/)).toBeNull();
+  });
+
+  it.each(
+    UNAVAILABLE_STATES,
+  )('on $state reached from another page, Voltar returns to that page', async ({
+    arrange,
+  }) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    arrange();
+
+    const { router } = renderRoute({ initialPath: '/app/notifications' });
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
+    await router.navigate({
+      to: '/app/invitations/church/$invitationId/review',
+      params: { invitationId: 'invitation-1' },
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_invitation_back() }),
     );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
+  });
+
+  it.each(
+    UNAVAILABLE_STATES,
+  )('on $state opened directly, Voltar goes to Início', async ({ arrange }) => {
+    arrange();
+    const { user, router } = await setup();
+
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_invitation_back() }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
   });
 
   it('accepts with the review token, then lands home in the invited Church', async () => {
@@ -315,7 +480,7 @@ describe('the signed-in Church Invitation review route', () => {
     ).toBeEnabled();
   });
 
-  it('on a terminal failure, says the invitation is unavailable and disables Accept', async () => {
+  it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
     getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
     acceptChurchInvitation.mockResolvedValue({
       kind: 'terminal-failure',
@@ -325,9 +490,11 @@ describe('the signed-in Church Invitation review route', () => {
 
     await clickAccept(user);
 
-    expect(
-      await screen.findByText(m.ministry_invitation_unavailable_description()),
-    ).toBeVisible();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      m.ministry_invitation_unavailable_signed_in_description(),
+    );
+    expect(within(alert).queryByText(/Entre com o login/)).toBeNull();
     expect(
       screen.getByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeDisabled();

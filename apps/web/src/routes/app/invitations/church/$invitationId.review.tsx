@@ -5,7 +5,6 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
-import { AppShell } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,6 +13,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
   AlreadyAcceptedNotice,
@@ -24,7 +24,11 @@ import {
   UnavailableNotice,
   WrongLoginNotice,
 } from '@/features/invitations/components/invitation-review-parts';
-import type { AcceptChurchInvitation200 } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  AcceptFailure,
+  ChurchInvitationReviewContentProps,
+  ReturnTargetInput,
+} from '@/routes/app/invitations/church/-church-invitation-review.types';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { randomId } from '@/shared/utils/id';
@@ -36,22 +40,13 @@ export const Route = createFileRoute(
   component: ChurchInvitationReviewRoute,
 });
 
-interface AcceptFailureKinds {
-  kind: 'retryable-failure' | 'terminal-failure' | 'identity-mismatch';
-}
-
-type AcceptFailure = Extract<AcceptChurchInvitation200, AcceptFailureKinds>;
-
-interface ReturnTargetInput {
-  invitationId: string;
-}
-
 function returnTarget({ invitationId }: ReturnTargetInput): string {
   return `/app/invitations/church/${invitationId}/review`;
 }
 
 function ChurchInvitationReviewRoute() {
   const { invitationId } = Route.useParams();
+  const { session } = Route.useRouteContext();
   // The path's own segments are not crumbs: Home › Church invitation.
   const breadcrumbOverrides = [
     { segment: 'invitations', label: null },
@@ -61,16 +56,15 @@ function ChurchInvitationReviewRoute() {
   ];
 
   return (
-    <AppShell breadcrumbOverrides={breadcrumbOverrides} notificationBell={null}>
+    <InvitationFrame
+      userId={session.data?.user.id ?? null}
+      breadcrumbOverrides={breadcrumbOverrides}
+    >
       <WorkspacePage>
         <ChurchInvitationReviewContent invitationId={invitationId} />
       </WorkspacePage>
-    </AppShell>
+    </InvitationFrame>
   );
-}
-
-interface ChurchInvitationReviewContentProps {
-  invitationId: string;
 }
 
 function ChurchInvitationReviewContent({
@@ -153,14 +147,14 @@ function ChurchInvitationReviewContent({
     return throttled ? (
       <ThrottledNotice onRetry={() => statusQuery.refetch()} />
     ) : (
-      <UnavailableNotice returnTo={returnTarget({ invitationId })} />
+      <UnavailableNotice />
     );
   }
 
   const status = statusQuery.data;
 
   if (!status || status.kind === 'unavailable') {
-    return <UnavailableNotice returnTo={returnTarget({ invitationId })} />;
+    return <UnavailableNotice />;
   }
 
   // A pending Ministry half: the Ministry review covers the whole offer.
@@ -271,7 +265,7 @@ function ChurchInvitationReviewContent({
           <p className="text-muted-foreground">
             {canRetry
               ? m.church_invitation_review_accept_retry_description()
-              : m.ministry_invitation_unavailable_description()}
+              : m.ministry_invitation_unavailable_signed_in_description()}
           </p>
         </Alert>
       ) : null}

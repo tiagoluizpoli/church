@@ -71,6 +71,9 @@ const ministryRowSchema = z.object({
   roleName: z.string(),
   cancelled: z.boolean().default(false),
   volunteerDisplayName: z.string().optional(),
+  // Absent from a copy cached before rows said whose they are.
+  isYou: z.boolean().default(false),
+  assignmentId: z.string().optional(),
 });
 
 export const cachedMinistryScheduleSchema = z.object({

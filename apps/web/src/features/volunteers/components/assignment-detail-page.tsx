@@ -191,6 +191,7 @@ function AssignmentFacts({ detail }: AssignmentFactsProps) {
           <Link
             to="/app/my-schedule/$ministryId/$cycleId"
             params={{ ministryId, cycleId }}
+            search={{ from: detail.assignmentId }}
             className="radius-control -ml-2 inline-flex min-h-11 items-center px-2 font-medium text-primary text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             {m.assignment_full_schedule()}
@@ -203,6 +204,7 @@ function AssignmentFacts({ detail }: AssignmentFactsProps) {
           <Link
             to="/app/my-schedule/$ministryId/$cycleId"
             params={{ ministryId, cycleId }}
+            search={{ from: detail.assignmentId }}
             className={buttonVariants({ variant: 'outline', size: 'touch' })}
           >
             {m.assignment_full_schedule()}

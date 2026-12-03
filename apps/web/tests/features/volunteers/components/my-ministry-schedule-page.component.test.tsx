@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { setLocale } from '@church/i18n/runtime';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MyMinistrySchedulePage } from '@/features/volunteers/components/my-ministry-schedule-page';
@@ -11,8 +11,18 @@ import { renderWithProviders } from '@/tests/setup/render';
 const api = vi.hoisted(() => ({ getMinistrySchedule: vi.fn() }));
 vi.mock('@/utils/api-instances', () => ({ volunteerApi: api }));
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
-    <a href={to}>{children}</a>
+  Link: ({
+    to,
+    children,
+    className,
+  }: {
+    to: string;
+    children: React.ReactNode;
+    className?: string;
+  }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
   ),
 }));
 
@@ -26,29 +36,31 @@ const SCHEDULE: GetMinistrySchedule200 = {
     {
       eventId: 'sunday',
       title: 'Sunday Service',
-      start: '2026-10-11T12:00:00.000Z',
-      end: '2026-10-11T14:00:00.000Z',
+      start: '2027-10-10T12:00:00.000Z',
+      end: '2027-10-10T14:00:00.000Z',
       cancelled: false,
       assignmentCount: 1,
       rows: [
         {
           shiftId: 'shift-1',
-          shiftStart: '2026-10-11T12:00:00.000Z',
-          shiftEnd: '2026-10-11T13:00:00.000Z',
+          shiftStart: '2027-10-10T12:00:00.000Z',
+          shiftEnd: '2027-10-10T13:00:00.000Z',
           shiftLabel: 'Morning',
           sectorName: 'Babies Room',
           roleName: 'Teacher',
           cancelled: false,
           volunteerDisplayName: 'Alice T.',
+          isYou: false,
         },
         {
           shiftId: 'shift-1',
-          shiftStart: '2026-10-11T12:00:00.000Z',
-          shiftEnd: '2026-10-11T13:00:00.000Z',
+          shiftStart: '2027-10-10T12:00:00.000Z',
+          shiftEnd: '2027-10-10T13:00:00.000Z',
           shiftLabel: 'Morning',
           sectorName: 'Kids Room',
           roleName: 'Teacher',
           cancelled: false,
+          isYou: false,
         },
       ],
     },
@@ -94,7 +106,9 @@ describe.each([
     expect(screen.getByText('Night Service').className).not.toContain(
       'line-through',
     );
-    expect(screen.getByText('Evening').className).toContain('line-through');
+    expect(
+      screen.getByRole('heading', { level: 4, name: /Evening/ }).className,
+    ).toContain('line-through');
     expect(screen.getAllByText(m.event_status_cancelled())).toHaveLength(2);
   });
 
@@ -103,7 +117,7 @@ describe.each([
     renderPage();
 
     expect(await screen.findByText('Sunday Service')).toBeTruthy();
-    expect(screen.getByText('Morning')).toBeTruthy();
+    expect(screen.getByText(/Morning/)).toBeTruthy();
     expect(
       screen.getByText(
         m.my_schedule_ministry_sector_role({
@@ -113,7 +127,7 @@ describe.each([
       ),
     ).toBeTruthy();
     expect(screen.getByText('Alice T.')).toBeTruthy();
-    expect(screen.getByText(m.my_schedule_ministry_open_place())).toBeTruthy();
+    expect(screen.getByText(m.my_schedule_ministry_open_one())).toBeTruthy();
     expect(screen.queryByText(/confirmed|pending|declined/i)).toBeNull();
     expect(api.getMinistrySchedule).toHaveBeenCalledWith('kids', {
       cycleId: 'october',
@@ -137,7 +151,9 @@ describe.each([
     );
 
     // 12:00Z–13:00Z is 09:00–10:00 in São Paulo, as on the Assignment page.
-    expect(await screen.findByText('09:00–10:00')).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 4, name: '09:00–10:00' }),
+    ).toBeTruthy();
   });
 
   it('groups rows per Shift, not per Event time block', async () => {
@@ -154,8 +170,8 @@ describe.each([
       ],
     });
     renderPage();
-    expect(await screen.findByText('Morning')).toBeTruthy();
-    expect(screen.getByText('Late')).toBeTruthy();
+    expect(await screen.findByText(/Morning/)).toBeTruthy();
+    expect(screen.getByText(/Late/)).toBeTruthy();
   });
 
   it('says the schedule is not published yet', async () => {
@@ -220,11 +236,123 @@ describe('MyMinistrySchedulePage layout', () => {
       { churchTimezone: 'America/Sao_Paulo' },
     );
     // The suite renders in pt-BR, the shipped default.
-    expect(await screen.findByText('dom 11 out · 09:00–11:00')).toBeTruthy();
+    expect(await screen.findByText('dom 10 out · 09:00–11:00')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Minha escala' })).toHaveAttribute(
       'href',
       '/app/my-schedule',
     );
+  });
+});
+
+describe('MyMinistrySchedulePage your shifts', () => {
+  const [event] = SCHEDULE.events;
+  const [alice, open] = event.rows;
+  const mine = {
+    ...alice,
+    volunteerDisplayName: 'Rafael M.',
+    isYou: true,
+    assignmentId: 'assignment-1',
+  };
+
+  it('lists your shifts first, each linking to its Assignment', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [{ ...event, rows: [mine, open] }],
+    });
+    renderPage();
+
+    const yours = await screen.findByRole('region', {
+      name: m.my_schedule_ministry_yours_heading(),
+    });
+    expect(
+      within(yours).getByRole('link', { name: /Sunday Service/ }),
+    ).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
+    // In the full schedule your name is marked, not only listed.
+    const you = screen.getByText('Rafael M.', { selector: '[aria-current]' });
+    expect(you).toHaveTextContent(m.assignment_roster_you());
+  });
+
+  it('leaves the section out when you serve in none of it', async () => {
+    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+    renderPage();
+
+    expect(await screen.findByText('Sunday Service')).toBeTruthy();
+    expect(
+      screen.queryByRole('region', {
+        name: m.my_schedule_ministry_yours_heading(),
+      }),
+    ).toBeNull();
+  });
+
+  it('names a Sector · Role once, with its people inline and open places counted', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: [
+            alice,
+            { ...alice, volunteerDisplayName: 'Bruno D.' },
+            { ...open, sectorName: alice.sectorName },
+            { ...open, sectorName: alice.sectorName },
+          ],
+        },
+      ],
+    });
+    renderPage();
+
+    const line = (await screen.findByText('Alice T.')).closest('li');
+    expect(line).toHaveTextContent(
+      `Babies Room · TeacherAlice T., Bruno D. · ${m.my_schedule_ministry_open_many({ count: 2 })}`,
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('goes back to the shift you came from', async () => {
+    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+    renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        fromAssignmentId="assignment-1"
+      />,
+    );
+
+    expect(
+      await screen.findByRole('link', {
+        name: m.my_schedule_ministry_back_to_shift(),
+      }),
+    ).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
+    expect(
+      screen.queryByRole('link', { name: m.nav_my_schedule() }),
+    ).toBeNull();
+  });
+
+  it('folds an Event that already happened', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          start: '2020-01-05T12:00:00.000Z',
+          end: '2020-01-05T14:00:00.000Z',
+        },
+      ],
+    });
+    renderPage();
+
+    const title = await screen.findByText('Sunday Service');
+    expect(title.closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText(m.my_schedule_ministry_past())).toBeTruthy();
+  });
+
+  it('says when a published schedule has nothing in it', async () => {
+    api.getMinistrySchedule.mockResolvedValue({ ...SCHEDULE, events: [] });
+    renderPage();
+
+    expect(
+      await screen.findByText(m.my_schedule_ministry_no_events()),
+    ).toBeTruthy();
   });
 });
 

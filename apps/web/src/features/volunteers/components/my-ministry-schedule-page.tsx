@@ -11,6 +11,15 @@ import {
 } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
 import { cachedMinistryScheduleSchema } from '../lib/my-schedule-schemas';
+import type {
+  EventSectionProps,
+  MyMinistrySchedulePageProps,
+  PlaceLineProps,
+  ScheduleRow,
+  ShiftGroup,
+  WhenInput,
+  YourShiftsProps,
+} from './my-ministry-schedule-page.types';
 import { MyScheduleBackLink } from './my-schedule-back-link';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -22,7 +31,6 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import type { GetMinistrySchedule200 } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -30,28 +38,12 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
 import { volunteerApi } from '@/utils/api-instances';
 
-export interface MyMinistrySchedulePageProps {
-  ministryId: string;
-  cycleId: string;
-  /** The Assignment the Volunteer came from; the way back returns there. */
-  fromAssignmentId?: string;
-}
-
-type ScheduleEvent = GetMinistrySchedule200['events'][number];
-type ScheduleRow = ScheduleEvent['rows'][number];
-
 /** The page's read; the breadcrumb hook observes the same key. */
 export const myMinistryScheduleKey = ({
   ministryId,
   cycleId,
 }: Pick<MyMinistrySchedulePageProps, 'ministryId' | 'cycleId'>) =>
   ['my-ministry-schedule', ministryId, cycleId] as const;
-
-interface WhenInput {
-  start: string;
-  end: string;
-  timeZone: string;
-}
 
 /** `09:00–10:00` in the Church Timezone. */
 function timeRange({ start, end, timeZone }: WhenInput): string {
@@ -64,22 +56,6 @@ function dayAndTime({ start, end, timeZone }: WhenInput): string {
     relativeDayName({ startTime: start, timeZone }) ??
     assignmentDayLabel({ startTime: start, timeZone });
   return `${day} · ${timeRange({ start, end, timeZone })}`;
-}
-
-interface PlaceGroup {
-  sectorName: string;
-  roleName: string;
-  people: { name: string; isYou: boolean }[];
-  openCount: number;
-}
-
-interface ShiftGroup {
-  shiftId: string;
-  label: string | null;
-  start: string;
-  end: string;
-  cancelled: boolean;
-  places: PlaceGroup[];
 }
 
 /** Rows (one per place, server-ordered) folded into Shifts, then into one line per Sector · Role. */
@@ -122,14 +98,6 @@ function hasEnded(end: string): boolean {
   return (
     compareInstants({ left: parseInstant({ value: end }), right: now() }) <= 0
   );
-}
-
-interface TimeZoneProps {
-  timeZone: string;
-}
-
-interface YourShiftsProps extends TimeZoneProps {
-  events: ScheduleEvent[];
 }
 
 /** The reason anyone opens this page: their own shifts, each a way into its Assignment. */
@@ -190,10 +158,6 @@ function YourShifts({ events, timeZone }: YourShiftsProps) {
   );
 }
 
-interface PlaceLineProps {
-  place: PlaceGroup;
-}
-
 /** One line: who holds the Sector · Role, and how many places are still open. */
 function PlaceLine({ place }: PlaceLineProps) {
   return (
@@ -232,10 +196,6 @@ function PlaceLine({ place }: PlaceLineProps) {
       </span>
     </li>
   );
-}
-
-interface EventSectionProps extends TimeZoneProps {
-  event: ScheduleEvent;
 }
 
 function EventShifts({ event, timeZone }: EventSectionProps) {

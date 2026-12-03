@@ -9,6 +9,11 @@ import {
   assignmentDayLabel,
   relativeDayName,
 } from '../lib/assignment-day-label';
+import type {
+  AssignmentDetailPageProps,
+  AssignmentFactsProps,
+  FactProps,
+} from './assignment-detail-page.types';
 import { MyScheduleBackLink } from './my-schedule-back-link';
 import { SwapRequestSheet } from './swap-request-sheet';
 import { SwapWithdrawButton } from './swap-withdraw-button';
@@ -16,20 +21,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { GetAssignmentDetail200 } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
 import { volunteerApi } from '@/utils/api-instances';
-
-export interface AssignmentDetailPageProps {
-  assignmentId: string;
-}
-
-interface FactProps {
-  label: string;
-  value: string;
-}
 
 function Fact({ label, value }: FactProps) {
   return (
@@ -57,10 +52,6 @@ const swapTone = {
   kept: 'surface-subtle',
   expired: 'surface-subtle',
 };
-
-interface AssignmentFactsProps {
-  detail: GetAssignmentDetail200;
-}
 
 function AssignmentFacts({ detail }: AssignmentFactsProps) {
   const { churchTimezone: timeZone } = useTimezone();

@@ -765,7 +765,7 @@ describe('Assignment and publication managers', () => {
       expect.objectContaining({
         roleName: 'Host',
         sectorName: 'Alpha',
-        volunteerDisplayName: 'Alice A.',
+        volunteerDisplayName: 'Alice Alpha',
         // The caller's own place, linked to its Assignment.
         isYou: true,
         assignmentId: f.assignment.id,

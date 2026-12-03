@@ -212,13 +212,6 @@ function filterMinistrySchedule({
     .filter((event) => !sectorId || event.rows.length > 0);
 }
 
-function scheduleVolunteerName(name: string | undefined): string | undefined {
-  if (!name) return undefined;
-  const [firstName, ...rest] = name.trim().split(/\s+/);
-  const lastName = rest.at(-1);
-  return lastName ? `${firstName} ${lastName.charAt(0)}.` : firstName;
-}
-
 export class DbVolunteerManager implements IVolunteerManager {
   private readonly volunteerRepo: VolunteerRepository;
   private readonly assignmentRepo: AssignmentRepository;
@@ -890,8 +883,8 @@ export class DbVolunteerManager implements IVolunteerManager {
             const assignmentRows = bound
               .map((assignment) => ({
                 id: assignment.volunteerId as string,
-                volunteerDisplayName: scheduleVolunteerName(
-                  volunteerNames.get(assignment.volunteerId as string),
+                volunteerDisplayName: volunteerNames.get(
+                  assignment.volunteerId as string,
                 ),
                 // Only the caller's own place links to its Assignment.
                 own:
@@ -1065,10 +1058,7 @@ export class DbVolunteerManager implements IVolunteerManager {
           roleName: roleNameOf(requirement.roleId as string),
           people: bound
             .map((item) => ({
-              name:
-                scheduleVolunteerName(
-                  namesById.get(item.volunteerId as string),
-                ) ?? '',
+              name: namesById.get(item.volunteerId as string) ?? '',
               isYou: item.volunteerId === volunteerId,
               id: item.volunteerId as string,
             }))

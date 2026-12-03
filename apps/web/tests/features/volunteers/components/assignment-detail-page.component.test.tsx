@@ -80,24 +80,106 @@ function renderPage() {
 }
 
 describe('AssignmentDetailPage', () => {
-  it('renders the facts in the Church Timezone, the roster, the highlight and Open', async () => {
+  it('renders the facts in the Church Timezone, the roster, the highlight and the open spots', async () => {
     api.getAssignmentDetail.mockResolvedValue(DETAIL);
     renderPage();
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Sunday Service' }),
     ).toBeInTheDocument();
-    // The same day and time format as the My schedule list.
+    expect(
+      screen.getByText('You serve as Teacher in Babies Room, Kids ministry.'),
+    ).toBeInTheDocument();
+    // The same day and time format as the My schedule list, then how soon.
     expect(screen.getByText('Mon 12 Oct · 10:00–12:00')).toBeInTheDocument();
-    expect(screen.getByText('Kids', { selector: 'dd' })).toBeVisible();
-    expect(screen.getByText('Babies Room', { selector: 'dd' })).toBeVisible();
+    expect(screen.getByText('in 11 days')).toBeInTheDocument();
+    expect(screen.getByText('Ministry leader')).toBeInTheDocument();
     expect(screen.getByText('Ana Leader')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Who is serving' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Babies Room · Teacher' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Joao P.')).toBeInTheDocument();
-    expect(screen.getByText('Open')).toBeInTheDocument();
-    const own = screen.getByText('Maria L.').closest('li');
-    expect(own).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByText('Joao P.').closest('li')).not.toHaveAttribute(
+    // Open spots are one count, never one line each.
+    expect(screen.getByText('1 open spot')).toBeInTheDocument();
+    expect(screen.getByText('Maria L.')).toHaveAttribute(
       'aria-current',
+      'true',
     );
+    expect(screen.getByText('Joao P.')).not.toHaveAttribute('aria-current');
+  });
+
+  it('counts several open spots once and lists a group with nobody yet', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      roster: [
+        ...DETAIL.roster,
+        {
+          sectorName: 'Toddlers',
+          roleName: 'Helper',
+          people: [],
+          openCount: 3,
+        },
+      ],
+    });
+    renderPage();
+    expect(await screen.findByText('3 open spots')).toBeInTheDocument();
+    expect(screen.getAllByText(/open spot/)).toHaveLength(2);
+  });
+
+  it('marks a past shift as over: no swap, past-tense copy, same full-schedule link', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    vi.setSystemTime(new Date('2026-10-12T16:00:00Z'));
+    renderPage();
+    expect(
+      await screen.findByText(
+        'You served as Teacher in Babies Room, Kids ministry.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('already happened')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Who served' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Ask to swap' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'See full schedule' }),
+    ).toHaveAttribute('href', '/app/my-schedule/kids/cycle-1');
+  });
+
+  it('says the shift is happening now once it has started', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    vi.setSystemTime(new Date('2026-10-12T14:00:00Z'));
+    renderPage();
+    expect(await screen.findByText('happening now')).toBeInTheDocument();
+    expect(
+      screen.getByText('You serve as Teacher in Babies Room, Kids ministry.'),
+    ).toBeInTheDocument();
+  });
+
+  it('adds the year to a shift outside the current year', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      // 13:00Z is 10:00 in São Paulo, Sunday 7 Feb 2027.
+      startTime: '2027-02-07T13:00:00.000Z',
+      endTime: '2027-02-07T15:00:00.000Z',
+    });
+    renderPage();
+    expect(
+      await screen.findByText('Sun 7 Feb 2027 · 10:00–12:00'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the last copy offline and holds the swap request until online', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    const online = vi.spyOn(window.navigator, 'onLine', 'get');
+    online.mockReturnValue(false);
+    renderPage();
+    expect(await screen.findByText('Offline mode')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask to swap' })).toBeDisabled();
+    online.mockRestore();
   });
 
   it('names the Ministry only when it differs from the Sector, and links back on mobile', async () => {
@@ -107,9 +189,9 @@ describe('AssignmentDetailPage', () => {
     });
     renderPage();
     expect(
-      await screen.findByText('Babies Room', { selector: 'dd' }),
-    ).toBeVisible();
-    expect(screen.queryByText('Ministry', { selector: 'dt' })).toBeNull();
+      await screen.findByText('You serve as Teacher in Babies Room.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ministry\./)).toBeNull();
     expect(screen.getByRole('link', { name: 'My schedule' })).toHaveAttribute(
       'href',
       '/app/my-schedule',
@@ -119,7 +201,7 @@ describe('AssignmentDetailPage', () => {
   it('links to the full Schedule', async () => {
     api.getAssignmentDetail.mockResolvedValue(DETAIL);
     renderPage();
-    const link = await screen.findByRole('link', { name: 'Full schedule' });
+    const link = await screen.findByRole('link', { name: 'See full schedule' });
     expect(link).toHaveAttribute('href', '/app/my-schedule/kids/cycle-1');
   });
 
@@ -170,7 +252,7 @@ describe('AssignmentDetailPage', () => {
     api.getAssignmentDetail.mockResolvedValue(DETAIL);
     vi.setSystemTime(new Date('2026-10-12T13:00:00Z'));
     renderPage();
-    await screen.findByRole('link', { name: 'Full schedule' });
+    await screen.findByRole('link', { name: 'See full schedule' });
     expect(
       screen.queryByRole('button', { name: 'Ask to swap' }),
     ).not.toBeInTheDocument();
@@ -205,7 +287,7 @@ describe('AssignmentDetailPage', () => {
   it.each([
     ['covered', null, 'Swap request covered · your leader made the change'],
     ['kept', 'Please stay', 'Swap request kept · your leader kept you on'],
-    ['expired', null, 'Swap request expired · the Shift has started'],
+    ['expired', null, 'Swap request expired · the shift has started'],
   ] as const)('shows the %s state, with no note and no waiting line', async (status, reply, line) => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,
@@ -389,7 +471,7 @@ describe('AssignmentDetailPage', () => {
     );
     renderPage();
     expect(
-      await screen.findByText('This assignment is no longer on your schedule.'),
+      await screen.findByText('This shift is no longer on your schedule.'),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Back to my schedule' }),
@@ -401,10 +483,10 @@ describe('AssignmentDetailPage', () => {
     api.getAssignmentDetail.mockResolvedValue(DETAIL);
     renderPage();
     expect(
-      await screen.findByRole('link', { name: 'Escala completa' }),
+      await screen.findByRole('link', { name: 'Ver escala completa' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Em aberto')).toBeInTheDocument();
-    expect(screen.getByText('Líder')).toBeInTheDocument();
+    expect(screen.getByText('1 vaga em aberto')).toBeInTheDocument();
+    expect(screen.getByText('Líder do ministério')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Você')).toBeInTheDocument());
   });
 
@@ -421,7 +503,7 @@ describe('AssignmentDetailPage', () => {
     );
     renderPage();
     expect(
-      await screen.findByText('Esta escala não faz mais parte da sua escala.'),
+      await screen.findByText('Este turno não está mais na sua escala.'),
     ).toBeInTheDocument();
   });
 });

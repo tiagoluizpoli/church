@@ -19,6 +19,10 @@ import {
   UserId,
   VolunteerId,
 } from '@/domain/branded-ids';
+import type {
+  MinistrySchedule,
+  MinistryScheduleFilters,
+} from '@/domain/contracts/application/volunteer-manager';
 import { Assignment } from '@/domain/entities/assignment';
 import { AvailabilityCheck } from '@/domain/entities/availability-check';
 import { Church } from '@/domain/entities/church';
@@ -892,6 +896,72 @@ describe('Assignment and publication managers', () => {
     // Once the Shift starts nobody can fill it, so its places stop counting.
     setTestClock({ instant: parseInstant({ value: '2026-08-10T09:30:00Z' }) });
     expect(await counts()).toMatchObject({ openPlaces: 0, yourShifts: 1 });
+  });
+
+  it('narrows the full schedule by its filters, keeping counts and options whole', async () => {
+    const f = createHarness();
+    const beta = new ShiftRequirement({
+      id: ShiftRequirementId.from({ raw: 'beta' }),
+      props: {
+        churchId,
+        participationId,
+        eventTimeBlockId: EventTimeBlockId.from('block'),
+        shiftId,
+        roleId: RoleId.from('role'),
+        sectorId: SectorId.from('beta-sector'),
+        sectorName: 'Beta',
+        peopleNeeded: 1,
+      },
+    });
+    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
+    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
+      f.participation,
+    ]);
+    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
+      event: f.event,
+      eventTimeBlocks: [],
+    });
+    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+      f.requirement,
+      beta,
+    ]);
+    f.assignmentRepository.listByParticipation.mockResolvedValue([
+      f.assignment,
+    ]);
+    f.roleRepository.listByMinistry.mockResolvedValue([]);
+    const read = (filters: MinistryScheduleFilters) =>
+      f.volunteerManager.getMinistrySchedule({
+        churchId,
+        ministryId,
+        cycleId,
+        volunteerId,
+        filters,
+      });
+    const sectorsOf = (schedule: MinistrySchedule) =>
+      schedule.events.flatMap(({ rows }) => rows.map((row) => row.sectorName));
+
+    const all = await read({});
+    expect(sectorsOf(all)).toEqual(['Alpha', 'Beta']);
+    expect(all.options.sectors.map(({ name }) => name)).toEqual([
+      'Alpha',
+      'Beta',
+    ]);
+    expect(all.options.dates).toEqual([
+      expect.objectContaining({ eventId: f.event.id }),
+    ]);
+
+    const beta1 = await read({ sectorId: 'beta-sector' });
+    expect(sectorsOf(beta1)).toEqual(['Beta']);
+    // Counts and options describe the whole schedule, whatever the filters.
+    expect(beta1.counts).toEqual(all.counts);
+    expect(beta1.options).toEqual(all.options);
+
+    // Alice A. serves here: "alice" and an accented "ÁLICE" both find her.
+    expect((await read({ search: 'ÁLICE' })).events).toHaveLength(1);
+    expect((await read({ search: 'nobody' })).events).toEqual([]);
+    expect((await read({ mine: true })).events).toHaveLength(1);
+    expect((await read({ eventId: 'another-event' })).events).toEqual([]);
   });
 
   it('warns when an assignment is requested for an unavailable volunteer', async () => {

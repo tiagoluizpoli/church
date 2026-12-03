@@ -25,6 +25,7 @@ import type {
   DashboardAssignmentGroupDraft,
   DashboardAssignmentItem,
   DbVolunteerManagerDependencies,
+  FilterMinistryScheduleInput,
   GetAssignmentDetailInput,
   GetAvailabilityCheckInput,
   GetDashboardInput,
@@ -36,6 +37,7 @@ import type {
   IVolunteerManager,
   ListAvailabilityChecksInput,
   MinistrySchedule,
+  MinistryScheduleEvent,
   RequirementCoverageInput,
   ResolveCheckDetailInput,
   ServingMonthsInput,
@@ -159,6 +161,55 @@ function projectRequirementCoverage({
   );
   const openCount = Math.max(0, requirement.peopleNeeded - bound.length);
   return { bound, openCount };
+}
+
+/** Lowercase without accents, so "jose" finds "José". */
+function foldName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase();
+}
+
+/**
+ * The full schedule narrowed by its filters.
+ * shortcut: filters run over the assembled schedule, not in SQL; one Ministry's Cycle stays small. Move into the repository read if a Cycle ever pages.
+ */
+function filterMinistrySchedule({
+  events,
+  eventData,
+  volunteerNames,
+  filters = {},
+}: FilterMinistryScheduleInput): MinistryScheduleEvent[] {
+  const { eventId, sectorId, mine, search } = filters;
+  const needle = search ? foldName(search) : undefined;
+  const servedBy = new Map(
+    eventData.map(({ event, assignments }) => [
+      event.id as string,
+      assignments.map(({ volunteerId }) =>
+        foldName(volunteerNames.get(volunteerId as string) ?? ''),
+      ),
+    ]),
+  );
+  return events
+    .filter(
+      (event) =>
+        (!eventId || event.eventId === eventId) &&
+        (!mine || event.rows.some(({ isYou }) => isYou)) &&
+        (!needle ||
+          (servedBy.get(event.eventId) ?? []).some((name) =>
+            name.includes(needle),
+          )),
+    )
+    .map((event) =>
+      sectorId
+        ? {
+            ...event,
+            rows: event.rows.filter((row) => row.sectorId === sectorId),
+          }
+        : event,
+    )
+    .filter((event) => !sectorId || event.rows.length > 0);
 }
 
 function scheduleVolunteerName(name: string | undefined): string | undefined {
@@ -825,6 +876,7 @@ export class DbVolunteerManager implements IVolunteerManager {
               roleNames.get(requirement.roleId as string) ?? 'Unknown role';
             const place = {
               ...shiftIdentity,
+              sectorId: requirement.sectorId as string,
               sectorName: requirement.sectorName,
               roleName,
               cancelled: cancelledShiftIds.has(shift.id as string),
@@ -879,6 +931,17 @@ export class DbVolunteerManager implements IVolunteerManager {
       },
     );
 
+    const filtered = filterMinistrySchedule({
+      events,
+      eventData,
+      volunteerNames,
+      filters: input.filters,
+    });
+    const sectors = new Map(
+      events.flatMap(({ rows }) =>
+        rows.map((row) => [row.sectorId, row.sectorName] as const),
+      ),
+    );
     return {
       ministryId: ministry.id as string,
       ministryName: ministry.name,
@@ -886,7 +949,19 @@ export class DbVolunteerManager implements IVolunteerManager {
       cycleName: cycle.name,
       // No published MinistryParticipation in the Cycle yet: "not published".
       published: cycleEventData.length > 0,
-      events,
+      events: filtered,
+      options: {
+        dates: events.map(({ eventId, title, start }) => ({
+          eventId,
+          title,
+          start,
+        })),
+        sectors: [...sectors]
+          .map(([id, name]) => ({ id, name }))
+          .sort(
+            (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+          ),
+      },
       counts: {
         yourShifts: events
           .flatMap(({ rows }) => rows)

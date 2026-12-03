@@ -32158,6 +32158,34 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: query
+          name: eventId
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: query
+          name: sectorId
+          required: false
+        - schema:
+            type: string
+            enum:
+              - "true"
+          in: query
+          name: mine
+          required: false
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          in: query
+          name: search
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
           in: path
           name: ministryId
           required: true
@@ -32207,6 +32235,8 @@ paths:
                             properties:
                               shiftId:
                                 type: string
+                              sectorId:
+                                type: string
                               shiftLabel:
                                 nullable: true
                                 type: string
@@ -32232,6 +32262,7 @@ paths:
                                 type: string
                             required:
                               - shiftId
+                              - sectorId
                               - shiftLabel
                               - shiftStart
                               - shiftEnd
@@ -32274,6 +32305,44 @@ paths:
                       - openPlaces
                       - people
                     additionalProperties: false
+                  options:
+                    type: object
+                    properties:
+                      dates:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            eventId:
+                              type: string
+                            title:
+                              type: string
+                            start:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - eventId
+                            - title
+                            - start
+                          additionalProperties: false
+                      sectors:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          additionalProperties: false
+                    required:
+                      - dates
+                      - sectors
+                    additionalProperties: false
                 required:
                   - ministryId
                   - ministryName
@@ -32282,6 +32351,7 @@ paths:
                   - published
                   - events
                   - counts
+                  - options
                 additionalProperties: false
         "401":
           description: Default Response

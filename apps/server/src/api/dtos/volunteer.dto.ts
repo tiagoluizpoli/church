@@ -234,6 +234,7 @@ const ministryScheduleEventResponseSchema = z.object({
   rows: z.array(
     z.object({
       shiftId: z.string(),
+      sectorId: z.string(),
       shiftLabel: z.string().nullable(),
       shiftStart: instantSchema,
       shiftEnd: instantSchema,
@@ -262,6 +263,16 @@ export const ministryScheduleResponseSchema = z.object({
     events: z.number().int(),
     openPlaces: z.number().int(),
     people: z.number().int(),
+  }),
+  options: z.object({
+    dates: z.array(
+      z.object({
+        eventId: z.string(),
+        title: z.string(),
+        start: instantSchema,
+      }),
+    ),
+    sectors: z.array(z.object({ id: z.string(), name: z.string() })),
   }),
 });
 export type MinistryScheduleResponse = z.infer<
@@ -439,6 +450,13 @@ function ministryScheduleToResponse(
     published: schedule.published,
     events: schedule.events.map(ministryScheduleEventToResponse),
     counts: schedule.counts,
+    options: {
+      dates: schedule.options.dates.map((date) => ({
+        ...date,
+        start: parseInstant({ value: date.start }),
+      })),
+      sectors: schedule.options.sectors,
+    },
   };
 }
 

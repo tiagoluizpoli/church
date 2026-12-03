@@ -13630,10 +13630,28 @@ export type GetAssignmentDetail503 = {
 export type GetMinistryScheduleParams = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  eventId?: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  sectorId?: string;
+  mine?: GetMinistryScheduleMine;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  search?: string;
 };
+
+export type GetMinistryScheduleMine = typeof GetMinistryScheduleMine[keyof typeof GetMinistryScheduleMine];
+
+
+export const GetMinistryScheduleMine = {
+  true: 'true',
+} as const;
 
 export type GetMinistrySchedule200EventsItemRowsItem = {
   shiftId: string;
+  sectorId: string;
   /** @nullable */
   shiftLabel: string | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -13683,6 +13701,23 @@ export type GetMinistrySchedule200Counts = {
   people: number;
 };
 
+export type GetMinistrySchedule200OptionsDatesItem = {
+  eventId: string;
+  title: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  start: string;
+};
+
+export type GetMinistrySchedule200OptionsSectorsItem = {
+  id: string;
+  name: string;
+};
+
+export type GetMinistrySchedule200Options = {
+  dates: GetMinistrySchedule200OptionsDatesItem[];
+  sectors: GetMinistrySchedule200OptionsSectorsItem[];
+};
+
 export type GetMinistrySchedule200 = {
   ministryId: string;
   ministryName: string;
@@ -13691,6 +13726,7 @@ export type GetMinistrySchedule200 = {
   published: boolean;
   events: GetMinistrySchedule200EventsItem[];
   counts: GetMinistrySchedule200Counts;
+  options: GetMinistrySchedule200Options;
 };
 
 export type GetMinistrySchedule401 = {

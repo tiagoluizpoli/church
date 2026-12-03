@@ -225,7 +225,7 @@ export function ApplyTemplatesDialog({
               </a>
             </p>
           ) : (
-            <div className="space-y-3 pr-1">
+            <div className="space-y-3">
               {templates.map((template) => (
                 <Label
                   key={template.id}

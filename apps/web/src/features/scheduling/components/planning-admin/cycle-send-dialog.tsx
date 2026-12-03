@@ -29,11 +29,6 @@ import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
-export type {
-  CycleSendActionProps,
-  CycleSendDialogProps,
-} from './cycle-send-dialog.types';
-
 /** Send to Ministries, disabled with its reason while the Draft is empty. */
 export function CycleSendAction({
   cycleId,

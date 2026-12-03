@@ -1,5 +1,13 @@
-import { ministry, ministryInvitation, role, sector, team } from '@church/db';
+import {
+  ministry,
+  ministryInvitation,
+  ministryInvitationRole,
+  role,
+  sector,
+  team,
+} from '@church/db';
 import type { SeedWriter } from '../recipe';
+import { deriveSeedId } from './derived-id';
 import { requireInsertedRow } from './require-inserted-row';
 
 export type SeededMinistry = typeof ministry.$inferSelect;
@@ -98,6 +106,12 @@ export interface BuildMinistryInvitationInput {
   expiresAt: Date;
   ministryAccessLevel?: SeededMinistryInvitation['ministryAccessLevel'];
   status?: SeededMinistryInvitation['status'];
+  id?: string;
+  createdAt?: Date;
+  /** When it was accepted; pair it with `status: 'accepted'`. */
+  acceptedAt?: Date;
+  /** The Roles it grants on acceptance. */
+  roleIds?: string[];
 }
 
 export async function buildMinistryInvitation({
@@ -109,11 +123,16 @@ export async function buildMinistryInvitation({
   expiresAt,
   ministryAccessLevel = 'leader',
   status = 'pending',
+  id,
+  createdAt,
+  acceptedAt,
+  roleIds = [],
 }: BuildMinistryInvitationInput): Promise<SeededMinistryInvitation> {
-  return requireInsertedRow({
+  const invitation = requireInsertedRow({
     rows: await db
       .insert(ministryInvitation)
       .values({
+        id,
         churchId,
         ministryId,
         inviteeUserId,
@@ -121,8 +140,26 @@ export async function buildMinistryInvitation({
         status,
         inviterId,
         expiresAt,
+        createdAt,
+        updatedAt: acceptedAt ?? createdAt,
+        acceptedAt,
       })
       .returning(),
     description: `Ministry Invitation for ${inviteeUserId}`,
   });
+  if (roleIds.length > 0) {
+    await db.insert(ministryInvitationRole).values(
+      roleIds.map((roleId) => ({
+        id: deriveSeedId({
+          kind: 'ministry-invitation-role',
+          parentIds: [invitation.id, roleId],
+        }),
+        churchId,
+        ministryInvitationId: invitation.id,
+        roleId,
+        createdAt,
+      })),
+    );
+  }
+  return invitation;
 }

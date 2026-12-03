@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Fragment } from 'react';
 import { useOnlineState } from '../hooks/use-online-state';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
@@ -181,20 +182,22 @@ function ShiftBlock({
               <li key={role.roleName} className="py-0.5 text-sm">
                 <span className="font-medium">{role.roleName}</span>{' '}
                 {role.people.map((person, index) => (
-                  <span
-                    // Names can repeat within a role; order is stable per read.
-                    key={index}
-                    className={cn(person.isYou && 'font-semibold')}
-                    aria-current={person.isYou ? 'true' : undefined}
-                  >
+                  // Names can repeat within a role; order is stable per read.
+                  <Fragment key={index}>
                     {index > 0 ? ', ' : null}
-                    {person.name}
+                    {/* The name alone in its element, so it reads (and matches) as itself. */}
+                    <span
+                      className={cn(person.isYou && 'font-semibold')}
+                      aria-current={person.isYou ? 'true' : undefined}
+                    >
+                      {person.name}
+                    </span>
                     {person.isYou ? (
                       <Badge className="ml-1 align-middle">
                         {m.assignment_roster_you()}
                       </Badge>
                     ) : null}
-                  </span>
+                  </Fragment>
                 ))}
                 {role.openCount > 0 ? (
                   <span className="text-muted-foreground">

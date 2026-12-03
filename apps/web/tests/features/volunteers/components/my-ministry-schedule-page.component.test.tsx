@@ -276,10 +276,11 @@ describe('MyMinistrySchedulePage month view', () => {
     });
     renderPage();
 
+    // The name stands alone (marked current), the "You" badge right after it.
     const you = await screen.findByText('Rafael M.', {
       selector: '[aria-current]',
     });
-    expect(you).toHaveTextContent(m.assignment_roster_you());
+    expect(you.nextElementSibling).toHaveTextContent(m.assignment_roster_you());
     expect(
       screen.getByRole('link', { name: m.my_schedule_ministry_see_shift() }),
     ).toHaveAttribute('href', '/app/my-schedule/$assignmentId');

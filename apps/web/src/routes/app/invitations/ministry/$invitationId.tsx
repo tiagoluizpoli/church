@@ -54,7 +54,7 @@ function describeAcceptFailure({
   }
   return {
     title: m.ministry_invitation_unavailable_title(),
-    description: m.ministry_invitation_unavailable_description(),
+    description: m.ministry_invitation_unavailable_signed_in_description(),
     canRetry: false,
   };
 }

@@ -481,7 +481,6 @@
   "ministry_invitation_decline_notice_chained": "Declining also cancels your Church invitation, and you can't accept it later without a new invitation.",
   "ministry_invitation_accept_retry_description": "We couldn't finish adding you to the Ministry. Try again.",
   "ministry_invitation_unavailable_title": "This invitation is not available",
-  "ministry_invitation_unavailable_description": "It may have expired, been canceled or already been used. Log in with the login it was sent to, or ask for a new invitation.",
   "ministry_invitation_unavailable_signed_in_description": "It may have expired, been canceled or already been used. Ask whoever invited you for a new one.",
   "ministry_invitation_back": "Back",
   "ministry_invitation_throttled_title": "Too many attempts",

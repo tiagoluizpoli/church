@@ -266,7 +266,7 @@ function ChurchInvitationReviewContent({
           <p className="text-muted-foreground">
             {canRetry
               ? m.church_invitation_review_accept_retry_description()
-              : m.ministry_invitation_unavailable_description()}
+              : m.ministry_invitation_unavailable_signed_in_description()}
           </p>
         </Alert>
       ) : null}

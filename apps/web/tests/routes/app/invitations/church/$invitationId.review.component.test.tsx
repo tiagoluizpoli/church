@@ -447,7 +447,7 @@ describe('the signed-in Church Invitation review route', () => {
     ).toBeEnabled();
   });
 
-  it('on a terminal failure, says the invitation is unavailable and disables Accept', async () => {
+  it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
     getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
     acceptChurchInvitation.mockResolvedValue({
       kind: 'terminal-failure',
@@ -457,9 +457,11 @@ describe('the signed-in Church Invitation review route', () => {
 
     await clickAccept(user);
 
-    expect(
-      await screen.findByText(m.ministry_invitation_unavailable_description()),
-    ).toBeVisible();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      m.ministry_invitation_unavailable_signed_in_description(),
+    );
+    expect(within(alert).queryByText(/Entre com o login/)).toBeNull();
     expect(
       screen.getByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeDisabled();

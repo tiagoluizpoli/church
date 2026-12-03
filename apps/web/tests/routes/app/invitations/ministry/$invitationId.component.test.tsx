@@ -756,6 +756,33 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeEnabled();
   });
 
+  it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    acceptMinistryInvitation.mockResolvedValue({
+      kind: 'terminal-failure',
+      reason: 'INVITATION_UNAVAILABLE',
+    });
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_accept(),
+      }),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      m.ministry_invitation_unavailable_signed_in_description(),
+    );
+    expect(within(alert).queryByText(/Entre com o login/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    ).toBeDisabled();
+  });
+
   it('requires explicit confirmation before declining, then continues Home with the declined result', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);

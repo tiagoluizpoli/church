@@ -21,6 +21,7 @@ import type {
   WhenInput,
 } from './my-ministry-schedule-page.types';
 import { MyScheduleBackLink } from './my-schedule-back-link';
+import { RosterSeats } from './roster-seats';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -194,48 +195,7 @@ function ShiftBlock({
                 <span className="break-words @[26rem]:pt-0.5 text-muted-foreground">
                   {role.roleName}
                 </span>{' '}
-                {/* Wraps between names and before the empty seats, never inside one. */}
-                <span className="flex flex-wrap items-center gap-1.5">
-                  {role.people.map((person, index) => (
-                    // Names can repeat within a role; order is stable per read.
-                    // Each person a seat; the empty ones (below) dashed.
-                    <span
-                      key={index}
-                      className={cn(
-                        'radius-control inline-flex items-center whitespace-nowrap px-2 leading-6',
-                        person.isYou
-                          ? 'bg-primary/10 pr-0.5 ring-1 ring-primary/30'
-                          : 'bg-muted',
-                      )}
-                    >
-                      {/* The name alone in its element, so it reads (and matches) as itself. */}
-                      <span
-                        className={cn(person.isYou && 'font-semibold')}
-                        aria-current={person.isYou ? 'true' : undefined}
-                      >
-                        {person.name}
-                      </span>
-                      {person.isYou ? (
-                        <Badge className="ml-1.5">
-                          {m.assignment_roster_you()}
-                        </Badge>
-                      ) : null}
-                      {/* The seats show the separation; a screen reader hears it. */}
-                      {index < role.people.length - 1 ? (
-                        <span className="sr-only">, </span>
-                      ) : null}
-                    </span>
-                  ))}
-                  {role.openCount > 0 ? (
-                    <span className="radius-control inline-flex items-center whitespace-nowrap border border-muted-foreground/45 border-dashed px-1.5 text-muted-foreground text-xs leading-5">
-                      {role.people.length > 0 ? (
-                        <span className="sr-only"> · </span>
-                      ) : null}
-                      {/* An empty seat: dashed, so a gap never reads as a name. */}
-                      {openPlaces(role.openCount)}
-                    </span>
-                  ) : null}
-                </span>
+                <RosterSeats people={role.people} openCount={role.openCount} />
               </li>
             ))}
           </ul>

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ArrowLeftRight, CheckCircle2 } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useOnlineState } from '../hooks/use-online-state';
 import {
   assignmentDayLabel,
@@ -32,11 +32,11 @@ import type {
 } from './assignment-detail-page.types';
 import { MyScheduleBackLink } from './my-schedule-back-link';
 import { MyScheduleOfflineBanner } from './my-schedule-offline-banner';
+import { RosterSeats } from './roster-seats';
 import { SwapRequestSheet } from './swap-request-sheet';
 import { SwapWithdrawButton } from './swap-withdraw-button';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Pending } from '@/components/ui/pending';
@@ -107,12 +107,6 @@ function introLine({ detail, past }: IntroLineInput) {
   return past
     ? m.assignment_intro_past_ministry({ role, sector, ministry })
     : m.assignment_intro_upcoming_ministry({ role, sector, ministry });
-}
-
-function openSpots(count: number): string {
-  return count === 1
-    ? m.assignment_roster_open_one()
-    : m.assignment_roster_open_other({ count });
 }
 
 /** The time, then how soon (primary) or that it is over (muted). */
@@ -211,48 +205,16 @@ function SwapStatus({ detail }: SwapStatusProps) {
   );
 }
 
-/** Names on one line, comma-separated, and the open spots as one muted count. */
+/** One Role's seats, as on the full schedule. */
 function RosterRow({ group }: RosterRowProps) {
   return (
-    <li className="grid gap-1 py-3 first:pt-0 last:pb-0 md:grid-cols-[minmax(10rem,16rem)_1fr] md:gap-4 md:py-2.5">
+    <li className="grid gap-1.5 py-3 first:pt-0 last:pb-0 md:grid-cols-[minmax(10rem,16rem)_1fr] md:items-center md:gap-4 md:py-2.5">
       <h3 className="font-medium text-muted-foreground text-sm md:text-foreground">
         {group.sectorName} · {group.roleName}
       </h3>
-      <p className="text-sm">
-        {group.people.length > 0 ? (
-          <span className="inline">
-            {group.people.map((person, index) => (
-              // Names can repeat within a group; order is stable per read.
-              <Fragment key={index}>
-                {/* A name never breaks; the line wraps between names. */}
-                <span
-                  className={cn(
-                    'whitespace-nowrap',
-                    person.isYou && 'font-semibold',
-                  )}
-                  aria-current={person.isYou ? 'true' : undefined}
-                >
-                  {person.name}
-                  {person.isYou ? (
-                    <Badge className="ml-1.5 align-middle">
-                      {m.assignment_roster_you()}
-                    </Badge>
-                  ) : null}
-                </span>
-                {index < group.people.length - 1 ? ', ' : null}
-              </Fragment>
-            ))}
-          </span>
-        ) : null}
-        {group.openCount > 0 ? (
-          <span className="text-muted-foreground">
-            {group.people.length > 0 ? (
-              <span aria-hidden="true"> · </span>
-            ) : null}
-            {openSpots(group.openCount)}
-          </span>
-        ) : null}
-      </p>
+      <div className="text-sm">
+        <RosterSeats people={group.people} openCount={group.openCount} />
+      </div>
     </li>
   );
 }

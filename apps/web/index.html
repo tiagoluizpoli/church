@@ -118,6 +118,134 @@
           font-size: 1.75rem;
         }
       }
+      /* The church opening cover: after a church switch the app reloads, and
+         this paints the opening screen it showed again on the first frame, so
+         the reload reads as one step (src/shared/utils/church-opening.ts). */
+      #church-opening-cover,
+      .church-opening {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        padding: 1.5rem;
+        overflow: hidden;
+        text-align: center;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: "Atkinson Hyperlegible", sans-serif;
+        transition:
+          opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 560ms cubic-bezier(0.16, 1, 0.3, 1),
+          filter 420ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      /* Arriving: the screen opens up past the viewer into the Church. */
+      #church-opening-cover[data-leaving] {
+        opacity: 0;
+        transform: scale(1.06);
+        filter: blur(6px);
+        pointer-events: none;
+      }
+      /* The mark: the logo, with a line tracing its frame while the Church opens. */
+      .church-opening-mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 8.5rem;
+        height: 8.5rem;
+      }
+      .church-opening-trace {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      /* No vector-effect here: it makes the browser ignore pathLength, and the
+         dash pattern would then repeat round the frame in raw pixels. */
+      .church-opening-trace rect {
+        fill: none;
+        stroke-width: 2.5;
+      }
+      .church-opening-trace .track {
+        stroke: color-mix(in oklch, var(--church-tint, var(--primary)) 14%, transparent);
+      }
+      .church-opening-trace .run {
+        stroke: var(--church-tint, var(--primary));
+        stroke-linecap: round;
+        stroke-dasharray: 22 78;
+        /* One segment, one steady lap; the phase comes from the wall clock
+           (--trace-phase), so the lap carries on across the reload. */
+        animation: church-opening-trace 2s linear infinite;
+        animation-delay: var(--trace-phase, 0ms);
+      }
+      @keyframes church-opening-trace {
+        to {
+          stroke-dashoffset: -100;
+        }
+      }
+      /* Every size here is explicit: the cover paints before the app's
+         stylesheet arrives, and must not move when it does. */
+      .church-opening-logo {
+        display: block;
+        height: 5.5rem;
+        width: auto;
+        max-width: 6.5rem;
+        border-radius: calc(var(--radius) - 2px);
+        object-fit: contain;
+      }
+      span.church-opening-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 5.5rem;
+        background: color-mix(in oklch, var(--primary) 12%, transparent);
+        color: var(--primary);
+        font-size: 1.75rem;
+        font-weight: 700;
+      }
+      .church-opening-message {
+        margin: 0;
+        max-width: 28ch;
+        line-height: 1.25;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      @media (min-width: 768px) {
+        .church-opening-message {
+          font-size: 1.875rem;
+        }
+      }
+      /* Only the screen the app raises fades its line in, without moving it;
+         the boot repaint must not replay it. */
+      .church-opening .church-opening-message {
+        animation: church-opening-fade 360ms 120ms ease-out both;
+      }
+      @keyframes church-opening-fade {
+        from {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #church-opening-cover {
+          transition: opacity 200ms linear;
+        }
+        #church-opening-cover[data-leaving] {
+          transform: none;
+          filter: none;
+        }
+        .church-opening .church-opening-message {
+          animation: none;
+        }
+        .church-opening-trace .run {
+          animation-duration: 6s;
+        }
+      }
       @keyframes boot-pulse {
         50% {
           opacity: 0.5;
@@ -196,6 +324,62 @@
           : config.locales.find((code) => code.toLowerCase() === cookie?.toLowerCase()) ||
             config.defaultLocale;
         root.lang = locale;
+
+        // After a church switch (church-opening.ts), paint the opening screen
+        // the app was showing, so the reload never flashes a blank page. The
+        // shell lifts it once the new Church is on screen; a start that never
+        // gets there must not leave it up.
+        try {
+          const opening = JSON.parse(sessionStorage.getItem("church-opening") || "null");
+          if (opening && typeof opening.message === "string") {
+            const cover = document.createElement("div");
+            cover.id = "church-opening-cover";
+            cover.setAttribute("role", "status");
+            const logoUrl =
+              typeof opening.logoUrl === "string" && /^https?:\/\//.test(opening.logoUrl) ? opening.logoUrl : null;
+            const accent =
+              typeof opening.accentColor === "string" && CSS.supports("color", opening.accentColor)
+                ? opening.accentColor
+                : null;
+            if (accent) cover.style.setProperty("--church-tint", accent);
+            const mark = document.createElement("div");
+            mark.className = "church-opening-mark";
+            mark.innerHTML =
+              '<svg class="church-opening-trace" viewBox="0 0 120 120" aria-hidden="true">' +
+              '<rect class="track" x="1.5" y="1.5" width="117" height="117" rx="24" pathLength="100"/>' +
+              '<rect class="run" x="1.5" y="1.5" width="117" height="117" rx="24" pathLength="100"/></svg>';
+            const logo = document.createElement(logoUrl ? "img" : "span");
+            logo.className = "church-opening-logo";
+            if (logoUrl) {
+              logo.src = logoUrl;
+              logo.alt = "";
+            } else {
+              logo.textContent = String(opening.initials || "");
+            }
+            mark.append(logo);
+            // Same lap position as the screen before the reload (church-opening-screen.tsx).
+            mark.style.setProperty(
+              "--trace-phase",
+              `-${Math.round((performance.timeOrigin + performance.now()) % 2000)}ms`,
+            );
+            const message = document.createElement("p");
+            message.className = "church-opening-message";
+            message.textContent = opening.message;
+            cover.append(mark, message);
+            root.append(cover);
+            // The app mounts behind the cover; it stays out of reach until lifted.
+            addEventListener("DOMContentLoaded", () => {
+              if (cover.isConnected) document.getElementById("app")?.setAttribute("inert", "");
+            });
+            setTimeout(() => {
+              // Already lifted by the app: a later switch owns #app now.
+              if (!cover.isConnected) return;
+              cover.remove();
+              document.getElementById("app")?.removeAttribute("inert");
+              sessionStorage.removeItem("church-opening");
+            }, 10000);
+          }
+        } catch {}
 
         // Each AuthShell route in the state a fresh load shows; any other state
         // (the password-changed notice, an expired reset link) skips the shell.

@@ -172,8 +172,6 @@
   "apps/web/src/lib/auth-error-message.ts": 2,
   "apps/web/src/lib/primitive.ts": 2,
   "apps/web/src/main.tsx": 2,
-  "apps/web/src/routes/app/select-church.tsx": 6,
-  "apps/web/src/routes/app/switch-church-confirm.tsx": 5,
   "apps/web/src/shared/components/caller-capabilities-scope.tsx": 2,
   "apps/web/src/shared/components/route-fallbacks.tsx": 3,
   "apps/web/src/shared/components/timezone-provider.tsx": 2,

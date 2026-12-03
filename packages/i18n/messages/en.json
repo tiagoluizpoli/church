@@ -1597,6 +1597,7 @@
   "error_swap_request_note_too_long": "The note can be at most {max} characters.",
   "error_swap_request_note_too_long_generic": "The note is too long.",
   "swap_ask": "Ask to swap",
+  "swap_ask_prompt": "Can't make this shift? Ask your leader for a swap.",
   "swap_sheet_title": "Ask to swap",
   "swap_sheet_hint": "Find someone to take your place first, then tell your leader who.",
   "swap_note_label": "Who will take your place?",

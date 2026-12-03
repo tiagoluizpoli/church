@@ -1597,6 +1597,7 @@
   "error_swap_request_note_too_long": "A nota pode ter no máximo {max} caracteres.",
   "error_swap_request_note_too_long_generic": "A nota é longa demais.",
   "swap_ask": "Pedir troca",
+  "swap_ask_prompt": "Não vai poder servir neste turno? Peça a troca ao seu líder.",
   "swap_sheet_title": "Pedir troca",
   "swap_sheet_hint": "Primeiro encontre alguém para ficar no seu lugar, depois diga ao seu líder quem.",
   "swap_note_label": "Quem vai ficar no seu lugar?",

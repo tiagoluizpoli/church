@@ -141,21 +141,33 @@ function WhenValue({ when, timing, countdown }: WhenValueProps) {
 }
 
 /**
- * One button: beside the header chips from md, a fixed bar in thumb reach
- * below it. Fixed, not sticky: the shell's main grows with its content.
+ * Below the header, never in it: the header only informs. From md a quiet
+ * row with the why; on phones the same button is a fixed bar in thumb reach.
+ * Fixed, not sticky: the shell's main grows with its content.
  */
 function SwapAction({ disabled, onAsk }: SwapActionProps) {
   return (
-    <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:border-t max-md:bg-background max-md:px-(--workspace-pad-x) max-md:pt-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <Button
-        className={cn('w-full md:w-auto', TOUCH_TO_DESKTOP)}
-        disabled={disabled}
-        onClick={onAsk}
+    <section
+      aria-labelledby="swap-ask-prompt"
+      className="surface-subtle flex items-center justify-between gap-4 px-4 py-3 max-md:contents"
+    >
+      <p
+        id="swap-ask-prompt"
+        className="text-muted-foreground text-sm max-md:sr-only"
       >
-        <ArrowLeftRight aria-hidden="true" />
-        {m.swap_ask()}
-      </Button>
-    </div>
+        {m.swap_ask_prompt()}
+      </p>
+      <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:border-t max-md:bg-background max-md:px-(--workspace-pad-x) max-md:pt-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Button
+          className={cn('w-full md:w-auto', TOUCH_TO_DESKTOP)}
+          disabled={disabled}
+          onClick={onAsk}
+        >
+          <ArrowLeftRight aria-hidden="true" />
+          {m.swap_ask()}
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -338,17 +350,14 @@ function AssignmentView({
                 value={detail.leaderName}
               />
             ) : null}
-            {canSwap ? (
-              // Offline the request cannot be sent; the banner says why.
-              <SwapAction
-                disabled={!isOnline}
-                onAsk={() => setSwapOpen(true)}
-              />
-            ) : null}
           </div>
         }
       />
       <SwapStatus detail={detail} />
+      {canSwap ? (
+        // Offline the request cannot be sent; the banner says why.
+        <SwapAction disabled={!isOnline} onAsk={() => setSwapOpen(true)} />
+      ) : null}
       <Roster detail={detail} past={past} />
       <SwapRequestSheet
         assignmentId={detail.assignmentId}

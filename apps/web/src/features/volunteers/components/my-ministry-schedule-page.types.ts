@@ -1,3 +1,4 @@
+import type { MinistryScheduleFilters } from '../lib/ministry-schedule-filters.types';
 import type { GetMinistrySchedule200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface MyMinistrySchedulePageProps {
@@ -5,6 +6,8 @@ export interface MyMinistrySchedulePageProps {
   cycleId: string;
   /** The Assignment the Volunteer came from; the way back returns there. */
   fromAssignmentId?: string;
+  filters?: MinistryScheduleFilters;
+  onFiltersChange?: (filters: MinistryScheduleFilters) => void;
 }
 
 export type ScheduleEvent = GetMinistrySchedule200['events'][number];
@@ -66,11 +69,6 @@ export interface ShiftBlockProps extends TimeZoneProps {
   /** Name the Shift by its time: only when the Event has more than one. */
   showTime: boolean;
   eventCancelled: boolean;
-}
-
-export interface MonthStripProps {
-  views: EventView[];
-  onJump: (eventId: string) => void;
 }
 
 export interface ScheduleCountsProps {

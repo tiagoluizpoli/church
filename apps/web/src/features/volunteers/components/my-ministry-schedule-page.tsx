@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { compareInstants, now, parseInstant } from '@church/time';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -8,10 +8,10 @@ import { useOnlineState } from '../hooks/use-online-state';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
 import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
 import { cachedMinistryScheduleSchema } from '../lib/my-schedule-schemas';
+import { MinistryScheduleFilterBar } from './ministry-schedule-filter-bar';
 import type {
   EventCardProps,
   EventView,
-  MonthStripProps,
   MyMinistrySchedulePageProps,
   ScheduleCountsProps,
   ScheduleEvent,
@@ -46,8 +46,6 @@ export const myMinistryScheduleKey = ({
   cycleId,
 }: Pick<MyMinistrySchedulePageProps, 'ministryId' | 'cycleId'>) =>
   ['my-ministry-schedule', ministryId, cycleId] as const;
-
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 /** `09:00–10:00` in the Church Timezone. */
 function timeRange({ start, end, timeZone }: WhenInput): string {
@@ -142,54 +140,6 @@ function ScheduleCounts({ counts }: ScheduleCountsProps) {
         />
       ))}
     </div>
-  );
-}
-
-/** The month at a glance: one chip per date, your days filled. A chip brings its card into view. */
-function MonthStrip({ views, onJump }: MonthStripProps) {
-  return (
-    <nav aria-label={m.my_schedule_ministry_jump()}>
-      <ul className="flex flex-wrap gap-2">
-        {views.map(({ event, dayLabel, yours, past, unstaffed }) => (
-          <li key={event.eventId}>
-            <button
-              type="button"
-              onClick={() => onJump(event.eventId)}
-              aria-label={[
-                dayLabel,
-                event.title,
-                yours ? m.assignment_roster_you() : null,
-                unstaffed && !past ? m.my_schedule_ministry_unstaffed() : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              className={cn(
-                'radius-control relative flex min-h-11 min-w-14 flex-col items-center justify-center border px-2 py-1 text-sm tabular-nums leading-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                yours
-                  ? 'border-primary/30 bg-primary/12 font-semibold text-primary hover:bg-primary/18'
-                  : 'border-border bg-background/70 hover:bg-muted',
-                past && 'opacity-60',
-                event.cancelled && STRUCK,
-              )}
-            >
-              {/* `qua 3 fev` → `qua` over `3`: the month is the page's own. */}
-              {dayLabel
-                .split(' ')
-                .slice(0, 2)
-                .map((part) => (
-                  <span key={part}>{part}</span>
-                ))}
-              {unstaffed && !past ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500"
-                />
-              ) : null}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
   );
 }
 
@@ -313,11 +263,9 @@ function EventCard({ view, timeZone }: EventCardProps) {
     .join(' · ');
   return (
     <section
-      id={cardId}
       aria-labelledby={`${cardId}-title`}
-      tabIndex={-1}
       className={cn(
-        'surface-panel workspace-panel scroll-mt-20 space-y-3 outline-none',
+        'surface-panel workspace-panel space-y-3',
         wide && 'xl:col-span-2',
         // Your dates carry the attention band's tint, so they read before the rest.
         yours && 'border-primary/35 ring-1 ring-primary/15',
@@ -369,47 +317,48 @@ function EventCard({ view, timeZone }: EventCardProps) {
   );
 }
 
-/** Brings a date's card into view and rings it once, so the eye lands on it. */
-function jumpTo(eventId: string) {
-  const card = document.getElementById(`event-${eventId}`);
-  if (!card) return;
-  const reduced = window.matchMedia(REDUCED_MOTION).matches;
-  card.scrollIntoView({
-    behavior: reduced ? 'auto' : 'smooth',
-    block: 'start',
-  });
-  card.focus({ preventScroll: true });
-  card.classList.remove('schedule-card-arrive');
-  // Reflow so a second jump to the same card replays the ring.
-  void card.offsetWidth;
-  card.classList.add('schedule-card-arrive');
-}
-
 export function MyMinistrySchedulePage({
   ministryId,
   cycleId,
   fromAssignmentId,
+  filters = {},
+  onFiltersChange = () => {},
 }: MyMinistrySchedulePageProps) {
   const { churchTimezone } = useTimezone();
   const isOnline = useOnlineState();
   const cacheKey = `ministry-schedule:${ministryId}:${cycleId}`;
   const callerScope = useCallerCapabilitiesScope();
   const { churchId = null, userId = null } = callerScope ?? {};
-  const cacheScope = churchId && userId ? { userId, churchId } : null;
+  // Offline only the stored, unfiltered copy exists, so the filters wait for the connection.
+  const params = isOnline ? filters : {};
+  const filtered = Object.values(params).some((value) => value !== undefined);
+  const cacheScope =
+    churchId && userId && !filtered ? { userId, churchId } : null;
+  const cached = cachedReadOptions({
+    scope: cacheScope,
+    key: cacheKey,
+    isOnline,
+    schema: cachedMinistryScheduleSchema,
+  });
   const query = useQuery({
-    queryKey: myMinistryScheduleKey({ ministryId, cycleId }),
+    // The breadcrumb observes the unfiltered key; a filtered read gets its own.
+    queryKey: filtered
+      ? [...myMinistryScheduleKey({ ministryId, cycleId }), params]
+      : myMinistryScheduleKey({ ministryId, cycleId }),
     queryFn: () =>
       fetchAndCache({
         scope: cacheScope,
         key: cacheKey,
-        fetch: () => volunteerApi.getMinistrySchedule(ministryId, { cycleId }),
+        fetch: () =>
+          volunteerApi.getMinistrySchedule(ministryId, {
+            cycleId,
+            ...params,
+            mine: params.mine ? 'true' : undefined,
+          }),
       }),
-    ...cachedReadOptions({
-      scope: cacheScope,
-      key: cacheKey,
-      isOnline,
-      schema: cachedMinistryScheduleSchema,
-    }),
+    ...cached,
+    // A new filter keeps the last dates on screen, dimmed, until its read lands.
+    placeholderData: filtered ? keepPreviousData : cached.placeholderData,
   });
   const backLink = <MyScheduleBackLink assignmentId={fromAssignmentId} />;
 
@@ -487,15 +436,43 @@ export function MyMinistrySchedulePage({
           <AlertDescription>{m.my_schedule_refresh_failed()}</AlertDescription>
         </Alert>
       ) : null}
-      {views.length === 0 ? (
+      {schedule.options.dates.length > 0 ? (
+        <MinistryScheduleFilterBar
+          filters={filters}
+          options={schedule.options}
+          timeZone={churchTimezone}
+          disabled={!isOnline}
+          onChange={onFiltersChange}
+        />
+      ) : null}
+      {!filtered && views.length === 0 ? (
         <p className="surface-subtle radius-surface px-4 py-3 text-muted-foreground text-sm">
           {m.my_schedule_ministry_no_events()}
         </p>
+      ) : views.length === 0 ? (
+        <div className="space-y-2" role="status">
+          <p className="text-muted-foreground">
+            {m.my_schedule_ministry_empty_filtered()}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 md:min-h-0"
+            onClick={() => onFiltersChange({})}
+          >
+            {m.invitations_clear_filters()}
+          </Button>
+        </div>
       ) : (
         <>
-          <MonthStrip views={views} onJump={jumpTo} />
           {/* Date order reads across, then down; a row's cards share its height. */}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div
+            className={cn(
+              'grid gap-4 transition-opacity md:grid-cols-2 xl:grid-cols-3',
+              query.isPlaceholderData && 'opacity-60',
+            )}
+            aria-busy={query.isPlaceholderData || undefined}
+          >
             {views.map((view) => (
               <EventCard
                 key={view.event.eventId}

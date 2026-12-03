@@ -1,20 +1,27 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { z } from 'zod';
+import { useCallback } from 'react';
 import { MyMinistrySchedulePage } from '@/features/volunteers/components/my-ministry-schedule-page';
+import { ministryScheduleSearchSchema } from '@/features/volunteers/lib/ministry-schedule-filters';
+import type { MinistryScheduleFilters } from '@/features/volunteers/lib/ministry-schedule-filters.types';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 
 export const Route = createFileRoute(
   '/app/_active-church/my-schedule/$ministryId/$cycleId',
 )({
-  // `from`: the Assignment the Volunteer opened this from, for the way back.
-  validateSearch: (search) =>
-    z.object({ from: z.uuid().optional().catch(undefined) }).parse(search),
+  validateSearch: (search) => ministryScheduleSearchSchema.parse(search),
   component: MyMinistryScheduleRoute,
 });
 
 function MyMinistryScheduleRoute() {
   const { ministryId, cycleId } = Route.useParams();
-  const { from } = Route.useSearch();
+  const { from, ...filters } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // The way back to the shift survives a filter change.
+  const onFiltersChange = useCallback(
+    (next: MinistryScheduleFilters) =>
+      navigate({ search: { from, ...next }, replace: true }),
+    [navigate, from],
+  );
   return (
     <CapabilityGate
       allow={({ hasVolunteerMembership }) => hasVolunteerMembership}
@@ -24,6 +31,8 @@ function MyMinistryScheduleRoute() {
         ministryId={ministryId}
         cycleId={cycleId}
         fromAssignmentId={from}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
       />
     </CapabilityGate>
   );

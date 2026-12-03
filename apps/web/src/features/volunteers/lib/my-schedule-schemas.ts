@@ -58,6 +58,8 @@ export const cachedMyScheduleSchema = z.object({
 
 const ministryRowSchema = z.object({
   shiftId: z.string(),
+  // Absent from a copy cached before rows named their Sector.
+  sectorId: z.string().default(''),
   shiftLabel: z.string().nullable(),
   shiftStart: z.string(),
   shiftEnd: z.string(),
@@ -96,6 +98,14 @@ export const cachedMinistryScheduleSchema = z.object({
       people: z.number(),
     })
     .default({ yourShifts: 0, events: 0, openPlaces: 0, people: 0 }),
+  options: z
+    .object({
+      dates: z.array(
+        z.object({ eventId: z.string(), title: z.string(), start: z.string() }),
+      ),
+      sectors: z.array(z.object({ id: z.string(), name: z.string() })),
+    })
+    .default({ dates: [], sectors: [] }),
 }) satisfies z.ZodType<GetMinistrySchedule200>;
 
 export const cachedAssignmentDetailSchema = z.object({

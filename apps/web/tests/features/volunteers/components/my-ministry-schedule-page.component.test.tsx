@@ -33,6 +33,19 @@ const SCHEDULE: GetMinistrySchedule200 = {
   cycleName: 'Outubro 2026',
   published: true,
   counts: { yourShifts: 0, events: 1, openPlaces: 1, people: 1 },
+  options: {
+    dates: [
+      {
+        eventId: 'sunday',
+        title: 'Sunday Service',
+        start: '2027-10-10T12:00:00.000Z',
+      },
+    ],
+    sectors: [
+      { id: 'babies', name: 'Babies Room' },
+      { id: 'kids-room', name: 'Kids Room' },
+    ],
+  },
   events: [
     {
       eventId: 'sunday',
@@ -44,6 +57,7 @@ const SCHEDULE: GetMinistrySchedule200 = {
       rows: [
         {
           shiftId: 'shift-1',
+          sectorId: 'babies',
           shiftStart: '2027-10-10T12:00:00.000Z',
           shiftEnd: '2027-10-10T13:00:00.000Z',
           shiftLabel: 'Morning',
@@ -55,6 +69,7 @@ const SCHEDULE: GetMinistrySchedule200 = {
         },
         {
           shiftId: 'shift-1',
+          sectorId: 'kids-room',
           shiftStart: '2027-10-10T12:00:00.000Z',
           shiftEnd: '2027-10-10T13:00:00.000Z',
           shiftLabel: 'Morning',
@@ -268,12 +283,6 @@ describe('MyMinistrySchedulePage month view', () => {
     expect(
       screen.getByRole('link', { name: m.my_schedule_ministry_see_shift() }),
     ).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
-    // The date strip says which dates are yours.
-    expect(
-      screen.getByRole('button', {
-        name: new RegExp(`Sunday Service · ${m.assignment_roster_you()}`),
-      }),
-    ).toBeTruthy();
   });
 
   it('shows the server counts in the header', async () => {
@@ -334,20 +343,79 @@ describe('MyMinistrySchedulePage month view', () => {
     ).toBeTruthy();
   });
 
-  it('brings a date into view from the strip', async () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
+  it('asks the server for the filters, keeping the way back out of them', async () => {
     api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
-    renderPage();
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Sunday Service/ }),
+    renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        filters={{ sectorId: 'babies', mine: true, search: 'Ana' }}
+      />,
     );
 
-    const card = screen.getByRole('region', { name: /Sunday Service/ });
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(card).toHaveFocus();
-    expect(card).toHaveClass('schedule-card-arrive');
+    expect(await screen.findByText('Sunday Service')).toBeTruthy();
+    expect(api.getMinistrySchedule).toHaveBeenCalledWith('kids', {
+      cycleId: 'october',
+      sectorId: 'babies',
+      mine: 'true',
+      search: 'Ana',
+    });
+  });
+
+  it('turns "Only my dates" on and off', async () => {
+    const onFiltersChange = vi.fn();
+    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+    const { rerender } = renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+
+    const mine = await screen.findByRole('button', {
+      name: m.my_schedule_ministry_filter_mine(),
+    });
+    expect(mine).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(mine);
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ mine: true });
+
+    rerender(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        filters={{ mine: true }}
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+    const pressed = await screen.findByRole('button', {
+      name: m.my_schedule_ministry_filter_mine(),
+      pressed: true,
+    });
+    fireEvent.click(pressed);
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ mine: undefined });
+  });
+
+  it('says when the filters match nothing, and clears them', async () => {
+    const onFiltersChange = vi.fn();
+    api.getMinistrySchedule.mockResolvedValue({ ...SCHEDULE, events: [] });
+    renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        filters={{ search: 'nobody' }}
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+
+    expect(
+      await screen.findByText(m.my_schedule_ministry_empty_filtered()),
+    ).toBeTruthy();
+    expect(screen.queryByText(m.my_schedule_ministry_no_events())).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: m.invitations_clear_filters() }),
+    );
+    expect(onFiltersChange).toHaveBeenCalledWith({});
   });
 
   it('goes back to the shift you came from', async () => {

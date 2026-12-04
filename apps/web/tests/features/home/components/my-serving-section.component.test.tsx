@@ -24,6 +24,13 @@ const volunteerApi = vi.hoisted(() => ({
   getVolunteerDashboard: vi.fn(),
   getAvailabilityCheck: vi.fn(),
 }));
+// Home greets the signed-in person; the real session store's cleanup timer would outlive the test environment.
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
+  },
+}));
+
 vi.mock('@/utils/api-instances', async () => ({
   activeChurchApi: (await import('@/tests/setup/active-church'))
     .activeChurchApiMock,
@@ -207,10 +214,10 @@ describe('Home serving widgets', () => {
     expect(volunteerApi.listAvailabilityChecks.mock.calls).toEqual([
       [{ state: 'pending' }],
     ]);
-    // The overdue check leads Home in the Agora line, so the card does not ask for it again.
+    // The overdue check leads Home in the Priority line, so the card does not ask for it again.
     expect(
       screen.getByText(
-        m.home_agora_check_overdue({
+        m.home_priority_check_overdue({
           ministryName: 'Ministry late',
           cycleName: 'Cycle late',
         }),
@@ -267,7 +274,7 @@ describe('Home serving widgets', () => {
     ).toHaveAttribute('href', '/app/my-schedule');
   });
 
-  it('shows the next assignment as the hero and leaves out widgets with nothing to show', async () => {
+  it('shows the next assignment as the hero and says what will arrive in the empty cards', async () => {
     givenServing();
     const first = assignment('a-1', 11);
     volunteerApi.getVolunteerDashboard.mockResolvedValue(
@@ -283,15 +290,8 @@ describe('Home serving widgets', () => {
       '/app/my-schedule/a-1',
     );
     expect(screen.getByText(m.home_live_tomorrow())).toBeVisible();
-    expect(
-      screen.queryByRole('heading', { name: m.home_upcoming_assignments() }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: m.home_pending_checks() }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(m.home_serving_all_clear()),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText(m.home_agenda_empty_title())).toBeVisible();
+    expect(screen.getByText(m.home_checks_empty_title())).toBeVisible();
   });
 
   it('opens the next assignment, whatever its status, without asking for a response', async () => {
@@ -315,10 +315,10 @@ describe('Home serving widgets', () => {
     });
     renderHomePage();
 
-    // One check is asked for once, by the Agora line; no card repeats it.
+    // One check is asked for once, by the Priority line; no card repeats it.
     expect(
       await screen.findByText(
-        m.home_agora_check_pending({
+        m.home_priority_check_pending({
           ministryName: 'Ministry open',
           cycleName: 'Cycle open',
         }),
@@ -327,29 +327,19 @@ describe('Home serving widgets', () => {
     expect(
       screen.queryByRole('heading', { name: m.home_pending_checks() }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: m.home_next_assignment() }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(m.home_serving_all_clear()),
-    ).not.toBeInTheDocument();
+    // No next shift: the card stays and says how one will arrive.
+    expect(screen.getByText(m.home_next_empty_title())).toBeVisible();
   });
 
-  it('says once, in one quiet line, that nothing waits', async () => {
+  it('keeps every card when nothing waits, each saying what will arrive there', async () => {
     givenServing();
     renderHomePage();
 
-    expect(await screen.findByText(m.home_serving_all_clear())).toBeVisible();
-    // A first-time volunteer learns how things will arrive.
-    expect(screen.getByText(m.home_serving_orientation())).toBeVisible();
-    for (const title of [
-      m.home_next_assignment(),
-      m.home_pending_checks(),
-      m.home_upcoming_assignments(),
-    ])
-      expect(
-        screen.queryByRole('heading', { name: title }),
-      ).not.toBeInTheDocument();
+    expect(await screen.findByText(m.home_next_empty_title())).toBeVisible();
+    expect(screen.getByText(m.home_checks_empty_title())).toBeVisible();
+    expect(screen.getByText(m.home_agenda_empty_title())).toBeVisible();
+    // The empty months still show, with the note over them.
+    expect(screen.getByText(m.home_serving_empty())).toBeVisible();
   });
 
   it('fails each read independently and retries it without masquerading as empty', async () => {
@@ -363,14 +353,14 @@ describe('Home serving widgets', () => {
     expect(await screen.findByText(m.my_schedule_load_error())).toBeVisible();
     expect(
       screen.getByText(
-        m.home_agora_check_pending({
+        m.home_priority_check_pending({
           ministryName: 'Ministry open',
           cycleName: 'Cycle open',
         }),
       ),
     ).toBeVisible();
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.queryByText(m.home_next_empty_title()),
     ).not.toBeInTheDocument();
 
     volunteerApi.getVolunteerDashboard.mockResolvedValue(
@@ -398,13 +388,11 @@ describe('Home serving widgets', () => {
     renderHomePage();
 
     expect(await screen.findByText(m.availability_list_error())).toBeVisible();
-    // A failed read never reads as "nothing pending", and there is no next assignment to show.
+    // A failed read never reads as "nothing pending"; the next-shift read did succeed, with no shift.
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.queryByText(m.home_checks_empty_title()),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: m.home_next_assignment() }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(m.home_next_empty_title())).toBeVisible();
   });
 
   it('shows loading states while the reads resolve', async () => {
@@ -421,9 +409,9 @@ describe('Home serving widgets', () => {
     expect(
       screen.getByRole('status', { name: m.my_schedule_loading() }),
     ).toBeVisible();
-    // Unknown is not empty: the quiet line waits for both reads.
+    // Unknown is not empty: no card says "nothing" while its read loads.
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.queryByText(m.home_next_empty_title()),
     ).not.toBeInTheDocument();
   });
 
@@ -467,13 +455,13 @@ describe('Home serving widgets', () => {
   it('serves a mixed persona and never reads for a non-serving caller', async () => {
     givenServing({ isChurchAdmin: true, hasVolunteerMembership: true });
     renderHomePage();
-    await screen.findByText(m.home_serving_all_clear());
+    await screen.findByText(m.home_next_empty_title());
 
     volunteerApi.listAvailabilityChecks.mockClear();
     volunteerApi.getVolunteerDashboard.mockClear();
     givenServing({ isChurchAdmin: true });
     renderHomePage({ queryClient: new QueryClient() });
-    await screen.findByRole('heading', { name: m.home_section_church() });
+    await screen.findByRole('heading', { name: m.home_people_group() });
     expect(volunteerApi.listAvailabilityChecks).not.toHaveBeenCalled();
     expect(volunteerApi.getVolunteerDashboard).not.toHaveBeenCalled();
   });
@@ -484,7 +472,7 @@ describe('Home serving widgets', () => {
       defaultOptions: { queries: { retry: false } },
     });
     renderHomePage({ queryClient });
-    await screen.findByText(m.home_serving_all_clear());
+    await screen.findByText(m.home_next_empty_title());
 
     await waitFor(() =>
       expect(
@@ -726,7 +714,7 @@ describe('Home serving widgets', () => {
     ).toEqual(['/app/notifications', '/app/my-schedule/a-9']);
     expect(within(updates).getByText('1')).toBeVisible();
   });
-  it('shows the availability request in Agora: what is asked and the days left', async () => {
+  it('shows the availability request in Priority: what is asked and the days left', async () => {
     givenServing();
     volunteerApi.listAvailabilityChecks.mockResolvedValue({
       checks: [check('open', 'pending', '2026-10-13')],
@@ -743,23 +731,23 @@ describe('Home serving widgets', () => {
     });
     renderHomePage();
 
-    const agora = (
-      await screen.findByRole('heading', { name: m.home_agora() })
+    const priority = (
+      await screen.findByRole('heading', { name: m.home_priority() })
     ).closest('section') as HTMLElement;
     expect(
-      await within(agora).findByText(
-        `${m.home_agora_shifts_other({ count: 3 })} ${m.home_agora_days_other({ count: 2 })}`,
+      await within(priority).findByText(
+        `${m.home_priority_shifts_other({ count: 3 })} ${m.home_priority_days_other({ count: 2 })}`,
       ),
     ).toBeVisible();
     // Three days left to answer, by the deadline.
-    expect(within(agora).getByText('3')).toBeVisible();
+    expect(within(priority).getByText('3')).toBeVisible();
     expect(
-      within(agora).getByText(m.home_agora_left_unit_other()),
+      within(priority).getByText(m.home_priority_left_unit_other()),
     ).toBeVisible();
     // Only the days still open are shown.
-    expect(within(agora).getAllByText('nov')).toHaveLength(2);
+    expect(within(priority).getAllByText('nov')).toHaveLength(2);
     expect(
-      within(agora).getByRole('link', { name: m.home_agora_answer() }),
+      within(priority).getByRole('link', { name: m.home_priority_answer() }),
     ).toHaveAttribute('href', '/app/availability/open');
   });
 });

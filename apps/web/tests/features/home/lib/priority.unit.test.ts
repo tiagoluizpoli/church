@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveAgora } from '@/features/home/lib/agora';
+import { derivePriority, priorityRole } from '@/features/home/lib/priority';
 
 const churchDay = '2026-11-24';
 
@@ -26,13 +26,13 @@ const all = {
   withoutMinistry: 3,
 };
 
-describe('deriveAgora', () => {
+describe('derivePriority', () => {
   it('is calm when no held source needs anything', () => {
-    expect(deriveAgora({ churchDay })).toEqual({ kind: 'calm' });
+    expect(derivePriority({ churchDay })).toEqual({ kind: 'calm' });
   });
 
   it('puts an overdue availability answer first', () => {
-    expect(deriveAgora(all)).toEqual({
+    expect(derivePriority(all)).toEqual({
       kind: 'check-overdue',
       check: check('late', '2026-11-20T00:00:00Z'),
     });
@@ -40,7 +40,7 @@ describe('deriveAgora', () => {
 
   it('then unfinished Church setup', () => {
     expect(
-      deriveAgora({ ...all, checks: [check('soon', '2026-11-30')] }),
+      derivePriority({ ...all, checks: [check('soon', '2026-11-30')] }),
     ).toEqual({
       kind: 'setup',
     });
@@ -48,7 +48,7 @@ describe('deriveAgora', () => {
 
   it('then the Ministry with the most open spots in the focus Cycle', () => {
     expect(
-      deriveAgora({
+      derivePriority({
         ...all,
         checks: [check('soon', '2026-11-30')],
         setupDone: true,
@@ -71,7 +71,7 @@ describe('deriveAgora', () => {
       ministries: [{ ministryId: 'm', name: 'Kids', needed: 4, filled: 4 }],
     };
     expect(
-      deriveAgora({
+      derivePriority({
         ...all,
         checks: [check('soon', '2026-11-30')],
         setupDone: true,
@@ -88,7 +88,7 @@ describe('deriveAgora', () => {
 
   it('then the caller’s own pending answer, earliest deadline first and undated last', () => {
     expect(
-      deriveAgora({
+      derivePriority({
         churchDay,
         checks: [
           check('undated', null),
@@ -101,7 +101,9 @@ describe('deriveAgora', () => {
   });
 
   it('then people without a Ministry', () => {
-    expect(deriveAgora({ churchDay, checks: [], withoutMinistry: 3 })).toEqual({
+    expect(
+      derivePriority({ churchDay, checks: [], withoutMinistry: 3 }),
+    ).toEqual({
       kind: 'people-without-ministry',
       count: 3,
     });
@@ -109,7 +111,7 @@ describe('deriveAgora', () => {
 
   it('keeps an answer due today as pending, not overdue', () => {
     expect(
-      deriveAgora({
+      derivePriority({
         churchDay,
         checks: [check('today', '2026-11-24T23:00:00Z')],
       }),
@@ -127,8 +129,26 @@ describe('deriveAgora', () => {
         { ministryId: 'b', name: 'B', needed: 5, filled: 0 },
       ],
     };
-    expect(deriveAgora({ churchDay, focus: tied })).toMatchObject({
+    expect(derivePriority({ churchDay, focus: tied })).toMatchObject({
       ministryId: 'a',
     });
+  });
+});
+
+describe('priorityRole', () => {
+  it('files each Priority under the part of Home it belongs to', () => {
+    const check = { id: 'c', ministryName: 'Kids', cycleName: 'Dezembro' };
+    expect(priorityRole({ kind: 'check-pending', check })).toBe('serving');
+    expect(
+      priorityRole({
+        kind: 'unanswered',
+        cycleName: 'Dezembro',
+        count: 1,
+        asked: 2,
+        answered: 1,
+      }),
+    ).toBe('scheduling');
+    expect(priorityRole({ kind: 'setup' })).toBe('church');
+    expect(priorityRole({ kind: 'calm' })).toBeNull();
   });
 });

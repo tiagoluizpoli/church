@@ -20,7 +20,6 @@ import {
   CalendarClock,
   CalendarDays,
   ChevronRight,
-  CircleCheck,
 } from 'lucide-react';
 import { useRef } from 'react';
 import type {
@@ -41,16 +40,18 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { HomeEmpty } from '@/features/home/components/home-empty';
 import type {
   HomeReadProps,
   HomeSectionProps,
 } from '@/features/home/components/home-section-props';
 import { HomeWidget } from '@/features/home/components/home-widget';
 import { NextShiftTeam } from '@/features/home/components/next-shift-team';
+import { PriorityCheckCard } from '@/features/home/components/priority-check';
 import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
 import { ServingStatsWidget } from '@/features/home/components/serving-stats';
 import { ShiftLiveStatus } from '@/features/home/components/shift-live-status';
-import { useAgora } from '@/features/home/hooks/use-agora';
+import { usePriority } from '@/features/home/hooks/use-priority';
 import { useShiftLink } from '@/features/home/hooks/use-shift-link';
 import {
   cachedHomeDashboardSchema,
@@ -185,8 +186,9 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
           <Skeleton className="h-28 w-full" />
         </Pending>
       ) : next ? (
-        // The shift, then its live countdown in a glass tile: the card's right edge on a wide card, its foot on a phone.
-        <div className="flex @xl:min-h-52 flex-col gap-4 @xl:pr-56">
+        // The shift, then its live countdown in a glass tile: a column at the right on a wide card, its foot on a phone.
+        // The tile stays in the flow, so the card grows with whatever state the countdown is in.
+        <div className="flex @xl:grid @xl:grid-cols-[1fr_12rem] flex-col @xl:gap-5 gap-4">
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-4">
               <DateTile
@@ -255,8 +257,8 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
             ) : null}
             <NextShiftTeam {...props} assignmentId={next.assignmentId} />
           </div>
-          {/* The countdown and the way in share the glass tile, as Agora's request does. */}
-          <div className="dash-stub radius-surface @xl:absolute @xl:inset-y-3 @xl:right-3 flex @xl:w-48 flex-col items-center gap-4 p-5 text-center">
+          {/* The countdown and the way in share the glass tile, as Priority's request does. */}
+          <div className="dash-stub radius-surface flex flex-col items-center gap-4 p-5 text-center">
             {/* The countdown fills the tile, centred; the way in sits at its foot. */}
             <div className="flex flex-1 items-center justify-center">
               <ShiftLiveStatus
@@ -279,7 +281,15 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
             </Link>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <HomeEmpty
+          icon={CalendarClock}
+          tone="time"
+          title={m.home_next_empty_title()}
+        >
+          {m.home_next_empty_body()}
+        </HomeEmpty>
+      )}
     </HomeWidget>
   );
 }
@@ -394,6 +404,14 @@ export function PendingChecksWidget({
         <Pending label={m.availability_list_loading()}>
           <Skeleton className="h-28 w-full" />
         </Pending>
+      ) : pending.length === 0 ? (
+        <HomeEmpty
+          icon={CalendarCheck}
+          tone="answer"
+          title={m.home_checks_empty_title()}
+        >
+          {m.home_checks_empty_body()}
+        </HomeEmpty>
       ) : (
         <ul className="space-y-2">
           {pending.map((check) => (
@@ -439,12 +457,12 @@ function upcomingRows({ data, timeZone }: UpcomingRowsInput) {
 }
 
 /**
- * The volunteer's Home in two columns: the live next shift and their serving
- * in numbers on the left; what to answer, notifications and the agenda after
- * the next shift on the right. A phone reads it in attention order: next
- * shift, what to answer, notifications, the agenda, their serving. A widget
- * with nothing to show is left out; with nothing at all, one line says how
- * things will arrive.
+ * The volunteer's Home in two columns: the live next shift, the agenda after
+ * it and their serving in numbers on the left; their availability request,
+ * what else to answer and notifications on the right. A phone reads it in
+ * attention order: next shift, the request, what else to answer,
+ * notifications, the agenda, their serving. Every card shows, empty or not,
+ * so the page keeps its shape and says what will arrive where.
  */
 export function ServingActionsWidget({
   capacities,
@@ -453,60 +471,55 @@ export function ServingActionsWidget({
   const { churchTimezone: timeZone } = useTimezone();
   const dashboard = useVolunteerDashboard(props);
   const { query: checks, pending } = usePendingChecks(props);
-  const agora = useAgora({ ...props, capacities });
-  const next = dashboard.data?.nextAssignment;
-  // The check Agora already asks for is not asked again here.
-  const agoraCheckId =
-    agora?.kind === 'check-pending' || agora?.kind === 'check-overdue'
-      ? agora.check.id
+  const priority = usePriority({ ...props, capacities });
+  // The caller's most urgent request gets its own card; the list holds the rest.
+  const priorityCheck =
+    priority?.kind === 'check-pending' || priority?.kind === 'check-overdue'
+      ? priority
       : undefined;
-  const otherChecks = pending.filter(({ id }) => id !== agoraCheckId);
-  const showNext = dashboard.isPending || dashboard.isError || Boolean(next);
-  const showChecks =
-    checks.isPending || checks.isError || otherChecks.length > 0;
-  const showAgenda =
-    upcomingRows({ data: dashboard.data, timeZone }).length > 0;
-  const nothingWaits =
-    dashboard.isSuccess && checks.isSuccess && !next && pending.length === 0;
+  const otherChecks = pending.filter(
+    ({ id }) => id !== priorityCheck?.check.id,
+  );
+  // An empty list only says "nothing open" when there is no request card above it.
+  const showChecks = !priorityCheck || otherChecks.length > 0 || checks.isError;
   return (
-    <div className="space-y-4">
-      {nothingWaits ? (
-        <div className="grid gap-1 text-muted-foreground">
-          <p className="flex items-center gap-2">
-            <CircleCheck aria-hidden className="size-4 shrink-0" />
-            {m.home_serving_all_clear()}
-          </p>
-          <p className="text-sm">{m.home_serving_orientation()}</p>
+    // Columns become flat on a phone (display: contents), so `order` sets the reading order there.
+    <div className="grid gap-4 lg:grid-cols-8 lg:items-start">
+      <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
+        <div className="order-1 min-w-0">
+          <NextAssignmentWidget {...props} />
         </div>
-      ) : null}
-      {/* Columns become flat on a phone (display: contents), so `order` sets the reading order there. */}
-      <div className="grid gap-4 lg:grid-cols-8 lg:items-start">
-        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
-          {showNext ? (
-            <div className="order-1 min-w-0">
-              <NextAssignmentWidget {...props} />
-            </div>
-          ) : null}
-          {dashboard.data ? (
-            <div className="order-5 min-w-0">
-              <ServingStatsWidget data={dashboard.data} timeZone={timeZone} />
-            </div>
-          ) : null}
-        </div>
-        <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
-          {showChecks ? (
-            <div className="order-2 min-w-0">
-              <PendingChecksWidget {...props} excludeCheckId={agoraCheckId} />
-            </div>
-          ) : null}
-          <div className="order-3 min-w-0">
-            <RecentUpdatesWidget {...props} />
+        {/* A failed read drops the agenda; the next-shift card owns the retry. */}
+        {dashboard.isError ? null : (
+          <div className="order-5 min-w-0">
+            <UpcomingAssignmentsWidget {...props} />
           </div>
-          {showAgenda ? (
-            <div className="order-4 min-w-0">
-              <UpcomingAssignmentsWidget {...props} />
-            </div>
-          ) : null}
+        )}
+        {dashboard.data ? (
+          <div className="order-6 min-w-0">
+            <ServingStatsWidget data={dashboard.data} timeZone={timeZone} />
+          </div>
+        ) : null}
+      </div>
+      <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
+        {priorityCheck ? (
+          <div className="order-2 min-w-0">
+            <PriorityCheckCard
+              check={priorityCheck.check}
+              overdue={priorityCheck.kind === 'check-overdue'}
+            />
+          </div>
+        ) : null}
+        {showChecks ? (
+          <div className="order-3 min-w-0">
+            <PendingChecksWidget
+              {...props}
+              excludeCheckId={priorityCheck?.check.id}
+            />
+          </div>
+        ) : null}
+        <div className="order-4 min-w-0">
+          <RecentUpdatesWidget {...props} />
         </div>
       </div>
     </div>
@@ -605,60 +618,69 @@ export function UpcomingAssignmentsWidget(props: HomeSectionProps) {
         </Link>
       }
     >
-      {/* A failed read leaves no rows, so the slot is dropped; the next-shift card owns the retry. */}
-      <div className="grid gap-4">
-        {weeks.map((week) => (
-          <section key={week.label} className="grid gap-1">
-            <h3 className="font-medium text-muted-foreground text-sm">
-              {week.label}
-            </h3>
-            <ul className="grid divide-y">
-              {week.days.map(({ day, shifts }) => (
-                <li key={day} className="flex items-start gap-3 py-2">
-                  <span className="dash-day radius-control flex w-12 shrink-0 flex-col items-center py-1">
-                    <span className="font-medium text-muted-foreground text-xs uppercase">
-                      {formatWeekdayShort({ day, locale: getLocale() }).replace(
-                        '.',
-                        '',
-                      )}
+      {weeks.length === 0 ? (
+        <HomeEmpty
+          icon={CalendarDays}
+          tone="agenda"
+          title={m.home_agenda_empty_title()}
+        >
+          {m.home_agenda_empty_body()}
+        </HomeEmpty>
+      ) : (
+        <div className="grid gap-4">
+          {weeks.map((week) => (
+            <section key={week.label} className="grid gap-1">
+              <h4 className="font-medium text-muted-foreground text-sm">
+                {week.label}
+              </h4>
+              <ul className="grid divide-y">
+                {week.days.map(({ day, shifts }) => (
+                  <li key={day} className="flex items-start gap-3 py-2">
+                    <span className="dash-day radius-control flex w-12 shrink-0 flex-col items-center py-1">
+                      <span className="font-medium text-muted-foreground text-xs uppercase">
+                        {formatWeekdayShort({
+                          day,
+                          locale: getLocale(),
+                        }).replace('.', '')}
+                      </span>
+                      <span className="font-semibold text-xl tabular-nums leading-7">
+                        {Number(day.slice(8))}
+                      </span>
                     </span>
-                    <span className="font-semibold text-xl tabular-nums leading-7">
-                      {Number(day.slice(8))}
+                    <span className="grid min-w-0 flex-1">
+                      {shifts.map((shift) => (
+                        <Link
+                          key={shift.assignmentId}
+                          to="/app/my-schedule/$assignmentId"
+                          params={{ assignmentId: shift.assignmentId }}
+                          {...shiftLink({ assignmentId: shift.assignmentId })}
+                          className="radius-control -mx-2 flex min-h-11 flex-wrap items-center gap-x-2 px-2 py-1 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <span className="font-semibold tabular-nums">
+                            {formatTimeOf({ value: shift.startTime, timeZone })}
+                            –{formatTimeOf({ value: shift.endTime, timeZone })}
+                          </span>
+                          <span data-morph-title className="min-w-0 truncate">
+                            {shift.eventTitle}
+                          </span>
+                          <span className="text-muted-foreground text-sm">
+                            {shift.sectorName} · {shift.roleName}
+                          </span>
+                          {shift.swapRequested ? (
+                            <Badge variant="secondary">
+                              {m.my_schedule_swap_requested()}
+                            </Badge>
+                          ) : null}
+                        </Link>
+                      ))}
                     </span>
-                  </span>
-                  <span className="grid min-w-0 flex-1">
-                    {shifts.map((shift) => (
-                      <Link
-                        key={shift.assignmentId}
-                        to="/app/my-schedule/$assignmentId"
-                        params={{ assignmentId: shift.assignmentId }}
-                        {...shiftLink({ assignmentId: shift.assignmentId })}
-                        className="radius-control -mx-2 flex min-h-11 flex-wrap items-center gap-x-2 px-2 py-1 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        <span className="font-semibold tabular-nums">
-                          {formatTimeOf({ value: shift.startTime, timeZone })}–
-                          {formatTimeOf({ value: shift.endTime, timeZone })}
-                        </span>
-                        <span data-morph-title className="min-w-0 truncate">
-                          {shift.eventTitle}
-                        </span>
-                        <span className="text-muted-foreground text-sm">
-                          {shift.sectorName} · {shift.roleName}
-                        </span>
-                        {shift.swapRequested ? (
-                          <Badge variant="secondary">
-                            {m.my_schedule_swap_requested()}
-                          </Badge>
-                        ) : null}
-                      </Link>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </HomeWidget>
   );
 }

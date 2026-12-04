@@ -77,7 +77,7 @@ export interface SameDayInput {
 export type UpcomingShift = HomeDashboard['upcomingAssignments'][number];
 
 export interface PendingChecksWidgetProps extends HomeSectionProps {
-  /** A check already asked for elsewhere on Home (the Agora line). */
+  /** A check already asked for elsewhere on Home (the Priority line). */
   excludeCheckId?: string;
 }
 

@@ -39,14 +39,14 @@ export function HomeWidget({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2.5 font-semibold text-base">
+        <h3 className="flex items-center gap-2.5 font-semibold text-base">
           {icon ? (
             <span className="dash-chip" data-tone={tone}>
               {icon}
             </span>
           ) : null}
           {title}
-        </h2>
+        </h3>
         {action}
       </div>
       {loading ? (

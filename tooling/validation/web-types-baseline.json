@@ -29,7 +29,6 @@
   "apps/web/src/features/church-settings/google-maps.ts": 26,
   "apps/web/src/features/church-settings/logo-crop.ts": 19,
   "apps/web/src/features/home/components/home-section-props.ts": 2,
-  "apps/web/src/features/home/components/setup-checklist.tsx": 2,
   "apps/web/src/features/home/hooks/use-home-capacities.ts": 2,
   "apps/web/src/features/home/lib/home-query-keys.ts": 3,
   "apps/web/src/features/invitations/components/invitation-list-page.tsx": 12,

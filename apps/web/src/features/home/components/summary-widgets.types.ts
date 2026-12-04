@@ -11,6 +11,16 @@ export interface AttentionRowProps {
 export interface PeopleRowProps {
   label: string;
   count: number;
+  /** Whole percent of the Church. */
+  share: number;
+  /** Everyone in the Church, so a near-total share is not rounded to 100%. */
+  total: number;
+  tone: 'notice' | 'serve' | 'time';
   link: LinkProps;
-  Icon: LucideIcon;
+}
+
+export interface ShareLabelInput {
+  count: number;
+  share: number;
+  total: number;
 }

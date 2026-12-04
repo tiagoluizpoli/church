@@ -332,7 +332,7 @@ describe('LeadershipSection', () => {
     givenSchedules([schedule({ name: 'Prep' })]);
     renderHomePage();
 
-    await screen.findByText(m.home_serving_all_clear());
+    await screen.findByText(m.home_next_empty_title());
     expect(
       screen.queryByRole('heading', { name: m.home_attention_schedules() }),
     ).not.toBeInTheDocument();

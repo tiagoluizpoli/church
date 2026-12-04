@@ -12,10 +12,18 @@ import {
 } from 'lucide-react';
 import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import { HomeWidget } from '@/features/home/components/home-widget';
+import type { WidgetProps } from '@/features/home/components/home-widget-registry.types';
 import type { KindLook } from '@/features/home/components/my-serving-section.types';
+import {
+  PrioritySpotlight,
+  spotlightOf,
+} from '@/features/home/components/priority-line';
+import { usePriority } from '@/features/home/hooks/use-priority';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
+import { priorityRole } from '@/features/home/lib/priority';
 import { ScheduleStatus } from '@/features/scheduling/components/prepare/schedule-rows';
 import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
+import { cn } from '@/lib/utils';
 import { adminApi } from '@/utils/api-instances';
 
 interface LeadershipSectionProps extends HomeSectionProps {
@@ -77,11 +85,15 @@ export function LeadershipSection(props: LeadershipSectionProps) {
       }
     >
       {schedules.length ? (
-        <ul className="grid divide-y">
+        // Two columns when the card has the row to itself, so a short row does not stretch across the page.
+        <ul className="grid @3xl:grid-cols-2 @3xl:gap-x-8">
           {schedules.map((row) => {
             const { Icon, tone } = STAGE_LOOK[row.stage];
             return (
-              <li key={`${row.ministry.id}:${row.cycle.id}`}>
+              <li
+                key={`${row.ministry.id}:${row.cycle.id}`}
+                className="border-t @3xl:nth-2:border-t-0 first:border-t-0"
+              >
                 <Link
                   to="/app/schedules/$ministryId/$cycleId"
                   params={{
@@ -122,5 +134,31 @@ export function LeadershipSection(props: LeadershipSectionProps) {
         <p className="text-muted-foreground">{m.home_leadership_empty()}</p>
       )}
     </HomeWidget>
+  );
+}
+
+/**
+ * The lead row of the scheduling section: the leader's Priority (the cycle's
+ * biggest gap or its unanswered requests) beside the schedules that need
+ * them; the list takes the row alone when the Priority is about something else.
+ */
+export function SchedulingFocus({ capacities, ...props }: WidgetProps) {
+  const priority = usePriority({ ...props, capacities });
+  const lead =
+    priority && priorityRole(priority) === 'scheduling'
+      ? spotlightOf({ priority })
+      : null;
+  // The list keeps one place in the tree, so it is not remounted when the Priority arrives.
+  return (
+    <div className="grid gap-4 lg:grid-cols-12">
+      {lead ? (
+        <div className="min-w-0 lg:col-span-5">
+          <PrioritySpotlight priority={lead} />
+        </div>
+      ) : null}
+      <div className={cn('min-w-0', lead ? 'lg:col-span-7' : 'lg:col-span-12')}>
+        <LeadershipSection {...props} />
+      </div>
+    </div>
   );
 }

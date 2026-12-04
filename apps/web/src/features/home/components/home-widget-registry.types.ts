@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
 import type { HomeSection } from '@/features/home/lib/home-query-keys';
+import type { HomeRole } from '@/features/home/lib/priority.types';
 
 export interface WidgetProps extends HomeSectionProps {
   scope: string;
@@ -14,6 +15,8 @@ export interface WidgetBase {
   id: string;
   capacity: (caps: HomeCapacities) => boolean;
   span: WidgetSpan;
+  /** The Home section it sits in; `page` is above the sections, for what is about the caller in every role. */
+  role: HomeRole | 'page';
   Component: ComponentType<WidgetProps>;
 }
 

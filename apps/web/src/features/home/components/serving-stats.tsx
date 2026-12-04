@@ -264,160 +264,157 @@ export function ServingStatsWidget({ data, timeZone }: ServingStatsProps) {
             </div>
           ))}
         </dl>
-        {/* Nothing served or scheduled yet: one line, not an empty chart. */}
-        {total === 0 && scheduled === 0 ? (
-          <p className="text-muted-foreground">{m.home_serving_empty()}</p>
-        ) : (
-          <figure className="grid gap-3">
-            <div className="relative">
-              {average > 0 ? (
-                <span
-                  aria-hidden
-                  className="dash-average pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed"
-                  style={{ bottom: `${28 + average * unit}px` }}
-                />
-              ) : null}
-              <ol className="grid auto-cols-fr grid-flow-col gap-1">
-                {months.map((month, column) => {
-                  const label = formatMonthShort({
-                    day: dayOfMonth(month.key),
-                    locale,
-                  });
-                  const face = (
-                    <span className="flex w-full flex-col items-center gap-2">
-                      <span
-                        className={cn(
-                          'dot-grid flex w-full flex-col-reverse items-center border-b',
-                          month.key > currentKey && 'border-dashed',
-                        )}
-                        style={{ height: `${PLOT + 4}px` }}
-                      >
-                        {/* One segment per day, its shifts split by hairlines; a gap marks the next day. */}
-                        {monthDays({ month, timeZone }).map((group, g) => (
-                          <span
-                            key={`${group.kind}-${group.day}`}
-                            className={cn(
-                              'block-rise radius-check flex w-full max-w-9 shrink-0 flex-col divide-y divide-card/70',
-                              group.kind === 'served'
-                                ? 'dash-served'
-                                : 'dash-scheduled',
-                            )}
-                            style={
-                              {
-                                marginTop: `${Math.max(4, unit * 0.4)}px`,
-                                '--rise-delay': `${column * 40 + g * 30}ms`,
-                              } as CSSProperties
-                            }
-                          >
-                            {group.shifts.map((shift) => (
-                              <span
-                                key={shift.assignmentId}
-                                className="shrink-0"
-                                style={{ height: `${unit * 0.6}px` }}
-                              />
-                            ))}
-                          </span>
-                        ))}
-                        <span className="mb-1 shrink-0 text-xs tabular-nums leading-4">
-                          {month.servedShifts.length > 0 ? (
-                            <span className="font-semibold">
-                              {month.servedShifts.length}
-                            </span>
-                          ) : null}
-                          {month.servedShifts.length > 0 &&
-                          month.scheduled.length > 0 ? (
-                            <span className="text-muted-foreground"> + </span>
-                          ) : null}
-                          {month.scheduled.length > 0 ? (
-                            <span className="font-semibold text-primary">
-                              {month.scheduled.length}
-                            </span>
-                          ) : null}
+        {/* Nothing served or scheduled yet: the empty months still show, with a note over them. */}
+        <figure className="relative grid gap-3">
+          {total === 0 && scheduled === 0 ? (
+            <p className="dash-note rounded-full border px-4 py-2 text-center text-muted-foreground text-sm">
+              {m.home_serving_empty()}
+            </p>
+          ) : null}
+          <div className="relative">
+            {average > 0 ? (
+              <span
+                aria-hidden
+                className="dash-average pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed"
+                style={{ bottom: `${28 + average * unit}px` }}
+              />
+            ) : null}
+            <ol className="grid auto-cols-fr grid-flow-col gap-1">
+              {months.map((month, column) => {
+                const label = formatMonthShort({
+                  day: dayOfMonth(month.key),
+                  locale,
+                });
+                const face = (
+                  <span className="flex w-full flex-col items-center gap-2">
+                    <span
+                      className={cn(
+                        'dot-grid flex w-full flex-col-reverse items-center border-b',
+                        month.key > currentKey && 'border-dashed',
+                      )}
+                      style={{ height: `${PLOT + 4}px` }}
+                    >
+                      {/* One segment per day, its shifts split by hairlines; a gap marks the next day. */}
+                      {monthDays({ month, timeZone }).map((group, g) => (
+                        <span
+                          key={`${group.kind}-${group.day}`}
+                          className={cn(
+                            'block-rise radius-check flex w-full max-w-9 shrink-0 flex-col divide-y divide-card/70',
+                            group.kind === 'served'
+                              ? 'dash-served'
+                              : 'dash-scheduled',
+                          )}
+                          style={
+                            {
+                              marginTop: `${Math.max(4, unit * 0.4)}px`,
+                              '--rise-delay': `${column * 40 + g * 30}ms`,
+                            } as CSSProperties
+                          }
+                        >
+                          {group.shifts.map((shift) => (
+                            <span
+                              key={shift.assignmentId}
+                              className="shrink-0"
+                              style={{ height: `${unit * 0.6}px` }}
+                            />
+                          ))}
                         </span>
-                      </span>
-                      <span
-                        className={cn(
-                          'text-xs',
-                          month.key === currentKey
-                            ? 'font-semibold text-foreground'
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        {label}
+                      ))}
+                      <span className="mb-1 shrink-0 text-xs tabular-nums leading-4">
+                        {month.servedShifts.length > 0 ? (
+                          <span className="font-semibold">
+                            {month.servedShifts.length}
+                          </span>
+                        ) : null}
+                        {month.servedShifts.length > 0 &&
+                        month.scheduled.length > 0 ? (
+                          <span className="text-muted-foreground"> + </span>
+                        ) : null}
+                        {month.scheduled.length > 0 ? (
+                          <span className="font-semibold text-primary">
+                            {month.scheduled.length}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
-                  );
-                  const full = formatMonthYear({
-                    day: dayOfMonth(month.key),
-                    locale,
-                  });
-                  return (
-                    <li key={month.key} className="flex">
-                      {month.servedShifts.length + month.scheduled.length >
-                      0 ? (
-                        <Popover>
-                          <PopoverTrigger
-                            openOnHover
-                            delay={120}
-                            aria-label={m.home_serving_month_label({
-                              month: full,
-                              served: servedText(month.servedShifts.length),
-                              upcoming: scheduledText(month.scheduled.length),
-                            })}
-                            className="radius-control flex w-full cursor-pointer pb-1 transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-accent"
-                          >
-                            {face}
-                          </PopoverTrigger>
-                          <PopoverContent
-                            side="top"
-                            // Portalled out of the dashboard: it brings the chart's colours along.
-                            className="home-dash w-96 gap-3 p-4"
-                          >
-                            <p className="font-semibold text-base">{full}</p>
-                            <p className="flex flex-wrap gap-2">
-                              {month.servedShifts.length > 0 ? (
-                                <Badge>
-                                  {servedText(month.servedShifts.length)}
-                                </Badge>
-                              ) : null}
-                              {month.scheduled.length > 0 ? (
-                                <Badge variant="secondary">
-                                  {scheduledText(month.scheduled.length)}
-                                </Badge>
-                              ) : null}
-                            </p>
-                            <MonthDetailDays
-                              month={month}
-                              timeZone={timeZone}
-                            />
-                          </PopoverContent>
-                        </Popover>
-                      ) : (
-                        <span aria-hidden className="flex w-full pb-1">
-                          {face}
-                        </span>
+                    <span
+                      className={cn(
+                        'text-xs',
+                        month.key === currentKey
+                          ? 'font-semibold text-foreground'
+                          : 'text-muted-foreground',
                       )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-            <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-sm">
-              <span className="flex items-center gap-1.5">
-                <span className="radius-check dash-served size-3" />
-                {m.home_serving_legend_served()}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="dash-scheduled radius-check size-3" />
-                {m.home_serving_legend_scheduled()}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="dash-average w-4 border-t-2 border-dashed" />
-                {m.home_serving_legend_average()}
-              </span>
-            </figcaption>
-          </figure>
-        )}
+                    >
+                      {label}
+                    </span>
+                  </span>
+                );
+                const full = formatMonthYear({
+                  day: dayOfMonth(month.key),
+                  locale,
+                });
+                return (
+                  <li key={month.key} className="flex">
+                    {month.servedShifts.length + month.scheduled.length > 0 ? (
+                      <Popover>
+                        <PopoverTrigger
+                          openOnHover
+                          delay={120}
+                          aria-label={m.home_serving_month_label({
+                            month: full,
+                            served: servedText(month.servedShifts.length),
+                            upcoming: scheduledText(month.scheduled.length),
+                          })}
+                          className="radius-control flex w-full cursor-pointer pb-1 transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-accent"
+                        >
+                          {face}
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="top"
+                          // Portalled out of the dashboard: it brings the chart's colours along.
+                          className="home-dash w-96 gap-3 p-4"
+                        >
+                          <p className="font-semibold text-base">{full}</p>
+                          <p className="flex flex-wrap gap-2">
+                            {month.servedShifts.length > 0 ? (
+                              <Badge>
+                                {servedText(month.servedShifts.length)}
+                              </Badge>
+                            ) : null}
+                            {month.scheduled.length > 0 ? (
+                              <Badge variant="secondary">
+                                {scheduledText(month.scheduled.length)}
+                              </Badge>
+                            ) : null}
+                          </p>
+                          <MonthDetailDays month={month} timeZone={timeZone} />
+                        </PopoverContent>
+                      </Popover>
+                    ) : (
+                      <span aria-hidden className="flex w-full pb-1">
+                        {face}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-sm">
+            <span className="flex items-center gap-1.5">
+              <span className="radius-check dash-served size-3" />
+              {m.home_serving_legend_served()}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="dash-scheduled radius-check size-3" />
+              {m.home_serving_legend_scheduled()}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="dash-average w-4 border-t-2 border-dashed" />
+              {m.home_serving_legend_average()}
+            </span>
+          </figcaption>
+        </figure>
         {data.ministryOptions.length ? (
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">

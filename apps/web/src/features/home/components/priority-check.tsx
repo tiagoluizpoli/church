@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CalendarClock } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import type { AgoraCheckCardProps } from '@/features/home/components/agora-line.types';
+import type { PriorityCheckCardProps } from '@/features/home/components/priority-line.types';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -23,12 +23,12 @@ import { volunteerApi } from '@/utils/api-instances';
 const SHOWN_DAYS = 8;
 
 /**
- * Agora for an availability request: what is asked (the days and how many
+ * Priority for an availability request: what is asked (the days and how many
  * shifts, read through the same query as the answer page, so "Responder"
  * opens already filled) and how long is left to answer, in the dashboard's
  * spotlight style. Overdue turns the light warmer and says it can still be answered.
  */
-export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
+export function PriorityCheckCard({ check, overdue }: PriorityCheckCardProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const locale = getLocale();
   const detail = useQuery({
@@ -47,25 +47,25 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
   );
   const counts = detail.data?.counts;
   const sentence = (
-    overdue ? m.home_agora_check_overdue : m.home_agora_check_pending
+    overdue ? m.home_priority_check_overdue : m.home_priority_check_pending
   )({ ministryName: check.ministryName, cycleName: check.cycleName });
   return (
     <section
-      aria-labelledby="home-agora"
+      aria-labelledby="home-priority"
       data-overdue={overdue || undefined}
-      className="@container agora-dash surface-panel p-4 md:p-5"
+      className="@container priority-dash surface-panel p-4 md:p-5"
     >
       <div className="grid @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center gap-5">
         <div className="grid min-w-0 gap-3">
-          <h2
-            id="home-agora"
+          <h3
+            id="home-priority"
             className="flex items-center gap-2.5 font-semibold text-base"
           >
             <span className="dash-chip" data-tone="answer">
               <CalendarClock aria-hidden className="size-4" />
             </span>
-            {m.home_agora()}
-          </h2>
+            {m.home_priority()}
+          </h3>
           <p className="text-balance font-semibold text-xl leading-snug md:text-2xl">
             {sentence}
           </p>
@@ -73,15 +73,15 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
             <p className="text-muted-foreground text-sm">
               {pluralMessage({
                 count: counts.openShifts,
-                one: () => m.home_agora_shifts_one(),
+                one: () => m.home_priority_shifts_one(),
                 other: () =>
-                  m.home_agora_shifts_other({ count: counts.openShifts }),
+                  m.home_priority_shifts_other({ count: counts.openShifts }),
               })}{' '}
               {pluralMessage({
                 count: counts.openDays,
-                one: () => m.home_agora_days_one(),
+                one: () => m.home_priority_days_one(),
                 other: () =>
-                  m.home_agora_days_other({ count: counts.openDays }),
+                  m.home_priority_days_other({ count: counts.openDays }),
               })}
             </p>
           ) : null}
@@ -92,7 +92,7 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
                 return (
                   <li
                     key={date}
-                    className="agora-day radius-control flex w-12 flex-col items-center py-1"
+                    className="priority-day radius-control flex w-12 flex-col items-center py-1"
                   >
                     <span className="font-medium text-xs uppercase">
                       {formatWeekdayShort({ day, locale }).replace('.', '')}
@@ -108,8 +108,8 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
                 );
               })}
               {openDays.length > SHOWN_DAYS ? (
-                <li className="agora-day radius-control flex w-12 items-center justify-center font-semibold text-sm">
-                  {m.home_agora_more_days({
+                <li className="priority-day radius-control flex w-12 items-center justify-center font-semibold text-sm">
+                  {m.home_priority_more_days({
                     count: openDays.length - SHOWN_DAYS,
                   })}
                 </li>
@@ -121,19 +121,19 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
           {daysLeft === null ? null : overdue || daysLeft < 0 ? (
             <span className="grid gap-0.5">
               <span className="font-semibold text-3xl tracking-tight">
-                {m.home_agora_overdue_title()}
+                {m.home_priority_overdue_title()}
               </span>
               <span className="text-muted-foreground text-sm">
-                {m.home_agora_overdue_hint()}
+                {m.home_priority_overdue_hint()}
               </span>
             </span>
           ) : daysLeft === 0 ? (
             <span className="grid gap-0.5">
               <span className="font-semibold text-3xl tracking-tight">
-                {m.home_agora_last_day()}
+                {m.home_priority_last_day()}
               </span>
               <span className="text-muted-foreground text-sm">
-                {m.home_agora_last_day_hint()}
+                {m.home_priority_last_day_hint()}
               </span>
             </span>
           ) : (
@@ -145,14 +145,14 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
                 <span className="text-muted-foreground">
                   {pluralMessage({
                     count: daysLeft,
-                    one: () => m.home_agora_left_unit_one(),
-                    other: () => m.home_agora_left_unit_other(),
+                    one: () => m.home_priority_left_unit_one(),
+                    other: () => m.home_priority_left_unit_other(),
                   })}
                 </span>
               </span>
               {answerBy ? (
                 <span className="text-muted-foreground text-sm">
-                  {m.home_agora_until({
+                  {m.home_priority_until({
                     date: formatLongCalendarDay({ day: answerBy, locale }),
                   })}
                 </span>
@@ -164,7 +164,7 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
             params={{ checkId: check.id }}
             className={cn(buttonVariants({ size: 'touch' }), 'dash-cta w-full')}
           >
-            {m.home_agora_answer()}
+            {m.home_priority_answer()}
           </Link>
         </div>
       </div>

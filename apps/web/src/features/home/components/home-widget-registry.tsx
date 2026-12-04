@@ -8,8 +8,9 @@ import {
   CoverageWidget,
   TrendWidget,
 } from '@/features/home/components/home-insights';
-import { LeadershipSection } from '@/features/home/components/leadership-section';
+import { SchedulingFocus } from '@/features/home/components/leadership-section';
 import { ServingActionsWidget } from '@/features/home/components/my-serving-section';
+import { PriorityLine } from '@/features/home/components/priority-line';
 import {
   AdminSummary,
   NotificationSummary,
@@ -30,7 +31,7 @@ export const widgetSpanClass: Record<WidgetSpan, string> = {
   12: 'md:col-span-12',
 };
 
-/** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here (rendered in order). */
+/** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here (rendered in order, grouped by `role`). */
 export const homeWidgets: WidgetDefinition[] = [
   // A slim unread line first, right under the page header; the shell bell carries the same count.
   {
@@ -38,6 +39,7 @@ export const homeWidgets: WidgetDefinition[] = [
     // A serving caller reads their notifications in the serving block's "O que mudou".
     capacity: (caps) => !caps.serving,
     span: 12,
+    role: 'page',
     Component: NotificationSummary,
     universal: true,
   },
@@ -45,6 +47,7 @@ export const homeWidgets: WidgetDefinition[] = [
     id: 'serving-actions',
     capacity: (caps) => caps.serving,
     span: 12,
+    role: 'serving',
     Component: ServingActionsWidget,
     cacheSection: 'serving',
   },
@@ -53,12 +56,14 @@ export const homeWidgets: WidgetDefinition[] = [
     id: 'leadership',
     capacity: (caps) => caps.leadership,
     span: 12,
-    Component: LeadershipSection,
+    role: 'scheduling',
+    Component: SchedulingFocus,
     cacheSection: 'leadership',
   },
   {
     id: 'cycle-band',
     capacity: (caps) => caps.leadership,
+    role: 'scheduling',
     span: 12,
     Component: ({ capacities, ...props }) => (
       <CycleBand {...props} showCycles={capacities.church} />
@@ -68,6 +73,7 @@ export const homeWidgets: WidgetDefinition[] = [
   {
     id: 'coverage',
     capacity: (caps) => caps.leadership,
+    role: 'scheduling',
     span: 7,
     Component: CoverageWidget,
     cacheSection: 'leadership',
@@ -75,14 +81,24 @@ export const homeWidgets: WidgetDefinition[] = [
   {
     id: 'trend',
     capacity: (caps) => caps.leadership,
+    role: 'scheduling',
     span: 5,
     Component: TrendWidget,
     cacheSection: 'leadership',
   },
   {
+    id: 'church-priority',
+    capacity: (caps) => caps.church,
+    span: 12,
+    role: 'church',
+    Component: (props) => <PriorityLine {...props} section="church" />,
+    cacheSection: 'church',
+  },
+  {
     id: 'admin-summary',
     capacity: (caps) => caps.church,
     span: 12,
+    role: 'church',
     Component: AdminSummary,
     cacheSection: 'church',
   },
@@ -90,6 +106,7 @@ export const homeWidgets: WidgetDefinition[] = [
     id: 'setup',
     capacity: (caps) => caps.church,
     span: 12,
+    role: 'church',
     Component: ChurchSection,
     cacheSection: 'church',
   },

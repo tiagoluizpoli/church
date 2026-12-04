@@ -5,11 +5,11 @@ import type { HomeSectionProps } from '@/features/home/components/home-section-p
 import { usePendingChecks } from '@/features/home/components/my-serving-section';
 import { usePeopleCounts } from '@/features/home/components/summary-widgets';
 import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
-import { deriveAgora } from '@/features/home/lib/agora';
-import type { Agora } from '@/features/home/lib/agora.types';
+import { derivePriority } from '@/features/home/lib/priority';
+import type { Priority } from '@/features/home/lib/priority.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
-export interface UseAgoraInput extends HomeSectionProps {
+export interface UsePriorityInput extends HomeSectionProps {
   capacities: HomeCapacities;
 }
 
@@ -18,10 +18,10 @@ export interface UseAgoraInput extends HomeSectionProps {
  * (same query keys, so no extra request). `undefined` while a source loads; a
  * source that failed is left out, its widget shows the error.
  */
-export function useAgora({
+export function usePriority({
   capacities,
   ...props
-}: UseAgoraInput): Agora | undefined {
+}: UsePriorityInput): Priority | undefined {
   const { churchTimezone } = useTimezone();
   const checks = usePendingChecks({ ...props, enabled: capacities.serving });
   const setup = useSetupProgress({ ...props, enabled: capacities.church });
@@ -39,7 +39,7 @@ export function useAgora({
   ].filter((query) => query !== false);
   if (sources.some((query) => query.isPending)) return undefined;
   const focus = insights.data?.focus;
-  return deriveAgora({
+  return derivePriority({
     churchDay: today({ instant: now(), timeZone: churchTimezone }),
     checks: checks.query.data ? checks.pending : undefined,
     setupDone: setup.data?.hasEverSentCycle,

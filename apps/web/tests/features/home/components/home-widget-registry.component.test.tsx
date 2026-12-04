@@ -33,6 +33,7 @@ describe('Home widget registry', () => {
       'cycle-band',
       'coverage',
       'trend',
+      'church-priority',
       'admin-summary',
       'setup',
     ]);
@@ -42,6 +43,7 @@ describe('Home widget registry', () => {
       'cycle-band',
       'coverage',
       'trend',
+      'church-priority',
       'admin-summary',
       'setup',
     ]);

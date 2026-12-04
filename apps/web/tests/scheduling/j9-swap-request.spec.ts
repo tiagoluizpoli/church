@@ -42,7 +42,8 @@ async function openBellNotification({
   await page
     .getByRole('button', { name: m.notification_bell_label({}, locale) })
     .click();
-  await page.getByText(title, { exact: true }).click();
+  // Home lists the same notification; open it from the bell.
+  await page.getByRole('dialog').getByText(title, { exact: true }).click();
 }
 
 test('J9 swap request: raise, keep with a reply, raise again, cover through reassignment and Send updates', async ({

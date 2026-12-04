@@ -49,16 +49,8 @@ export interface DashboardAssignmentItem {
   endTime: string;
   status: 'pending';
   timingState: 'in_progress' | 'upcoming';
-}
-
-export interface DashboardAssignmentGroup {
-  eventId: string;
-  eventTitle: string;
-  ministryId: string;
-  ministryName: string;
-  eventStart: string;
-  hasPendingResponse: boolean;
-  assignments: DashboardAssignmentItem[];
+  /** An open Swap request is waiting on the Ministry leader. */
+  swapRequested: boolean;
 }
 
 export interface DashboardMinistryOption {
@@ -66,11 +58,22 @@ export interface DashboardMinistryOption {
   name: string;
 }
 
-export interface DashboardNextAssignment extends DashboardAssignmentItem {
+/** An upcoming Shift of the volunteer's, with its Event and Ministry. */
+export interface DashboardUpcomingAssignment extends DashboardAssignmentItem {
   eventId: string;
   eventTitle: string;
   ministryId: string;
   ministryName: string;
+}
+
+/** A Shift as a month's detail lists it. */
+export interface DashboardMonthShift {
+  assignmentId: string;
+  eventTitle: string;
+  startTime: Instant;
+  endTime: Instant;
+  roleName: string;
+  sectorName: string;
 }
 
 /** Published Assignments whose Shift starts in one Church month. */
@@ -78,11 +81,22 @@ export interface DashboardServingMonth {
   /** First day of the month. */
   month: CalendarDay;
   served: number;
+  /** The served shifts behind the count, earliest first. */
+  shifts: DashboardMonthShift[];
+}
+
+/** Shifts still ahead in one Church month. */
+export interface DashboardScheduledMonth {
+  /** First day of the month. */
+  month: CalendarDay;
+  /** Earliest first. */
+  shifts: DashboardMonthShift[];
 }
 
 export interface VolunteerDashboard {
-  nextAssignment: DashboardNextAssignment | null;
-  upcomingAssignmentGroups: DashboardAssignmentGroup[];
+  nextAssignment: DashboardUpcomingAssignment | null;
+  /** The first upcoming Shifts (capped), earliest first; the next one included. */
+  upcomingAssignments: DashboardUpcomingAssignment[];
   unreadNotificationCount: number;
   /** The caller's own latest member Notifications (User + Active Church). */
   notificationPreview: Notification[];
@@ -90,6 +104,8 @@ export interface VolunteerDashboard {
   ministryOptions: DashboardMinistryOption[];
   /** The latest months up to the Church's current one, oldest first. */
   servingHistory: DashboardServingMonth[];
+  /** Every month from the current one holding a Shift not yet started, oldest first. */
+  scheduledByMonth: DashboardScheduledMonth[];
 }
 
 export interface VolunteerScheduleAssignment {
@@ -410,29 +426,10 @@ export interface IVolunteerManager {
   ): Promise<VolunteerAvailabilityCheckDetail>;
 }
 
-export interface DashboardAssignmentGroupDraft {
-  eventId: string;
-  eventTitle: string;
-  ministryId: string;
-  ministryName: string;
-  eventStart: string;
-  items: DashboardAssignmentItem[];
-}
-
 export interface InCancelledScopeInput {
   /** The Assignment's or Shift's Event with its blocks; absent reads as live. */
   group: EventWithEventTimeBlocks | undefined;
   eventTimeBlockId: EventTimeBlockId;
-}
-
-export interface CompareTextInput {
-  left: string;
-  right: string;
-}
-
-export interface CapUpcomingAssignmentsInput {
-  groups: DashboardAssignmentGroup[];
-  limit: number;
 }
 
 export interface ServingMonthsInput {

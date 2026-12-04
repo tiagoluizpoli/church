@@ -1,8 +1,8 @@
 import { calendarDaySchema, instantSchema, parseInstant } from '@church/time';
 import { z } from 'zod';
 import type {
-  DashboardAssignmentGroup,
   DashboardAssignmentItem,
+  DashboardUpcomingAssignment,
   MinistrySchedule,
   MinistryScheduleEvent,
   VolunteerAvailabilityCheckDetail,
@@ -132,23 +132,30 @@ const dashboardAssignmentItemSchema = z.object({
   endTime: instantSchema,
   status: z.enum(['pending']),
   timingState: z.enum(['in_progress', 'upcoming']),
+  swapRequested: z.boolean(),
 });
 type DashboardAssignmentItemResponse = z.infer<
   typeof dashboardAssignmentItemSchema
 >;
+type DashboardUpcomingAssignmentResponse = z.infer<
+  typeof dashboardUpcomingAssignmentSchema
+>;
 
-const dashboardAssignmentGroupSchema = z.object({
+const dashboardUpcomingAssignmentSchema = dashboardAssignmentItemSchema.extend({
   eventId: z.string(),
   eventTitle: z.string(),
   ministryId: z.string(),
   ministryName: z.string(),
-  eventStart: instantSchema,
-  hasPendingResponse: z.boolean(),
-  assignments: z.array(dashboardAssignmentItemSchema),
 });
-type DashboardAssignmentGroupResponse = z.infer<
-  typeof dashboardAssignmentGroupSchema
->;
+
+const dashboardMonthShiftSchema = z.object({
+  assignmentId: z.string(),
+  eventTitle: z.string(),
+  startTime: instantSchema,
+  endTime: instantSchema,
+  roleName: z.string(),
+  sectorName: z.string(),
+});
 
 const dashboardMinistryOptionSchema = z.object({
   id: z.string(),
@@ -156,21 +163,24 @@ const dashboardMinistryOptionSchema = z.object({
 });
 
 export const dashboardResponseSchema = z.object({
-  upcomingAssignmentGroups: z.array(dashboardAssignmentGroupSchema),
-  nextAssignment: dashboardAssignmentItemSchema
-    .extend({
-      eventId: z.string(),
-      eventTitle: z.string(),
-      ministryId: z.string(),
-      ministryName: z.string(),
-    })
-    .nullable(),
+  upcomingAssignments: z.array(dashboardUpcomingAssignmentSchema),
+  nextAssignment: dashboardUpcomingAssignmentSchema.nullable(),
   unreadNotificationCount: z.number(),
   notificationPreview: z.array(memberNotificationResponseSchema),
   defaultMinistryId: z.string().optional(),
   ministryOptions: z.array(dashboardMinistryOptionSchema),
   servingHistory: z.array(
-    z.object({ month: calendarDaySchema, served: z.number() }),
+    z.object({
+      month: calendarDaySchema,
+      served: z.number(),
+      shifts: z.array(dashboardMonthShiftSchema),
+    }),
+  ),
+  scheduledByMonth: z.array(
+    z.object({
+      month: calendarDaySchema,
+      shifts: z.array(dashboardMonthShiftSchema),
+    }),
   ),
 });
 export type DashboardResponse = z.infer<typeof dashboardResponseSchema>;
@@ -380,36 +390,29 @@ function dashboardAssignmentItemToResponse(
     endTime: parseInstant({ value: item.endTime }),
     status: item.status,
     timingState: item.timingState,
+    swapRequested: item.swapRequested,
   };
 }
 
-function dashboardAssignmentGroupToResponse(
-  group: DashboardAssignmentGroup,
-): DashboardAssignmentGroupResponse {
+function dashboardUpcomingAssignmentToResponse(
+  item: DashboardUpcomingAssignment,
+): DashboardUpcomingAssignmentResponse {
   return {
-    eventId: group.eventId,
-    eventTitle: group.eventTitle,
-    ministryId: group.ministryId,
-    ministryName: group.ministryName,
-    eventStart: parseInstant({ value: group.eventStart }),
-    hasPendingResponse: group.hasPendingResponse,
-    assignments: group.assignments.map(dashboardAssignmentItemToResponse),
+    ...dashboardAssignmentItemToResponse(item),
+    eventId: item.eventId,
+    eventTitle: item.eventTitle,
+    ministryId: item.ministryId,
+    ministryName: item.ministryName,
   };
 }
 
 function dashboardToResponse(dashboard: VolunteerDashboard): DashboardResponse {
   return {
-    upcomingAssignmentGroups: dashboard.upcomingAssignmentGroups.map(
-      dashboardAssignmentGroupToResponse,
+    upcomingAssignments: dashboard.upcomingAssignments.map(
+      dashboardUpcomingAssignmentToResponse,
     ),
     nextAssignment: dashboard.nextAssignment
-      ? {
-          ...dashboardAssignmentItemToResponse(dashboard.nextAssignment),
-          eventId: dashboard.nextAssignment.eventId,
-          eventTitle: dashboard.nextAssignment.eventTitle,
-          ministryId: dashboard.nextAssignment.ministryId,
-          ministryName: dashboard.nextAssignment.ministryName,
-        }
+      ? dashboardUpcomingAssignmentToResponse(dashboard.nextAssignment)
       : null,
     unreadNotificationCount: dashboard.unreadNotificationCount,
     notificationPreview: dashboard.notificationPreview.map(
@@ -418,6 +421,7 @@ function dashboardToResponse(dashboard: VolunteerDashboard): DashboardResponse {
     defaultMinistryId: dashboard.defaultMinistryId,
     ministryOptions: dashboard.ministryOptions,
     servingHistory: dashboard.servingHistory,
+    scheduledByMonth: dashboard.scheduledByMonth,
   };
 }
 

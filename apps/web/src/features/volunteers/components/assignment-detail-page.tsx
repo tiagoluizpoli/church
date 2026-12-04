@@ -49,6 +49,10 @@ import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
+import {
+  SHIFT_PANEL_TRANSITION,
+  SHIFT_TITLE_TRANSITION,
+} from '@/shared/utils/view-transition-names';
 
 /** Volunteer controls: 44px to the thumb, the 32px desktop density from md. */
 const TOUCH_TO_DESKTOP = 'min-h-11 md:min-h-0';
@@ -288,6 +292,8 @@ function AssignmentView({
       />
       <WorkspaceIntroPanel
         title={detail.eventTitle}
+        titleViewTransitionName={SHIFT_TITLE_TRANSITION}
+        panelViewTransitionName={SHIFT_PANEL_TRANSITION}
         description={introLine({ detail, past })}
         autoFocusTitle
         aside={

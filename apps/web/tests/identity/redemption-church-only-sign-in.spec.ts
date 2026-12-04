@@ -98,11 +98,9 @@ test.describe('#945 — an existing member accepts a Church-only invitation sign
 
       await brunoPage
         .getByTestId('sidebar')
-        .getByRole('button', { name: m.nav_switch_church({}, PT) })
+        .getByRole('button', { name: new RegExp(m.nav_switch_church({}, PT)) })
         .click();
-      await brunoPage
-        .locator(`[data-testid="select-church-option-${churchA.id}"]:visible`)
-        .click();
+      await brunoPage.getByTestId(`church-menu-option-${churchA.id}`).click();
       await expect
         .poll(
           async () =>

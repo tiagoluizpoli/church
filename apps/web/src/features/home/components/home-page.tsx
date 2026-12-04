@@ -1,28 +1,45 @@
+import './home-dash.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatLongCalendarDay, now, today } from '@church/time';
+import {
+  currentTimeOfDay,
+  formatLongCalendarDay,
+  now,
+  today,
+} from '@church/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarRange, Church, HandHeart } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import type {
+  HomeBannersProps,
+  HomePageProps,
+  HomeRoleSectionProps,
+  PlainWelcomeProps,
+  RoleLook,
+  WidgetCellsInput,
+} from './home-page.types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
-import { AgoraLine } from '@/features/home/components/agora-line';
 import { HomeError } from '@/features/home/components/home-error';
 import {
   homeWidgets,
   widgetSpanClass,
 } from '@/features/home/components/home-widget-registry';
+import { PriorityLine } from '@/features/home/components/priority-line';
 import {
   type HomeCapacities,
   useHomeCapacities,
 } from '@/features/home/hooks/use-home-capacities';
+import { greeting } from '@/features/home/lib/greeting';
 import {
   type HomeSection,
   homeSectionQueryPrefix,
 } from '@/features/home/lib/home-query-keys';
-import type { HomeSearch } from '@/features/home/lib/home-search';
+import type { HomeRole } from '@/features/home/lib/priority.types';
+import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -30,14 +47,6 @@ import { churchOnlyWarningMessage } from '@/shared/utils/church-only-warning';
 import { membershipRemovedMessage } from '@/shared/utils/membership-removal';
 import { ministryJoinedMessage } from '@/shared/utils/ministry-invitation-result';
 import { activeChurchApi } from '@/utils/api-instances';
-
-interface HomePageProps {
-  search: HomeSearch;
-}
-
-interface HomeBannersProps {
-  search: HomeSearch;
-}
 
 function HomeBanners({ search }: HomeBannersProps) {
   const banners: string[] = [];
@@ -65,10 +74,6 @@ function HomeBanners({ search }: HomeBannersProps) {
   );
 }
 
-interface PlainWelcomeProps {
-  churchId: string;
-}
-
 function PlainWelcome({ churchId }: PlainWelcomeProps) {
   const optionsQuery = useQuery({
     queryKey: ['active-church', 'options'],
@@ -92,6 +97,53 @@ function PlainWelcome({ churchId }: PlainWelcomeProps) {
       message={m.home_load_error()}
       onRetry={() => optionsQuery.refetch()}
     />
+  );
+}
+
+/** Home's sections, in the sidebar's order and with its names, so each block says whose work it is. */
+const ROLE_LOOK: Record<HomeRole, RoleLook> = {
+  serving: {
+    Icon: HandHeart,
+    title: m.nav_group_serving,
+    hint: () => m.home_role_serving_hint(),
+  },
+  scheduling: {
+    Icon: CalendarRange,
+    title: m.nav_group_scheduling,
+    hint: (churchWide) =>
+      churchWide
+        ? m.home_role_scheduling_hint_admin()
+        : m.home_role_scheduling_hint_leader(),
+  },
+  church: {
+    Icon: Church,
+    title: m.nav_group_church,
+    hint: () => m.home_role_church_hint(),
+  },
+};
+const ROLES = Object.keys(ROLE_LOOK) as HomeRole[];
+
+function HomeRoleSection({
+  role,
+  titled,
+  churchWide,
+  children,
+}: HomeRoleSectionProps) {
+  const { Icon, title, hint } = ROLE_LOOK[role];
+  return (
+    <section aria-labelledby={`home-role-${role}`} className="grid gap-4">
+      <header className={cn('grid gap-1', !titled && 'sr-only')}>
+        <div className="flex items-center gap-3">
+          <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+          <h2 id={`home-role-${role}`} className="font-semibold text-xl">
+            {title()}
+          </h2>
+          <span aria-hidden className="h-px flex-1 bg-border" />
+        </div>
+        <p className="text-muted-foreground text-sm">{hint(churchWide)}</p>
+      </header>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-12">{children}</div>
+    </section>
   );
 }
 
@@ -134,22 +186,17 @@ function useClearStaleLeadershipScope(capacities: HomeCapacities | null) {
 }
 
 /**
- * Home (`/app`): the common entry. The Agora line comes first, then sections
- * mount by additive capacity in registry order (attention before statistics);
- * a plain Church Member sees a neutral welcome only after the capability read
- * succeeded.
+ * Home (`/app`): the common entry. Widgets mount by additive capacity and are
+ * grouped into the caller's roles (Servindo, Liderança, Igreja, as in the
+ * sidebar), each section titled when the caller holds more than one, so an
+ * admin who serves can tell their own shifts from the Church's work. The
+ * Priority shows in the section it belongs to. A plain Church Member sees a
+ * neutral welcome only after the capability read succeeded.
  */
 export function HomePage({ search }: HomePageProps) {
   const scope = useCallerCapabilitiesScope();
   const { churchTimezone } = useTimezone();
-  const options = useQuery({
-    queryKey: ['active-church', 'options'],
-    queryFn: () => activeChurchApi.listActiveChurchOptions(),
-    staleTime: 60_000,
-  });
-  const churchName = options.data?.churches.find(
-    (church) => church.churchId === scope?.churchId,
-  )?.name;
+  const { data: session } = authClient.useSession();
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   const state = useHomeCapacities();
   const capacities = state.status === 'ready' ? state.capacities : null;
@@ -184,10 +231,34 @@ export function HomePage({ search }: HomePageProps) {
       )
     : false;
 
+  const held = Object.groupBy(
+    capacities
+      ? homeWidgets.filter((widget) => widget.capacity(capacities))
+      : [],
+    (widget) => widget.role,
+  );
+  const sections = ROLES.filter((role) => held[role]);
+  const widgetCells = ({ widgets = [] }: WidgetCellsInput) =>
+    widgets.map(({ id, span, Component }) =>
+      sectionProps && capacities ? (
+        <div key={id} className={cn(widgetSpanClass[span], 'empty:hidden')}>
+          <Component {...sectionProps} capacities={capacities} />
+        </div>
+      ) : null,
+    );
+
   return (
     <WorkspacePage>
       <header>
-        <h1 className="font-semibold text-3xl">{churchName ?? m.nav_home()}</h1>
+        {/* The Church is named in the shell (sidebar, mobile header); Home greets the person. */}
+        <h1 className="font-semibold text-3xl">
+          {greeting({
+            hour: Number(
+              currentTimeOfDay({ timeZone: churchTimezone }).slice(0, 2),
+            ),
+            name: session?.user.name,
+          })}
+        </h1>
         <p className="text-muted-foreground">
           {formatLongCalendarDay({ day: churchDay, locale: getLocale() })}
         </p>
@@ -200,24 +271,28 @@ export function HomePage({ search }: HomePageProps) {
           <Skeleton className="h-24 w-full" />
         </Pending>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-          <div className="empty:hidden md:col-span-12">
-            {holdsSection ? (
-              <AgoraLine {...sectionProps} capacities={capacities} />
-            ) : (
-              <PlainWelcome churchId={sectionProps.churchId} />
-            )}
+        // `home-dash` carries the dashboard's spotlight tokens to every section.
+        <div className="home-dash grid gap-10">
+          <div className="hidden grid-cols-1 gap-4 has-[>:not(:empty)]:grid md:grid-cols-12">
+            <div className="empty:hidden md:col-span-12">
+              {holdsSection ? (
+                <PriorityLine {...sectionProps} capacities={capacities} />
+              ) : (
+                <PlainWelcome churchId={sectionProps.churchId} />
+              )}
+            </div>
+            {widgetCells({ widgets: held.page })}
           </div>
-          {homeWidgets
-            .filter((widget) => widget.capacity(capacities))
-            .map(({ id, span, Component }) => (
-              <div
-                key={id}
-                className={cn(widgetSpanClass[span], 'empty:hidden')}
-              >
-                <Component {...sectionProps} capacities={capacities} />
-              </div>
-            ))}
+          {sections.map((role) => (
+            <HomeRoleSection
+              key={role}
+              role={role}
+              titled={sections.length > 1}
+              churchWide={capacities.church}
+            >
+              {widgetCells({ widgets: held[role] })}
+            </HomeRoleSection>
+          ))}
         </div>
       )}
     </WorkspacePage>

@@ -310,10 +310,38 @@
   --color-sidebar-border: var(--sidebar-border);
 }
 
-/* Home's coverage row title morphs into the schedule page header (router `viewTransition`). */
-::view-transition-group(schedule-title) {
-  animation-duration: 360ms;
+/* Home titles morph into the page header they open (router `viewTransition`): a coverage row into its schedule, a shift into its shift page. */
+::view-transition-group(schedule-title),
+::view-transition-group(shift-title),
+::view-transition-group(shift-panel) {
+  animation-duration: 420ms;
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The shift card's snapshot and the header panel's crossfade while the box grows. */
+::view-transition-old(shift-panel),
+::view-transition-new(shift-panel) {
+  height: 100%;
+}
+
+/* Choosing a Church: its logo grows into the opening screen (useChooseChurch). */
+::view-transition-group(church-opening-logo) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+::view-transition-old(church-opening-logo),
+::view-transition-new(church-opening-logo) {
+  height: 100%;
+  object-fit: cover;
+}
+/* The page leaves before the opening screen arrives: no double exposure. */
+html[data-church-switch]::view-transition-old(root) {
+  animation-duration: 150ms;
+}
+html[data-church-switch]::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-delay: 120ms;
+  animation-fill-mode: both;
 }
 
 @media (prefers-reduced-motion: reduce) {

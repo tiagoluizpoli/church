@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
@@ -22,6 +22,13 @@ import {
   notificationsApi,
   peopleApi,
 } from '@/utils/api-instances';
+
+// Home greets the signed-in person; the real session store's cleanup timer would outlive the test environment.
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
+  },
+}));
 
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
@@ -65,7 +72,12 @@ vi.mock('@/utils/api-instances', async () => ({
     listAvailabilityChecks: vi.fn().mockResolvedValue({ checks: [] }),
     getVolunteerDashboard: vi.fn().mockResolvedValue({
       nextAssignment: null,
-      upcomingAssignmentGroups: [],
+      upcomingAssignments: [],
+      unreadNotificationCount: 0,
+      notificationPreview: [],
+      ministryOptions: [],
+      servingHistory: [],
+      scheduledByMonth: [],
     }),
   },
 }));
@@ -75,22 +87,27 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   Link: ({
     children,
     to,
+    params = {},
     search,
   }: {
     children: React.ReactNode;
     to: string;
+    params?: Record<string, string>;
     search?: Record<string, unknown>;
-  }) => (
-    <a
-      href={
-        search
-          ? `${to}?${new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]))}`
-          : to
-      }
-    >
-      {children}
-    </a>
-  ),
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key: string) => params[key] ?? '');
+    return (
+      <a
+        href={
+          search
+            ? `${path}?${new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]))}`
+            : path
+        }
+      >
+        {children}
+      </a>
+    );
+  },
 }));
 
 const toastSuccess = vi.hoisted(() => vi.fn());
@@ -99,12 +116,12 @@ vi.mock('sonner', () => ({
 }));
 
 const churchSection = () =>
-  screen.queryByRole('heading', { name: m.home_section_church() });
+  screen.queryByRole('heading', { name: m.home_people_group() });
 const leadershipSection = () =>
   screen.queryByRole('heading', { name: m.home_attention_schedules() });
-// Every serving caller gets their history; Próxima escala only appears when one exists.
+// Every serving caller gets "O que mudou"; Próxima escala only appears when one exists.
 const servingSection = () =>
-  screen.queryByRole('heading', { name: m.home_serving_title() });
+  screen.queryByRole('heading', { name: m.home_updates_title() });
 
 function givenCapabilities(
   input: Parameters<typeof callerCapabilitiesFixture>[0],
@@ -152,7 +169,7 @@ describe('HomePage', () => {
     await userEvent.click(screen.getByRole('button', { name: m.home_retry() }));
 
     expect(
-      await screen.findByRole('heading', { name: m.home_section_church() }),
+      await screen.findByRole('heading', { name: m.home_people_group() }),
     ).toBeVisible();
   });
 
@@ -197,36 +214,62 @@ describe('HomePage', () => {
     givenCapabilities(input);
     renderHomePage();
 
-    await screen.findByRole('link', { name: /Notificações · 0 não lidas/ });
+    // A serving caller's notifications live in "O que mudou"; everyone else keeps the line.
+    if (serving)
+      await screen.findByRole('heading', { name: m.home_updates_title() });
+    else
+      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ });
     expect(Boolean(churchSection())).toBe(church);
     expect(Boolean(leadershipSection())).toBe(leadership);
     expect(Boolean(servingSection())).toBe(serving);
     expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
   });
 
-  it('orders Home by attention: Agora, volunteer actions, leader attention, then statistics', async () => {
+  it('groups Home by role, in the sidebar order, each Priority in its own section', async () => {
     givenCapabilities({ isChurchAdmin: true, hasVolunteerMembership: true });
     renderHomePage();
-    await screen.findByRole('heading', { name: m.home_agora() });
+    await screen.findByRole('heading', { name: m.home_priority() });
     await screen.findByRole('heading', { name: m.home_attention_schedules() });
 
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual([
-      m.home_agora(),
+      m.nav_group_serving(),
+      m.nav_group_scheduling(),
+      m.nav_group_church(),
+    ]);
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+    ).toEqual([
+      // Serving: the wide column, then the narrow one.
+      m.home_next_assignment(),
+      m.home_upcoming_assignments(),
+      m.home_serving_title(),
+      m.home_pending_checks(),
+      m.home_updates_title(),
       m.home_attention_schedules(),
       m.home_cycle_band(),
       m.home_trend_coverage(),
       m.home_trend_title(),
-      m.home_serving_title(),
-      m.home_section_church(),
+      // People without a Ministry is the Church's work, so its Priority opens the church section.
+      m.home_priority(),
+      m.home_people_group(),
+      m.home_attention_group(),
     ]);
-    const quietServingLine = screen.getByText(m.home_serving_all_clear());
     expect(
-      quietServingLine.compareDocumentPosition(
-        screen.getByRole('heading', { name: m.home_attention_schedules() }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      screen.getByText(m.home_role_scheduling_hint_admin()),
+    ).toBeInTheDocument();
+  });
+
+  it('names the section only for screen readers when the caller holds one role', async () => {
+    givenCapabilities({ hasVolunteerMembership: true });
+    renderHomePage();
+
+    const title = await screen.findByRole('heading', {
+      level: 2,
+      name: m.nav_group_serving(),
+    });
+    expect(title.closest('header')).toHaveClass('sr-only');
   });
 
   it('leads with one sentence and one action for what needs the caller first', async () => {
@@ -234,11 +277,60 @@ describe('HomePage', () => {
     renderHomePage();
 
     expect(
-      await screen.findByText(m.home_agora_people_other({ count: 3 })),
+      await screen.findByText(m.home_priority_people_other({ count: 3 })),
     ).toBeVisible();
     expect(
-      screen.getByRole('link', { name: m.home_agora_see_people() }),
+      screen.getByRole('link', { name: m.home_priority_see_people() }),
     ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+  });
+
+  it("shows a leader's biggest gap in Priority with its share filled, and each Cycle's facts in the chart", async () => {
+    givenCapabilities({ ledMinistries: 1 });
+    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce({
+      cycles: [
+        {
+          cycleId: 'c-dec',
+          name: 'Dezembro',
+          needed: 164,
+          filled: 14,
+          asked: 150,
+          answered: 1,
+        },
+      ],
+      focus: {
+        cycleId: 'c-dec',
+        name: 'Dezembro',
+        ministries: [
+          { ministryId: 'm-kids', name: 'Kids', needed: 164, filled: 14 },
+        ],
+      },
+    } as Awaited<ReturnType<typeof adminApi.getScheduleInsights>>);
+    renderHomePage();
+
+    const priority = (
+      await screen.findByRole('heading', { name: m.home_priority() })
+    ).closest('section') as HTMLElement;
+    // 14 of 164 is 8.5%: floored, as Cobertura reads it.
+    expect(await within(priority).findByText('8%')).toBeVisible();
+    expect(
+      within(priority).getByText(
+        m.home_priority_filled_of({ filled: 14, needed: 164 }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(priority).getByRole('link', {
+        name: m.home_priority_open_schedule(),
+      }),
+    ).toHaveAttribute('href', '/app/schedules/m-kids/c-dec');
+    // The chart is drawn for the eye; its numbers are listed for a screen reader.
+    const trend = (
+      screen
+        .getByRole('heading', { name: m.home_trend_title() })
+        .closest('section') as HTMLElement
+    ).querySelector('dl') as HTMLElement;
+    expect(within(trend).getByText('Dezembro')).toBeInTheDocument();
+    expect(trend).toHaveTextContent(`${m.home_trend_coverage()}: 8% (14/164)`);
+    expect(trend).toHaveTextContent(`${m.home_trend_answered()}: 0% (1/150)`);
   });
 
   it('links whole-scope counts to the matching list filters', async () => {
@@ -268,6 +360,61 @@ describe('HomePage', () => {
     ).toHaveAttribute('href', '/app/ministries?status=no-sectors');
   });
 
+  it('lists only what waits, folds the rest into one line, and never rounds someone to 0% or 100%', async () => {
+    givenCapabilities({ isChurchAdmin: true });
+    vi.mocked(peopleApi.listPeople).mockResolvedValueOnce({
+      items: [],
+      options: { ministries: [] },
+      counts: {
+        total: 250,
+        admins: 1,
+        leaders: 0,
+        volunteers: 249,
+        withoutMinistry: 2,
+      },
+    });
+    vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
+      items: [],
+      options: { ministries: [], invitedAs: [] },
+      counts: { pending: 4, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+    });
+    vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
+      ministries: [],
+      counts: { total: 1, review: 0, noSectors: 0 },
+    });
+    renderHomePage();
+
+    const attention = (
+      await screen.findByRole('heading', { name: m.home_attention_group() })
+    ).closest('section') as HTMLElement;
+    expect(
+      await within(attention).findByRole('link', {
+        name: /Pessoas sem ministério 2/,
+      }),
+    ).toBeVisible();
+    expect(
+      within(attention).getByRole('link', { name: /Convites pendentes 4/ }),
+    ).toBeVisible();
+    expect(
+      within(attention).queryByRole('link', { name: /Convites vencidos/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(attention).getByText(
+        m.home_attention_clear_list({
+          items:
+            'convites vencidos, ministérios para revisar e ministérios sem setores',
+        }),
+      ),
+    ).toBeVisible();
+    // 1 of 250 is 0.4% and 249 of 250 is 99.6%: neither reads as none or everyone.
+    expect(
+      screen.getByRole('link', { name: /Administradores <1% 1/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /Voluntários >99% 249/ }),
+    ).toBeVisible();
+  });
+
   it('collapses zero attention counts while retaining the People group', async () => {
     givenCapabilities({ isChurchAdmin: true });
     vi.mocked(peopleApi.listPeople).mockResolvedValueOnce({
@@ -291,7 +438,9 @@ describe('HomePage', () => {
       counts: { total: 1, review: 0, noSectors: 0 },
     });
     renderHomePage();
-    expect(await screen.findByText(m.home_all_clear())).toBeVisible();
+    expect(
+      await screen.findByText(m.home_attention_clear_title()),
+    ).toBeVisible();
     expect(
       screen.getByRole('heading', { name: m.home_people_group() }),
     ).toBeVisible();
@@ -326,7 +475,7 @@ describe('HomePage', () => {
     queryClient.setQueryData(keyFor('church'), { secret: true });
     queryClient.setQueryData(keyFor('serving'), { mine: true });
     renderHomePage({ queryClient });
-    await screen.findByRole('heading', { name: m.home_section_church() });
+    await screen.findByRole('heading', { name: m.home_people_group() });
     expect(queryClient.getQueryData(keyFor('church'))).toBeDefined();
 
     givenCapabilities({ hasVolunteerMembership: true });

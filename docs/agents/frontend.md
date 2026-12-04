@@ -12,6 +12,11 @@ Load for frontend or UI work.
 - Select the applicable UI/design skill after identifying the task and targets.
 - The web has no DI: read `appConfig` by direct import from `@church/app-config`.
 - Gate parked UI at the mount point (do not render it), not with CSS.
+- The entry CSS has about 40 bytes of headroom under its 30,000-byte gzip
+  budget (`validate:bundle-budget`): styles one feature uses go in that route's
+  own stylesheet, imported by the route component (precedent:
+  `apps/web/src/features/home/components/home-dash.css`); check with
+  `vite build` and `bun run validate:bundle-budget` before the gate.
 - Component tests flip parked switches by mocking `@church/app-config` with
   `withAllParkedOn`.
 - Component tests pick a Select option with

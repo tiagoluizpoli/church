@@ -163,7 +163,9 @@ export interface VolunteerPublishedSchedule {
 
 export interface MinistryScheduleRow {
   shiftId: string;
-  shiftLabel: string;
+  sectorId: string;
+  /** The Shift's own label; null when unlabelled (the client shows its time). */
+  shiftLabel: string | null;
   shiftStart: string;
   shiftEnd: string;
   sectorName: string;
@@ -172,6 +174,10 @@ export interface MinistryScheduleRow {
   cancelled: boolean;
   /** Absent for an unfilled place ('Open'). */
   volunteerDisplayName?: string;
+  /** The caller holds this place. */
+  isYou: boolean;
+  /** Present only on the caller's own places, to link to the Assignment. */
+  assignmentId?: string;
 }
 
 export interface MinistryScheduleEvent {
@@ -191,6 +197,37 @@ export interface MinistrySchedule {
   cycleName: string;
   published: boolean;
   events: MinistryScheduleEvent[];
+  counts: MinistryScheduleCounts;
+  options: MinistryScheduleOptions;
+}
+
+/** The assembled full schedule and what its filters need to read. */
+export interface FilterMinistryScheduleInput {
+  events: MinistryScheduleEvent[];
+  /** Each listed Event's Assignments, for the name search. */
+  eventData: {
+    event: { id: unknown };
+    assignments: { volunteerId: unknown }[];
+  }[];
+  volunteerNames: Map<string, string | undefined>;
+  filters?: MinistryScheduleFilters;
+}
+
+/** What the filters can pick, over the whole schedule. */
+export interface MinistryScheduleOptions {
+  dates: { eventId: string; title: string; start: string }[];
+  sectors: { id: string; name: string }[];
+}
+
+/** The full schedule's header figures, counted over the listed Events. */
+export interface MinistryScheduleCounts {
+  /** Places the caller holds. */
+  yourShifts: number;
+  events: number;
+  /** Open places on Shifts that are neither cancelled nor started. */
+  openPlaces: number;
+  /** Distinct Volunteers holding a place. */
+  people: number;
 }
 
 export interface AssignmentRosterGroup {
@@ -351,6 +388,17 @@ export interface GetMinistryScheduleInput {
   cycleId: CycleId;
   volunteerId: VolunteerId;
   churchId: ChurchId;
+  filters?: MinistryScheduleFilters;
+}
+
+/** Narrow the full schedule; counts and options always cover all of it. */
+export interface MinistryScheduleFilters {
+  eventId?: string;
+  sectorId?: string;
+  /** Only the Events where the caller holds a place. */
+  mine?: boolean;
+  /** Part of a serving Volunteer's name, case and accents ignored. */
+  search?: string;
 }
 
 export interface IVolunteerManager {
@@ -392,12 +440,6 @@ export interface ServingMonthsInput {
 export interface RequirementCoverageInput {
   requirement: ShiftRequirement;
   assignments: Assignment[];
-}
-
-export interface ScheduleShiftLabelInput {
-  label?: string;
-  startTime: Instant;
-  endTime: Instant;
 }
 
 export interface GetOwnedCheckContextInput extends GetAvailabilityCheckInput {

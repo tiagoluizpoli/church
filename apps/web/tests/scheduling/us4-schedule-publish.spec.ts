@@ -10,7 +10,6 @@ import {
   assignPreparePath,
   newPersonaContext,
   requirementCellTestId,
-  shortVolunteerName,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
 import { loadSchedulePublishJourney } from '@/tests/fixtures/journeys/schedule-publish';
@@ -297,7 +296,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   ).toBeVisible();
   // Once per Event's team.
   await expect(
-    volunteerPage.getByText(shortVolunteerName({ name: volunteerName }), {
+    volunteerPage.getByText(volunteerName, {
       exact: true,
     }),
   ).toHaveCount(2);

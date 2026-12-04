@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { useLocation, useParams } from '@tanstack/react-router';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { adminApi } from '@/utils/api-instances';
 
@@ -20,10 +20,12 @@ export function useCycleBreadcrumb(): BreadcrumbSegmentOverride | null {
     queryFn: () => adminApi.getCycle(cycleId ?? ''),
     enabled: cycleId !== undefined && ministryId === undefined,
   });
+  // The Volunteer full schedule shares these params; the leader read would 403 there.
+  const onSchedulePage = useLocation().pathname.startsWith('/app/schedules/');
   const schedule = useSchedule({
     ministryId,
     cycleId,
-    enabled: timeSlotId === undefined,
+    enabled: onSchedulePage && timeSlotId === undefined,
   });
   const cycleName = ministryId
     ? schedule.data?.cycle.name

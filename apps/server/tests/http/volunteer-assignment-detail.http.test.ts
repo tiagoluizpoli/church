@@ -228,8 +228,8 @@ describe('Volunteer Assignment detail', () => {
           roleName: 'Teacher',
           // Alphabetical for everyone; the caller is flagged, not moved first.
           people: [
-            { name: 'Joao P.', isYou: false },
-            { name: 'Maria L.', isYou: true },
+            { name: 'Joao Pereira', isYou: false },
+            { name: 'Maria Souza Lima', isYou: true },
           ],
           openCount: 1,
         },

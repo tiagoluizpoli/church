@@ -16,9 +16,9 @@ import { readE2eImportGraph } from './e2e-import-graph';
 import {
   findReusablePass,
   formatReusedPass,
-  readCleanTree,
   readJudgedTree,
   readMergeBase,
+  readWorkingTree,
   recordPass,
 } from './gate-pass';
 import {
@@ -1119,7 +1119,7 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
       console.log(formatReusedPass({ pass: reusablePass }));
       process.exit(0);
     }
-    const tree = mergeBase ? readCleanTree({}) : null;
+    const tree = mergeBase ? readWorkingTree({}) : null;
     const lock = await holdValidateLock({ tier });
     const { counts, output } = countTests({ output: PROCESS_OUTPUT });
     ending.counts = counts;

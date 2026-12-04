@@ -2,19 +2,25 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { MouseEvent } from 'react';
+import type {
+  Availability,
+  FormatPercentInput,
+  InsightsErrorInput,
+  InsightsProps,
+  MeterProps,
+  MeterToneInput,
+  Staffing,
+  TrendMeterProps,
+} from './home-insights.types';
 import { AnimatedNumber } from '@/features/home/components/animated-number';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import { HomeWidget } from '@/features/home/components/home-widget';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { cn } from '@/lib/utils';
-import { SCHEDULE_TITLE_TRANSITION } from '@/shared/utils/view-transition-names';
+import {
+  nameMorphSource,
+  SCHEDULE_TITLE_TRANSITION,
+} from '@/shared/utils/view-transition-names';
 import { adminApi } from '@/utils/api-instances';
-
-interface InsightsProps extends HomeSectionProps {
-  scope: string;
-  enabled?: boolean;
-}
 
 export function useScheduleInsights({
   churchId,
@@ -34,27 +40,13 @@ export function useScheduleInsights({
   });
 }
 
-interface Staffing {
-  filled: number;
-  needed: number;
-}
-
 /** Whole percent, floored so a schedule one spot short never reads 100%. */
 export function coveragePercent({ filled, needed }: Staffing): number {
   return needed > 0 ? Math.floor((filled * 100) / needed) : 0;
 }
 
-interface Availability {
-  answered: number;
-  asked: number;
-}
-
 function responsePercent({ answered, asked }: Availability): number {
   return asked > 0 ? Math.floor((answered * 100) / asked) : 0;
-}
-
-interface FormatPercentInput {
-  percent: number;
 }
 
 export function formatPercent({ percent }: FormatPercentInput): string {
@@ -66,18 +58,10 @@ export function formatPercent({ percent }: FormatPercentInput): string {
 
 const percentText = (percent: number) => formatPercent({ percent });
 
-interface InsightsErrorInput {
-  query: ReturnType<typeof useScheduleInsights>;
-}
-
 function insightsError({ query }: InsightsErrorInput) {
   return query.isError
     ? { message: m.home_insights_error(), retry: () => query.refetch() }
     : undefined;
-}
-
-interface MeterToneInput {
-  percent: number;
 }
 
 /**
@@ -88,13 +72,6 @@ function meterTone({ percent }: MeterToneInput) {
   if (percent >= 100) return 'bg-meter-success/60';
   if (percent >= 50) return 'bg-meter-warning/70';
   return 'bg-meter-danger/60';
-}
-
-interface MeterProps {
-  percent: number;
-  /** Fill class; the track stays visible at 0 so an empty meter still reads as one. */
-  fill: string;
-  thin?: boolean;
 }
 
 /** A thin bar that grows from its old width to the new one when the value changes after first paint. */
@@ -116,22 +93,6 @@ export function Meter({ percent, fill, thin }: MeterProps) {
       />
     </span>
   );
-}
-
-/**
- * Names only the clicked row's title for the schedule header morph, so the
- * page never holds two elements with the same view-transition name.
- */
-function nameMorphSource(event: MouseEvent<HTMLAnchorElement>) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
-    return;
-  for (const title of document.querySelectorAll<HTMLElement>(
-    '[data-morph-title]',
-  ))
-    title.style.viewTransitionName = '';
-  const title =
-    event.currentTarget.querySelector<HTMLElement>('[data-morph-title]');
-  if (title) title.style.viewTransitionName = SCHEDULE_TITLE_TRANSITION;
 }
 
 /** Coverage of the focus Cycle: one inline figure, its availability answers, then each Ministry least covered first. */
@@ -210,7 +171,12 @@ export function CoverageWidget(props: InsightsProps) {
                         cycleId: focus.cycleId,
                       }}
                       viewTransition
-                      onClick={nameMorphSource}
+                      onClick={(event) =>
+                        nameMorphSource({
+                          event,
+                          name: SCHEDULE_TITLE_TRANSITION,
+                        })
+                      }
                       aria-label={m.home_coverage_ministry({
                         ministryName: ministry.name,
                         filled: ministry.filled,
@@ -250,15 +216,6 @@ export function CoverageWidget(props: InsightsProps) {
       )}
     </HomeWidget>
   );
-}
-
-interface TrendMeterProps {
-  label: string;
-  /** Null when the Cycle had nothing to measure. */
-  percent: number | null;
-  detail: string;
-  fill: string;
-  thin?: boolean;
 }
 
 function TrendMeter({ label, percent, detail, fill, thin }: TrendMeterProps) {

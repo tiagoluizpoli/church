@@ -1,9 +1,20 @@
+import './volunteer-dash.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatLongCalendarDay, now, today } from '@church/time';
+import {
+  currentTimeOfDay,
+  formatLongCalendarDay,
+  now,
+  today,
+} from '@church/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import type {
+  HomeBannersProps,
+  HomePageProps,
+  PlainWelcomeProps,
+} from './home-page.types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,11 +29,12 @@ import {
   type HomeCapacities,
   useHomeCapacities,
 } from '@/features/home/hooks/use-home-capacities';
+import { greeting } from '@/features/home/lib/greeting';
 import {
   type HomeSection,
   homeSectionQueryPrefix,
 } from '@/features/home/lib/home-query-keys';
-import type { HomeSearch } from '@/features/home/lib/home-search';
+import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -30,14 +42,6 @@ import { churchOnlyWarningMessage } from '@/shared/utils/church-only-warning';
 import { membershipRemovedMessage } from '@/shared/utils/membership-removal';
 import { ministryJoinedMessage } from '@/shared/utils/ministry-invitation-result';
 import { activeChurchApi } from '@/utils/api-instances';
-
-interface HomePageProps {
-  search: HomeSearch;
-}
-
-interface HomeBannersProps {
-  search: HomeSearch;
-}
 
 function HomeBanners({ search }: HomeBannersProps) {
   const banners: string[] = [];
@@ -63,10 +67,6 @@ function HomeBanners({ search }: HomeBannersProps) {
       ))}
     </div>
   );
-}
-
-interface PlainWelcomeProps {
-  churchId: string;
 }
 
 function PlainWelcome({ churchId }: PlainWelcomeProps) {
@@ -142,14 +142,7 @@ function useClearStaleLeadershipScope(capacities: HomeCapacities | null) {
 export function HomePage({ search }: HomePageProps) {
   const scope = useCallerCapabilitiesScope();
   const { churchTimezone } = useTimezone();
-  const options = useQuery({
-    queryKey: ['active-church', 'options'],
-    queryFn: () => activeChurchApi.listActiveChurchOptions(),
-    staleTime: 60_000,
-  });
-  const churchName = options.data?.churches.find(
-    (church) => church.churchId === scope?.churchId,
-  )?.name;
+  const { data: session } = authClient.useSession();
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   const state = useHomeCapacities();
   const capacities = state.status === 'ready' ? state.capacities : null;
@@ -187,7 +180,15 @@ export function HomePage({ search }: HomePageProps) {
   return (
     <WorkspacePage>
       <header>
-        <h1 className="font-semibold text-3xl">{churchName ?? m.nav_home()}</h1>
+        {/* The Church is named in the shell (sidebar, mobile header); Home greets the person. */}
+        <h1 className="font-semibold text-3xl">
+          {greeting({
+            hour: Number(
+              currentTimeOfDay({ timeZone: churchTimezone }).slice(0, 2),
+            ),
+            name: session?.user.name,
+          })}
+        </h1>
         <p className="text-muted-foreground">
           {formatLongCalendarDay({ day: churchDay, locale: getLocale() })}
         </p>

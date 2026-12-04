@@ -4,24 +4,41 @@ import {
   addCalendarDays,
   type CalendarDay,
   calendarDaysBetween,
+  formatDayMonthShort,
   formatLongCalendarDay,
   formatMonthShort,
+  formatWeekdayShort,
   now,
   parseCalendarDay,
   today,
+  weekdayIndex,
 } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { CalendarCheck, ChevronRight, CircleCheck, Clock } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  ChevronRight,
+  CircleCheck,
+} from 'lucide-react';
+import { useRef } from 'react';
+import type {
+  AgendaWeek,
+  CheckDeadlineProps,
+  DateTileProps,
+  DeadlineCountdownProps,
+  LongRangeInput,
+  PendingChecksWidgetProps,
+  RoleLineInput,
+  SameDayInput,
+  ServingActionsProps,
+  UpcomingRowsInput,
+  UpcomingShift,
+  WeekLabelInput,
+} from './my-serving-section.types';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import type {
@@ -29,29 +46,57 @@ import type {
   HomeSectionProps,
 } from '@/features/home/components/home-section-props';
 import { HomeWidget } from '@/features/home/components/home-widget';
+import { NextShiftTeam } from '@/features/home/components/next-shift-team';
+import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
+import { ServingStatsWidget } from '@/features/home/components/serving-stats';
+import { ShiftLiveStatus } from '@/features/home/components/shift-live-status';
+import { useAgora } from '@/features/home/hooks/use-agora';
+import { useShiftLink } from '@/features/home/hooks/use-shift-link';
+import {
+  cachedHomeDashboardSchema,
+  HOME_DASHBOARD_CACHE_KEY,
+  type HomeDashboard,
+  pickHomeDashboard,
+} from '@/features/home/lib/home-dashboard-cache';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
-import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
+import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
+import {
+  cachedReadOptions,
+  fetchAndCache,
+} from '@/features/volunteers/lib/my-schedule-cache';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import {
-  dayOf,
-  formatInstantRangeOf,
-  formatTimeOf,
-} from '@/shared/utils/church-time';
+import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import { volunteerApi } from '@/utils/api-instances';
 
 /** A deadline this many Church days away (or fewer) gets the accent. */
 const DEADLINE_SOON_DAYS = 3;
 
 function useVolunteerDashboard({ churchId, userId }: HomeSectionProps) {
-  return useQuery({
+  const isOnline = useOnlineState();
+  // Instant Home: the last read stays on this device (cleared on sign-out with My schedule's copies),
+  // so a returning volunteer sees their shifts on the first frame while the read refreshes.
+  const scope = { churchId, userId };
+  return useQuery<HomeDashboard>({
     queryKey: homeSectionQueryKey({
       section: 'serving',
       churchId,
       userId,
       parts: ['dashboard'],
     }),
-    queryFn: () => volunteerApi.getVolunteerDashboard(),
+    queryFn: () =>
+      fetchAndCache({
+        scope,
+        key: HOME_DASHBOARD_CACHE_KEY,
+        fetch: async () =>
+          pickHomeDashboard(await volunteerApi.getVolunteerDashboard()),
+      }),
+    ...cachedReadOptions({
+      scope,
+      key: HOME_DASHBOARD_CACHE_KEY,
+      isOnline,
+      schema: cachedHomeDashboardSchema,
+    }),
   });
 }
 
@@ -74,12 +119,6 @@ export function usePendingChecks({
   return { query, pending };
 }
 
-interface LongRangeInput {
-  start: string;
-  end: string;
-  timeZone: string;
-}
-
 /** `domingo, 22 de novembro · 09:00–12:00`; a window ending on a later day names that day too. */
 function formatLongRange({ start, end, timeZone }: LongRangeInput): string {
   const locale = getLocale();
@@ -92,28 +131,46 @@ function formatLongRange({ start, end, timeZone }: LongRangeInput): string {
   return `${formatLongCalendarDay({ day: startDay, locale })} · ${formatTimeOf({ value: start, timeZone })}–${endLabel}`;
 }
 
-interface CountdownInput {
-  start: string;
-  timeZone: string;
+/** The role as one line; a sector named like its Ministry is said once. */
+function roleLine({
+  ministryName,
+  sectorName,
+  roleName,
+}: RoleLineInput): string {
+  return [
+    ministryName,
+    sectorName === ministryName ? null : sectorName,
+    roleName,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
-function countdown({ start, timeZone }: CountdownInput): string {
-  const days = calendarDaysBetween({
-    start: today({ instant: now(), timeZone }),
-    end: dayOf({ value: start, timeZone }),
-  });
-  if (days <= 0) return m.home_next_today();
-  if (days === 1) return m.home_next_tomorrow();
-  return m.home_next_in_days({ count: days });
+/** The volunteer's other shifts on the next shift's day, so "do I serve twice?" is answered here. */
+function sameDayShifts({ data, timeZone }: SameDayInput): UpcomingShift[] {
+  const next = data?.nextAssignment;
+  if (!next) return [];
+  const day = dayOf({ value: next.startTime, timeZone });
+  return (data?.upcomingAssignments ?? []).filter(
+    (shift) =>
+      shift.assignmentId !== next.assignmentId &&
+      dayOf({ value: shift.startTime, timeZone }) === day,
+  );
 }
 
 export function NextAssignmentWidget(props: HomeSectionProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const dashboard = useVolunteerDashboard(props);
   const next = dashboard.data?.nextAssignment;
+  const shiftLink = useShiftLink(props);
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const alsoThatDay = sameDayShifts({ data: dashboard.data, timeZone });
   return (
     <HomeWidget
       title={m.home_next_assignment()}
+      icon={<CalendarClock aria-hidden className="size-4" />}
+      tone="time"
+      className="dash-next relative overflow-hidden"
       error={
         dashboard.isError
           ? {
@@ -128,53 +185,99 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
           <Skeleton className="h-28 w-full" />
         </Pending>
       ) : next ? (
-        <div className="space-y-4">
-          <div className="flex items-start gap-4">
-            <DateTile day={dayOf({ value: next.startTime, timeZone })} large />
-            <div className="min-w-0 space-y-0.5">
-              <Link
-                to="/app/my-schedule/$assignmentId"
-                params={{ assignmentId: next.assignmentId }}
-                className="inline-flex items-center font-semibold text-2xl tracking-tight hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {next.eventTitle}
-              </Link>
-              <p>
-                {formatLongRange({
-                  start: next.startTime,
-                  end: next.endTime,
-                  timeZone,
-                })}
-              </p>
-              <p className="text-muted-foreground text-sm">
-                {next.ministryName} · {next.sectorName} · {next.roleName}
-              </p>
+        // The shift, then its live countdown as a ticket stub: the card's right edge on a wide card, its foot on a phone.
+        <div className="flex @xl:min-h-60 flex-col gap-5 @xl:pr-56">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-start gap-4">
+              <DateTile
+                day={dayOf({ value: next.startTime, timeZone })}
+                size="hero"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <Link
+                  to="/app/my-schedule/$assignmentId"
+                  params={{ assignmentId: next.assignmentId }}
+                  {...shiftLink({ assignmentId: next.assignmentId, titleRef })}
+                  className="inline-flex items-center text-balance font-semibold text-2xl tracking-tight hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span ref={titleRef} data-morph-title>
+                    {next.eventTitle}
+                  </span>
+                </Link>
+                <p>
+                  {formatLongRange({
+                    start: next.startTime,
+                    end: next.endTime,
+                    timeZone,
+                  })}
+                </p>
+                <p className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
+                  {roleLine(next)}
+                  {/* Status only: asking for (or withdrawing) a swap happens on the shift page. */}
+                  {next.swapRequested ? (
+                    <Badge variant="secondary">
+                      {m.my_schedule_swap_requested()}
+                    </Badge>
+                  ) : null}
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-            <span className="radius-control inline-flex items-center gap-1.5 bg-primary/8 px-2.5 py-1 font-medium text-primary text-sm">
-              <Clock aria-hidden className="size-3.5" />
-              {next.timingState === 'in_progress'
-                ? m.my_schedule_in_progress()
-                : countdown({ start: next.startTime, timeZone })}
-            </span>
+            {alsoThatDay.length > 0 ? (
+              <div className="surface-subtle grid gap-1 px-3 py-2">
+                <p className="font-medium text-muted-foreground text-xs">
+                  {m.home_same_day()}
+                </p>
+                {alsoThatDay.map((shift) => (
+                  <Link
+                    key={shift.assignmentId}
+                    to="/app/my-schedule/$assignmentId"
+                    params={{ assignmentId: shift.assignmentId }}
+                    {...shiftLink({ assignmentId: shift.assignmentId })}
+                    className="radius-control -mx-1 flex min-h-11 items-center gap-2 px-1 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <span className="font-semibold tabular-nums">
+                      {formatTimeOf({ value: shift.startTime, timeZone })}–
+                      {formatTimeOf({ value: shift.endTime, timeZone })}
+                    </span>
+                    <span data-morph-title className="min-w-0 truncate">
+                      {shift.eventTitle === next.eventTitle
+                        ? shift.roleName
+                        : `${shift.eventTitle} · ${shift.roleName}`}
+                    </span>
+                    {shift.swapRequested ? (
+                      <Badge variant="secondary" className="ml-auto">
+                        {m.my_schedule_swap_requested()}
+                      </Badge>
+                    ) : null}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+            <NextShiftTeam {...props} assignmentId={next.assignmentId} />
             <Link
               to="/app/my-schedule/$assignmentId"
               params={{ assignmentId: next.assignmentId }}
-              className={cn(buttonVariants({ size: 'touch' }), 'ml-auto')}
+              {...shiftLink({ assignmentId: next.assignmentId, titleRef })}
+              className={cn(
+                buttonVariants({ size: 'touch' }),
+                'mt-auto self-start',
+              )}
             >
               {m.home_open_assignment()}
             </Link>
+          </div>
+          <div className="dash-stub radius-surface @xl:absolute @xl:inset-y-3 @xl:right-3 flex @xl:w-48 items-center justify-center p-6 text-center">
+            <ShiftLiveStatus
+              stacked
+              startTime={next.startTime}
+              endTime={next.endTime}
+              timeZone={timeZone}
+            />
           </div>
         </div>
       ) : null}
     </HomeWidget>
   );
-}
-
-interface CheckDeadlineProps {
-  check: ListAvailabilityChecks200ChecksItem;
-  churchDay: CalendarDay;
 }
 
 function CheckDeadline({ check, churchDay }: CheckDeadlineProps) {
@@ -186,32 +289,89 @@ function CheckDeadline({ check, churchDay }: CheckDeadlineProps) {
     !overdue &&
     answerBy <= addCalendarDays({ day: churchDay, days: DEADLINE_SOON_DAYS });
   return (
-    <span
-      className={cn(
-        'block text-sm',
-        overdue
-          ? 'font-medium text-destructive'
-          : soon
-            ? 'font-medium text-primary'
-            : 'text-muted-foreground',
+    <>
+      <span
+        className={cn(
+          'block text-sm',
+          overdue
+            ? 'font-medium text-destructive'
+            : soon
+              ? 'font-medium text-amber-700 dark:text-amber-400'
+              : 'text-muted-foreground',
+        )}
+      >
+        <time dateTime={check.answerBy}>
+          {overdue
+            ? m.availability_list_overdue({ date })
+            : m.availability_list_answer_by({ date })}
+        </time>
+      </span>
+      {overdue ? null : (
+        <DeadlineCountdown
+          daysLeft={calendarDaysBetween({ start: churchDay, end: answerBy })}
+        />
       )}
-    >
-      <time dateTime={check.answerBy}>
-        {overdue
-          ? m.availability_list_overdue({ date })
-          : m.availability_list_answer_by({ date })}
-      </time>
+    </>
+  );
+}
+
+/** The longest countdown drawn tick by tick; a further deadline is not urgent. */
+const COUNTDOWN_MAX_TICKS = 14;
+
+/** One tick per day left to answer, the deadline's tick the strongest; amber in the last days. */
+function DeadlineCountdown({ daysLeft }: DeadlineCountdownProps) {
+  const soon = daysLeft <= DEADLINE_SOON_DAYS;
+  const ticks = Math.min(daysLeft + 1, COUNTDOWN_MAX_TICKS);
+  return (
+    <span className="mt-1 flex items-center gap-2 text-xs">
+      <span aria-hidden className="flex gap-0.5">
+        {Array.from({ length: ticks }, (_, i) => (
+          <span
+            key={i}
+            className={cn(
+              'radius-check h-1.5 w-2.5',
+              soon
+                ? i === ticks - 1
+                  ? 'bg-amber-600'
+                  : 'bg-amber-500/60'
+                : i === ticks - 1
+                  ? 'bg-primary/70'
+                  : 'bg-primary/25',
+            )}
+          />
+        ))}
+      </span>
+      <span
+        className={cn(
+          'tabular-nums',
+          soon
+            ? 'font-medium text-amber-700 dark:text-amber-400'
+            : 'text-muted-foreground',
+        )}
+      >
+        {daysLeft === 0
+          ? m.home_deadline_last_day()
+          : daysLeft === 1
+            ? m.home_deadline_one_day_left()
+            : m.home_deadline_days_left({ count: daysLeft })}
+      </span>
     </span>
   );
 }
 
-export function PendingChecksWidget(props: HomeSectionProps) {
+export function PendingChecksWidget({
+  excludeCheckId,
+  ...props
+}: PendingChecksWidgetProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const churchDay = today({ instant: now(), timeZone });
-  const { query, pending } = usePendingChecks(props);
+  const { query, pending: all } = usePendingChecks(props);
+  const pending = all.filter(({ id }) => id !== excludeCheckId);
   return (
     <HomeWidget
       title={m.home_pending_checks()}
+      icon={<CalendarCheck aria-hidden className="size-4" />}
+      tone="answer"
       action={
         pending.length ? (
           <Badge className="tabular-nums">{pending.length}</Badge>
@@ -239,7 +399,7 @@ export function PendingChecksWidget(props: HomeSectionProps) {
                 params={{ checkId: check.id }}
                 className="radius-control group flex min-h-14 items-center gap-3 border px-3 py-2.5 transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <span className="radius-icon flex size-9 shrink-0 items-center justify-center bg-primary/8 text-primary">
+                <span className="dash-chip size-9 shrink-0" data-tone="answer">
                   <CalendarCheck aria-hidden className="size-4.5" />
                 </span>
                 <span className="min-w-0 flex-1 space-y-0.5">
@@ -262,107 +422,122 @@ export function PendingChecksWidget(props: HomeSectionProps) {
   );
 }
 
-interface UpcomingRowsInput {
-  data: ReturnType<typeof useVolunteerDashboard>['data'];
-}
-
-/** Upcoming assignments other than the next one, which has its own widget; server order is kept. */
-function upcomingRows({ data }: UpcomingRowsInput) {
-  const nextId = data?.nextAssignment?.assignmentId;
-  return (data?.upcomingAssignmentGroups ?? []).flatMap((group) =>
-    group.assignments
-      .filter((assignment) => assignment.assignmentId !== nextId)
-      .map((assignment) => ({ group, assignment })),
+/**
+ * Upcoming shifts other than those the next-shift card already shows (the
+ * next one and any others that day); server order is kept.
+ */
+function upcomingRows({ data, timeZone }: UpcomingRowsInput) {
+  const next = data?.nextAssignment;
+  const nextDay = next ? dayOf({ value: next.startTime, timeZone }) : null;
+  return (data?.upcomingAssignments ?? []).filter(
+    (shift) => dayOf({ value: shift.startTime, timeZone }) !== nextDay,
   );
 }
 
-/** Widgets pair up in rows, 7 + 5 columns; an unpaired last one takes the row. */
-const PAIR_SPANS = ['lg:col-span-7', 'lg:col-span-5'];
-
 /**
- * What the volunteer needs, in attention order: the next assignment as the
- * hero, availability to answer, then the rest of the upcoming assignments
- * (their serving history is its own widget, after any leader statistics). A
- * widget with nothing to show is left out, and when nothing waits one quiet
- * line says so instead of a row of empty boxes.
+ * The volunteer's Home in two columns: the live next shift and their serving
+ * in numbers on the left; what to answer, notifications and the agenda after
+ * the next shift on the right. A phone reads it in attention order: next
+ * shift, what to answer, notifications, the agenda, their serving. A widget
+ * with nothing to show is left out; with nothing at all, one line says how
+ * things will arrive.
  */
-export function ServingActionsWidget(props: HomeSectionProps) {
+export function ServingActionsWidget({
+  capacities,
+  ...props
+}: ServingActionsProps) {
+  const { churchTimezone: timeZone } = useTimezone();
   const dashboard = useVolunteerDashboard(props);
   const { query: checks, pending } = usePendingChecks(props);
+  const agora = useAgora({ ...props, capacities });
   const next = dashboard.data?.nextAssignment;
-  // Each widget shows its own loading and error, so one slow read never hides the other.
-  // Keyed by identity, not position: a slot leaving must not remount (and refetch) the others.
-  const slots = [
-    dashboard.isPending || dashboard.isError || next
-      ? { key: 'next', Widget: NextAssignmentWidget }
-      : null,
-    checks.isPending || checks.isError || pending.length > 0
-      ? { key: 'checks', Widget: PendingChecksWidget }
-      : null,
-    upcomingRows({ data: dashboard.data }).length > 0
-      ? { key: 'upcoming', Widget: UpcomingAssignmentsWidget }
-      : null,
-  ].filter((slot) => slot !== null);
+  // The check Agora already asks for is not asked again here.
+  const agoraCheckId =
+    agora?.kind === 'check-pending' || agora?.kind === 'check-overdue'
+      ? agora.check.id
+      : undefined;
+  const otherChecks = pending.filter(({ id }) => id !== agoraCheckId);
+  const showNext = dashboard.isPending || dashboard.isError || Boolean(next);
+  const showChecks =
+    checks.isPending || checks.isError || otherChecks.length > 0;
+  const showAgenda =
+    upcomingRows({ data: dashboard.data, timeZone }).length > 0;
   const nothingWaits =
     dashboard.isSuccess && checks.isSuccess && !next && pending.length === 0;
   return (
-    <div className="space-y-4">
+    <div className="volunteer-dash space-y-4">
       {nothingWaits ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-          <span className="flex items-center gap-2">
+        <div className="grid gap-1 text-muted-foreground">
+          <p className="flex items-center gap-2">
             <CircleCheck aria-hidden className="size-4 shrink-0" />
             {m.home_serving_all_clear()}
-          </span>
-          <Link
-            to="/app/my-schedule"
-            className="inline-flex min-h-11 items-center text-foreground underline underline-offset-4"
-          >
-            {m.nav_my_schedule()}
-          </Link>
-        </p>
+          </p>
+          <p className="text-sm">{m.home_serving_orientation()}</p>
+        </div>
       ) : null}
-      <div className="grid gap-4 empty:hidden lg:grid-cols-12">
-        {slots.map(({ key, Widget }, index) => (
-          <div
-            key={key}
-            className={cn(
-              'min-w-0',
-              index === slots.length - 1 && index % 2 === 0
-                ? 'lg:col-span-12'
-                : PAIR_SPANS[index % 2],
-            )}
-          >
-            <Widget {...props} />
+      {/* Columns become flat on a phone (display: contents), so `order` sets the reading order there. */}
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-4">
+          {showNext ? (
+            <div className="order-1 min-w-0">
+              <NextAssignmentWidget {...props} />
+            </div>
+          ) : null}
+          {dashboard.data ? (
+            <div className="order-5 min-w-0">
+              <ServingStatsWidget data={dashboard.data} timeZone={timeZone} />
+            </div>
+          ) : null}
+        </div>
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
+          {showChecks ? (
+            <div className="order-2 min-w-0">
+              <PendingChecksWidget {...props} excludeCheckId={agoraCheckId} />
+            </div>
+          ) : null}
+          <div className="order-3 min-w-0">
+            <RecentUpdatesWidget {...props} />
           </div>
-        ))}
+          {showAgenda ? (
+            <div className="order-4 min-w-0">
+              <UpcomingAssignmentsWidget {...props} />
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
-interface DateTileProps {
-  day: CalendarDay;
-  large?: boolean;
-}
-
 /** A calendar-leaf date: month and day stacked, so a list of dates scans at a glance. */
-function DateTile({ day, large }: DateTileProps) {
+function DateTile({ day, size }: DateTileProps) {
   const month = formatMonthShort({ day, locale: getLocale() });
   return (
     <span
       aria-hidden
       className={cn(
         'radius-control flex shrink-0 flex-col items-center overflow-hidden border bg-card',
-        large ? 'w-16' : 'w-12',
+        size === 'hero' ? 'w-20 shadow-sm' : size === 'large' ? 'w-16' : 'w-12',
       )}
     >
-      <span className="w-full bg-primary/10 py-0.5 text-center font-medium text-primary text-xs uppercase">
+      <span
+        className={cn(
+          'w-full py-0.5 text-center font-medium text-xs uppercase',
+          size === 'hero'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-primary/10 text-primary',
+        )}
+      >
         {month}
       </span>
       <span
         className={cn(
           'font-semibold tabular-nums',
-          large ? 'text-3xl leading-11' : 'text-lg leading-7',
+          size === 'hero'
+            ? 'text-4xl leading-14'
+            : size === 'large'
+              ? 'text-3xl leading-11'
+              : 'text-lg leading-7',
         )}
       >
         {Number(day.slice(8))}
@@ -371,13 +546,51 @@ function DateTile({ day, large }: DateTileProps) {
   );
 }
 
+/** "Esta semana", "Próxima semana", then "Semana de 20 dez": weeks start on Sunday. */
+function weekLabel({ day, churchDay }: WeekLabelInput): string {
+  const weekStart = (value: CalendarDay) =>
+    addCalendarDays({ day: value, days: -weekdayIndex({ day: value }) });
+  const weeks =
+    calendarDaysBetween({ start: weekStart(churchDay), end: weekStart(day) }) /
+    7;
+  if (weeks === 0) return m.home_agenda_this_week();
+  if (weeks === 1) return m.home_agenda_next_week();
+  return m.home_agenda_week_of({
+    date: formatDayMonthShort({ day: weekStart(day), locale: getLocale() }),
+  });
+}
+
+/**
+ * The one forward view of what comes after the next shift: by week, then by
+ * day, each shift a line that opens it. Nothing here repeats the next-shift card.
+ */
 export function UpcomingAssignmentsWidget(props: HomeSectionProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const dashboard = useVolunteerDashboard(props);
-  const rows = upcomingRows({ data: dashboard.data });
+  const shiftLink = useShiftLink(props);
+  const churchDay = today({ instant: now(), timeZone });
+  const weeks: AgendaWeek[] = [];
+  // Earliest first (server order), so weeks and days come out grouped.
+  for (const shift of upcomingRows({ data: dashboard.data, timeZone })) {
+    const day = dayOf({ value: shift.startTime, timeZone });
+    const label = weekLabel({ day, churchDay });
+    let week = weeks.at(-1);
+    if (week?.label !== label) {
+      week = { label, days: [] };
+      weeks.push(week);
+    }
+    let agendaDay = week.days.at(-1);
+    if (agendaDay?.day !== day) {
+      agendaDay = { day, shifts: [] };
+      week.days.push(agendaDay);
+    }
+    agendaDay.shifts.push(shift);
+  }
   return (
     <HomeWidget
       title={m.home_upcoming_assignments()}
+      icon={<CalendarDays aria-hidden className="size-4" />}
+      tone="agenda"
       loading={dashboard.isPending}
       action={
         <Link
@@ -388,139 +601,59 @@ export function UpcomingAssignmentsWidget(props: HomeSectionProps) {
         </Link>
       }
     >
-      {/* A failed read leaves no rows, so the slot is dropped; the other widgets own the retry. */}
-      <ul className="grid gap-1">
-        {rows.map(({ group, assignment }) => {
-          const day = dayOf({ value: assignment.startTime, timeZone });
-          return (
-            <li key={assignment.assignmentId}>
-              <Link
-                to="/app/my-schedule/$assignmentId"
-                params={{ assignmentId: assignment.assignmentId }}
-                className="radius-control -mx-2 flex min-h-11 items-center gap-4 px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <DateTile day={day} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">
-                    {group.eventTitle}
-                  </span>
-                  <span className="block text-muted-foreground text-sm">
-                    {formatInstantRangeOf({
-                      start: assignment.startTime,
-                      end: assignment.endTime,
-                      timeZone,
-                    })}{' '}
-                    · {assignment.sectorName} · {assignment.roleName}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </HomeWidget>
-  );
-}
-
-const servingConfig = {
-  served: { label: m.home_serving_series(), color: 'var(--chart-1)' },
-} satisfies ChartConfig;
-
-/** The volunteer's own rhythm: assignments per month, and the ministries they serve in. */
-export function ServingHistoryWidget(props: HomeSectionProps) {
-  const dashboard = useVolunteerDashboard(props);
-  const history = dashboard.data?.servingHistory ?? [];
-  const ministries = dashboard.data?.ministryOptions ?? [];
-  const total = history.reduce((sum, { served }) => sum + served, 0);
-  const data = history.map(({ month, served }) => ({
-    month: formatMonthShort({
-      day: parseCalendarDay({ value: month }),
-      locale: getLocale(),
-    }),
-    served,
-  }));
-  return (
-    <HomeWidget
-      title={m.home_serving_title()}
-      loading={dashboard.isPending}
-      error={
-        dashboard.isError
-          ? {
-              message: m.my_schedule_load_error(),
-              retry: () => dashboard.refetch(),
-            }
-          : undefined
-      }
-    >
-      <div className="space-y-4">
-        <p className="flex flex-col">
-          <span className="text-muted-foreground text-sm">
-            {m.home_serving_total()}
-          </span>
-          <span className="font-semibold text-3xl tabular-nums tracking-tight">
-            {total}
-          </span>
-        </p>
-        {total === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {m.home_serving_empty()}
-          </p>
-        ) : (
-          <figure>
-            <ChartContainer
-              config={servingConfig}
-              className="aspect-auto h-36 w-full"
-            >
-              <BarChart
-                data={data}
-                margin={{ top: 4, right: 0, left: 0, bottom: 0 }}
-                accessibilityLayer
-              >
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                />
-                <ChartTooltip
-                  cursor={{ fill: 'var(--muted)', opacity: 0.6 }}
-                  content={<ChartTooltipContent hideIndicator />}
-                />
-                <Bar
-                  dataKey="served"
-                  fill="var(--color-served)"
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={32}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ChartContainer>
-            <figcaption className="sr-only">
-              <ul>
-                {data.map(({ month, served }) => (
-                  <li key={month}>
-                    {m.home_serving_month({ month, count: served })}
-                  </li>
-                ))}
-              </ul>
-            </figcaption>
-          </figure>
-        )}
-        {ministries.length ? (
-          <section className="space-y-2">
+      {/* A failed read leaves no rows, so the slot is dropped; the next-shift card owns the retry. */}
+      <div className="grid gap-4">
+        {weeks.map((week) => (
+          <section key={week.label} className="grid gap-1">
             <h3 className="font-medium text-muted-foreground text-sm">
-              {m.home_serving_ministries()}
+              {week.label}
             </h3>
-            <ul className="flex flex-wrap gap-2">
-              {ministries.map((ministry) => (
-                <li key={ministry.id}>
-                  <Badge variant="secondary">{ministry.name}</Badge>
+            <ul className="grid divide-y">
+              {week.days.map(({ day, shifts }) => (
+                <li key={day} className="flex items-start gap-3 py-2">
+                  <span className="dash-day radius-control flex w-12 shrink-0 flex-col items-center py-1">
+                    <span className="font-medium text-muted-foreground text-xs uppercase">
+                      {formatWeekdayShort({ day, locale: getLocale() }).replace(
+                        '.',
+                        '',
+                      )}
+                    </span>
+                    <span className="font-semibold text-xl tabular-nums leading-7">
+                      {Number(day.slice(8))}
+                    </span>
+                  </span>
+                  <span className="grid min-w-0 flex-1">
+                    {shifts.map((shift) => (
+                      <Link
+                        key={shift.assignmentId}
+                        to="/app/my-schedule/$assignmentId"
+                        params={{ assignmentId: shift.assignmentId }}
+                        {...shiftLink({ assignmentId: shift.assignmentId })}
+                        className="radius-control -mx-2 flex min-h-11 flex-wrap items-center gap-x-2 px-2 py-1 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <span className="font-semibold tabular-nums">
+                          {formatTimeOf({ value: shift.startTime, timeZone })}–
+                          {formatTimeOf({ value: shift.endTime, timeZone })}
+                        </span>
+                        <span data-morph-title className="min-w-0 truncate">
+                          {shift.eventTitle}
+                        </span>
+                        <span className="text-muted-foreground text-sm">
+                          {shift.sectorName} · {shift.roleName}
+                        </span>
+                        {shift.swapRequested ? (
+                          <Badge variant="secondary">
+                            {m.my_schedule_swap_requested()}
+                          </Badge>
+                        ) : null}
+                      </Link>
+                    ))}
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
-        ) : null}
+        ))}
       </div>
     </HomeWidget>
   );

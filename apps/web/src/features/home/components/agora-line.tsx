@@ -1,36 +1,19 @@
 import { m } from '@church/i18n/messages';
-import { now, today } from '@church/time';
 import { Link } from '@tanstack/react-router';
 import { CircleCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type {
+  AgoraContent,
+  AgoraContentInput,
+  AgoraLineProps,
+} from './agora-line.types';
 import { buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSetupProgress } from '@/features/home/components/church-section';
-import { useScheduleInsights } from '@/features/home/components/home-insights';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import { usePendingChecks } from '@/features/home/components/my-serving-section';
-import { usePeopleCounts } from '@/features/home/components/summary-widgets';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
-import { type Agora, deriveAgora } from '@/features/home/lib/agora';
-import { useTimezone } from '@/shared/hooks/use-timezone';
+import { AgoraCheckCard } from '@/features/home/components/agora-check';
+import { useAgora } from '@/features/home/hooks/use-agora';
 import { pluralMessage } from '@/shared/utils/plural';
 
-interface AgoraLineProps extends HomeSectionProps {
-  capacities: HomeCapacities;
-}
-
 const actionClass = buttonVariants({ size: 'touch' });
-
-interface AgoraContentInput {
-  agora: Exclude<Agora, { kind: 'calm' }>;
-}
-
-/** The sentence and its one action for each kind of Agora. */
-interface AgoraContent {
-  sentence: string;
-  action: ReactNode;
-}
 
 function agoraContent({ agora }: AgoraContentInput): AgoraContent {
   switch (agora.kind) {
@@ -136,38 +119,13 @@ function agoraContent({ agora }: AgoraContentInput): AgoraContent {
  * extra request). A source that failed is left out; its widget shows the error.
  */
 export function AgoraLine({ capacities, ...props }: AgoraLineProps) {
-  const { churchTimezone } = useTimezone();
-  const checks = usePendingChecks({ ...props, enabled: capacities.serving });
-  const setup = useSetupProgress({ ...props, enabled: capacities.church });
-  const people = usePeopleCounts({ ...props, enabled: capacities.church });
-  const insights = useScheduleInsights({
-    ...props,
-    scope: capacities.leadershipScope,
-    enabled: capacities.leadership,
-  });
-  const sources = [
-    capacities.serving && checks.query,
-    capacities.church && setup,
-    capacities.church && people,
-    capacities.leadership && insights,
-  ].filter((query) => query !== false);
-  if (sources.some((query) => query.isPending))
+  const agora = useAgora({ ...props, capacities });
+  if (!agora)
     return (
       <Pending label={m.home_agora()}>
         <Skeleton className="h-11 w-full" />
       </Pending>
     );
-  const focus = insights.data?.focus;
-  const agora = deriveAgora({
-    churchDay: today({ instant: now(), timeZone: churchTimezone }),
-    checks: checks.query.data ? checks.pending : undefined,
-    setupDone: setup.data?.hasEverSentCycle,
-    focus,
-    focusAvailability: insights.data?.cycles.find(
-      (cycle) => cycle.cycleId === focus?.cycleId,
-    ),
-    withoutMinistry: people.data?.counts.withoutMinistry,
-  });
   // A serving caller's calm is said once, by the serving block's quiet line or its next assignment.
   if (agora.kind === 'calm' && capacities.serving) return null;
   if (agora.kind === 'calm')
@@ -184,6 +142,14 @@ export function AgoraLine({ capacities, ...props }: AgoraLineProps) {
           {m.home_agora_calm()}
         </p>
       </section>
+    );
+  // An availability request gets the dashboard's full card: what is asked and how long is left.
+  if (agora.kind === 'check-pending' || agora.kind === 'check-overdue')
+    return (
+      <AgoraCheckCard
+        check={agora.check}
+        overdue={agora.kind === 'check-overdue'}
+      />
     );
   const { sentence, action } = agoraContent({ agora });
   return (

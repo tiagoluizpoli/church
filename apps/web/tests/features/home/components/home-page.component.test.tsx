@@ -65,7 +65,12 @@ vi.mock('@/utils/api-instances', async () => ({
     listAvailabilityChecks: vi.fn().mockResolvedValue({ checks: [] }),
     getVolunteerDashboard: vi.fn().mockResolvedValue({
       nextAssignment: null,
-      upcomingAssignmentGroups: [],
+      upcomingAssignments: [],
+      unreadNotificationCount: 0,
+      notificationPreview: [],
+      ministryOptions: [],
+      servingHistory: [],
+      scheduledByMonth: [],
     }),
   },
 }));
@@ -102,9 +107,9 @@ const churchSection = () =>
   screen.queryByRole('heading', { name: m.home_section_church() });
 const leadershipSection = () =>
   screen.queryByRole('heading', { name: m.home_attention_schedules() });
-// Every serving caller gets their history; Próxima escala only appears when one exists.
+// Every serving caller gets "O que mudou"; Próxima escala only appears when one exists.
 const servingSection = () =>
-  screen.queryByRole('heading', { name: m.home_serving_title() });
+  screen.queryByRole('heading', { name: m.home_updates_title() });
 
 function givenCapabilities(
   input: Parameters<typeof callerCapabilitiesFixture>[0],
@@ -197,7 +202,11 @@ describe('HomePage', () => {
     givenCapabilities(input);
     renderHomePage();
 
-    await screen.findByRole('link', { name: /Notificações · 0 não lidas/ });
+    // A serving caller's notifications live in "O que mudou"; everyone else keeps the line.
+    if (serving)
+      await screen.findByRole('heading', { name: m.home_updates_title() });
+    else
+      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ });
     expect(Boolean(churchSection())).toBe(church);
     expect(Boolean(leadershipSection())).toBe(leadership);
     expect(Boolean(servingSection())).toBe(serving);
@@ -214,11 +223,12 @@ describe('HomePage', () => {
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual([
       m.home_agora(),
+      m.home_serving_title(),
+      m.home_updates_title(),
       m.home_attention_schedules(),
       m.home_cycle_band(),
       m.home_trend_coverage(),
       m.home_trend_title(),
-      m.home_serving_title(),
       m.home_section_church(),
     ]);
     const quietServingLine = screen.getByText(m.home_serving_all_clear());

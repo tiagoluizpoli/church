@@ -7,7 +7,6 @@ import {
   compareInstants,
   firstOfMonth,
   formatTimeOfDay,
-  type Instant,
   now as nowInstant,
   parseCalendarDay,
   toDate,
@@ -19,13 +18,11 @@ import type { IAuthorityManager } from '../domain/contracts/application/authorit
 import type {
   AnswerAvailabilityCheckInput,
   AssignmentDetail,
-  CapUpcomingAssignmentsInput,
   CheckStateInput,
-  CompareTextInput,
   CountAvailabilityChecksInput,
-  DashboardAssignmentGroup,
-  DashboardAssignmentGroupDraft,
   DashboardAssignmentItem,
+  DashboardMonthShift,
+  DashboardUpcomingAssignment,
   DbVolunteerManagerDependencies,
   GetAssignmentDetailInput,
   GetAvailabilityCheckInput,
@@ -105,27 +102,6 @@ function inCancelledScope({
   );
   if (!eventTimeBlock) return event.status === 'cancelled';
   return isEventTimeBlockCancelled({ event, eventTimeBlock });
-}
-
-/** Byte-order text comparison, so tie-breaks don't depend on the runtime locale. */
-function compareText({ left, right }: CompareTextInput): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-/** The first `limit` assignments in group order, dropping groups left empty. */
-function capUpcomingAssignments({
-  groups,
-  limit,
-}: CapUpcomingAssignmentsInput): DashboardAssignmentGroup[] {
-  const capped: DashboardAssignmentGroup[] = [];
-  let remaining = limit;
-  for (const group of groups) {
-    if (remaining <= 0) break;
-    const assignments = group.assignments.slice(0, remaining);
-    remaining -= assignments.length;
-    capped.push({ ...group, assignments });
-  }
-  return capped;
 }
 
 /** How many Church months the dashboard's serving history covers, the current one included. */
@@ -262,7 +238,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       count: SERVING_HISTORY_MONTHS,
     });
     const servedByMonth = new Map(
-      months.map((month) => [month, { month, served: 0 }]),
+      months.map((month) => [
+        month,
+        { month, served: 0, shifts: [] as DashboardMonthShift[] },
+      ]),
     );
     const [oldestMonth] = months as [CalendarDay];
     const { start: historyStart } = calendarDayBounds({
@@ -306,7 +285,15 @@ export class DbVolunteerManager implements IVolunteerManager {
       events.map((event) => [event.id as string, event]),
     );
 
-    const groupMap = new Map<string, DashboardAssignmentGroupDraft>();
+    const openSwapIds = new Set<string>(
+      await this.swapRequestRepo.listOpenAssignmentIds({
+        churchId,
+        assignmentIds: allAssignments.map((assignment) => assignment.id),
+      }),
+    );
+    // The read is ordered by Shift start, so both lists come out earliest first.
+    const upcoming: DashboardUpcomingAssignment[] = [];
+    const scheduledByMonth = new Map<CalendarDay, DashboardMonthShift[]>();
     const assignmentShiftIds = [
       ...new Set(
         allAssignments
@@ -357,7 +344,22 @@ export class DbVolunteerManager implements IVolunteerManager {
         const bucket = servedByMonth.get(
           firstOfMonth({ day: today({ instant: shift.startTime, timeZone }) }),
         );
-        if (bucket) bucket.served += 1;
+        const servedRequirement = requirementsById.get(
+          assignment.shiftRequirementId,
+        );
+        const servedRole = rolesById.get(assignment.roleId as string);
+        // Counted only when listed, so the month's count and detail agree.
+        if (bucket && servedRequirement && servedRole) {
+          bucket.served += 1;
+          bucket.shifts.push({
+            assignmentId: assignment.id as string,
+            eventTitle: servedEvent.title,
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+            roleName: servedRole.name,
+            sectorName: servedRequirement.sectorName,
+          });
+        }
       }
       if (
         !participation ||
@@ -391,89 +393,34 @@ export class DbVolunteerManager implements IVolunteerManager {
         endTime: shift.endTime,
         status,
         timingState,
+        swapRequested: openSwapIds.has(assignment.id as string),
       };
 
-      const groupKey = `${event.id}:${participation.ministryId}`;
-      const existing = groupMap.get(groupKey);
-      if (existing) {
-        existing.items.push(item);
-      } else {
-        groupMap.set(groupKey, {
-          eventId: event.id as string,
-          eventTitle: event.title,
-          ministryId: participation.ministryId as string,
-          ministryName: ministry.name,
-          eventStart: event.start,
-          items: [item],
+      upcoming.push({
+        ...item,
+        eventId: event.id as string,
+        eventTitle: event.title,
+        ministryId: participation.ministryId as string,
+        ministryName: ministry.name,
+      });
+      if (timingState === 'upcoming') {
+        const month = firstOfMonth({
+          day: today({ instant: shift.startTime, timeZone }),
         });
+        const shifts = scheduledByMonth.get(month) ?? [];
+        shifts.push({
+          assignmentId: item.assignmentId,
+          eventTitle: event.title,
+          startTime: shift.startTime,
+          endTime: shift.endTime,
+          roleName: role.name,
+          sectorName: requirement.sectorName,
+        });
+        scheduledByMonth.set(month, shifts);
       }
     }
 
-    const allUpcomingGroups: DashboardAssignmentGroup[] = Array.from(
-      groupMap.values(),
-    )
-      .map((group) => {
-        const sorted = [...group.items].sort(
-          (a, b) =>
-            compareInstants({
-              left: a.startTime as Instant,
-              right: b.startTime as Instant,
-            }) || compareText({ left: a.assignmentId, right: b.assignmentId }),
-        );
-        return {
-          eventId: group.eventId,
-          eventTitle: group.eventTitle,
-          ministryId: group.ministryId,
-          ministryName: group.ministryName,
-          eventStart: group.eventStart,
-          hasPendingResponse: sorted.some((i) => i.status === 'pending'),
-          assignments: sorted,
-        };
-      })
-      // Total order: one Event yields a group per Ministry with an equal start.
-      .sort(
-        (a, b) =>
-          compareInstants({
-            left: a.eventStart as Instant,
-            right: b.eventStart as Instant,
-          }) ||
-          compareText({ left: a.ministryName, right: b.ministryName }) ||
-          compareText({ left: a.ministryId, right: b.ministryId }),
-      );
-
-    // Chosen over every upcoming assignment, before the list is capped.
-    const nextAssignment = allUpcomingGroups.reduce<
-      VolunteerDashboard['nextAssignment']
-    >((previous, group) => {
-      let next = previous;
-      for (const assignment of group.assignments) {
-        const order = next
-          ? compareInstants({
-              left: assignment.startTime as Instant,
-              right: next.startTime as Instant,
-            })
-          : -1;
-        if (
-          !next ||
-          order < 0 ||
-          (order === 0 && assignment.assignmentId < next.assignmentId)
-        ) {
-          next = {
-            ...assignment,
-            eventId: group.eventId,
-            eventTitle: group.eventTitle,
-            ministryId: group.ministryId,
-            ministryName: group.ministryName,
-          };
-        }
-      }
-      return next;
-    }, null);
-
-    const upcomingAssignmentGroups = capUpcomingAssignments({
-      groups: allUpcomingGroups,
-      limit: this.upcomingLimit,
-    });
+    const upcomingAssignments = upcoming.slice(0, this.upcomingLimit);
 
     const [unreadNotificationCount, notificationPreviewResult] =
       await Promise.all([
@@ -487,16 +434,20 @@ export class DbVolunteerManager implements IVolunteerManager {
     const notificationPreview = notificationPreviewResult.items;
 
     const defaultMinistryId =
-      upcomingAssignmentGroups[0]?.ministryId ?? ministries[0]?.id;
+      upcomingAssignments[0]?.ministryId ?? ministries[0]?.id;
 
     return {
-      upcomingAssignmentGroups,
-      nextAssignment,
+      upcomingAssignments,
+      nextAssignment: upcoming[0] ?? null,
       unreadNotificationCount,
       notificationPreview,
       defaultMinistryId,
       ministryOptions: ministries,
       servingHistory: [...servedByMonth.values()],
+      scheduledByMonth: [...scheduledByMonth].map(([month, shifts]) => ({
+        month,
+        shifts,
+      })),
     };
   }
 

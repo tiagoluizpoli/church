@@ -26,15 +26,17 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
     { ministryName: journey.notification.ministryName },
     { locale: 'pt-BR' },
   );
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  // Home lists the same notification; the bell's own list is the one under test.
+  const bell = page.getByRole('dialog');
+  await expect(bell.getByText(title, { exact: true })).toBeVisible();
 
-  const viewAllLink = page.getByRole('link', {
+  const viewAllLink = bell.getByRole('link', {
     name: m.notification_view_all({}, { locale: 'pt-BR' }),
   });
   await expect(viewAllLink).toHaveAttribute('href', '/app/notifications');
 
   // Selecting opens the detail and marks it read; only Open navigates.
-  await page.getByText(title, { exact: true }).click();
+  await bell.getByText(title, { exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText(title, { exact: true })).toBeVisible();

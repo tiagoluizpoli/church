@@ -1,0 +1,114 @@
+import type { CalendarDay } from '@church/time';
+import type { RefObject } from 'react';
+import type { HomeSectionProps } from '@/features/home/components/home-section-props';
+import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
+import type { HomeDashboard } from '@/features/home/lib/home-dashboard-cache';
+import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
+
+export interface ShiftLinkInput {
+  assignmentId: string;
+  /** The title to morph when it is not inside the link itself. */
+  titleRef?: RefObject<HTMLElement | null>;
+}
+
+export interface LongRangeInput {
+  start: string;
+  end: string;
+  timeZone: string;
+}
+
+export interface CheckDeadlineProps {
+  check: ListAvailabilityChecks200ChecksItem;
+  churchDay: CalendarDay;
+}
+
+export interface UpcomingRowsInput {
+  data: HomeDashboard | undefined;
+  timeZone: string;
+}
+
+export interface WeekLabelInput {
+  day: CalendarDay;
+  churchDay: CalendarDay;
+}
+
+export interface AgendaDay {
+  day: CalendarDay;
+  shifts: UpcomingShift[];
+}
+
+export interface AgendaWeek {
+  label: string;
+  days: AgendaDay[];
+}
+
+export interface DateTileProps {
+  day: CalendarDay;
+  size?: 'small' | 'large' | 'hero';
+}
+
+export interface ShiftLiveStatusProps {
+  startTime: string;
+  endTime: string;
+  timeZone: string;
+  /** Centred, ring above its words: the narrow ticket stub. */
+  stacked?: boolean;
+}
+
+export interface DeadlineCountdownProps {
+  daysLeft: number;
+}
+
+export interface NextShiftTeamProps extends HomeSectionProps {
+  assignmentId: string;
+}
+
+export interface RoleLineInput {
+  ministryName: string;
+  sectorName: string;
+  roleName: string;
+}
+
+export interface SameDayInput {
+  data: HomeDashboard | undefined;
+  timeZone: string;
+}
+
+export type UpcomingShift = HomeDashboard['upcomingAssignments'][number];
+
+export interface PendingChecksWidgetProps extends HomeSectionProps {
+  /** A check already asked for elsewhere on Home (the Agora line). */
+  excludeCheckId?: string;
+}
+
+export interface ServingActionsProps extends HomeSectionProps {
+  capacities: HomeCapacities;
+}
+
+export interface DurationProps {
+  minutes: number;
+  /** Smaller numbers for the narrow ticket stub. */
+  compact?: boolean;
+}
+
+export interface ServingStatsProps {
+  data: HomeDashboard;
+  timeZone: string;
+}
+
+/** One chart column: shifts served that month and those already scheduled in it. */
+export interface ServingMonth {
+  /** `YYYY-MM`. */
+  key: string;
+  servedShifts: MonthShift[];
+  scheduled: MonthShift[];
+}
+
+/** A shift as the month detail lists it. */
+export type MonthShift =
+  HomeDashboard['servingHistory'][number]['shifts'][number];
+
+export interface KindLook {
+  Icon: import('lucide-react').LucideIcon;
+  tone: 'time' | 'serve' | 'agenda' | 'notice' | 'answer';
+}

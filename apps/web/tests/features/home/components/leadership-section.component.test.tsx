@@ -18,7 +18,11 @@ const getSession = vi.fn().mockResolvedValue({
   data: { user: { id: 'u1' }, session: {} },
 });
 vi.mock('@/lib/auth-client', () => ({
-  authClient: { getSession: (...args: unknown[]) => getSession(...args) },
+  authClient: {
+    getSession: (...args: unknown[]) => getSession(...args),
+    // Home greets the signed-in person by name.
+    useSession: () => ({ data: { user: { name: 'Maria Souza' } } }),
+  },
 }));
 
 vi.mock('@/components/app-shell', () => ({
@@ -68,7 +72,12 @@ vi.mock('@/utils/api-instances', async () => ({
   volunteerApi: {
     getVolunteerDashboard: vi.fn().mockResolvedValue({
       nextAssignment: null,
-      upcomingAssignmentGroups: [],
+      upcomingAssignments: [],
+      unreadNotificationCount: 0,
+      notificationPreview: [],
+      ministryOptions: [],
+      servingHistory: [],
+      scheduledByMonth: [],
     }),
     listAvailabilityChecks: vi.fn().mockResolvedValue({ checks: [] }),
   },

@@ -388,9 +388,10 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
     { cycleName: month.cycleName },
     { locale: 'pt-BR' },
   );
-  const notificationItem = leaderPage.getByText(notificationTitle, {
-    exact: true,
-  });
+  // Home lists the same notification; count and open it in the bell.
+  const notificationItem = leaderPage
+    .getByRole('dialog')
+    .getByText(notificationTitle, { exact: true });
   // The inbox polls much less frequently than the server's outbox drainer.
   // Reload through the browser until a real inbox response includes N2; no
   // Notification is inserted or mutated outside the Send transaction.

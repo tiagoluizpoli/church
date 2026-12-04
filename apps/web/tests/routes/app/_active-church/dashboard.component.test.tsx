@@ -13,6 +13,8 @@ vi.mock('@/lib/auth-client', () => ({
       data: { user: { id: 'u1', name: 'Dual Member' }, session: {} },
     }),
     signOut: vi.fn(),
+    // Home greets the signed-in person by first name.
+    useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
   },
 }));
 

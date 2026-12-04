@@ -27,6 +27,8 @@ vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
     signOut: vi.fn(),
+    // Home greets the signed-in person by first name.
+    useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
   },
 }));
 
@@ -67,7 +69,7 @@ describe('_active-church index route', () => {
     });
 
     expect(
-      await screen.findByRole('heading', { name: m.nav_home() }),
+      await screen.findByRole('heading', { level: 1, name: /, Any$/ }),
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/app');
   });

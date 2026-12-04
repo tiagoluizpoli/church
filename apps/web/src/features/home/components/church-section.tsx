@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
+import { Settings2 } from 'lucide-react';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HomeError } from '@/features/home/components/home-error';
@@ -41,7 +42,12 @@ export function ChurchSection(props: HomeSectionProps) {
   if (progress?.hasEverSentCycle) return null;
 
   return (
-    <HomeWidget id="home-setup" title={m.home_setup_section()}>
+    <HomeWidget
+      id="home-setup"
+      title={m.home_setup_section()}
+      icon={<Settings2 aria-hidden className="size-4" />}
+      tone="notice"
+    >
       {progressQuery.isError ? (
         <HomeError
           message={m.home_setup_load_error()}

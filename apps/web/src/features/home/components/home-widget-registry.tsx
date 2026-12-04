@@ -1,28 +1,20 @@
-import type { ComponentType } from 'react';
+import type {
+  WidgetDefinition,
+  WidgetSpan,
+} from './home-widget-registry.types';
 import { ChurchSection } from '@/features/home/components/church-section';
 import { CycleBand } from '@/features/home/components/cycle-band';
 import {
   CoverageWidget,
   TrendWidget,
 } from '@/features/home/components/home-insights';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
-import { LeadershipSection } from '@/features/home/components/leadership-section';
-import {
-  ServingActionsWidget,
-  ServingHistoryWidget,
-} from '@/features/home/components/my-serving-section';
+import { SchedulingFocus } from '@/features/home/components/leadership-section';
+import { ServingActionsWidget } from '@/features/home/components/my-serving-section';
+import { PriorityLine } from '@/features/home/components/priority-line';
 import {
   AdminSummary,
   NotificationSummary,
 } from '@/features/home/components/summary-widgets';
-import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
-import type { HomeSection } from '@/features/home/lib/home-query-keys';
-
-interface WidgetProps extends HomeSectionProps {
-  scope: string;
-  capacities: HomeCapacities;
-}
-export type WidgetSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 export const widgetSpanClass: Record<WidgetSpan, string> = {
   1: 'md:col-span-1',
@@ -39,27 +31,15 @@ export const widgetSpanClass: Record<WidgetSpan, string> = {
   12: 'md:col-span-12',
 };
 
-interface WidgetBase {
-  id: string;
-  capacity: (caps: HomeCapacities) => boolean;
-  span: WidgetSpan;
-  Component: ComponentType<WidgetProps>;
-}
-
-/** A capacity-gated widget names the section its reads are cached under, so losing the capacity clears them. */
-type WidgetDefinition = WidgetBase &
-  (
-    | { cacheSection: HomeSection; universal?: never }
-    | { universal: true; cacheSection?: never }
-  );
-
-/** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here (rendered in order). */
+/** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here (rendered in order, grouped by `role`). */
 export const homeWidgets: WidgetDefinition[] = [
   // A slim unread line first, right under the page header; the shell bell carries the same count.
   {
     id: 'notifications',
-    capacity: () => true,
+    // A serving caller reads their notifications in the serving block's "O que mudou".
+    capacity: (caps) => !caps.serving,
     span: 12,
+    role: 'page',
     Component: NotificationSummary,
     universal: true,
   },
@@ -67,6 +47,7 @@ export const homeWidgets: WidgetDefinition[] = [
     id: 'serving-actions',
     capacity: (caps) => caps.serving,
     span: 12,
+    role: 'serving',
     Component: ServingActionsWidget,
     cacheSection: 'serving',
   },
@@ -75,12 +56,14 @@ export const homeWidgets: WidgetDefinition[] = [
     id: 'leadership',
     capacity: (caps) => caps.leadership,
     span: 12,
-    Component: LeadershipSection,
+    role: 'scheduling',
+    Component: SchedulingFocus,
     cacheSection: 'leadership',
   },
   {
     id: 'cycle-band',
     capacity: (caps) => caps.leadership,
+    role: 'scheduling',
     span: 12,
     Component: ({ capacities, ...props }) => (
       <CycleBand {...props} showCycles={capacities.church} />
@@ -90,6 +73,7 @@ export const homeWidgets: WidgetDefinition[] = [
   {
     id: 'coverage',
     capacity: (caps) => caps.leadership,
+    role: 'scheduling',
     span: 7,
     Component: CoverageWidget,
     cacheSection: 'leadership',
@@ -97,21 +81,24 @@ export const homeWidgets: WidgetDefinition[] = [
   {
     id: 'trend',
     capacity: (caps) => caps.leadership,
+    role: 'scheduling',
     span: 5,
     Component: TrendWidget,
     cacheSection: 'leadership',
   },
   {
-    id: 'serving-history',
-    capacity: (caps) => caps.serving,
+    id: 'church-priority',
+    capacity: (caps) => caps.church,
     span: 12,
-    Component: ServingHistoryWidget,
-    cacheSection: 'serving',
+    role: 'church',
+    Component: (props) => <PriorityLine {...props} section="church" />,
+    cacheSection: 'church',
   },
   {
     id: 'admin-summary',
     capacity: (caps) => caps.church,
     span: 12,
+    role: 'church',
     Component: AdminSummary,
     cacheSection: 'church',
   },
@@ -119,6 +106,7 @@ export const homeWidgets: WidgetDefinition[] = [
     id: 'setup',
     capacity: (caps) => caps.church,
     span: 12,
+    role: 'church',
     Component: ChurchSection,
     cacheSection: 'church',
   },

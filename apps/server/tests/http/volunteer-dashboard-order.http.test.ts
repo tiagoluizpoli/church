@@ -235,8 +235,11 @@ describe('volunteer dashboard next assignment', () => {
         status: 'pending',
       },
     });
+    const [early, later] = assignments;
+    if (!early || !later) throw new Error('missing assignments');
+    // The read's order: Shift start, then id.
     assignmentRepo.listPublishedByVolunteer.mockResolvedValue(
-      [...assignments, tied].map((assignment) => ({
+      [tied, later, early].map((assignment) => ({
         assignment,
         cancelled: false,
       })),
@@ -258,10 +261,10 @@ describe('volunteer dashboard next assignment', () => {
     expect(
       response
         .json()
-        .upcomingAssignmentGroups.map(
-          (group: { eventTitle: string }) => group.eventTitle,
+        .upcomingAssignments.map(
+          (item: { eventTitle: string }) => item.eventTitle,
         ),
-    ).toEqual(['Early event', 'Later event']);
+    ).toEqual(['Later event', 'Later event', 'Early event']);
     expect(response.json().nextAssignment).toMatchObject({
       assignmentId: 'a-1',
       eventTitle: 'Later event',
@@ -428,84 +431,79 @@ async function getDashboard() {
   expect(response.statusCode, response.body).toBe(200);
   return response.json() as {
     nextAssignment: { assignmentId: string } | null;
-    servingHistory: { month: string; served: number }[];
-    upcomingAssignmentGroups: {
-      eventId: string;
-      ministryName: string;
-      assignments: { assignmentId: string; status: string }[];
-    }[];
+    servingHistory: { month: string; served: number; shifts: unknown[] }[];
+    scheduledByMonth: { month: string; shifts: { assignmentId: string }[] }[];
+    upcomingAssignments: { assignmentId: string; eventTitle: string }[];
   };
 }
 
-const assignmentIds = (groups: { assignments: { assignmentId: string }[] }[]) =>
-  groups.flatMap((group) => group.assignments.map((a) => a.assignmentId));
+const ids = (items: { assignmentId: string }[]) =>
+  items.map(({ assignmentId }) => assignmentId);
 
 describe('volunteer dashboard upcoming cap and order', () => {
-  it('caps upcoming assignments without changing which one is next', async () => {
+  it('caps the upcoming list but schedules every shift ahead', async () => {
     const limit = appConfig.volunteerDashboard.upcomingLimit;
-    // The earlier-starting Event holds only later shifts, so it fills the cap.
+    // Fed in the read's order (Shift start, then id).
+    arrange({
+      events: [{ id: 'e', title: 'Retreat', start: '2026-08-02T08:00:00Z' }],
+      items: Array.from({ length: limit + 2 }, (_, index) => ({
+        id: `shift-${index}`,
+        eventId: 'e',
+        // Weekly from 3 August: five in August, the rest in September.
+        start: new Date(Date.UTC(2026, 7, 3 + index * 7, 15)).toISOString(),
+        status: 'pending' as const,
+      })),
+    });
+    const dashboard = await getDashboard();
+    expect(dashboard.nextAssignment?.assignmentId).toBe('shift-0');
+    expect(ids(dashboard.upcomingAssignments)).toEqual(
+      Array.from({ length: limit }, (_, index) => `shift-${index}`),
+    );
+    expect(
+      dashboard.scheduledByMonth.map(({ month, shifts }) => [
+        month,
+        ids(shifts),
+      ]),
+    ).toEqual([
+      ['2026-08-01', Array.from({ length: 5 }, (_, index) => `shift-${index}`)],
+      [
+        '2026-09-01',
+        Array.from({ length: limit - 3 }, (_, index) => `shift-${index + 5}`),
+      ],
+    ]);
+  });
+
+  it('keeps Shift order across Events, whatever time each Event starts', async () => {
+    // The earlier Event holds the later shift: the list follows the shifts.
     arrange({
       events: [
-        { id: 'long', title: 'Retreat', start: '2026-08-02T08:00:00Z' },
-        { id: 'short', title: 'Prayer', start: '2026-08-02T09:00:00Z' },
+        { id: 'early', title: 'All day', start: '2026-08-02T08:00:00Z' },
+        { id: 'late', title: 'Prayer', start: '2026-08-02T10:00:00Z' },
       ],
       items: [
-        ...Array.from({ length: limit + 1 }, (_, index) => ({
-          id: `long-${index}`,
-          eventId: 'long',
-          start: `2026-08-0${3 + index}T15:00:00Z`,
-          status: 'pending' as const,
-        })),
         {
-          id: 'short-0',
-          eventId: 'short',
+          id: 'prayer',
+          eventId: 'late',
           start: '2026-08-02T10:00:00Z',
           status: 'pending',
         },
-      ],
-    });
-    const dashboard = await getDashboard();
-    expect(dashboard.nextAssignment?.assignmentId).toBe('short-0');
-    expect(assignmentIds(dashboard.upcomingAssignmentGroups)).toEqual(
-      Array.from({ length: limit }, (_, index) => `long-${index}`),
-    );
-  });
-
-  it('orders equal-start groups by Ministry name and equal-start items by id', async () => {
-    arrange({
-      events: [{ id: 'e', title: 'Sunday', start: '2026-08-02T08:00:00Z' }],
-      items: [
         {
-          id: 'z-b',
-          eventId: 'e',
-          start: '2026-08-02T09:00:00Z',
+          id: 'evening',
+          eventId: 'early',
+          start: '2026-08-02T19:00:00Z',
           status: 'pending',
-          ministry: 'Worship',
-        },
-        {
-          id: 'k-b',
-          eventId: 'e',
-          start: '2026-08-02T09:00:00Z',
-          status: 'pending',
-          ministry: 'Kids',
-        },
-        {
-          id: 'k-a',
-          eventId: 'e',
-          start: '2026-08-02T09:00:00Z',
-          status: 'pending',
-          ministry: 'Kids',
         },
       ],
     });
     const dashboard = await getDashboard();
     expect(
-      dashboard.upcomingAssignmentGroups.map((group) => group.ministryName),
-    ).toEqual(['Kids', 'Worship']);
-    expect(assignmentIds(dashboard.upcomingAssignmentGroups)).toEqual([
-      'k-a',
-      'k-b',
-      'z-b',
+      dashboard.upcomingAssignments.map(({ assignmentId, eventTitle }) => [
+        assignmentId,
+        eventTitle,
+      ]),
+    ).toEqual([
+      ['prayer', 'Prayer'],
+      ['evening', 'All day'],
     ]);
   });
 });
@@ -577,13 +575,30 @@ describe('volunteer dashboard serving history', () => {
     });
     const dashboard = await getDashboard();
     // The clock (2026-08-01T00:00Z) is still 31 July in São Paulo, so July is the current month.
-    expect(dashboard.servingHistory).toEqual([
-      { month: '2026-02-01', served: 1 },
-      { month: '2026-03-01', served: 1 },
-      { month: '2026-04-01', served: 0 },
-      { month: '2026-05-01', served: 0 },
-      { month: '2026-06-01', served: 0 },
-      { month: '2026-07-01', served: 1 },
+    expect(
+      dashboard.servingHistory.map(({ month, served, shifts }) => ({
+        month,
+        served,
+        listed: shifts.length,
+      })),
+    ).toEqual([
+      { month: '2026-02-01', served: 1, listed: 1 },
+      { month: '2026-03-01', served: 1, listed: 1 },
+      { month: '2026-04-01', served: 0, listed: 0 },
+      { month: '2026-05-01', served: 0, listed: 0 },
+      { month: '2026-06-01', served: 0, listed: 0 },
+      { month: '2026-07-01', served: 1, listed: 1 },
+    ]);
+    // Not started yet: this month's late shift, then the months ahead.
+    expect(
+      dashboard.scheduledByMonth.map(({ month, shifts }) => [
+        month,
+        ids(shifts),
+      ]),
+    ).toEqual([
+      ['2026-07-01', ['jul-future']],
+      ['2026-08-01', ['aug-outside']],
+      ['2026-09-01', ['sep-outside']],
     ]);
   });
 });

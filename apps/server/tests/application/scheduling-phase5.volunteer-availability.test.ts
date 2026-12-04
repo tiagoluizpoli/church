@@ -457,16 +457,12 @@ describe('volunteer dashboard', () => {
         volunteerId,
         userId,
       });
-      expect(dashboard.upcomingAssignmentGroups).toEqual([
+      expect(dashboard.upcomingAssignments).toEqual([
         expect.objectContaining({
           eventId,
           ministryId,
-          assignments: [
-            expect.objectContaining({
-              assignmentId: AssignmentId.from('assignment'),
-              status: 'pending',
-            }),
-          ],
+          assignmentId: AssignmentId.from('assignment'),
+          status: 'pending',
         }),
       ]);
       expect(dashboard.unreadNotificationCount).toBe(2);

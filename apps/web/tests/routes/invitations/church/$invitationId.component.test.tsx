@@ -94,7 +94,7 @@ function axiosErrorWithStatus(status: number): AxiosError {
 }
 
 const EMPTY_DASHBOARD = {
-  upcomingAssignmentGroups: [],
+  upcomingAssignments: [],
   unreadNotificationCount: 0,
   notificationPreview: [],
   defaultMinistryId: undefined,

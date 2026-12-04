@@ -373,7 +373,11 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
         name: m.notification_bell_label({}, { locale: 'pt-BR' }),
       })
       .click();
-    await recipient.getByText(title, { exact: true }).click();
+    // Home lists the same notification; open it from the bell.
+    await recipient
+      .getByRole('dialog')
+      .getByText(title, { exact: true })
+      .click();
     await expect(recipient.getByRole('dialog')).toContainText(eventTitle);
   }
   await expect(volunteerPage.getByRole('dialog')).toContainText('Removido:');

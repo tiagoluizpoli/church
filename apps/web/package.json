@@ -48,7 +48,6 @@
     "react-aria-components": "^1.19.0",
     "react-day-picker": "^10.0.1",
     "react-dom": "catalog:",
-    "recharts": "3.11.3",
     "shadcn": "^4.0.0",
     "sonner": "catalog:",
     "tailwind-merge": "^3.3.1",

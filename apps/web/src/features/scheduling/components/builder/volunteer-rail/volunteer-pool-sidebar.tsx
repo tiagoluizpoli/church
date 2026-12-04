@@ -5,7 +5,7 @@ import {
   UsersRoundIcon,
   XIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import {
   type PoolVolunteer,
   useVolunteerPool,
@@ -74,6 +74,8 @@ interface VolunteerPoolSidebarProps {
    */
   onAssignFocusedVolunteer?: (volunteerId: string) => void;
   onClearFocus?: () => void;
+  /** PROTOTYPE #1402: the Swap request panel above the list. */
+  top?: ReactNode;
 }
 
 export function VolunteerPoolSidebar({
@@ -88,6 +90,7 @@ export function VolunteerPoolSidebar({
   assignableVolunteerFits,
   onAssignFocusedVolunteer,
   onClearFocus,
+  top,
 }: VolunteerPoolSidebarProps) {
   const isTouch = useFormControlSize() === 'touch';
   // The base-ui ScrollArea Viewport is the actual scroller; the list windows
@@ -133,6 +136,7 @@ export function VolunteerPoolSidebar({
       className="surface-panel flex h-full w-full flex-col gap-3 p-4 xl:w-95"
       data-testid="volunteer-pool"
     >
+      {top}
       <div className="flex items-center gap-2">
         <UsersRoundIcon className="size-4 text-primary" />
         <h2 className="font-semibold text-sm">

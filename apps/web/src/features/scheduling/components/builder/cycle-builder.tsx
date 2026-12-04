@@ -48,7 +48,6 @@ import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
 import {
   LEADER_VARIANTS,
-  ProtoBanner,
   ProtoBoardProvider,
   ProtoPanel,
 } from './swap-request/swap-request-board.prototype';
@@ -392,14 +391,10 @@ export function CycleBuilder({
 
   // Published, or past: the answers are a record.
   const answersReadOnly = pastCycle || publishableEvents.length === 0;
-  // PROTOTYPE #1378
+  // PROTOTYPE #1378 / #1402
   const proto = usePrototypeParams(LEADER_VARIANTS);
   return (
-    <ProtoBoardProvider
-      variant={proto.variant}
-      data={data}
-      setCoverAssignmentId={setCoverAssignmentId}
-    >
+    <ProtoBoardProvider variant={proto.variant} data={data}>
       <SwapRequestBoardProvider value={swapRequestContext}>
         <RecentlyAddedProvider value={recentlyAdded}>
           <WorkspacePage data-testid="cycle-builder">
@@ -422,7 +417,6 @@ export function CycleBuilder({
               syncedAt={syncedAt}
               isRefreshing={isRefreshing}
             />
-            <ProtoBanner />
 
             <CycleBuilderWorkBar
               screenSwitch={screenSwitch}

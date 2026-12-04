@@ -1,15 +1,15 @@
-// PROTOTYPE (#1378 Swap request screens): throwaway, lives only on prototype/1378-swap-request-screens.
-// Three variants of the leader's marker, header count and read → acknowledge → cover/keep panel.
+// PROTOTYPE (#1402 Leader's Swap request panel): throwaway, lives only on prototype/1402-leader-swap-panel.
+// Builds on #1378 (variant A won: "Troca · em N dias" tag + "Ver próximo" button).
+// Question: how the leader reads a request and covers it from the volunteer list on the right.
+// Three containers for the same flow: A dialog → rail, B everything in the rail, C balloon on the chip.
 // The requests are fake, laid on the board's first upcoming Assignments; nothing is saved.
 
 import { compareInstants, now, parseInstant } from '@church/time';
 import {
   ArrowLeftRight,
-  ChevronDown,
-  ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Eye,
+  Info,
   UserRoundCheck,
   UserRoundMinus,
   X,
@@ -26,6 +26,11 @@ import type { PrototypeOption } from '@/components/prototype-switcher';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
@@ -35,10 +40,12 @@ import { formatInstantRangeOf } from '@/shared/utils/church-time';
 
 export const LEADER_VARIANTS: PrototypeOption[] = [
   { key: '0', name: 'Hoje (develop)' },
-  { key: 'A', name: 'Etiqueta + folha em passos' },
-  { key: 'B', name: 'Célula destacada + painel ao lado' },
-  { key: 'C', name: 'Faixa + fila embaixo' },
+  { key: 'A', name: 'Janela, depois a lista' },
+  { key: 'B', name: 'Tudo na lista da direita' },
+  { key: 'C', name: 'Balão na escala' },
 ];
+
+const ME = 'Natália';
 
 const REASONS = [
   'Vou viajar com a família nesse fim de semana e só volto na segunda.',
@@ -46,13 +53,14 @@ const REASONS = [
   'Meu filho tem apresentação na escola no mesmo horário.',
 ];
 
-type Status = 'open' | 'acknowledged' | 'covered' | 'kept';
-type Step = 'read' | 'decide' | 'keep' | 'picking' | 'cover-message';
+type Status = 'open' | 'covered' | 'kept';
+type Step = 'request' | 'keep' | 'covering' | 'confirm';
 
 interface MockRequest {
   id: string;
   assignmentId: string;
   volunteerName: string;
+  roleLabel: string;
   eventTitle: string;
   when: string;
   soon: string;
@@ -63,26 +71,32 @@ interface MockRequest {
 
 interface Ctx {
   variant: string;
-  requests: MockRequest[];
   openRequests: MockRequest[];
-  status: Record<string, Status>;
   current?: MockRequest;
   step: Step;
+  /** undefined = nobody picked yet, null = leave the spot open. */
   picked?: string | null;
+  lookingBy: (id: string) => string | undefined;
+  toggleLooking: () => void;
   open: (id: string) => void;
   next: () => void;
   close: () => void;
   setStep: (step: Step) => void;
-  acknowledge: () => void;
   keep: () => void;
   startCover: () => void;
-  onCoverPicked: (assignmentId: string, name: string | null) => void;
+  onCoverPicked: (name: string | null) => void;
   confirmCover: () => void;
+  /** The Assignment whose spot the rail is listing candidates for. */
+  coverAssignmentId?: string;
   isCovering: (assignmentId: string) => boolean;
+  /** What the chip shows after a confirmed cover: the new name, or null for an open spot. */
+  coveredAs: (assignmentId: string) => string | null | undefined;
 }
 
 const ProtoContext = createContext<Ctx | null>(null);
 export const useProtoBoard = () => useContext(ProtoContext);
+
+const firstName = (name: string) => name.split(' ')[0];
 
 function useMockRequests(data: CycleBuilderData): MockRequest[] {
   const { churchTimezone: timeZone } = useTimezone();
@@ -119,56 +133,70 @@ function useMockRequests(data: CycleBuilderData): MockRequest[] {
             (other) => other.assignment.id === row.assignment.id,
           ) === index,
       );
-    return picks.map(({ event, shift, assignment }, index) => ({
-      id: `proto-${index}`,
-      assignmentId: assignment.id,
-      volunteerName: assignment.volunteerName ?? '',
-      eventTitle: event.title,
-      when: formatInstantRangeOf({
-        start: shift.startTime,
-        end: shift.endTime,
-        timeZone,
-      }),
-      soon: startsIn({ startTime: shift.startTime, timeZone }) ?? '',
-      reason: REASONS[index % REASONS.length],
-      raisedAt: ['ontem · 21:14', 'hoje · 08:02', 'seg · 14:30'][index],
-      previousKeptAt: index === 1 ? 'sex, 28 nov' : undefined,
-    }));
+    return picks.map(({ event, shift, assignment }, index) => {
+      const requirement = shift.requirements.find(
+        ({ id }) => id === assignment.shiftRequirementId,
+      );
+      const role = data.roles.find(({ id }) => id === assignment.roleId);
+      return {
+        id: `proto-${index}`,
+        assignmentId: assignment.id,
+        volunteerName: assignment.volunteerName ?? '',
+        roleLabel: [requirement?.sectorName, role?.name]
+          .filter(Boolean)
+          .join(' · '),
+        eventTitle: event.title,
+        when: formatInstantRangeOf({
+          start: shift.startTime,
+          end: shift.endTime,
+          timeZone,
+        }),
+        soon: startsIn({ startTime: shift.startTime, timeZone }) ?? '',
+        reason: REASONS[index % REASONS.length],
+        raisedAt: ['ontem às 21:14', 'hoje às 08:02', 'segunda às 14:30'][
+          index
+        ],
+        previousKeptAt: index === 1 ? 'sex, 28 nov' : undefined,
+      };
+    });
   }, [data, timeZone]);
 }
 
 export function ProtoBoardProvider({
   variant,
   data,
-  setCoverAssignmentId,
   children,
 }: {
   variant: string;
   data: CycleBuilderData;
-  setCoverAssignmentId: (id: string | undefined) => void;
   children: ReactNode;
 }) {
   const requests = useMockRequests(data);
   const [status, setStatus] = useState<Record<string, Status>>({});
+  // proto-2 starts marked by another leader, so the shared mark can be seen.
+  const [looking, setLooking] = useState<Record<string, string | undefined>>({
+    'proto-2': 'Carlos',
+  });
+  const [covered, setCovered] = useState<Record<string, string | null>>({});
   const [currentId, setCurrentId] = useState<string>();
-  const [step, setStep] = useState<Step>('read');
+  const [step, setStep] = useState<Step>('request');
   const [picked, setPicked] = useState<string | null>();
-  const statusOf = (id: string) => status[id] ?? 'open';
-  const openRequests = requests.filter(({ id }) =>
-    ['open', 'acknowledged'].includes(statusOf(id)),
+  const openRequests = requests.filter(
+    ({ id }) => (status[id] ?? 'open') === 'open',
   );
   const current = requests.find(({ id }) => id === currentId);
-  const scrollTo = (request: MockRequest) =>
+  const scrollTo = (selector: string) =>
     document
-      .querySelector(`[data-proto-swap="${request.assignmentId}"]`)
+      .querySelector(selector)
       ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   const open = (id: string) => {
     const request = requests.find((candidate) => candidate.id === id);
     if (!request) return;
     setCurrentId(id);
     setPicked(undefined);
-    setStep(statusOf(id) === 'acknowledged' ? 'decide' : 'read');
-    scrollTo(request);
+    setStep('request');
+    scrollTo(`[data-proto-swap="${request.assignmentId}"]`);
+    if (variant === 'B') scrollTo('[data-testid="volunteer-pool"]');
   };
   const resolve = (next: Status) => {
     if (!current) return;
@@ -180,14 +208,18 @@ export function ProtoBoardProvider({
       ? null
       : {
           variant,
-          requests,
           openRequests,
-          status: Object.fromEntries(
-            requests.map(({ id }) => [id, statusOf(id)]),
-          ),
           current,
           step,
           picked,
+          lookingBy: (id) => looking[id],
+          toggleLooking: () => {
+            if (!current) return;
+            setLooking((previous) => ({
+              ...previous,
+              [current.id]: previous[current.id] === ME ? undefined : ME,
+            }));
+          },
           open,
           next: () => {
             const index = openRequests.findIndex(({ id }) => id === currentId);
@@ -196,14 +228,6 @@ export function ProtoBoardProvider({
           },
           close: () => setCurrentId(undefined),
           setStep,
-          acknowledge: () => {
-            if (current)
-              setStatus((previous) => ({
-                ...previous,
-                [current.id]: 'acknowledged',
-              }));
-            setStep('decide');
-          },
           keep: () => {
             resolve('kept');
             toast.success(
@@ -212,23 +236,32 @@ export function ProtoBoardProvider({
           },
           startCover: () => {
             if (!current) return;
-            setStep('picking');
-            setCoverAssignmentId(current.assignmentId);
+            setPicked(undefined);
+            setStep('covering');
+            if (variant !== 'C') scrollTo('[data-testid="volunteer-pool"]');
           },
-          onCoverPicked: (_assignmentId, name) => {
+          onCoverPicked: (name) => {
             setPicked(name);
-            setStep('cover-message');
+            setStep('confirm');
           },
           confirmCover: () => {
+            if (!current) return;
+            setCovered((previous) => ({
+              ...previous,
+              [current.assignmentId]: picked ?? null,
+            }));
             resolve('covered');
             toast.success(
               picked
-                ? `${current?.volunteerName} saiu e ${picked} entrou. Os dois recebem aviso agora.`
-                : `${current?.volunteerName} saiu da escala e recebe aviso agora. A vaga ficou aberta.`,
+                ? `${current.volunteerName} saiu e ${picked} entrou. Os dois recebem aviso agora.`
+                : `${current.volunteerName} saiu da escala e recebe aviso agora. A vaga ficou aberta.`,
             );
           },
+          coverAssignmentId:
+            step === 'covering' ? current?.assignmentId : undefined,
           isCovering: (assignmentId) =>
-            step === 'picking' && current?.assignmentId === assignmentId,
+            step === 'covering' && current?.assignmentId === assignmentId,
+          coveredAs: (assignmentId) => covered[assignmentId],
         };
   return (
     <ProtoContext.Provider value={value}>{children}</ProtoContext.Provider>
@@ -237,56 +270,84 @@ export function ProtoBoardProvider({
 
 // ─── Marker on the Assignment chip ───
 
+function Tag({
+  request,
+  lookingBy,
+  onClick,
+}: {
+  request: MockRequest;
+  lookingBy?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Pedido de troca de ${request.volunteerName}, ${request.soon}`}
+      onClick={onClick}
+      className="radius-control inline-flex items-center gap-1 border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-meter-warning/25"
+    >
+      <ArrowLeftRight className="size-3" />
+      Troca · {request.soon}
+      {lookingBy ? (
+        <span className="inline-flex items-center gap-0.5 text-muted-foreground">
+          · <Eye className="size-3" />
+          {lookingBy === ME ? 'você' : lookingBy}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 export function ProtoMarker({ assignmentId }: { assignmentId: string }) {
   const ctx = useProtoBoard();
   const request = ctx?.openRequests.find(
     (candidate) => candidate.assignmentId === assignmentId,
   );
   if (!ctx || !request) return null;
-  const seen = ctx.status[request.id] === 'acknowledged';
-  const label = `Pedido de troca de ${request.volunteerName}`;
-  if (ctx.variant === 'A')
-    return (
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => ctx.open(request.id)}
-        className={cn(
-          'radius-control inline-flex items-center gap-1 border px-1.5 py-0.5 font-medium text-[11px] leading-none',
-          seen
-            ? 'border-sky-600/40 bg-sky-500/15 text-sky-900 dark:text-sky-100'
-            : 'border-amber-600/50 bg-amber-400/25 text-amber-950 dark:text-amber-100',
-        )}
-      >
-        <ArrowLeftRight className="size-3" />
-        {seen ? 'Visto' : 'Troca'} · {request.soon}
-      </button>
-    );
-  if (ctx.variant === 'B')
-    return (
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => ctx.open(request.id)}
-        className="absolute -top-2 -right-2 z-10 rounded-full bg-amber-500 px-1.5 py-0.5 font-semibold text-[10px] text-white shadow"
-      >
-        {request.soon}
-      </button>
-    );
-  return (
-    <button
-      type="button"
-      aria-label={label}
+  const tag = (
+    <Tag
+      request={request}
+      lookingBy={ctx.lookingBy(request.id)}
       onClick={() => ctx.open(request.id)}
-      className="inline-flex items-center gap-1 text-amber-700 text-xs dark:text-amber-300"
+    />
+  );
+  if (ctx.variant !== 'C') return tag;
+  const isOpen = ctx.current?.id === request.id;
+  return (
+    <Popover
+      open={isOpen}
+      onOpenChange={(next) => {
+        // While the leader picks in the list, clicks there must not close the balloon.
+        if (!next && ctx.step !== 'covering') ctx.close();
+      }}
     >
-      <ArrowLeftRight className="size-3.5" />
-      <span className="font-medium">{request.soon}</span>
-    </button>
+      <PopoverTrigger
+        render={<Tag request={request} lookingBy={ctx.lookingBy(request.id)} />}
+        onClick={() => ctx.open(request.id)}
+      />
+      <PopoverContent
+        side="bottom"
+        align="start"
+        className="w-[22rem] gap-3 p-4 text-sm"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="font-semibold text-base">{stepTitle(ctx)}</h2>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Fechar"
+            onClick={ctx.close}
+          >
+            <X />
+          </Button>
+        </div>
+        <Flow ctx={ctx} where="balloon" />
+      </PopoverContent>
+    </Popover>
   );
 }
 
-/** Variant B outlines the whole Assignment; C draws a left stripe. */
+/** Outlines the Assignment being worked on, and shows the cover once confirmed. */
 export function ProtoMarkerFrame({
   assignmentId,
   children,
@@ -299,16 +360,26 @@ export function ProtoMarkerFrame({
     (candidate) => candidate.assignmentId === assignmentId,
   );
   const active = ctx?.current?.assignmentId === assignmentId;
+  const coveredAs = ctx?.coveredAs(assignmentId);
+  if (coveredAs !== undefined)
+    return (
+      <span
+        className={cn(
+          'radius-control inline-flex items-center px-2 py-1 text-xs',
+          coveredAs
+            ? 'bg-secondary font-medium'
+            : 'border border-dashed text-muted-foreground',
+        )}
+      >
+        {coveredAs ?? 'Vaga aberta'}
+      </span>
+    );
   return (
     <span
       data-proto-swap={request ? assignmentId : undefined}
       className={cn(
-        'relative inline-flex items-center gap-1',
-        request &&
-          ctx?.variant === 'B' &&
-          'radius-control bg-amber-400/15 p-0.5 ring-2 ring-amber-500',
-        request && ctx?.variant === 'C' && 'border-amber-500 border-l-4 pl-1',
-        active && 'outline-2 outline-primary outline-offset-2',
+        'relative inline-flex flex-wrap items-center gap-1',
+        active && 'radius-control outline-2 outline-primary outline-offset-2',
       )}
     >
       {children}
@@ -316,85 +387,87 @@ export function ProtoMarkerFrame({
   );
 }
 
-// ─── Header count ───
+// ─── Header count (decided in #1378) ───
 
 export function ProtoHeaderCount() {
   const ctx = useProtoBoard();
-  if (!ctx || ctx.variant === 'B' || ctx.openRequests.length === 0) return null;
+  if (!ctx || ctx.openRequests.length === 0) return null;
   return (
-    <button
-      type="button"
-      onClick={ctx.next}
-      className="radius-surface flex items-center gap-2 border border-amber-500/60 bg-amber-400/20 px-3 py-1.5 text-sm hover:bg-amber-400/30"
-    >
-      <span className="text-amber-950 text-xs dark:text-amber-100">
-        Pedidos de troca
+    <Button variant="outline" size="sm" onClick={ctx.next}>
+      <ArrowLeftRight />
+      Pedidos de troca
+      <span className="radius-control bg-meter-warning/20 px-1.5 font-semibold tabular-nums">
+        {ctx.openRequests.length}
       </span>
-      <span className="font-semibold text-xs">{ctx.openRequests.length}</span>
-      <span className="text-xs underline underline-offset-2">Ver próximo</span>
-      <ChevronRight className="size-3.5" />
-    </button>
+      · Ver próximo
+      <ChevronRight />
+    </Button>
   );
 }
 
-/** Variant B: a strip above the board instead of a chip. */
-export function ProtoBanner() {
-  const ctx = useProtoBoard();
-  if (!ctx || ctx.variant !== 'B' || ctx.openRequests.length === 0) return null;
-  const [first] = ctx.openRequests;
+// ─── The request ───
+
+function Facts({ request, dense }: { request: MockRequest; dense?: boolean }) {
   return (
-    <div className="radius-surface flex flex-wrap items-center justify-between gap-3 border border-amber-500/50 bg-amber-400/15 px-4 py-2.5">
-      <p className="text-sm">
-        <ArrowLeftRight className="mr-1.5 inline size-4 align-text-bottom" />
-        <span className="font-semibold">
-          {ctx.openRequests.length}{' '}
-          {ctx.openRequests.length === 1
-            ? 'pedido de troca aberto'
-            : 'pedidos de troca abertos'}
-        </span>
-        <span className="text-muted-foreground">
-          {' '}
-          · o mais próximo: {first.volunteerName}, {first.soon}
-        </span>
-      </p>
-      <Button size="sm" onClick={ctx.next}>
-        Abrir próximo
-      </Button>
+    <div className="space-y-3 text-sm">
+      <div>
+        <p className="font-semibold">{request.volunteerName}</p>
+        <p className="text-muted-foreground">
+          {request.roleLabel} · {request.eventTitle}
+        </p>
+        <p className="text-muted-foreground">
+          {request.when} ·{' '}
+          <span className="font-medium text-foreground">{request.soon}</span>
+        </p>
+      </div>
+      {dense ? null : (
+        <figure className="space-y-1">
+          <blockquote className="radius-surface bg-muted px-3 py-2">
+            “{request.reason}”
+          </blockquote>
+          <figcaption className="text-muted-foreground text-xs">
+            Pedido {request.raisedAt}
+          </figcaption>
+        </figure>
+      )}
+      {request.previousKeptAt && !dense ? (
+        <p className="flex items-start gap-1.5 text-muted-foreground text-xs">
+          <Info className="mt-px size-3.5 shrink-0" />
+          Você já manteve um pedido de {firstName(request.volunteerName)} para
+          esta escala em {request.previousKeptAt}.
+        </p>
+      ) : null}
     </div>
   );
 }
 
-// ─── The request: read → acknowledge → cover/keep ───
-
-function Facts({ request }: { request: MockRequest }) {
+function LookingMark({ ctx, request }: { ctx: Ctx; request: MockRequest }) {
+  const by = ctx.lookingBy(request.id);
+  const mine = by === ME;
   return (
-    <dl className="space-y-2.5 text-sm">
-      <div>
-        <dt className="text-muted-foreground text-xs">Quem pediu</dt>
-        <dd className="font-medium">{request.volunteerName}</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground text-xs">Escala</dt>
-        <dd>
-          {request.eventTitle} · {request.when} ·{' '}
-          <span className="font-medium text-amber-700 dark:text-amber-300">
-            {request.soon}
-          </span>
-        </dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground text-xs">
-          Motivo · pedido {request.raisedAt}
-        </dt>
-        <dd className="border-l-2 pl-3 italic">{request.reason}</dd>
-      </div>
-      {request.previousKeptAt ? (
-        <div className="text-muted-foreground text-xs">
-          Você já manteve um pedido dele nesta escala em{' '}
-          {request.previousKeptAt}.
-        </div>
-      ) : null}
-    </dl>
+    <div className="flex items-center justify-between gap-3 border-t pt-3">
+      <p className="text-muted-foreground text-xs">
+        {by && !mine ? (
+          <>
+            <span className="font-medium text-foreground">{by}</span> está vendo
+            este pedido.
+          </>
+        ) : mine ? (
+          'Os outros líderes veem que você está cuidando disso.'
+        ) : (
+          `Avise os outros líderes que você está cuidando. ${firstName(request.volunteerName)} não vê.`
+        )}
+      </p>
+      <Button
+        variant={mine ? 'secondary' : 'ghost'}
+        size="sm"
+        onClick={ctx.toggleLooking}
+        aria-pressed={mine}
+      >
+        <Eye />
+        {mine ? 'Estou vendo' : 'Vou ver'}
+      </Button>
+    </div>
   );
 }
 
@@ -407,99 +480,101 @@ function Message({ id, label }: { id: string; label: string }) {
   );
 }
 
-/** The step's body and its buttons, shared by every variant's container. */
-function StepBody({ ctx, compact }: { ctx: Ctx; compact?: boolean }) {
+type Where = 'dialog' | 'rail' | 'balloon';
+
+/** The flow's body for a step. Each variant only changes the container. */
+function Flow({ ctx, where }: { ctx: Ctx; where: Where }) {
   const request = ctx.current;
   if (!request) return null;
-  const first = request.volunteerName.split(' ')[0];
-  const size = compact ? 'sm' : 'touch';
-  const row = 'flex flex-wrap justify-end gap-2 pt-2';
-  if (ctx.step === 'read')
+  const first = firstName(request.volunteerName);
+  const size = where === 'dialog' ? 'touch' : 'sm';
+  const row = 'flex flex-wrap justify-end gap-2';
+  if (ctx.step === 'request')
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <Facts request={request} />
-        <div className={row}>
-          <Button variant="outline" size={size} onClick={ctx.close}>
-            Depois
-          </Button>
-          <Button size={size} onClick={ctx.acknowledge}>
-            <Eye /> Vi o pedido
-          </Button>
-        </div>
-        <p className="text-muted-foreground text-xs">
-          {first} vê na tela da escala que você viu o pedido.
-        </p>
-      </div>
-    );
-  if (ctx.step === 'decide')
-    return (
-      <div className="space-y-3">
-        {compact ? null : <Facts request={request} />}
-        <div className="grid gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={ctx.startCover}
-            className="radius-surface flex flex-col items-start gap-1 border p-3 text-left hover:border-primary hover:bg-primary/5"
-          >
-            <span className="flex items-center gap-2 font-medium">
-              <UserRoundMinus className="size-4" /> Tirar {first} da escala
-            </span>
-            <span className="text-muted-foreground text-xs">
-              Escolha quem entra no lugar, ou deixe a vaga aberta.
-            </span>
-          </button>
-          <button
-            type="button"
+        <div className={cn(row, where !== 'dialog' && 'justify-stretch')}>
+          <Button
+            variant="outline"
+            size={size}
+            className={cn(where !== 'dialog' && 'flex-1')}
             onClick={() => ctx.setStep('keep')}
-            className="radius-surface flex flex-col items-start gap-1 border p-3 text-left hover:border-primary hover:bg-primary/5"
           >
-            <span className="flex items-center gap-2 font-medium">
-              <UserRoundCheck className="size-4" /> Manter {first}
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {first} continua escalado e recebe sua resposta.
-            </span>
-          </button>
+            <UserRoundCheck /> Manter {first}
+          </Button>
+          <Button
+            size={size}
+            className={cn(where !== 'dialog' && 'flex-1')}
+            onClick={ctx.startCover}
+          >
+            <UserRoundMinus /> Trocar {first}
+          </Button>
         </div>
+        <LookingMark ctx={ctx} request={request} />
       </div>
     );
   if (ctx.step === 'keep')
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
+        <Facts request={request} dense />
+        <p className="text-sm">
+          {first} continua escalado e recebe sua resposta agora.
+        </p>
         <Message id="proto-keep" label={`Mensagem para ${first}`} />
         <div className={row}>
           <Button
             variant="outline"
             size={size}
-            onClick={() => ctx.setStep('decide')}
+            onClick={() => ctx.setStep('request')}
           >
             Voltar
           </Button>
           <Button size={size} onClick={ctx.keep}>
-            Manter na escala
+            Manter {first}
           </Button>
         </div>
       </div>
     );
-  if (ctx.step === 'picking')
+  if (ctx.step === 'covering')
     return (
-      <p className="text-sm">
-        Escolha no seletor quem entra no lugar de {first}, ou use{' '}
-        <span className="font-medium">Só tirar</span>.
-      </p>
+      <div className="space-y-3">
+        <Facts request={request} dense />
+        <p className="text-sm">
+          {where === 'balloon'
+            ? 'Escolha na lista ao lado quem entra no lugar, ou deixe a vaga aberta.'
+            : `Escolha abaixo quem entra no lugar de ${first}. Os primeiros da lista são os mais indicados.`}
+        </p>
+        <div className={row}>
+          <Button
+            variant="ghost"
+            size={size}
+            onClick={() => ctx.setStep('request')}
+          >
+            Voltar
+          </Button>
+          <Button
+            variant="outline"
+            size={size}
+            onClick={() => ctx.onCoverPicked(null)}
+          >
+            Só tirar, deixar a vaga aberta
+          </Button>
+        </div>
+      </div>
     );
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <p className="text-sm">
         {ctx.picked ? (
           <>
-            <span className="font-medium">{first}</span> sai,{' '}
-            <span className="font-medium">{ctx.picked}</span> entra.
+            <span className="font-medium">{first}</span> sai e{' '}
+            <span className="font-medium">{ctx.picked}</span> entra em{' '}
+            {request.roleLabel}, {request.when}.
           </>
         ) : (
           <>
-            <span className="font-medium">{first}</span> sai e a vaga fica
-            aberta.
+            <span className="font-medium">{first}</span> sai de{' '}
+            {request.roleLabel}, {request.when}, e a vaga fica aberta.
           </>
         )}
       </p>
@@ -507,19 +582,19 @@ function StepBody({ ctx, compact }: { ctx: Ctx; compact?: boolean }) {
       {ctx.picked ? (
         <Message
           id="proto-cover-new"
-          label={`Mensagem para ${ctx.picked.split(' ')[0]}`}
+          label={`Mensagem para ${firstName(ctx.picked)}`}
         />
       ) : null}
       <p className="text-muted-foreground text-xs">
-        O aviso sai na hora, fora do “Enviar atualizações”.
+        O aviso sai agora, sem esperar “Enviar atualizações”.
       </p>
       <div className={row}>
         <Button
           variant="outline"
           size={size}
-          onClick={() => ctx.setStep('decide')}
+          onClick={() => ctx.setStep('covering')}
         >
-          Voltar
+          Escolher outra pessoa
         </Button>
         <Button size={size} onClick={ctx.confirmCover}>
           Confirmar troca
@@ -529,111 +604,59 @@ function StepBody({ ctx, compact }: { ctx: Ctx; compact?: boolean }) {
   );
 }
 
-const stepTitle = (ctx: Ctx) => {
-  const name = ctx.current?.volunteerName.split(' ')[0] ?? '';
+function stepTitle(ctx: Ctx) {
+  const first = firstName(ctx.current?.volunteerName ?? '');
   return {
-    read: `Pedido de troca de ${name}`,
-    decide: 'O que fazer?',
-    keep: `Manter ${name} na escala`,
-    picking: 'Escolha quem entra',
-    'cover-message': 'Confirmar troca',
+    request: `${first} pediu troca`,
+    keep: `Manter ${first} na escala`,
+    covering: `Quem entra no lugar de ${first}?`,
+    confirm: 'Confirmar troca',
   }[ctx.step];
-};
-
-export function ProtoPanel() {
-  const ctx = useProtoBoard();
-  if (!ctx?.current) return null;
-  // While the picker is open, A and C get out of its way: a thin hint bar instead.
-  if (ctx.step === 'picking' && ctx.variant !== 'B')
-    return (
-      <div className="fixed inset-x-0 bottom-16 z-50 mx-auto flex w-fit items-center gap-3 rounded-full border bg-background px-4 py-2 shadow-lg">
-        <StepBody ctx={ctx} compact />
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => ctx.setStep('decide')}
-        >
-          <X />
-        </Button>
-      </div>
-    );
-  if (ctx.variant === 'A')
-    return (
-      <ResponsiveFormSurface
-        open
-        onOpenChange={(open) => !open && ctx.close()}
-        title={stepTitle(ctx)}
-      >
-        <StepBody ctx={ctx} />
-      </ResponsiveFormSurface>
-    );
-  if (ctx.variant === 'B')
-    return (
-      <aside className="radius-surface fixed top-24 right-4 z-40 w-[22rem] space-y-3 border bg-background p-4 shadow-xl">
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="font-semibold">{stepTitle(ctx)}</h2>
-          <Button variant="ghost" size="icon-xs" onClick={ctx.close}>
-            <X />
-          </Button>
-        </div>
-        {ctx.step !== 'read' && ctx.step !== 'decide' ? (
-          <Facts request={ctx.current} />
-        ) : null}
-        <StepBody ctx={ctx} />
-      </aside>
-    );
-  return <QueueDock ctx={ctx} />;
 }
 
-/** Variant C: a dock at the bottom that pages through the open requests. */
-function QueueDock({ ctx }: { ctx: Ctx }) {
-  const [expanded, setExpanded] = useState(true);
-  const request = ctx.current;
-  if (!request) return null;
-  const index = ctx.openRequests.findIndex(({ id }) => id === request.id);
-  const go = (delta: number) => {
-    const list = ctx.openRequests;
-    const target = list[(index + delta + list.length) % list.length];
-    if (target) ctx.open(target.id);
-  };
+/** A: the request and the final confirm are dialogs; picking happens in the rail. */
+export function ProtoPanel() {
+  const ctx = useProtoBoard();
+  if (!ctx?.current || ctx.variant !== 'A' || ctx.step === 'covering')
+    return null;
   return (
-    <div className="fixed inset-x-0 bottom-16 z-40 mx-auto w-[min(48rem,calc(100%-2rem))] rounded-xl border border-amber-500/50 bg-background shadow-2xl">
-      <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Button variant="ghost" size="icon-xs" onClick={() => go(-1)}>
-          <ChevronLeft />
-        </Button>
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {index + 1} de {ctx.openRequests.length}
-        </span>
-        <Button variant="ghost" size="icon-xs" onClick={() => go(1)}>
-          <ChevronRight />
-        </Button>
-        <p className="min-w-0 flex-1 truncate text-sm">
-          <span className="font-medium">{request.volunteerName}</span>
-          <span className="text-muted-foreground">
-            {' '}
-            · {request.eventTitle} · {request.when} ·{' '}
-          </span>
-          <span className="font-medium text-amber-700 dark:text-amber-300">
-            {request.soon}
-          </span>
-        </p>
+    <ResponsiveFormSurface
+      open
+      onOpenChange={(open) => !open && ctx.close()}
+      title={stepTitle(ctx)}
+    >
+      <Flow ctx={ctx} where="dialog" />
+    </ResponsiveFormSurface>
+  );
+}
+
+/**
+ * Top of the volunteer list. A shows it only while picking; B runs the whole
+ * flow here; C leaves the rail as it is (the balloon points at it).
+ */
+export function ProtoRailSlot() {
+  const ctx = useProtoBoard();
+  if (!ctx?.current) return null;
+  const showsHere =
+    ctx.variant === 'B' || (ctx.variant === 'A' && ctx.step === 'covering');
+  if (!showsHere) return null;
+  return (
+    <section
+      aria-label={stepTitle(ctx)}
+      className="radius-surface space-y-3 border border-primary/40 bg-primary/5 p-3"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="font-semibold text-sm">{stepTitle(ctx)}</h2>
         <Button
           variant="ghost"
           size="icon-xs"
-          onClick={() => setExpanded((value) => !value)}
+          aria-label="Fechar"
+          onClick={ctx.close}
         >
-          {expanded ? <ChevronDown /> : <ChevronUp />}
-        </Button>
-        <Button variant="ghost" size="icon-xs" onClick={ctx.close}>
           <X />
         </Button>
       </div>
-      {expanded ? (
-        <div className="space-y-3 p-4">
-          <StepBody ctx={ctx} compact />
-        </div>
-      ) : null}
-    </div>
+      <Flow ctx={ctx} where="rail" />
+    </section>
   );
 }

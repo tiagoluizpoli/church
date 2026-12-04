@@ -59,6 +59,10 @@ import {
   isStaffedEventTimeBlock,
   shiftVerdict,
 } from '../../../utils/shift-verdict';
+import {
+  ProtoRailSlot,
+  useProtoBoard,
+} from '../swap-request/swap-request-board.prototype';
 import { VolunteerCard } from '../volunteer-rail/volunteer-card';
 import { VolunteerPoolSidebar } from '../volunteer-rail/volunteer-pool-sidebar';
 import {
@@ -291,6 +295,60 @@ export function CycleBuilderMatrix(props: Props) {
     }
     return byCell;
   }, [props.failedWrites]);
+  // PROTOTYPE #1402: covering a Swap request focuses the rail on that Assignment's spot.
+  const proto = useProtoBoard();
+  const coverAssignmentId = proto?.coverAssignmentId;
+  const coverFocus = useMemo((): FocusedShift | null => {
+    if (!coverAssignmentId) return null;
+    for (const event of props.data.events)
+      for (const block of event.eventTimeBlocks)
+        for (const shift of block.shifts) {
+          const assignment = shift.assignments.find(
+            ({ id }) => id === coverAssignmentId,
+          );
+          const requirement = shift.requirements.find(
+            ({ id }) => id === assignment?.shiftRequirementId,
+          );
+          if (!assignment || !requirement) continue;
+          const roleName =
+            props.data.roles.find(({ id }) => id === requirement.roleId)
+              ?.name ?? '';
+          const roleLabel = `${requirement.sectorName} · ${roleName}`;
+          const eventTimeBlockLabel =
+            shift.label ??
+            `${timeLabel({ instant: shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: shift.endTime, timeZone: churchTimezone })}`;
+          return {
+            key: focusKey({ shiftRequirementId: requirement.id }),
+            label: buildFocusLabel({
+              roleLabel,
+              eventTimeBlockLabel,
+              eventTitle: event.title,
+              dateText: dateLabel({
+                day: churchDayOf({
+                  value: event.start,
+                  timeZone: churchTimezone,
+                }),
+                locale: getLocale(),
+              }),
+            }),
+            shiftId: shift.shiftId,
+            shiftRequirementId: requirement.id,
+            roleId: requirement.roleId,
+            roleLabel,
+            eventTimeBlockLabel,
+          };
+        }
+    return null;
+  }, [coverAssignmentId, props.data, churchTimezone]);
+  // Only when the cover starts or ends, so a data refresh keeps the leader's own focus.
+  const coverKey = coverFocus?.key;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: prototype, keyed on the spot
+  useEffect(() => {
+    setFocused(coverFocus);
+  }, [coverKey]);
+  const covering = Boolean(
+    coverFocus && focused?.shiftRequirementId === coverFocus.shiftRequirementId,
+  );
   const focusedShift = useMemo(
     () =>
       focused
@@ -349,21 +407,22 @@ export function CycleBuilderMatrix(props: Props) {
   // Use the same assignment path for focused picks and board actions. A full
   // role can still be focused, so the rail asks for room as the cell does.
   const focusedRoleCanTakeAssignment = Boolean(
-    focused &&
-      focusedShift &&
-      allowsAdding({
-        verdict: shiftVerdict({
-          shift: focusedShift,
-          currentInstant,
-          requirement: {
-            roleId: focused.roleId,
-            hasRoom: requirementHasRoom({
-              shift: focusedShift,
-              shiftRequirementId: focused.shiftRequirementId,
-            }),
-          },
-        }),
-      }),
+    covering ||
+      (focused &&
+        focusedShift &&
+        allowsAdding({
+          verdict: shiftVerdict({
+            shift: focusedShift,
+            currentInstant,
+            requirement: {
+              roleId: focused.roleId,
+              hasRoom: requirementHasRoom({
+                shift: focusedShift,
+                shiftRequirementId: focused.shiftRequirementId,
+              }),
+            },
+          }),
+        })),
   );
   // Everyone the leader may commit to the focused shift, each carrying the tier
   // that pick would land in — so the rail's own button can say what the pick
@@ -399,6 +458,13 @@ export function CycleBuilderMatrix(props: Props) {
     ],
   );
   const assignFocusedVolunteer = (volunteerId: string) => {
+    if (covering) {
+      proto?.onCoverPicked(
+        volunteers.find((volunteer) => volunteer.volunteerId === volunteerId)
+          ?.volunteerName ?? volunteerId,
+      );
+      return;
+    }
     if (!focused || !focusedShift || !focusedRoleCanTakeAssignment) return;
     // The Shift may have started since the last clock refresh.
     const verdict = shiftVerdict({
@@ -607,7 +673,14 @@ export function CycleBuilderMatrix(props: Props) {
                       ? assignFocusedVolunteer
                       : undefined
                   }
-                  onClearFocus={focused ? () => setFocused(null) : undefined}
+                  onClearFocus={
+                    covering
+                      ? undefined
+                      : focused
+                        ? () => setFocused(null)
+                        : undefined
+                  }
+                  top={<ProtoRailSlot />}
                 />
               </fieldset>
             </div>

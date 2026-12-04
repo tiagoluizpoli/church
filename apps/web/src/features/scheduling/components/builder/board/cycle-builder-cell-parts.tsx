@@ -161,16 +161,13 @@ export function AssignmentButton({
             onSelect={(volunteerId) =>
               protoCovering
                 ? proto?.onCoverPicked(
-                    assignment.id,
                     pickerVolunteers.find(({ id }) => id === volunteerId)
                       ?.name ?? volunteerId,
                   )
                 : onSelect({ volunteerId })
             }
             onRemove={
-              protoCovering
-                ? () => proto?.onCoverPicked(assignment.id, null)
-                : onRemove
+              protoCovering ? () => proto?.onCoverPicked(null) : onRemove
             }
             moveTargets={protoCovering ? undefined : moveTargets}
             onMove={onMove}

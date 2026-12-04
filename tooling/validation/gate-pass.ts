@@ -1,4 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DEFAULT_LOCK_DIR, type DirInput } from './validate-lock';
 
@@ -30,21 +37,49 @@ export interface RecordPassInput extends CwdInput, DirInput {
   /** The merge-base the run's selection diffed against; omitted for a whole-tree run. */
   base?: string;
   tier: GateTier;
-  /** The tree read before the gate ran; a different tree now records nothing. */
+  /** The working tree read before the gate ran; a different one now records nothing. */
   tree: string;
 }
 
-const gitOutput = ({ args, cwd }: CwdInput & { args: string[] }) => {
-  const { exitCode, stdout } = Bun.spawnSync(['git', ...args], { cwd });
+interface GitInput extends CwdInput {
+  args: string[];
+  env?: Record<string, string>;
+}
+
+const gitOutput = ({ args, cwd, env }: GitInput) => {
+  const { exitCode, stdout } = Bun.spawnSync(['git', ...args], {
+    cwd,
+    env: env && { ...process.env, ...env },
+  });
   return exitCode === 0 ? stdout.toString().trim() : null;
 };
 
-/** HEAD's tree hash, or null when anything is uncommitted (untracked files included). */
-export function readCleanTree({ cwd }: CwdInput): string | null {
+/**
+ * The tree the working copy would commit as with `git add -A` (untracked,
+ * unignored files included), so committing exactly that content keeps the
+ * hash: HEAD's tree when clean. A temporary index leaves the real one alone.
+ */
+export function readWorkingTree({ cwd }: CwdInput): string | null {
+  const indexDir = mkdtempSync(join(tmpdir(), 'gate-pass-index-'));
+  const env = { GIT_INDEX_FILE: join(indexDir, 'index') };
+  try {
+    for (const args of [
+      ['read-tree', 'HEAD'],
+      ['add', '-A'],
+    ]) {
+      if (gitOutput({ args, cwd, env }) === null) return null;
+    }
+    return gitOutput({ args: ['write-tree'], cwd, env });
+  } finally {
+    rmSync(indexDir, { force: true, recursive: true });
+  }
+}
+
+const readCleanTree = ({ cwd }: CwdInput): string | null => {
   const status = gitOutput({ args: ['status', '--porcelain'], cwd });
   if (status !== '') return null;
   return gitOutput({ args: ['rev-parse', 'HEAD^{tree}'], cwd });
-}
+};
 
 /** The tree a run judges, for its result line: HEAD's, marked when work is uncommitted. */
 export function readJudgedTree({ cwd }: CwdInput): string {
@@ -91,14 +126,14 @@ function readPass({ path }: { path: string }): GatePass | null {
   }
 }
 
-/** The recorded pass that covers `tier` for the clean current tree and base, if any. */
+/** The recorded pass that covers `tier` for the working copy's tree and base, if any. */
 export function findReusablePass({
   base,
   cwd,
   dir,
   tier,
 }: FindReusablePassInput): GatePass | null {
-  const tree = readCleanTree({ cwd });
+  const tree = readWorkingTree({ cwd });
   if (!tree) return null;
   for (const key of [base, WHOLE_TREE]) {
     const recorded = readPass({ path: passPath({ base: key, dir, tree }) });
@@ -115,7 +150,8 @@ export function recordPass({
   tier,
   tree,
 }: RecordPassInput): void {
-  if (readCleanTree({ cwd }) !== tree) return;
+  // An edit during the run changed what passed: record nothing.
+  if (readWorkingTree({ cwd }) !== tree) return;
   const path = passPath({ base, dir, tree });
   const recorded = readPass({ path });
   if (recorded && rank(recorded) >= rank({ tier })) return;

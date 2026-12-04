@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
-  readCleanTree,
   readMergeBase,
+  readWorkingTree,
   recordPass,
 } from '../../validation/gate-pass';
 
@@ -109,7 +109,7 @@ describe('affected.ts run that ends before any stage', () => {
 
   it('exits 0 when the tree already passed', () => {
     commitFile({ path: 'apps/web/src/x.ts' });
-    const tree = readCleanTree({ cwd: repo });
+    const tree = readWorkingTree({ cwd: repo });
     const base = readMergeBase({ baseRef: 'develop', cwd: repo });
     if (!tree || !base) throw new Error('expected a clean tree and a base');
     recordPass({ base, cwd: repo, dir: stateDir(), tier: 'affected', tree });

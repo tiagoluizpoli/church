@@ -862,13 +862,11 @@ describe('Volunteer views', () => {
       openSwaps: 0,
     });
     expect(
-      dashboard.upcomingAssignmentGroups.map(({ eventTitle, assignments }) => ({
+      dashboard.upcomingAssignments.map(({ eventTitle, eventTimeBlockId }) => ({
         eventTitle,
-        blocks: assignments.map(({ eventTimeBlockId }) =>
-          nameOf(eventTimeBlockId),
-        ),
+        block: nameOf(eventTimeBlockId),
       })),
-    ).toEqual([{ eventTitle: 'Sunday', blocks: ['liveBlock'] }]);
+    ).toEqual([{ eventTitle: 'Sunday', block: 'liveBlock' }]);
     expect(dashboard.nextAssignment?.eventTitle).toBe('Sunday');
     expect(
       ministrySchedule.events.map(

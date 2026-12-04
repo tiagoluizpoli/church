@@ -1,19 +1,9 @@
 import * as React from 'react';
+import type {
+  WorkspaceIntroPanelProps,
+  WorkspacePageProps,
+} from './workspace-page.types';
 import { cn } from '@/lib/utils';
-
-type WorkspacePageProps = React.ComponentProps<'div'>;
-
-interface WorkspaceIntroPanelProps {
-  aside?: React.ReactNode;
-  autoFocusTitle?: boolean;
-  children?: React.ReactNode;
-  className?: string;
-  description?: string;
-  title: string;
-  titleTestId?: string;
-  /** Lets another page's element morph into this title (same-document View Transition). */
-  titleViewTransitionName?: string;
-}
 
 export function WorkspacePage({
   children,
@@ -36,6 +26,7 @@ export function WorkspaceIntroPanel({
   title,
   titleTestId,
   titleViewTransitionName,
+  panelViewTransitionName,
 }: WorkspaceIntroPanelProps) {
   const titleRef = React.useRef<HTMLHeadingElement>(null);
 
@@ -50,6 +41,7 @@ export function WorkspaceIntroPanel({
   return (
     <section
       className={cn('surface-panel workspace-panel-lg space-y-4', className)}
+      style={{ viewTransitionName: panelViewTransitionName }}
     >
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="workspace-section-header max-w-3xl">

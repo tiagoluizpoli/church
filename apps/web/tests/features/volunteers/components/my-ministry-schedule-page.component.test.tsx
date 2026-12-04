@@ -11,8 +11,20 @@ import { renderWithProviders } from '@/tests/setup/render';
 const api = vi.hoisted(() => ({ getMinistrySchedule: vi.fn() }));
 vi.mock('@/utils/api-instances', () => ({ volunteerApi: api }));
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
-    <a href={to}>{children}</a>
+  Link: ({
+    to,
+    children,
+    className,
+    ref,
+  }: {
+    to: string;
+    children: React.ReactNode;
+    className?: string;
+    ref?: React.Ref<HTMLAnchorElement>;
+  }) => (
+    <a href={to} className={className} ref={ref}>
+      {children}
+    </a>
   ),
 }));
 
@@ -22,33 +34,51 @@ const SCHEDULE: GetMinistrySchedule200 = {
   cycleId: 'october',
   cycleName: 'Outubro 2026',
   published: true,
+  counts: { yourShifts: 0, events: 1, openPlaces: 1, people: 1 },
+  options: {
+    dates: [
+      {
+        eventId: 'sunday',
+        title: 'Sunday Service',
+        start: '2027-10-10T12:00:00.000Z',
+      },
+    ],
+    sectors: [
+      { id: 'babies', name: 'Babies Room' },
+      { id: 'kids-room', name: 'Kids Room' },
+    ],
+  },
   events: [
     {
       eventId: 'sunday',
       title: 'Sunday Service',
-      start: '2026-10-11T12:00:00.000Z',
-      end: '2026-10-11T14:00:00.000Z',
+      start: '2027-10-10T12:00:00.000Z',
+      end: '2027-10-10T14:00:00.000Z',
       cancelled: false,
       assignmentCount: 1,
       rows: [
         {
           shiftId: 'shift-1',
-          shiftStart: '2026-10-11T12:00:00.000Z',
-          shiftEnd: '2026-10-11T13:00:00.000Z',
+          sectorId: 'babies',
+          shiftStart: '2027-10-10T12:00:00.000Z',
+          shiftEnd: '2027-10-10T13:00:00.000Z',
           shiftLabel: 'Morning',
           sectorName: 'Babies Room',
           roleName: 'Teacher',
           cancelled: false,
           volunteerDisplayName: 'Alice T.',
+          isYou: false,
         },
         {
           shiftId: 'shift-1',
-          shiftStart: '2026-10-11T12:00:00.000Z',
-          shiftEnd: '2026-10-11T13:00:00.000Z',
+          sectorId: 'kids-room',
+          shiftStart: '2027-10-10T12:00:00.000Z',
+          shiftEnd: '2027-10-10T13:00:00.000Z',
           shiftLabel: 'Morning',
           sectorName: 'Kids Room',
           roleName: 'Teacher',
           cancelled: false,
+          isYou: false,
         },
       ],
     },
@@ -94,7 +124,9 @@ describe.each([
     expect(screen.getByText('Night Service').className).not.toContain(
       'line-through',
     );
-    expect(screen.getByText('Evening').className).toContain('line-through');
+    expect(
+      screen.getByRole('heading', { level: 3, name: /Evening/ }).className,
+    ).toContain('line-through');
     expect(screen.getAllByText(m.event_status_cancelled())).toHaveLength(2);
   });
 
@@ -103,21 +135,39 @@ describe.each([
     renderPage();
 
     expect(await screen.findByText('Sunday Service')).toBeTruthy();
-    expect(screen.getByText('Morning')).toBeTruthy();
-    expect(
-      screen.getByText(
-        m.my_schedule_ministry_sector_role({
-          sector: 'Babies Room',
-          role: 'Teacher',
-        }),
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('Alice T.')).toBeTruthy();
-    expect(screen.getByText(m.my_schedule_ministry_open_place())).toBeTruthy();
+    expect(screen.getByText(/Morning/)).toBeTruthy();
+    // Each Sector heads its Roles; the open place is counted, not listed.
+    expect(screen.getByText('Babies Room')).toBeTruthy();
+    expect(screen.getByText('Alice T.').closest('li')).toHaveTextContent(
+      'Teacher Alice T.',
+    );
+    expect(screen.getByText('Kids Room')).toBeTruthy();
+    expect(screen.getByText(m.assignment_roster_open_one())).toBeTruthy();
     expect(screen.queryByText(/confirmed|pending|declined/i)).toBeNull();
     expect(api.getMinistrySchedule).toHaveBeenCalledWith('kids', {
       cycleId: 'october',
     });
+  });
+
+  it("shows an unlabelled Shift's time in the Church Timezone", async () => {
+    const [event] = SCHEDULE.events;
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: event.rows.map((row) => ({ ...row, shiftLabel: null })),
+        },
+      ],
+    });
+    renderWithProviders(
+      <MyMinistrySchedulePage ministryId="kids" cycleId="october" />,
+      { churchTimezone: 'America/Sao_Paulo' },
+    );
+
+    // 12:00Z–13:00Z is 09:00–10:00 in São Paulo, as on the Assignment page.
+    // One Shift: its time heads the card instead of a heading of its own.
+    expect(await screen.findByText('09:00–10:00')).toBeTruthy();
   });
 
   it('groups rows per Shift, not per Event time block', async () => {
@@ -134,8 +184,8 @@ describe.each([
       ],
     });
     renderPage();
-    expect(await screen.findByText('Morning')).toBeTruthy();
-    expect(screen.getByText('Late')).toBeTruthy();
+    expect(await screen.findByText(/Morning/)).toBeTruthy();
+    expect(screen.getByText(/Late/)).toBeTruthy();
   });
 
   it('says the schedule is not published yet', async () => {
@@ -193,18 +243,290 @@ describe.each([
 });
 
 describe('MyMinistrySchedulePage layout', () => {
-  it('heads each Event in the My schedule day and time format, with a way back', async () => {
+  it('heads each date with the My schedule day format and its Shift times, with a way back', async () => {
     api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
     renderWithProviders(
       <MyMinistrySchedulePage ministryId="kids" cycleId="october" />,
       { churchTimezone: 'America/Sao_Paulo' },
     );
     // The suite renders in pt-BR, the shipped default.
-    expect(await screen.findByText('dom 11 out · 09:00–11:00')).toBeTruthy();
+    expect(await screen.findByText('dom 10 out')).toBeTruthy();
+    // The Shift times, not the Event's 09:00–11:00 span (a labelled Shift repeats its time).
+    expect(screen.getAllByText('09:00–10:00').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/09:00–11:00/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Minha escala' })).toHaveAttribute(
       'href',
       '/app/my-schedule',
     );
+  });
+});
+
+describe('MyMinistrySchedulePage month view', () => {
+  const [event] = SCHEDULE.events;
+  const [alice, open] = event.rows;
+  const mine = {
+    ...alice,
+    volunteerDisplayName: 'Rafael M.',
+    isYou: true,
+    assignmentId: 'assignment-1',
+  };
+
+  it('marks your name in its date and links to your shift', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [{ ...event, rows: [mine, open] }],
+    });
+    renderPage();
+
+    // The name stands alone (marked current), the "You" badge right after it.
+    const you = await screen.findByText('Rafael M.', {
+      selector: '[aria-current]',
+    });
+    expect(you.nextElementSibling).toHaveTextContent(m.assignment_roster_you());
+    expect(
+      screen.getByRole('link', { name: m.my_schedule_ministry_see_shift() }),
+    ).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
+  });
+
+  it('shows the server counts in the header', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      counts: { yourShifts: 2, events: 9, openPlaces: 41, people: 17 },
+    });
+    renderPage();
+
+    expect(
+      await screen.findByTestId('ministry-schedule-open-chip'),
+    ).toHaveTextContent(`${m.my_schedule_ministry_count_open()}41`);
+    expect(
+      screen.getByTestId('ministry-schedule-yours-chip'),
+    ).toHaveTextContent('2');
+    expect(
+      screen.getByTestId('ministry-schedule-dates-chip'),
+    ).toHaveTextContent('9');
+    expect(
+      screen.getByTestId('ministry-schedule-people-chip'),
+    ).toHaveTextContent('17');
+  });
+
+  it('names a Role once, with its people inline and open places counted', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: [
+            alice,
+            { ...alice, volunteerDisplayName: 'Bruno D.' },
+            { ...open, sectorName: alice.sectorName },
+            { ...open, sectorName: alice.sectorName },
+          ],
+        },
+      ],
+    });
+    renderPage();
+
+    const line = (await screen.findByText('Alice T.')).closest('li');
+    expect(line).toHaveTextContent(
+      `Teacher Alice T., Bruno D. · ${m.assignment_roster_open_other({ count: 2 })}`,
+    );
+  });
+
+  it('says a date nobody serves yet in one line', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [{ ...event, rows: [open, open] }],
+    });
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        `${m.my_schedule_ministry_unstaffed()} · ${m.assignment_roster_open_other({ count: 2 })}`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('asks the server for the filters, keeping the way back out of them', async () => {
+    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+    renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        filters={{ sectorId: 'babies', mine: true, search: 'Ana' }}
+      />,
+    );
+
+    expect(await screen.findByText('Sunday Service')).toBeTruthy();
+    expect(api.getMinistrySchedule).toHaveBeenCalledWith('kids', {
+      cycleId: 'october',
+      sectorId: 'babies',
+      mine: 'true',
+      search: 'Ana',
+    });
+  });
+
+  it('turns "Only my dates" on and off', async () => {
+    const onFiltersChange = vi.fn();
+    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+    const { rerender } = renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+
+    const mine = await screen.findByRole('button', {
+      name: m.my_schedule_ministry_filter_mine(),
+    });
+    expect(mine).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(mine);
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ mine: true });
+
+    rerender(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        filters={{ mine: true }}
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+    const pressed = await screen.findByRole('button', {
+      name: m.my_schedule_ministry_filter_mine(),
+      pressed: true,
+    });
+    fireEvent.click(pressed);
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ mine: undefined });
+  });
+
+  it('says when the filters match nothing, and clears them', async () => {
+    const onFiltersChange = vi.fn();
+    api.getMinistrySchedule.mockResolvedValue({ ...SCHEDULE, events: [] });
+    renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        filters={{ search: 'nobody' }}
+        onFiltersChange={onFiltersChange}
+      />,
+    );
+
+    expect(
+      await screen.findByText(m.my_schedule_ministry_empty_filtered()),
+    ).toBeTruthy();
+    expect(screen.queryByText(m.my_schedule_ministry_no_events())).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: m.invitations_clear_filters() }),
+    );
+    expect(onFiltersChange).toHaveBeenCalledWith({});
+  });
+
+  it('goes back to the shift you came from from its own card, keeping the header first', async () => {
+    const [event] = SCHEDULE.events;
+    const [row] = event.rows;
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: [{ ...row, isYou: true, assignmentId: 'assignment-1' }],
+        },
+      ],
+    });
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    renderWithProviders(
+      <MyMinistrySchedulePage
+        ministryId="kids"
+        cycleId="october"
+        fromAssignmentId="assignment-1"
+      />,
+    );
+
+    const back = await screen.findByRole('link', {
+      name: m.my_schedule_ministry_back_to_shift(),
+    });
+    expect(back).toHaveAttribute('href', '/app/my-schedule/$assignmentId');
+    // Brought on screen only if it starts below the fold.
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(back.closest('section')).toHaveTextContent('Sunday Service');
+    expect(
+      screen.queryByRole('link', { name: m.my_schedule_ministry_see_shift() }),
+    ).toBeNull();
+    // Above the header only the phone's way up remains.
+    expect(
+      screen.getByRole('link', { name: m.nav_my_schedule() }),
+    ).toHaveAttribute('href', '/app/my-schedule');
+  });
+
+  it('folds who served on a date that already happened', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          start: '2020-01-05T12:00:00.000Z',
+          end: '2020-01-05T14:00:00.000Z',
+        },
+      ],
+    });
+    renderPage();
+
+    // The heading stays outside the fold, so heading navigation still finds it.
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /Sunday Service/ }),
+    ).toBeTruthy();
+    const fold = screen
+      .getByText(m.my_schedule_ministry_past_show())
+      .closest('details');
+    expect(fold).not.toHaveAttribute('open');
+    expect(fold).toContainElement(screen.getByText('Alice T.'));
+  });
+
+  it('marks the first date still ahead as the next one', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          eventId: 'past',
+          title: 'Past Service',
+          start: '2020-01-05T12:00:00.000Z',
+          end: '2020-01-05T14:00:00.000Z',
+        },
+        { ...event, eventId: 'next', title: 'Next Service' },
+        { ...event, eventId: 'later', title: 'Later Service' },
+      ],
+    });
+    renderPage();
+
+    const marker = await screen.findByText(m.my_schedule_ministry_next());
+    expect(marker.closest('section')).toHaveTextContent('Next Service');
+    expect(screen.getAllByText(m.my_schedule_ministry_next())).toHaveLength(1);
+  });
+
+  it('keeps a live date with no places here as just its heading', async () => {
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [{ ...event, rows: [] }],
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /Sunday Service/ }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(m.my_schedule_ministry_unstaffed(), { exact: false }),
+    ).toBeNull();
+  });
+
+  it('says when a published schedule has nothing in it', async () => {
+    api.getMinistrySchedule.mockResolvedValue({ ...SCHEDULE, events: [] });
+    renderPage();
+
+    expect(
+      await screen.findByText(m.my_schedule_ministry_no_events()),
+    ).toBeTruthy();
   });
 });
 

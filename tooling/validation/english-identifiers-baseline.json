@@ -1,0 +1,10 @@
+{
+  "apps/server/src/domain/church-locality.ts": ["bairro"],
+  "apps/web/src/features/scheduling/components/builder/cycle-builder-work-bar.tsx": [
+    "EscalaMeter"
+  ],
+  "apps/web/src/features/scheduling/components/builder/cycle-builder-work-bar.types.ts": [
+    "EscalaMeterProps"
+  ],
+  "packages/i18n/messages/en.json": ["church_settings_address_bairro"]
+}

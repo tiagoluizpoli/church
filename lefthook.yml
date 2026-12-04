@@ -6,7 +6,8 @@ pre-commit:
   jobs:
     - name: biome
       glob: "*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc}"
-      run: bun run lint:fix:files -- {staged_files}
+      # Info diagnostics (e.g. useLiteralKeys) flood the commit output; warnings and errors still show.
+      run: bun run lint:fix:files -- --diagnostic-level=warn {staged_files}
       stage_fixed: true
     - name: css
       glob: "*.css"

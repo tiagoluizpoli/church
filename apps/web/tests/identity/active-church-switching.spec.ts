@@ -24,18 +24,9 @@ interface ChurchOptionRowInput {
   churchId: string;
 }
 
-/**
- * Selector C renders every Church twice — a mobile card list (`md:hidden`)
- * and a desktop table (`hidden md:block`) — both physically present, one
- * hidden by viewport. `select-church.tsx` keys each row's `data-testid` by
- * `church.churchId` (matching the `cycle-row-${id}` convention
- * elsewhere in this app), so `:visible` is still needed to pick the one
- * layout actually on screen at the default desktop viewport.
- */
+/** A Church's card in the church lobby; the whole card opens it. */
 function churchOptionRow({ page, churchId }: ChurchOptionRowInput) {
-  return page.locator(
-    `[data-testid="select-church-option-${churchId}"]:visible`,
-  );
+  return page.getByTestId(`select-church-option-${churchId}`);
 }
 
 interface CycleRowInput {
@@ -43,8 +34,8 @@ interface CycleRowInput {
   cycleId: string;
 }
 
-/** Same DataTable dual-render (mobile card + desktop table row) as
- * `churchOptionRow` above — `:visible` picks the one on screen. */
+/** DataTable dual-render (mobile card + desktop table row) — `:visible`
+ * picks the one on screen. */
 function cycleRow({ page, cycleId }: CycleRowInput) {
   return page.locator(`[data-testid="cycle-row-${cycleId}"]:visible`);
 }
@@ -93,25 +84,24 @@ test.describe('#67 — Active Church selection and switching', () => {
     );
 
     // The sidebar switcher (#54) — spec 024 §1.5 places it above the
-    // Church-scoped nav, not inside `UserMenu` (the User-identity menu).
+    // Church-scoped nav, not inside `UserMenu` (the User-identity menu):
+    // the Church header opens a menu of the User's Churches (#1382), and
+    // choosing one reloads the app into it.
     await page
       .getByTestId('sidebar')
       .getByRole('button', {
-        name: m.nav_switch_church({}, { locale: 'pt-BR' }),
+        name: new RegExp(m.nav_switch_church({}, { locale: 'pt-BR' })),
       })
       .click();
-    await expect(page).toHaveURL(/\/select-church(\?.*)?$/);
-
-    await churchOptionRow({ page, churchId: churchB.id }).click();
+    await page.getByTestId(`church-menu-option-${churchB.id}`).click();
     // Church B has no scheduling access, so the "preserve" route policy
     // falls back to Home (spec 024 §1.5) once the switch commits.
     await expect(page).toHaveURL(/\/app(\?.*)?$/);
-    // The URL commits before the code-split dashboard chunk renders.
-    await expect(
-      page.getByRole('heading', {
-        name: m.select_church_title({}, { locale: 'pt-BR' }),
-      }),
-    ).toBeHidden();
+    // The reloaded app names Church B once its shell has rendered.
+    // The opening screen holds through the reload, then lifts once Church B
+    // is on screen: no blank page, no half-loaded shell.
+    await expect(page.locator('#church-opening-cover')).toHaveCount(0);
+    await expect(page.getByTestId('sidebar')).toContainText(churchB.name);
 
     expect(
       await fetchActiveChurchStatus({ request: page.request }),

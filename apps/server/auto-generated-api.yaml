@@ -27820,6 +27820,10 @@ paths:
                       - volunteers
                       - withoutMinistry
                     additionalProperties: false
+                    description: Members in the caller's scope, ignoring the filters and the cursor.
+                      Admins, leaders and volunteers are counted independently
+                      and overlap (a person can be in several), so never sum or
+                      stack them into one 100% bar.
                   options:
                     type: object
                     properties:
@@ -30659,11 +30663,44 @@ paths:
               schema:
                 type: object
                 properties:
-                  upcomingAssignmentGroups:
+                  upcomingAssignments:
                     type: array
                     items:
                       type: object
                       properties:
+                        assignmentId:
+                          type: string
+                        eventTimeBlockId:
+                          type: string
+                        shiftId:
+                          type: string
+                        participationId:
+                          type: string
+                        roleId:
+                          type: string
+                        roleName:
+                          type: string
+                        sectorName:
+                          type: string
+                        startTime:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        endTime:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        status:
+                          type: string
+                          enum:
+                            - pending
+                        timingState:
+                          type: string
+                          enum:
+                            - in_progress
+                            - upcoming
+                        swapRequested:
+                          type: boolean
                         eventId:
                           type: string
                         eventTitle:
@@ -30672,69 +30709,23 @@ paths:
                           type: string
                         ministryName:
                           type: string
-                        eventStart:
-                          type: string
-                          format: date-time
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                        hasPendingResponse:
-                          type: boolean
-                        assignments:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              assignmentId:
-                                type: string
-                              eventTimeBlockId:
-                                type: string
-                              shiftId:
-                                type: string
-                              participationId:
-                                type: string
-                              roleId:
-                                type: string
-                              roleName:
-                                type: string
-                              sectorName:
-                                type: string
-                              startTime:
-                                type: string
-                                format: date-time
-                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                              endTime:
-                                type: string
-                                format: date-time
-                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                              status:
-                                type: string
-                                enum:
-                                  - pending
-                              timingState:
-                                type: string
-                                enum:
-                                  - in_progress
-                                  - upcoming
-                            required:
-                              - assignmentId
-                              - eventTimeBlockId
-                              - shiftId
-                              - participationId
-                              - roleId
-                              - roleName
-                              - sectorName
-                              - startTime
-                              - endTime
-                              - status
-                              - timingState
-                            additionalProperties: false
                       required:
+                        - assignmentId
+                        - eventTimeBlockId
+                        - shiftId
+                        - participationId
+                        - roleId
+                        - roleName
+                        - sectorName
+                        - startTime
+                        - endTime
+                        - status
+                        - timingState
+                        - swapRequested
                         - eventId
                         - eventTitle
                         - ministryId
                         - ministryName
-                        - eventStart
-                        - hasPendingResponse
-                        - assignments
                       additionalProperties: false
                   nextAssignment:
                     nullable: true
@@ -30771,6 +30762,8 @@ paths:
                         enum:
                           - in_progress
                           - upcoming
+                      swapRequested:
+                        type: boolean
                       eventId:
                         type: string
                       eventTitle:
@@ -30791,6 +30784,7 @@ paths:
                       - endTime
                       - status
                       - timingState
+                      - swapRequested
                       - eventId
                       - eventTitle
                       - ministryId
@@ -31802,17 +31796,90 @@ paths:
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                         served:
                           type: number
+                        shifts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              assignmentId:
+                                type: string
+                              eventTitle:
+                                type: string
+                              startTime:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              endTime:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              roleName:
+                                type: string
+                              sectorName:
+                                type: string
+                            required:
+                              - assignmentId
+                              - eventTitle
+                              - startTime
+                              - endTime
+                              - roleName
+                              - sectorName
+                            additionalProperties: false
                       required:
                         - month
                         - served
+                        - shifts
+                      additionalProperties: false
+                  scheduledByMonth:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        shifts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              assignmentId:
+                                type: string
+                              eventTitle:
+                                type: string
+                              startTime:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              endTime:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              roleName:
+                                type: string
+                              sectorName:
+                                type: string
+                            required:
+                              - assignmentId
+                              - eventTitle
+                              - startTime
+                              - endTime
+                              - roleName
+                              - sectorName
+                            additionalProperties: false
+                      required:
+                        - month
+                        - shifts
                       additionalProperties: false
                 required:
-                  - upcomingAssignmentGroups
+                  - upcomingAssignments
                   - nextAssignment
                   - unreadNotificationCount
                   - notificationPreview
                   - ministryOptions
                   - servingHistory
+                  - scheduledByMonth
                 additionalProperties: false
         "401":
           description: Default Response
@@ -32158,6 +32225,34 @@ paths:
             type: string
             format: uuid
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: query
+          name: eventId
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: query
+          name: sectorId
+          required: false
+        - schema:
+            type: string
+            enum:
+              - "true"
+          in: query
+          name: mine
+          required: false
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          in: query
+          name: search
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
           in: path
           name: ministryId
           required: true
@@ -32207,7 +32302,10 @@ paths:
                             properties:
                               shiftId:
                                 type: string
+                              sectorId:
+                                type: string
                               shiftLabel:
+                                nullable: true
                                 type: string
                               shiftStart:
                                 type: string
@@ -32225,14 +32323,20 @@ paths:
                                 type: boolean
                               volunteerDisplayName:
                                 type: string
+                              isYou:
+                                type: boolean
+                              assignmentId:
+                                type: string
                             required:
                               - shiftId
+                              - sectorId
                               - shiftLabel
                               - shiftStart
                               - shiftEnd
                               - sectorName
                               - roleName
                               - cancelled
+                              - isYou
                             additionalProperties: false
                       required:
                         - eventId
@@ -32243,6 +32347,69 @@ paths:
                         - assignmentCount
                         - rows
                       additionalProperties: false
+                  counts:
+                    type: object
+                    properties:
+                      yourShifts:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      events:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      openPlaces:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      people:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - yourShifts
+                      - events
+                      - openPlaces
+                      - people
+                    additionalProperties: false
+                  options:
+                    type: object
+                    properties:
+                      dates:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            eventId:
+                              type: string
+                            title:
+                              type: string
+                            start:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - eventId
+                            - title
+                            - start
+                          additionalProperties: false
+                      sectors:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          additionalProperties: false
+                    required:
+                      - dates
+                      - sectors
+                    additionalProperties: false
                 required:
                   - ministryId
                   - ministryName
@@ -32250,6 +32417,8 @@ paths:
                   - cycleName
                   - published
                   - events
+                  - counts
+                  - options
                 additionalProperties: false
         "401":
           description: Default Response

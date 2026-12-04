@@ -43,11 +43,8 @@ vi.mock('@tanstack/react-router', () => ({
   useParams: () => mockParams,
 }));
 
-vi.mock('@/lib/auth-client', () => ({
-  authClient: {
-    useSession: () => ({ data: null, isPending: false }),
-  },
-}));
+const reloadInto = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
 
 vi.mock('@/shared/hooks/use-caller-capabilities', async (importOriginal) => ({
   ...(await importOriginal<
@@ -697,25 +694,85 @@ describe('AppShell command palette shortcut (#219, right-sized from search.spec.
   });
 });
 
-describe('AppShell Switch Church control', () => {
+describe('AppShell church switcher menu', () => {
   afterEach(() => {
     vi.clearAllMocks();
     mockPathname = '/app/dashboard';
     mockHref = '/app/dashboard';
   });
 
-  it('navigates to select-church with the full path, query, and hash preserved as the redirect target', async () => {
+  async function openSidebarMenu() {
+    const user = userEvent.setup();
+    await user.click(
+      await within(screen.getByTestId('sidebar')).findByRole('button', {
+        name: new RegExp(m.nav_switch_church()),
+      }),
+    );
+    return { user, menu: await screen.findByRole('menu') };
+  }
+
+  it('lists every Church in the menu with the current one marked', async () => {
+    asPersona();
+    asChurches(CHURCH_A, CHURCH_B);
+    renderShell();
+
+    const { menu } = await openSidebarMenu();
+
+    expect(
+      within(menu).getByTestId(`church-menu-option-${CHURCH_A.churchId}`),
+    ).toHaveAttribute('aria-current', 'true');
+    expect(
+      within(menu).getByTestId(`church-menu-option-${CHURCH_B.churchId}`),
+    ).not.toHaveAttribute('aria-current');
+  });
+
+  it('switches to the chosen Church and reloads the app into it', async () => {
+    asPersona();
+    asChurches(CHURCH_A, CHURCH_B);
+    activeChurchApiMock.selectActiveChurch.mockResolvedValue({});
+    renderShell();
+
+    const { user, menu } = await openSidebarMenu();
+    await user.click(
+      within(menu).getByTestId(`church-menu-option-${CHURCH_B.churchId}`),
+    );
+
+    await waitFor(() =>
+      expect(activeChurchApiMock.selectActiveChurch).toHaveBeenCalledWith({
+        churchId: CHURCH_B.churchId,
+      }),
+    );
+    await waitFor(() =>
+      expect(reloadInto).toHaveBeenCalledWith({
+        destination: '/app/dashboard',
+      }),
+    );
+  });
+
+  it('does nothing when the current Church is chosen', async () => {
+    asPersona();
+    asChurches(CHURCH_A, CHURCH_B);
+    renderShell();
+
+    const { user, menu } = await openSidebarMenu();
+    await user.click(
+      within(menu).getByTestId(`church-menu-option-${CHURCH_A.churchId}`),
+    );
+
+    expect(activeChurchApiMock.selectActiveChurch).not.toHaveBeenCalled();
+    expect(reloadInto).not.toHaveBeenCalled();
+  });
+
+  it('opens the church lobby with the full path, query, and hash kept as the way back', async () => {
     asPersona({ isChurchAdmin: true });
     asChurches(CHURCH_A, CHURCH_B);
     mockPathname = '/app/cycles';
     mockHref = '/app/cycles?view=board#upcoming';
-
     renderShell();
-    const user = userEvent.setup();
+
+    const { user, menu } = await openSidebarMenu();
     await user.click(
-      await within(screen.getByTestId('sidebar')).findByRole('button', {
-        name: m.nav_switch_church(),
-      }),
+      within(menu).getByRole('menuitem', { name: m.nav_church_menu_all() }),
     );
 
     expect(mockNavigate).toHaveBeenCalledWith({
@@ -723,19 +780,17 @@ describe('AppShell Switch Church control', () => {
     });
   });
 
-  it('navigates to select-church from the mobile drawer and closes the drawer', async () => {
+  it('opens the church lobby from the mobile drawer and closes the drawer', async () => {
     asPersona();
     asChurches(CHURCH_A, CHURCH_B);
-    mockHref = '/app/dashboard';
-
     renderShell();
     const user = userEvent.setup();
+
     await user.click(screen.getByTestId('mobile-drawer-trigger'));
     const drawer = await screen.findByTestId('mobile-drawer-content');
-
     await user.click(
       await within(drawer).findByRole('button', {
-        name: m.nav_switch_church(),
+        name: m.nav_church_menu_all(),
       }),
     );
 
@@ -744,27 +799,74 @@ describe('AppShell Switch Church control', () => {
     });
   });
 
-  it('keeps the Switch Church control reachable and functional when the sidebar is collapsed', async () => {
+  it('opens the menu from the Church logo when the sidebar is collapsed', async () => {
     asPersona();
     asChurches(CHURCH_A, CHURCH_B);
-    mockHref = '/app/dashboard';
-
     renderShell();
     const user = userEvent.setup();
     await user.click(screen.getByTestId('sidebar-toggle'));
 
-    const switchChurchButton = await within(
-      screen.getByTestId('sidebar'),
-    ).findByRole('button', { name: m.nav_switch_church() });
+    const trigger = await within(screen.getByTestId('sidebar')).findByRole(
+      'button',
+      { name: m.nav_switch_church_named({ churchName: CHURCH_A.name }) },
+    );
     expect(
-      switchChurchButton.querySelector('.lucide-users-round'),
+      trigger.querySelector('[data-testid="church-logo-tile"]'),
     ).not.toBeNull();
+    await user.click(trigger);
 
-    await user.click(switchChurchButton);
+    expect(await screen.findByRole('menu')).toBeVisible();
+  });
 
-    expect(mockNavigate).toHaveBeenCalledWith({
-      to: '/app/select-church?redirect=%2Fapp%2Fdashboard',
-    });
+  it('opens the menu from the mobile header church name', async () => {
+    asPersona();
+    asChurches(CHURCH_A, CHURCH_B);
+    renderShell();
+    const user = userEvent.setup();
+
+    await user.click(
+      await within(screen.getByTestId('mobile-top-header')).findByRole(
+        'button',
+        { name: new RegExp(m.nav_switch_church()) },
+      ),
+    );
+
+    expect(await screen.findByRole('menu')).toBeVisible();
+  });
+});
+
+describe('AppShell arrival after a church switch', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    document.getElementById('church-opening-cover')?.remove();
+  });
+
+  it('lifts the opening cover once the Church is on screen, and says where the User is', async () => {
+    asPersona();
+    asChurches(CHURCH_A, CHURCH_B);
+    const cover = document.createElement('div');
+    cover.id = 'church-opening-cover';
+    document.body.append(cover);
+
+    renderShell();
+
+    expect(
+      await screen.findByText(m.church_arrived({ churchName: CHURCH_A.name })),
+    ).toBeInTheDocument();
+    expect(cover).toHaveAttribute('data-leaving');
+  });
+
+  it('announces nothing on an ordinary load with no cover', async () => {
+    asPersona();
+    asChurches(CHURCH_A, CHURCH_B);
+    renderShell();
+
+    expect(
+      await within(screen.getByTestId('sidebar')).findByText(CHURCH_A.name),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.church_arrived({ churchName: CHURCH_A.name })),
+    ).toBeNull();
   });
 });
 
@@ -780,7 +882,9 @@ describe('AppShell Church header (F9)', () => {
     const sidebar = screen.getByTestId('sidebar');
     expect(await within(sidebar).findByText(CHURCH_A.name)).toBeVisible();
     expect(
-      within(sidebar).queryByRole('button', { name: m.nav_switch_church() }),
+      within(sidebar).queryByRole('button', {
+        name: new RegExp(m.nav_switch_church()),
+      }),
     ).toBeNull();
     expect(screen.queryByText('Church CRM')).toBeNull();
     expect(screen.queryByText('Scheduling workspace')).toBeNull();
@@ -796,14 +900,15 @@ describe('AppShell Church header (F9)', () => {
     expect(within(sidebar).queryByText(CHURCH_B.name)).toBeNull();
   });
 
-  it('shows the switch control with two Churches', async () => {
+  it('makes the Church header the switch control with two Churches', async () => {
     asPersona();
     asChurches(CHURCH_A, CHURCH_B);
     renderShell();
 
+    // The visible Church name leads the control's name, the action follows.
     expect(
       await within(screen.getByTestId('sidebar')).findByRole('button', {
-        name: m.nav_switch_church(),
+        name: new RegExp(`^${CHURCH_A.name}\\s*${m.nav_switch_church()}$`),
       }),
     ).toBeVisible();
   });
@@ -817,7 +922,9 @@ describe('AppShell Church header (F9)', () => {
 
     const sidebar = screen.getByTestId('sidebar');
     expect(
-      within(sidebar).queryByRole('button', { name: m.nav_switch_church() }),
+      within(sidebar).queryByRole('button', {
+        name: new RegExp(m.nav_switch_church()),
+      }),
     ).toBeNull();
     const pending = within(sidebar).getByRole('status', {
       name: m.shell_church_loading(),
@@ -840,7 +947,9 @@ describe('AppShell Church header (F9)', () => {
       expect(activeChurchApiMock.listActiveChurchOptions).toHaveBeenCalled(),
     );
     expect(
-      screen.queryByRole('button', { name: m.nav_switch_church() }),
+      screen.queryByRole('button', {
+        name: new RegExp(m.nav_switch_church()),
+      }),
     ).toBeNull();
   });
 });

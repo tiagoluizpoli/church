@@ -45,6 +45,10 @@ const PRIVATE_OBJECT_ERRORS = [
 
 const ministryScheduleQuerySchema = z.object({
   cycleId: cycleIdSchema,
+  eventId: z.uuid().optional(),
+  sectorId: z.uuid().optional(),
+  mine: z.enum(['true']).optional(),
+  search: z.string().trim().min(1).max(200).optional(),
 });
 
 export class VolunteerController implements FastifyController {
@@ -155,7 +159,7 @@ export class VolunteerController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        const { cycleId } = request.query;
+        const { cycleId, eventId, sectorId, mine, search } = request.query;
         const schedule = await hideAsNotFound({
           errors: PRIVATE_OBJECT_ERRORS,
           operation: () =>
@@ -164,6 +168,7 @@ export class VolunteerController implements FastifyController {
               cycleId,
               volunteerId: request.volunteerId as VolunteerId,
               churchId: request.churchId,
+              filters: { eventId, sectorId, mine: mine === 'true', search },
             }),
         });
         return reply.send(volunteerMapper.ministryScheduleToResponse(schedule));

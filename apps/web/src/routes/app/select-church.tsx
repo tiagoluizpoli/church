@@ -1,28 +1,33 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatRecency, parseInstant } from '@church/time';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import {
+  ArrowLeft,
   ArrowRight,
-  CalendarClock,
+  Check,
   CircleAlert,
   LogOut,
   TriangleAlert,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { ChurchLogoTile } from '@/components/church-logo-tile';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
+import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import type { ListActiveChurchOptions200ChurchesItem } from '@/infrastructure/api/churchAPI.schemas';
+import { cn } from '@/lib/utils';
+import { ChurchBanner } from '@/shared/components/church-banner';
+import { ChurchOpeningScreen } from '@/shared/components/church-opening-screen';
+import { useChooseChurch } from '@/shared/hooks/use-choose-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
-import {
-  type ActiveChurchArea,
-  switchActiveChurch,
-} from '@/shared/utils/active-church-switch';
+import { releaseBootOpening } from '@/shared/utils/church-opening';
 import { removedFromSearchSchema } from '@/shared/utils/membership-removal';
+import { validateInternalReturnTarget } from '@/shared/utils/return-target';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/app/select-church')({
@@ -33,146 +38,190 @@ export const Route = createFileRoute('/app/select-church')({
   component: SelectChurchRoute,
 });
 
-const AREA_LABELS: Record<string, () => string> = {
-  dashboard: m.select_church_area_dashboard,
-  scheduling: m.select_church_area_scheduling,
-};
-
-interface FormatLastOpenedInput {
-  lastOpenedAt: string | null;
-  timeZone: string;
+interface ChurchCardProps {
+  church: ListActiveChurchOptions200ChurchesItem;
+  /** Its place in the list, for the staggered entrance. */
+  index: number;
+  isCurrent: boolean;
+  isOpening: boolean;
+  disabled: boolean;
+  onOpen: (card: HTMLElement) => void;
 }
 
-function formatLastOpened({
-  lastOpenedAt,
-  timeZone,
-}: FormatLastOpenedInput): string {
-  if (!lastOpenedAt) return m.select_church_never_opened();
-  return formatRecency({
-    instant: parseInstant({ value: lastOpenedAt }),
-    timeZone,
-    locale: getLocale(),
-  });
+function ChurchCard({
+  church,
+  index,
+  isCurrent,
+  isOpening,
+  disabled,
+  onOpen,
+}: ChurchCardProps) {
+  const role =
+    church.accessLevel === 'admin'
+      ? m.select_church_access_admin()
+      : m.select_church_access_member();
+  const lastOpened = church.lastOpenedAt
+    ? m.select_church_last_visit({
+        when: formatRecency({
+          instant: parseInstant({ value: church.lastOpenedAt }),
+          timeZone: church.timezone,
+          locale: getLocale(),
+        }),
+      })
+    : m.select_church_never_opened();
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={(event) => onOpen(event.currentTarget)}
+      data-testid={`select-church-option-${church.churchId}`}
+      aria-current={isCurrent ? 'true' : undefined}
+      style={{ animationDelay: `${index * 70}ms` }}
+      className={cn(
+        'group radius-surface fade-in-0 slide-in-from-bottom-3 relative flex h-full w-full animate-in flex-col overflow-hidden border border-border bg-card fill-mode-both text-left transition-[border-color,box-shadow] duration-500 ease-out hover:border-primary/35 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none motion-reduce:animate-none',
+        disabled && !isOpening ? 'opacity-60' : null,
+      )}
+    >
+      <ChurchBanner church={church} />
+      {isCurrent ? (
+        <Badge
+          variant="secondary"
+          className="absolute top-3 left-3 gap-1 bg-card/90 backdrop-blur-sm"
+        >
+          <Check aria-hidden="true" />
+          {m.select_church_current()}
+        </Badge>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-card/85 text-muted-foreground backdrop-blur-sm transition-[color,translate] duration-200 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+        >
+          <ArrowRight className="size-4" />
+        </span>
+      )}
+      {/* The logo sits on the banner's edge, framed by the card. */}
+      <span className="relative -mt-9 ml-5 inline-flex w-fit rounded-[calc(var(--radius)+2px)] bg-card p-1 shadow-sm ring-1 ring-foreground/10">
+        <ChurchLogoTile
+          name={church.name}
+          logoUrl={church.logoUrl ?? null}
+          size="lobby"
+          decorative
+        />
+      </span>
+      <span className="block space-y-1 px-5 pt-3 pb-5">
+        <span className="block text-balance font-semibold text-lg leading-snug">
+          {church.name}
+        </span>
+        {church.locality ? (
+          <span className="block text-muted-foreground text-sm">
+            {church.locality}
+          </span>
+        ) : null}
+        <span className="block text-muted-foreground text-sm">
+          {isCurrent ? role : `${role} · ${lastOpened}`}
+        </span>
+      </span>
+    </button>
+  );
 }
 
-interface AccessLabelInput {
-  accessLevel: ListActiveChurchOptions200ChurchesItem['accessLevel'];
-}
-
-function accessLabel({ accessLevel }: AccessLabelInput): string {
-  return accessLevel === 'admin'
-    ? m.select_church_access_admin()
-    : m.select_church_access_member();
-}
-
-interface AreasLabelInput {
-  availableAreas: ListActiveChurchOptions200ChurchesItem['availableAreas'];
-}
-
-interface SelectActiveChurchInput {
-  churchId: string;
-}
-
-interface SwitchChurchMutationInput {
-  availableAreas: ActiveChurchArea[];
-  churchId: string;
-  churchName: string;
-}
-
-interface NavigateAfterChurchSelectionInput {
-  destination: string;
-}
-
-function areasLabel({ availableAreas }: AreasLabelInput): string {
-  return availableAreas
-    .map((area) => (AREA_LABELS[area] ?? (() => area))())
-    .join(', ');
-}
-
+// The church lobby: outside the shell, because choosing a Church starts the
+// app fresh. Reached after sign-in and from the sidebar's church menu.
 function SelectChurchRoute() {
   const { session } = Route.useRouteContext();
   const { redirect, removedFrom } = Route.useSearch();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const signOut = useSignOut();
+  const returnTo = validateInternalReturnTarget({ target: redirect }) ?? '/app';
 
   const optionsQuery = useQuery({
     queryKey: ['active-church', 'options'],
     queryFn: () => activeChurchApi.listActiveChurchOptions(),
   });
-
-  const selectChurch = async ({
-    churchId,
-  }: SelectActiveChurchInput): Promise<void> => {
-    await activeChurchApi.selectActiveChurch({ churchId });
-  };
-
-  const navigateAfterChurchSelection = ({
-    destination,
-  }: NavigateAfterChurchSelectionInput): void => {
-    navigate({ to: destination });
-  };
-
-  const selectMutation = useMutation({
-    mutationFn: async (
-      selectChurchInput: SwitchChurchMutationInput,
-    ): Promise<void> => {
-      await switchActiveChurch({
-        availableAreas: selectChurchInput.availableAreas,
-        churchId: selectChurchInput.churchId,
-        churchName: selectChurchInput.churchName,
-        destination: redirect ?? '/app',
-        navigate: navigateAfterChurchSelection,
-        queryClient,
-        selectActiveChurch: selectChurch,
-      });
-    },
-  });
+  const chooseChurch = useChooseChurch({ destination: returnTo });
+  // The cards unmount behind the opening screen; a failed switch puts focus
+  // back on the one that was chosen.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const hasFailed = chooseChurch.isError && !chooseChurch.opening;
+  useEffect(() => {
+    if (!hasFailed || !chosenId) return;
+    document
+      .querySelector<HTMLElement>(
+        `[data-testid="select-church-option-${chosenId}"]`,
+      )
+      ?.focus();
+  }, [hasFailed, chosenId]);
+  // Arriving here from a switch that fell back to the lobby: lift its cover.
+  useEffect(() => {
+    releaseBootOpening();
+  }, []);
 
   const churches = optionsQuery.data?.churches ?? [];
+  const currentChurchId = session.data?.session.activeOrganizationId ?? null;
+  const currentChurch = churches.find(
+    (church) => church.churchId === currentChurchId,
+  );
   const userName = session.data?.user.name;
+  const intro = currentChurch
+    ? m.select_church_intro_switching({ churchName: currentChurch.name })
+    : churches.length === 1
+      ? m.select_church_intro_single()
+      : userName
+        ? m.select_church_intro_named({ name: userName })
+        : m.select_church_intro();
+
+  if (chooseChurch.opening) {
+    return (
+      <ChurchOpeningScreen
+        church={chooseChurch.opening}
+        stalled={chooseChurch.stalled}
+        onGiveUp={chooseChurch.giveUp}
+      />
+    );
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
-      <main className="w-full max-w-5xl overflow-hidden rounded-xl border bg-card">
-        <header className="flex items-center justify-between border-border border-b px-5 py-4 md:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <CalendarClock className="size-5" />
-            </div>
-            <div>
-              <p className="font-semibold text-[1.05rem] tracking-tight">
-                {m.select_church_app_name()}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {m.select_church_app_subtitle()}
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => signOut()}
+    <div className="min-h-screen">
+      <header className="flex h-(--app-topbar-h) w-full items-center justify-between gap-4 px-(--workspace-pad-x)">
+        {currentChurch ? (
+          <Link
+            to={returnTo}
+            className={cn(
+              buttonVariants({ variant: 'ghost' }),
+              '-ml-2.5 min-h-11 text-sm md:min-h-0',
+            )}
           >
-            <LogOut />
-            {m.user_menu_sign_out()}
-          </Button>
-        </header>
+            <ArrowLeft />
+            {m.select_church_back_to({ churchName: currentChurch.name })}
+          </Link>
+        ) : (
+          <>
+            <span />
+            {/* Only on the way in: from the app, signing out is in the account menu. */}
+            <Button
+              type="button"
+              variant="ghost"
+              className="-mr-2.5 min-h-11 text-sm md:min-h-0"
+              onClick={() => signOut()}
+            >
+              <LogOut />
+              {m.user_menu_sign_out()}
+            </Button>
+          </>
+        )}
+      </header>
 
-        <section className="px-5 py-6 md:px-8">
-          <h1 className="text-balance font-semibold text-2xl tracking-tight">
-            {m.select_church_title()}
-          </h1>
-          <p className="mt-2 max-w-2xl text-pretty text-muted-foreground text-sm">
-            {userName
-              ? m.select_church_intro_named({ name: userName })
-              : m.select_church_intro()}
-          </p>
-        </section>
+      <main className="w-full px-(--workspace-pad-x) pt-6 pb-16 md:pt-10">
+        <h1 className="max-w-3xl text-balance font-semibold text-3xl tracking-[-0.02em] md:text-4xl">
+          {m.select_church_title()}
+        </h1>
+        <p className="mt-3 max-w-[60ch] text-pretty text-base text-muted-foreground">
+          {intro}
+        </p>
 
         {removedFrom ? (
-          <div className="flex items-start gap-3 border-border border-y bg-amber-500/8 px-5 py-4 md:px-8">
+          <div className="radius-surface mt-6 flex items-start gap-3 bg-amber-500/8 p-4">
             <TriangleAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-500" />
             <p className="text-sm">
               {m.no_access_removed_from({ churchName: removedFrom })}
@@ -180,153 +229,58 @@ function SelectChurchRoute() {
           </div>
         ) : null}
 
-        {optionsQuery.isLoading ? (
-          <Pending
-            label={m.select_church_loading()}
-            className="space-y-3 px-5 pb-8 md:px-8"
+        {chooseChurch.isError ? (
+          <div
+            role="alert"
+            className="radius-surface mt-6 flex items-start gap-3 bg-destructive/8 p-4"
           >
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-          </Pending>
-        ) : null}
-
-        {optionsQuery.isError ? (
-          <div className="flex items-start gap-3 border-border border-y bg-destructive/8 px-5 py-4 md:px-8">
-            <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-            <p className="text-sm">{m.select_church_load_error()}</p>
-          </div>
-        ) : null}
-
-        {selectMutation.isError ? (
-          <div className="flex items-start gap-3 border-border border-y bg-destructive/8 px-5 py-4 md:px-8">
             <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
             <p className="text-sm">{m.select_church_switch_error()}</p>
           </div>
         ) : null}
 
-        {!optionsQuery.isLoading && !optionsQuery.isError ? (
-          <>
-            <div className="space-y-3 px-5 pb-6 md:hidden">
-              {churches.map((church) => (
-                <button
-                  key={church.churchId}
-                  type="button"
-                  disabled={selectMutation.isPending}
-                  data-testid={`select-church-option-${church.churchId}`}
-                  onClick={() =>
-                    selectMutation.mutate({
-                      availableAreas: church.availableAreas,
-                      churchId: church.churchId,
-                      churchName: church.name,
-                    })
-                  }
-                  className="group flex min-h-24 w-full items-center gap-4 rounded-lg border bg-card px-4 py-4 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-60"
-                >
-                  <ChurchLogoTile
-                    name={church.name}
-                    logoUrl={church.logoUrl}
-                    size="mobile"
+        <div className="mt-8 md:mt-10">
+          {optionsQuery.isLoading ? (
+            <Pending
+              label={m.select_church_loading()}
+              className="grid gap-5 sm:grid-cols-[repeat(auto-fill,minmax(17rem,22rem))]"
+            >
+              <Skeleton className="radius-surface h-44" />
+              <Skeleton className="radius-surface h-44" />
+            </Pending>
+          ) : optionsQuery.isError ? (
+            <RetryAlert
+              message={m.select_church_load_error()}
+              testId="select-church-load-error"
+              onRetry={() => optionsQuery.refetch()}
+            />
+          ) : (
+            <ul
+              aria-label={m.select_church_list_label()}
+              className="grid gap-5 sm:grid-cols-[repeat(auto-fill,minmax(17rem,22rem))]"
+            >
+              {churches.map((church, index) => (
+                <li key={church.churchId}>
+                  <ChurchCard
+                    church={church}
+                    index={index}
+                    isCurrent={church.churchId === currentChurchId}
+                    isOpening={chooseChurch.isPending}
+                    disabled={chooseChurch.isPending}
+                    onOpen={(card) => {
+                      if (church.churchId === currentChurchId) {
+                        navigate({ to: returnTo });
+                        return;
+                      }
+                      setChosenId(church.churchId);
+                      chooseChurch.choose({ church, source: card });
+                    }}
                   />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{church.name}</span>
-                    {church.locality ? (
-                      <span className="block text-muted-foreground text-xs">
-                        {church.locality}
-                      </span>
-                    ) : null}
-                    <span className="mt-1 block text-muted-foreground text-sm">
-                      {accessLabel({ accessLevel: church.accessLevel })} ·{' '}
-                      {formatLastOpened({
-                        lastOpenedAt: church.lastOpenedAt,
-                        timeZone: church.timezone,
-                      })}
-                    </span>
-                  </span>
-                  {selectMutation.isPending &&
-                  selectMutation.variables?.churchId === church.churchId ? (
-                    <Spinner className="shrink-0" />
-                  ) : (
-                    <ArrowRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" />
-                  )}
-                </button>
+                </li>
               ))}
-            </div>
-
-            <div className="hidden overflow-x-auto border-border border-y md:block">
-              <div className="min-w-[760px]">
-                <div className="grid grid-cols-[minmax(15rem,1.4fr)_minmax(9rem,0.8fr)_minmax(9rem,0.8fr)_minmax(12rem,1fr)_3rem] bg-muted/50 px-8 py-2.5 font-medium text-muted-foreground text-xs">
-                  <span>{m.select_church_col_church()}</span>
-                  <span>{m.select_church_col_access()}</span>
-                  <span>{m.select_church_col_areas()}</span>
-                  <span>{m.select_church_col_last_opened()}</span>
-                  <span />
-                </div>
-                {churches.map((church) => (
-                  <button
-                    key={church.churchId}
-                    type="button"
-                    disabled={selectMutation.isPending}
-                    data-testid={`select-church-option-${church.churchId}`}
-                    onClick={() =>
-                      selectMutation.mutate({
-                        availableAreas: church.availableAreas,
-                        churchId: church.churchId,
-                        churchName: church.name,
-                      })
-                    }
-                    className="grid min-h-20 w-full grid-cols-[minmax(15rem,1.4fr)_minmax(9rem,0.8fr)_minmax(9rem,0.8fr)_minmax(12rem,1fr)_3rem] items-center border-border border-t px-8 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-60"
-                  >
-                    <span className="flex items-center gap-3">
-                      <ChurchLogoTile
-                        name={church.name}
-                        logoUrl={church.logoUrl}
-                        size="desktop"
-                      />
-                      <span>
-                        <span className="block font-semibold">
-                          {church.name}
-                        </span>
-                        {church.locality ? (
-                          <span className="block text-muted-foreground text-xs">
-                            {church.locality}
-                          </span>
-                        ) : null}
-                        <span className="block text-muted-foreground text-xs">
-                          {church.timezone}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="text-sm">
-                      {accessLabel({ accessLevel: church.accessLevel })}
-                    </span>
-                    <span className="text-sm">
-                      {areasLabel({ availableAreas: church.availableAreas })}
-                    </span>
-                    <span className="text-muted-foreground text-sm">
-                      {formatLastOpened({
-                        lastOpenedAt: church.lastOpenedAt,
-                        timeZone: church.timezone,
-                      })}
-                    </span>
-                    <span className="flex size-8 items-center justify-center rounded-md text-muted-foreground">
-                      {selectMutation.isPending &&
-                      selectMutation.variables?.churchId === church.churchId ? (
-                        <Spinner />
-                      ) : (
-                        <ArrowRight className="size-4" />
-                      )}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        ) : null}
-
-        <footer className="px-5 py-4 text-muted-foreground text-sm md:px-8">
-          {m.select_church_footer()}
-        </footer>
+            </ul>
+          )}
+        </div>
       </main>
     </div>
   );

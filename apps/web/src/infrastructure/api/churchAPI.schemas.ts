@@ -11984,6 +11984,9 @@ export type ListPeople200ItemsItem = {
   ministries: ListPeople200ItemsItemMinistriesItem[];
 };
 
+/**
+ * Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
+ */
 export type ListPeople200Counts = {
   /**
      * @minimum -9007199254740991
@@ -12024,6 +12027,7 @@ export type ListPeople200Options = {
 export type ListPeople200 = {
   items: ListPeople200ItemsItem[];
   nextCursor?: string;
+  /** Members in the caller's scope, ignoring the filters and the cursor. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
   counts: ListPeople200Counts;
   options: ListPeople200Options;
 };
@@ -13018,22 +13022,22 @@ export type ListPublicChurchEvents429 = {
   message: string;
 };
 
-export type GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemStatus = typeof GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemStatus[keyof typeof GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemStatus];
+export type GetVolunteerDashboard200UpcomingAssignmentsItemStatus = typeof GetVolunteerDashboard200UpcomingAssignmentsItemStatus[keyof typeof GetVolunteerDashboard200UpcomingAssignmentsItemStatus];
 
 
-export const GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemStatus = {
+export const GetVolunteerDashboard200UpcomingAssignmentsItemStatus = {
   pending: 'pending',
 } as const;
 
-export type GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemTimingState = typeof GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemTimingState[keyof typeof GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemTimingState];
+export type GetVolunteerDashboard200UpcomingAssignmentsItemTimingState = typeof GetVolunteerDashboard200UpcomingAssignmentsItemTimingState[keyof typeof GetVolunteerDashboard200UpcomingAssignmentsItemTimingState];
 
 
-export const GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemTimingState = {
+export const GetVolunteerDashboard200UpcomingAssignmentsItemTimingState = {
   in_progress: 'in_progress',
   upcoming: 'upcoming',
 } as const;
 
-export type GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItem = {
+export type GetVolunteerDashboard200UpcomingAssignmentsItem = {
   assignmentId: string;
   eventTimeBlockId: string;
   shiftId: string;
@@ -13045,19 +13049,13 @@ export type GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItem 
   startTime: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   endTime: string;
-  status: GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemStatus;
-  timingState: GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItemTimingState;
-};
-
-export type GetVolunteerDashboard200UpcomingAssignmentGroupsItem = {
+  status: GetVolunteerDashboard200UpcomingAssignmentsItemStatus;
+  timingState: GetVolunteerDashboard200UpcomingAssignmentsItemTimingState;
+  swapRequested: boolean;
   eventId: string;
   eventTitle: string;
   ministryId: string;
   ministryName: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  eventStart: string;
-  hasPendingResponse: boolean;
-  assignments: GetVolunteerDashboard200UpcomingAssignmentGroupsItemAssignmentsItem[];
 };
 
 export type GetVolunteerDashboard200NextAssignmentStatus = typeof GetVolunteerDashboard200NextAssignmentStatus[keyof typeof GetVolunteerDashboard200NextAssignmentStatus];
@@ -13092,6 +13090,7 @@ export type GetVolunteerDashboard200NextAssignment = {
   endTime: string;
   status: GetVolunteerDashboard200NextAssignmentStatus;
   timingState: GetVolunteerDashboard200NextAssignmentTimingState;
+  swapRequested: boolean;
   eventId: string;
   eventTitle: string;
   ministryId: string;
@@ -13476,14 +13475,43 @@ export type GetVolunteerDashboard200MinistryOptionsItem = {
   name: string;
 };
 
+export type GetVolunteerDashboard200ServingHistoryItemShiftsItem = {
+  assignmentId: string;
+  eventTitle: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  startTime: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endTime: string;
+  roleName: string;
+  sectorName: string;
+};
+
 export type GetVolunteerDashboard200ServingHistoryItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   month: string;
   served: number;
+  shifts: GetVolunteerDashboard200ServingHistoryItemShiftsItem[];
+};
+
+export type GetVolunteerDashboard200ScheduledByMonthItemShiftsItem = {
+  assignmentId: string;
+  eventTitle: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  startTime: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endTime: string;
+  roleName: string;
+  sectorName: string;
+};
+
+export type GetVolunteerDashboard200ScheduledByMonthItem = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  month: string;
+  shifts: GetVolunteerDashboard200ScheduledByMonthItemShiftsItem[];
 };
 
 export type GetVolunteerDashboard200 = {
-  upcomingAssignmentGroups: GetVolunteerDashboard200UpcomingAssignmentGroupsItem[];
+  upcomingAssignments: GetVolunteerDashboard200UpcomingAssignmentsItem[];
   /** @nullable */
   nextAssignment: GetVolunteerDashboard200NextAssignment;
   unreadNotificationCount: number;
@@ -13491,6 +13519,7 @@ export type GetVolunteerDashboard200 = {
   defaultMinistryId?: string;
   ministryOptions: GetVolunteerDashboard200MinistryOptionsItem[];
   servingHistory: GetVolunteerDashboard200ServingHistoryItem[];
+  scheduledByMonth: GetVolunteerDashboard200ScheduledByMonthItem[];
 };
 
 export type GetVolunteerDashboard401 = {
@@ -13630,11 +13659,30 @@ export type GetAssignmentDetail503 = {
 export type GetMinistryScheduleParams = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  eventId?: string;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  sectorId?: string;
+  mine?: GetMinistryScheduleMine;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  search?: string;
 };
+
+export type GetMinistryScheduleMine = typeof GetMinistryScheduleMine[keyof typeof GetMinistryScheduleMine];
+
+
+export const GetMinistryScheduleMine = {
+  true: 'true',
+} as const;
 
 export type GetMinistrySchedule200EventsItemRowsItem = {
   shiftId: string;
-  shiftLabel: string;
+  sectorId: string;
+  /** @nullable */
+  shiftLabel: string | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   shiftStart: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -13643,6 +13691,8 @@ export type GetMinistrySchedule200EventsItemRowsItem = {
   roleName: string;
   cancelled: boolean;
   volunteerDisplayName?: string;
+  isYou: boolean;
+  assignmentId?: string;
 };
 
 export type GetMinistrySchedule200EventsItem = {
@@ -13657,6 +13707,46 @@ export type GetMinistrySchedule200EventsItem = {
   rows: GetMinistrySchedule200EventsItemRowsItem[];
 };
 
+export type GetMinistrySchedule200Counts = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  yourShifts: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  events: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  openPlaces: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  people: number;
+};
+
+export type GetMinistrySchedule200OptionsDatesItem = {
+  eventId: string;
+  title: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  start: string;
+};
+
+export type GetMinistrySchedule200OptionsSectorsItem = {
+  id: string;
+  name: string;
+};
+
+export type GetMinistrySchedule200Options = {
+  dates: GetMinistrySchedule200OptionsDatesItem[];
+  sectors: GetMinistrySchedule200OptionsSectorsItem[];
+};
+
 export type GetMinistrySchedule200 = {
   ministryId: string;
   ministryName: string;
@@ -13664,6 +13754,8 @@ export type GetMinistrySchedule200 = {
   cycleName: string;
   published: boolean;
   events: GetMinistrySchedule200EventsItem[];
+  counts: GetMinistrySchedule200Counts;
+  options: GetMinistrySchedule200Options;
 };
 
 export type GetMinistrySchedule401 = {

@@ -14,6 +14,9 @@ const { getActiveChurchStatus, listActiveChurchOptions, selectActiveChurch } =
   activeChurchApiMock;
 const listCycles = vi.fn();
 
+const reloadInto = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
+
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
@@ -142,7 +145,7 @@ describe('switch-church-confirm route', () => {
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
     );
 
-    const { router } = renderConfirm(
+    renderConfirm(
       '/app/switch-church-confirm?target=church-b&redirect=%2Fapp%2Fcycles',
     );
 
@@ -156,8 +159,14 @@ describe('switch-church-confirm route', () => {
     await waitFor(() => {
       expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-b' });
     });
+    // The app reloads into the target Church; until it does, the opening screen covers it.
+    expect(
+      screen.getByText(
+        m.church_opening({ churchName: 'Comunidade Esperança' }),
+      ),
+    ).toBeVisible();
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/app/cycles');
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app/cycles' });
     });
   });
 
@@ -175,7 +184,7 @@ describe('switch-church-confirm route', () => {
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
     );
 
-    const { router } = renderConfirm(
+    renderConfirm(
       '/app/switch-church-confirm?target=church-b&redirect=%2Fapp%2Fcycles%2Fcycle-1',
     );
 
@@ -190,7 +199,7 @@ describe('switch-church-confirm route', () => {
       expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-b' });
     });
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/app');
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' });
     });
   });
 
@@ -230,10 +239,16 @@ describe('switch-church-confirm route', () => {
     getActiveChurchStatus.mockResolvedValue(
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
     );
-    await user.click(switchButton);
+    // The opening screen stood in for the card while the first try ran, so
+    // the button is a new element now.
+    await user.click(
+      screen.getByRole('button', {
+        name: m.switch_church_switch({ churchName: 'Comunidade Esperança' }),
+      }),
+    );
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/app/cycles');
+      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app/cycles' });
     });
     expect(selectActiveChurch).toHaveBeenCalledTimes(2);
   });
@@ -271,6 +286,18 @@ describe('switch-church-confirm route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(router.state.location.search).toEqual({ accessDenied: true });
+  });
+
+  it('opens the page without asking when the link is for the Church already active', async () => {
+    const { router } = renderConfirm(
+      '/app/switch-church-confirm?target=church-a&redirect=%2Fapp%2Fcycles',
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/cycles');
+    });
+    expect(screen.queryByText(m.switch_church_title())).toBeNull();
+    expect(selectActiveChurch).not.toHaveBeenCalled();
   });
 
   it('shows an error message when the Church list fails to load', async () => {

@@ -17,11 +17,20 @@ import {
   callerCapabilitiesApiMock,
   callerCapabilitiesFixture,
 } from '@/tests/setup/caller-capabilities';
+import { notificationsApi } from '@/utils/api-instances';
 
 const volunteerApi = vi.hoisted(() => ({
   listAvailabilityChecks: vi.fn(),
   getVolunteerDashboard: vi.fn(),
+  getAvailabilityCheck: vi.fn(),
 }));
+// Home greets the signed-in person; the real session store's cleanup timer would outlive the test environment.
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
+  },
+}));
+
 vi.mock('@/utils/api-instances', async () => ({
   activeChurchApi: (await import('@/tests/setup/active-church'))
     .activeChurchApiMock,
@@ -99,6 +108,32 @@ const assignment = (id: string, day: number, swapRequested = false) => ({
   swapRequested,
 });
 
+/** A whole dashboard response: nothing ahead or served unless a test says so. */
+const dashboard = (
+  overrides: Partial<
+    Awaited<ReturnType<typeof volunteerApi.getVolunteerDashboard>>
+  >,
+) => ({
+  nextAssignment: null,
+  upcomingAssignments: [],
+  unreadNotificationCount: 0,
+  notificationPreview: [],
+  ministryOptions: [],
+  servingHistory: [],
+  scheduledByMonth: [],
+  ...overrides,
+});
+
+/** A shift as a month's detail lists it, on the given day. */
+const monthShift = (id: string, day: string) => ({
+  assignmentId: id,
+  eventTitle: 'Sunday',
+  startTime: `${day}T13:30:00.000Z`,
+  endTime: `${day}T15:00:00.000Z`,
+  roleName: 'Teacher',
+  sectorName: 'Room',
+});
+
 const SERVING = { hasVolunteerMembership: true };
 
 function givenServing(
@@ -112,6 +147,8 @@ function givenServing(
 describe('Home serving widgets', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Home keeps its dashboard on the device; each test starts without one.
+    localStorage.clear();
     setTestClock({
       instant: parseInstant({ value: '2026-10-10T12:00:00.000Z' }),
     });
@@ -119,10 +156,12 @@ describe('Home serving widgets', () => {
       churches: [{ churchId: DEFAULT_CHURCH_ID, name: 'St. Peter', areas: [] }],
     });
     volunteerApi.listAvailabilityChecks.mockResolvedValue({ checks: [] });
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      upcomingAssignmentGroups: [],
-      nextAssignment: null,
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        upcomingAssignments: [],
+        nextAssignment: null,
+      }),
+    );
   });
 
   it('splits next assignment, pending checks and upcoming into server-ordered widgets', async () => {
@@ -135,18 +174,16 @@ describe('Home serving widgets', () => {
       ],
     });
     const first = assignment('a-1', 11);
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      nextAssignment: first,
-      upcomingAssignmentGroups: [
-        {
-          eventId: 'e',
-          eventTitle: 'Sunday',
-          ministryId: 'kids',
-          ministryName: 'Kids',
-          assignments: [first, assignment('a-2', 12), assignment('a-3', 13)],
-        },
-      ],
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: first,
+        upcomingAssignments: [
+          first,
+          assignment('a-2', 12),
+          assignment('a-3', 13),
+        ],
+      }),
+    );
     renderHomePage();
 
     const widget = async (title: string) =>
@@ -160,10 +197,14 @@ describe('Home serving widgets', () => {
 
     const next = await widget(m.home_next_assignment());
     await within(next).findByRole('link', { name: 'Sunday' });
+    // The title and "Ver escala"; asking for a swap lives on the shift page, not Home.
     expect(hrefs(next)).toEqual([
       '/app/my-schedule/a-1',
       '/app/my-schedule/a-1',
     ]);
+    expect(within(next).queryByText(m.swap_ask())).not.toBeInTheDocument();
+    // Live: the shift is tomorrow, so it says so with its start time.
+    expect(within(next).getByText(m.home_live_tomorrow())).toBeVisible();
     expect(within(next).getByText(/^domingo, 11 de outubro · /)).toBeVisible();
     expect(within(next).getByText('Kids a-1 · Room · Teacher')).toBeVisible();
 
@@ -173,10 +214,18 @@ describe('Home serving widgets', () => {
     expect(volunteerApi.listAvailabilityChecks.mock.calls).toEqual([
       [{ state: 'pending' }],
     ]);
+    // The overdue check leads Home in the Priority line, so the card does not ask for it again.
+    expect(
+      screen.getByText(
+        m.home_priority_check_overdue({
+          ministryName: 'Ministry late',
+          cycleName: 'Cycle late',
+        }),
+      ),
+    ).toBeVisible();
     expect(hrefs(checks)).toEqual([
       '/app/availability/open',
       '/app/availability/soon',
-      '/app/availability/late',
     ]);
     // Each check row is one link naming its Ministry, Cycle and the action.
     expect(
@@ -184,7 +233,7 @@ describe('Home serving widgets', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(
-      ['open', 'soon', 'late'].map((id) =>
+      ['open', 'soon'].map((id) =>
         expect.stringMatching(
           new RegExp(
             `^Ministry ${id} · Cycle ${id}.*${m.home_answer_availability()}$`,
@@ -192,21 +241,29 @@ describe('Home serving widgets', () => {
         ),
       ),
     );
-    expect(within(checks).getByText('3')).toBeVisible();
+    expect(within(checks).getByText('2')).toBeVisible();
     const deadline = (day: string) =>
       checks.querySelector(`time[datetime="${day}"]`)?.parentElement;
-    expect(deadline('2026-10-01')).toHaveClass('text-destructive');
-    expect(deadline('2026-10-13')).toHaveClass('text-primary');
+    // A deadline in the last days reads amber, with its countdown.
+    expect(deadline('2026-10-13')).toHaveClass('text-amber-700');
+    expect(
+      within(checks).getByText(m.home_deadline_days_left({ count: 3 })),
+    ).toBeVisible();
     expect(deadline('2026-10-20')).not.toHaveClass('text-destructive');
-    expect(deadline('2026-10-20')).not.toHaveClass('text-primary');
+    expect(deadline('2026-10-20')).not.toHaveClass('text-amber-700');
     expect(
       within(checks).getByText(
         m.availability_list_answer_by({ date: 'terça-feira, 20 de outubro' }),
       ),
     ).toBeVisible();
 
-    // The next assignment is not repeated in the upcoming list.
+    // The next assignment is not repeated in the upcoming list, which reads by week.
     const upcoming = await widget(m.home_upcoming_assignments());
+    expect(
+      within(upcoming).getByRole('heading', {
+        name: m.home_agenda_next_week(),
+      }),
+    ).toBeVisible();
     expect(hrefs(upcoming)).toEqual([
       '/app/my-schedule',
       '/app/my-schedule/a-2',
@@ -217,45 +274,34 @@ describe('Home serving widgets', () => {
     ).toHaveAttribute('href', '/app/my-schedule');
   });
 
-  it('shows the next assignment as the hero and leaves out widgets with nothing to show', async () => {
+  it('shows the next assignment as the hero and says what will arrive in the empty cards', async () => {
     givenServing();
     const first = assignment('a-1', 11);
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      nextAssignment: first,
-      upcomingAssignmentGroups: [
-        {
-          eventId: 'e',
-          eventTitle: 'Sunday',
-          ministryId: 'kids',
-          ministryName: 'Kids',
-          assignments: [first],
-        },
-      ],
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: first,
+        upcomingAssignments: [first],
+      }),
+    );
     renderHomePage();
 
     expect(await screen.findByRole('link', { name: 'Sunday' })).toHaveAttribute(
       'href',
       '/app/my-schedule/a-1',
     );
-    expect(screen.getByText(m.home_next_tomorrow())).toBeVisible();
-    expect(
-      screen.queryByRole('heading', { name: m.home_upcoming_assignments() }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: m.home_pending_checks() }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(m.home_serving_all_clear()),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText(m.home_live_tomorrow())).toBeVisible();
+    expect(screen.getByText(m.home_agenda_empty_title())).toBeVisible();
+    expect(screen.getByText(m.home_checks_empty_title())).toBeVisible();
   });
 
   it('opens the next assignment, whatever its status, without asking for a response', async () => {
     givenServing();
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      nextAssignment: { ...assignment('a-1', 11), status: 'pending' },
-      upcomingAssignmentGroups: [],
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: { ...assignment('a-1', 11), status: 'pending' },
+        upcomingAssignments: [],
+      }),
+    );
     renderHomePage();
     expect(
       await screen.findByRole('link', { name: m.home_open_assignment() }),
@@ -269,31 +315,31 @@ describe('Home serving widgets', () => {
     });
     renderHomePage();
 
-    expect(await screen.findByText('Ministry open · Cycle open')).toBeVisible();
+    // One check is asked for once, by the Priority line; no card repeats it.
     expect(
-      screen.queryByRole('heading', { name: m.home_next_assignment() }),
-    ).not.toBeInTheDocument();
+      await screen.findByText(
+        m.home_priority_check_pending({
+          ministryName: 'Ministry open',
+          cycleName: 'Cycle open',
+        }),
+      ),
+    ).toBeVisible();
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.queryByRole('heading', { name: m.home_pending_checks() }),
     ).not.toBeInTheDocument();
+    // No next shift: the card stays and says how one will arrive.
+    expect(screen.getByText(m.home_next_empty_title())).toBeVisible();
   });
 
-  it('says once, in one quiet line, that nothing waits', async () => {
+  it('keeps every card when nothing waits, each saying what will arrive there', async () => {
     givenServing();
     renderHomePage();
 
-    expect(await screen.findByText(m.home_serving_all_clear())).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: m.nav_my_schedule() }),
-    ).toHaveAttribute('href', '/app/my-schedule');
-    for (const title of [
-      m.home_next_assignment(),
-      m.home_pending_checks(),
-      m.home_upcoming_assignments(),
-    ])
-      expect(
-        screen.queryByRole('heading', { name: title }),
-      ).not.toBeInTheDocument();
+    expect(await screen.findByText(m.home_next_empty_title())).toBeVisible();
+    expect(screen.getByText(m.home_checks_empty_title())).toBeVisible();
+    expect(screen.getByText(m.home_agenda_empty_title())).toBeVisible();
+    // The empty months still show, with the note over them.
+    expect(screen.getByText(m.home_serving_empty())).toBeVisible();
   });
 
   it('fails each read independently and retries it without masquerading as empty', async () => {
@@ -305,22 +351,31 @@ describe('Home serving widgets', () => {
     renderHomePage();
 
     expect(await screen.findByText(m.my_schedule_load_error())).toBeVisible();
-    expect(screen.getByText('Ministry open · Cycle open')).toBeVisible();
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.getByText(
+        m.home_priority_check_pending({
+          ministryName: 'Ministry open',
+          cycleName: 'Cycle open',
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.home_next_empty_title()),
     ).not.toBeInTheDocument();
 
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      nextAssignment: assignment('a-1', 11),
-      upcomingAssignmentGroups: [],
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: assignment('a-1', 11),
+        upcomingAssignments: [],
+      }),
+    );
     // Nothing is known to be upcoming while the read has failed, so that widget is left out.
     expect(
       screen.queryByRole('heading', { name: m.home_upcoming_assignments() }),
     ).not.toBeInTheDocument();
-    // The next-assignment and serving-history widgets share the failed read; either retry refetches it.
+    // Only the next-assignment widget owns the failed read and its retry.
     const retries = screen.getAllByRole('button', { name: m.home_retry() });
-    expect(retries).toHaveLength(2);
+    expect(retries).toHaveLength(1);
     await userEvent.click(retries[0] as HTMLElement);
     expect(await screen.findByText(/Kids a-1/)).toBeVisible();
   });
@@ -333,13 +388,11 @@ describe('Home serving widgets', () => {
     renderHomePage();
 
     expect(await screen.findByText(m.availability_list_error())).toBeVisible();
-    // A failed read never reads as "nothing pending", and there is no next assignment to show.
+    // A failed read never reads as "nothing pending"; the next-shift read did succeed, with no shift.
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.queryByText(m.home_checks_empty_title()),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: m.home_next_assignment() }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText(m.home_next_empty_title())).toBeVisible();
   });
 
   it('shows loading states while the reads resolve', async () => {
@@ -356,9 +409,9 @@ describe('Home serving widgets', () => {
     expect(
       screen.getByRole('status', { name: m.my_schedule_loading() }),
     ).toBeVisible();
-    // Unknown is not empty: the quiet line waits for both reads.
+    // Unknown is not empty: no card says "nothing" while its read loads.
     expect(
-      screen.queryByText(m.home_serving_all_clear()),
+      screen.queryByText(m.home_next_empty_title()),
     ).not.toBeInTheDocument();
   });
 
@@ -377,10 +430,12 @@ describe('Home serving widgets', () => {
     loading.unmount();
 
     const first = assignment('a-1', 11);
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      upcomingAssignmentGroups: [],
-      nextAssignment: first,
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        upcomingAssignments: [],
+        nextAssignment: first,
+      }),
+    );
     const { queryClient } = renderHomePage({
       queryClient: new QueryClient(),
     });
@@ -400,13 +455,13 @@ describe('Home serving widgets', () => {
   it('serves a mixed persona and never reads for a non-serving caller', async () => {
     givenServing({ isChurchAdmin: true, hasVolunteerMembership: true });
     renderHomePage();
-    await screen.findByText(m.home_serving_all_clear());
+    await screen.findByText(m.home_next_empty_title());
 
     volunteerApi.listAvailabilityChecks.mockClear();
     volunteerApi.getVolunteerDashboard.mockClear();
     givenServing({ isChurchAdmin: true });
     renderHomePage({ queryClient: new QueryClient() });
-    await screen.findByRole('heading', { name: m.home_section_church() });
+    await screen.findByRole('heading', { name: m.home_people_group() });
     expect(volunteerApi.listAvailabilityChecks).not.toHaveBeenCalled();
     expect(volunteerApi.getVolunteerDashboard).not.toHaveBeenCalled();
   });
@@ -417,7 +472,7 @@ describe('Home serving widgets', () => {
       defaultOptions: { queries: { retry: false } },
     });
     renderHomePage({ queryClient });
-    await screen.findByText(m.home_serving_all_clear());
+    await screen.findByText(m.home_next_empty_title());
 
     await waitFor(() =>
       expect(
@@ -436,22 +491,16 @@ describe('Home serving widgets', () => {
   it('lists a pending upcoming assignment without a response label', async () => {
     givenServing();
     const next = assignment('a-1', 11);
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      nextAssignment: next,
-      upcomingAssignmentGroups: [
-        {
-          eventId: 'e',
-          eventTitle: 'Sunday',
-          ministryId: 'kids',
-          ministryName: 'Kids',
-          assignments: [
-            next,
-            { ...assignment('a-2', 12), status: 'pending' as const },
-            assignment('a-3', 13),
-          ],
-        },
-      ],
-    });
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: next,
+        upcomingAssignments: [
+          next,
+          { ...assignment('a-2', 12), status: 'pending' as const },
+          assignment('a-3', 13),
+        ],
+      }),
+    );
     renderHomePage();
 
     const upcoming = (
@@ -474,50 +523,231 @@ describe('Home serving widgets', () => {
     expect(within(upcoming).queryByText(/recusad/i)).not.toBeInTheDocument();
   });
 
-  it('shows the serving history by month and the ministries served in', async () => {
+  it("names the other shifts of the next shift's day there, not in the agenda", async () => {
     givenServing();
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      upcomingAssignmentGroups: [],
-      nextAssignment: null,
-      ministryOptions: [
-        { id: 'kids', name: 'Kids' },
-        { id: 'media', name: 'Media' },
-      ],
-      servingHistory: [
-        { month: '2026-09-01', served: 2 },
-        { month: '2026-10-01', served: 3 },
-      ],
-    });
+    const first = assignment('a-1', 11);
+    const evening = {
+      ...assignment('a-4', 11),
+      startTime: '2026-10-11T21:30:00.000Z',
+      endTime: '2026-10-11T23:00:00.000Z',
+      roleName: 'Leader',
+    };
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: first,
+        upcomingAssignments: [first, evening, assignment('a-2', 20)],
+      }),
+    );
     renderHomePage();
-    const total = await screen.findByText(m.home_serving_total());
-    const widget = total.closest('section') as HTMLElement;
-    expect(total.nextElementSibling).toHaveTextContent(/^5$/);
+
+    const next = (
+      await screen.findByRole('heading', { name: m.home_next_assignment() })
+    ).closest('section') as HTMLElement;
+    expect(await within(next).findByText(m.home_same_day())).toBeVisible();
     expect(
-      within(widget).getByRole('heading', { name: m.home_serving_title() }),
-    ).toBeInTheDocument();
+      within(next).getByRole('link', { name: /^18:30–20:00\s*Leader$/ }),
+    ).toHaveAttribute('href', '/app/my-schedule/a-4');
+    const agenda = (
+      await screen.findByRole('heading', {
+        name: m.home_upcoming_assignments(),
+      })
+    ).closest('section') as HTMLElement;
     expect(
-      within(widget).getByText(
-        m.home_serving_month({ month: 'set', count: 2 }),
-      ),
-    ).toBeInTheDocument();
+      within(agenda)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/app/my-schedule', '/app/my-schedule/a-2']);
     expect(
-      within(widget).getByText(
-        m.home_serving_month({ month: 'out', count: 3 }),
-      ),
-    ).toBeInTheDocument();
-    expect(within(widget).getByText('Kids')).toBeInTheDocument();
-    expect(within(widget).getByText('Media')).toBeInTheDocument();
+      within(agenda).getByRole('heading', {
+        name: m.home_agenda_week_of({ date: '18 out' }),
+      }),
+    ).toBeVisible();
   });
 
-  it('explains the empty serving history', async () => {
+  it('marks a shift whose swap is already asked for', async () => {
     givenServing();
-    volunteerApi.getVolunteerDashboard.mockResolvedValue({
-      upcomingAssignmentGroups: [],
-      nextAssignment: null,
-      ministryOptions: [],
-      servingHistory: [{ month: '2026-10-01', served: 0 }],
+    const first = assignment('a-1', 11, true);
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: first,
+        upcomingAssignments: [],
+      }),
+    );
+    renderHomePage();
+
+    const next = (
+      await screen.findByRole('heading', { name: m.home_next_assignment() })
+    ).closest('section') as HTMLElement;
+    expect(
+      await within(next).findByText(m.my_schedule_swap_requested()),
+    ).toBeVisible();
+  });
+
+  it('shows serving facts: six-month total, monthly average and what is scheduled', async () => {
+    givenServing();
+    const first = assignment('a-1', 20);
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: first,
+        upcomingAssignments: [first, assignment('a-2', 27)],
+        ministryOptions: [{ id: 'kids', name: 'Kids' }],
+        servingHistory: (
+          [
+            ['2026-05-01', []],
+            ['2026-06-01', ['2026-06-07']],
+            ['2026-07-01', ['2026-07-05', '2026-07-12']],
+            ['2026-08-01', []],
+            ['2026-09-01', ['2026-09-06', '2026-09-13', '2026-09-20']],
+            ['2026-10-01', ['2026-10-04', '2026-10-05', '2026-10-06']],
+          ] as const
+        ).map(([month, days]) => ({
+          month,
+          served: days.length,
+          shifts: days.map((day) => monthShift(`served-${day}`, day)),
+        })),
+        // Uncapped: November's shift is beyond the upcoming list.
+        scheduledByMonth: [
+          {
+            month: '2026-10-01',
+            shifts: [
+              monthShift('a-1', '2026-10-20'),
+              monthShift('a-2', '2026-10-27'),
+            ],
+          },
+          { month: '2026-11-01', shifts: [monthShift('a-9', '2026-11-08')] },
+        ],
+      }),
+    );
+    renderHomePage();
+
+    const stats = (
+      await screen.findByRole('heading', { name: m.home_serving_title() })
+    ).closest('section') as HTMLElement;
+    const fact = (label: string) =>
+      within(stats).getByText(label).nextElementSibling?.textContent;
+    expect(fact(m.home_stats_total())).toBe('9');
+    expect(fact(m.home_stats_average())).toBe('1,5');
+    expect(fact(m.home_stats_scheduled())).toBe('3');
+    // October: three served, two still ahead; a month opens its detail.
+    expect(
+      within(stats).getByRole('button', {
+        name: m.home_serving_month_label({
+          month: 'Outubro 2026',
+          served: m.home_serving_detail_served_other({ count: 3 }),
+          upcoming: m.home_serving_detail_scheduled_other({ count: 2 }),
+        }),
+      }),
+    ).toBeVisible();
+    // A single shift reads singular.
+    expect(
+      within(stats).getByRole('button', {
+        name: m.home_serving_month_label({
+          month: 'Novembro 2026',
+          served: m.home_serving_detail_served_other({ count: 0 }),
+          upcoming: m.home_serving_detail_scheduled_one(),
+        }),
+      }),
+    ).toBeVisible();
+    expect(within(stats).getByText('Kids')).toBeVisible();
+
+    // October's detail: its five days, three at first, the rest on request.
+    await userEvent.click(
+      within(stats).getByRole('button', { name: /^Outubro 2026/ }),
+    );
+    const detail = await screen.findByRole('dialog');
+    const days = () => within(detail).getAllByRole('heading', { level: 4 });
+    expect(days()).toHaveLength(3);
+    await userEvent.click(
+      within(detail).getByRole('button', {
+        name: m.home_serving_detail_more(),
+      }),
+    );
+    expect(days()).toHaveLength(5);
+    expect(
+      within(detail).queryByRole('button', {
+        name: m.home_serving_detail_more(),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows what changed, newest first, each opening where it points', async () => {
+    givenServing();
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items: [
+        {
+          id: 'n-1',
+          kind: 'swap_request_answered',
+          createdAt: '2026-10-09T12:00:00.000Z',
+          data: {
+            assignmentId: 'a-9',
+            ministryId: 'kids',
+            ministryName: 'Kids',
+            leaderName: 'Ana',
+            churchTimezone: 'America/Sao_Paulo',
+            outcome: 'kept',
+            shift: {
+              eventTitle: 'Sunday',
+              roleName: 'Teacher',
+              sectorName: 'Room',
+              startsAt: '2026-10-11T13:30:00.000Z',
+              endsAt: '2026-10-11T15:00:00.000Z',
+            },
+          },
+        },
+      ],
+      unreadCount: 1,
+    } as unknown as Awaited<
+      ReturnType<typeof notificationsApi.getNotifications>
+    >);
+    renderHomePage();
+
+    const updates = (
+      await screen.findByRole('heading', { name: m.home_updates_title() })
+    ).closest('section') as HTMLElement;
+    await within(updates).findByText(
+      m.notification_swap_request_answered_title(),
+    );
+    expect(
+      within(updates)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/app/notifications', '/app/my-schedule/a-9']);
+    expect(within(updates).getByText('1')).toBeVisible();
+  });
+  it('shows the availability request in Priority: what is asked and the days left', async () => {
+    givenServing();
+    volunteerApi.listAvailabilityChecks.mockResolvedValue({
+      checks: [check('open', 'pending', '2026-10-13')],
+    });
+    volunteerApi.getAvailabilityCheck.mockResolvedValue({
+      id: 'open',
+      answerBy: '2026-10-13',
+      counts: { openDays: 2, pastDays: 0, publishedDays: 0, openShifts: 3 },
+      days: [
+        { date: '2026-11-01', state: 'open', shifts: [] },
+        { date: '2026-11-04', state: 'open', shifts: [] },
+        { date: '2026-10-01', state: 'past', shifts: [] },
+      ],
     });
     renderHomePage();
-    expect(await screen.findByText(m.home_serving_empty())).toBeInTheDocument();
+
+    const priority = (
+      await screen.findByRole('heading', { name: m.home_priority() })
+    ).closest('section') as HTMLElement;
+    expect(
+      await within(priority).findByText(
+        `${m.home_priority_shifts_other({ count: 3 })} ${m.home_priority_days_other({ count: 2 })}`,
+      ),
+    ).toBeVisible();
+    // Three days left to answer, by the deadline.
+    expect(within(priority).getByText('3')).toBeVisible();
+    expect(
+      within(priority).getByText(m.home_priority_left_unit_other()),
+    ).toBeVisible();
+    // Only the days still open are shown.
+    expect(within(priority).getAllByText('nov')).toHaveLength(2);
+    expect(
+      within(priority).getByRole('link', { name: m.home_priority_answer() }),
+    ).toHaveAttribute('href', '/app/availability/open');
   });
 });

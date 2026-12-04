@@ -15,6 +15,7 @@ const GUARD_LABELS = [
   'bun-version',
   'constitution-version',
   'list-order',
+  'english-identifiers',
 ];
 
 const webSteps = () =>

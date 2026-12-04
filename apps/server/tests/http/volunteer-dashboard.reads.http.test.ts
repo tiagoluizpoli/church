@@ -1,4 +1,10 @@
-import { event, eventTimeBlock, ministryParticipation, role } from '@church/db';
+import {
+  event,
+  eventTimeBlock,
+  ministryParticipation,
+  role,
+  swapRequest,
+} from '@church/db';
 import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -217,7 +223,7 @@ async function seedWorld() {
     return { assignment, roleId: servedRoleId };
   };
 
-  return { serve };
+  return { serve, churchId, me };
 }
 
 async function readDashboard() {
@@ -225,17 +231,24 @@ async function readDashboard() {
   expect(response.statusCode, response.body).toBe(200);
   return response.json() as {
     nextAssignment: { assignmentId: string } | null;
-    servingHistory: { month: string; served: number }[];
-    upcomingAssignmentGroups: {
+    servingHistory: {
+      month: string;
+      served: number;
+      shifts: { assignmentId: string; eventTitle: string; roleName: string }[];
+    }[];
+    scheduledByMonth: { month: string; shifts: { eventTitle: string }[] }[];
+    upcomingAssignments: {
+      assignmentId: string;
       eventTitle: string;
-      assignments: { assignmentId: string; roleName: string }[];
+      roleName: string;
+      swapRequested: boolean;
     }[];
   };
 }
 
 describe('GET /volunteer/dashboard reads (database-backed)', () => {
   it('lists live published work and counts six Church months of serving', async () => {
-    const { serve } = await seedWorld();
+    const { serve, churchId, me } = await seedWorld();
     // 31 January 23:00 in São Paulo is before the window, 1 February 00:00 opens it.
     await serve({ title: 'Before', start: '2030-02-01T02:00:00.000Z' });
     await serve({ title: 'Opening', start: '2030-02-01T03:00:00.000Z' });
@@ -285,9 +298,28 @@ describe('GET /volunteer/dashboard reads (database-backed)', () => {
       .set({ archivedAt: new Date(NOW) })
       .where(eq(role.id, next.roleId));
 
+    // An open Swap request flags its shift; the leader has not answered yet.
+    await db.insert(swapRequest).values({
+      churchId,
+      assignmentId: next.assignment.id,
+      status: 'open',
+      raisedBy: me.volunteer.userId,
+    });
+
     const dashboard = await readDashboard();
 
-    expect(dashboard.servingHistory).toEqual([
+    expect(
+      dashboard.upcomingAssignments.map(({ assignmentId, swapRequested }) => [
+        assignmentId,
+        swapRequested,
+      ]),
+    ).toEqual([
+      [running.assignment.id, false],
+      [next.assignment.id, true],
+    ]);
+    expect(
+      dashboard.servingHistory.map(({ month, served }) => ({ month, served })),
+    ).toEqual([
       { month: '2030-02-01', served: 1 },
       { month: '2030-03-01', served: 0 },
       { month: '2030-04-01', served: 0 },
@@ -295,18 +327,36 @@ describe('GET /volunteer/dashboard reads (database-backed)', () => {
       { month: '2030-06-01', served: 1 },
       { month: '2030-07-01', served: 1 },
     ]);
+    // Each month lists the shifts behind its count, for Home's month detail.
     expect(
-      dashboard.upcomingAssignmentGroups.map(({ eventTitle, assignments }) => [
-        eventTitle,
-        assignments.map(({ assignmentId, roleName }) => [
+      dashboard.servingHistory.map(({ shifts }) =>
+        shifts.map(({ eventTitle }) => eventTitle),
+      ),
+    ).toEqual([['Opening'], [], [], [], ['June'], ['Running']]);
+    expect(dashboard.servingHistory[5]?.shifts[0]).toMatchObject({
+      assignmentId: running.assignment.id,
+      eventTitle: 'Running',
+      roleName: 'Teacher',
+    });
+    expect(
+      dashboard.upcomingAssignments.map(
+        ({ assignmentId, eventTitle, roleName }) => [
           assignmentId,
+          eventTitle,
           roleName,
-        ]),
-      ]),
+        ],
+      ),
     ).toEqual([
-      ['Running', [[running.assignment.id, 'Teacher']]],
-      ['Next', [[next.assignment.id, 'Singer']]],
+      [running.assignment.id, 'Running', 'Teacher'],
+      [next.assignment.id, 'Next', 'Singer'],
     ]);
+    // A shift under way is served, not scheduled.
+    expect(
+      dashboard.scheduledByMonth.map(({ month, shifts }) => [
+        month,
+        shifts.map(({ eventTitle }) => eventTitle),
+      ]),
+    ).toEqual([['2030-07-01', ['Next']]]);
     expect(dashboard.nextAssignment?.assignmentId).toBe(running.assignment.id);
 
     // My Schedule shares the read, and keeps the cancelled work listed.
@@ -363,6 +413,7 @@ describe('GET /volunteer/dashboard reads (database-backed)', () => {
 
     expect(small[0]?.response.statusCode).toBe(200);
     expect(large[0]?.response.statusCode).toBe(200);
-    expect([small[0]?.statements, large[0]?.statements]).toEqual([15, 15]);
+    // One read of open Swap requests covers every shift, however long the history.
+    expect([small[0]?.statements, large[0]?.statements]).toEqual([16, 16]);
   });
 });

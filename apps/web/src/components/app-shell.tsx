@@ -1,16 +1,18 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { useQuery } from '@tanstack/react-query';
+import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import {
   CalendarCheck,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   House,
   Layers,
+  LayoutGrid,
   LayoutTemplate,
   Mail,
   Menu,
@@ -20,6 +22,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import * as React from 'react';
+import { toast } from 'sonner';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
 import {
   isAdminOrLeader,
@@ -27,6 +30,7 @@ import {
 } from '../shared/hooks/use-caller-capabilities';
 import { ActiveChurchTabSyncGuard } from './active-church-tab-sync-guard';
 import { ChurchLogoTile } from './church-logo-tile';
+import { ChurchSwitcherMenu } from './church-switcher-menu';
 import { CommandPalette } from './command-palette';
 import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
@@ -60,6 +64,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { releaseBootOpening } from '@/shared/utils/church-opening';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
@@ -139,6 +144,12 @@ const NAV_ENTRIES: NavEntry[] = [
     isVisible: (c) => c.isChurchAdmin,
   },
 ];
+
+/** How long the page must stay without fetches before a switch's cover lifts. */
+const SETTLED_AFTER_MS = 150;
+
+const SWITCH_TRIGGER_CLASS =
+  'radius-surface transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 const GROUP_ORDER: NavGroup[] = ['home', 'serving', 'scheduling', 'church'];
 
@@ -226,7 +237,7 @@ function ChurchName({ name }: ChurchNameProps) {
       <Skeleton className="h-5 w-28" />
     </Pending>
   ) : (
-    <span className="block truncate font-semibold text-[1.05rem] tracking-tight">
+    <span className="block truncate font-semibold text-base" title={name}>
       {name}
     </span>
   );
@@ -384,7 +395,38 @@ export function AppShell({
     ? (activeChurch?.name ?? null)
     : appConfig.appName;
   const churchLogoUrl = activeChurch?.logoUrl ?? null;
+  // After a switch the reload paints an opening cover; lift it once this
+  // Church and the page's first data are on screen (the boot script caps the
+  // wait), and say where the User now is.
+  const [arrivedIn, setArrivedIn] = React.useState<string | null>(null);
+  const isFetching = useIsFetching();
+  const hasSettledRef = React.useRef(false);
+  React.useEffect(() => {
+    if (
+      hasSettledRef.current ||
+      !churchScope ||
+      !churchName ||
+      isFetching > 0
+    ) {
+      return;
+    }
+    // Queries come in waves: only a lull that lasts counts as settled.
+    const timer = window.setTimeout(() => {
+      hasSettledRef.current = true;
+      const arrival = releaseBootOpening();
+      if (!arrival) return;
+      setArrivedIn(churchName);
+      // A reload mid-switch may have kept the old Church: say so on screen too.
+      if (arrival === 'reloaded') {
+        toast(m.church_arrived({ churchName }));
+      }
+    }, SETTLED_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [churchScope, churchName, isFetching]);
   const canSwitchChurch = churches.length >= 2;
+  const switchChurchLabel = churchName
+    ? m.nav_switch_church_named({ churchName })
+    : m.nav_switch_church();
   const selectChurchDestination = getSelectChurchDestination({
     destination: location.href,
   });
@@ -487,7 +529,8 @@ export function AppShell({
     setIsDrawerOpen(open);
   }, []);
 
-  const handleSwitchChurch = React.useCallback(() => {
+  // The lobby lives outside the shell, so a full list leaves the app on purpose.
+  const handleShowAllChurches = React.useCallback(() => {
     navigate({ to: selectChurchDestination });
   }, [navigate, selectChurchDestination]);
 
@@ -499,21 +542,59 @@ export function AppShell({
         data-testid="mobile-top-header"
         className="sticky top-0 z-40 flex h-(--app-topbar-h) shrink-0 items-center justify-between border-sidebar-border border-b bg-sidebar/95 px-4 backdrop-blur md:hidden"
       >
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <ChurchLogoTile
-            name={churchName ?? ''}
-            logoUrl={churchLogoUrl}
-            size="mobile"
-          />
-          <div className="min-w-0 space-y-0.5">
-            <ChurchName name={churchName} />
-            {mobileSubtitle ? (
-              <span className="block text-muted-foreground text-xs">
-                {mobileSubtitle}
+        {canSwitchChurch ? (
+          <ChurchSwitcherMenu
+            churches={churches}
+            currentChurchId={churchScope?.churchId ?? null}
+            destination={location.href}
+            onShowAll={handleShowAllChurches}
+            trigger={
+              <button
+                type="button"
+                className={`${SWITCH_TRIGGER_CLASS} -ml-1.5 flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1.5 text-left`}
+              />
+            }
+          >
+            <ChurchLogoTile
+              name={churchName ?? ''}
+              logoUrl={churchLogoUrl}
+              size="mobile"
+              decorative
+            />
+            <span className="min-w-0 space-y-0.5">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <ChurchName name={churchName} />
+                <ChevronDown className="size-4 shrink-0 text-foreground/70" />
               </span>
-            ) : null}
+              {mobileSubtitle ? (
+                // The page name, not part of what the button does.
+                <span
+                  className="block text-muted-foreground text-xs"
+                  aria-hidden="true"
+                >
+                  {mobileSubtitle}
+                </span>
+              ) : null}
+              <span className="sr-only">{m.nav_switch_church()}</span>
+            </span>
+          </ChurchSwitcherMenu>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <ChurchLogoTile
+              name={churchName ?? ''}
+              logoUrl={churchLogoUrl}
+              size="mobile"
+            />
+            <div className="min-w-0 space-y-0.5">
+              <ChurchName name={churchName} />
+              {mobileSubtitle ? (
+                <span className="block text-muted-foreground text-xs">
+                  {mobileSubtitle}
+                </span>
+              ) : null}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="flex shrink-0 items-center gap-2">
           {paletteEnabled && (
@@ -544,49 +625,96 @@ export function AppShell({
       {/* 2. Desktop Sidebar */}
       <motion.aside
         data-testid="sidebar"
+        // Animate a toggle, never the first paint: a page load (such as the
+        // reload after a church switch) must not show the sidebar growing.
+        initial={false}
         animate={{ width: isCollapsed ? 64 : 240 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         className="hidden shrink-0 flex-col overflow-hidden border-sidebar-border border-r bg-sidebar md:flex"
       >
-        {/* Sidebar Header */}
+        {/* Sidebar Header: with two or more Churches, the Church opens the switch menu. */}
         <div
-          className={`flex h-(--app-topbar-h) items-center border-sidebar-border border-b ${isCollapsed ? 'px-2' : 'px-4'}`}
+          className={`flex h-(--app-topbar-h) shrink-0 items-center border-sidebar-border border-b ${isCollapsed ? 'px-2' : 'px-2.5'}`}
         >
-          {!isCollapsed ? (
-            <div className="flex items-center gap-3">
-              <ChurchLogoTile
-                name={churchName ?? ''}
-                logoUrl={churchLogoUrl}
-                size="desktop"
-              />
-              <div className="space-y-0.5">
-                <ChurchName name={churchName} />
-              </div>
-            </div>
-          ) : (
+          {canSwitchChurch ? (
+            <ChurchSwitcherMenu
+              churches={churches}
+              currentChurchId={churchScope?.churchId ?? null}
+              destination={location.href}
+              side={isCollapsed ? 'right' : 'bottom'}
+              onShowAll={handleShowAllChurches}
+              trigger={
+                <button
+                  type="button"
+                  aria-label={isCollapsed ? switchChurchLabel : undefined}
+                  title={isCollapsed ? switchChurchLabel : undefined}
+                  className={
+                    isCollapsed
+                      ? `${SWITCH_TRIGGER_CLASS} mx-auto p-1`
+                      : 'group radius-surface flex h-10 w-full min-w-0 items-center gap-2.5 px-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                  }
+                />
+              }
+            >
+              {isCollapsed ? (
+                <ChurchLogoTile
+                  name={churchName ?? ''}
+                  logoUrl={churchLogoUrl}
+                  size="collapsed"
+                  decorative
+                />
+              ) : (
+                <ChurchLogoTile
+                  name={churchName ?? ''}
+                  logoUrl={churchLogoUrl}
+                  size="chip"
+                  decorative
+                />
+              )}
+              {isCollapsed ? null : (
+                <>
+                  {/* One line, the height of a nav row: the Church you are in. */}
+                  <span className="min-w-0 flex-1">
+                    {churchName === null ? (
+                      <ChurchName name={null} />
+                    ) : (
+                      // A title with a menu, not a form field: the arrow
+                      // follows the name, and hover only darkens it.
+                      <span className="flex min-w-0 items-center gap-1">
+                        <span
+                          className="truncate font-semibold text-sm transition-colors group-hover:text-primary"
+                          title={churchName}
+                        >
+                          {churchName}
+                        </span>
+                        <ChevronDown className="size-4 shrink-0 text-sidebar-foreground/55 transition-[color,translate] group-hover:translate-y-px group-hover:text-primary group-data-popup-open:rotate-180 motion-reduce:transition-none" />
+                      </span>
+                    )}
+                    <span className="sr-only">{m.nav_switch_church()}</span>
+                  </span>
+                </>
+              )}
+            </ChurchSwitcherMenu>
+          ) : isCollapsed ? (
             <ChurchLogoTile
               name={churchName ?? ''}
               logoUrl={churchLogoUrl}
               size="collapsed"
               className="mx-auto"
             />
+          ) : (
+            <div className="flex min-w-0 items-center gap-3 px-1.5">
+              <ChurchLogoTile
+                name={churchName ?? ''}
+                logoUrl={churchLogoUrl}
+                size="desktop"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <ChurchName name={churchName} />
+              </div>
+            </div>
           )}
         </div>
-
-        {canSwitchChurch ? (
-          <div className={isCollapsed ? 'px-2 py-3' : 'px-3 py-3'}>
-            <button
-              type="button"
-              onClick={handleSwitchChurch}
-              className="radius-surface flex h-10 w-full items-center justify-center border border-sidebar-border bg-sidebar-accent/60 px-3 font-medium text-sidebar-foreground text-sm transition-colors hover:bg-sidebar-accent"
-            >
-              <span className={isCollapsed ? 'sr-only' : undefined}>
-                {m.nav_switch_church()}
-              </span>
-              {isCollapsed ? <UsersRound className="size-4" /> : null}
-            </button>
-          </div>
-        ) : null}
 
         {/* Sidebar Nav */}
         <TooltipProvider delay={120}>
@@ -702,13 +830,15 @@ export function AppShell({
             <button
               type="button"
               onClick={() => {
-                handleSwitchChurch();
+                handleShowAllChurches();
                 setIsDrawerOpen(false);
               }}
-              className="radius-surface flex h-12 items-center gap-3 border border-sidebar-border/55 px-4 py-3 font-medium text-base text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="radius-surface flex h-12 items-center gap-3 border border-sidebar-border/55 px-4 py-3 font-medium text-base text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <UsersRound className="size-4 shrink-0" />
-              {m.nav_switch_church()}
+              <span className="radius-icon flex h-9 w-9 shrink-0 items-center justify-center bg-background/80 text-muted-foreground">
+                <LayoutGrid className="h-4 w-4 shrink-0" />
+              </span>
+              {m.nav_church_menu_all()}
             </button>
           ) : null}
 
@@ -732,6 +862,10 @@ export function AppShell({
       {paletteEnabled && (
         <CommandPalette open={isPaletteOpen} onOpenChange={setIsPaletteOpen} />
       )}
+
+      <p role="status" className="sr-only">
+        {arrivedIn ? m.church_arrived({ churchName: arrivedIn }) : null}
+      </p>
 
       {/* 7. Cross-tab Active Church sync guard */}
       <ActiveChurchTabSyncGuard />

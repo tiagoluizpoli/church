@@ -8,6 +8,7 @@ import {
   HeadBucketCommand,
 } from '@aws-sdk/client-s3';
 import { expectedDatabaseName } from '@church/db/database-target-resolver';
+import { dropDatabase } from '@church/db/drop-databases';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { scratchDatabaseName } from '@church/db/scratch-database-name';
@@ -137,7 +138,7 @@ interface DatabaseInput {
 }
 
 async function recreateDatabase({ database }: DatabaseInput): Promise<void> {
-  await adminPool.query(`drop database if exists "${database}" with (force)`);
+  await dropDatabase({ admin: adminPool, database });
   await adminPool.query(`create database "${database}"`);
 }
 
@@ -278,9 +279,7 @@ describe('db:reseed:dev command', () => {
       SCRATCH_E2E_DATABASE,
       OTHER_WORKTREE_DATABASE,
     ]) {
-      await adminPool.query(
-        `drop database if exists "${database}" with (force)`,
-      );
+      await dropDatabase({ admin: adminPool, database });
     }
     await adminPool.end();
   });

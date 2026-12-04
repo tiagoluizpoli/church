@@ -63,6 +63,7 @@ describe('the no-docker tier', () => {
       'bun-version',
       'constitution-version',
       'list-order',
+      'english-identifiers',
       'typecheck',
     ]);
     expect(steps.unitLane).toEqual([

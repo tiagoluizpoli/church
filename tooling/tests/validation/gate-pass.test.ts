@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { isWholeLocalRun, parseArguments } from '../../validation/affected';
 import {
   findReusablePass,
-  readCleanTree,
+  readWorkingTree,
   recordPass,
 } from '../../validation/gate-pass';
 
@@ -26,8 +26,8 @@ const commitFile = ({ content }: { content: string }) => {
 
 /** Records a pass of the given tier for the tree checked out right now. */
 const pass = ({ tier }: { tier: 'affected' | 'no-docker' | 'validate' }) => {
-  const tree = readCleanTree({ cwd: repo });
-  if (!tree) throw new Error('expected a clean tree');
+  const tree = readWorkingTree({ cwd: repo });
+  if (!tree) throw new Error('expected a readable tree');
   // validate checks everything, so it records no base.
   const base = tier === 'validate' ? undefined : BASE;
   recordPass({ base, cwd: repo, dir, tier, tree });
@@ -80,7 +80,6 @@ describe('gate pass reuse', () => {
     pass({ tier: 'affected' });
     writeFileSync(join(repo, 'file.txt'), 'edited');
 
-    expect(readCleanTree({ cwd: repo })).toBeNull();
     expect(find({ tier: 'no-docker' })).toBeNull();
   });
 
@@ -114,7 +113,7 @@ describe('gate pass reuse', () => {
   });
 
   it('validates again when the recorded pass is malformed', () => {
-    const tree = readCleanTree({ cwd: repo });
+    const tree = readWorkingTree({ cwd: repo });
     const path = join(dir, 'gate-passes', `${tree}-${BASE}.json`);
     mkdirSync(join(dir, 'gate-passes'));
     writeFileSync(path, JSON.stringify({ tier: 'affected' }));
@@ -123,12 +122,70 @@ describe('gate pass reuse', () => {
   });
 
   it('records nothing when the tree changed while the gate ran', () => {
-    const tree = readCleanTree({ cwd: repo });
-    if (!tree) throw new Error('expected a clean tree');
+    const tree = readWorkingTree({ cwd: repo });
+    if (!tree) throw new Error('expected a readable tree');
     commitFile({ content: 'two' });
     recordPass({ base: BASE, cwd: repo, dir, tier: 'affected', tree });
 
     expect(find({ tier: 'no-docker' })).toBeNull();
+  });
+
+  it('records nothing when an uncommitted edit lands while the gate ran', () => {
+    writeFileSync(join(repo, 'file.txt'), 'validated');
+    const tree = readWorkingTree({ cwd: repo });
+    if (!tree) throw new Error('expected a readable tree');
+    writeFileSync(join(repo, 'file.txt'), 'edited mid-run');
+    recordPass({ base: BASE, cwd: repo, dir, tier: 'affected', tree });
+    writeFileSync(join(repo, 'file.txt'), 'validated');
+
+    expect(find({ tier: 'no-docker' })).toBeNull();
+  });
+
+  it('reads HEAD tree for a clean working copy', () => {
+    const { stdout } = Bun.spawnSync(['git', 'rev-parse', 'HEAD^{tree}'], {
+      cwd: repo,
+    });
+
+    expect(readWorkingTree({ cwd: repo })).toBe(stdout.toString().trim());
+  });
+
+  it('reuses a pass recorded on a dirty tree once that content is committed', () => {
+    writeFileSync(join(repo, 'file.txt'), 'validated');
+    writeFileSync(join(repo, 'new.txt'), 'untracked');
+    pass({ tier: 'affected' });
+    git('add', '-A');
+    git('commit', '-q', '-m', 'validated work');
+
+    expect(find({ tier: 'no-docker' })?.tier).toBe('affected');
+  });
+
+  it('validates again when the commit differs from the validated content', () => {
+    writeFileSync(join(repo, 'file.txt'), 'validated');
+    pass({ tier: 'affected' });
+    commitFile({ content: 'something else' });
+
+    expect(find({ tier: 'no-docker' })).toBeNull();
+  });
+
+  it('ignores ignored files in the tree hash', () => {
+    writeFileSync(join(repo, '.gitignore'), 'build/\n');
+    git('add', '.gitignore');
+    git('commit', '-q', '-m', 'ignore build');
+    pass({ tier: 'affected' });
+    mkdirSync(join(repo, 'build'));
+    writeFileSync(join(repo, 'build', 'out.js'), 'generated');
+
+    expect(find({ tier: 'no-docker' })?.tier).toBe('affected');
+  });
+
+  it('leaves the real index untouched', () => {
+    writeFileSync(join(repo, 'new.txt'), 'untracked');
+    readWorkingTree({ cwd: repo });
+    const { stdout } = Bun.spawnSync(['git', 'status', '--porcelain'], {
+      cwd: repo,
+    });
+
+    expect(stdout.toString().trim()).toBe('?? new.txt');
   });
 });
 

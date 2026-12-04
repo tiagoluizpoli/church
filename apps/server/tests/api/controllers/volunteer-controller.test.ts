@@ -248,6 +248,8 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
       cycleId: CYCLE_ID,
       cycleName: 'Outubro 2026',
       published: true,
+      counts: { yourShifts: 0, events: 1, openPlaces: 1, people: 1 },
+      options: { dates: [], sectors: [] },
       events: [
         {
           eventId: 'event-1',
@@ -259,6 +261,7 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
           rows: [
             {
               shiftId: 'shift-1',
+              sectorId: 'sector-1',
               shiftLabel: 'Morning',
               shiftStart: '2026-07-06T09:00:00.000Z',
               shiftEnd: '2026-07-06T10:00:00.000Z',
@@ -266,15 +269,18 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
               roleName: 'Teacher',
               cancelled: false,
               volunteerDisplayName: 'Alice T.',
+              isYou: false,
             },
             {
               shiftId: 'shift-1',
+              sectorId: 'sector-1',
               shiftLabel: 'Morning',
               shiftStart: '2026-07-06T09:00:00.000Z',
               shiftEnd: '2026-07-06T10:00:00.000Z',
               sectorName: 'Kids Room',
               roleName: 'Teacher',
               cancelled: false,
+              isYou: false,
             },
           ],
         },
@@ -305,5 +311,37 @@ describe('GET /api/v1/volunteer/ministries/:ministryId/schedule', () => {
     expect(volunteerManager.getMinistrySchedule).toHaveBeenCalledWith(
       expect.objectContaining({ cycleId: CYCLE_ID }),
     );
+  });
+
+  it('passes the full schedule filters through, and refuses a malformed one', async () => {
+    volunteerManager.getMinistrySchedule.mockResolvedValue({
+      ministryId: MINISTRY_ID,
+      ministryName: 'Kids',
+      cycleId: CYCLE_ID,
+      cycleName: 'Outubro 2026',
+      published: true,
+      counts: { yourShifts: 0, events: 0, openPlaces: 0, people: 0 },
+      options: { dates: [], sectors: [] },
+      events: [],
+    });
+    const eventId = '77777777-7777-4777-8777-777777777771';
+    const sectorId = '77777777-7777-4777-8777-777777777772';
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/volunteer/ministries/${MINISTRY_ID}/schedule?cycleId=${CYCLE_ID}&eventId=${eventId}&sectorId=${sectorId}&mine=true&search=%20Ana%20`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(volunteerManager.getMinistrySchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: { eventId, sectorId, mine: true, search: 'Ana' },
+      }),
+    );
+    const malformed = await app.inject({
+      method: 'GET',
+      url: `/api/v1/volunteer/ministries/${MINISTRY_ID}/schedule?cycleId=${CYCLE_ID}&eventId=not-an-id`,
+    });
+    expect(malformed.statusCode).toBe(422);
   });
 });

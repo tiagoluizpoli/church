@@ -10,7 +10,6 @@ import {
   assignPreparePath,
   newPersonaContext,
   requirementCellTestId,
-  shortVolunteerName,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
 import { loadSchedulePublishJourney } from '@/tests/fixtures/journeys/schedule-publish';
@@ -297,7 +296,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   ).toBeVisible();
   // Once per Event's team.
   await expect(
-    volunteerPage.getByText(shortVolunteerName({ name: volunteerName }), {
+    volunteerPage.getByText(volunteerName, {
       exact: true,
     }),
   ).toHaveCount(2);
@@ -373,7 +372,11 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
         name: m.notification_bell_label({}, { locale: 'pt-BR' }),
       })
       .click();
-    await recipient.getByText(title, { exact: true }).click();
+    // Home lists the same notification; open it from the bell.
+    await recipient
+      .getByRole('dialog')
+      .getByText(title, { exact: true })
+      .click();
     await expect(recipient.getByRole('dialog')).toContainText(eventTitle);
   }
   await expect(volunteerPage.getByRole('dialog')).toContainText('Removido:');

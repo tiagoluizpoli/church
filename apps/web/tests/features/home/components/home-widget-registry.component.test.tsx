@@ -18,11 +18,8 @@ function widgets(capacities: Partial<HomeCapacities>) {
 describe('Home widget registry', () => {
   it('selects widgets by additive capacity, attention before statistics', () => {
     expect(widgets({})).toEqual(['notifications']);
-    expect(widgets({ serving: true })).toEqual([
-      'notifications',
-      'serving-actions',
-      'serving-history',
-    ]);
+    // A serving caller reads notifications in the serving block's "O que mudou".
+    expect(widgets({ serving: true })).toEqual(['serving-actions']);
     expect(widgets({ leadership: true })).toEqual([
       'notifications',
       'leadership',
@@ -36,17 +33,17 @@ describe('Home widget registry', () => {
       'cycle-band',
       'coverage',
       'trend',
+      'church-priority',
       'admin-summary',
       'setup',
     ]);
     expect(widgets({ church: true, leadership: true, serving: true })).toEqual([
-      'notifications',
       'serving-actions',
       'leadership',
       'cycle-band',
       'coverage',
       'trend',
-      'serving-history',
+      'church-priority',
       'admin-summary',
       'setup',
     ]);

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrateDevelopmentSchema } from '@church/db/development-database-reset';
+import { dropDatabase } from '@church/db/drop-databases';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { fromDate, today } from '@church/time';
@@ -98,7 +99,7 @@ const adminPool = new pg.Pool({
 });
 
 async function recreateDatabase({ database }: DatabaseInput): Promise<void> {
-  await adminPool.query(`drop database if exists "${database}" with (force)`);
+  await dropDatabase({ admin: adminPool, database });
   await adminPool.query(`create database "${database}"`);
 }
 
@@ -218,9 +219,7 @@ describe('E2E journey recipe loader command', () => {
 
   afterAll(async () => {
     for (const database of scratchDatabases) {
-      await adminPool.query(
-        `drop database if exists "${database}" with (force)`,
-      );
+      await dropDatabase({ admin: adminPool, database });
     }
     await adminPool.end();
   });

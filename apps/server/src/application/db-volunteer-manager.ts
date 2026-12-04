@@ -6,12 +6,10 @@ import {
   compareCalendarDays,
   compareInstants,
   firstOfMonth,
-  formatTimeOfDay,
   now as nowInstant,
   parseCalendarDay,
   toDate,
   today,
-  toTimeOfDay,
 } from '@church/time';
 import { CycleId, type MinistryId, type ShiftId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
@@ -24,6 +22,7 @@ import type {
   DashboardMonthShift,
   DashboardUpcomingAssignment,
   DbVolunteerManagerDependencies,
+  FilterMinistryScheduleInput,
   GetAssignmentDetailInput,
   GetAvailabilityCheckInput,
   GetDashboardInput,
@@ -35,9 +34,9 @@ import type {
   IVolunteerManager,
   ListAvailabilityChecksInput,
   MinistrySchedule,
+  MinistryScheduleEvent,
   RequirementCoverageInput,
   ResolveCheckDetailInput,
-  ScheduleShiftLabelInput,
   ServingMonthsInput,
   VolunteerAvailabilityCheckDetail,
   VolunteerAvailabilityCheckStateCounts,
@@ -140,24 +139,53 @@ function projectRequirementCoverage({
   return { bound, openCount };
 }
 
-/** Fallback label when a Shift has none. No Church Timezone is available at
- * this layer, so this reads UTC — a seam-armed swap of the prior raw
- * `toLocaleTimeString`, not a timezone-correctness fix. */
-function scheduleShiftLabel(shift: ScheduleShiftLabelInput): string {
-  const start = formatTimeOfDay({
-    time: toTimeOfDay({ instant: shift.startTime, timeZone: 'UTC' }),
-  });
-  const end = formatTimeOfDay({
-    time: toTimeOfDay({ instant: shift.endTime, timeZone: 'UTC' }),
-  });
-  return shift.label ?? `${start} - ${end}`;
+/** Lowercase without accents, so "jose" finds "José". */
+function foldName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase();
 }
 
-function scheduleVolunteerName(name: string | undefined): string | undefined {
-  if (!name) return undefined;
-  const [firstName, ...rest] = name.trim().split(/\s+/);
-  const lastName = rest.at(-1);
-  return lastName ? `${firstName} ${lastName.charAt(0)}.` : firstName;
+/**
+ * The full schedule narrowed by its filters.
+ * shortcut: filters run over the assembled schedule, not in SQL; one Ministry's Cycle stays small. Move into the repository read if a Cycle ever pages.
+ */
+function filterMinistrySchedule({
+  events,
+  eventData,
+  volunteerNames,
+  filters = {},
+}: FilterMinistryScheduleInput): MinistryScheduleEvent[] {
+  const { eventId, sectorId, mine, search } = filters;
+  const needle = search ? foldName(search) : undefined;
+  const servedBy = new Map(
+    eventData.map(({ event, assignments }) => [
+      event.id as string,
+      assignments.map(({ volunteerId }) =>
+        foldName(volunteerNames.get(volunteerId as string) ?? ''),
+      ),
+    ]),
+  );
+  return events
+    .filter(
+      (event) =>
+        (!eventId || event.eventId === eventId) &&
+        (!mine || event.rows.some(({ isYou }) => isYou)) &&
+        (!needle ||
+          (servedBy.get(event.eventId) ?? []).some((name) =>
+            name.includes(needle),
+          )),
+    )
+    .map((event) =>
+      sectorId
+        ? {
+            ...event,
+            rows: event.rows.filter((row) => row.sectorId === sectorId),
+          }
+        : event,
+    )
+    .filter((event) => !sectorId || event.rows.length > 0);
 }
 
 export class DbVolunteerManager implements IVolunteerManager {
@@ -759,6 +787,8 @@ export class DbVolunteerManager implements IVolunteerManager {
       volunteers.map((volunteer) => [volunteer.id as string, volunteer.name]),
     );
 
+    // Places a Volunteer could still be asked to fill: upcoming, live Shifts only.
+    let openPlaces = 0;
     const events = eventData.map(
       ({
         event,
@@ -776,7 +806,8 @@ export class DbVolunteerManager implements IVolunteerManager {
           );
           const shiftIdentity = {
             shiftId: shift.id as string,
-            shiftLabel: scheduleShiftLabel(shift),
+            // The client formats an unlabelled Shift's time in the Church Timezone.
+            shiftLabel: shift.label ?? null,
             shiftStart: shift.startTime,
             shiftEnd: shift.endTime,
           };
@@ -789,16 +820,28 @@ export class DbVolunteerManager implements IVolunteerManager {
               roleNames.get(requirement.roleId as string) ?? 'Unknown role';
             const place = {
               ...shiftIdentity,
+              sectorId: requirement.sectorId as string,
               sectorName: requirement.sectorName,
               roleName,
               cancelled: cancelledShiftIds.has(shift.id as string),
             };
+            if (
+              !place.cancelled &&
+              !hasStarted({ startTime: shift.startTime, at: now })
+            ) {
+              openPlaces += openCount;
+            }
             const assignmentRows = bound
               .map((assignment) => ({
                 id: assignment.volunteerId as string,
-                volunteerDisplayName: scheduleVolunteerName(
-                  volunteerNames.get(assignment.volunteerId as string),
+                volunteerDisplayName: volunteerNames.get(
+                  assignment.volunteerId as string,
                 ),
+                // Only the caller's own place links to its Assignment.
+                own:
+                  assignment.volunteerId === volunteerId
+                    ? { assignmentId: assignment.id as string }
+                    : null,
               }))
               // Alphabetical, as on the Assignment detail roster.
               .sort(
@@ -807,12 +850,15 @@ export class DbVolunteerManager implements IVolunteerManager {
                     b.volunteerDisplayName ?? '',
                   ) || a.id.localeCompare(b.id),
               )
-              .map(({ volunteerDisplayName }) => ({
+              .map(({ volunteerDisplayName, own }) => ({
                 ...place,
                 volunteerDisplayName,
+                isYou: own !== null,
+                ...own,
               }));
             const openRows = Array.from({ length: openCount }, () => ({
               ...place,
+              isYou: false,
             }));
             return [...assignmentRows, ...openRows];
           });
@@ -829,6 +875,17 @@ export class DbVolunteerManager implements IVolunteerManager {
       },
     );
 
+    const filtered = filterMinistrySchedule({
+      events,
+      eventData,
+      volunteerNames,
+      filters: input.filters,
+    });
+    const sectors = new Map(
+      events.flatMap(({ rows }) =>
+        rows.map((row) => [row.sectorId, row.sectorName] as const),
+      ),
+    );
     return {
       ministryId: ministry.id as string,
       ministryName: ministry.name,
@@ -836,7 +893,27 @@ export class DbVolunteerManager implements IVolunteerManager {
       cycleName: cycle.name,
       // No published MinistryParticipation in the Cycle yet: "not published".
       published: cycleEventData.length > 0,
-      events,
+      events: filtered,
+      options: {
+        dates: events.map(({ eventId, title, start }) => ({
+          eventId,
+          title,
+          start,
+        })),
+        sectors: [...sectors]
+          .map(([id, name]) => ({ id, name }))
+          .sort(
+            (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+          ),
+      },
+      counts: {
+        yourShifts: events
+          .flatMap(({ rows }) => rows)
+          .filter(({ isYou }) => isYou).length,
+        events: events.length,
+        openPlaces,
+        people: volunteerIds.length,
+      },
     };
   }
 
@@ -932,10 +1009,7 @@ export class DbVolunteerManager implements IVolunteerManager {
           roleName: roleNameOf(requirement.roleId as string),
           people: bound
             .map((item) => ({
-              name:
-                scheduleVolunteerName(
-                  namesById.get(item.volunteerId as string),
-                ) ?? '',
+              name: namesById.get(item.volunteerId as string) ?? '',
               isYou: item.volunteerId === volunteerId,
               id: item.volunteerId as string,
             }))

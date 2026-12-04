@@ -136,6 +136,8 @@ describe('volunteerMapper', () => {
         cycleName: 'October',
         published: true,
         events: [],
+        counts: { yourShifts: 0, events: 0, openPlaces: 0, people: 0 },
+        options: { dates: [], sectors: [] },
       };
 
       const response = volunteerMapper.ministryScheduleToResponse(schedule);
@@ -150,6 +152,8 @@ describe('volunteerMapper', () => {
         cycleId: 'c1',
         cycleName: 'October',
         published: true,
+        counts: { yourShifts: 0, events: 1, openPlaces: 0, people: 0 },
+        options: { dates: [], sectors: [] },
         events: [
           {
             eventId: 'event-1',
@@ -161,12 +165,14 @@ describe('volunteerMapper', () => {
             rows: [
               {
                 shiftId: 'shift-1',
+                sectorId: 'sector-1',
                 shiftLabel: 'Worship Set',
                 shiftStart: '2026-05-15T09:00:00.000Z',
                 shiftEnd: '2026-05-15T10:00:00.000Z',
                 sectorName: 'Sanctuary',
                 roleName: 'Vocalist',
                 cancelled: false,
+                isYou: false,
               },
             ],
           },

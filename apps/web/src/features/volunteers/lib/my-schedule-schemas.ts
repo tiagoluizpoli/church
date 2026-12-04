@@ -58,13 +58,18 @@ export const cachedMyScheduleSchema = z.object({
 
 const ministryRowSchema = z.object({
   shiftId: z.string(),
-  shiftLabel: z.string(),
+  // Absent from a copy cached before rows named their Sector.
+  sectorId: z.string().default(''),
+  shiftLabel: z.string().nullable(),
   shiftStart: z.string(),
   shiftEnd: z.string(),
   sectorName: z.string(),
   roleName: z.string(),
   cancelled: z.boolean().default(false),
   volunteerDisplayName: z.string().optional(),
+  // Absent from a copy cached before rows said whose they are.
+  isYou: z.boolean().default(false),
+  assignmentId: z.string().optional(),
 });
 
 export const cachedMinistryScheduleSchema = z.object({
@@ -84,6 +89,23 @@ export const cachedMinistryScheduleSchema = z.object({
       rows: z.array(ministryRowSchema),
     }),
   ),
+  // A copy cached before the read counted shows zeros until it refreshes.
+  counts: z
+    .object({
+      yourShifts: z.number(),
+      events: z.number(),
+      openPlaces: z.number(),
+      people: z.number(),
+    })
+    .default({ yourShifts: 0, events: 0, openPlaces: 0, people: 0 }),
+  options: z
+    .object({
+      dates: z.array(
+        z.object({ eventId: z.string(), title: z.string(), start: z.string() }),
+      ),
+      sectors: z.array(z.object({ id: z.string(), name: z.string() })),
+    })
+    .default({ dates: [], sectors: [] }),
 }) satisfies z.ZodType<GetMinistrySchedule200>;
 
 export const cachedAssignmentDetailSchema = z.object({

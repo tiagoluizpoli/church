@@ -4,8 +4,25 @@ import '@/tests/setup/web-storage';
 import '@/tests/setup/slow-frames';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { mswServer } from '@/tests/setup/msw';
+
+// The real `useSession` subscribes a nanostores atom whose cleanup timer fires
+// after jsdom teardown ("window is not defined … broadcast-channel.mjs"),
+// failing the run with every test green. Default it to signed out; the rest
+// of the client stays real (MSW answers it), and a file's own
+// `vi.mock('@/lib/auth-client', …)` still replaces the whole module.
+vi.mock('@/lib/auth-client', async (importOriginal) => {
+  const { authClient } =
+    await importOriginal<typeof import('@/lib/auth-client')>();
+  const useSession = () => ({ data: null, isPending: false });
+  return {
+    authClient: new Proxy(authClient, {
+      get: (target, key, receiver) =>
+        key === 'useSession' ? useSession : Reflect.get(target, key, receiver),
+    }),
+  };
+});
 
 declare global {
   /** base-ui's opt-out for awaiting exit animations. See the stub below. */

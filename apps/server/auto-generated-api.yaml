@@ -27820,6 +27820,10 @@ paths:
                       - volunteers
                       - withoutMinistry
                     additionalProperties: false
+                    description: Members in the caller's scope, ignoring the filters and the cursor.
+                      Admins, leaders and volunteers are counted independently
+                      and overlap (a person can be in several), so never sum or
+                      stack them into one 100% bar.
                   options:
                     type: object
                     properties:

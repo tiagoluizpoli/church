@@ -16,9 +16,9 @@ import { readE2eImportGraph } from './e2e-import-graph';
 import {
   findReusablePass,
   formatReusedPass,
-  readCleanTree,
   readJudgedTree,
   readMergeBase,
+  readWorkingTree,
   recordPass,
 } from './gate-pass';
 import {
@@ -463,6 +463,11 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'list-order',
     });
+    checkLane.push({
+      args: ['run', 'validate:english-identifiers'],
+      command: 'bun',
+      label: 'english-identifiers',
+    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -514,6 +519,7 @@ export function buildValidationSteps({
       'bun-version',
       'constitution-version',
       'list-order',
+      'english-identifiers',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,
@@ -1119,7 +1125,7 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
       console.log(formatReusedPass({ pass: reusablePass }));
       process.exit(0);
     }
-    const tree = mergeBase ? readCleanTree({}) : null;
+    const tree = mergeBase ? readWorkingTree({}) : null;
     const lock = await holdValidateLock({ tier });
     const { counts, output } = countTests({ output: PROCESS_OUTPUT });
     ending.counts = counts;

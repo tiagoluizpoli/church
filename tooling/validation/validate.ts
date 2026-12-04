@@ -1,4 +1,4 @@
-import { readCleanTree, recordPass } from './gate-pass';
+import { readWorkingTree, recordPass } from './gate-pass';
 import {
   formatStepTable,
   hasFailure,
@@ -41,7 +41,7 @@ export const E2E_STEPS: LaneStep[] = [
 ];
 
 if (import.meta.main) {
-  const tree = process.env.CI ? null : readCleanTree({});
+  const tree = process.env.CI ? null : readWorkingTree({});
   const lock = await holdValidateLock({ tier: 'validate' });
   let results: Awaited<ReturnType<typeof runStages>>;
   try {

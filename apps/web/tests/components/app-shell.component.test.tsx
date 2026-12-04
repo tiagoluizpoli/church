@@ -46,12 +46,6 @@ vi.mock('@tanstack/react-router', () => ({
 const reloadInto = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
 
-vi.mock('@/lib/auth-client', () => ({
-  authClient: {
-    useSession: () => ({ data: null, isPending: false }),
-  },
-}));
-
 vi.mock('@/shared/hooks/use-caller-capabilities', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('@/shared/hooks/use-caller-capabilities')

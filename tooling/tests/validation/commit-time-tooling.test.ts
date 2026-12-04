@@ -182,7 +182,9 @@ describe('lint scripts', () => {
   it('lint:fix and the pre-commit Biome job fix', () => {
     expect(scripts['lint:fix:files']).toContain('biome check --write ');
     const [biome] = lefthook['pre-commit'].jobs;
-    expect(biome.run).toBe('bun run lint:fix:files -- {staged_files}');
+    expect(biome.run).toBe(
+      'bun run lint:fix:files -- --diagnostic-level=warn {staged_files}',
+    );
     expect(Object.entries(biome)).toContainEqual(['stage_fixed', true]);
   });
 });

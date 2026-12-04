@@ -105,7 +105,7 @@ export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
                   <span className={cn('text-sm', isUnread && 'font-semibold')}>
                     {title}
                   </span>
-                  <span className="line-clamp-2 text-muted-foreground text-sm">
+                  <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
                     {body}
                   </span>
                   <span className="text-muted-foreground text-xs">

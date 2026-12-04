@@ -36,11 +36,13 @@ export interface MeterProps {
   thin?: boolean;
 }
 
-export interface TrendMeterProps {
-  label: string;
+export interface TrendBarProps {
   /** Null when the Cycle had nothing to measure. */
   percent: number | null;
-  detail: string;
-  fill: string;
-  thin?: boolean;
+  /** The bar's fill class. */
+  className: string;
+}
+
+export interface CoverageRingProps {
+  percent: number;
 }

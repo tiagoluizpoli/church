@@ -162,10 +162,7 @@ export function AgoraCheckCard({ check, overdue }: AgoraCheckCardProps) {
           <Link
             to="/app/availability/$checkId"
             params={{ checkId: check.id }}
-            className={cn(
-              buttonVariants({ size: 'touch' }),
-              'agora-cta w-full',
-            )}
+            className={cn(buttonVariants({ size: 'touch' }), 'dash-cta w-full')}
           >
             {m.home_agora_answer()}
           </Link>

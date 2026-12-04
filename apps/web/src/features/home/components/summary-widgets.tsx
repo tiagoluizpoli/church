@@ -1,18 +1,22 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
-import { Link, type LinkProps, linkOptions } from '@tanstack/react-router';
+import { Link, linkOptions } from '@tanstack/react-router';
 import {
   Check,
+  Church,
   ClipboardCheck,
   HandHeart,
   Layers,
-  type LucideIcon,
   Mail,
   MailX,
   ShieldCheck,
   UserCog,
   UserX,
 } from 'lucide-react';
+import type {
+  AttentionRowProps,
+  PeopleRowProps,
+} from './summary-widgets.types';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HomeError } from '@/features/home/components/home-error';
@@ -31,13 +35,6 @@ import {
   notificationsApi,
   peopleApi,
 } from '@/utils/api-instances';
-
-interface AttentionRowProps {
-  label: string;
-  count: number;
-  link: LinkProps;
-  Icon: LucideIcon;
-}
 
 /** One needs-attention fact: amber count while something waits, a quiet check once clear. */
 function AttentionRow({ label, count, link, Icon }: AttentionRowProps) {
@@ -83,13 +80,6 @@ function AttentionRow({ label, count, link, Icon }: AttentionRowProps) {
       </Link>
     </li>
   );
-}
-
-interface PeopleRowProps {
-  label: string;
-  count: number;
-  link: LinkProps;
-  Icon: LucideIcon;
 }
 
 /** A plain count row with the same rhythm as the attention rows beside it. */
@@ -206,6 +196,8 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
   return (
     <HomeWidget
       title={m.home_section_church()}
+      icon={<Church aria-hidden className="size-4" />}
+      tone="agenda"
       loading={
         people.isPending || invitations.isPending || ministries.isPending
       }

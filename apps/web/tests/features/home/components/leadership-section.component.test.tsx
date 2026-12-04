@@ -156,7 +156,9 @@ describe('LeadershipSection', () => {
     ]);
     renderHomePage();
 
-    expect(await screen.findByText(/Prep · October/)).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Prep · October/ }),
+    ).toBeVisible();
     expect(
       screen.getByText(m.schedules_asking_outstanding({ count: 3 })),
     ).toBeVisible();
@@ -178,15 +180,19 @@ describe('LeadershipSection', () => {
     givenSchedules([schedule({ name: 'Alpha' }), schedule({ name: 'Beta' })]);
     renderHomePage();
 
-    expect(await screen.findByText(/Alpha · October/)).toBeVisible();
-    expect(screen.getByText(/Beta · October/)).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Alpha · October/ }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: /Beta · October/ })).toBeVisible();
   });
 
   it('asks the server for the first page that needs the leader, without a see-all link when it is the only one', async () => {
     givenSchedules([schedule({ name: 'Prep' })]);
     renderHomePage();
 
-    expect(await screen.findByText(/Prep · October/)).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Prep · October/ }),
+    ).toBeVisible();
     expect(adminApiMock.listSchedules).toHaveBeenCalledWith({
       attention: 'true',
       limit: 5,
@@ -268,16 +274,22 @@ describe('LeadershipSection', () => {
     givenCapabilities({ isChurchAdmin: true });
     givenSchedules([schedule({ name: 'Alpha' }), schedule({ name: 'Beta' })]);
     const { queryClient } = renderHomePage();
-    expect(await screen.findByText(/Beta · October/)).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Beta · October/ }),
+    ).toBeVisible();
 
     givenCapabilities({ ledMinistries: 1 });
     givenSchedules([schedule({ name: 'Alpha' })]);
     await queryClient.invalidateQueries({ queryKey: ['caller-capabilities'] });
 
     await waitFor(() =>
-      expect(screen.queryByText(/Beta · October/)).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole('link', { name: /Beta · October/ }),
+      ).not.toBeInTheDocument(),
     );
-    expect(await screen.findByText(/Alpha · October/)).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: /Alpha · October/ }),
+    ).toBeVisible();
     const cached = queryClient
       .getQueryCache()
       .findAll({ queryKey: ['home', 'leadership'] });

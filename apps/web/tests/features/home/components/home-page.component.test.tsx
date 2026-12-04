@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
@@ -80,22 +80,27 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   Link: ({
     children,
     to,
+    params = {},
     search,
   }: {
     children: React.ReactNode;
     to: string;
+    params?: Record<string, string>;
     search?: Record<string, unknown>;
-  }) => (
-    <a
-      href={
-        search
-          ? `${to}?${new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]))}`
-          : to
-      }
-    >
-      {children}
-    </a>
-  ),
+  }) => {
+    const path = to.replace(/\$(\w+)/g, (_, key: string) => params[key] ?? '');
+    return (
+      <a
+        href={
+          search
+            ? `${path}?${new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]))}`
+            : path
+        }
+      >
+        {children}
+      </a>
+    );
+  },
 }));
 
 const toastSuccess = vi.hoisted(() => vi.fn());
@@ -249,6 +254,53 @@ describe('HomePage', () => {
     expect(
       screen.getByRole('link', { name: m.home_agora_see_people() }),
     ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+  });
+
+  it("shows a leader's biggest gap in Agora with its share filled, and each Cycle's facts in the chart", async () => {
+    givenCapabilities({ ledMinistries: 1 });
+    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce({
+      cycles: [
+        {
+          cycleId: 'c-dec',
+          name: 'Dezembro',
+          needed: 164,
+          filled: 14,
+          asked: 150,
+          answered: 1,
+        },
+      ],
+      focus: {
+        cycleId: 'c-dec',
+        name: 'Dezembro',
+        ministries: [
+          { ministryId: 'm-kids', name: 'Kids', needed: 164, filled: 14 },
+        ],
+      },
+    } as Awaited<ReturnType<typeof adminApi.getScheduleInsights>>);
+    renderHomePage();
+
+    const agora = (
+      await screen.findByRole('heading', { name: m.home_agora() })
+    ).closest('section') as HTMLElement;
+    // 14 of 164 is 8.5%: floored, as Cobertura reads it.
+    expect(await within(agora).findByText('8%')).toBeVisible();
+    expect(
+      within(agora).getByText(
+        m.home_agora_filled_of({ filled: 14, needed: 164 }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(agora).getByRole('link', { name: m.home_agora_open_schedule() }),
+    ).toHaveAttribute('href', '/app/schedules/m-kids/c-dec');
+    // The chart is drawn for the eye; its numbers are listed for a screen reader.
+    const trend = (
+      screen
+        .getByRole('heading', { name: m.home_trend_title() })
+        .closest('section') as HTMLElement
+    ).querySelector('dl') as HTMLElement;
+    expect(within(trend).getByText('Dezembro')).toBeInTheDocument();
+    expect(trend).toHaveTextContent(`${m.home_trend_coverage()}: 8% (14/164)`);
+    expect(trend).toHaveTextContent(`${m.home_trend_answered()}: 0% (1/150)`);
   });
 
   it('links whole-scope counts to the matching list filters', async () => {

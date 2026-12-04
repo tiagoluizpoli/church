@@ -104,6 +104,18 @@ export interface ServingMonth {
   scheduled: MonthShift[];
 }
 
+/** One day of a month's column: its shifts, served or still ahead. */
+export interface MonthDay {
+  kind: 'served' | 'scheduled';
+  day: CalendarDay;
+  shifts: MonthShift[];
+}
+
+export interface MonthDaysInput {
+  month: ServingMonth;
+  timeZone: string;
+}
+
 /** A shift as the month detail lists it. */
 export type MonthShift =
   HomeDashboard['servingHistory'][number]['shifts'][number];

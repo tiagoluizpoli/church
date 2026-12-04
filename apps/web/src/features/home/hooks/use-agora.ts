@@ -5,7 +5,8 @@ import type { HomeSectionProps } from '@/features/home/components/home-section-p
 import { usePendingChecks } from '@/features/home/components/my-serving-section';
 import { usePeopleCounts } from '@/features/home/components/summary-widgets';
 import type { HomeCapacities } from '@/features/home/hooks/use-home-capacities';
-import { type Agora, deriveAgora } from '@/features/home/lib/agora';
+import { deriveAgora } from '@/features/home/lib/agora';
+import type { Agora } from '@/features/home/lib/agora.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 export interface UseAgoraInput extends HomeSectionProps {

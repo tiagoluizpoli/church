@@ -1,16 +1,36 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import {
+  ChevronRight,
+  CircleSlash,
+  ClipboardList,
+  ListTodo,
+  MessageCircleQuestion,
+  Send,
+  UsersRound,
+} from 'lucide-react';
 import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import { HomeWidget } from '@/features/home/components/home-widget';
+import type { KindLook } from '@/features/home/components/my-serving-section.types';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
-import { ScheduleRows } from '@/features/scheduling/components/prepare/schedule-rows';
+import { ScheduleStatus } from '@/features/scheduling/components/prepare/schedule-rows';
+import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { adminApi } from '@/utils/api-instances';
 
 interface LeadershipSectionProps extends HomeSectionProps {
   scope: string;
 }
 const LEADERSHIP_PAGE_SIZE = 5;
+
+/** Each stage's icon and chip colour, so the list reads by colour before words. */
+const STAGE_LOOK: Record<ListSchedules200SchedulesItem['stage'], KindLook> = {
+  ['to_prepare']: { Icon: ClipboardList, tone: 'notice' },
+  asking: { Icon: MessageCircleQuestion, tone: 'answer' },
+  assigning: { Icon: UsersRound, tone: 'serve' },
+  published: { Icon: Send, tone: 'time' },
+  ['not_serving']: { Icon: CircleSlash, tone: 'agenda' },
+};
 export function useHomeSchedules({
   churchId,
   userId,
@@ -36,6 +56,8 @@ export function LeadershipSection(props: LeadershipSectionProps) {
   return (
     <HomeWidget
       title={m.home_attention_schedules()}
+      icon={<ListTodo aria-hidden className="size-4" />}
+      tone="notice"
       loading={query.isPending}
       error={
         query.isError
@@ -55,7 +77,47 @@ export function LeadershipSection(props: LeadershipSectionProps) {
       }
     >
       {schedules.length ? (
-        <ScheduleRows schedules={schedules} showOutstanding />
+        <ul className="grid divide-y">
+          {schedules.map((row) => {
+            const { Icon, tone } = STAGE_LOOK[row.stage];
+            return (
+              <li key={`${row.ministry.id}:${row.cycle.id}`}>
+                <Link
+                  to="/app/schedules/$ministryId/$cycleId"
+                  params={{
+                    ministryId: row.ministry.id,
+                    cycleId: row.cycle.id,
+                  }}
+                  className="radius-control -mx-2 flex min-h-14 items-center gap-3 px-2 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span
+                    aria-hidden
+                    className="dash-chip shrink-0"
+                    data-tone={tone}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  {/* One line on a wide card; ministry over cycle on a phone. */}
+                  <span className="flex min-w-0 flex-1 @lg:flex-row flex-col @lg:items-baseline @lg:gap-1.5">
+                    {/* The spaces and the dot keep the link's name "Kids · Janeiro 2027" when the dot is hidden on a phone. */}
+                    <span className="font-semibold">{row.ministry.name}</span>{' '}
+                    <span className="@lg:inline hidden text-muted-foreground">
+                      ·
+                    </span>{' '}
+                    <span className="@lg:text-base text-muted-foreground text-sm">
+                      {row.cycle.name}
+                    </span>
+                  </span>
+                  <ScheduleStatus row={row} showOutstanding />
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <p className="text-muted-foreground">{m.home_leadership_empty()}</p>
       )}

@@ -27,8 +27,8 @@
 
 /* Volunteer Home "spotlight" style: the next shift lit by a soft cyan and violet spotlight, a frosted
    countdown tile, a cyan-to-violet ring and chart, and one colour chip per card. A light card in light mode,
-   deep navy in dark mode. Tokens live on `.volunteer-dash`, the serving block's wrapper. */
-.volunteer-dash,
+   deep navy in dark mode. Tokens live on `.home-dash`, Home's page wrapper (and any popover it portals out). */
+.home-dash,
 .agora-dash {
   /* Light: a soft cyan and violet spotlight, a violet-to-cyan chart and coloured chips. */
   --dash-next-base: linear-gradient(
@@ -70,7 +70,7 @@
   --dash-chip-notice: oklch(0.66 0.15 65);
   --dash-chip-answer: oklch(0.6 0.18 20);
 }
-.dark .volunteer-dash,
+.dark .home-dash,
 .dark .agora-dash {
   /* Dark: the card's base is the app's own slate (hue 252), lit by the same cyan and violet spotlight. */
   --dash-next-base: linear-gradient(
@@ -158,19 +158,19 @@
   background: color-mix(in oklab, var(--chip) 15%, transparent);
   color: var(--chip);
 }
-.dash-chip[data-tone="time"] {
+[data-tone="time"] {
   --chip: var(--dash-chip-time);
 }
-.dash-chip[data-tone="serve"] {
+[data-tone="serve"] {
   --chip: var(--dash-chip-serve);
 }
-.dash-chip[data-tone="agenda"] {
+[data-tone="agenda"] {
   --chip: var(--dash-chip-agenda);
 }
-.dash-chip[data-tone="notice"] {
+[data-tone="notice"] {
   --chip: var(--dash-chip-notice);
 }
-.dash-chip[data-tone="answer"] {
+[data-tone="answer"] {
   --chip: var(--dash-chip-answer);
 }
 .dash-next .surface-subtle {
@@ -241,7 +241,7 @@
   }
 }
 /* In dark mode the card is deep navy: its text and controls re-tune for it. */
-.dark .volunteer-dash .surface-panel.dash-next,
+.dark .home-dash .surface-panel.dash-next,
 .dark .surface-panel.agora-dash {
   --color-foreground: oklch(0.98 0.005 250);
   --color-muted-foreground: oklch(0.84 0.025 240);
@@ -254,17 +254,17 @@
   --color-secondary-foreground: oklch(0.98 0 0);
   color: var(--color-foreground);
 }
-.dark .volunteer-dash .dash-next .dash-chip,
+.dark .home-dash .dash-next .dash-chip,
 .dark .agora-dash .dash-chip {
   background: oklch(1 0 0 / 0.14);
   color: oklch(0.99 0 0);
 }
-/* "Responder" stays the app's own button (Chapel Blue; white on the dark card), not the tile's accent. */
-.dash-stub .agora-cta {
+/* A tile's button ("Responder", "Ver escala") stays the app's own (Chapel Blue; white on the dark card), not the tile's accent. */
+.dash-stub .dash-cta {
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 }
-.dark .dash-stub .agora-cta {
+.dark .dash-stub .dash-cta {
   --color-primary: oklch(0.99 0 0);
   --color-primary-foreground: oklch(0.24 0.04 262);
 }
@@ -320,4 +320,12 @@
 .dash-day {
   background: color-mix(in oklab, var(--dash-chip-agenda) 11%, transparent);
   color: var(--dash-chip-agenda);
+}
+/* Answers given, beside spots filled: the average line's cyan, solid. */
+.dash-answered {
+  background: var(--dash-average);
+}
+/* A bar or segment in a tone's colour (the cycle band's stages). */
+.dash-fill {
+  background: color-mix(in oklab, var(--chip) 70%, transparent);
 }

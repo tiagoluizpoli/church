@@ -1,48 +1,4 @@
-export interface AgoraCheck {
-  id: string;
-  ministryName: string;
-  cycleName: string;
-  answerBy?: string | null;
-}
-
-interface AgoraFocus {
-  cycleId: string;
-  name: string;
-  ministries: {
-    ministryId: string;
-    name: string;
-    needed: number;
-    filled: number;
-  }[];
-}
-
-export type Agora =
-  | { kind: 'check-overdue'; check: AgoraCheck }
-  | { kind: 'setup' }
-  | {
-      kind: 'coverage-gap';
-      ministryId: string;
-      ministryName: string;
-      cycleId: string;
-      cycleName: string;
-      open: number;
-    }
-  | { kind: 'unanswered'; cycleName: string; count: number }
-  | { kind: 'check-pending'; check: AgoraCheck }
-  | { kind: 'people-without-ministry'; count: number }
-  | { kind: 'calm' };
-
-/** Each source is absent when the caller does not hold it or it has not loaded. */
-interface AgoraInput {
-  /** The Church's today, `YYYY-MM-DD`. */
-  churchDay: string;
-  /** The caller's unanswered availability checks, in server order. */
-  checks?: AgoraCheck[];
-  setupDone?: boolean;
-  focus?: AgoraFocus | null;
-  focusAvailability?: { asked: number; answered: number };
-  withoutMinistry?: number;
-}
+import type { Agora, AgoraCheck, AgoraFocus, AgoraInput } from './agora.types';
 
 const answerDay = (check: AgoraCheck) => check.answerBy?.slice(0, 10);
 
@@ -83,12 +39,20 @@ export function deriveAgora({
       cycleId: focus.cycleId,
       cycleName: focus.name,
       open: gap.needed - gap.filled,
+      filled: gap.filled,
+      needed: gap.needed,
     };
   const unanswered = focusAvailability
     ? focusAvailability.asked - focusAvailability.answered
     : 0;
-  if (focus && unanswered > 0)
-    return { kind: 'unanswered', cycleName: focus.name, count: unanswered };
+  if (focus && focusAvailability && unanswered > 0)
+    return {
+      kind: 'unanswered',
+      cycleName: focus.name,
+      count: unanswered,
+      asked: focusAvailability.asked,
+      answered: focusAvailability.answered,
+    };
   if (byDeadline[0])
     return { kind: 'check-pending', check: byDeadline[0].check };
   if (withoutMinistry)

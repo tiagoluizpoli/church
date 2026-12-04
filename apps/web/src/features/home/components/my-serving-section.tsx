@@ -185,8 +185,8 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
           <Skeleton className="h-28 w-full" />
         </Pending>
       ) : next ? (
-        // The shift, then its live countdown as a ticket stub: the card's right edge on a wide card, its foot on a phone.
-        <div className="flex @xl:min-h-60 flex-col gap-5 @xl:pr-56">
+        // The shift, then its live countdown in a glass tile: the card's right edge on a wide card, its foot on a phone.
+        <div className="flex @xl:min-h-52 flex-col gap-4 @xl:pr-56">
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-4">
               <DateTile
@@ -223,8 +223,8 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
               </div>
             </div>
             {alsoThatDay.length > 0 ? (
-              <div className="surface-subtle grid gap-1 px-3 py-2">
-                <p className="font-medium text-muted-foreground text-xs">
+              <div className="surface-subtle flex flex-wrap items-center gap-x-3 px-3 py-0.5">
+                <p className="font-medium text-muted-foreground text-sm">
                   {m.home_same_day()}
                 </p>
                 {alsoThatDay.map((shift) => (
@@ -254,25 +254,29 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
               </div>
             ) : null}
             <NextShiftTeam {...props} assignmentId={next.assignmentId} />
+          </div>
+          {/* The countdown and the way in share the glass tile, as Agora's request does. */}
+          <div className="dash-stub radius-surface @xl:absolute @xl:inset-y-3 @xl:right-3 flex @xl:w-48 flex-col items-center gap-4 p-5 text-center">
+            {/* The countdown fills the tile, centred; the way in sits at its foot. */}
+            <div className="flex flex-1 items-center justify-center">
+              <ShiftLiveStatus
+                stacked
+                startTime={next.startTime}
+                endTime={next.endTime}
+                timeZone={timeZone}
+              />
+            </div>
             <Link
               to="/app/my-schedule/$assignmentId"
               params={{ assignmentId: next.assignmentId }}
               {...shiftLink({ assignmentId: next.assignmentId, titleRef })}
               className={cn(
                 buttonVariants({ size: 'touch' }),
-                'mt-auto self-start',
+                'dash-cta w-full',
               )}
             >
               {m.home_open_assignment()}
             </Link>
-          </div>
-          <div className="dash-stub radius-surface @xl:absolute @xl:inset-y-3 @xl:right-3 flex @xl:w-48 items-center justify-center p-6 text-center">
-            <ShiftLiveStatus
-              stacked
-              startTime={next.startTime}
-              endTime={next.endTime}
-              timeZone={timeZone}
-            />
           </div>
         </div>
       ) : null}
@@ -465,7 +469,7 @@ export function ServingActionsWidget({
   const nothingWaits =
     dashboard.isSuccess && checks.isSuccess && !next && pending.length === 0;
   return (
-    <div className="volunteer-dash space-y-4">
+    <div className="space-y-4">
       {nothingWaits ? (
         <div className="grid gap-1 text-muted-foreground">
           <p className="flex items-center gap-2">
@@ -476,8 +480,8 @@ export function ServingActionsWidget({
         </div>
       ) : null}
       {/* Columns become flat on a phone (display: contents), so `order` sets the reading order there. */}
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-4">
+      <div className="grid gap-4 lg:grid-cols-8 lg:items-start">
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
           {showNext ? (
             <div className="order-1 min-w-0">
               <NextAssignmentWidget {...props} />
@@ -489,7 +493,7 @@ export function ServingActionsWidget({
             </div>
           ) : null}
         </div>
-        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
+        <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
           {showChecks ? (
             <div className="order-2 min-w-0">
               <PendingChecksWidget {...props} excludeCheckId={agoraCheckId} />

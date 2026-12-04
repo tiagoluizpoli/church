@@ -60,6 +60,8 @@ describe('deriveAgora', () => {
       cycleId: 'c-jan',
       cycleName: 'Janeiro',
       open: 168,
+      filled: 0,
+      needed: 168,
     });
   });
 
@@ -75,7 +77,13 @@ describe('deriveAgora', () => {
         setupDone: true,
         focus: covered,
       }),
-    ).toEqual({ kind: 'unanswered', cycleName: 'Janeiro', count: 12 });
+    ).toEqual({
+      kind: 'unanswered',
+      cycleName: 'Janeiro',
+      count: 12,
+      asked: 50,
+      answered: 38,
+    });
   });
 
   it('then the caller’s own pending answer, earliest deadline first and undated last', () => {

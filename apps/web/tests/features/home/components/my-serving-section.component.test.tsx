@@ -661,6 +661,25 @@ describe('Home serving widgets', () => {
       }),
     ).toBeVisible();
     expect(within(stats).getByText('Kids')).toBeVisible();
+
+    // October's detail: its five days, three at first, the rest on request.
+    await userEvent.click(
+      within(stats).getByRole('button', { name: /^Outubro 2026/ }),
+    );
+    const detail = await screen.findByRole('dialog');
+    const days = () => within(detail).getAllByRole('heading', { level: 4 });
+    expect(days()).toHaveLength(3);
+    await userEvent.click(
+      within(detail).getByRole('button', {
+        name: m.home_serving_detail_more(),
+      }),
+    );
+    expect(days()).toHaveLength(5);
+    expect(
+      within(detail).queryByRole('button', {
+        name: m.home_serving_detail_more(),
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows what changed, newest first, each opening where it points', async () => {

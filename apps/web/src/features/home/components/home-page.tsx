@@ -1,4 +1,4 @@
-import './volunteer-dash.css';
+import './home-dash.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
@@ -201,7 +201,8 @@ export function HomePage({ search }: HomePageProps) {
           <Skeleton className="h-24 w-full" />
         </Pending>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+        // `home-dash` carries the dashboard's spotlight tokens to every section.
+        <div className="home-dash grid grid-cols-1 gap-4 md:grid-cols-12">
           <div className="empty:hidden md:col-span-12">
             {holdsSection ? (
               <AgoraLine {...sectionProps} capacities={capacities} />

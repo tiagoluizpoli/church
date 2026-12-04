@@ -463,6 +463,11 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'list-order',
     });
+    checkLane.push({
+      args: ['run', 'validate:english-identifiers'],
+      command: 'bun',
+      label: 'english-identifiers',
+    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -514,6 +519,7 @@ export function buildValidationSteps({
       'bun-version',
       'constitution-version',
       'list-order',
+      'english-identifiers',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,

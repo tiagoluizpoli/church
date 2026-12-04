@@ -1,0 +1,9 @@
+{
+  "base": "English: base URL, base path, codebase",
+  "local": "English: local time, local draft, localStorage",
+  "mail": "English: email, mail sender",
+  "media": "English: CSS @media, media query",
+  "meta": "English: import.meta, <meta> tags",
+  "site": "English: website, fetch site",
+  "todo": "English: the starter todo schema"
+}

@@ -27,6 +27,7 @@ and task ordering.
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
+| English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
 | E2E lane-list guard (no Playwright start) | `bun run validate:e2e-lanes` |
@@ -339,6 +340,24 @@ branch leaves it untouched; once the branch changes it, move its types to a
 sibling `.types.ts` and delete its entry. Never add or raise an entry: the
 guard compares the baseline with the merge base
 ([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)).
+
+## English identifiers
+
+Only translation values (`packages/i18n/messages/pt-BR.json`) may be
+Portuguese. `bun run validate:english-identifiers`
+(`tooling/validation/english-identifiers-guard.ts`) splits file names, declared
+names (types, interfaces, functions, classes, enums, variables), literal JSX
+`id`s and CSS class selectors under `apps/web/src`, `apps/server/src` and
+`packages/*/src`, plus the `en.json` message keys, into words and fails any word
+from the Portuguese vocabulary: words of the pt-BR values that no en value uses,
+minus `tooling/validation/english-identifiers-allowlist.json` (English words
+such as `base` or `media`, each with its reason). Strings and comments are data
+and are not checked. The names found when it turned on are listed per file in
+`tooling/validation/english-identifiers-baseline.json`, ratcheted like the web
+types baseline: touching a listed file means renaming its names in English and
+dropping them (`en.json` keys excepted: they ratchet one by one), and the
+baseline only shrinks. A false positive goes in the allowlist with its reason,
+never in the baseline.
 
 ## List order
 

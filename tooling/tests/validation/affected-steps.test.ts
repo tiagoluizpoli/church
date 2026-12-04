@@ -71,6 +71,12 @@ const LIST_ORDER_STEP = {
   label: 'list-order',
 };
 
+const ENGLISH_IDENTIFIERS_STEP = {
+  args: ['run', 'validate:english-identifiers'],
+  command: 'bun',
+  label: 'english-identifiers',
+};
+
 const TOOLING_TYPECHECK_STEP = {
   args: ['run', 'typecheck:tooling'],
   command: 'bun',
@@ -107,6 +113,7 @@ describe('buildValidationSteps', () => {
       BUN_VERSION_STEP,
       CONSTITUTION_VERSION_STEP,
       LIST_ORDER_STEP,
+      ENGLISH_IDENTIFIERS_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
     expect(steps.checkedLabels).toContain('i18n-parity');
@@ -119,6 +126,7 @@ describe('buildValidationSteps', () => {
     expect(steps.checkedLabels).toContain('bun-version');
     expect(steps.checkedLabels).toContain('constitution-version');
     expect(steps.checkedLabels).toContain('list-order');
+    expect(steps.checkedLabels).toContain('english-identifiers');
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
     expect(steps.e2eSteps).toEqual([]);
@@ -188,6 +196,7 @@ describe('buildValidationSteps', () => {
       BUN_VERSION_STEP,
       CONSTITUTION_VERSION_STEP,
       LIST_ORDER_STEP,
+      ENGLISH_IDENTIFIERS_STEP,
       {
         args: [
           'turbo',

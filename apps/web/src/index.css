@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 /* Theme colours, page background and AuthShell's frame, shared with index.html's boot shell. */

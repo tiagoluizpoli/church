@@ -92,6 +92,7 @@
     "wrapper:cleanup": "bun tooling/wrapper/cleanup.ts",
     "hosts:check": "bun tooling/hosts/check.ts",
     "perf:sign-in": "bun tooling/perf/sign-in.ts",
+    "screenshot": "bun tooling/screenshot/persona-screenshot.ts",
     "validate:bundle-budget": "bun tooling/validation/bundle-budget.ts",
     "validate:dev-module-cap": "bun tooling/validation/dev-module-cap.ts",
     "validate:affected": "bun tooling/validation/affected.ts",

@@ -37,3 +37,6 @@ Load for frontend or UI work.
   holds the server's stricter rule.
 - A script that runs before the app (`apps/web/index.html`) reads each stored
   value as the app does, and the tests of both cover an invalid stored value.
+- For a visual check, screenshot the owner's running dev server as a seeded
+  persona with `bun run screenshot -- --persona helena [--path /app/…] [--theme dark] [--click <button name>] [--base-url <url>]`
+  (prints the saved PNG paths); never start the dev server for it.

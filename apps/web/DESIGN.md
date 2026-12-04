@@ -22,6 +22,13 @@ colors:
   ring: "oklch(0.532 0.082 254)"
   sidebar: "oklch(0.968 0.01 242)"
   sidebar-accent: "oklch(0.942 0.018 246)"
+  chart-1: "oklch(0.378 0.09 255)"
+  chart-2: "oklch(0.536 0.073 221)"
+  chart-3: "oklch(0.652 0.054 195)"
+  chart-4: "oklch(0.704 0.038 145)"
+  chart-5: "oklch(0.612 0.063 285)"
+  meter-success: "oklch(0.527 0.154 150.069)"
+  meter-warning: "oklch(0.554 0.135 66.442)"
   status-success: "#16a34a"
   status-warning: "#eab308"
 typography:
@@ -157,7 +164,7 @@ This is not a generic AI-SaaS-cream tool (no tinted-cream backgrounds, no gradie
 
 ## Colors
 
-Restrained by default: tinted cool-blue neutrals carry almost the entire surface, and the primary blue appears only on primary actions, current selection and the sidebar's active state. All brand tokens are authored in OKLCH in `src/index.css`. The page background is not perfectly flat: a vertical gradient from `background` to `background` mixed 8% toward `accent`, fixed to the viewport (`background-attachment: fixed`, no repeat) so it never tiles below a page shorter than the window. An earlier top-left radial wash was removed: it was invisible in light mode and a grey smear in dark mode. This is the one place a gradient is allowed system-wide: an ambient, whole-page atmosphere, never on text, buttons, or cards.
+Restrained by default: tinted cool-blue neutrals carry almost the entire surface, and the primary blue appears only on primary actions, current selection and the sidebar's active state. All brand tokens are authored in OKLCH in `src/first-paint.css` (light on `:root`, dark on `.dark`, so the boot shell paints with them before any script) and exposed to Tailwind by the `@theme` block in `src/index.css`. The page background is not perfectly flat: a vertical gradient from `background` to `background` mixed 8% toward `accent`, fixed to the viewport (`background-attachment: fixed`, no repeat) so it never tiles below a page shorter than the window. An earlier top-left radial wash was removed: it was invisible in light mode and a grey smear in dark mode. This is the one place a gradient is allowed system-wide: an ambient, whole-page atmosphere, never on text, buttons, or cards.
 
 ### Primary
 - **Deep Chapel Blue** (`primary`): primary buttons, active nav/sidebar state, the checked `Switch` track, badges that need to read as "the main action," and the selected day in `Calendar`/`DatePickerField`. Never used decoratively or as a background fill beyond low-opacity tints (`/8`, `/11`, `/12`). Text selection uses it mixed 32% with white.
@@ -172,6 +179,9 @@ Restrained by default: tinted cool-blue neutrals carry almost the entire surface
 - **Hairline Blue** (`border`, `input`): strokes and field borders; `input` also fills the unchecked `Switch` track.
 - **Focus Blue** (`ring`): focus borders and focus rings.
 - **Sidebar Fog** (`sidebar`): the desktop sidebar and the mobile top header and bottom tab bar. One step cooler than the content area, so the wayfinding chrome reads as its own layer.
+
+### Data
+- **Chart Ramp** (`chart-1` … `chart-5`): a cool, low-chroma ramp from Deep Chapel Blue through teal and sage to a soft violet, for neutral data series (the Igreja card's "serving in a ministry" bar is `chart-1`). Home's dashboard draws its charts from its own route tokens instead (see Home: the "spotlight" dashboard).
 
 ### Status (outside the brand palette, by design)
 - **Confirmed Green** (`status-success`, Tailwind `green-600`): published-assignment icon, positive suggestion markers. Its text form is `green-700` in light mode and `green-400` in dark mode.
@@ -195,10 +205,10 @@ Dark mode is a deliberate re-tuning, not a straight invert. `background` drops t
 
 ### Hierarchy
 - **Headline** (600, 1rem/16px, 1.25 line-height): section titles (`.workspace-section-title`) and drawer/dialog section headers.
-- **Title** (500, 0.875rem/14px, 1.3 line-height): card titles, dialog titles, the "Church CRM" wordmark.
+- **Title** (500, 0.875rem/14px, 1.3 line-height): card titles, dialog titles, the church's name beside its logo in the sidebar head.
 - **Body** (400, 0.75rem/12px, 1.625 line-height): default UI copy, card content, table content. Section descriptions step up to 0.875rem at 1.6 line-height and cap at 72ch.
 - **Label** (500, 0.75rem/12px, 1 line-height): nav links, badges, tabs, buttons. Touch-size buttons and inputs step up to 0.875rem.
-- **Lead** (400, 1.125rem/18px, snug): the one place type steps above Headline, on Home only: the attention line's sentence, and the stage counts in the cycle band (at 600, tabular figures).
+- **Lead** (600, 1.25rem/20px, 1.5rem/24px from 768px, snug): the one place type steps above Headline, on Home only: the priority card's sentence and the role section titles (1.25rem). The cycle band's stage counts and the plain welcome line use 1.125rem/18px.
 - **Mono** (400, 0.75rem/12px): audit log entries, timestamps, the `⌘K` hint chip (0.65rem).
 
 Only 400 and 700 of Atkinson Hyperlegible are loaded, so the browser renders the authored 500 as 400 and the authored 600 as 700. Labels and titles therefore read regular in practice, and headlines read bold. Treat this as the real rendered hierarchy until a 500/600 cut is added. The family on Google Fonts ships only 400 and 700.
@@ -211,7 +221,7 @@ Only 400 and 700 of Atkinson Hyperlegible are loaded, so the browser renders the
 The shell is a fixed sidebar plus a scrolling workspace on desktop, and a sticky header plus bottom tab bar on mobile. The switch happens at `768px` (`md`).
 
 - **Desktop sidebar:** 240px expanded, 64px collapsed, animated on a spring (`stiffness 300, damping 30`). The desktop top bar and the sidebar head are both 64px tall (`h-16`).
-- **Mobile chrome:** a 64px sticky top header (`z-40`, `sidebar/95` with backdrop blur) and a fixed bottom tab bar. Toasts on mobile are offset 80px from the top so they clear the header.
+- **Mobile chrome:** a 64px sticky top header (`z-40`, `sidebar/95` with backdrop blur) holding the church switcher, search and a menu button that opens the navigation in a `MobileDrawer`. There is no bottom tab bar. Toasts on mobile are offset 80px from the top so they clear the header.
 - **Workspace rhythm:** pages use `.workspace-page`, a single column whose sections are separated by `workspace-gap` (1rem). Page padding is responsive: `workspace-pad-x` is 1rem on mobile (a 16px phone gutter), 1.25rem from 768px, and 1.5rem from 1280px; `workspace-pad-y` is 1rem, then 1.25rem from 768px. Panels pad at `workspace-panel-pad` (1rem) or `workspace-panel-pad-lg` (1.25rem, then 1.5rem from 1280px).
 - **Section headers:** title and description stacked with a 0.5rem gap (`.workspace-section-header`); descriptions never run wider than 72ch.
 - **Density:** desktop controls are 32px tall with `text-xs`; mobile sheets and volunteer controls are 44px with `text-sm`. The density shift is driven by `FormControlSizeProvider`, not by per-screen breakpoints.
@@ -232,7 +242,7 @@ Flat by default, ring-bordered instead of shadowed at rest. Cards, panels and in
 - **Native-field fallback** (`0 1px 2px` at 6% foreground): only on unstyled native `input`/`select`/`textarea` elements that don't come from `@/components/ui`. Every design-system field is flat.
 
 ### Stacking Order
-A four-tier z-index scale, lowest to highest: in-component layers such as sticky action bars, select scroll arrows and the drawer handle (`z-10`) → mobile top header / bottom tab bar (`z-40`) → dialogs, drawers, popovers, selects, tooltips, command palette (`z-50`) → dropdown menus (`z-60`). Dropdown menus sit one tier above everything else on purpose. A `DropdownMenu` (for example the user menu) can be triggered from inside an open `Drawer`, and the drawer library sets `pointer-events: none` on `<body>` while open. A menu at the same `z-50` would inherit that lock and silently swallow clicks.
+A four-tier z-index scale, lowest to highest: in-component layers such as sticky action bars, select scroll arrows and the drawer handle (`z-10`) → mobile top header (`z-40`) → dialogs, drawers, popovers, selects, tooltips, command palette (`z-50`) → dropdown menus (`z-60`). Dropdown menus sit one tier above everything else on purpose. A `DropdownMenu` (for example the user menu) can be triggered from inside an open `Drawer`, and the drawer library sets `pointer-events: none` on `<body>` while open. A menu at the same `z-50` would inherit that lock and silently swallow clicks.
 
 ### Named Rules
 **The Grounded-Until-Floating Rule.** Apart from the Ambient badge, a surface earns a shadow only when it has left the document flow (popover, dropdown, dialog, command palette). Cards, panels and list rows stay flat and use a ring or border. Depth means "this is temporary and overlaid," not "this is important." Flush sheets are the second carve-out: `border-t` does the job a shadow does everywhere else.
@@ -330,17 +340,17 @@ Before any script or stylesheet arrives, `index.html` paints a boot shell of thi
 `GatheringScene` (people drifting into small groups) is kept dormant for the future cells feature and is not rendered.
 
 ### Navigation
-- **Desktop sidebar:** collapsible (240px ↔ 64px). The active item gets a `primary/11` tinted background with a solid `primary` icon chip; inactive items are `sidebar-foreground/78`.
-- **Nested nav (for example Scheduling's Planning / Prepare / Builder):** when expanded, a thin `sidebar-foreground/25` tree stem runs down the left edge with a stub to each child row, a literal parent/child hierarchy rather than a second tab bar. When collapsed, the tree drops and child icons stack as an icon rail with tooltips.
-- **Mobile:** a sticky top header (search, notifications, menu) and a fixed bottom tab bar, both in the `sidebar` tone and both with 44px+ touch targets.
-- **Sub-navigation (for example Scheduling tabs):** an underline indicator that scales from `scale-x-0` to `scale-x-100` under the active label, not a filled pill.
+- **Sidebar head:** the church's logo tile and name. For someone in more than one church it is a menu (`ChurchSwitcherMenu`) that switches churches; the same switcher leads the mobile header.
+- **Desktop sidebar:** collapsible (240px ↔ 64px). Items sit under the role groups Servindo, Liderança and Igreja, each headed by a small muted uppercase label (`text-xs`, wide tracking). These group headings are the one place uppercase labels appear. The active item gets a `primary/11` tinted background with a solid `primary` icon chip; inactive items are `sidebar-foreground/78`. Collapsed, the groups become an icon rail with tooltips.
+- **Mobile:** a sticky top header (church switcher, search, menu) in the `sidebar` tone with 44px+ touch targets; the menu opens the same grouped navigation in a `MobileDrawer`.
+- **Tabs:** `Tabs` defaults to a segmented control on a `muted` rail at the control radius; the `line` variant drops the rail and fades a 2px `foreground` underline in under the active label.
 - **Breadcrumbs:** desktop-only, derived from the route path. Opaque IDs (UUIDs) are dropped from the trail unless the segment resolves to a real name through live data, such as a cycle ID rendering as the cycle's name once fetched.
 
-### Home: attention line and cycle band
+### Home: priority line and cycle band
 Home is ordered by what needs attention, not by widget type.
 
-- **Attention line ("Agora"):** the one thing Home asks for first, as a sentence and a single `touch` action, in the spotlight card described under Home below. When nothing is pending it collapses to a flat line: the heading and a muted check icon with a calm sentence, no fill, no ring. A volunteer who serves never sees the calm line, because their serving section already says it.
-- **Cycle band:** a 10px `muted` timeline track at the control radius. The current cycle sits on it as a `primary/25` span filled to today in `primary/70`, the next cycle as a `primary/12` span with an inset `ring-primary/35` stroke, and today as a 2px `foreground` tick with a small "today" label above it. Below the track, one bar per schedule stage (to prepare, asking, assigning, published) stepping up in blue strength (`primary/25`, `/50`, `/75`, solid) as a schedule nears publication; an empty stage's bar is `muted`. Each bar's width grows with its count, each with its label and a Lead-size count, the whole row a link into Schedules filtered to that stage.
+- **Priority line ("Agora" / "Now"):** the one thing Home asks for first, as a sentence and a single `touch` action, in the spotlight card described under Home below. When nothing is pending it collapses to a flat line: the heading and a muted check icon with a calm sentence, no fill, no ring. A volunteer who serves never sees the calm line, because their serving section already says it.
+- **Cycle band:** a 10px `muted` timeline track at the control radius. The current cycle sits on it as a `primary/25` span filled to today in `primary/70`, the next cycle as a `primary/12` span with an inset `ring-primary/35` stroke, and today as a 2px `foreground` tick with a small "today" label above it. Below the track, one bar per schedule stage (to prepare, asking, assigning, published) in its stage colour (amber, red, violet, cyan, the same chips as the attention list, softened to 70%); an empty stage's bar is `muted`. Each bar's width grows with its count, each with its label and a Lead-size count, the whole row a link into Schedules filtered to that stage.
 - **Counting numbers (`AnimatedNumber`):** a Home number that changes after first paint counts from the value on screen to the new one over 700ms. The count runs in an `aria-hidden` twin; the real text is always the final value, so a screen reader never hears an in-between number. Never animates on first load, never under reduced motion.
 
 **The Final-Text Rule.** Animation decorates a value, it never stands in for it. The DOM text a reader or test sees is the settled value from the first frame; any counting, growing or morphing happens on an `aria-hidden` twin or on layout alone.
@@ -351,8 +361,8 @@ The volunteer's Home is a glance surface, not a task page: no task actions (aski
 - **Sections by role:** Home groups its cards into the caller's roles, in the sidebar's order and with its names: Servindo (their own shifts), Liderança (the ministries they lead, or every ministry for an admin), Igreja (people and setup). Each section opens with an icon, its name, a hairline and one plain line saying whose work it is. A caller with one role sees no section title (screen readers still hear it). The priority card ("Agora") shows inside the section it belongs to: an availability request opens Servindo, a staffing gap or unanswered requests sit beside "Escalas que precisam de atenção", setup or people without a ministry open Igreja. No card repeats its section's name.
 - **Igreja:** two cards. "Pessoas": the total, one bar of who serves in some ministry, and a row per access level with its count, share ("<1%", ">99%" at the edges) and its own meter; levels overlap (an admin may also lead), so they are never stacked into one bar. "Precisa de atenção": only what waits, each a large amber count with the way in; everything at zero folds into one "Em dia: …" line, and nothing waiting is the card's empty state.
 
-- **Next-shift card:** lit by a soft cyan-and-violet "spotlight" (blurred blooms behind the card that drift slowly; still under reduced motion). A light card in light mode; in dark mode a card on the app's own slate (hue 252), where its text and controls re-tune for the dark surface. It carries the date tile (solid header), the shift, any other shift that same day, who serves with you and the leader. "Ver escala" sits at the foot of the countdown tile, so the card stays short.
-- **Live countdown tile:** frosted glass floating inside the card's right edge (its foot on a phone). Days away it says "Faltam 3 dias"; on the day "2 h 15 min" counting every 30 s; during the shift a cyan-to-violet ring fills from start to end with the time left. Numbers count to new values.
+- **Next-shift card:** lit by a soft cyan-and-violet "spotlight" (blurred blooms behind the card that drift slowly; still under reduced motion). A light card in light mode; in dark mode a card on the app's own slate (hue 252), where its text and controls re-tune for the dark surface. It carries the date tile (solid header), the shift, any other shift that same day, who serves with you and the leader. "Ver escala" sits at the foot of the countdown tile.
+- **Live countdown tile:** a frosted glass tile in its own 12rem column at the card's right (its foot on a phone). It stays in the layout flow, so the card grows with whichever state it shows and the in-progress ring never overflows. Days away it says "Faltam 3 dias"; on the day "2 h 15 min" counting every 30 s; during the shift a cyan-to-violet ring fills from start to end with the time left. Numbers count to new values.
 - **Sua participação:** factual serving stats, never rewards: shifts in the last 6 months, the monthly average, shifts scheduled ahead, and a block chart per month (served blocks in a violet-to-cyan gradient with a soft glow, scheduled shifts hatched, the exact count on each column, the average as a dashed line). Each day is one rounded segment, its shifts split by hairlines, with a gap before the next day, so a busy month reads as days. A month opens its detail on hover or tap, grouped by day under a weekday-and-date heading marked served (filled) or ahead (hatched); it shows three days, then "Ver mais", and once longer it scrolls in a ScrollArea whose bar shows only while scrolling. With nothing served or scheduled the six empty months still show, with a note pill over them. No heatmaps, streaks, badges or rankings.
 - **Priority ("Agora") for an availability request:** the same spotlight card, lit warmer (coral and violet; stronger red once overdue) because it needs the person. It says what is asked ("12 turnos em 8 dias", one small tile per open day with its weekday, day and month) and, in the frosted tile, how long is left ("15 dias para responder · até sexta-feira, 18 de dezembro"; "Último dia"; "Prazo passou · ainda dá para responder") above "Responder", which keeps the app's own button colour. It reads the request through the answer page's own query, so "Responder" opens already filled.
 - **Priority ("Agora") for a leader or admin:** the same warm card. The sentence says what needs them (a Ministry's biggest gap, unanswered availability, unfinished setup, people without a Ministry); the frosted tile holds the share behind it ("8% preenchida", a meter, "14 de 164 vagas"; or "responderam") floored as Cobertura floors it, above the one action.
@@ -383,7 +393,7 @@ A dedicated component with two renderings: a compact percentage `Badge` per even
 
 ### Don't:
 - **Don't** introduce a cream, sand or warm-tinted body background; the app background is a cool near-white.
-- **Don't** use gradient text, hero-metric tiles, side-stripe colored borders or tiny uppercase eyebrow labels; none appear in the system and they don't fit a task-focused product.
+- **Don't** use gradient text, hero-metric tiles, side-stripe colored borders or tiny uppercase eyebrow labels; the sidebar's group headings are the only uppercase labels, and they don't spread into page content.
 - **Don't** add a second display typeface "for hierarchy." One family, weight and size do the work.
 - **Don't** put a resting shadow on an in-flow surface (card, panel, table row) or on a full-bleed bottom sheet.
 - **Don't** use raw `red-*` classes or use status colors for anything decorative or unrelated to state.

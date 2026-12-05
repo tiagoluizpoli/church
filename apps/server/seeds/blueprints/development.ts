@@ -21,6 +21,10 @@ import {
   IGREJA_SEMENTE_INVITATIONS,
   type InvitationsBlueprint,
 } from './invitations';
+import {
+  IGREJA_SEMENTE_MINISTRY_STATES,
+  type MinistryStatesBlueprint,
+} from './ministry-states';
 
 /** A wordless seed-and-sprout mark, 4:3 like the widest logo allowed. */
 const IGREJA_SEMENTE_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="120 0 400 300">
@@ -165,6 +169,8 @@ export interface DevelopmentBlueprint {
   history: HistoryBlueprint;
   /** The primary Church's open and closed invitations to new addresses. */
   invitations: InvitationsBlueprint;
+  /** The primary Church's Membros and member-inbox states outside the schedules. */
+  ministryStates: MinistryStatesBlueprint;
 }
 
 /** The scenario `db:reseed:dev` loads. */
@@ -176,6 +182,7 @@ export const DEVELOPMENT_BLUEPRINT: DevelopmentBlueprint = {
   gatherings: IGREJA_SEMENTE_GATHERINGS,
   history: IGREJA_SEMENTE_HISTORY,
   invitations: IGREJA_SEMENTE_INVITATIONS,
+  ministryStates: IGREJA_SEMENTE_MINISTRY_STATES,
   keyPersonas: [
     { label: 'ChurchAdmin', email: 'helena.duarte@igreja-semente.test' },
     { label: 'Kids leader', email: 'natalia.viana@igreja-semente.test' },
@@ -186,6 +193,10 @@ export const DEVELOPMENT_BLUEPRINT: DevelopmentBlueprint = {
       email: 'heloisa.rezende@igreja-semente.test',
     },
     { label: 'Volunteer', email: 'rafael.moura@igreja-semente.test' },
+    {
+      label: 'Intercessão leader, no Role',
+      email: 'sergio.lacerda@igreja-semente.test',
+    },
     {
       label: 'Projeção + Maternal',
       email: 'bruno.dias@igreja-semente.test',

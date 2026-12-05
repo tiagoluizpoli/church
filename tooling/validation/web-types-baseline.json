@@ -36,7 +36,6 @@
   "apps/web/src/features/ministries/components/ministry-name-form.tsx": 2,
   "apps/web/src/features/ministries/components/ministry-roles.tsx": 5,
   "apps/web/src/features/ministries/components/ministry-settings.tsx": 2,
-  "apps/web/src/features/ministries/components/ministry-workspace.tsx": 3,
   "apps/web/src/features/ministries/components/sector-registry.tsx": 6,
   "apps/web/src/features/ministries/components/usual-setup/usual-setup-block-editor.tsx": 5,
   "apps/web/src/features/ministries/components/usual-setup/usual-setup-list.tsx": 2,

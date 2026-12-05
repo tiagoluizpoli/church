@@ -510,6 +510,7 @@ describe('AppShell flat nav per persona (F7)', () => {
 
   it.each([
     ['operational', () => m.ministry_tab_structure()],
+    ['members', () => m.ministry_tab_members()],
     ['usual-setup', () => m.ministry_tab_usual_setup()],
     ['event-groups', () => m.ministry_tab_event_groups()],
     ['settings', () => m.ministry_tab_settings()],

@@ -97,6 +97,8 @@ export interface MinistryMembershipAdded {
   ministry: AddedMinistry;
   ministryAccessLevel: MinistryAccessLevel;
   roles: PersonDetailRole[];
+  /** The person was told by a Notification: false for a self-add. */
+  notificationPending: boolean;
 }
 
 export type AddToMinistryOutcome =

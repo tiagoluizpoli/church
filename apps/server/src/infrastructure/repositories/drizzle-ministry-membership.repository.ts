@@ -27,10 +27,12 @@ import type {
   AddMembershipInput,
   AddTarget,
   EndMembershipInput,
+  FindMembershipStandingInput,
   ListMembershipRolesInput,
   ListUpcomingMembershipAssignmentsInput,
   LockAddTargetInput,
   LockMembershipTargetInput,
+  MembershipStanding,
   MembershipTarget,
   MinistryMembershipRepository,
   SaveMembershipAccessInput,
@@ -547,5 +549,37 @@ export class DrizzleMinistryMembershipRepository
       name: row.name,
       archived: !!row.archivedAt,
     }));
+  }
+
+  async findStanding({
+    churchId,
+    membershipId,
+  }: FindMembershipStandingInput): Promise<MembershipStanding | undefined> {
+    if (!isValidUuid(membershipId)) return undefined;
+    const [found] = await this.db
+      .select({ ministryAccessLevel: ministryMembership.ministryAccessLevel })
+      .from(ministryMembership)
+      .where(
+        and(
+          eq(ministryMembership.id, membershipId),
+          withChurchIsolation({ table: ministryMembership, churchId }),
+        ),
+      );
+    if (!found) return undefined;
+    const roles = await this.db
+      .select({ name: role.name })
+      .from(ministryMembershipRole)
+      .innerJoin(role, eq(role.id, ministryMembershipRole.roleId))
+      .where(
+        and(
+          eq(ministryMembershipRole.ministryMembershipId, membershipId),
+          withChurchIsolation({ table: ministryMembershipRole, churchId }),
+        ),
+      )
+      .orderBy(asc(role.name), asc(role.id));
+    return {
+      ministryAccessLevel: found.ministryAccessLevel,
+      roleNames: roles.map(({ name }) => name),
+    };
   }
 }

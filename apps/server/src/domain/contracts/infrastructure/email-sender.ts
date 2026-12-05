@@ -347,6 +347,25 @@ export interface SwapRequestPlacedEmail {
   actionUrl: string;
 }
 
+/** A ChurchAdmin or leader added the recipient to a Ministry. */
+export interface MinistryAddedEmail {
+  kind: 'ministry.added';
+  to: string;
+  churchName: string;
+  /** Absolute URL; absent on payloads queued before the Church identity. */
+  churchLogoUrl?: string | null;
+  /** `#rrggbb`; absent means the app's default brand colour. */
+  churchAccent?: string | null;
+  recipientFirstName: string;
+  ministryName: string;
+  actorName: string;
+  ministryAccessLevel: MinistryAccessLevel;
+  /** By name; named only at `volunteer` level. */
+  roleNames: string[];
+  /** Início. */
+  actionUrl: string;
+}
+
 /** A ChurchAdmin or leader removed the recipient from a Ministry. */
 export interface MinistryRemovedEmail {
   kind: 'ministry.removed';
@@ -387,6 +406,7 @@ export type EmailPayload =
   | SwapRequestAnsweredEmail
   | SwapRequestCoveredEmail
   | SwapRequestPlacedEmail
+  | MinistryAddedEmail
   | MinistryRemovedEmail
   | MinistryLeaderLevelChangedEmail
   | SwapRequestEmail

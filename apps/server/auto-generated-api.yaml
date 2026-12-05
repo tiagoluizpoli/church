@@ -15721,7 +15721,8 @@ paths:
         `ALREADY_MINISTRY_MEMBER`; someone who volunteers in another Church is
         409 `VOLUNTEERS_IN_ANOTHER_CHURCH`, without naming it. An unknown Church
         Member, or a Ministry outside the caller's reach, archived or unknown,
-        is 404."
+        is 404. The person added is told by a bell and email Notification at
+        once, and `notificationPending` says so; adding yourself tells nobody."
       requestBody:
         required: true
         content:
@@ -15800,12 +15801,17 @@ paths:
                         - name
                         - archived
                       additionalProperties: false
+                  notificationPending:
+                    type: boolean
+                    description: "Whether the person added gets a Notification: false when the
+                      caller added themselves."
                 required:
                   - memberId
                   - membershipId
                   - ministry
                   - ministryAccessLevel
                   - roles
+                  - notificationPending
                 additionalProperties: false
         "401":
           description: Default Response
@@ -26016,6 +26022,62 @@ paths:
                             kind:
                               type: string
                               enum:
+                                - ministry_added
+                            data:
+                              type: object
+                              properties:
+                                membershipId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryName:
+                                  type: string
+                                actorName:
+                                  type: string
+                                ministryAccessLevel:
+                                  type: string
+                                  enum:
+                                    - leader
+                                    - volunteer
+                                roleNames:
+                                  type: array
+                                  items:
+                                    type: string
+                              required:
+                                - membershipId
+                                - ministryId
+                                - ministryName
+                                - actorName
+                                - ministryAccessLevel
+                                - roleNames
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
                                 - ministry_removed
                             data:
                               type: object
@@ -33135,6 +33197,62 @@ paths:
                                 - ministryName
                                 - churchTimezone
                                 - shift
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ministry_added
+                            data:
+                              type: object
+                              properties:
+                                membershipId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryName:
+                                  type: string
+                                actorName:
+                                  type: string
+                                ministryAccessLevel:
+                                  type: string
+                                  enum:
+                                    - leader
+                                    - volunteer
+                                roleNames:
+                                  type: array
+                                  items:
+                                    type: string
+                              required:
+                                - membershipId
+                                - ministryId
+                                - ministryName
+                                - actorName
+                                - ministryAccessLevel
+                                - roleNames
                               additionalProperties: false
                             createdAt:
                               type: string

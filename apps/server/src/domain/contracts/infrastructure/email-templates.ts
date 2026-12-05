@@ -13,6 +13,7 @@ import type {
   EmailPayload,
   EventCancelledEmail,
   EventChangedEmail,
+  MinistryAddedEmail,
   MinistryInvitationEmail,
   MinistryLeaderLevelChangedEmail,
   MinistryRemovedEmail,
@@ -121,6 +122,11 @@ export interface SwapRequestCoveredContentInput {
 
 export interface SwapRequestPlacedContentInput {
   payload: SwapRequestPlacedEmail;
+  locale: EmailLocale;
+}
+
+export interface MinistryAddedContentInput {
+  payload: MinistryAddedEmail;
   locale: EmailLocale;
 }
 

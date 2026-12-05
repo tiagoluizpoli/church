@@ -133,6 +133,17 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         changedAt: toDate({ instant: now() }),
         tx,
       });
+      // Adding yourself tells nobody. Until Desfazer (#1443) holds it, anyone
+      // else is told at once.
+      const notificationPending = target.subjectUserId !== actorId;
+      if (notificationPending) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'ministry_added',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: { membershipId, ministryId: target.ministryId, actorId },
+        });
+      }
       const roles = await this.membershipRepository.listRoles({
         churchId,
         membershipId,
@@ -145,6 +156,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         ministry: { id: target.ministryId, name: target.ministryName },
         ministryAccessLevel: accessLevel,
         roles,
+        notificationPending,
       };
     });
   }

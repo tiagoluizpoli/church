@@ -60,17 +60,23 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
     persona: personas.volunteer,
   });
   const volunteerPage = await volunteerContext.newPage();
-  const raise = async (note: string) => {
+  // Two steps: the reason (at least 10 characters), then the confirmation.
+  const raise = async (reason: string) => {
     await volunteerPage.goto(`/app/my-schedule/${journey.assignmentId}`);
     await volunteerPage
       .getByRole('button', { name: m.swap_ask({}, locale) })
       .click();
-    await volunteerPage.getByLabel(m.swap_note_label({}, locale)).fill(note);
+    await volunteerPage
+      .getByLabel(m.swap_reason_label({}, locale))
+      .fill(reason);
+    await volunteerPage
+      .getByRole('button', { name: m.swap_continue({}, locale) })
+      .click();
     await volunteerPage
       .getByRole('button', { name: m.swap_send({}, locale) })
       .click();
     await expect(
-      volunteerPage.getByText(m.swap_requested_waiting({}, locale)),
+      volunteerPage.getByText(m.swap_sent_title({}, locale)),
     ).toBeVisible({ timeout: 20_000 });
   };
   // Montar escala's header counts the open requests; the board opens them.
@@ -134,7 +140,11 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
   await expect(volunteerPage).toHaveURL(
     new RegExp(`/app/my-schedule/${journey.assignmentId}`),
   );
-  await expect(volunteerPage.getByText(m.swap_kept({}, locale))).toBeVisible();
+  await expect(
+    volunteerPage.getByText(
+      m.swap_kept_leader({ leader: personas.leader.name }, locale),
+    ),
+  ).toBeVisible();
   await expect(
     volunteerPage.getByText(m.swap_kept_reply({ reply }, locale)),
   ).toBeVisible();

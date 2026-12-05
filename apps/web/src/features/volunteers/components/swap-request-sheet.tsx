@@ -2,25 +2,21 @@ import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { useState } from 'react';
+import { Info } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { isStaleRequest } from '../lib/http-status';
+import type {
+  RefusalBody,
+  SwapRequestSheetProps,
+  SwapRequestSheetStep,
+} from './swap-request-sheet.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { volunteerApi } from '@/utils/api-instances';
-
-export interface SwapRequestSheetProps {
-  assignmentId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-interface RefusalBody {
-  message?: unknown;
-}
 
 /** The server's localized message for a refusal, else the generic one. */
 function refusalMessage(error: unknown): string {
@@ -30,23 +26,39 @@ function refusalMessage(error: unknown): string {
   return typeof message === 'string' ? message : m.swap_send_error();
 }
 
+/**
+ * "Pedir troca" in two steps: why the Volunteer can't serve (required, at
+ * least the minimum once trimmed, seen only by the Ministry's leaders), then a
+ * calm confirmation that they stay scheduled until the leader changes it.
+ */
 export function SwapRequestSheet({
   assignmentId,
   open,
   onOpenChange,
+  context,
+  leaderName,
 }: SwapRequestSheetProps) {
   const queryClient = useQueryClient();
-  const [note, setNote] = useState('');
-  const { noteMaxLength: max } = appConfig.swapRequest;
+  const [step, setStep] = useState<SwapRequestSheetStep>('reason');
+  const [reason, setReason] = useState('');
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
+  const movedRef = useRef(false);
+  const { noteMinLength: min, noteMaxLength: max } = appConfig.swapRequest;
+  const trimmed = reason.trim();
+  const short = trimmed.length < min;
   const mutation = useMutation({
     mutationFn: () =>
-      volunteerApi.raiseSwapRequest(assignmentId, { note: note || undefined }),
-    onSuccess: () => onOpenChange(false),
+      volunteerApi.raiseSwapRequest(assignmentId, { note: trimmed }),
+    onSuccess: () => {
+      setReason('');
+      close(false);
+    },
     onError: (error) => {
       // The page is stale: say why, then close; the refetch below shows the real state.
       if (!isStaleRequest(error)) return;
       toast.error(refusalMessage(error));
-      onOpenChange(false);
+      close(false);
     },
     // A refusal means the page is stale (Shift started, Assignment gone, already open).
     onSettled: () =>
@@ -56,57 +68,125 @@ export function SwapRequestSheet({
         ),
       ),
   });
+
+  // A step change moves focus with it: to Send on the confirmation, back to the reason on Voltar.
+  useEffect(() => {
+    if (!movedRef.current) return;
+    movedRef.current = false;
+    (step === 'confirm' ? sendRef : reasonRef).current?.focus();
+  }, [step]);
+
+  function goTo(next: SwapRequestSheetStep) {
+    mutation.reset();
+    movedRef.current = true;
+    setStep(next);
+  }
+
+  function close(next: boolean) {
+    onOpenChange(next);
+    if (!next) setStep('reason');
+  }
+
+  const notice = leaderName
+    ? m.swap_confirm_notice_leader({ leader: leaderName })
+    : m.swap_confirm_notice();
+  const refused = mutation.isError && !isStaleRequest(mutation.error);
+
   return (
     <ResponsiveFormSurface
       open={open}
-      onOpenChange={onOpenChange}
-      title={m.swap_sheet_title()}
-      description={m.swap_sheet_hint()}
+      onOpenChange={close}
+      title={step === 'reason' ? m.swap_sheet_title() : m.swap_confirm_title()}
+      description={context}
       footer={
-        <>
-          <Button
-            variant="outline"
-            size="touch"
-            onClick={() => onOpenChange(false)}
-          >
-            {m.swap_cancel()}
-          </Button>
-          <Button
-            size="touch"
-            disabled={mutation.isPending}
-            onClick={() => mutation.mutate()}
-          >
-            {mutation.isPending ? (
-              <>
-                <Spinner />
-                {m.swap_sending()}
-              </>
-            ) : (
-              m.swap_send()
-            )}
-          </Button>
-        </>
+        step === 'reason' ? (
+          <>
+            <Button variant="outline" size="touch" onClick={() => close(false)}>
+              {m.swap_cancel()}
+            </Button>
+            <Button
+              size="touch"
+              disabled={short}
+              onClick={() => goTo('confirm')}
+            >
+              {m.swap_continue()}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="outline"
+              size="touch"
+              onClick={() => goTo('reason')}
+            >
+              {m.swap_back()}
+            </Button>
+            <Button
+              ref={sendRef}
+              size="touch"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
+              {mutation.isPending ? (
+                <>
+                  <Spinner />
+                  {m.swap_sending()}
+                </>
+              ) : (
+                m.swap_send()
+              )}
+            </Button>
+          </>
+        )
       }
     >
-      <div className="space-y-3">
-        <Label htmlFor="swap-note">{m.swap_note_label()}</Label>
-        <Textarea
-          id="swap-note"
-          value={note}
-          maxLength={max}
-          onChange={(event) => setNote(event.target.value)}
-          aria-describedby="swap-note-limit"
-        />
-        <p id="swap-note-limit" className="text-muted-foreground text-sm">
-          {m.swap_note_limit({ count: note.length, max })}
-        </p>
-        <p className="text-sm">{m.swap_stays_line()}</p>
-        {mutation.isError && !isStaleRequest(mutation.error) ? (
-          <p role="alert" className="text-destructive text-sm">
-            {refusalMessage(mutation.error)}
+      {step === 'reason' ? (
+        <div className="space-y-2">
+          <Label htmlFor="swap-reason">{m.swap_reason_label()}</Label>
+          <Textarea
+            id="swap-reason"
+            ref={reasonRef}
+            value={reason}
+            maxLength={max}
+            onChange={(event) => setReason(event.target.value)}
+            aria-describedby="swap-reason-hint swap-reason-private"
+          />
+          <p
+            id="swap-reason-hint"
+            className="text-muted-foreground text-sm tabular-nums"
+          >
+            {short
+              ? m.swap_reason_left({ min, count: min - trimmed.length })
+              : m.swap_reason_count({ count: trimmed.length, max })}
           </p>
-        ) : null}
-      </div>
+          <p id="swap-reason-private" className="text-sm">
+            {m.swap_reason_private()}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="radius-surface flex gap-3 border bg-muted/50 p-3 text-sm">
+            <Info
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-primary"
+            />
+            <p>{notice}</p>
+          </div>
+          <figure className="space-y-1">
+            <figcaption className="text-muted-foreground text-sm">
+              {m.swap_confirm_reason_label()}
+            </figcaption>
+            <blockquote className="whitespace-pre-line break-words border-l-2 pl-3 text-sm">
+              {trimmed}
+            </blockquote>
+          </figure>
+          {refused ? (
+            <p role="alert" className="text-destructive text-sm">
+              {refusalMessage(mutation.error)}
+            </p>
+          ) : null}
+        </div>
+      )}
     </ResponsiveFormSurface>
   );
 }

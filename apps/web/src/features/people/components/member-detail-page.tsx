@@ -10,13 +10,12 @@ import { WorkspacePage } from '@/components/workspace-page';
 import { InviteDialog } from '@/features/invitations/components/invite-dialog';
 import { usePersonAddPrototype } from '@/features/people/components/add-to-ministry.prototype';
 import { ChurchAccessControl } from '@/features/people/components/church-access-control';
+import type {
+  MemberDetailPageProps,
+  MemberDetailProps,
+} from '@/features/people/components/member-detail-page.types';
 import { MinistryCard } from '@/features/people/components/ministry-card';
 import { usePerson } from '@/features/people/people-queries';
-import type { GetPerson200 } from '@/infrastructure/api/churchAPI.schemas';
-
-interface MemberDetailProps {
-  person: GetPerson200;
-}
 
 /** The scoped member detail; Church access renders only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {
@@ -88,10 +87,6 @@ export function MemberDetail({ person }: MemberDetailProps) {
       </section>
     </WorkspacePage>
   );
-}
-
-interface MemberDetailPageProps {
-  memberId: string;
 }
 
 /** Loads one member; a missing or out-of-scope id and a refusal replace the whole page. */

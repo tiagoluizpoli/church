@@ -2,16 +2,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect } from 'react';
-
-export interface PrototypeOption {
-  key: string;
-  name: string;
-}
-
-interface PrototypeSwitcherProps {
-  variants: PrototypeOption[];
-  states?: PrototypeOption[];
-}
+import type { PrototypeSwitcherProps } from '@/components/prototype-switcher.types';
 
 /** Reads `?variant=` and `?state=`; the first option is the default. */
 export function usePrototypeParams({

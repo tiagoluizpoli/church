@@ -3,13 +3,13 @@
 // Reads are real (people, Ministries, Roles); the add itself is local state only. Switch with ?variant=A|B|C and ?state=admin|leader|elsewhere.
 import { Link } from '@tanstack/react-router';
 import { Check, Plus, Search, UserPlus, X } from 'lucide-react';
-import { type ReactNode, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  type PrototypeOption,
   PrototypeSwitcher,
   usePrototypeParams,
 } from '@/components/prototype-switcher';
+import type { PrototypeOption } from '@/components/prototype-switcher.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -28,11 +28,26 @@ import {
 } from '@/components/ui/select';
 import { useMinistryList } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
-import { usePeopleList } from '@/features/people/people-queries';
 import type {
-  GetPerson200,
-  ListPeople200ItemsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+  AddedMinistry,
+  AddedRow,
+  AddFromMinistryProps,
+  AnnounceInput,
+  AvailableMinistriesInput,
+  Candidate,
+  CandidateRowProps,
+  CandidatesInput,
+  Draft,
+  DraftFieldsProps,
+  ElsewhereNoticeProps,
+  Level,
+  MatchInput,
+  MinistryMembersPrototypeProps,
+  PersonAddProps,
+  PersonVariantProps,
+  SearchFieldProps,
+} from '@/features/people/components/add-to-ministry.prototype.types';
+import { usePeopleList } from '@/features/people/people-queries';
 
 const VARIANTS: PrototypeOption[] = [
   { key: 'A', name: 'Botão e janela' },
@@ -46,11 +61,6 @@ const STATES: PrototypeOption[] = [
 ];
 const ELSEWHERE_NOTE = 'participa como voluntário em outra igreja';
 
-type Level = 'volunteer' | 'leader';
-interface Draft {
-  level: Level;
-  roleIds: string[];
-}
 const EMPTY_DRAFT: Draft = { level: 'volunteer', roleIds: [] };
 const draftValid = (draft: Draft) =>
   draft.level === 'leader' || draft.roleIds.length > 0;
@@ -71,12 +81,6 @@ function levelLabel(level: Level) {
   return level === 'leader' ? 'Líder' : 'Voluntário';
 }
 
-interface AnnounceInput {
-  name: string;
-  ministry: string;
-  self?: boolean;
-}
-
 function announce({ name, ministry, self }: AnnounceInput) {
   toast.success(`${name} agora faz parte de ${ministry}.`, {
     description: self
@@ -86,14 +90,6 @@ function announce({ name, ministry, self }: AnnounceInput) {
 }
 
 // ─── Shared fields ────────────────────────────────────────────────────────────
-
-interface DraftFieldsProps {
-  ministryId: string;
-  draft: Draft;
-  onChange: (draft: Draft) => void;
-  isAdmin: boolean;
-  compact?: boolean;
-}
 
 /** Level (admin only) and Roles; a leader always adds at volunteer level. */
 function DraftFields({
@@ -199,16 +195,6 @@ function DraftFields({
   );
 }
 
-interface Candidate extends ListPeople200ItemsItem {
-  elsewhere: boolean;
-}
-
-/** Church Members with no membership in this Ministry. shortcut: the "volunteers in another Church" flag is faked on the 2nd candidate; the real read adds it. */
-interface CandidatesInput {
-  ministryId: string;
-  added: string[];
-}
-
 function useCandidates({ ministryId, added }: CandidatesInput) {
   const query = usePeopleList({ filters: {} });
   const people = query.data?.pages.flatMap((page) => page.items) ?? [];
@@ -219,12 +205,6 @@ function useCandidates({ ministryId, added }: CandidatesInput) {
         !added.includes(person.id),
     )
     .map((person, index) => ({ ...person, elsewhere: index === 1 }));
-}
-
-interface CandidateRowProps {
-  candidate: Candidate;
-  control: ReactNode;
-  htmlFor: string;
 }
 
 function CandidateRow({ candidate, control, htmlFor }: CandidateRowProps) {
@@ -246,12 +226,6 @@ function CandidateRow({ candidate, control, htmlFor }: CandidateRowProps) {
   );
 }
 
-interface SearchFieldProps {
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-}
-
 function SearchField({ value, onChange, label }: SearchFieldProps) {
   return (
     <div className="relative">
@@ -268,30 +242,12 @@ function SearchField({ value, onChange, label }: SearchFieldProps) {
   );
 }
 
-interface MatchInput {
-  candidate: Candidate;
-  search: string;
-}
-
 const matches = ({ candidate, search }: MatchInput) =>
   `${candidate.name} ${candidate.email}`
     .toLowerCase()
     .includes(search.trim().toLowerCase());
 
 // ─── Ministry "Membros" tab ───────────────────────────────────────────────────
-
-interface AddedRow {
-  person: Candidate;
-  level: Level;
-}
-
-interface AddFromMinistryProps {
-  ministryId: string;
-  ministryName: string;
-  isAdmin: boolean;
-  candidates: Candidate[];
-  onAdded: (rows: AddedRow[]) => void;
-}
 
 /** A: a body button opens a dialog with one person, then level and Roles. */
 function AddDialogFromMinistry({
@@ -591,11 +547,6 @@ function AddInlineFromMinistry({
   );
 }
 
-interface MinistryMembersPrototypeProps {
-  ministryId: string;
-  ministryName: string;
-}
-
 /** The Ministry's own "Membros" tab, which does not exist on develop; the add hangs off it. */
 export function MinistryMembersPrototype({
   ministryId,
@@ -719,16 +670,6 @@ export function MinistryMembersPrototype({
 
 // ─── Person detail ────────────────────────────────────────────────────────────
 
-interface PersonAddProps {
-  person: GetPerson200;
-}
-
-interface AvailableMinistriesInput {
-  person: GetPerson200;
-  isAdmin: boolean;
-  added: string[];
-}
-
 function useAvailableMinistries({
   person,
   isAdmin,
@@ -742,10 +683,6 @@ function useAvailableMinistries({
   );
   // shortcut: a leader's own Ministry is faked as the first one available; the real read narrows to led Ministries.
   return isAdmin ? open : open.slice(0, 1);
-}
-
-interface ElsewhereNoticeProps {
-  name: string;
 }
 
 function ElsewhereNotice({ name }: ElsewhereNoticeProps) {
@@ -998,18 +935,6 @@ function PersonAddCard({ ministries, isAdmin, onAdded }: PersonVariantProps) {
       </div>
     </div>
   );
-}
-
-interface AddedMinistry extends Draft {
-  ministryId: string;
-  ministryName: string;
-}
-
-interface PersonVariantProps {
-  person: GetPerson200;
-  ministries: { id: string; name: string }[];
-  isAdmin: boolean;
-  onAdded: (added: AddedMinistry) => void;
 }
 
 /** Mounted in the person detail's Ministérios section; `placement` says where each variant's piece goes. */

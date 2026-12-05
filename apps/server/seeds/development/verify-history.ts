@@ -538,8 +538,11 @@ async function assignmentProblems({
       {
         actual: await countOf({
           db,
+          // One busy multirange per Volunteer and Ministry keeps the self-join small
+          // whatever plan unanalyzed tables get (a row per Shift went quadratic).
           query: sql`with unmarked as (
-              select mv.volunteer_id, mv.ministry_id, s.start_time, s.end_time
+              select mv.volunteer_id, mv.ministry_id,
+                range_agg(tstzrange(s.start_time, s.end_time)) as busy
               from ${availabilityCheck} c
               join ${ministryMembership} mv on mv.id = c.ministry_membership_id
               join ${ministryParticipation} p on p.ministry_id = mv.ministry_id
@@ -547,10 +550,11 @@ async function assignmentProblems({
               join ${shift} s on s.participation_id = p.id
               where c.state = 'confirmed'
                 and not exists (select 1 from ${unavailableShift} u
-                  where u.availability_check_id = c.id and u.shift_id = s.id))
+                  where u.availability_check_id = c.id and u.shift_id = s.id)
+              group by mv.volunteer_id, mv.ministry_id)
             select count(distinct a.volunteer_id) as value from unmarked a join unmarked b
               on a.volunteer_id = b.volunteer_id and a.ministry_id < b.ministry_id
-              and a.start_time < b.end_time and b.start_time < a.end_time`,
+              and a.busy && b.busy`,
         }),
         expected: 0,
       },

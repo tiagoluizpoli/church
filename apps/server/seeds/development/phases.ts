@@ -52,17 +52,13 @@ export function createDevelopmentReseedPhases({
             loadDevelopmentUpcomingCycle({ ...seeded.upcoming, db: tx }),
         },
       });
-      // Its Schedules are asking: ADR-0020's check rule, before the stats exist.
+      // Its Schedules are asking: ADR-0020's check rule.
       const problems = await availabilityCheckProblems({ db, anchor });
       if (problems.length > 0) {
         throw new Error(
           `Upcoming Cycle is incomplete: ${problems.join('; ')}.`,
         );
       }
-      // The last load: until autovacuum catches up, statistics taken before
-      // this bulk load (an emptied table reads as zero rows) make the planner
-      // nest-loop over every loaded row; one schedule count ran past 25s.
-      await pool.query('analyze');
     },
   };
 }

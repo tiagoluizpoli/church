@@ -47,6 +47,7 @@ interface RefusalBody {
 const REFUSAL_MESSAGES: Record<string, () => string> = {
   INVITEE_ALREADY_MINISTRY_MEMBER: m.error_invitee_already_ministry_member,
   INVITEE_ALREADY_CHURCH_MEMBER: m.error_invitee_already_church_member,
+  ADD_CHURCH_MEMBER_INSTEAD: m.error_add_church_member_instead,
   PENDING_CHURCH_INVITATION_EXISTS: m.error_pending_church_invitation_exists,
   INVALID_INVITATION_ROLE: m.error_invalid_invitation_role,
   INSUFFICIENT_INVITATION_AUTHORITY: m.error_insufficient_invitation_authority,

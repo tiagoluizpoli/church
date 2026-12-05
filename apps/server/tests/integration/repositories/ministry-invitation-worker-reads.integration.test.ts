@@ -6,6 +6,7 @@ import {
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 
 const { ministryInvitationRepository, manager } =
   createMinistryInvitationTestHarness({ db: testDb });
@@ -20,7 +21,8 @@ beforeEach(async () => {
 describe('DrizzleMinistryInvitationRepository — worker reads', () => {
   describe('findById', () => {
     it('finds a pending invitation regardless of Ministry, unlike the Ministry-scoped resend lookup', async () => {
-      const invitation = await manager.mint({
+      const invitation = await storeMemberInvitation({
+        db: testDb,
         churchId: ChurchId.from(fixture.churchA.id),
         ministryId: MinistryId.from(fixture.ministryOneA),
         inviterId: UserId.from(fixture.adminA),
@@ -48,7 +50,8 @@ describe('DrizzleMinistryInvitationRepository — worker reads', () => {
     });
 
     it('does not find an invitation scoped to a different Church', async () => {
-      const invitation = await manager.mint({
+      const invitation = await storeMemberInvitation({
+        db: testDb,
         churchId: ChurchId.from(fixture.churchA.id),
         ministryId: MinistryId.from(fixture.ministryOneA),
         inviterId: UserId.from(fixture.adminA),
@@ -67,7 +70,8 @@ describe('DrizzleMinistryInvitationRepository — worker reads', () => {
 
   describe('resolveRecipientEmail', () => {
     it('resolves the existing Church Member account email for an existing-member invitation', async () => {
-      const invitation = await manager.mint({
+      const invitation = await storeMemberInvitation({
+        db: testDb,
         churchId: ChurchId.from(fixture.churchA.id),
         ministryId: MinistryId.from(fixture.ministryOneA),
         inviterId: UserId.from(fixture.adminA),

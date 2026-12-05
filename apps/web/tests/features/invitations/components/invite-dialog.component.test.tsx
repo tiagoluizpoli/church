@@ -415,6 +415,32 @@ describe('Invite dialog', () => {
     ).toBeVisible();
   });
 
+  it('tells that an existing Church Member is added, not invited', async () => {
+    mintMinistryInvitation.mockRejectedValue(
+      refusal(409, { error: 'ADD_CHURCH_MEMBER_INSTEAD', message: 'x' }),
+    );
+    const { user, dialog } = await openInvite();
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'member@example.com',
+    );
+    await chooseMinistry({ user, dialog, name: 'Worship' });
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Singer' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        'Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.',
+      ),
+    ).toBeVisible();
+  });
+
   it('invites an Admin by email alone, dropping Ministry and Roles chosen before switching', async () => {
     const { user, dialog } = await openInvite();
     await user.type(

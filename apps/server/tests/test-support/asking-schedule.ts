@@ -127,7 +127,7 @@ export async function seedAskableSchedule({
     start: at('2027-03-07T09:00:00.000Z'),
     end: at('2027-03-07T11:00:00.000Z'),
   });
-  await buildShiftRequirement({
+  const requirement = await buildShiftRequirement({
     db,
     churchId,
     participationId: participation.id,
@@ -136,5 +136,5 @@ export async function seedAskableSchedule({
     sectorId: sector.id,
     peopleNeeded: 1,
   });
-  return { cycle, participation, shift };
+  return { cycle, participation, shift, requirement, holder };
 }

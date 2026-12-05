@@ -15,10 +15,12 @@ import {
   session,
   volunteer,
 } from '@church/db';
+import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
 import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { hashPassword, makeSignature } from 'better-auth/crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
@@ -44,7 +46,9 @@ import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildRole } from '@/seeds/builders/ministry';
+import { buildAssignment } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
+import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
   buildAvailabilityCheckManager,
@@ -982,6 +986,87 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
     expect(await checksOf(joiner)).toHaveLength(1);
   });
 
+  describe('when a Publish overlaps', () => {
+    const { schedulePublisher } =
+      createSchedulingManagers().participationModules;
+    const lockSchedule = (participationId: string) =>
+      `SELECT id FROM ministry_participation WHERE id = '${participationId}' FOR NO KEY UPDATE`;
+
+    /** The holder is drafted on the Shift, so the Schedule has an Assignment to publish. */
+    async function publishable() {
+      const schedule = await asking();
+      await buildAssignment({
+        db: testDb,
+        churchId: fixture.churchA.id,
+        participationId: schedule.participation.id,
+        shiftId: schedule.shift.id,
+        volunteerId: schedule.holder.id,
+        roleId: fixture.roleInMinistryOneA,
+        shiftRequirementId: schedule.requirement.id,
+        status: 'draft',
+      });
+      const invitation = await invitationManager.mint({
+        churchId: churchId(),
+        ministryId: ministryId(),
+        inviterId: UserId.from(fixture.adminA),
+        email: `${fixture.adminB}@fixture.test`,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
+      });
+      const cookie = await createSessionCookie({ userId: fixture.adminB });
+      const payload = await reviewedAcceptance({
+        invitationId: invitation.id,
+        cookie,
+      });
+      await testDb.delete(outboxMessage);
+      const accept = () =>
+        app.inject({
+          method: 'POST',
+          url: `/api/v1/redemption/ministry/${invitation.id}/accept`,
+          headers: { cookie },
+          payload,
+        });
+      const publish = () =>
+        schedulePublisher.publishCycle({
+          churchId: churchId(),
+          cycleId: schedule.cycleId,
+          ministryId: ministryId(),
+          userId: UserId.from(fixture.adminA),
+          confirmBelowFull: true,
+        });
+      return { ...schedule, accept, publish };
+    }
+
+    it('opens no check for an acceptance that waited behind a Publish', async () => {
+      const { participation, accept, publish } = await publishable();
+
+      const [, accepted] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [publish, accept],
+      })) as [unknown, Awaited<ReturnType<typeof accept>>];
+
+      expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+      expect(await checksOf(await volunteerIdOf(fixture.adminB))).toEqual([]);
+      expect(
+        (await queued()).filter(({ kind }) => kind === 'availability_opened'),
+      ).toEqual([]);
+    });
+
+    it('keeps the check of an acceptance that committed before a Publish', async () => {
+      const { cycleId, participation, accept, publish } = await publishable();
+
+      const [accepted] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [accept, publish],
+      })) as [Awaited<ReturnType<typeof accept>>];
+
+      expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+      expect(await checksOf(await volunteerIdOf(fixture.adminB))).toEqual([
+        { cycleId, state: 'pending', withdrawnAt: null },
+      ]);
+    });
+  });
+
   it('opens the check of a Volunteer Transfer into the asking Ministry, with no availability_opened', async () => {
     const { cycleId } = await asking();
     const [invitation] = await testDb
@@ -1032,3 +1117,52 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
     ).toEqual([]);
   });
 });
+
+interface HolderInput {
+  lock: string;
+  steps: (() => Promise<unknown>)[];
+}
+
+/**
+ * Holds a row lock in its own transaction while each step starts and queues
+ * behind it, in order, then lets them all run: the steps take the lock in
+ * the order given.
+ */
+async function holding({ steps, lock }: HolderInput) {
+  const holder = new pg.Client({
+    connectionString: getIntegrationDatabaseUrl(),
+  });
+  await holder.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query(lock);
+    const pending: Promise<unknown>[] = [];
+    for (const step of steps) {
+      pending.push(step());
+      await waitForLockWaiters({ holder, count: pending.length });
+    }
+    await holder.query('COMMIT');
+    return await Promise.all(pending);
+  } finally {
+    await holder.end();
+  }
+}
+
+interface WaitForLockWaitersInput {
+  holder: pg.Client;
+  count: number;
+}
+
+async function waitForLockWaiters({ holder, count }: WaitForLockWaitersInput) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    await holder.query('SELECT pg_stat_clear_snapshot()');
+    const { rows } = await holder.query(
+      `SELECT count(*)::int AS waiting FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if (rows[0].waiting >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`fewer than ${count} requests reached a lock`);
+}

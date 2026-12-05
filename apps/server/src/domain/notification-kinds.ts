@@ -91,15 +91,11 @@ export const scheduleUpdatedChangeSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('removed'),
-    assignment: schedulePublishedShiftSchema.extend({
-      swapRequestCovered: z.boolean().optional(),
-    }),
+    assignment: schedulePublishedShiftSchema,
   }),
   z.object({
     kind: z.literal('moved'),
-    before: schedulePublishedShiftSchema.extend({
-      swapRequestCovered: z.boolean().optional(),
-    }),
+    before: schedulePublishedShiftSchema,
     after: schedulePublishedShiftSchema,
   }),
 ]);
@@ -135,6 +131,35 @@ export const swapRequestAnsweredNotificationDataSchema = z.object({
   churchTimezone: z.string(),
   shift: schedulePublishedShiftSchema,
   reply: z.string().optional(),
+});
+
+/**
+ * A leader covered the recipient's Swap request: they took the requester off
+ * the Shift. Frozen at enqueue, so it still names the Shift once the
+ * Assignment is gone; the message is the leader's optional note to them.
+ */
+export const swapRequestCoveredNotificationDataSchema = z.object({
+  swapRequestId: z.uuid(),
+  ministryId: z.uuid(),
+  ministryName: z.string(),
+  /** The covering leader, frozen from their User name. */
+  leaderName: z.string(),
+  churchTimezone: z.string(),
+  shift: schedulePublishedShiftSchema,
+  message: z.string().optional(),
+});
+
+/**
+ * A cover placed the recipient on a Shift. It never names who they replace:
+ * unknown keys are stripped, so a requester's name can never be frozen here.
+ */
+export const swapRequestPlacedNotificationDataSchema = z.object({
+  assignmentId: z.uuid(),
+  ministryId: z.uuid(),
+  ministryName: z.string(),
+  churchTimezone: z.string(),
+  shift: schedulePublishedShiftSchema,
+  message: z.string().optional(),
 });
 
 /**
@@ -274,6 +299,10 @@ export const notificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_answered: swapRequestAnsweredNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: swapRequestCoveredNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: swapRequestPlacedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: eventChangedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_cancelled: eventCancelledNotificationDataSchema,
@@ -354,6 +383,14 @@ const notificationEnqueueDataSchemas = {
     churchName: z.string(),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: swapRequestCoveredNotificationDataSchema.extend({
+    churchName: z.string(),
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: swapRequestPlacedNotificationDataSchema.extend({
+    churchName: z.string(),
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: eventChangedNotificationDataSchema.extend({
     churchName: z.string(),
   }),
@@ -420,6 +457,16 @@ export const notificationRequestDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_answered:
     notificationEnqueueDataSchemas.swap_request_answered.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered:
+    notificationEnqueueDataSchemas.swap_request_covered.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed:
+    notificationEnqueueDataSchemas.swap_request_placed.extend(
       requiredChurchIdentitySchema.shape,
     ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -502,6 +549,22 @@ export type SwapRequestAnsweredDeliveryFacts =
     churchLogoUrl?: string | null;
     churchAccent?: string | null;
     /** The Assignment page. */
+    actionUrl: string;
+  };
+export type SwapRequestCoveredDeliveryFacts =
+  NotificationDataOf<'swap_request_covered'> & {
+    churchName: string;
+    churchLogoUrl?: string | null;
+    churchAccent?: string | null;
+    /** My schedule. */
+    actionUrl: string;
+  };
+export type SwapRequestPlacedDeliveryFacts =
+  NotificationDataOf<'swap_request_placed'> & {
+    churchName: string;
+    churchLogoUrl?: string | null;
+    churchAccent?: string | null;
+    /** The new Assignment's page. */
     actionUrl: string;
   };
 export type CycleReadyToPrepareDeliveryFacts =
@@ -587,6 +650,10 @@ export interface NotificationDeliveryDataByKind {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_answered: SwapRequestAnsweredDeliveryFacts;
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: SwapRequestCoveredDeliveryFacts;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: SwapRequestPlacedDeliveryFacts;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: EventChangedDeliveryFacts;
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_cancelled: EventCancelledDeliveryFacts;
@@ -659,6 +726,14 @@ export const notificationDeliveryFactsSchemas = {
     .extend({ actionUrl: z.string() }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_answered: swapRequestAnsweredNotificationDataSchema
+    .extend(emailFactsSchema.shape)
+    .extend({ actionUrl: z.string() }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: swapRequestCoveredNotificationDataSchema
+    .extend(emailFactsSchema.shape)
+    .extend({ actionUrl: z.string() }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: swapRequestPlacedNotificationDataSchema
     .extend(emailFactsSchema.shape)
     .extend({ actionUrl: z.string() }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

@@ -199,13 +199,11 @@ export interface SchedulePublishedEmail {
 export type ScheduleUpdatedEmailChange =
   | {
       kind: 'added' | 'removed';
-      assignment: SchedulePublishedEmailShift & {
-        swapRequestCovered?: boolean;
-      };
+      assignment: SchedulePublishedEmailShift;
     }
   | {
       kind: 'moved';
-      before: SchedulePublishedEmailShift & { swapRequestCovered?: boolean };
+      before: SchedulePublishedEmailShift;
       after: SchedulePublishedEmailShift;
     };
 
@@ -312,10 +310,49 @@ export interface SwapRequestAnsweredEmail {
   actionUrl: string;
 }
 
+/** A leader covered the recipient's Swap request and took them off the Shift. */
+export interface SwapRequestCoveredEmail {
+  kind: 'swap-request.covered';
+  to: string;
+  churchName: string;
+  /** Absolute URL; absent on payloads queued before the Church identity. */
+  churchLogoUrl?: string | null;
+  /** `#rrggbb`; absent means the app's default brand colour. */
+  churchAccent?: string | null;
+  recipientFirstName: string;
+  ministryName: string;
+  leaderName: string;
+  churchTimezone: string;
+  shift: SchedulePublishedEmailShift;
+  message?: string;
+  /** My schedule. */
+  actionUrl: string;
+}
+
+/** A cover placed the recipient on a Shift; never names who they replace. */
+export interface SwapRequestPlacedEmail {
+  kind: 'swap-request.placed';
+  to: string;
+  churchName: string;
+  /** Absolute URL; absent on payloads queued before the Church identity. */
+  churchLogoUrl?: string | null;
+  /** `#rrggbb`; absent means the app's default brand colour. */
+  churchAccent?: string | null;
+  recipientFirstName: string;
+  ministryName: string;
+  churchTimezone: string;
+  shift: SchedulePublishedEmailShift;
+  message?: string;
+  /** The new Assignment's page. */
+  actionUrl: string;
+}
+
 export type EmailPayload =
   | EventCancelledEmail
   | EventChangedEmail
   | SwapRequestAnsweredEmail
+  | SwapRequestCoveredEmail
+  | SwapRequestPlacedEmail
   | SwapRequestEmail
   | AvailabilityEmail
   | CycleReadyToPrepareEmail

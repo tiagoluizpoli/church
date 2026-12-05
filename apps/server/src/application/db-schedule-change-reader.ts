@@ -22,7 +22,6 @@ import type {
   ScheduleComparison,
   ScheduledParticipation,
   ScheduleVolunteerChanges,
-  ToAssignmentSnapshotInput,
 } from '../domain/contracts/application/schedule-change-reader';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
@@ -33,7 +32,10 @@ import { isActiveAssignmentStatus } from '../domain/entities/assignment';
 import { calculateCompletionPercent } from '../domain/entities/ministry-participation';
 import { isEventTimeBlockCancelled } from '../domain/event-time-block-cancellation';
 import { scheduleChanges } from '../domain/schedule-changes';
-import type { ScheduleAssignmentSnapshot } from '../domain/schedule-last-told';
+import {
+  type ScheduleAssignmentSnapshot,
+  toAssignmentSnapshot,
+} from '../domain/schedule-last-told';
 
 export class DbScheduleChangeReader implements IScheduleChangeReader {
   private readonly assignmentRepository: AssignmentRepository;
@@ -402,29 +404,4 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
       };
     });
   }
-}
-
-function toAssignmentSnapshot({
-  assignment,
-  event,
-  shift,
-  requirement,
-  role,
-}: ToAssignmentSnapshotInput): ScheduleAssignmentSnapshot {
-  if (!shift || !requirement)
-    throw new NotFoundError('Assignment Shift or requirement not found');
-  return {
-    assignmentId: assignment.id,
-    shiftId: shift.id,
-    eventId: event.id,
-    eventTitle: event.title,
-    eventStart: event.start,
-    eventEnd: event.end,
-    startsAt: shift.startTime,
-    endsAt: shift.endTime,
-    roleId: role.id,
-    roleName: role.name,
-    sectorId: requirement.sectorId,
-    sectorName: requirement.sectorName,
-  };
 }

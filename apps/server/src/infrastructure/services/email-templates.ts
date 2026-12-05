@@ -36,6 +36,8 @@ import type {
   PrepareEmailFromInput,
   PrepareLayoutEmailInput,
   SwapRequestAnsweredContentInput,
+  SwapRequestCoveredContentInput,
+  SwapRequestPlacedContentInput,
   TransferDigestContentInput,
   VerificationCodeContentInput,
   WithChurchPlaceInput,
@@ -141,6 +143,20 @@ export function prepareEmail({
         locale,
         from: sender(payload.churchName),
         content: swapRequestAnsweredContent({ payload, locale }),
+      });
+    case 'swap-request.covered':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: swapRequestCoveredContent({ payload, locale }),
+      });
+    case 'swap-request.placed':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: swapRequestPlacedContent({ payload, locale }),
       });
     case 'transfer.ministry-digest':
     case 'transfer.leaderless-ministry':
@@ -681,6 +697,91 @@ function swapRequestAnsweredContent({
       : [keptLine, shiftLine, askAgainLine],
     action: {
       label: m.notification_swap_request_answered_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Covered requester on the bell's catalog keys: who took them off, the message, My schedule. */
+function swapRequestCoveredContent({
+  payload,
+  locale,
+}: SwapRequestCoveredContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_swap_request_covered_title({}, options);
+  const shift = formatShiftLine({
+    ...payload.shift,
+    churchTimezone: payload.churchTimezone,
+    locale,
+  });
+  const coveredLine = m.notification_swap_request_covered_body(
+    { leaderName: payload.leaderName, shift },
+    options,
+  );
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          coveredLine,
+          m.notification_swap_request_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [coveredLine],
+    action: {
+      label: m.notification_swap_request_covered_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Newly placed on the bell's catalog keys: the Shift, the message, the Assignment page. */
+function swapRequestPlacedContent({
+  payload,
+  locale,
+}: SwapRequestPlacedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_swap_request_placed_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const shiftLine = formatShiftLine({
+    ...payload.shift,
+    churchTimezone: payload.churchTimezone,
+    locale,
+  });
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          shiftLine,
+          m.notification_swap_request_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [shiftLine],
+    action: {
+      label: m.notification_swap_request_placed_action({}, options),
       url: payload.actionUrl,
     },
     footer: m.email_footer_membership(

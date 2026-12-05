@@ -57,6 +57,13 @@ import {
   MINISTRIES,
 } from '@/features/notifications/components/notifications.prototype.fixtures';
 import type {
+  AllReadLineProps,
+  ApplyFiltersInput,
+  BellRowProps,
+  BuildRowsInput,
+  ChipToggleProps,
+  EmptyFilteredProps,
+  KindChipProps,
   KindLookResult,
   ProtoCategory,
   ProtoFilters,
@@ -66,6 +73,9 @@ import type {
   ProtoNotification,
   ProtoRow,
   ProtoSurfaceProps,
+  RailButtonProps,
+  RowButtonsProps,
+  SeeAllProps,
 } from '@/features/notifications/components/notifications.prototype.types';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
@@ -139,7 +149,7 @@ function kindLook(category: ProtoCategory): KindLookResult {
   }
 }
 
-function KindChip({ item, small }: ProtoItemProps & { small?: boolean }) {
+function KindChip({ item, small }: KindChipProps) {
   const { Icon, tone } = kindLook(item.category);
   return (
     <span
@@ -213,11 +223,7 @@ function OpenTitle({ item }: ProtoItemProps) {
   );
 }
 
-function RowButtons({
-  item,
-  expanded,
-  onToggle,
-}: ProtoItemProps & { expanded: boolean; onToggle: (id: string) => void }) {
+function RowButtons({ item, expanded, onToggle }: RowButtonsProps) {
   return (
     <span className="flex items-center justify-end gap-1">
       {hasMore(item) ? (
@@ -263,7 +269,7 @@ function RowButtons({
   );
 }
 
-function applyFilters(items: ProtoNotification[], filters: ProtoFilters) {
+function applyFilters({ items, filters }: ApplyFiltersInput) {
   return items.filter(
     (n) =>
       (!filters.unreadOnly || !n.read) &&
@@ -274,7 +280,7 @@ function applyFilters(items: ProtoNotification[], filters: ProtoFilters) {
   );
 }
 
-function buildRows(items: ProtoNotification[], expanded: Set<string>) {
+function buildRows({ items, expanded }: BuildRowsInput) {
   const rows: ProtoRow[] = [];
   let day = '';
   for (const item of items) {
@@ -431,7 +437,7 @@ function MarkAllButton() {
   );
 }
 
-function EmptyFiltered({ onClear }: { onClear: () => void }) {
+function EmptyFiltered({ onClear }: EmptyFilteredProps) {
   return (
     <div className="space-y-2" role="status">
       <p className="text-muted-foreground">
@@ -458,7 +464,7 @@ function DayTable({
   onToggle,
   showAction = true,
 }: ProtoListProps) {
-  const rows = buildRows(items, expanded);
+  const rows = buildRows({ items, expanded });
   const columns: DataTableColumn[] = [
     { id: 'kind', name: 'Tipo', hideName: true },
     { id: 'notification', name: 'Notificação', isRowHeader: true },
@@ -570,7 +576,7 @@ function PageA() {
   const all = useStore();
   const [filters, setFilters] = useState<ProtoFilters>({ unreadOnly: false });
   const { expanded, toggle } = useExpanded();
-  const items = applyFilters(all, filters);
+  const items = applyFilters({ items: all, filters: filters });
   const props = { filters, onChange: setFilters, all };
   return (
     <WorkspacePage>
@@ -645,15 +651,7 @@ function NeedsYouCard() {
   );
 }
 
-function ChipToggle({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
+function ChipToggle({ pressed, onClick, children }: ChipToggleProps) {
   return (
     <button
       type="button"
@@ -675,7 +673,7 @@ function PageB() {
   const all = useStore();
   const [filters, setFilters] = useState<ProtoFilters>({ unreadOnly: false });
   const { expanded, toggle } = useExpanded();
-  const items = applyFilters(all, filters);
+  const items = applyFilters({ items: all, filters: filters });
   const props = { filters, onChange: setFilters, all };
   const unread = all.filter((n) => !n.read).length;
   return (
@@ -746,17 +744,7 @@ function PageB() {
 
 // ---------- Variant C: Filtros ao lado ----------
 
-function RailButton({
-  active,
-  onClick,
-  label,
-  count,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-}) {
+function RailButton({ active, onClick, label, count }: RailButtonProps) {
   return (
     <button
       type="button"
@@ -778,7 +766,10 @@ function RailButton({
 }
 
 function FilterRail({ filters, onChange, all }: ProtoFiltersProps) {
-  const base = applyFilters(all, { ...filters, category: undefined });
+  const base = applyFilters({
+    items: all,
+    filters: { ...filters, category: undefined },
+  });
   return (
     <aside className="surface-panel workspace-panel grid content-start gap-5 lg:sticky lg:top-4">
       <div className="grid gap-1">
@@ -848,7 +839,7 @@ function PageC() {
   const all = useStore();
   const [filters, setFilters] = useState<ProtoFilters>({ unreadOnly: false });
   const { expanded, toggle } = useExpanded();
-  const items = applyFilters(all, filters);
+  const items = applyFilters({ items: all, filters: filters });
   const unread = all.filter((n) => !n.read).length;
   const firstOfDay = new Set(
     items.filter((n, i) => items[i - 1]?.day !== n.day).map((n) => n.id),
@@ -1006,15 +997,7 @@ function useShownItems(shownIds: string[]) {
   return all.filter((n) => shownIds.includes(n.id));
 }
 
-function AllReadLine({
-  text,
-  linkText,
-  onNavigate,
-}: {
-  text: string;
-  linkText: string;
-  onNavigate?: () => void;
-}) {
+function AllReadLine({ text, linkText, onNavigate }: AllReadLineProps) {
   const { variant } = useProto();
   return (
     <p className="flex items-center justify-center gap-2 py-3 text-muted-foreground text-sm">
@@ -1032,7 +1015,7 @@ function AllReadLine({
   );
 }
 
-function SeeAll({ onNavigate }: { onNavigate: () => void }) {
+function SeeAll({ onNavigate }: SeeAllProps) {
   const { variant } = useProto();
   return (
     <Link
@@ -1047,10 +1030,7 @@ function SeeAll({ onNavigate }: { onNavigate: () => void }) {
 }
 
 /** A: icon chip, title over a muted one-line summary, tag or time on the right. */
-function BellRowA({
-  item,
-  onNavigate,
-}: ProtoItemProps & { onNavigate: () => void }) {
+function BellRowA({ item, onNavigate }: BellRowProps) {
   const open = useOpen();
   return (
     <button
@@ -1085,10 +1065,7 @@ function BellRowA({
 }
 
 /** C: one dense line per row, no icon chip. */
-function BellRowC({
-  item,
-  onNavigate,
-}: ProtoItemProps & { onNavigate: () => void }) {
+function BellRowC({ item, onNavigate }: BellRowProps) {
   const open = useOpen();
   return (
     <button

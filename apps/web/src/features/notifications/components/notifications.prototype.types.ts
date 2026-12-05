@@ -1,5 +1,6 @@
 // PROTOTYPE (#1411 Notifications screens): throwaway, lives only on prototype/1411-notifications-screens.
 import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 export type ProtoCategory =
   | 'escalas'
@@ -71,5 +72,55 @@ export interface ProtoFiltersProps {
 export interface ProtoSurfaceProps {
   /** Ids shown when the surface opened: read rows stay, dimmed, until it closes. */
   shownIds: string[];
+  onNavigate: () => void;
+}
+
+export interface KindChipProps extends ProtoItemProps {
+  small?: boolean;
+}
+
+export interface RowButtonsProps extends ProtoItemProps {
+  expanded: boolean;
+  onToggle: (id: string) => void;
+}
+
+export interface ApplyFiltersInput {
+  items: ProtoNotification[];
+  filters: ProtoFilters;
+}
+
+export interface BuildRowsInput {
+  items: ProtoNotification[];
+  expanded: Set<string>;
+}
+
+export interface EmptyFilteredProps {
+  onClear: () => void;
+}
+
+export interface ChipToggleProps {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+export interface RailButtonProps {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count: number;
+}
+
+export interface AllReadLineProps {
+  text: string;
+  linkText: string;
+  onNavigate?: () => void;
+}
+
+export interface SeeAllProps {
+  onNavigate: () => void;
+}
+
+export interface BellRowProps extends ProtoItemProps {
   onNavigate: () => void;
 }

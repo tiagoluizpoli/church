@@ -152,13 +152,16 @@ async function seedGraph() {
     startOffsetHours,
     status = 'open',
     note,
+    raisedAt,
+    startTime = new Date(Date.now() + startOffsetHours * HOUR),
   }: {
     volunteerId: string;
     startOffsetHours: number;
     status?: 'open' | 'expired';
     note?: string;
+    raisedAt?: Date;
+    startTime?: Date;
   }) => {
-    const startTime = new Date(Date.now() + startOffsetHours * HOUR);
     const shift = await seedShift({
       churchId,
       participationId: graph.participation.id,
@@ -191,6 +194,7 @@ async function seedGraph() {
         assignmentId: assigned.id,
         status,
         note,
+        raisedAt,
         raisedBy: (volunteerId === maria.volunteer.id ? maria : joao).volunteer
           .userId,
       })
@@ -298,6 +302,103 @@ describe('Leader swap request read', () => {
     expect(JSON.stringify(denied.json())).not.toContain('Joao');
     signInAs({ userId: null, churchId });
     expect((await list({ ministryId })).statusCode).toBe(401);
+  });
+});
+
+describe('Leader swap request read: order, mark and earlier keep', () => {
+  it('orders by Shift start, then raise time, then id', async () => {
+    const { churchId, ministryId, maria, joao, ana, requestOn } =
+      await seedGraph();
+    const soon = new Date(Date.now() + 24 * HOUR);
+    const later = new Date(Date.now() + 48 * HOUR);
+    const raisedAt = new Date(Date.now() - HOUR);
+    const latest = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 0,
+      startTime: later,
+    });
+    const raisedLate = await requestOn({
+      volunteerId: joao.volunteer.id,
+      startOffsetHours: 0,
+      startTime: soon,
+      raisedAt: new Date(raisedAt.getTime() + 60_000),
+    });
+    const tieA = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 0,
+      startTime: soon,
+      raisedAt,
+    });
+    const tieB = await requestOn({
+      volunteerId: joao.volunteer.id,
+      startOffsetHours: 0,
+      startTime: soon,
+      raisedAt,
+    });
+    const ties = [tieA.id, tieB.id].sort();
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    const [schedule] = (await list({ ministryId })).json().schedules;
+    expect(schedule.requests.map((r: { id: string }) => r.id)).toEqual([
+      ...ties,
+      raisedLate.id,
+      latest.id,
+    ]);
+  });
+
+  it('carries who is looking (name, whether it is the caller, since when) and when an earlier request on the Assignment was kept', async () => {
+    const { base, churchId, ministryId, maria, joao, ana, requestOn } =
+      await seedGraph();
+    const marked = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    const since = new Date('2030-01-02T10:00:00.000Z');
+    await db
+      .update(swapRequest)
+      .set({ lookingBy: ana.volunteer.userId, lookingSince: since })
+      .where(eq(swapRequest.id, marked.id));
+    const again = await requestOn({
+      volunteerId: joao.volunteer.id,
+      startOffsetHours: 30,
+    });
+    const keptAt = new Date('2026-01-01T09:00:00.000Z');
+    // Two earlier requests on the same Assignment: the latest keep is reported.
+    for (const [closedAt, status] of [
+      [new Date('2025-12-01T09:00:00.000Z'), 'kept'],
+      [keptAt, 'kept'],
+      [new Date('2026-01-01T12:00:00.000Z'), 'withdrawn'],
+    ] as const) {
+      await db.insert(swapRequest).values({
+        churchId,
+        assignmentId: again.assignmentId,
+        status,
+        raisedBy: joao.volunteer.userId,
+        raisedAt: new Date(closedAt.getTime() - HOUR),
+        closedAt,
+      });
+    }
+
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    const mine = (await list({ ministryId })).json().schedules[0].requests;
+    expect(mine).toHaveLength(2);
+    expect(mine[0]).toMatchObject({
+      id: marked.id,
+      looking: { name: 'Ana Leader', isMine: true, since: since.toISOString() },
+    });
+    expect(mine[0].earlierKeptAt).toBeUndefined();
+    expect(mine[1].looking).toBeUndefined();
+    expect(mine[1]).toMatchObject({
+      id: again.id,
+      earlierKeptAt: keptAt.toISOString(),
+    });
+
+    signInAs({ userId: base.adminUserId, churchId });
+    const theirs = (await list({ ministryId })).json().schedules[0].requests;
+    expect(theirs[0].looking).toEqual({
+      name: 'Ana Leader',
+      isMine: false,
+      since: since.toISOString(),
+    });
   });
 });
 

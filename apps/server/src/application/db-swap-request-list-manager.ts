@@ -19,7 +19,7 @@ export class DbSwapRequestListManager implements ISwapRequestListManager {
     const rows = await this.swapRequestRepo.listForLeader(input);
     const at = now();
     const schedules = new Map<string, ScheduleSwapRequests>();
-    for (const { cycleId, ...row } of rows) {
+    for (const { cycleId, looking, ...row } of rows) {
       const schedule = schedules.get(cycleId) ?? {
         cycleId,
         openCount: 0,
@@ -32,7 +32,15 @@ export class DbSwapRequestListManager implements ISwapRequestListManager {
       });
       const status = row.status === 'open' && !expired ? 'open' : 'expired';
       if (status === 'open') schedule.openCount += 1;
-      schedule.requests.push({ ...row, status });
+      schedule.requests.push({
+        ...row,
+        status,
+        looking: looking && {
+          name: looking.name,
+          isMine: looking.userId === input.userId,
+          since: looking.since,
+        },
+      });
       schedules.set(cycleId, schedule);
     }
     return { schedules: [...schedules.values()] };

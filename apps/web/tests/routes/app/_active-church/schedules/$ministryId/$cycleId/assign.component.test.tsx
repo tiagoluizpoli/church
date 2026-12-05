@@ -4,6 +4,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { formatInstantOf } from '@/shared/utils/church-time';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
@@ -21,6 +23,9 @@ const publishCycle = vi.fn();
 const remindSchedule = vi.fn();
 const sendScheduleUpdates = vi.fn();
 const setAvailabilityDeadline = vi.fn();
+const keepSwapRequest = vi.fn();
+const markSwapRequest = vi.fn();
+const unmarkSwapRequest = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
 vi.mock('@/utils/api-instances', async () => ({
@@ -38,6 +43,9 @@ vi.mock('@/utils/api-instances', async () => ({
     sendScheduleUpdates: (...args: unknown[]) => sendScheduleUpdates(...args),
     setAvailabilityDeadline: (...args: unknown[]) =>
       setAvailabilityDeadline(...args),
+    keepSwapRequest: (...args: unknown[]) => keepSwapRequest(...args),
+    markSwapRequest: (...args: unknown[]) => markSwapRequest(...args),
+    unmarkSwapRequest: (...args: unknown[]) => unmarkSwapRequest(...args),
     // Read by the Exportar button on the board.
     getEventGroups: async () => ({ groups: [] }),
     listMinistryRoles: async () => ({ roles: [] }),
@@ -244,7 +252,7 @@ describe('Assign board route', () => {
     focusManager.setFocused(undefined);
   });
 
-  it('opens the linked swap request sheet only after the leader list arrives', async () => {
+  it('opens the linked swap request only after the leader list arrives', async () => {
     let resolveList: ((value: unknown) => void) | undefined;
     listMinistrySwapRequests.mockImplementation(
       () =>
@@ -259,7 +267,9 @@ describe('Assign board route', () => {
     });
 
     await screen.findByTestId('event-builder-route');
-    expect(screen.queryByTestId('swap-request-sheet')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('swap-request-balloon'),
+    ).not.toBeInTheDocument();
     expect(toastError).not.toHaveBeenCalled();
     await act(async () => {
       resolveList?.({
@@ -269,7 +279,7 @@ describe('Assign board route', () => {
       });
     });
 
-    expect(await screen.findByTestId('swap-request-sheet')).toBeVisible();
+    expect(await screen.findByTestId('swap-request-balloon')).toBeVisible();
     expect(screen.getByText('Grace Hopper')).toBeVisible();
     expect(listMinistrySwapRequests).toHaveBeenCalledWith('ministry-1', {
       cycleId: 'cycle-1',
@@ -287,7 +297,9 @@ describe('Assign board route', () => {
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(m.swap_board_unavailable()),
     );
-    expect(screen.queryByTestId('swap-request-sheet')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('swap-request-balloon'),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the board and says so when the leader list cannot be read', async () => {
@@ -1591,7 +1603,7 @@ describe('Assign board route: header badges', () => {
     expect(within(header).queryByText(m.builder_header_unsent())).toBeNull();
   });
 
-  it('counts the open Swap requests and the volunteers with unsent updates, as information only', async () => {
+  it('counts the open Swap requests on the Ver próximo button and the unsent volunteers as information', async () => {
     getCycleBuilderData.mockResolvedValue({
       ...publishableBoard({ assignedVolunteerIds: ['ana'] }),
       affectedVolunteerCount: 3,
@@ -1613,17 +1625,303 @@ describe('Assign board route: header badges', () => {
     });
 
     const header = await screen.findByTestId('cycle-builder-header');
-    expect(
-      await within(header).findByTestId('cycle-builder-swap-request-count'),
-    ).toHaveTextContent('2');
+    // A real button now (#1446): it steps through the open requests.
+    const next = await within(header).findByRole('button', {
+      name: new RegExp(m.swap_board_next()),
+    });
+    expect(next).toHaveTextContent(m.builder_header_swap_requests());
+    expect(next).toHaveTextContent('2');
     expect(
       within(header).getByTestId('cycle-builder-unsent-count'),
     ).toHaveTextContent('3');
-    expect(
-      within(header).getByText(m.builder_header_swap_requests()),
-    ).toBeVisible();
     expect(within(header).getByText(m.builder_header_unsent())).toBeVisible();
-    expect(within(header).queryByRole('button')).toBeNull();
+    expect(within(header).getAllByRole('button')).toEqual([next]);
     expect(within(header).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('Assign board route: swap request tags and balloon', () => {
+  const anaRequest = {
+    ...swapRequest,
+    id: 'request-ana',
+    assignmentId: 'assignment-ana',
+    volunteerName: 'Ana Souza',
+    note: 'Family trip that weekend',
+    raisedAt: '2030-07-30T21:14:00.000Z',
+  };
+  const biaRequest = {
+    ...swapRequest,
+    id: 'request-bia',
+    assignmentId: 'assignment-bia',
+    volunteerName: 'Bia Lima',
+    note: 'Hospital shift that day',
+  };
+  const soon = startsIn({ startTime: swapRequest.startsAt, timeZone: 'UTC' });
+  const listWith = (...requests: object[]) =>
+    listMinistrySwapRequests.mockResolvedValue({
+      schedules: [{ cycleId: 'cycle-1', openCount: requests.length, requests }],
+    });
+  const openBoard = (query = '') => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({
+        assignedVolunteerIds: ['ana', 'bia'],
+        state: 'published',
+      }),
+    );
+    return renderRoute({
+      initialPath: `/app/schedules/ministry-1/cycle-1/assign${query}`,
+      churchTimezone: 'UTC',
+    });
+  };
+  const balloon = () => screen.findByTestId('swap-request-balloon');
+  const tagOf = (name: string) =>
+    screen.findByRole('button', {
+      name: m.swap_board_tag_label({ name, soon: soon ?? '' }),
+    });
+
+  beforeEach(() => {
+    keepSwapRequest.mockResolvedValue(null);
+    markSwapRequest.mockResolvedValue(null);
+    unmarkSwapRequest.mockResolvedValue(null);
+  });
+
+  it('steps through the open requests in server order from Ver próximo, with the server count', async () => {
+    // The server puts Bia first; the board never re-sorts.
+    listWith(biaRequest, anaRequest);
+    const user = userEvent.setup();
+    openBoard();
+
+    const next = await screen.findByRole('button', {
+      name: new RegExp(m.swap_board_next()),
+    });
+    expect(next).toHaveTextContent(m.builder_header_swap_requests());
+    expect(next).toHaveTextContent('2');
+    await user.click(next);
+    expect(within(await balloon()).getByText('Bia Lima')).toBeVisible();
+    await user.click(next);
+    await waitFor(async () =>
+      expect(within(await balloon()).getByText('Ana Souza')).toBeVisible(),
+    );
+    await user.click(next);
+    await waitFor(async () =>
+      expect(within(await balloon()).getByText('Bia Lima')).toBeVisible(),
+    );
+  });
+
+  it('opens the balloon from the tag with the facts, the reason and the earlier keep, scrolling only to the nearest edge', async () => {
+    listWith({ ...anaRequest, earlierKeptAt: '2030-07-20T12:00:00.000Z' });
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await tagOf('Ana Souza'));
+
+    const opened = await balloon();
+    expect(
+      screen.getByRole('dialog', { name: m.swap_board_title() }),
+    ).toBeVisible();
+    expect(within(opened).getByText('Ana Souza')).toBeVisible();
+    expect(
+      within(opened).getByText(
+        m.swap_board_spot({
+          sector: 'Main',
+          role: 'Greeter',
+          event: 'Sunday Gathering',
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(opened).getByText(
+        m.swap_board_reason({ reason: 'Family trip that weekend' }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(opened).getByText(
+        m.swap_board_earlier_kept({
+          date: formatInstantOf({
+            value: '2030-07-20T12:00:00.000Z',
+            timeZone: 'UTC',
+          }),
+        }),
+      ),
+    ).toBeVisible();
+    expect(scroll).toHaveBeenCalledWith({
+      block: 'nearest',
+      inline: 'nearest',
+    });
+    for (const [options] of scroll.mock.calls) {
+      expect(options).toEqual({ block: 'nearest', inline: 'nearest' });
+    }
+    // No "Atender" any more.
+    expect(
+      within(opened).queryByRole('button', { name: /Atender|Cover/ }),
+    ).toBeNull();
+  });
+
+  it('traps focus in the balloon and returns it to the tag on close', async () => {
+    listWith(anaRequest);
+    const user = userEvent.setup();
+    openBoard();
+
+    const tag = await tagOf('Ana Souza');
+    await user.click(tag);
+    const dialog = await screen.findByRole('dialog', {
+      name: m.swap_board_title(),
+    });
+    await waitFor(() =>
+      expect(dialog).toContainElement(document.activeElement as HTMLElement),
+    );
+    for (let step = 0; step < 6; step += 1) {
+      await user.tab();
+      // Focus may land on base-ui's guard, which sends it back inside.
+      await waitFor(() =>
+        expect(dialog).toContainElement(document.activeElement as HTMLElement),
+      );
+    }
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('swap-request-balloon'),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(tag).toHaveFocus());
+
+    await user.click(tag);
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: m.swap_board_title() }),
+      ).getByRole('button', { name: m.swap_board_close() }),
+    );
+    await waitFor(() => expect(tag).toHaveFocus());
+  });
+
+  it.each([
+    {
+      state: 'nobody looking',
+      looking: undefined,
+      hint: m.swap_board_mark_hint({ name: 'Ana' }),
+      button: m.swap_board_mark(),
+      pressed: false,
+      call: markSwapRequest,
+    },
+    {
+      state: 'the caller looking',
+      looking: {
+        name: 'Natália Viana',
+        isMine: true,
+        since: '2030-07-31T09:12:00.000Z',
+      },
+      hint: m.swap_board_mark_hint_mine(),
+      button: m.swap_board_mark_mine(),
+      pressed: true,
+      call: unmarkSwapRequest,
+    },
+    {
+      state: 'another leader looking',
+      looking: {
+        name: 'Carlos Lima',
+        isMine: false,
+        since: '2030-07-31T09:12:00.000Z',
+      },
+      hint: m.swap_board_mark_hint_other({
+        name: 'Carlos Lima',
+        since: formatInstantOf({
+          value: '2030-07-31T09:12:00.000Z',
+          timeZone: 'UTC',
+        }),
+      }),
+      button: m.swap_board_mark_take_over(),
+      pressed: false,
+      call: markSwapRequest,
+    },
+  ])('marks with $state: says so and sends the right call', async ({
+    looking,
+    hint,
+    button,
+    pressed,
+    call,
+  }) => {
+    listWith({ ...anaRequest, looking });
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await screen.findByTestId('swap-request-tag'));
+    const opened = await balloon();
+    expect(within(opened).getByText(hint)).toBeVisible();
+    const mark = within(opened).getByRole('button', { name: button });
+    expect(mark).toHaveAttribute('aria-pressed', String(pressed));
+    const calls = listMinistrySwapRequests.mock.calls.length;
+    await user.click(mark);
+
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('ministry-1', 'request-ana'),
+    );
+    // The list is read again, so the tag and every leader's balloon follow the server.
+    await waitFor(() =>
+      expect(listMinistrySwapRequests.mock.calls.length).toBeGreaterThan(calls),
+    );
+  });
+
+  it('keeps the requester on with a message from the Manter step', async () => {
+    listWith(anaRequest);
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await tagOf('Ana Souza'));
+    await user.click(
+      within(await balloon()).getByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Ana' }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: m.swap_board_keep_title({ name: 'Ana' }),
+    });
+    expect(
+      within(dialog).getByText(m.swap_board_keep_body({ name: 'Ana' })),
+    ).toBeVisible();
+    await user.type(
+      within(dialog).getByLabelText(
+        m.swap_board_message_label({ name: 'Ana' }),
+      ),
+      'We need you that day',
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Ana' }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(keepSwapRequest).toHaveBeenCalledWith(
+        'ministry-1',
+        'request-ana',
+        {
+          reply: 'We need you that day',
+        },
+      ),
+    );
+    expect(toastSuccess).toHaveBeenCalledWith(
+      m.swap_board_kept_toast({ name: 'Ana' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: m.swap_board_keep_title({ name: 'Ana' }),
+        }),
+      ).toBeNull(),
+    );
+  });
+
+  it('opens the alert deep link with the balloon anchored on its Assignment', async () => {
+    listWith(biaRequest, anaRequest);
+    const { router } = openBoard('?swapRequest=request-ana');
+
+    const opened = await balloon();
+    expect(within(opened).getByText('Ana Souza')).toBeVisible();
+    expect(
+      screen.getByRole('dialog', { name: m.swap_board_title() }),
+    ).toBeVisible();
+    expect(toastError).not.toHaveBeenCalled();
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 });

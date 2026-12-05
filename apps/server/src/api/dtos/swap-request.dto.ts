@@ -43,6 +43,14 @@ export const leaderSwapRequestsResponseSchema = z.object({
           note: z.string().optional(),
           raisedAt: instantSchema,
           status: z.enum(['open', 'expired']),
+          looking: z
+            .object({
+              name: z.string(),
+              isMine: z.boolean(),
+              since: instantSchema,
+            })
+            .optional(),
+          earlierKeptAt: instantSchema.optional(),
         }),
       ),
     }),

@@ -11,11 +11,13 @@ import {
   volunteer,
 } from '@church/db';
 import { fromDate, type Instant, now, nowAsDate, toDate } from '@church/time';
-import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type {
   AssignmentId,
   CycleId,
   SwapRequestId,
+  UserId,
 } from '../../domain/branded-ids';
 import type {
   CloseOpenSwapRequestByIdInput,
@@ -26,6 +28,7 @@ import type {
   LeaderSwapRequestRow,
   ListLeaderSwapRequestsInput,
   ListOpenAssignmentIdsInput,
+  SetSwapRequestMarkInput,
   SwapRequestRepository,
 } from '../../domain/contracts/infrastructure/swap-request.repository';
 import type { SwapRequest } from '../../domain/entities/swap-request';
@@ -40,6 +43,8 @@ import { getClient, withChurchIsolation } from './helpers';
 import { isUniqueViolation } from './unique-violation';
 
 const OPEN_INDEX = 'swap_request_open_assignment_idx';
+const looker = alias(user, 'looker');
+const earlier = alias(swapRequest, 'earlier');
 
 export class DrizzleSwapRequestRepository implements SwapRequestRepository {
   private readonly db: AnyDrizzleDb;
@@ -84,6 +89,13 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         sectorName: sector.name,
         startsAt: shift.startTime,
         endsAt: shift.endTime,
+        lookerName: looker.name,
+        earlierKeptAt: sql<Date | null>`(
+          select max(${earlier.closedAt}) from ${swapRequest} as ${sql.identifier('earlier')}
+          where ${earlier.assignmentId} = ${swapRequest.assignmentId}
+            and ${earlier.status} = 'kept'
+            and ${earlier.raisedAt} < ${swapRequest.raisedAt}
+        )`.mapWith(earlier.closedAt),
       })
       .from(swapRequest)
       .innerJoin(assignment, eq(assignment.id, swapRequest.assignmentId))
@@ -101,6 +113,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       .innerJoin(role, eq(role.id, assignment.roleId))
       .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
       .innerJoin(user, eq(user.id, volunteer.userId))
+      .leftJoin(looker, eq(looker.id, swapRequest.lookingBy))
       .where(
         and(
           withChurchIsolation({ table: swapRequest, churchId }),
@@ -116,7 +129,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         asc(swapRequest.raisedAt),
         asc(swapRequest.id),
       );
-    return rows.map(({ request, ...facts }) => ({
+    return rows.map(({ request, lookerName, earlierKeptAt, ...facts }) => ({
       id: request.id as SwapRequestId,
       assignmentId: request.assignmentId as AssignmentId,
       status: request.status as 'open' | 'expired',
@@ -129,7 +142,62 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       sectorName: facts.sectorName,
       startsAt: fromDate({ date: facts.startsAt }),
       endsAt: fromDate({ date: facts.endsAt }),
+      looking:
+        request.lookingBy && request.lookingSince && lookerName
+          ? {
+              userId: request.lookingBy as UserId,
+              name: lookerName,
+              since: fromDate({ date: request.lookingSince }),
+            }
+          : undefined,
+      earlierKeptAt: earlierKeptAt
+        ? fromDate({ date: earlierKeptAt })
+        : undefined,
     }));
+  }
+
+  async setMarkIfOpen({
+    churchId,
+    swapRequestId,
+    userId,
+    tx,
+  }: SetSwapRequestMarkInput): Promise<boolean> {
+    const marked = await getClient({ db: this.db, tx })
+      .update(swapRequest)
+      .set({ lookingBy: userId, lookingSince: nowAsDate() })
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          eq(swapRequest.id, swapRequestId),
+          eq(swapRequest.status, 'open'),
+        ),
+      )
+      .returning({ id: swapRequest.id });
+    return marked.length > 0;
+  }
+
+  async clearOwnMarkIfOpen({
+    churchId,
+    swapRequestId,
+    userId,
+    tx,
+  }: SetSwapRequestMarkInput): Promise<boolean> {
+    const client = getClient({ db: this.db, tx });
+    const open = and(
+      withChurchIsolation({ table: swapRequest, churchId }),
+      eq(swapRequest.id, swapRequestId),
+      eq(swapRequest.status, 'open'),
+    );
+    await client
+      .update(swapRequest)
+      .set({ lookingBy: null, lookingSince: null })
+      .where(and(open, eq(swapRequest.lookingBy, userId)));
+    // list-order: one request by primary key
+    const [still] = await client
+      .select({ id: swapRequest.id })
+      .from(swapRequest)
+      .where(open);
+    return Boolean(still);
   }
 
   async findOpenByAssignment({

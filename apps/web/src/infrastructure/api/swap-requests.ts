@@ -46,6 +46,34 @@ const keepSwapRequest = (
     },
       );
     }
-  return {listMinistrySwapRequests,keepSwapRequest}};
+  /**
+ * Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.
+ * @summary Mark a Swap request as being looked into by the caller
+ */
+const markSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`, method: 'PUT'
+    },
+      );
+    }
+  /**
+ * Clears the mark when the caller holds it; another person’s mark is left as is. Sends nothing. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.
+ * @summary Clear the caller’s “looking into it” mark
+ */
+const unmarkSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`, method: 'DELETE'
+    },
+      );
+    }
+  return {listMinistrySwapRequests,keepSwapRequest,markSwapRequest,unmarkSwapRequest}};
 export type ListMinistrySwapRequestsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['listMinistrySwapRequests']>>>
 export type KeepSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['keepSwapRequest']>>>
+export type MarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['markSwapRequest']>>>
+export type UnmarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['unmarkSwapRequest']>>>

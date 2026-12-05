@@ -33,6 +33,14 @@ export const swapRequest = pgTable(
       onDelete: 'set null',
     }),
     closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
+    // "Looking into it": kept after the request closes, for the later 48h reminder.
+    lookingBy: text('looking_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    lookingSince: timestamp('looking_since', {
+      withTimezone: true,
+      mode: 'date',
+    }),
   },
   (table) => [
     // One open request per Assignment.

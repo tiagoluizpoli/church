@@ -533,6 +533,18 @@ describe('The caller’s swap request state on the Assignment detail', () => {
     expect(row?.status).toBe('open');
   });
 
+  it('never carries the looking mark, on the raise answer or the detail read', async () => {
+    const { mine } = await seedGraph();
+    const raised = await raise(mine.id, { note: 'João' });
+    await db
+      .update(swapRequest)
+      .set({ lookingBy: 'sched-admin-user', lookingSince: new Date() });
+    const page = await app.inject({ method: 'GET', url: `${ROOT}/${mine.id}` });
+    for (const body of [raised.body, page.body]) {
+      expect(body).not.toMatch(/looking|sched-admin-user/i);
+    }
+  });
+
   it('never shows another Volunteer’s request', async () => {
     const { theirs } = await seedGraph();
     expect(

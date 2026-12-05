@@ -79,7 +79,7 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
   // Raise #1; the leader sees the count and follows N7 to the open balloon.
   await raise('Consulta médica');
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
-  await expect(openCount).toContainText('1');
+  await expect(openCount).toHaveText('1');
   await openBellNotification({
     page,
     kind: 'swap_request',

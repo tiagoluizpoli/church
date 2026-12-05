@@ -167,7 +167,6 @@ export function SwapRequestNextButton({
       type="button"
       variant="outline"
       size={compact ? 'touch' : 'sm'}
-      data-testid="cycle-builder-swap-request-count"
       onClick={() => {
         if (!next) return;
         lastRef.current = next.id;
@@ -176,7 +175,10 @@ export function SwapRequestNextButton({
     >
       <ArrowLeftRight aria-hidden />
       {m.builder_header_swap_requests()}
-      <span className="radius-control bg-meter-warning/15 px-1.5 font-semibold tabular-nums">
+      <span
+        data-testid="cycle-builder-swap-request-count"
+        className="radius-control bg-meter-warning/15 px-1.5 font-semibold tabular-nums"
+      >
         {openRequests.length}
       </span>
       {m.swap_board_next()}

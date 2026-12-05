@@ -32,7 +32,13 @@ export function SwapRequestRailHeading({ request }: SwapRequestProps) {
         {m.swap_board_rail_title({ name: firstName(request.volunteerName) })}
       </h2>
       <div className="space-y-2">
-        <div className="text-muted-foreground text-xs">
+        <div
+          className={
+            isTouch
+              ? 'text-muted-foreground text-sm'
+              : 'text-muted-foreground text-xs'
+          }
+        >
           <p>
             {m.swap_board_spot({
               sector: request.sectorName,

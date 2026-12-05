@@ -7,6 +7,7 @@ import type {
   SwapRequestMarkerProps,
   SwapRequestNextButtonProps,
   SwapRequestProps,
+  SwapRequestSheetFlowProps,
   SwapRequestSheetProps,
   SwapRequestTagProps,
 } from './swap-request-balloon.types';
@@ -136,7 +137,14 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
   if (!request) return null;
   const open = () => onOpenSwapRequest(request.id);
   if (!isDesktop) {
-    return <SwapRequestTag ref={tagRef} request={request} onClick={open} />;
+    return (
+      <SwapRequestTag
+        ref={tagRef}
+        request={request}
+        onClick={open}
+        className="min-h-11"
+      />
+    );
   }
   const covering = isOpen && step === 'covering';
   // named-parameters-ignore: base-ui's onOpenChange signature (open, eventDetails), not ours
@@ -163,16 +171,28 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
   );
 }
 
-function SheetFlow({ request }: SwapRequestProps) {
+function SheetFlow({ request, onBoard }: SwapRequestSheetFlowProps) {
   const { onCloseSwapRequest } = useSwapRequestBoard();
   const flow = useSwapRequestFlow(request);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(flow.step);
+  useEffect(() => {
+    if (shownStep.current === flow.step) return;
+    shownStep.current = flow.step;
+    // A new step replaces the sheet's content under the focus: move it to the step's first control.
+    bodyRef.current
+      ?.querySelector<HTMLElement>('textarea, button:not(:disabled)')
+      ?.focus();
+  }, [flow.step]);
   return (
     <ResponsiveFormSurface
       open
       onOpenChange={(open) => !open && onCloseSwapRequest()}
       title={swapRequestFlowTitle(flow)}
     >
-      <SwapRequestFlow flow={flow} />
+      <div ref={bodyRef}>
+        <SwapRequestFlow flow={flow} anchored={onBoard} />
+      </div>
     </ResponsiveFormSurface>
   );
 }
@@ -181,7 +201,7 @@ function SheetFlow({ request }: SwapRequestProps) {
 export function SwapRequestSheet({ request, onBoard }: SwapRequestSheetProps) {
   const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
   if (!request || (isDesktop && onBoard)) return null;
-  return <SheetFlow key={request.id} request={request} />;
+  return <SheetFlow key={request.id} request={request} onBoard={onBoard} />;
 }
 
 /** "Pedidos de troca N · Ver próximo": the next open request after the one open, in server order. */

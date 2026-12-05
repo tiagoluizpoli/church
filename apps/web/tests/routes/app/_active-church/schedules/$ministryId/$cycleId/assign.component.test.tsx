@@ -3,7 +3,7 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
 import {
   formatInstantOf,
@@ -2073,6 +2073,35 @@ describe('Assign board route: swap request tags and balloon', () => {
       await screen.findByTestId('swap-request-strip');
       return user;
     }
+    /** Carla free and ideal, Dani said she can't, Edu is double-booked elsewhere. */
+    const rankedBoard = () => {
+      const board = boardWithCarla(['ana']);
+      const [shift] = board.events[0]?.eventTimeBlocks[0]?.shifts ?? [];
+      const eligible = (shift as { eligibleVolunteers: object[] })
+        .eligibleVolunteers;
+      const base = eligible[0];
+      eligible.push(
+        {
+          ...base,
+          volunteerId: 'dani',
+          volunteerName: 'Dani Reis',
+          answerState: 'unavailable',
+        },
+        {
+          ...base,
+          volunteerId: 'edu',
+          volunteerName: 'Edu Prado',
+          conflict: {
+            assignmentId: 'elsewhere',
+            ministryName: 'Worship',
+            eventTitle: 'Service',
+            startTime: swapRequest.startsAt,
+            endTime: swapRequest.endsAt,
+          },
+        },
+      );
+      return board;
+    };
     /** The covered chip's own picker, opened from the chip as anywhere on the board. */
     async function openChipPicker(user: ReturnType<typeof userEvent.setup>) {
       await user.click(
@@ -2263,35 +2292,6 @@ describe('Assign board route: swap request tags and balloon', () => {
     });
 
     describe('the rail ranks who takes the spot', () => {
-      /** Carla free and ideal, Dani said she can't, Edu is double-booked elsewhere. */
-      const rankedBoard = () => {
-        const board = boardWithCarla(['ana']);
-        const [shift] = board.events[0]?.eventTimeBlocks[0]?.shifts ?? [];
-        const eligible = (shift as { eligibleVolunteers: object[] })
-          .eligibleVolunteers;
-        const base = eligible[0];
-        eligible.push(
-          {
-            ...base,
-            volunteerId: 'dani',
-            volunteerName: 'Dani Reis',
-            answerState: 'unavailable',
-          },
-          {
-            ...base,
-            volunteerId: 'edu',
-            volunteerName: 'Edu Prado',
-            conflict: {
-              assignmentId: 'elsewhere',
-              ministryName: 'Worship',
-              eventTitle: 'Service',
-              startTime: swapRequest.startsAt,
-              endTime: swapRequest.endsAt,
-            },
-          },
-        );
-        return board;
-      };
       const rail = () => screen.getByTestId('volunteer-pool');
       const coverFromRail = () => startCovering(rankedBoard());
 
@@ -2438,6 +2438,271 @@ describe('Assign board route: swap request tags and balloon', () => {
 
       expect(await balloon()).toBeVisible();
       expect(screen.queryByTestId('swap-request-strip')).toBeNull();
+    });
+
+    describe('on a phone, the whole flow runs in a bottom sheet', () => {
+      beforeEach(() => {
+        // Phone width: every min-width query fails, every max-width one holds.
+        vi.spyOn(window, 'matchMedia').mockImplementation(
+          (query: string) =>
+            ({
+              matches: query.includes('max-width'),
+              media: query,
+              onchange: null,
+              addListener: () => {},
+              removeListener: () => {},
+              addEventListener: () => {},
+              removeEventListener: () => {},
+              dispatchEvent: () => false,
+            }) as MediaQueryList,
+        );
+      });
+      afterEach(() => vi.mocked(window.matchMedia).mockRestore());
+
+      const sheet = (name = m.swap_board_title()) =>
+        screen.findByRole('dialog', { name });
+      async function openSheet(board = rankedBoard()) {
+        listWith(anaRequest);
+        getCycleBuilderData.mockResolvedValue(board);
+        coverSwapRequest.mockResolvedValue(WINDOW);
+        keepSwapRequest.mockResolvedValue(WINDOW);
+        const user = userEvent.setup();
+        renderRoute({
+          initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+          churchTimezone: 'UTC',
+        });
+        const tag = await tagOf('Ana Souza');
+        await user.click(tag);
+        const opened = await sheet();
+        await waitForDialogFocus();
+        return { user, tag, opened };
+      }
+      async function coverInSheet() {
+        const { user, opened } = await openSheet();
+        await user.click(
+          within(opened).getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        );
+        return { user, opened: await sheet() };
+      }
+
+      it('opens from a 44px tag, and focus returns to the tag when it closes', async () => {
+        const { user, tag, opened } = await openSheet();
+
+        expect(tag).toHaveClass('min-h-11');
+        // 14px text in the sheet, the small print included.
+        expect(
+          within(opened).getByText(m.swap_board_mark_hint({ name: 'Ana' })),
+        ).toHaveClass('text-sm');
+        expect(within(opened).getByText('Ana Souza')).toBeVisible();
+        expect(screen.queryByTestId('swap-request-outcome-balloon')).toBeNull();
+        for (const name of [
+          m.swap_board_keep_action({ name: 'Ana' }),
+          m.swap_board_cover_action({ name: 'Ana' }),
+          m.swap_board_mark(),
+        ])
+          expect(within(opened).getByRole('button', { name })).toHaveClass(
+            'h-11',
+          );
+        await user.click(
+          within(opened).getByRole('button', { name: m.shell_close() }),
+        );
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(tag).toHaveFocus());
+      });
+
+      it('Trocar lists the ranked candidates inside the sheet, and Escolher confirms and covers', async () => {
+        const { user, opened } = await coverInSheet();
+
+        expect(
+          within(opened).getByRole('heading', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBeVisible();
+        const picks = within(opened).getAllByTestId('volunteer-pick-me');
+        // Best first, Dani flagged, Edu double-booked and not offered.
+        expect(picks.map((pick) => pick.getAttribute('aria-label'))).toEqual([
+          m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+          m.builder_ui_pick_me_person_explanation({
+            name: 'Dani Reis',
+            explanation: m.builder_unavailable_confirmation_required(),
+          }),
+        ]);
+        expect(
+          within(opened).getByTestId('volunteer-ideal-badge'),
+        ).toBeVisible();
+        for (const pick of picks) expect(pick).toHaveClass('h-11');
+        // No list far below: the board's own rail is the one in the sheet.
+        expect(screen.getAllByTestId('volunteer-pool')).toHaveLength(1);
+        await waitFor(() => expect(picks[0]).toHaveFocus());
+
+        await user.click(picks[0] as HTMLElement);
+        const confirm = await sheet(m.swap_board_cover_title({ name: 'Ana' }));
+        await waitForDialogFocus();
+        await user.type(
+          within(confirm).getByLabelText(
+            m.swap_board_message_label({ name: 'Ana' }),
+          ),
+          'Boa viagem',
+        );
+        await user.click(
+          within(confirm).getByRole('button', {
+            name: m.swap_board_cover_pick_other(),
+          }),
+        );
+        await user.click(
+          await within(await sheet()).findByRole('button', {
+            name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+          }),
+        );
+        const again = await sheet(m.swap_board_cover_title({ name: 'Ana' }));
+        expect(
+          within(again).getByLabelText(
+            m.swap_board_message_label({ name: 'Ana' }),
+          ),
+        ).toHaveValue('Boa viagem');
+        await user.click(
+          within(again).getByRole('button', {
+            name: m.swap_board_cover_confirm(),
+          }),
+        );
+
+        await waitFor(() =>
+          expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+            'ministry-1',
+            'request-ana',
+            {
+              replacementVolunteerId: 'carla',
+              reply: 'Boa viagem',
+              placedMessage: undefined,
+            },
+          ),
+        );
+        expect(toastSuccess).toHaveBeenCalledWith(
+          m.swap_board_covered_toast({ name: 'Ana', replacement: 'Carla' }),
+          expect.objectContaining({
+            action: expect.objectContaining({ label: m.undo_toast_action() }),
+          }),
+        );
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      });
+
+      it('Só tirar inside the sheet leaves the spot open', async () => {
+        const { user, opened } = await coverInSheet();
+        const onlyRemove = within(opened).getByRole('button', {
+          name: m.swap_board_cover_only_remove(),
+        });
+        expect(onlyRemove).toHaveClass('h-11');
+        await user.click(onlyRemove);
+
+        const confirm = await sheet(m.swap_board_cover_title({ name: 'Ana' }));
+        expect(
+          within(confirm).getByText(
+            m.swap_board_cover_notice_one({ name: 'Ana' }),
+          ),
+        ).toBeVisible();
+        await user.click(
+          within(confirm).getByRole('button', {
+            name: m.swap_board_cover_confirm(),
+          }),
+        );
+        await waitFor(() =>
+          expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+            'ministry-1',
+            'request-ana',
+            {
+              replacementVolunteerId: undefined,
+              reply: undefined,
+              placedMessage: undefined,
+            },
+          ),
+        );
+        expect(toastSuccess).toHaveBeenCalledWith(
+          m.swap_board_removed_toast({ name: 'Ana' }),
+          expect.anything(),
+        );
+      });
+
+      it('Voltar ao pedido from the list returns to the request in the sheet', async () => {
+        const { user, opened } = await coverInSheet();
+        await user.click(
+          within(opened).getByRole('button', {
+            name: m.swap_board_rail_back(),
+          }),
+        );
+        expect(
+          within(await sheet()).getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        ).toBeVisible();
+        expect(
+          screen.queryByRole('heading', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBeNull();
+      });
+
+      it('Manter keeps the requester on from the sheet', async () => {
+        const { user, opened } = await openSheet();
+        await user.click(
+          within(opened).getByRole('button', {
+            name: m.swap_board_keep_action({ name: 'Ana' }),
+          }),
+        );
+        const keep = await sheet(m.swap_board_keep_title({ name: 'Ana' }));
+        // Focus moves into the new step rather than dropping to the page.
+        await waitFor(() =>
+          expect(
+            within(keep).getByLabelText(
+              m.swap_board_message_label({ name: 'Ana' }),
+            ),
+          ).toHaveFocus(),
+        );
+        await user.click(
+          within(keep).getByRole('button', {
+            name: m.swap_board_keep_action({ name: 'Ana' }),
+          }),
+        );
+        await waitFor(() =>
+          expect(keepSwapRequest).toHaveBeenCalledExactlyOnceWith(
+            'ministry-1',
+            'request-ana',
+            { reply: undefined },
+          ),
+        );
+        expect(toastSuccess).toHaveBeenCalledWith(
+          m.swap_board_kept_toast({ name: 'Ana' }),
+          expect.anything(),
+        );
+      });
+
+      it('shows a resolved request read-only in the sheet', async () => {
+        listWith();
+        getMinistrySwapRequest.mockResolvedValue({
+          ...anaRequest,
+          status: 'kept',
+          shiftId: 'shift-1',
+          roleId: 'role-1',
+          sectorId: 'sector-1',
+          resolvedBy: 'Paula Lima',
+          resolvedAt: '2030-08-01T12:00:00.000Z',
+        });
+        openBoard('?swapRequest=request-ana');
+
+        const shown = await screen.findByTestId('swap-request-outcome');
+        expect(
+          screen.getByTestId('swap-request-outcome-sheet'),
+        ).toContainElement(shown);
+        expect(
+          within(shown).getByText(m.swap_board_outcome_kept()),
+        ).toBeVisible();
+        expect(
+          within(shown).queryByRole('button', {
+            name: m.swap_board_keep_action({ name: 'Ana' }),
+          }),
+        ).toBeNull();
+      });
     });
   });
 

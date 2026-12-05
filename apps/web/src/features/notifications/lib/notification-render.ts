@@ -1,12 +1,3 @@
-interface ScheduleUpdateShift {
-  startsAt: string;
-  endsAt: string;
-  /** An anonymised line puts the Ministry here, or nothing. */
-  eventTitle?: string;
-  roleName: string;
-  sectorName?: string;
-}
-
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
@@ -18,18 +9,25 @@ import {
   today,
   toTimeOfDay,
 } from '@church/time';
+import type {
+  AvailabilityBodyInput,
+  CycleReadyToPrepareData,
+  EventCancelledTitleInput,
+  EventChangedData,
+  EventMoveImpact,
+  EventWhenInput,
+  FormatShiftLineInput,
+  MinistryInvitationData,
+  RenderedNotification,
+  ScheduleUpdateShift,
+  WeekdayOfStartInput,
+} from '@/features/notifications/lib/notification-render.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import {
   formatCalendarDateOnly,
   formatInstantOf,
 } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
-
-interface FormatShiftLineInput {
-  shift: ScheduleUpdateShift;
-  timeZone: string;
-  locale: ReturnType<typeof getLocale>;
-}
 
 function formatShiftLine({ shift, timeZone, locale }: FormatShiftLineInput) {
   const startsAt = parseInstant({ value: shift.startsAt });
@@ -53,14 +51,6 @@ function formatShiftLine({ shift, timeZone, locale }: FormatShiftLineInput) {
   ]
     .filter(Boolean)
     .join(' · ');
-}
-
-export interface RenderedNotification {
-  title: string;
-  body: string;
-  kindLabel: string;
-  /** The detail action's words when the kind names its own. */
-  actionLabel?: string;
 }
 
 /**
@@ -292,11 +282,6 @@ function messageLine(message: string | undefined): string[] {
   return message ? [m.notification_swap_request_message({ message })] : [];
 }
 
-type MinistryInvitationData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'ministry_invitation' }
->['data'];
-
 /**
  * T1's inviter-led offer from the frozen facts. A row stored before those
  * facts existed keeps its original words rather than guessing them.
@@ -338,21 +323,6 @@ function ministryInvitationWords(data: MinistryInvitationData) {
   };
 }
 
-interface AvailabilityData {
-  ministryName: string;
-  cycleName: string;
-  cycleStartDate: string;
-  cycleEndDate: string;
-  shiftCount?: number;
-  answerBy?: string;
-  deadlinePassed?: boolean;
-}
-
-interface AvailabilityBodyInput {
-  data: AvailabilityData;
-  isReminder: boolean;
-}
-
 /**
  * The email's fact lines; rows frozen before the count and Deadline lack them.
  * Only N4 says the Deadline was missed; N3 always says Answer by. Cycle bounds
@@ -389,11 +359,6 @@ function availabilityBody({ data, isReminder }: AvailabilityBodyInput) {
   return `${shifts}\n${answerLine}\n${markOnly}`;
 }
 
-type CycleReadyToPrepareData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'cycle_ready_to_prepare' }
->['data'];
-
 /** N2: the sent Cycle, its days and Events, and the recipient's Ministries. */
 function cycleReadyToPrepareWords(data: CycleReadyToPrepareData) {
   const { cycleName, eventCount, ministries } = data;
@@ -425,11 +390,6 @@ function cycleReadyToPrepareWords(data: CycleReadyToPrepareData) {
     ].join('\n'),
   };
 }
-
-type EventChangedData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'event_changed' }
->['data'];
 
 /** N10: the Event, who changed it and the recipient's affected Ministries. */
 function eventChangedWords(data: EventChangedData) {
@@ -511,11 +471,6 @@ function eventChangedWords(data: EventChangedData) {
   };
 }
 
-type EventMoveImpact = Extract<
-  EventChangedData['change'],
-  { kind: 'move' }
->['impacts'][number];
-
 /** One Ministry's affected count, noting answers given for the old time. */
 function eventMoveImpactLine({
   ministryName,
@@ -531,11 +486,6 @@ function eventMoveImpactLine({
   return answersGiven ? `${line} · ${m.prepare_answers_coverage_note()}` : line;
 }
 
-interface WeekdayOfStartInput {
-  start: string;
-  timeZone: string;
-}
-
 /** The start's Church-Timezone weekday as it reads mid-sentence. */
 function weekdayOfStart({ start, timeZone }: WeekdayOfStartInput): string {
   const startInstant = parseInstant({ value: start });
@@ -548,14 +498,6 @@ function weekdayOfStart({ start, timeZone }: WeekdayOfStartInput): string {
 function hiddenEventName(input: WeekdayOfStartInput): string {
   const weekday = weekdayOfStart(input);
   return m.notification_hidden_event_name({ weekday });
-}
-
-interface EventCancelledTitleInput {
-  eventTitle: string;
-  hidden?: boolean;
-  eventTimeBlockId?: string;
-  start: string;
-  timeZone: string;
 }
 
 /**
@@ -587,12 +529,6 @@ function eventCancelledTitle({
   }
   const day = formatDayLabel({ day: startDay, locale });
   return m.notification_event_cancelled_title({ eventTitle, day });
-}
-
-interface EventWhenInput {
-  start: string;
-  end: string;
-  timeZone: string;
 }
 
 /** The Church-Timezone day and time range of an Event. */

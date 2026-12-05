@@ -717,6 +717,20 @@ describe('/app/ministries/$ministryId/members', () => {
     );
   });
 
+  it("drops a Role filter that is not one of the Ministry's active Roles", async () => {
+    asAdmin();
+    listMinistryRoles.mockResolvedValue({
+      roles: [{ id: BASS, name: 'Baixo' }],
+    });
+    const { router } = renderWorkspace(
+      `/members?level=leader&roleId=${VOCALS}`,
+    );
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([MINISTRY_ID, { level: 'leader' }]),
+    );
+    expect(router.state.location.search).toEqual({ level: 'leader' });
+  });
+
   it('says the Ministry has no one yet, with no clear-filters button', async () => {
     asAdmin();
     listMinistryMembers.mockResolvedValue(

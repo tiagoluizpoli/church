@@ -252,8 +252,17 @@ export function MinistryMembersTab({
   onFiltersChange,
 }: MinistryMembersTabProps) {
   const ministryName = useMinistry({ ministryId }).data?.name ?? '';
-  const roles = useMinistryRoles({ ministryId }).data?.roles ?? [];
+  const rolesQuery = useMinistryRoles({ ministryId });
+  const roles = rolesQuery.data?.roles ?? [];
   const query = useMinistryMembers({ ministryId, filters });
+  // The Role filter offers only the active Roles; a stale or foreign one (an old link) is dropped, never shown as "Todas".
+  const staleRoleId =
+    rolesQuery.isSuccess &&
+    filters.roleId !== undefined &&
+    !roles.some((role) => role.id === filters.roleId);
+  useEffect(() => {
+    if (staleRoleId) onFiltersChange({ ...filters, roleId: undefined });
+  }, [staleRoleId, filters, onFiltersChange]);
   // A refused refetch keeps React Query's previous pages; drop them so refused rows are not shown.
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;

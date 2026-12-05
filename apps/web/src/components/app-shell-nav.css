@@ -37,3 +37,39 @@
   width: 1.125rem;
   height: 1.125rem;
 }
+/* A group heading is its fold button (#1432). */
+.nav-fold {
+  gap: 0.375rem;
+}
+.nav-fold:hover {
+  color: var(--sidebar-foreground);
+}
+.nav-fold:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.nav-chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  opacity: 0.7;
+  transition: rotate 150ms ease;
+}
+.nav-fold[aria-expanded="false"] .nav-chevron {
+  rotate: -90deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-chevron {
+    transition: none;
+  }
+}
+/* The folded group holds the current page. Drawn in the heading's left padding, so it never
+   truncates a long Module name. */
+.nav-dot {
+  order: -1;
+  margin-left: -0.75rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: var(--primary);
+}

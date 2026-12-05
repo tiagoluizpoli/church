@@ -34,6 +34,7 @@ import type {
   PersonDetailMinistry,
   PersonDetailRecord,
 } from '../../domain/entities/people-list-item';
+import { NO_MINISTRY_FILTER } from '../../domain/entities/people-list-item';
 import { PeopleMinistryNotFoundError } from '../../domain/errors/people-ministry-not-found';
 import {
   decodePeopleListCursor,
@@ -88,6 +89,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     // One answer for missing, archived, foreign and unled Ministries.
     if (
       filters.ministryId &&
+      filters.ministryId !== NO_MINISTRY_FILTER &&
       !ministries.some(({ id }) => id === filters.ministryId)
     ) {
       throw new PeopleMinistryNotFoundError();
@@ -290,7 +292,9 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     scope,
     filters,
   }: MemberFilterInput): SQL | undefined {
-    const { search, ministryId, access, withoutMinistry } = filters;
+    const { search, access } = filters;
+    const withoutMinistry = filters.ministryId === NO_MINISTRY_FILTER;
+    const ministryId = withoutMinistry ? undefined : filters.ministryId;
     // Leader/volunteer match one visible membership together with the Ministry; Admin is Church-wide.
     const level = access === 'admin' ? undefined : access;
     const membership =
@@ -306,7 +310,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         : undefined,
       access === 'admin' ? eq(churchMember.role, 'admin') : undefined,
       membership,
-      // The same predicate as `counts.withoutMinistry`; with a Ministry or leader/volunteer filter it is contradictory and matches nobody.
+      // The same predicate as `counts.withoutMinistry`; with a leader/volunteer filter it matches nobody.
       withoutMinistry
         ? not(this.hasVisibleMembership({ churchId, scope }))
         : undefined,

@@ -49,6 +49,7 @@ import {
   buildParticipationModules,
   type ParticipationModules,
 } from '@/tests/test-support/participation-modules';
+import { buildDrizzleSwapRequestCoverNotices } from '@/tests/test-support/swap-request-cover-notices';
 
 /**
  * The managers and seed steps the assign (phase 6) and live-change
@@ -123,6 +124,10 @@ export function createSchedulingManagers({
       cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
       assignmentLifecycle,
       assignmentFactsReader,
+      swapRequestCoverNotices: buildDrizzleSwapRequestCoverNotices({
+        db: schedulingTestDb,
+        notifications: notifications ?? notificationSpy,
+      }),
       unitOfWork,
     }),
     participationModules: buildParticipationModules({

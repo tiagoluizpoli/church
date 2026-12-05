@@ -1,13 +1,21 @@
-import { swapRequest } from '@church/db';
-import { eq } from 'drizzle-orm';
+import { assignment, outboxMessage, swapRequest } from '@church/db';
+import { and, asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
+import { ChurchNotifications } from '@/application/church-notifications';
+import {
+  AssignmentId,
+  ChurchId,
+  UserId,
+  VolunteerId,
+} from '@/domain/branded-ids';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
   createSchedulingManagers,
   seedRequirement,
   seedRole,
+  seedRoleQualification,
   seedShift,
   seedVolunteerMembership,
 } from '@/tests/application/scheduling-schedule.helpers';
@@ -18,6 +26,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 
 async function seedOpenRequest() {
   const seed = await seedSchedulingPhase3Base();
@@ -95,8 +104,42 @@ async function seedOpenRequest() {
     })
     .returning();
   const request = inserted as NonNullable<typeof inserted>;
-  return { seed, churchId, mine, to, request };
+  return { seed, churchId, mine, to, request, role, volunteer };
 }
+
+/** Managers writing real outbox rows, as the board's own menus do. */
+const outboxManagers = () =>
+  createSchedulingManagers({
+    notifications: new ChurchNotifications({
+      outboxRepository: new DrizzleOutboxRepository({ db }),
+      churchIdentity: nullChurchIdentity,
+    }),
+  });
+
+const outboxPayloads = async (churchId: string) =>
+  (
+    await db
+      .select()
+      .from(outboxMessage)
+      .where(eq(outboxMessage.churchId, churchId))
+      .orderBy(asc(outboxMessage.createdAt))
+  ).map((row) => row.payload);
+
+/** The Church identity every enqueued Notification is stamped with. */
+const churchIdentity = {
+  churchName: 'Scheduling Church A',
+  churchAccent: null,
+  churchLogoUrl: null,
+};
+
+/** The requester's spot as the covered requester Notification freezes it. */
+const coveredSpot = {
+  eventTitle: 'Sunday',
+  roleName: 'Teacher',
+  sectorName: 'Geral',
+  startsAt: '2030-10-13T13:00:00.000Z',
+  endsAt: '2030-10-13T15:00:00.000Z',
+};
 
 const rowFor = async (id: string) =>
   (await db.select().from(swapRequest).where(eq(swapRequest.id, id)))[0] ?? {
@@ -137,5 +180,128 @@ describe('closing an open swap request as covered', () => {
       assignmentId: mine.id,
       closedBy: seed.adminUserId,
     });
+  });
+
+  it('a board remove tells the requester at once that it was covered, with no message', async () => {
+    const { seed, churchId, mine, request, volunteer } =
+      await seedOpenRequest();
+    await outboxManagers().assignmentManager.deleteAssignment({
+      churchId: ChurchId.from(churchId),
+      assignmentId: AssignmentId.from(mine.id),
+      actorId: UserId.from(seed.adminUserId),
+    });
+    expect(await outboxPayloads(churchId)).toEqual([
+      {
+        kind: 'swap_request_covered',
+        to: { userId: volunteer.userId, churchId },
+        data: {
+          swapRequestId: request.id,
+          ministryId: seed.ministryAId,
+          ministryName: 'Scheduling Ministry A',
+          ...churchIdentity,
+          leaderName: 'Scheduling Admin',
+          churchTimezone: 'America/Sao_Paulo',
+          shift: coveredSpot,
+        },
+      },
+    ]);
+  });
+
+  it('a board reassign also tells the newly placed person, without naming the requester', async () => {
+    const { seed, churchId, mine, request, role, volunteer } =
+      await seedOpenRequest();
+    const placed = await seedVolunteerMembership({
+      churchId,
+      ministryId: seed.ministryAId,
+      name: 'Ana',
+      email: 'ana-placed@test.com',
+    });
+    await seedRoleQualification({
+      churchId,
+      membershipId: placed.membership.id,
+      roleId: role.id,
+    });
+    const replacement =
+      await outboxManagers().assignmentManager.reassignParticipationAssignment({
+        churchId: ChurchId.from(churchId),
+        assignmentId: AssignmentId.from(mine.id),
+        volunteerId: VolunteerId.from(placed.volunteer.id),
+        actorId: UserId.from(seed.adminUserId),
+      } as never);
+    expect(await outboxPayloads(churchId)).toEqual([
+      {
+        kind: 'swap_request_covered',
+        to: { userId: volunteer.userId, churchId },
+        data: {
+          swapRequestId: request.id,
+          ministryId: seed.ministryAId,
+          ministryName: 'Scheduling Ministry A',
+          ...churchIdentity,
+          leaderName: 'Scheduling Admin',
+          churchTimezone: 'America/Sao_Paulo',
+          shift: coveredSpot,
+        },
+      },
+      {
+        kind: 'swap_request_placed',
+        to: { userId: placed.volunteer.userId, churchId },
+        data: {
+          assignmentId: replacement.id,
+          ministryId: seed.ministryAId,
+          ministryName: 'Scheduling Ministry A',
+          ...churchIdentity,
+          churchTimezone: 'America/Sao_Paulo',
+          shift: coveredSpot,
+        },
+      },
+    ]);
+  });
+
+  it('a board move tells the requester at once, naming the spot it left', async () => {
+    const { seed, churchId, mine, to, request, volunteer } =
+      await seedOpenRequest();
+    await outboxManagers().assignmentManager.moveParticipationAssignment({
+      churchId: ChurchId.from(churchId),
+      assignmentId: AssignmentId.from(mine.id),
+      shiftRequirementId: to.id,
+      actorId: UserId.from(seed.adminUserId),
+    } as never);
+    expect(await outboxPayloads(churchId)).toEqual([
+      {
+        kind: 'swap_request_covered',
+        to: { userId: volunteer.userId, churchId },
+        data: {
+          swapRequestId: request.id,
+          ministryId: seed.ministryAId,
+          ministryName: 'Scheduling Ministry A',
+          ...churchIdentity,
+          leaderName: 'Scheduling Admin',
+          churchTimezone: 'America/Sao_Paulo',
+          shift: coveredSpot,
+        },
+      },
+    ]);
+  });
+
+  it('a board edit of an Assignment with no open request sends nothing', async () => {
+    const { seed, churchId, mine, request } = await seedOpenRequest();
+    await db
+      .update(swapRequest)
+      .set({ status: 'kept', closedAt: new Date('2030-10-01T00:00:00Z') })
+      .where(eq(swapRequest.id, request.id));
+    await outboxManagers().assignmentManager.deleteAssignment({
+      churchId: ChurchId.from(churchId),
+      assignmentId: AssignmentId.from(mine.id),
+      actorId: UserId.from(seed.adminUserId),
+    });
+    expect(await outboxPayloads(churchId)).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(assignment)
+        .where(
+          and(eq(assignment.churchId, churchId), eq(assignment.id, mine.id)),
+        ),
+    ).toEqual([]);
   });
 });

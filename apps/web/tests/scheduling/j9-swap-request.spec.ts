@@ -46,7 +46,7 @@ async function openBellNotification({
   await page.getByRole('dialog').getByText(title, { exact: true }).click();
 }
 
-test('J9 swap request: raise, keep with a reply, raise again, cover through reassignment and Send updates', async ({
+test('J9 swap request: raise, keep with a reply, raise again, cover through reassignment, told at once', async ({
   browser,
   page,
 }, testInfo) => {
@@ -167,27 +167,28 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
       .getByTestId('assignment-chip'),
   ).toContainText(personas.replacement.name);
   await expect(page.getByTestId('swap-request-tag')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: m.builder_send_updates({ count: 2 }, locale) })
-    .click();
-  await expect(
-    page.getByText(m.schedule_updates_sent({}, locale)),
-  ).toBeVisible();
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(page.getByTestId('cycle-builder')).toBeVisible();
   await expect(openCount).toHaveCount(0);
+  // Both people were told at once, so there is nothing left to send.
+  const sendUpdates = m.builder_send_updates({ count: 0 }, locale).split('(');
+  await expect(
+    page.getByRole('button', { name: sendUpdates[0]?.trim() }),
+  ).toHaveCount(0);
 
-  // N6 reaches the Volunteer with the covered tag.
+  // Covered requester reaches the Volunteer at once, outside schedule updated.
   await openBellNotification({
     page: volunteerPage,
-    kind: 'schedule_updated',
-    title: m.notification_schedule_updated_title(
-      { ministryName: ministries.worship.name },
-      locale,
-    ),
+    kind: 'swap_request_covered',
+    title: m.notification_swap_request_covered_title({}, locale),
   });
   await expect(volunteerPage.getByRole('dialog')).toContainText(
-    m.notification_schedule_updated_covered({}, locale).trim(),
+    m
+      .notification_swap_request_covered_body(
+        { leaderName: personas.leader.name, shift: '' },
+        locale,
+      )
+      .trim(),
   );
   await volunteerContext.close();
 });

@@ -15,6 +15,7 @@ import type {
   MoveParticipationAssignmentInput,
   ReassignParticipationAssignmentInput,
 } from '../domain/contracts/application/assignment-manager';
+import type { ISwapRequestCoverNotices } from '../domain/contracts/application/swap-request-cover-notices';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
@@ -33,6 +34,7 @@ export class DbAssignmentManager implements IAssignmentManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly lifecycle: IAssignmentLifecycle;
   private readonly factsReader: IAssignmentFactsReader;
+  private readonly coverNotices: ISwapRequestCoverNotices;
 
   constructor({
     assignmentRepo,
@@ -42,6 +44,7 @@ export class DbAssignmentManager implements IAssignmentManager {
     cycleRepository,
     assignmentLifecycle,
     assignmentFactsReader,
+    swapRequestCoverNotices,
     unitOfWork,
   }: DbAssignmentManagerDependencies) {
     this.assignmentRepo = assignmentRepo;
@@ -52,6 +55,7 @@ export class DbAssignmentManager implements IAssignmentManager {
     this.unitOfWork = unitOfWork;
     this.lifecycle = assignmentLifecycle;
     this.factsReader = assignmentFactsReader;
+    this.coverNotices = swapRequestCoverNotices;
   }
 
   async getAssignment(input: GetAssignmentInput): Promise<Assignment> {
@@ -113,7 +117,13 @@ export class DbAssignmentManager implements IAssignmentManager {
         tx,
       });
       this.lifecycle.assertNotStarted({ shift });
+      const cover = await this.coverNotices.findOpen({
+        churchId,
+        assignment,
+        tx,
+      });
       await this.lifecycle.remove({ churchId, assignmentId, actorId, tx });
+      if (cover) await this.coverNotices.send({ churchId, cover, actorId, tx });
     });
   }
 
@@ -164,6 +174,11 @@ export class DbAssignmentManager implements IAssignmentManager {
           throw new Error('Assignment is missing a participation reference');
         }
 
+        const cover = await this.coverNotices.findOpen({
+          churchId: input.churchId,
+          assignment: currentAssignment,
+          tx,
+        });
         await this.lifecycle.replace({
           churchId: input.churchId,
           replacedId: currentAssignment.id,
@@ -171,6 +186,14 @@ export class DbAssignmentManager implements IAssignmentManager {
           actorId: input.actorId,
           tx,
         });
+        if (cover)
+          await this.coverNotices.send({
+            churchId: input.churchId,
+            cover,
+            actorId: input.actorId,
+            after: nextAssignmentResult.assignment,
+            tx,
+          });
 
         return nextAssignmentResult.assignment;
       },
@@ -221,6 +244,11 @@ export class DbAssignmentManager implements IAssignmentManager {
       });
       const target = eligibility.requirement;
       if (!target) throw new Error('Move target was admitted without a need');
+      const cover = await this.coverNotices.findOpen({
+        churchId: input.churchId,
+        assignment: current,
+        tx,
+      });
       const moved = await this.lifecycle.move({
         churchId: input.churchId,
         assignmentId: current.id,
@@ -228,6 +256,14 @@ export class DbAssignmentManager implements IAssignmentManager {
         actorId: input.actorId,
         tx,
       });
+      if (cover)
+        await this.coverNotices.send({
+          churchId: input.churchId,
+          cover,
+          actorId: input.actorId,
+          after: moved,
+          tx,
+        });
       return moved;
     });
   }

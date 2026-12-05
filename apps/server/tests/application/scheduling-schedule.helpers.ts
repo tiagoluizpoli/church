@@ -115,6 +115,44 @@ export function createSchedulingManagers({
   const { assignmentLifecycle, assignmentFactsReader } =
     buildDrizzleAssignmentLifecycle({ db: schedulingTestDb });
 
+  const participationModules = buildParticipationModules({
+    availabilityCheckRepository: availabilityCheckRepo,
+    participationRepository: participationRepo,
+    shiftRepository: shiftRepo,
+    eventRepository: eventRepo,
+    assignmentRepository: assignmentRepo,
+    assignmentLifecycle,
+    proposalApplicationRepository:
+      new DrizzleAssignmentProposalApplicationRepository({
+        db: schedulingTestDb,
+      }),
+    unavailableShiftRepository: unavailableShiftRepo,
+    eventTimeBlockRepository: eventTimeBlockRepo,
+    volunteerRepository: volunteerRepo,
+    ministryRepository: ministryRepo,
+    usualSetupRepository,
+    churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
+    swapRequestRepo: new DrizzleSwapRequestRepository({
+      db: schedulingTestDb,
+    }),
+    staffingSeeder: new UsualSetupStaffingSeeder({
+      profileSeeder: new ProfileSeeder(),
+      participationRepository: participationRepo,
+      shiftRepository: shiftRepo,
+      usualSetupRepository,
+      ministryRepository: ministryRepo,
+    }),
+    cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
+    eventTemplateRepository: new DrizzleEventTemplateRepository({
+      db: schedulingTestDb,
+    }),
+    roleRepository:
+      roleRepository ?? new DrizzleRoleRepository({ db: schedulingTestDb }),
+    sectorRepository: new DrizzleSectorRepository({ db: schedulingTestDb }),
+    notifications: notifications ?? notificationSpy,
+    unitOfWork,
+  });
+
   return {
     assignmentManager: new DbAssignmentManager({
       assignmentRepo,
@@ -128,45 +166,10 @@ export function createSchedulingManagers({
         db: schedulingTestDb,
         notifications: notifications ?? notificationSpy,
       }),
+      schedulePublishedNotices: participationModules.schedulePublishedNotices,
       unitOfWork,
     }),
-    participationModules: buildParticipationModules({
-      availabilityCheckRepository: availabilityCheckRepo,
-      participationRepository: participationRepo,
-      shiftRepository: shiftRepo,
-      eventRepository: eventRepo,
-      assignmentRepository: assignmentRepo,
-      assignmentLifecycle,
-      proposalApplicationRepository:
-        new DrizzleAssignmentProposalApplicationRepository({
-          db: schedulingTestDb,
-        }),
-      unavailableShiftRepository: unavailableShiftRepo,
-      eventTimeBlockRepository: eventTimeBlockRepo,
-      volunteerRepository: volunteerRepo,
-      ministryRepository: ministryRepo,
-      usualSetupRepository,
-      churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
-      swapRequestRepo: new DrizzleSwapRequestRepository({
-        db: schedulingTestDb,
-      }),
-      staffingSeeder: new UsualSetupStaffingSeeder({
-        profileSeeder: new ProfileSeeder(),
-        participationRepository: participationRepo,
-        shiftRepository: shiftRepo,
-        usualSetupRepository,
-        ministryRepository: ministryRepo,
-      }),
-      cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
-      eventTemplateRepository: new DrizzleEventTemplateRepository({
-        db: schedulingTestDb,
-      }),
-      roleRepository:
-        roleRepository ?? new DrizzleRoleRepository({ db: schedulingTestDb }),
-      sectorRepository: new DrizzleSectorRepository({ db: schedulingTestDb }),
-      notifications: notifications ?? notificationSpy,
-      unitOfWork,
-    }),
+    participationModules,
     volunteerManager: new DbVolunteerManager({
       swapRequestRepo: new DrizzleSwapRequestRepository({
         db: schedulingTestDb,

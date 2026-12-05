@@ -469,7 +469,7 @@ function NavList({ nodes, pathname, variant, onNavigate }: NavListProps) {
                   />
                 }
               >
-                <Icon className="h-4.5 w-4.5 shrink-0" />
+                <Icon className="nav-rail-icon shrink-0" />
               </TooltipTrigger>
               <TooltipContent side="right">
                 {subGroup ? `${subGroup} · ${label}` : label}

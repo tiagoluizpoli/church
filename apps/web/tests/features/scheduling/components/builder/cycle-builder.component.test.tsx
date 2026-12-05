@@ -2087,7 +2087,7 @@ describe('Swap requests on the board', () => {
       );
     });
 
-    it('recovers from a conflict with a no-longer-open message and closes', async () => {
+    it('shows the outcome read-only when Manter answers 409 because it was resolved meanwhile', async () => {
       keepWith(() =>
         Promise.reject(
           new AxiosError('conflict', '409', undefined, undefined, {
@@ -2099,6 +2099,17 @@ describe('Swap requests on the board', () => {
           }),
         ),
       );
+      const read = vi
+        .spyOn(adminApi, 'getMinistrySwapRequest')
+        .mockResolvedValue({
+          ...request,
+          status: 'covered',
+          shiftId: 'shift-gone',
+          roleId: 'role-1',
+          sectorId: 'sector-1',
+          resolvedBy: 'Carlos Lima',
+          resolvedAt: '2026-08-01T11:00:00.000Z',
+        } as never);
       const onSelectSwapRequest = vi.fn();
       renderBuilder({
         data,
@@ -2115,10 +2126,13 @@ describe('Swap requests on the board', () => {
       });
       await userEvent.click(keepButtons[keepButtons.length - 1] as HTMLElement);
 
-      await waitFor(() =>
-        expect(onSelectSwapRequest).toHaveBeenCalledWith(undefined),
-      );
-      expect(toast.error).toHaveBeenCalledWith(m.swap_board_keep_stale());
+      const outcome = await screen.findByTestId('swap-request-outcome');
+      expect(read).toHaveBeenCalledWith('ministry-1', 'request-1');
+      expect(
+        within(outcome).getByText(m.swap_board_outcome_left_open()),
+      ).toBeVisible();
+      expect(onSelectSwapRequest).not.toHaveBeenCalledWith(undefined);
+      expect(toast.error).not.toHaveBeenCalled();
       expect(
         screen.queryByText(m.swap_board_keep_error()),
       ).not.toBeInTheDocument();

@@ -11,7 +11,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { church } from './church';
-import { volunteer } from './core';
+import { role, sector, volunteer } from './core';
+import { shift } from './scheduling';
 
 export const swapRequest = pgTable(
   'swap_request',
@@ -57,6 +58,15 @@ export const swapRequest = pgTable(
     // What undoing a cover puts back: the removed Assignment as it was and the
     // requester's last-told entry for it. Cleared when the cover is undone.
     coverRestore: jsonb('cover_restore'),
+    // The spot it was raised on, written at raise, so a resolved request still
+    // names its Shift, Role and Sector after its Assignment is gone.
+    shiftId: uuid('shift_id').references(() => shift.id, {
+      onDelete: 'set null',
+    }),
+    roleId: uuid('role_id').references(() => role.id, { onDelete: 'set null' }),
+    sectorId: uuid('sector_id').references(() => sector.id, {
+      onDelete: 'set null',
+    }),
   },
   (table) => [
     // One open request per Assignment.

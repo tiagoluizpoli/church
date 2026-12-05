@@ -15226,6 +15226,88 @@ export type ListMinistrySwapRequests503 = {
   message: string;
 };
 
+export type GetMinistrySwapRequest200Status = typeof GetMinistrySwapRequest200Status[keyof typeof GetMinistrySwapRequest200Status];
+
+
+export const GetMinistrySwapRequest200Status = {
+  open: 'open',
+  covered: 'covered',
+  kept: 'kept',
+  withdrawn: 'withdrawn',
+  expired: 'expired',
+} as const;
+
+export type GetMinistrySwapRequest200 = {
+  id: string;
+  status: GetMinistrySwapRequest200Status;
+  volunteerName: string;
+  eventTitle: string;
+  roleName: string;
+  sectorName: string;
+  shiftId: string;
+  roleId: string;
+  sectorId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  startsAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endsAt: string;
+  note?: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  raisedAt: string;
+  coveredBy?: string;
+  resolvedBy?: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  resolvedAt?: string;
+  reply?: string;
+  placedMessage?: string;
+};
+
+export type GetMinistrySwapRequest401 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistrySwapRequest403 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistrySwapRequest404 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistrySwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistrySwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistrySwapRequest503Error = typeof GetMinistrySwapRequest503Error[keyof typeof GetMinistrySwapRequest503Error];
+
+
+export const GetMinistrySwapRequest503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetMinistrySwapRequest503 = {
+  error: GetMinistrySwapRequest503Error;
+  message: string;
+};
+
 export type KeepSwapRequestBody = {
   reply?: string;
 };

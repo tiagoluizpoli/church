@@ -1,15 +1,13 @@
 import { m } from '@church/i18n/messages';
 import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
 import { AssigneeRoleBadge } from './assignee-role-badge';
+import type {
+  SuggestedVolunteerStatus,
+  SuggestionListProps,
+  SuggestionStatusPresentation,
+} from './suggestion-list.types';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-
-type SuggestedVolunteerStatus = SuggestedVolunteer['status'];
-
-interface SuggestionStatusPresentation {
-  label: string;
-  className: string;
-}
 
 const MAX_VISIBLE_RECOMMENDATIONS = 5;
 
@@ -20,16 +18,16 @@ const AVAILABLE_STATUS: Pick<SuggestionStatusPresentation, 'className'> = {
 
 const PARTIAL_STATUS: Pick<SuggestionStatusPresentation, 'className'> = {
   className:
-    'border border-yellow-500/35 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300',
+    'builder-fit-unavailable border text-yellow-700 dark:text-yellow-300',
 };
 
 const NEEDS_RESPONSE_STATUS: Pick<SuggestionStatusPresentation, 'className'> = {
   className:
-    'border border-yellow-500/35 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300',
+    'builder-fit-unavailable border text-yellow-700 dark:text-yellow-300',
 };
 
 const CONFLICT_STATUS: Pick<SuggestionStatusPresentation, 'className'> = {
-  className: 'border border-destructive/35 bg-destructive/10 text-destructive',
+  className: 'builder-fit-conflict border bg-destructive/10 text-destructive',
 };
 
 function getSuggestionStatus(
@@ -53,14 +51,6 @@ function getSuggestionStatus(
   }
 
   return { ...CONFLICT_STATUS, label: m.builder_ui_override_required() };
-}
-
-interface SuggestionListProps {
-  suggestions: SuggestedVolunteer[];
-  onAssign: (suggestion: SuggestedVolunteer) => void;
-  title?: string;
-  highlightTop?: boolean;
-  collapsible?: boolean;
 }
 
 export function SuggestionList({

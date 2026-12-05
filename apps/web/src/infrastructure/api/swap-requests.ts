@@ -7,6 +7,7 @@
 import type {
   CoverSwapRequest200,
   CoverSwapRequestBody,
+  GetMinistrySwapRequest200,
   KeepSwapRequest200,
   KeepSwapRequestBody,
   ListMinistrySwapRequests200,
@@ -31,6 +32,19 @@ const listMinistrySwapRequests = (
       return apiClient<ListMinistrySwapRequests200>(
       {url: `/api/v1/ministries/${ministryId}/swap-requests`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * Any request of the Ministry, resolved ones included: the spot it was raised on (named even after its Assignment is gone), its status (`expired` also once a still-open request’s Shift started), who covered it (absent when the spot was left open), who resolved it and when, the reason and the leader’s messages. Only the Ministry’s leaders and ChurchAdmins may read it; anyone else, another Ministry’s request or an unknown one gets 404.
+ * @summary Read one of a Ministry’s Swap requests, in any status
+ */
+const getMinistrySwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+ ) => {
+      return apiClient<GetMinistrySwapRequest200>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}`, method: 'GET'
     },
       );
     }
@@ -108,8 +122,9 @@ const unmarkSwapRequest = (
     },
       );
     }
-  return {listMinistrySwapRequests,keepSwapRequest,coverSwapRequest,undoSwapRequest,markSwapRequest,unmarkSwapRequest}};
+  return {listMinistrySwapRequests,getMinistrySwapRequest,keepSwapRequest,coverSwapRequest,undoSwapRequest,markSwapRequest,unmarkSwapRequest}};
 export type ListMinistrySwapRequestsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['listMinistrySwapRequests']>>>
+export type GetMinistrySwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['getMinistrySwapRequest']>>>
 export type KeepSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['keepSwapRequest']>>>
 export type CoverSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['coverSwapRequest']>>>
 export type UndoSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['undoSwapRequest']>>>

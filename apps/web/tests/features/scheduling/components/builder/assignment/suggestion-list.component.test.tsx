@@ -137,7 +137,7 @@ describe('SuggestionList (T118)', () => {
     );
     const status = screen.getByTestId('suggestion-status-partial');
     expect(status).toHaveTextContent('Partial availability');
-    expect(status).toHaveClass('bg-yellow-500/10');
+    expect(status).toHaveClass('builder-fit-unavailable');
   });
 
   it('renders a Leader badge only on a ministry Leader suggestion (FR-013)', () => {

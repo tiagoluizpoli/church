@@ -28,6 +28,6 @@ export interface CycleBuilderWorkBarProps {
   compact: boolean;
 }
 
-export interface EscalaMeterProps {
+export interface StaffingMeterProps {
   staffing: CycleStaffingSummary;
 }

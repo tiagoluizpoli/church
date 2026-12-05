@@ -18,6 +18,7 @@ import {
   coverSwapRequestBodySchema,
   coverSwapRequestConflictSchema,
   keepSwapRequestBodySchema,
+  leaderSwapRequestReadSchema,
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
   undoSwapRequestBodySchema,
@@ -100,6 +101,41 @@ export class SwapRequestListController implements FastifyController {
             userId,
           }),
         );
+      },
+    );
+
+    app.get(
+      '/:ministryId/swap-requests/:swapRequestId',
+      {
+        schema: {
+          tags: ['swap-requests'],
+          operationId: 'getMinistrySwapRequest',
+          summary: 'Read one of a Ministry’s Swap requests, in any status',
+          description:
+            'Any request of the Ministry, resolved ones included: the spot it was raised on (named even after its Assignment is gone), its status (`expired` also once a still-open request’s Shift started), who covered it (absent when the spot was left open), who resolved it and when, the reason and the leader’s messages. Only the Ministry’s leaders and ChurchAdmins may read it; anyone else, another Ministry’s request or an unknown one gets 404.',
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
+          response: {
+            200: leaderSwapRequestReadSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request) => {
+        const { ministryId, swapRequestId } = request.params;
+        await assertManagedMinistry({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        return this.swapRequestListManager.readForLeader({
+          churchId: request.churchId,
+          ministryId,
+          swapRequestId,
+        });
       },
     );
 

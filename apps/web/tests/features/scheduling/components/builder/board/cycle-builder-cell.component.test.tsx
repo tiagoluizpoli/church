@@ -423,7 +423,7 @@ describe('CycleBuilderCell', () => {
     // dangerous one used to be the harder of the two to see (B-3).
     expect(
       screen.getByTestId('cycle-requirement-requirement-role-1'),
-    ).toHaveClass('outline-2', 'outline-dashed');
+    ).toHaveClass('builder-cell-unavailable');
     const assign = screen.getByRole('button', {
       name: 'Assign Grace Hopper — Not available for this shift — confirmation required',
     });

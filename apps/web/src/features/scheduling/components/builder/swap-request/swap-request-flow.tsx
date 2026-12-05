@@ -385,7 +385,7 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
           />
         </div>
       ) : null}
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground">
         {replacement
           ? m.swap_board_cover_notice_both({ name: first, replacement })
           : m.swap_board_cover_notice_one({ name: first })}

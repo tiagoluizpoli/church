@@ -71,7 +71,8 @@ function BalloonContent({ request }: SwapRequestProps) {
     // A strip on the chip that leaves focus free for the cell's picker: no title, no Close part.
     return (
       <PopoverContent
-        side="bottom"
+        // Above the chip: the chip's picker opens below it.
+        side="top"
         align="start"
         initialFocus={false}
         aria-label={m.swap_board_cover_strip_label({

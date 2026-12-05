@@ -2023,6 +2023,8 @@ describe('Swap requests on the board', () => {
         selectedSwapRequestId: 'request-1',
         onSelectSwapRequest,
       });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
 
       await userEvent.type(await openKeepStep(), '  Stay with us  ');
       expect(
@@ -2051,6 +2053,8 @@ describe('Swap requests on the board', () => {
         swapRequests: [request],
         selectedSwapRequestId: 'request-1',
       });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
 
       await userEvent.type(await openKeepStep(), 'Draft');
       await userEvent.click(
@@ -2095,6 +2099,8 @@ describe('Swap requests on the board', () => {
         selectedSwapRequestId: 'request-1',
         onSelectSwapRequest,
       });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
 
       await openKeepStep();
       const keepButtons = screen.getAllByRole('button', {

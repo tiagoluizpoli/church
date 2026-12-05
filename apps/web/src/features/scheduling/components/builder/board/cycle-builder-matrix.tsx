@@ -457,6 +457,30 @@ export function CycleBuilderMatrix(props: Props) {
       focusedShiftAssigneeIds,
     ],
   );
+  // PROTOTYPE #1402: the phone sheet lists the same ranked candidates as the rail.
+  const setProtoCandidates = proto?.setCandidates;
+  useEffect(() => {
+    if (!setProtoCandidates || !covering) return;
+    const fits = assignableFocusedVolunteerFits;
+    setProtoCandidates(
+      (focusedRanking?.ids ?? [])
+        .filter((id) => fits?.has(id))
+        .map((id) => ({
+          id,
+          name:
+            volunteers.find((volunteer) => volunteer.volunteerId === id)
+              ?.volunteerName ?? id,
+          ideal: id === focusedRanking?.idealVolunteerId,
+          needsReason: fits?.get(id) === 'unavailable',
+        })),
+    );
+  }, [
+    setProtoCandidates,
+    covering,
+    focusedRanking,
+    assignableFocusedVolunteerFits,
+    volunteers,
+  ]);
   const assignFocusedVolunteer = (volunteerId: string) => {
     if (covering) {
       proto?.onCoverPicked(
@@ -681,6 +705,11 @@ export function CycleBuilderMatrix(props: Props) {
                         : undefined
                   }
                   top={<ProtoRailSlot />}
+                  className={
+                    proto
+                      ? 'xl:sticky xl:top-20 xl:h-auto xl:max-h-[calc(100vh-6rem)] xl:self-start'
+                      : undefined
+                  }
                 />
               </fieldset>
             </div>

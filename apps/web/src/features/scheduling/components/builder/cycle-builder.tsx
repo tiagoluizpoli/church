@@ -50,16 +50,14 @@ import {
   LEADER_VARIANTS,
   ProtoBoardProvider,
   ProtoPanel,
+  ProtoSwitcherWhenIdle,
 } from './swap-request/swap-request-board.prototype';
 import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import {
   type LeaderSwapRequest,
   SwapRequestSheet,
 } from './swap-request/swap-request-sheet';
-import {
-  PrototypeSwitcher,
-  usePrototypeParams,
-} from '@/components/prototype-switcher';
+import { usePrototypeParams } from '@/components/prototype-switcher';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -561,7 +559,7 @@ export function CycleBuilder({
               />
             ) : null}
             <ProtoPanel />
-            <PrototypeSwitcher variants={LEADER_VARIANTS} />
+            <ProtoSwitcherWhenIdle />
           </WorkspacePage>
         </RecentlyAddedProvider>
       </SwapRequestBoardProvider>

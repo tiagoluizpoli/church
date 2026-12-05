@@ -76,6 +76,7 @@ interface VolunteerPoolSidebarProps {
   onClearFocus?: () => void;
   /** PROTOTYPE #1402: the Swap request panel above the list. */
   top?: ReactNode;
+  className?: string;
 }
 
 export function VolunteerPoolSidebar({
@@ -91,6 +92,7 @@ export function VolunteerPoolSidebar({
   onAssignFocusedVolunteer,
   onClearFocus,
   top,
+  className,
 }: VolunteerPoolSidebarProps) {
   const isTouch = useFormControlSize() === 'touch';
   // The base-ui ScrollArea Viewport is the actual scroller; the list windows
@@ -133,7 +135,10 @@ export function VolunteerPoolSidebar({
 
   return (
     <aside
-      className="surface-panel flex h-full w-full flex-col gap-3 p-4 xl:w-95"
+      className={cn(
+        'surface-panel flex h-full w-full flex-col gap-3 p-4 xl:w-95',
+        className,
+      )}
       data-testid="volunteer-pool"
     >
       {top}

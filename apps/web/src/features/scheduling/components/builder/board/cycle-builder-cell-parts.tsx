@@ -95,7 +95,11 @@ export function AssignmentButton({
   const chip = (
     <AssignmentChip
       readOnly={isPending || !isEditable}
-      volunteerName={assignment.volunteerName ?? assignment.volunteerId}
+      volunteerName={
+        proto?.coveredAs(assignment.id) ??
+        assignment.volunteerName ??
+        assignment.volunteerId
+      }
       volunteerMembership={assignment.membership}
       conflictStatus={isUnavailable ? 'unavailable' : undefined}
       syncState={isPending ? 'pending' : 'saved'}
@@ -133,7 +137,6 @@ export function AssignmentButton({
             ⚠
           </Button>
         ) : null}
-        <ProtoMarker assignmentId={assignment.id} />
         {assignment.lateMark ? (
           <Tooltip>
             <TooltipTrigger
@@ -173,6 +176,7 @@ export function AssignmentButton({
             onMove={onMove}
           />
         )}
+        <ProtoMarker assignmentId={assignment.id} />
       </AssignmentDropTarget>
     </ProtoMarkerFrame>
   );

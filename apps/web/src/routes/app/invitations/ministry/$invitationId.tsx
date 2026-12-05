@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatRelative, parseInstant } from '@church/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useSearch } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ import {
   UnavailableNotice,
   WrongLoginNotice,
 } from '@/features/invitations/components/invitation-review-parts';
+import { AcceptedInvitationPrototype } from '@/features/notifications/components/notifications.prototype';
 import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
 import type {
   AcceptFailureDescription,
@@ -73,6 +74,8 @@ function returnTarget({ invitationId }: ReturnTargetInput): string {
 function MinistryInvitationRoute() {
   const { invitationId } = Route.useParams();
   const { session } = Route.useRouteContext();
+  // PROTOTYPE (#1411): ?aceito=voluntario|lider shows the read-only accepted page.
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
   // The path's own segments are not crumbs: Home › Ministry invitation.
   const breadcrumbOverrides = [
     { segment: 'invitations', label: null },
@@ -86,7 +89,11 @@ function MinistryInvitationRoute() {
       breadcrumbOverrides={breadcrumbOverrides}
       centred
     >
-      <MinistryInvitationContent invitationId={invitationId} />
+      {search.aceito ? (
+        <AcceptedInvitationPrototype />
+      ) : (
+        <MinistryInvitationContent invitationId={invitationId} />
+      )}
     </InvitationFrame>
   );
 }

@@ -48,7 +48,6 @@ import type {
 import { HomeWidget } from '@/features/home/components/home-widget';
 import { NextShiftTeam } from '@/features/home/components/next-shift-team';
 import { PriorityCheckCard } from '@/features/home/components/priority-check';
-import { RecentUpdatesWidget } from '@/features/home/components/recent-updates';
 import { ServingStatsWidget } from '@/features/home/components/serving-stats';
 import { ShiftLiveStatus } from '@/features/home/components/shift-live-status';
 import { usePriority } from '@/features/home/hooks/use-priority';
@@ -60,6 +59,8 @@ import {
   pickHomeDashboard,
 } from '@/features/home/lib/home-dashboard-cache';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
+// PROTOTYPE (#1411)
+import { RecentUpdatesPrototype } from '@/features/notifications/components/notifications.prototype';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import {
   cachedReadOptions,
@@ -519,7 +520,7 @@ export function ServingActionsWidget({
           </div>
         ) : null}
         <div className="order-4 min-w-0">
-          <RecentUpdatesWidget {...props} />
+          <RecentUpdatesPrototype />
         </div>
       </div>
     </div>

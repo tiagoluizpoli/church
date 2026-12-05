@@ -1,7 +1,8 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
 import { useUsualSetupBlockBreadcrumb } from '@/features/ministries/usual-setup-queries';
-import { NotificationBell } from '@/features/notifications/components/notification-bell';
+// PROTOTYPE (#1411)
+import { NotificationBellPrototype as NotificationBell } from '@/features/notifications/components/notifications.prototype';
 import { usePersonBreadcrumb } from '@/features/people/people-queries';
 import { useCycleBreadcrumb } from '@/features/scheduling/hooks/use-cycle-breadcrumb';
 import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-event-breadcrumbs';

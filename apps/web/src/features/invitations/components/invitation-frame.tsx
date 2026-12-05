@@ -7,7 +7,8 @@ import {
 } from '@/components/app-shell';
 import { Pending } from '@/components/ui/pending';
 import { RedemptionCard } from '@/features/invitations/components/redemption-card';
-import { NotificationBell } from '@/features/notifications/components/notification-bell';
+// PROTOTYPE (#1411)
+import { NotificationBellPrototype as NotificationBell } from '@/features/notifications/components/notifications.prototype';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';

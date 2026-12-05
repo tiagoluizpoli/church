@@ -1,0 +1,75 @@
+// PROTOTYPE (#1411 Notifications screens): throwaway, lives only on prototype/1411-notifications-screens.
+import type { LucideIcon } from 'lucide-react';
+
+export type ProtoCategory =
+  | 'escalas'
+  | 'disponibilidade'
+  | 'trocas'
+  | 'ministerios'
+  | 'eventos';
+
+export type ProtoAction = 'Responder' | 'Resolver' | 'Preparar' | 'Aceitar';
+
+export interface ProtoDetailLine {
+  label?: 'Adicionado' | 'Removido' | 'Alterado';
+  text: string;
+}
+
+export interface ProtoNotification {
+  id: string;
+  kind: string;
+  category: ProtoCategory;
+  ministry?: string;
+  day: string;
+  /** YYYY-MM-DD, for the Período filter. */
+  date: string;
+  time: string;
+  title: string;
+  summary: string;
+  action?: ProtoAction;
+  details: ProtoDetailLine[];
+  message?: string;
+  target: string;
+  read: boolean;
+}
+
+export interface ProtoFilters {
+  unreadOnly: boolean;
+  category?: ProtoCategory;
+  ministry?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface KindLookResult {
+  Icon: LucideIcon;
+  tone: 'time' | 'serve' | 'agenda' | 'notice' | 'answer';
+}
+
+export type ProtoRow =
+  | { type: 'day'; id: string; label: string; count: number }
+  | { type: 'item'; id: string; item: ProtoNotification }
+  | { type: 'detail'; id: string; item: ProtoNotification };
+
+export interface ProtoItemProps {
+  item: ProtoNotification;
+}
+
+export interface ProtoListProps {
+  items: ProtoNotification[];
+  expanded: Set<string>;
+  onToggle: (id: string) => void;
+  showAction?: boolean;
+}
+
+export interface ProtoFiltersProps {
+  filters: ProtoFilters;
+  onChange: (filters: ProtoFilters) => void;
+  all: ProtoNotification[];
+}
+
+export interface ProtoSurfaceProps {
+  /** Ids shown when the surface opened: read rows stay, dimmed, until it closes. */
+  shownIds: string[];
+  onNavigate: () => void;
+}

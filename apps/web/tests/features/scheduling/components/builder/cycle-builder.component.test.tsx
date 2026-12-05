@@ -1999,6 +1999,10 @@ describe('Swap requests on the board', () => {
   });
 
   describe('Manter', () => {
+    const KEPT_WINDOW = {
+      undoKey: 'undo-1',
+      endsAt: '2099-01-01T00:00:10.000Z',
+    };
     const keepWith = (implementation: () => Promise<unknown>) =>
       vi
         .spyOn(adminApi, 'keepSwapRequest')
@@ -2015,7 +2019,7 @@ describe('Swap requests on the board', () => {
     };
 
     it('sends the trimmed message, then closes with a toast', async () => {
-      const keep = keepWith(() => Promise.resolve(null));
+      const keep = keepWith(() => Promise.resolve(KEPT_WINDOW));
       const onSelectSwapRequest = vi.fn();
       renderBuilder({
         data,
@@ -2041,11 +2045,14 @@ describe('Swap requests on the board', () => {
       });
       expect(toast.success).toHaveBeenCalledWith(
         m.swap_board_kept_toast({ name: 'Grace' }),
+        expect.objectContaining({
+          action: expect.objectContaining({ label: m.undo_toast_action() }),
+        }),
       );
     });
 
     it('keeps the message when going back and forth, and sends none when blank', async () => {
-      const keep = keepWith(() => Promise.resolve(null));
+      const keep = keepWith(() => Promise.resolve(KEPT_WINDOW));
       renderBuilder({
         data,
         swapRequests: [request],

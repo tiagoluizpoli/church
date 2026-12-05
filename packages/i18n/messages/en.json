@@ -1725,6 +1725,8 @@
   "swap_board_message_label": "Message to {name} (optional)",
   "swap_board_back": "Back",
   "swap_board_kept_toast": "{name} stays on the schedule.",
+  "swap_board_undo_refused": "Couldn’t undo: the time ran out or the schedule changed. Nothing was changed.",
+  "swap_board_undo_error": "Couldn’t undo. Try again.",
   "swap_board_mark": "I'll look into it",
   "swap_board_mark_mine": "Looking into it",
   "swap_board_mark_take_over": "Take over",

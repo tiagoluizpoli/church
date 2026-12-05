@@ -24,6 +24,8 @@ const remindSchedule = vi.fn();
 const sendScheduleUpdates = vi.fn();
 const setAvailabilityDeadline = vi.fn();
 const keepSwapRequest = vi.fn();
+const undoSwapRequest = vi.fn();
+const toastDismiss = vi.fn();
 const markSwapRequest = vi.fn();
 const unmarkSwapRequest = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
@@ -44,6 +46,7 @@ vi.mock('@/utils/api-instances', async () => ({
     setAvailabilityDeadline: (...args: unknown[]) =>
       setAvailabilityDeadline(...args),
     keepSwapRequest: (...args: unknown[]) => keepSwapRequest(...args),
+    undoSwapRequest: (...args: unknown[]) => undoSwapRequest(...args),
     markSwapRequest: (...args: unknown[]) => markSwapRequest(...args),
     unmarkSwapRequest: (...args: unknown[]) => unmarkSwapRequest(...args),
     // Read by the Exportar button on the board.
@@ -74,6 +77,7 @@ vi.mock('sonner', () => ({
     error: (...args: unknown[]) => toastError(...args),
     success: (...args: unknown[]) => toastSuccess(...args),
     warning: (...args: unknown[]) => toastWarning(...args),
+    dismiss: (...args: unknown[]) => toastDismiss(...args),
   },
 }));
 
@@ -331,6 +335,77 @@ describe('Assign board route', () => {
       await screen.findByRole('heading', { name: m.shell_not_found_title() }),
     ).toBeVisible();
     expect(screen.queryByTestId('event-builder-route')).not.toBeInTheDocument();
+  });
+});
+
+describe('Assign board route: Manter with Desfazer', () => {
+  const WINDOW = { undoKey: 'undo-1', endsAt: '2099-01-01T00:00:10.000Z' };
+
+  async function keepGrace() {
+    listMinistrySwapRequests.mockResolvedValue({
+      schedules: [
+        { cycleId: 'cycle-1', openCount: 1, requests: [swapRequest] },
+      ],
+    });
+    keepSwapRequest.mockResolvedValue(WINDOW);
+    renderRoute({
+      initialPath:
+        '/app/schedules/ministry-1/cycle-1/assign?swapRequest=request-1',
+      churchTimezone: 'UTC',
+    });
+    const manter = m.swap_board_keep_action({ name: 'Grace' });
+    await userEvent.click(await screen.findByRole('button', { name: manter }));
+    const buttons = screen.getAllByRole('button', { name: manter });
+    await userEvent.click(buttons[buttons.length - 1] as HTMLElement);
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    return { message, options };
+  }
+
+  it('shows the undo toast after Manter, and Desfazer reopens the balloon', async () => {
+    undoSwapRequest.mockResolvedValue(null);
+    const { message, options } = await keepGrace();
+
+    expect(message).toBe(m.swap_board_kept_toast({ name: 'Grace' }));
+    expect(options.action.label).toBe(m.undo_toast_action());
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('swap-request-balloon'),
+      ).not.toBeInTheDocument(),
+    );
+    await act(async () => options.action.onClick());
+
+    expect(undoSwapRequest).toHaveBeenCalledExactlyOnceWith(
+      'ministry-1',
+      'request-1',
+      { undoKey: 'undo-1' },
+    );
+    expect(await screen.findByTestId('swap-request-balloon')).toBeVisible();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('says plainly that a refused undo changed nothing, and leaves the balloon closed', async () => {
+    undoSwapRequest.mockRejectedValue(
+      new AxiosError('Conflict', undefined, undefined, undefined, {
+        status: 409,
+        data: { error: 'UNDO_WINDOW_CLOSED' },
+      } as AxiosResponse),
+    );
+    const { options } = await keepGrace();
+
+    await act(async () => options.action.onClick());
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(
+        m.swap_board_undo_refused(),
+      ),
+    );
+    expect(
+      screen.queryByTestId('swap-request-balloon'),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -1864,6 +1939,10 @@ describe('Assign board route: swap request tags and balloon', () => {
 
   it('keeps the requester on with a message from the Manter step', async () => {
     listWith(anaRequest);
+    keepSwapRequest.mockResolvedValue({
+      undoKey: 'undo-ana',
+      endsAt: '2099-01-01T00:00:10.000Z',
+    });
     const user = userEvent.setup();
     openBoard();
 
@@ -1902,6 +1981,9 @@ describe('Assign board route: swap request tags and balloon', () => {
     );
     expect(toastSuccess).toHaveBeenCalledWith(
       m.swap_board_kept_toast({ name: 'Ana' }),
+      expect.objectContaining({
+        action: expect.objectContaining({ label: m.undo_toast_action() }),
+      }),
     );
     await waitFor(() =>
       expect(

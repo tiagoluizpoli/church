@@ -1725,6 +1725,8 @@
   "swap_board_message_label": "Mensagem para {name} (opcional)",
   "swap_board_back": "Voltar",
   "swap_board_kept_toast": "{name} continua na escala.",
+  "swap_board_undo_refused": "Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi alterado.",
+  "swap_board_undo_error": "Não foi possível desfazer. Tente de novo.",
   "swap_board_mark": "Vou ver",
   "swap_board_mark_mine": "Estou vendo",
   "swap_board_mark_take_over": "Assumir",

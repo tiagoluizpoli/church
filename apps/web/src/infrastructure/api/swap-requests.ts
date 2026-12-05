@@ -5,9 +5,11 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  KeepSwapRequest200,
   KeepSwapRequestBody,
   ListMinistrySwapRequests200,
-  ListMinistrySwapRequestsParams
+  ListMinistrySwapRequestsParams,
+  UndoSwapRequestBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -31,7 +33,7 @@ const listMinistrySwapRequests = (
       );
     }
   /**
- * Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.
+ * Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once its undo window ends; answers that window. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.
  * @summary Keep the Volunteer on the Assignment and answer the request
  */
 const keepSwapRequest = (
@@ -39,10 +41,26 @@ const keepSwapRequest = (
     swapRequestId: string,
     keepSwapRequestBody: KeepSwapRequestBody,
  ) => {
-      return apiClient<null>(
+      return apiClient<KeepSwapRequest200>(
       {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/keep`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: keepSwapRequestBody
+    },
+      );
+    }
+  /**
+ * Within the undo window a keep answered, reopens the request as it was (reason, raise time and mark kept; outcome and reply cleared) and cancels its held answer, so the Volunteer is never told. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since. A refusal changes nothing.
+ * @summary Undo the caller’s keep of a Swap request
+ */
+const undoSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+    undoSwapRequestBody: UndoSwapRequestBody,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/undo`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: undoSwapRequestBody
     },
       );
     }
@@ -72,8 +90,9 @@ const unmarkSwapRequest = (
     },
       );
     }
-  return {listMinistrySwapRequests,keepSwapRequest,markSwapRequest,unmarkSwapRequest}};
+  return {listMinistrySwapRequests,keepSwapRequest,undoSwapRequest,markSwapRequest,unmarkSwapRequest}};
 export type ListMinistrySwapRequestsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['listMinistrySwapRequests']>>>
 export type KeepSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['keepSwapRequest']>>>
+export type UndoSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['undoSwapRequest']>>>
 export type MarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['markSwapRequest']>>>
 export type UnmarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['unmarkSwapRequest']>>>

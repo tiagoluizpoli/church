@@ -21,7 +21,7 @@
   "dependencies": {},
   "devDependencies": {
     "@church/config": "workspace:*",
-    "typescript": "^5",
+    "typescript": "^7.0.0",
     "vitest": "catalog:"
   }
 }

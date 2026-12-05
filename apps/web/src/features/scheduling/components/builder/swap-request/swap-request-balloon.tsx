@@ -166,13 +166,25 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
 function SheetFlow({ request }: SwapRequestProps) {
   const { onCloseSwapRequest } = useSwapRequestBoard();
   const flow = useSwapRequestFlow(request);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const shownStep = useRef(flow.step);
+  useEffect(() => {
+    if (shownStep.current === flow.step) return;
+    shownStep.current = flow.step;
+    // A new step replaces the sheet's content under the focus: move it to the step's first control.
+    bodyRef.current
+      ?.querySelector<HTMLElement>('textarea, button:not(:disabled)')
+      ?.focus();
+  }, [flow.step]);
   return (
     <ResponsiveFormSurface
       open
       onOpenChange={(open) => !open && onCloseSwapRequest()}
       title={swapRequestFlowTitle(flow)}
     >
-      <SwapRequestFlow flow={flow} />
+      <div ref={bodyRef}>
+        <SwapRequestFlow flow={flow} />
+      </div>
     </ResponsiveFormSurface>
   );
 }

@@ -48,7 +48,7 @@ export interface KindLookResult {
 }
 
 export type ProtoRow =
-  | { type: 'day'; id: string; label: string; count: number }
+  | { type: 'day'; id: string; label: string }
   | { type: 'item'; id: string; item: ProtoNotification }
   | { type: 'detail'; id: string; item: ProtoNotification };
 
@@ -60,23 +60,17 @@ export interface ProtoListProps {
   items: ProtoNotification[];
   expanded: Set<string>;
   onToggle: (id: string) => void;
-  showAction?: boolean;
 }
 
 export interface ProtoFiltersProps {
   filters: ProtoFilters;
   onChange: (filters: ProtoFilters) => void;
-  all: ProtoNotification[];
 }
 
 export interface ProtoSurfaceProps {
   /** Ids shown when the surface opened: read rows stay, dimmed, until it closes. */
   shownIds: string[];
   onNavigate: () => void;
-}
-
-export interface KindChipProps extends ProtoItemProps {
-  small?: boolean;
 }
 
 export interface RowButtonsProps extends ProtoItemProps {
@@ -98,19 +92,6 @@ export interface EmptyFilteredProps {
   onClear: () => void;
 }
 
-export interface ChipToggleProps {
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}
-
-export interface RailButtonProps {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-}
-
 export interface AllReadLineProps {
   text: string;
   linkText: string;
@@ -123,4 +104,20 @@ export interface SeeAllProps {
 
 export interface BellRowProps extends ProtoItemProps {
   onNavigate: () => void;
+}
+
+export interface OpenAreaProps extends ProtoItemProps {
+  /** Runs before navigating, e.g. to close the bell. */
+  onNavigate?: () => void;
+  className?: string;
+  children: ReactNode;
+}
+
+export interface TitleProps extends ProtoItemProps {
+  /** Wrap to two lines instead of one truncated line. */
+  clamp?: boolean;
+}
+
+export interface ListHeaderProps {
+  items: ProtoNotification[];
 }

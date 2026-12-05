@@ -2,6 +2,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { PrototypeSwitcherProps } from '@/components/prototype-switcher.types';
 
 /** Reads `?variant=` and `?state=`; the first option is the default. */
@@ -53,7 +54,8 @@ export function PrototypeSwitcher({
     return () => window.removeEventListener('keydown', onKey);
   });
   if (!import.meta.env.DEV) return null;
-  return (
+  // Portalled: inside the header a fixed bar was trapped by the header's own containing block.
+  return createPortal(
     <div className="fixed bottom-4 left-1/2 z-[100] flex -translate-x-1/2 items-center gap-1 rounded-full bg-zinc-900 px-2 py-1.5 text-sm text-white shadow-2xl ring-2 ring-fuchsia-500">
       <button
         type="button"
@@ -87,6 +89,7 @@ export function PrototypeSwitcher({
           ))}
         </select>
       ) : null}
-    </div>
+    </div>,
+    document.body,
   );
 }

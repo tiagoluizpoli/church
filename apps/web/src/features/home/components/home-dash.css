@@ -64,11 +64,6 @@
   --dash-served-to: oklch(0.72 0.13 205);
   --dash-scheduled: oklch(0.58 0.16 282);
   --dash-average: oklch(0.66 0.13 210);
-  --dash-chip-time: oklch(0.56 0.12 220);
-  --dash-chip-serve: oklch(0.55 0.17 290);
-  --dash-chip-agenda: oklch(0.52 0.12 258);
-  --dash-chip-notice: oklch(0.66 0.15 65);
-  --dash-chip-answer: oklch(0.6 0.18 20);
 }
 .dark .home-dash,
 .dark .priority-dash {
@@ -109,11 +104,6 @@
   --dash-served-to: oklch(0.84 0.12 205);
   --dash-scheduled: oklch(0.74 0.14 280);
   --dash-average: oklch(0.84 0.12 205);
-  --dash-chip-time: oklch(0.8 0.12 210);
-  --dash-chip-serve: oklch(0.74 0.15 290);
-  --dash-chip-agenda: oklch(0.75 0.11 255);
-  --dash-chip-notice: oklch(0.83 0.13 75);
-  --dash-chip-answer: oklch(0.75 0.15 22);
 }
 
 .surface-panel.dash-next {
@@ -146,32 +136,6 @@
   .surface-panel.dash-next::before {
     animation: none;
   }
-}
-/* Header chips: a small coloured icon per card, so colour runs through the page. */
-.dash-chip {
-  display: inline-flex;
-  width: 1.75rem;
-  height: 1.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.5rem;
-  background: color-mix(in oklab, var(--chip) 15%, transparent);
-  color: var(--chip);
-}
-[data-tone="time"] {
-  --chip: var(--dash-chip-time);
-}
-[data-tone="serve"] {
-  --chip: var(--dash-chip-serve);
-}
-[data-tone="agenda"] {
-  --chip: var(--dash-chip-agenda);
-}
-[data-tone="notice"] {
-  --chip: var(--dash-chip-notice);
-}
-[data-tone="answer"] {
-  --chip: var(--dash-chip-answer);
 }
 .dash-next .surface-subtle {
   background: var(--dash-glass);

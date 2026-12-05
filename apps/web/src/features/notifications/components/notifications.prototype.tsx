@@ -1,5 +1,5 @@
 // PROTOTYPE (#1411 Notifications screens): throwaway, lives only on prototype/1411-notifications-screens.
-// Three variants of the Notifications page, each with its own bell and Home "O que mudou", switchable via ?variant=A|B|C.
+// Variant A (Tabela por dia), picked by the owner and polished after the critique; B and C were dropped.
 // ?state=cheio|lido resets the fixtures (lido = everything read, to see the empty bell and Home).
 // Data is fixtures in memory: the new kinds, the structured body and the server-side filters don't exist yet.
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -10,10 +10,11 @@ import {
   CalendarCheck2,
   CalendarClock,
   CalendarX2,
-  Check,
   CheckCheck,
   ChevronDown,
   CircleCheck,
+  MailOpen,
+  SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -61,10 +62,10 @@ import type {
   ApplyFiltersInput,
   BellRowProps,
   BuildRowsInput,
-  ChipToggleProps,
   EmptyFilteredProps,
-  KindChipProps,
   KindLookResult,
+  ListHeaderProps,
+  OpenAreaProps,
   ProtoCategory,
   ProtoFilters,
   ProtoFiltersProps,
@@ -73,18 +74,14 @@ import type {
   ProtoNotification,
   ProtoRow,
   ProtoSurfaceProps,
-  RailButtonProps,
   RowButtonsProps,
   SeeAllProps,
+  TitleProps,
 } from '@/features/notifications/components/notifications.prototype.types';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
-export const VARIANTS = [
-  { key: 'A', name: 'Tabela por dia' },
-  { key: 'B', name: 'Precisa de você primeiro' },
-  { key: 'C', name: 'Filtros ao lado' },
-];
+const VARIANTS = [{ key: 'A', name: 'Tabela por dia' }];
 const STATES = [
   { key: 'cheio', name: 'Com não lidas' },
   { key: 'lido', name: 'Tudo lido' },
@@ -121,14 +118,12 @@ function useProto() {
   return usePrototypeParams({ variants: VARIANTS, states: STATES });
 }
 
-/** Opening marks read and goes straight to the target; the variant rides along. */
+/** Opening marks read and goes straight to the target. */
 function useOpen() {
   const navigate = useNavigate();
-  const { variant } = useProto();
   return (item: ProtoNotification) => {
     markRead(item.id);
-    const join = item.target.includes('?') ? '&' : '?';
-    void navigate({ href: `${item.target}${join}variant=${variant}` });
+    void navigate({ href: item.target });
   };
 }
 
@@ -149,33 +144,42 @@ function kindLook(category: ProtoCategory): KindLookResult {
   }
 }
 
-function KindChip({ item, small }: KindChipProps) {
+/** The kind's coloured chip; the unread dot sits on its corner. */
+function KindChip({ item }: ProtoItemProps) {
   const { Icon, tone } = kindLook(item.category);
   return (
     <span
       aria-hidden
-      className={cn('dash-chip relative shrink-0', small ? 'size-7' : 'size-8')}
+      className="dash-chip relative size-9! shrink-0"
       data-tone={tone}
     >
-      <Icon className={small ? 'size-3.5' : 'size-4'} />
+      <Icon className="size-4.5" />
       {!item.read ? (
-        <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card" />
+        <span className="absolute -top-1 -right-1 size-3 rounded-full bg-primary ring-2 ring-card" />
       ) : null}
     </span>
   );
 }
 
+/** The fixed verb for a kind that needs the person. Read-only look; it sits inside the row's click. */
 function ActionTag({ item }: ProtoItemProps) {
   if (!item.action) return null;
   return (
-    <span className="radius-control inline-flex h-6 shrink-0 items-center border border-primary/40 bg-primary/10 px-2 font-medium text-primary text-xs">
+    <span className="radius-control inline-flex h-6 shrink-0 items-center gap-1 bg-primary/10 px-2 font-semibold text-primary text-xs">
       {item.action}
+      <ArrowRight aria-hidden className="size-3" />
     </span>
   );
 }
 
 const hasMore = (item: ProtoNotification) =>
   item.details.length > 0 || item.message != null;
+
+/** "10:42" today, "Ontem, 21:10" or "Terça, 19:00" before. */
+function whenLabel(item: ProtoNotification) {
+  if (item.day === 'Hoje') return item.time;
+  return `${item.day.split(',')[0]}, ${item.time}`;
+}
 
 const LABEL_TONE: Record<string, string> = {
   Adicionado: 'text-emerald-700 dark:text-emerald-400',
@@ -185,18 +189,21 @@ const LABEL_TONE: Record<string, string> = {
 
 /** The full text, one line per Shift or change; never capped. */
 function DetailBody({ item }: ProtoItemProps) {
+  const labelled = item.details.some((line) => line.label);
   return (
     <div className="grid gap-1.5 text-sm">
       {item.details.map((line) => (
-        <div key={line.text} className="flex gap-3">
-          <span
-            className={cn(
-              'w-24 shrink-0 font-medium text-xs uppercase leading-5 tracking-wide',
-              line.label ? LABEL_TONE[line.label] : 'text-muted-foreground',
-            )}
-          >
-            {line.label ?? '·'}
-          </span>
+        <div key={line.text} className="flex flex-wrap gap-x-3 gap-y-0.5">
+          {labelled ? (
+            <span
+              className={cn(
+                'w-24 shrink-0 font-semibold text-xs leading-5',
+                line.label ? LABEL_TONE[line.label] : 'text-muted-foreground',
+              )}
+            >
+              {line.label}
+            </span>
+          ) : null}
           <span className="tabular-nums">{line.text}</span>
         </div>
       ))}
@@ -207,43 +214,66 @@ function DetailBody({ item }: ProtoItemProps) {
   );
 }
 
-function OpenTitle({ item }: ProtoItemProps) {
+/** The row's click target: title, summary and tag all open the notification. */
+function OpenArea({ item, onNavigate, className, children }: OpenAreaProps) {
   const open = useOpen();
   return (
     <button
       type="button"
-      onClick={() => open(item)}
+      onClick={() => {
+        onNavigate?.();
+        open(item);
+      }}
       className={cn(
-        'max-w-full shrink-0 truncate text-left hover:underline focus-visible:underline',
-        !item.read && 'font-semibold',
+        'group/open radius-control min-h-11 min-w-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        className,
       )}
     >
-      {item.title}
+      {!item.read ? <span className="sr-only">Não lida: </span> : null}
+      {children}
     </button>
   );
 }
 
+function Title({ item, clamp }: TitleProps) {
+  return (
+    <span
+      className={cn(
+        'text-foreground group-hover/open:underline',
+        clamp ? 'line-clamp-2 text-base' : 'truncate text-sm',
+        item.read ? 'font-medium' : 'font-semibold',
+      )}
+    >
+      {item.title}
+    </span>
+  );
+}
+
 function RowButtons({ item, expanded, onToggle }: RowButtonsProps) {
+  const size = 'size-11 md:size-9';
   return (
     <span className="flex items-center justify-end gap-1">
       {hasMore(item) ? (
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          className={size}
           aria-expanded={expanded}
-          aria-label={expanded ? 'Recolher' : 'Ver tudo'}
+          aria-label={expanded ? 'Recolher detalhes' : 'Ver detalhes'}
           onClick={() => {
             if (!expanded) markRead(item.id);
             onToggle(item.id);
           }}
         >
           <ChevronDown
-            className={cn('transition-transform', expanded && 'rotate-180')}
+            className={cn(
+              'size-5 transition-transform',
+              expanded && 'rotate-180',
+            )}
           />
         </Button>
       ) : (
-        <span className="size-7" />
+        <span className={size} />
       )}
       {!item.read ? (
         <Tooltip>
@@ -252,18 +282,18 @@ function RowButtons({ item, expanded, onToggle }: RowButtonsProps) {
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                className={size}
                 aria-label="Marcar como lida"
                 onClick={() => markRead(item.id)}
               >
-                <Check />
+                <MailOpen className="size-5" />
               </Button>
             }
           />
           <TooltipContent>Marcar como lida</TooltipContent>
         </Tooltip>
       ) : (
-        <span className="size-7" />
+        <span className={size} />
       )}
     </span>
   );
@@ -286,12 +316,7 @@ function buildRows({ items, expanded }: BuildRowsInput) {
   for (const item of items) {
     if (item.day !== day) {
       day = item.day;
-      rows.push({
-        type: 'day',
-        id: `day-${day}`,
-        label: day,
-        count: items.filter((n) => n.day === day).length,
-      });
+      rows.push({ type: 'day', id: `day-${day}`, label: day });
     }
     rows.push({ type: 'item', id: item.id, item });
     if (expanded.has(item.id))
@@ -312,9 +337,17 @@ function useExpanded() {
   return { expanded, toggle };
 }
 
+// ---------- filters ----------
+
 const ANY = '__any';
-const FIELD = 'flex flex-col gap-1';
-const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
+const FIELD = 'flex flex-col gap-1.5';
+const TRIGGER = 'min-h-11 w-full md:min-h-9 md:w-48';
+const NO_FILTERS: ProtoFilters = { unreadOnly: false };
+
+const activeCount = (filters: ProtoFilters) =>
+  [filters.category, filters.ministry, filters.from ?? filters.to].filter(
+    Boolean,
+  ).length;
 
 function CategorySelect({ filters, onChange }: ProtoFiltersProps) {
   return (
@@ -378,36 +411,38 @@ function MinistrySelect({ filters, onChange }: ProtoFiltersProps) {
 
 function PeriodFields({ filters, onChange }: ProtoFiltersProps) {
   return (
-    <div className={FIELD}>
-      <span className="font-medium text-sm leading-none">Período</span>
+    <fieldset className={FIELD}>
+      <legend className="mb-1.5 text-xs leading-none">Período</legend>
       <div className="flex items-center gap-2">
         <Input
           aria-label="De"
           type="date"
           value={filters.from ?? ''}
+          max={filters.to}
           onChange={(e) =>
             onChange({ ...filters, from: e.target.value || undefined })
           }
-          className="min-h-11 md:min-h-0 md:w-36"
+          className="min-h-11 flex-1 md:min-h-9 md:w-36 md:flex-none"
         />
         <span className="text-muted-foreground text-sm">até</span>
         <Input
           aria-label="Até"
           type="date"
           value={filters.to ?? ''}
+          min={filters.from}
           onChange={(e) =>
             onChange({ ...filters, to: e.target.value || undefined })
           }
-          className="min-h-11 md:min-h-0 md:w-36"
+          className="min-h-11 flex-1 md:min-h-9 md:w-36 md:flex-none"
         />
       </div>
-    </div>
+    </fieldset>
   );
 }
 
 function UnreadToggle({ filters, onChange }: ProtoFiltersProps) {
   return (
-    <div className="flex min-h-11 items-center gap-2 md:min-h-8">
+    <div className="flex min-h-11 items-center gap-2 md:min-h-9">
       <Switch
         id="proto-filter-unread"
         checked={filters.unreadOnly}
@@ -415,31 +450,128 @@ function UnreadToggle({ filters, onChange }: ProtoFiltersProps) {
           onChange({ ...filters, unreadOnly: checked })
         }
       />
-      <Label htmlFor="proto-filter-unread">Não lidas</Label>
+      <Label htmlFor="proto-filter-unread" className="text-sm">
+        Só não lidas
+      </Label>
     </div>
   );
 }
 
-function MarkAllButton() {
-  const items = useStore();
-  const unread = items.filter((n) => !n.read).length;
+function ClearFilters({ filters, onChange }: ProtoFiltersProps) {
+  if (activeCount(filters) === 0) return null;
   return (
     <Button
       type="button"
-      variant="outline"
-      disabled={unread === 0}
-      onClick={markAllRead}
-      className="min-h-11 md:min-h-0"
+      variant="ghost"
+      className="min-h-11 md:min-h-9"
+      onClick={() =>
+        onChange({ ...NO_FILTERS, unreadOnly: filters.unreadOnly })
+      }
     >
-      <CheckCheck />
-      Marcar todas como lidas
+      Limpar filtros
     </Button>
+  );
+}
+
+/** Desktop: one bar. Phone: Só não lidas stays out, the rest sit behind Filtros. */
+function FilterBar(props: ProtoFiltersProps) {
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const [open, setOpen] = useState(false);
+  const count = activeCount(props.filters);
+  if (isDesktop)
+    return (
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <CategorySelect {...props} />
+        <MinistrySelect {...props} />
+        <PeriodFields {...props} />
+        <UnreadToggle {...props} />
+        <ClearFilters {...props} />
+      </div>
+    );
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <UnreadToggle {...props} />
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() => setOpen(true)}
+      >
+        <SlidersHorizontal />
+        Filtros
+        {count > 0 ? (
+          <Badge className="tabular-nums" aria-label={`${count} ativos`}>
+            {count}
+          </Badge>
+        ) : null}
+      </Button>
+      <MobileDrawer
+        open={open}
+        onOpenChange={setOpen}
+        title="Filtros"
+        description="Escolha o que mostrar."
+      >
+        <div className="grid gap-4 pb-2">
+          <CategorySelect {...props} />
+          <MinistrySelect {...props} />
+          <PeriodFields {...props} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={count === 0}
+              onClick={() =>
+                props.onChange({
+                  ...NO_FILTERS,
+                  unreadOnly: props.filters.unreadOnly,
+                })
+              }
+            >
+              Limpar
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              onClick={() => setOpen(false)}
+            >
+              Ver notificações
+            </Button>
+          </div>
+        </div>
+      </MobileDrawer>
+    </div>
+  );
+}
+
+function ListHeader({ items }: ListHeaderProps) {
+  const all = useStore();
+  const unread = all.filter((n) => !n.read).length;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <p className="text-muted-foreground text-sm" aria-live="polite">
+        {unread === 0
+          ? 'Tudo lido'
+          : `${unread} ${unread === 1 ? 'não lida' : 'não lidas'}`}
+        {items.length !== all.length ? ` · mostrando ${items.length}` : ''}
+      </p>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={unread === 0}
+        onClick={markAllRead}
+        className="-mr-2 min-h-11 md:min-h-9"
+      >
+        <CheckCheck />
+        Marcar todas como lidas
+      </Button>
+    </div>
   );
 }
 
 function EmptyFiltered({ onClear }: EmptyFilteredProps) {
   return (
-    <div className="space-y-2" role="status">
+    <div className="space-y-2 py-6 text-center" role="status">
       <p className="text-muted-foreground">
         Nenhuma notificação com esses filtros.
       </p>
@@ -450,26 +582,14 @@ function EmptyFiltered({ onClear }: EmptyFilteredProps) {
   );
 }
 
-const INTRO = {
-  title: 'Notificações',
-  description:
-    'Avisos sobre suas escalas, disponibilidade, trocas e ministérios. Clique em um para ir direto ao assunto.',
-};
+// ---------- the page ----------
 
-// ---------- the table, shared by A and B (B drops the action column) ----------
-
-function DayTable({
-  items,
-  expanded,
-  onToggle,
-  showAction = true,
-}: ProtoListProps) {
+function DayTable({ items, expanded, onToggle }: ProtoListProps) {
   const rows = buildRows({ items, expanded });
   const columns: DataTableColumn[] = [
     { id: 'kind', name: 'Tipo', hideName: true },
     { id: 'notification', name: 'Notificação', isRowHeader: true },
-    ...(showAction ? [{ id: 'action', name: 'Ação', hideName: true }] : []),
-    { id: 'when', name: 'Hora' },
+    { id: 'when', name: 'Quando', hideName: true },
     { id: 'actions', name: 'Ações' },
   ];
   return (
@@ -488,21 +608,22 @@ function DayTable({
       rowSpansColumns={({ item }) => item.type !== 'item'}
       rowClassName={({ item }) =>
         item.type === 'day'
-          ? 'bg-muted/40'
+          ? 'bg-muted hover:bg-muted'
           : item.type === 'detail'
-            ? 'bg-muted/20'
+            ? 'bg-muted/50 hover:bg-muted/50'
             : undefined
       }
       renderCell={({ item: row, column }) => {
         if (row.type === 'day')
           return (
-            <span className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+            <span className="font-semibold text-foreground/80 text-sm">
               {row.label}
             </span>
           );
         if (row.type === 'detail')
+          // Lines up with the title column (chip cell plus cell padding); measured, not derived.
           return (
-            <div className="py-1 pl-11">
+            <div className="py-1.5 pl-[5.3rem]">
               <DetailBody item={row.item} />
             </div>
           );
@@ -510,17 +631,20 @@ function DayTable({
         if (column.id === 'kind') return <KindChip item={item} />;
         if (column.id === 'notification')
           return (
-            <span className="flex min-w-0 max-w-[52rem] items-baseline gap-2">
-              <OpenTitle item={item} />
-              <span className="truncate text-muted-foreground text-sm">
+            <OpenArea
+              item={item}
+              className="flex w-full max-w-[56rem] items-center gap-3"
+            >
+              <Title item={item} />
+              <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
                 {item.summary}
               </span>
-            </span>
+              <ActionTag item={item} />
+            </OpenArea>
           );
-        if (column.id === 'action') return <ActionTag item={item} />;
         if (column.id === 'when')
           return (
-            <span className="text-muted-foreground text-sm tabular-nums">
+            <span className="whitespace-nowrap text-muted-foreground text-sm tabular-nums">
               {item.time}
             </span>
           );
@@ -537,32 +661,40 @@ function DayTable({
       renderMobileCard={({ item: row }) => {
         if (row.type === 'day')
           return (
-            <p className="pt-2 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+            <p className="pt-3 pb-1 font-semibold text-foreground/80 text-sm">
               {row.label}
             </p>
           );
         const { item } = row;
         return (
-          <div className="surface-subtle workspace-panel grid gap-2">
+          <div className="surface-subtle grid gap-3 p-3">
             <div className="flex items-start gap-3">
               <KindChip item={item} />
-              <div className="grid min-w-0 flex-1 gap-0.5">
-                <OpenTitle item={item} />
-                <span className="line-clamp-2 text-muted-foreground text-sm">
+              <OpenArea item={item} className="grid flex-1 gap-1">
+                <Title item={item} clamp />
+                <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
                   {item.summary}
                 </span>
-                <span className="flex items-center gap-2 text-muted-foreground text-xs">
+                <span className="flex items-center gap-2 text-muted-foreground text-sm tabular-nums">
                   {item.time}
                   <ActionTag item={item} />
                 </span>
-              </div>
-              <RowButtons
-                item={item}
-                expanded={expanded.has(item.id)}
-                onToggle={onToggle}
-              />
+              </OpenArea>
             </div>
-            {expanded.has(item.id) ? <DetailBody item={item} /> : null}
+            {expanded.has(item.id) ? (
+              <div className="border-t pt-3">
+                <DetailBody item={item} />
+              </div>
+            ) : null}
+            {hasMore(item) || !item.read ? (
+              <div className="-mx-1 -mb-1 flex justify-end border-t pt-1">
+                <RowButtons
+                  item={item}
+                  expanded={expanded.has(item.id)}
+                  onToggle={onToggle}
+                />
+              </div>
+            ) : null}
           </div>
         );
       }}
@@ -570,414 +702,30 @@ function DayTable({
   );
 }
 
-// ---------- Variant A: Tabela por dia ----------
-
-function PageA() {
-  const all = useStore();
-  const [filters, setFilters] = useState<ProtoFilters>({ unreadOnly: false });
-  const { expanded, toggle } = useExpanded();
-  const items = applyFilters({ items: all, filters: filters });
-  const props = { filters, onChange: setFilters, all };
-  return (
-    <WorkspacePage>
-      <WorkspaceIntroPanel {...INTRO} />
-      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
-        <CategorySelect {...props} />
-        <MinistrySelect {...props} />
-        <PeriodFields {...props} />
-        <UnreadToggle {...props} />
-        <div className="md:ml-auto">
-          <MarkAllButton />
-        </div>
-      </div>
-      {items.length === 0 ? (
-        <EmptyFiltered onClear={() => setFilters({ unreadOnly: false })} />
-      ) : (
-        <Card className="surface-panel">
-          <CardContent>
-            <DayTable items={items} expanded={expanded} onToggle={toggle} />
-          </CardContent>
-        </Card>
-      )}
-    </WorkspacePage>
-  );
-}
-
-// ---------- Variant B: Precisa de você primeiro ----------
-
-function NeedsYouCard() {
-  const all = useStore();
-  const open = useOpen();
-  const pending = all.filter((n) => n.action && !n.read);
-  if (pending.length === 0) return null;
-  return (
-    <Card className="surface-panel border-primary/30">
-      <CardContent className="grid gap-3">
-        <div className="flex items-baseline gap-2">
-          <h2 className="font-semibold text-lg">Precisa de você</h2>
-          <span className="text-muted-foreground text-sm">
-            {pending.length} {pending.length === 1 ? 'pendência' : 'pendências'}
-          </span>
-        </div>
-        <ul className="grid gap-2 md:grid-cols-2">
-          {pending.map((item) => (
-            <li
-              key={item.id}
-              className="surface-subtle flex items-center gap-3 p-3"
-            >
-              <KindChip item={item} />
-              <div className="grid min-w-0 flex-1">
-                <span className="truncate font-semibold text-sm">
-                  {item.title}
-                </span>
-                <span className="truncate text-muted-foreground text-sm">
-                  {item.summary}
-                </span>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                className="min-h-11 md:min-h-0"
-                onClick={() => open(item)}
-              >
-                {item.action}
-                <ArrowRight />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
-
-function ChipToggle({ pressed, onClick, children }: ChipToggleProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        'radius-control inline-flex min-h-11 items-center gap-1.5 border px-3 text-sm md:min-h-8',
-        pressed
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border hover:bg-accent',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function PageB() {
-  const all = useStore();
-  const [filters, setFilters] = useState<ProtoFilters>({ unreadOnly: false });
-  const { expanded, toggle } = useExpanded();
-  const items = applyFilters({ items: all, filters: filters });
-  const props = { filters, onChange: setFilters, all };
-  const unread = all.filter((n) => !n.read).length;
-  return (
-    <WorkspacePage>
-      <WorkspaceIntroPanel {...INTRO} />
-      <NeedsYouCard />
-      <div className="grid gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <ChipToggle
-            pressed={!filters.unreadOnly}
-            onClick={() => setFilters({ ...filters, unreadOnly: false })}
-          >
-            Todas
-          </ChipToggle>
-          <ChipToggle
-            pressed={filters.unreadOnly}
-            onClick={() => setFilters({ ...filters, unreadOnly: true })}
-          >
-            Não lidas
-            <Badge variant="secondary" className="tabular-nums">
-              {unread}
-            </Badge>
-          </ChipToggle>
-          <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-          {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
-            <ChipToggle
-              key={key}
-              pressed={filters.category === key}
-              onClick={() =>
-                setFilters({
-                  ...filters,
-                  category:
-                    filters.category === key
-                      ? undefined
-                      : (key as ProtoCategory),
-                })
-              }
-            >
-              {label}
-            </ChipToggle>
-          ))}
-        </div>
-        <div className="flex flex-col gap-3 md:flex-row md:items-end">
-          <MinistrySelect {...props} />
-          <PeriodFields {...props} />
-          <div className="md:ml-auto">
-            <MarkAllButton />
-          </div>
-        </div>
-      </div>
-      {items.length === 0 ? (
-        <EmptyFiltered onClear={() => setFilters({ unreadOnly: false })} />
-      ) : (
-        <Card className="surface-panel">
-          <CardContent>
-            <DayTable
-              items={items}
-              expanded={expanded}
-              onToggle={toggle}
-              showAction={false}
-            />
-          </CardContent>
-        </Card>
-      )}
-    </WorkspacePage>
-  );
-}
-
-// ---------- Variant C: Filtros ao lado ----------
-
-function RailButton({ active, onClick, label, count }: RailButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'radius-control flex min-h-11 w-full items-center justify-between px-2.5 text-left text-sm md:min-h-8',
-        active
-          ? 'bg-accent font-medium text-accent-foreground'
-          : 'hover:bg-accent/60',
-      )}
-    >
-      {label}
-      <span className="text-muted-foreground text-xs tabular-nums">
-        {count}
-      </span>
-    </button>
-  );
-}
-
-function FilterRail({ filters, onChange, all }: ProtoFiltersProps) {
-  const base = applyFilters({
-    items: all,
-    filters: { ...filters, category: undefined },
-  });
-  return (
-    <aside className="surface-panel workspace-panel grid content-start gap-5 lg:sticky lg:top-4">
-      <div className="grid gap-1">
-        <p className="px-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-          Mostrar
-        </p>
-        <RailButton
-          active={!filters.unreadOnly}
-          onClick={() => onChange({ ...filters, unreadOnly: false })}
-          label="Todas"
-          count={all.length}
-        />
-        <RailButton
-          active={filters.unreadOnly}
-          onClick={() => onChange({ ...filters, unreadOnly: true })}
-          label="Não lidas"
-          count={all.filter((n) => !n.read).length}
-        />
-      </div>
-      <div className="grid gap-1">
-        <p className="px-2.5 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-          Tipo
-        </p>
-        <RailButton
-          active={!filters.category}
-          onClick={() => onChange({ ...filters, category: undefined })}
-          label="Todos"
-          count={base.length}
-        />
-        {Object.entries(CATEGORY_LABEL).map(([key, label]) => (
-          <RailButton
-            key={key}
-            active={filters.category === key}
-            onClick={() =>
-              onChange({ ...filters, category: key as ProtoCategory })
-            }
-            label={label}
-            count={base.filter((n) => n.category === key).length}
-          />
-        ))}
-      </div>
-      <MinistrySelect filters={filters} onChange={onChange} all={all} />
-      <div className="grid gap-2">
-        <span className="font-medium text-sm leading-none">Período</span>
-        <Input
-          aria-label="De"
-          type="date"
-          value={filters.from ?? ''}
-          onChange={(e) =>
-            onChange({ ...filters, from: e.target.value || undefined })
-          }
-        />
-        <Input
-          aria-label="Até"
-          type="date"
-          value={filters.to ?? ''}
-          onChange={(e) =>
-            onChange({ ...filters, to: e.target.value || undefined })
-          }
-        />
-      </div>
-    </aside>
-  );
-}
-
-function PageC() {
-  const all = useStore();
-  const [filters, setFilters] = useState<ProtoFilters>({ unreadOnly: false });
-  const { expanded, toggle } = useExpanded();
-  const items = applyFilters({ items: all, filters: filters });
-  const unread = all.filter((n) => !n.read).length;
-  const firstOfDay = new Set(
-    items.filter((n, i) => items[i - 1]?.day !== n.day).map((n) => n.id),
-  );
-  const rows = items.flatMap((item) =>
-    expanded.has(item.id)
-      ? [
-          { type: 'item' as const, id: item.id, item },
-          { type: 'detail' as const, id: `${item.id}-detail`, item },
-        ]
-      : [{ type: 'item' as const, id: item.id, item }],
-  );
-  const columns: DataTableColumn[] = [
-    { id: 'day', name: 'Dia' },
-    { id: 'notification', name: 'Notificação', isRowHeader: true },
-    { id: 'action', name: 'Ação', hideName: true },
-    { id: 'when', name: 'Hora' },
-    { id: 'actions', name: 'Ações' },
-  ];
-  return (
-    <WorkspacePage>
-      <WorkspaceIntroPanel {...INTRO} />
-      <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
-        <FilterRail filters={filters} onChange={setFilters} all={all} />
-        <Card className="surface-panel">
-          <CardContent className="grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-muted-foreground text-sm">
-                {items.length} notificações · {unread} não lidas
-              </p>
-              <MarkAllButton />
-            </div>
-            {items.length === 0 ? (
-              <EmptyFiltered
-                onClear={() => setFilters({ unreadOnly: false })}
-              />
-            ) : (
-              <DataTable
-                aria-label="Notificações"
-                columns={columns}
-                items={rows}
-                mobileItems={rows.filter((row) => row.type === 'item')}
-                rowId={({ item }) => item.id}
-                rowKey={({ item }) =>
-                  `${item.id}-${item.item.read}-${expanded.has(item.item.id)}`
-                }
-                dependencies={[expanded, items]}
-                rowSpansColumns={({ item }) => item.type === 'detail'}
-                rowClassName={({ item }) =>
-                  item.type === 'detail'
-                    ? 'bg-muted/20'
-                    : firstOfDay.has(item.id) && items[0]?.id !== item.id
-                      ? 'border-t-2 border-t-border'
-                      : undefined
-                }
-                renderCell={({ item: row, column }) => {
-                  const { item } = row;
-                  if (row.type === 'detail')
-                    return (
-                      <div className="py-1 pl-40">
-                        <DetailBody item={item} />
-                      </div>
-                    );
-                  if (column.id === 'day')
-                    return firstOfDay.has(item.id) ? (
-                      <span className="whitespace-nowrap font-medium text-sm">
-                        {item.day}
-                      </span>
-                    ) : null;
-                  if (column.id === 'notification')
-                    return (
-                      <span className="flex min-w-0 max-w-[48rem] items-center gap-2.5">
-                        <KindChip item={item} small />
-                        <OpenTitle item={item} />
-                        <span className="truncate text-muted-foreground text-sm">
-                          {item.summary}
-                        </span>
-                      </span>
-                    );
-                  if (column.id === 'action') return <ActionTag item={item} />;
-                  if (column.id === 'when')
-                    return (
-                      <span className="text-muted-foreground text-sm tabular-nums">
-                        {item.time}
-                      </span>
-                    );
-                  if (column.id === 'actions')
-                    return (
-                      <RowButtons
-                        item={item}
-                        expanded={expanded.has(item.id)}
-                        onToggle={toggle}
-                      />
-                    );
-                  return null;
-                }}
-                renderMobileCard={({ item: row }) => {
-                  const { item } = row;
-                  return (
-                    <div className="surface-subtle workspace-panel grid gap-2">
-                      <div className="flex items-start gap-3">
-                        <KindChip item={item} small />
-                        <div className="grid min-w-0 flex-1 gap-0.5">
-                          <OpenTitle item={item} />
-                          <span className="line-clamp-2 text-muted-foreground text-sm">
-                            {item.summary}
-                          </span>
-                          <span className="flex items-center gap-2 text-muted-foreground text-xs">
-                            {item.day} · {item.time}
-                            <ActionTag item={item} />
-                          </span>
-                        </div>
-                        <RowButtons
-                          item={item}
-                          expanded={expanded.has(item.id)}
-                          onToggle={toggle}
-                        />
-                      </div>
-                      {expanded.has(item.id) ? (
-                        <DetailBody item={item} />
-                      ) : null}
-                    </div>
-                  );
-                }}
-              />
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </WorkspacePage>
-  );
-}
-
 export function NotificationsPagePrototype() {
-  const { variant } = useProto();
-  if (variant === 'B') return <PageB />;
-  if (variant === 'C') return <PageC />;
-  return <PageA />;
+  const all = useStore();
+  const [filters, setFilters] = useState<ProtoFilters>(NO_FILTERS);
+  const { expanded, toggle } = useExpanded();
+  const items = applyFilters({ items: all, filters });
+  return (
+    <WorkspacePage>
+      <WorkspaceIntroPanel
+        title="Notificações"
+        description="Avisos sobre suas escalas, disponibilidade, trocas e ministérios. Toque em um para ir direto ao assunto."
+      />
+      <FilterBar filters={filters} onChange={setFilters} />
+      <Card className="surface-panel">
+        <CardContent className="grid gap-2">
+          <ListHeader items={items} />
+          {items.length === 0 ? (
+            <EmptyFiltered onClear={() => setFilters(NO_FILTERS)} />
+          ) : (
+            <DayTable items={items} expanded={expanded} onToggle={toggle} />
+          )}
+        </CardContent>
+      </Card>
+    </WorkspacePage>
+  );
 }
 
 // ---------- the bell ----------
@@ -992,22 +740,15 @@ function useShown(open: boolean) {
   return shownIds;
 }
 
-function useShownItems(shownIds: string[]) {
-  const all = useStore();
-  return all.filter((n) => shownIds.includes(n.id));
-}
-
 function AllReadLine({ text, linkText, onNavigate }: AllReadLineProps) {
-  const { variant } = useProto();
   return (
-    <p className="flex items-center justify-center gap-2 py-3 text-muted-foreground text-sm">
+    <p className="flex min-h-11 items-center justify-center gap-2 text-muted-foreground text-sm">
       <CircleCheck className="size-4" aria-hidden />
       {text} ·
       <Link
         to="/app/notifications"
-        search={{ variant } as never}
         onClick={onNavigate}
-        className="text-primary underline-offset-4 hover:underline"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
       >
         {linkText}
       </Link>
@@ -1016,92 +757,48 @@ function AllReadLine({ text, linkText, onNavigate }: AllReadLineProps) {
 }
 
 function SeeAll({ onNavigate }: SeeAllProps) {
-  const { variant } = useProto();
   return (
     <Link
       to="/app/notifications"
-      search={{ variant } as never}
       onClick={onNavigate}
-      className="flex min-h-11 items-center justify-center border-t text-primary text-sm hover:underline md:min-h-9"
+      className="flex min-h-11 items-center justify-center border-t font-medium text-primary text-sm hover:underline"
     >
       Ver todas
     </Link>
   );
 }
 
-/** A: icon chip, title over a muted one-line summary, tag or time on the right. */
-function BellRowA({ item, onNavigate }: BellRowProps) {
-  const open = useOpen();
+/** Chip, then title (up to 2 lines), summary (up to 2 lines) and "when · tag"; the whole row opens it. */
+function NotificationRow({ item, onNavigate }: BellRowProps) {
   return (
-    <button
-      type="button"
-      onClick={() => {
-        onNavigate();
-        open(item);
-      }}
+    <div
       className={cn(
-        'radius-control flex w-full items-center gap-3 px-2 py-2 text-left hover:bg-accent',
-        item.read && 'opacity-55',
+        'radius-control flex gap-3 px-2 py-2.5 hover:bg-accent',
+        item.read && 'opacity-60',
       )}
     >
       <KindChip item={item} />
-      <span className="grid min-w-0 flex-1">
-        <span className={cn('truncate text-sm', !item.read && 'font-semibold')}>
-          {item.title}
-        </span>
-        <span className="truncate text-muted-foreground text-xs">
+      <OpenArea
+        item={item}
+        onNavigate={onNavigate}
+        className="grid flex-1 gap-0.5"
+      >
+        <Title item={item} clamp />
+        <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
           {item.summary}
         </span>
-      </span>
-      {item.action ? (
-        <ActionTag item={item} />
-      ) : (
-        <span className="text-muted-foreground text-xs tabular-nums">
-          {item.day === 'Hoje' ? item.time : item.day.split(',')[0]}
+        <span className="mt-0.5 flex items-center gap-2 text-muted-foreground text-xs tabular-nums">
+          {whenLabel(item)}
+          <ActionTag item={item} />
         </span>
-      )}
-    </button>
-  );
-}
-
-/** C: one dense line per row, no icon chip. */
-function BellRowC({ item, onNavigate }: BellRowProps) {
-  const open = useOpen();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        onNavigate();
-        open(item);
-      }}
-      className={cn(
-        'flex min-h-11 w-full items-center gap-2 border-b px-1 text-left text-sm last:border-b-0 hover:bg-accent md:min-h-9',
-        item.read && 'opacity-55',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'size-2 shrink-0 rounded-full',
-          item.read ? 'bg-transparent' : 'bg-primary',
-        )}
-      />
-      <span
-        className={cn('min-w-0 flex-1 truncate', !item.read && 'font-medium')}
-      >
-        {item.title}
-      </span>
-      <ActionTag item={item} />
-      <span className="w-12 shrink-0 text-right text-muted-foreground text-xs tabular-nums">
-        {item.day === 'Hoje' ? item.time : item.day.split(',')[0]}
-      </span>
-    </button>
+      </OpenArea>
+    </div>
   );
 }
 
 function BellList({ shownIds, onNavigate }: ProtoSurfaceProps) {
-  const { variant } = useProto();
-  const items = useShownItems(shownIds);
+  const all = useStore();
+  const items = all.filter((n) => shownIds.includes(n.id));
   if (items.length === 0)
     return (
       <AllReadLine
@@ -1110,41 +807,13 @@ function BellList({ shownIds, onNavigate }: ProtoSurfaceProps) {
         onNavigate={onNavigate}
       />
     );
-  if (variant === 'B') {
-    const needs = items.filter((n) => n.action);
-    const news = items.filter((n) => !n.action);
-    return (
-      <div className="grid">
-        {needs.length ? (
-          <>
-            <p className="px-2 pt-1 pb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-              Precisa de você
-            </p>
-            {needs.map((item) => (
-              <BellRowA key={item.id} item={item} onNavigate={onNavigate} />
-            ))}
-          </>
-        ) : null}
-        {news.length ? (
-          <>
-            <p className="px-2 pt-3 pb-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-              Novidades
-            </p>
-            {news.map((item) => (
-              <BellRowA key={item.id} item={item} onNavigate={onNavigate} />
-            ))}
-          </>
-        ) : null}
-        <SeeAll onNavigate={onNavigate} />
-      </div>
-    );
-  }
-  const Row = variant === 'C' ? BellRowC : BellRowA;
   return (
     <div className="grid">
-      {items.map((item) => (
-        <Row key={item.id} item={item} onNavigate={onNavigate} />
-      ))}
+      <div className="grid max-h-[min(32rem,65vh)] overflow-y-auto overscroll-contain">
+        {items.map((item) => (
+          <NotificationRow key={item.id} item={item} onNavigate={onNavigate} />
+        ))}
+      </div>
       <SeeAll onNavigate={onNavigate} />
     </div>
   );
@@ -1154,7 +823,7 @@ function BellBadge() {
   const unread = useStore().filter((n) => !n.read).length;
   if (unread === 0) return null;
   return (
-    <Badge className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px]">
+    <Badge className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center px-1 text-xs tabular-nums">
       {unread}
     </Badge>
   );
@@ -1165,15 +834,18 @@ export function NotificationBellPrototype() {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const { state } = useProto();
   const shownIds = useShown(open);
+  const unread = useStore().filter((n) => !n.read).length;
   useEffect(() => resetStore(state === 'lido'), [state]);
   const close = () => setOpen(false);
+  const label =
+    unread > 0 ? `Notificações, ${unread} não lidas` : 'Notificações';
   const switcher = <PrototypeSwitcher variants={VARIANTS} states={STATES} />;
   if (!isDesktop)
     return (
       <>
         <button
           type="button"
-          aria-label="Notificações"
+          aria-label={label}
           onClick={() => setOpen(true)}
           className="radius-icon relative flex h-11 w-11 items-center justify-center border border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         >
@@ -1184,7 +856,7 @@ export function NotificationBellPrototype() {
           open={open}
           onOpenChange={setOpen}
           title="Notificações"
-          description="O que ainda não foi lido."
+          description="O que você ainda não leu."
         >
           <BellList shownIds={shownIds} onNavigate={close} />
         </MobileDrawer>
@@ -1195,14 +867,14 @@ export function NotificationBellPrototype() {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          aria-label="Notificações"
+          aria-label={label}
           className="radius-icon relative flex h-8 w-8 items-center justify-center border border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         >
           <Bell className="h-4 w-4" />
           <BellBadge />
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-96 gap-1 p-2">
-          <p className="px-2 pt-1 pb-2 font-semibold text-sm">Notificações</p>
+        <PopoverContent align="end" className="w-96 gap-0 p-2">
+          <p className="px-2 pt-1 pb-2 font-semibold">Notificações</p>
           <BellList shownIds={shownIds} onNavigate={close} />
         </PopoverContent>
       </Popover>
@@ -1216,14 +888,12 @@ export function NotificationBellPrototype() {
 const HOME_SHOWN = 4;
 
 export function RecentUpdatesPrototype() {
-  const { variant } = useProto();
   const all = useStore();
   // Snapshot on mount: a row read here stays, dimmed, until Home is left or reloaded.
   const [shownIds] = useState(() =>
     all.filter((n) => !n.read).map((n) => n.id),
   );
   const items = all.filter((n) => shownIds.includes(n.id));
-  const open = useOpen();
   if (items.length === 0)
     return (
       <section className="surface-panel px-4">
@@ -1231,11 +901,7 @@ export function RecentUpdatesPrototype() {
       </section>
     );
   const unread = items.filter((n) => !n.read).length;
-  const ordered =
-    variant === 'B'
-      ? [...items.filter((n) => n.action), ...items.filter((n) => !n.action)]
-      : items;
-  const shown = ordered.slice(0, HOME_SHOWN);
+  const shown = items.slice(0, HOME_SHOWN);
   return (
     <HomeWidget
       title="O que mudou"
@@ -1243,10 +909,13 @@ export function RecentUpdatesPrototype() {
       tone="notice"
       action={
         <span className="flex items-center gap-3">
-          {unread > 0 ? <Badge className="tabular-nums">{unread}</Badge> : null}
+          {unread > 0 ? (
+            <Badge className="tabular-nums" aria-label={`${unread} não lidas`}>
+              {unread}
+            </Badge>
+          ) : null}
           <Link
             to="/app/notifications"
-            search={{ variant } as never}
             className="-my-3 inline-flex min-h-11 items-center underline"
           >
             Ver todas
@@ -1254,62 +923,18 @@ export function RecentUpdatesPrototype() {
         </span>
       }
     >
-      {variant === 'C' ? (
-        <div className="grid">
-          {shown.map((item) => (
-            <BellRowC key={item.id} item={item} onNavigate={() => {}} />
-          ))}
-        </div>
-      ) : (
-        <ul className="grid divide-y">
-          {shown.map((item) => (
-            <li
-              key={item.id}
-              className={cn(
-                'flex items-center gap-3 py-2.5',
-                item.read && 'opacity-55',
-              )}
-            >
-              <KindChip item={item} />
-              <button
-                type="button"
-                onClick={() => open(item)}
-                className="grid min-w-0 flex-1 text-left hover:underline"
-              >
-                <span
-                  className={cn(
-                    'truncate text-sm',
-                    !item.read && 'font-semibold',
-                  )}
-                >
-                  {item.title}
-                </span>
-                <span className="truncate text-muted-foreground text-sm">
-                  {item.summary}
-                </span>
-              </button>
-              {variant === 'B' && item.action ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11 md:min-h-0"
-                  onClick={() => open(item)}
-                >
-                  {item.action}
-                </Button>
-              ) : (
-                <ActionTag item={item} />
-              )}
-            </li>
-          ))}
-          {ordered.length > HOME_SHOWN ? (
-            <li className="pt-2.5 text-muted-foreground text-sm">
-              e mais {ordered.length - HOME_SHOWN} não lidas
-            </li>
-          ) : null}
-        </ul>
-      )}
+      <ul className="-mx-2 grid divide-y">
+        {shown.map((item) => (
+          <li key={item.id}>
+            <NotificationRow item={item} onNavigate={() => {}} />
+          </li>
+        ))}
+        {items.length > HOME_SHOWN ? (
+          <li className="px-2 pt-2.5 text-muted-foreground text-sm">
+            e mais {items.length - HOME_SHOWN} não lidas
+          </li>
+        ) : null}
+      </ul>
     </HomeWidget>
   );
 }
@@ -1325,7 +950,7 @@ export function AcceptedInvitationPrototype() {
       <div className="flex items-start gap-3">
         <span
           aria-hidden
-          className="dash-chip size-10 shrink-0"
+          className="dash-chip size-11! shrink-0"
           data-tone="serve"
         >
           <CircleCheck className="size-5" />
@@ -1334,33 +959,40 @@ export function AcceptedInvitationPrototype() {
           <h1 className="text-balance font-semibold text-2xl tracking-tight">
             Você aceitou em 4 de dez. de 2026
           </h1>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground">
             Convite de Paula Lima para a Recepção.
           </p>
         </div>
       </div>
-      <dl className="surface-subtle grid gap-3 p-4 text-sm">
+      <dl className="surface-subtle grid gap-4 p-4">
         <div className="grid gap-0.5">
-          <dt className="text-muted-foreground">Ministério</dt>
+          <dt className="text-muted-foreground text-sm">Ministério</dt>
           <dd className="font-medium">Recepção</dd>
         </div>
         <div className="grid gap-0.5">
-          <dt className="text-muted-foreground">Entra como</dt>
+          <dt className="text-muted-foreground text-sm">Entra como</dt>
           <dd className="font-medium">
             {leader ? 'Líder do ministério' : 'Voluntário'}
           </dd>
         </div>
         {leader ? null : (
-          <div className="grid gap-1">
-            <dt className="text-muted-foreground">Funções na escala</dt>
-            <dd className="flex flex-wrap gap-1.5">
-              <Badge variant="outline">Porta</Badge>
-              <Badge variant="outline">Boas-vindas</Badge>
+          <div className="grid gap-1.5">
+            <dt className="text-muted-foreground text-sm">Funções na escala</dt>
+            <dd className="flex flex-wrap gap-2">
+              <Badge variant="outline" className="h-7 px-2.5 text-sm">
+                Porta
+              </Badge>
+              <Badge variant="outline" className="h-7 px-2.5 text-sm">
+                Boas-vindas
+              </Badge>
             </dd>
           </div>
         )}
       </dl>
-      <Button className="w-full" onClick={() => void navigate({ to: '/app' })}>
+      <Button
+        className="min-h-11 w-full"
+        onClick={() => void navigate({ to: '/app' })}
+      >
         Continuar
         <ArrowRight />
       </Button>

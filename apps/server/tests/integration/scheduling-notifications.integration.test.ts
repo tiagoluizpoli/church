@@ -1774,7 +1774,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     );
   });
 
-  it('a published Schedule prepares and assigns an Event added to its Sent Cycle, and Send updates tells the new Volunteer', async () => {
+  it('a published Schedule prepares and assigns an Event added to its Sent Cycle, and tells the never-told Volunteer at once by schedule published', async () => {
     const role = await seedRole({
       churchId: ids.churchId,
       ministryId: ids.ministryId,
@@ -1891,35 +1891,34 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       }),
     });
 
-    await managers.participationModules.schedulePublisher.sendScheduleUpdates(
-      publishInput,
-    );
-
-    const updates = (await outboxRows())
-      .map((row) => row.payload)
-      .filter(
-        (payload) =>
-          typeof payload === 'object' &&
-          payload !== null &&
-          'kind' in payload &&
-          payload.kind === 'schedule_updated',
-      );
-    expect(updates).toEqual([
+    // #1423: their first Assignment after publishing tells them at once, so
+    // Send updates has nothing left for them.
+    expect(
+      (await outboxRows())
+        .map((row) => row.payload)
+        .filter(
+          (payload) =>
+            (payload as { to: { userId: string } }).to.userId ===
+            newcomer.volunteer.userId,
+        ),
+    ).toEqual([
       expect.objectContaining({
-        to: { userId: newcomer.volunteer.userId, churchId: ids.churchId },
+        kind: 'schedule_published',
         data: expect.objectContaining({
-          changes: [
+          shifts: [
             expect.objectContaining({
-              kind: 'added',
-              assignment: expect.objectContaining({
-                eventTitle: 'Christmas Morning',
-                startsAt: '2026-12-26T10:00:00.000Z',
-              }),
+              eventTitle: 'Christmas Morning',
+              startsAt: '2026-12-26T10:00:00.000Z',
             }),
           ],
         }),
       }),
     ]);
+    await expect(
+      managers.participationModules.schedulePublisher.sendScheduleUpdates(
+        publishInput,
+      ),
+    ).rejects.toMatchObject({ code: 'NO_UNSENT_CHANGES' });
   });
 
   it.each([
@@ -4234,5 +4233,339 @@ describe('ministry_added through the outbox', () => {
       expect.stringContaining('frozen facts predate a required field'),
     );
     warn.mockRestore();
+  });
+});
+
+describe('a first Assignment after publishing (#1469)', () => {
+  beforeEach(() => {
+    setTestClock({ instant: '2026-11-02T12:00:00.000Z' as Instant });
+  });
+  afterEach(() => resetClock());
+
+  const vigil = {
+    eventTitle: 'Christmas Vigil',
+    roleName: 'Host',
+    sectorName: 'Geral',
+  };
+  const early = {
+    ...vigil,
+    startsAt: '2026-12-25T02:30:00.000Z',
+    endsAt: '2026-12-25T03:15:00.000Z',
+  };
+  const late = {
+    ...vigil,
+    startsAt: '2026-12-25T03:15:00.000Z',
+    endsAt: '2026-12-25T04:00:00.000Z',
+  };
+
+  /** Ana told at Publish on the early Shift; Bruno qualified and never told; a free late Shift. */
+  async function seedSchedule({ publish: publishOnSeed = true } = {}) {
+    const ana = await seedMember({ name: 'Ana', email: 'ana@test.com' });
+    const bruno = await seedMember({ name: 'Bruno', email: 'bruno@test.com' });
+    const role = await seedRole({
+      churchId: ids.churchId,
+      ministryId: ids.ministryId,
+      name: 'Host',
+    });
+    for (const { membership } of [ana, bruno])
+      await seedRoleQualification({
+        churchId: ids.churchId,
+        membershipId: membership.id,
+        roleId: role.id,
+      });
+    const needs = [];
+    for (const { startsAt, endsAt } of [early, late]) {
+      const booked = await seedShift({
+        churchId: ids.churchId,
+        participationId,
+        eventTimeBlockId,
+        startTime: new Date(startsAt),
+        endTime: new Date(endsAt),
+        label: 'Shift',
+      });
+      const requirement = await seedRequirement({
+        churchId: ids.churchId,
+        participationId,
+        shiftId: booked.id,
+        roleId: role.id,
+        peopleNeeded: 2,
+      });
+      needs.push({
+        shiftId: ShiftId.from(booked.id),
+        shiftRequirementId: ShiftRequirementId.from({ raw: requirement.id }),
+      });
+    }
+    const [earlyNeed, lateNeed] = needs as [
+      (typeof needs)[number],
+      (typeof needs)[number],
+    ];
+    const anaEarly = await buildAssignment({
+      db: schedulingTestDb,
+      churchId: ids.churchId,
+      participationId,
+      shiftId: earlyNeed.shiftId,
+      shiftRequirementId: earlyNeed.shiftRequirementId,
+      volunteerId: ana.volunteer.id,
+      roleId: role.id,
+      status: 'pending',
+    });
+    await schedulingTestDb
+      .update(ministryParticipation)
+      .set({ state: 'assigning' })
+      .where(eq(ministryParticipation.id, participationId));
+    const managers = createSchedulingManagers({ notifications });
+    const publishInput = {
+      churchId: ChurchId.from(ids.churchId),
+      cycleId: CycleId.from(cycleId),
+      ministryId: MinistryId.from(ids.ministryId),
+      userId: UserId.from(ids.adminUserId),
+      confirmBelowFull: true,
+    };
+    const publish = () =>
+      managers.participationModules.schedulePublisher.publishCycle(
+        publishInput,
+      );
+    if (publishOnSeed) await publish();
+    const assign = (volunteer: typeof ana, need: typeof earlyNeed) =>
+      managers.assignmentManager.createParticipationAssignment({
+        churchId: ChurchId.from(ids.churchId),
+        volunteerId: VolunteerId.from(volunteer.volunteer.id),
+        actorId: UserId.from(ids.adminUserId),
+        ...need,
+      });
+    const unsentCount = async () =>
+      (
+        await managers.participationModules.scheduleBuilderReader.getCycleBuilderData(
+          publishInput,
+        )
+      ).affectedVolunteerCount;
+    const sendUpdates = () =>
+      managers.participationModules.schedulePublisher.sendScheduleUpdates(
+        publishInput,
+      );
+    return {
+      ana,
+      bruno,
+      anaEarly,
+      earlyNeed,
+      lateNeed,
+      managers,
+      publish,
+      assign,
+      unsentCount,
+      sendUpdates,
+    };
+  }
+
+  /** The outbox payloads written by `act`. */
+  async function enqueuedBy(act: () => Promise<unknown>) {
+    const before = new Set((await outboxRows()).map(({ id }) => id));
+    await act();
+    return (await outboxRows())
+      .filter(({ id }) => !before.has(id))
+      .map(({ payload }) => payload);
+  }
+
+  const publishedTo = (userId: string, shifts: object[]) => ({
+    kind: 'schedule_published',
+    to: { userId, churchId: ids.churchId },
+    data: {
+      cycleId,
+      cycleName: 'December 2026',
+      ministryId: ids.ministryId,
+      ministryName: 'Scheduling Ministry A',
+      churchName: 'Scheduling Church A',
+      churchAccent: null,
+      churchLogoUrl: null,
+      churchTimezone: 'America/Sao_Paulo',
+      shifts,
+    },
+  });
+
+  it('delivers one schedule_published at once with the Shifts in the Church Timezone, and Send updates and its count leave it out', async () => {
+    const { bruno, earlyNeed, lateNeed, assign, unsentCount, sendUpdates } =
+      await seedSchedule();
+
+    const sent = await enqueuedBy(async () => {
+      await assign(bruno, lateNeed);
+    });
+    expect(sent).toEqual([publishedTo(bruno.volunteer.userId, [late])]);
+    // A second Assignment is a change to someone now told.
+    expect(
+      await enqueuedBy(async () => {
+        await assign(bruno, earlyNeed);
+      }),
+    ).toEqual([]);
+    expect(await unsentCount()).toBe(1);
+    const updates = await enqueuedBy(sendUpdates);
+    expect(updates).toEqual([
+      expect.objectContaining({
+        kind: 'schedule_updated',
+        to: { userId: bruno.volunteer.userId, churchId: ids.churchId },
+        data: expect.objectContaining({
+          changes: [
+            { kind: 'added', assignment: expect.objectContaining(early) },
+          ],
+        }),
+      }),
+    ]);
+
+    setTestClock({ instant: '2026-12-20T09:00:00.000Z' as Instant });
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+    await buildDrainer(emailSender).drainOnce({ limit: 10 });
+    expect(
+      emailSender.sent.filter(
+        (email) =>
+          email.to === 'bruno@test.com' && email.kind === 'schedule.published',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        churchTimezone: 'America/Sao_Paulo',
+        actionUrl: 'https://app.test/app/my-schedule',
+        shifts: [expect.objectContaining(late)],
+      }),
+    ]);
+    expect(
+      (await schedulingTestDb.select().from(notification)).filter(
+        (row) =>
+          row.userId === bruno.volunteer.userId &&
+          row.kind === 'schedule_published',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('a first Assignment alone leaves Send updates nothing to send and the count at 0', async () => {
+    const { bruno, lateNeed, assign, unsentCount, sendUpdates } =
+      await seedSchedule();
+    await assign(bruno, lateNeed);
+    expect(await unsentCount()).toBe(0);
+    await expect(sendUpdates()).rejects.toMatchObject({
+      code: 'NO_UNSENT_CHANGES',
+    });
+  });
+
+  it('a Volunteer told before, even one emptied and told, gets nothing at once and is listed by Send updates', async () => {
+    const {
+      ana,
+      anaEarly,
+      lateNeed,
+      managers,
+      assign,
+      unsentCount,
+      sendUpdates,
+    } = await seedSchedule();
+    await managers.assignmentManager.deleteAssignment({
+      churchId: ChurchId.from(ids.churchId),
+      assignmentId: AssignmentId.from(anaEarly.id),
+      actorId: UserId.from(ids.adminUserId),
+    });
+    await sendUpdates();
+
+    expect(
+      await enqueuedBy(async () => {
+        await assign(ana, lateNeed);
+      }),
+    ).toEqual([]);
+    expect(await unsentCount()).toBe(1);
+    expect(await enqueuedBy(sendUpdates)).toEqual([
+      expect.objectContaining({
+        kind: 'schedule_updated',
+        to: { userId: ana.volunteer.userId, churchId: ids.churchId },
+        data: expect.objectContaining({
+          changes: [
+            { kind: 'added', assignment: expect.objectContaining(late) },
+          ],
+        }),
+      }),
+    ]);
+  });
+
+  it("a first Assignment through reassign's replace step sends schedule_published like the board's create", async () => {
+    const { ana, bruno, anaEarly, managers, sendUpdates } =
+      await seedSchedule();
+
+    const sent = await enqueuedBy(() =>
+      managers.assignmentManager.reassignParticipationAssignment({
+        churchId: ChurchId.from(ids.churchId),
+        assignmentId: AssignmentId.from(anaEarly.id),
+        volunteerId: VolunteerId.from(bruno.volunteer.id),
+        actorId: UserId.from(ids.adminUserId),
+      } as never),
+    );
+    expect(sent).toEqual([publishedTo(bruno.volunteer.userId, [early])]);
+    expect(await enqueuedBy(sendUpdates)).toEqual([
+      expect.objectContaining({
+        kind: 'schedule_updated',
+        to: { userId: ana.volunteer.userId, churchId: ids.churchId },
+        data: expect.objectContaining({
+          changes: [
+            { kind: 'removed', assignment: expect.objectContaining(early) },
+          ],
+        }),
+      }),
+    ]);
+  });
+
+  it('Assignments added before publishing send nothing new', async () => {
+    const { bruno, lateNeed, assign, publish } = await seedSchedule({
+      publish: false,
+    });
+    expect(
+      await enqueuedBy(async () => {
+        await assign(bruno, lateNeed);
+      }),
+    ).toEqual([]);
+    const published = await enqueuedBy(publish);
+    expect(published).toHaveLength(2);
+    expect(published).toContainEqual(
+      publishedTo(bruno.volunteer.userId, [late]),
+    );
+  });
+
+  it("a first Assignment made by a Swap request cover sends only the cover's own Notification, and Send updates doesn't repeat it", async () => {
+    const { ana, bruno, anaEarly, unsentCount, sendUpdates } =
+      await seedSchedule();
+    const [request] = await schedulingTestDb
+      .insert(swapRequest)
+      .values({
+        churchId: ids.churchId,
+        assignmentId: anaEarly.id,
+        status: 'open',
+        raisedBy: ana.volunteer.userId,
+      })
+      .returning();
+    const swaps = buildDrizzleSwapRequestManager({
+      db: schedulingTestDb,
+      notifications,
+    });
+
+    const sent = await enqueuedBy(() =>
+      swaps.cover({
+        churchId: ChurchId.from(ids.churchId),
+        userId: UserId.from(ids.adminUserId),
+        ministryId: MinistryId.from(ids.ministryId),
+        swapRequestId: SwapRequestId.from(request?.id as string),
+        replacementVolunteerId: VolunteerId.from(bruno.volunteer.id),
+      }),
+    );
+    expect(
+      sent.map((payload) => {
+        const { kind, to } = payload as { kind: string; to: object };
+        return { kind, to };
+      }),
+    ).toEqual([
+      {
+        kind: 'swap_request_covered',
+        to: { userId: ana.volunteer.userId, churchId: ids.churchId },
+      },
+      {
+        kind: 'swap_request_placed',
+        to: { userId: bruno.volunteer.userId, churchId: ids.churchId },
+      },
+    ]);
+    expect(await unsentCount()).toBe(0);
+    await expect(sendUpdates()).rejects.toMatchObject({
+      code: 'NO_UNSENT_CHANGES',
+    });
   });
 });

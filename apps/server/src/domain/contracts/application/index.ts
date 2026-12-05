@@ -39,6 +39,7 @@ export * from './schedule-baseline';
 export * from './schedule-builder-reader';
 export * from './schedule-change-reader';
 export * from './schedule-export-reader';
+export * from './schedule-published-notices';
 export * from './schedule-publisher';
 export * from './schedule-read-model';
 export * from './scheduling-notification-facts';

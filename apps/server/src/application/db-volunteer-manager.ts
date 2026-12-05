@@ -38,10 +38,10 @@ import type {
   RequirementCoverageInput,
   ResolveCheckDetailInput,
   ServingMonthsInput,
+  UngroupedCheckShift,
   VolunteerAvailabilityCheckDetail,
   VolunteerAvailabilityCheckStateCounts,
   VolunteerAvailabilityCheckSummary,
-  VolunteerCheckShift,
   VolunteerDashboard,
   VolunteerPublishedSchedule,
   VolunteerPublishedScheduleSummary,
@@ -1128,7 +1128,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       resolutions.map((entry) => [entry.shiftId, entry.available]),
     );
 
-    const checkShifts: Omit<VolunteerCheckShift, 'answerable'>[] = shifts.map(
+    const checkShifts: UngroupedCheckShift[] = shifts.map(
       (shift: CheckShiftRow) => ({
         shiftId: shift.shiftId as string,
         eventId: shift.eventId as string,
@@ -1137,12 +1137,14 @@ export class DbVolunteerManager implements IVolunteerManager {
         endTime: shift.endTime,
         label: shift.label,
         published: shift.published,
+        openSpot: shift.openSpot,
         assigned: shift.assigned,
         available: availableByShiftId.get(shift.shiftId) ?? true,
       }),
     );
     const { days, counts } = groupCheckDays({
       readOnly: context.readOnly,
+      checkState: context.check.state,
       shifts: checkShifts,
       now: nowInstant(),
       timeZone: context.timeZone,
@@ -1196,7 +1198,12 @@ export class DbVolunteerManager implements IVolunteerManager {
       );
       const now = nowInstant();
       const openShifts = shifts.filter((shift) =>
-        isShiftAnswerable({ readOnly: context.readOnly, shift, now }),
+        isShiftAnswerable({
+          readOnly: context.readOnly,
+          checkState: context.check.state,
+          shift,
+          now,
+        }),
       );
       // While Shifts are open the summary counts those, like the detail page;
       // once none are, it reports the whole answer as it stands.
@@ -1282,10 +1289,20 @@ export class DbVolunteerManager implements IVolunteerManager {
         requestedShiftIds,
       });
 
+      const now = nowInstant();
+      // After publishing only a not-confirmed check's open-spot Shifts take answers;
+      // any other published Shift keeps today's refusal (CONTEXT.md, AvailabilityCheck).
       const publishedShiftIds = shifts
         .filter(
           (shift) =>
-            shift.published && requestedShiftIds.includes(shift.shiftId),
+            shift.published &&
+            requestedShiftIds.includes(shift.shiftId) &&
+            !isShiftAnswerable({
+              readOnly: false,
+              checkState: context.check.state,
+              shift,
+              now,
+            }),
         )
         .map((shift) => shift.shiftId);
       if (publishedShiftIds.length > 0) {
@@ -1306,12 +1323,18 @@ export class DbVolunteerManager implements IVolunteerManager {
           tx,
         }),
       ]);
-      const now = nowInstant();
       const lockedShiftIds = new Set(
         scopedShifts
-          // A read-only check never gets here, so "not answerable" means published or ended.
+          // A read-only check never gets here, so "not answerable" means closed by
+          // publishing or ended.
           .filter(
-            (shift) => !isShiftAnswerable({ readOnly: false, shift, now }),
+            (shift) =>
+              !isShiftAnswerable({
+                readOnly: false,
+                checkState: context.check.state,
+                shift,
+                now,
+              }),
           )
           .map((shift) => shift.shiftId),
       );

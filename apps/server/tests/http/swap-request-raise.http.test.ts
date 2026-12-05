@@ -68,6 +68,7 @@ import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapsho
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/swap-request-cover-notices';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
@@ -110,6 +111,13 @@ function makeManager(
       config: appConfig,
     }),
     auditRepo: new DrizzleAssignmentAuditRepository({ db: database }),
+    ...buildDrizzleSwapRequestCoverDependencies({
+      db: database,
+      notifications: new ChurchNotifications({
+        churchIdentity: nullChurchIdentity,
+        outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      }),
+    }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),

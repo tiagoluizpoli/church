@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, Info, UserRoundCheck } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeftRight, Eye, Info, UserRoundCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import './swap-request.css';
 import type {
@@ -21,6 +20,7 @@ import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-b
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
 import {
   isConflict,
+  isHardConstraint,
   isStaleRequest,
 } from '@/features/volunteers/lib/http-status';
 import { showUndoToast } from '@/shared/components/undo-toast';
@@ -39,18 +39,35 @@ export function useStartsIn(request: LeaderSwapRequest): string {
   return startsIn({ startTime: request.startsAt, timeZone }) ?? '';
 }
 
+const NO_DRAFTS = { reply: '', placed: '' };
+
+/** The open request's step, pick and drafts, kept on the board so the cell's picker can cover it. */
 export function useSwapRequestFlow(
   request: LeaderSwapRequest,
 ): SwapRequestFlowState {
-  const [step, setStep] = useState<'request' | 'keep'>('request');
-  const [draft, setDraft] = useState('');
-  return { request, step, setStep, draft, setDraft };
+  const { step, setStep, pick, setPick, drafts, setDraft, clearDrafts } =
+    useSwapRequestBoard();
+  const requestId = request.id;
+  const { reply, placed } = drafts.get(requestId) ?? NO_DRAFTS;
+  return {
+    request,
+    step,
+    setStep,
+    pick,
+    setPick,
+    draft: reply,
+    setDraft: (next) => setDraft({ requestId, patch: { reply: next } }),
+    placedDraft: placed,
+    setPlacedDraft: (next) => setDraft({ requestId, patch: { placed: next } }),
+    clearDrafts: () => clearDrafts(requestId),
+  };
 }
 
 export function swapRequestFlowTitle({ request, step }: SwapRequestFlowState) {
-  return step === 'keep'
-    ? m.swap_board_keep_title({ name: firstName(request.volunteerName) })
-    : m.swap_board_title();
+  const name = firstName(request.volunteerName);
+  if (step === 'keep') return m.swap_board_keep_title({ name });
+  if (step === 'confirm') return m.swap_board_cover_title({ name });
+  return m.swap_board_title();
 }
 
 const SWAP_QUERY_KEYS = [
@@ -135,22 +152,24 @@ function LookingMark({ request }: SwapRequestProps) {
   );
 }
 
-function KeepStep({ flow }: SwapRequestFlowProps) {
-  const { ministryId, onCloseSwapRequest, onOpenSwapRequest } =
+/** Refetches what a resolve or its undo changes, and undoes one by its window's key. */
+function useSwapRequestUndo({ request }: SwapRequestProps) {
+  const { ministryId, onOpenSwapRequest, covered, setCovered } =
     useSwapRequestBoard();
   const queryClient = useQueryClient();
-  const { request, draft, setDraft, setStep } = flow;
-  const first = firstName(request.volunteerName);
   const refresh = () =>
     Promise.all(
       SWAP_QUERY_KEYS.map((queryKey) =>
         queryClient.invalidateQueries({ queryKey }),
       ),
     );
-  // Runs after the balloon closed, so it lives outside this step's mutation.
+  // Runs after the balloon closed, so it lives outside the step's mutation.
   const undo = async (undoKey: string) => {
     try {
       await adminApi.undoSwapRequest(ministryId, request.id, { undoKey });
+      for (const [shiftRequirementId, spot] of covered)
+        if (spot.requestId === request.id)
+          setCovered({ shiftRequirementId, spot: null });
       onOpenSwapRequest(request.id);
     } catch (error) {
       toast.error(
@@ -162,6 +181,14 @@ function KeepStep({ flow }: SwapRequestFlowProps) {
       await refresh();
     }
   };
+  return { refresh, undo };
+}
+
+function KeepStep({ flow }: SwapRequestFlowProps) {
+  const { ministryId, onCloseSwapRequest } = useSwapRequestBoard();
+  const { request, draft, setDraft, setStep } = flow;
+  const { refresh, undo } = useSwapRequestUndo({ request });
+  const first = firstName(request.volunteerName);
   const keep = useMutation({
     mutationFn: () =>
       adminApi.keepSwapRequest(ministryId, request.id, {
@@ -228,11 +255,192 @@ function KeepStep({ flow }: SwapRequestFlowProps) {
   );
 }
 
-/** The balloon's (or phone sheet's) body: the request with Manter and the mark, or the Manter step. */
-export function SwapRequestFlow({ flow }: SwapRequestFlowProps) {
+/** While covering: one line on the chip; the cell's picker chooses, or Só tirar leaves it open. */
+export function CoveringStrip({ flow }: SwapRequestFlowProps) {
+  const { request, setStep, setPick } = flow;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="min-w-0 flex-1 font-medium">
+        {m.swap_board_cover_strip({ name: firstName(request.volunteerName) })}
+      </p>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setStep('request')}
+      >
+        {m.swap_board_back()}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setPick(null);
+          setStep('confirm');
+        }}
+      >
+        {m.swap_board_cover_only_remove()}
+      </Button>
+    </div>
+  );
+}
+
+function ConfirmStep({ flow }: SwapRequestFlowProps) {
+  const { ministryId, onCloseSwapRequest, onCovered } = useSwapRequestBoard();
+  const { churchTimezone: timeZone } = useTimezone();
+  const {
+    request,
+    pick,
+    draft,
+    setDraft,
+    placedDraft,
+    setPlacedDraft,
+    setStep,
+    setPick,
+    clearDrafts,
+  } = flow;
+  const { refresh, undo } = useSwapRequestUndo({ request });
+  const first = firstName(request.volunteerName);
+  const replacement = pick ? firstName(pick.volunteerName) : undefined;
+  const when = formatInstantRangeOf({
+    start: request.startsAt,
+    end: request.endsAt,
+    timeZone,
+  });
+  const cover = useMutation({
+    mutationFn: () =>
+      adminApi.coverSwapRequest(ministryId, request.id, {
+        replacementVolunteerId: pick?.volunteerId,
+        reply: draft.trim() || undefined,
+        placedMessage: pick ? placedDraft.trim() || undefined : undefined,
+      }),
+    onSuccess: ({ undoKey, endsAt }) => {
+      showUndoToast({
+        message: replacement
+          ? m.swap_board_covered_toast({ name: first, replacement })
+          : m.swap_board_removed_toast({ name: first }),
+        recipients: pick
+          ? [request.volunteerName, pick.volunteerName]
+          : [request.volunteerName],
+        endsAt,
+        onUndo: () => void undo(undoKey),
+      });
+      onCovered({ request, volunteerId: pick?.volunteerId });
+      clearDrafts();
+      onCloseSwapRequest();
+    },
+    // A request someone else resolved (409/404): say so, close, and refetch.
+    onError: (error) => {
+      if (!isStaleRequest(error) || isHardConstraint(error)) return;
+      toast.error(m.swap_board_keep_stale());
+      onCloseSwapRequest();
+    },
+    onSettled: refresh,
+  });
+  const messageId = `swap-cover-message-${request.id}`;
+  const placedId = `swap-cover-placed-${request.id}`;
+  return (
+    <div className="space-y-4">
+      <p>
+        {replacement
+          ? m.swap_board_cover_replace({
+              name: first,
+              replacement,
+              role: request.roleName,
+              when,
+            })
+          : m.swap_board_cover_remove({
+              name: first,
+              role: request.roleName,
+              when,
+            })}
+      </p>
+      {request.note ? (
+        <p className="truncate text-muted-foreground" title={request.note}>
+          {m.swap_board_reason({ reason: request.note })}
+        </p>
+      ) : null}
+      <div className="space-y-1.5">
+        <Label htmlFor={messageId}>
+          {m.swap_board_message_label({ name: first })}
+        </Label>
+        <Textarea
+          id={messageId}
+          rows={2}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      </div>
+      {replacement ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={placedId}>
+            {m.swap_board_message_label({ name: replacement })}
+          </Label>
+          <Textarea
+            id={placedId}
+            rows={2}
+            value={placedDraft}
+            onChange={(event) => setPlacedDraft(event.target.value)}
+          />
+        </div>
+      ) : null}
+      <p className="text-muted-foreground">
+        {replacement
+          ? m.swap_board_cover_notice_both({ name: first, replacement })
+          : m.swap_board_cover_notice_one({ name: first })}
+      </p>
+      {cover.isError &&
+      (isHardConstraint(cover.error) || !isStaleRequest(cover.error)) ? (
+        <p role="alert" className="text-destructive text-sm">
+          {replacement && isHardConstraint(cover.error)
+            ? m.swap_board_cover_refused({ replacement })
+            : m.swap_board_cover_error()}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        {pick ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setPick(undefined);
+              setStep('covering');
+            }}
+          >
+            {m.swap_board_cover_pick_other()}
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setPick(undefined);
+            setStep('request');
+          }}
+        >
+          {m.swap_board_back()}
+        </Button>
+        <Button
+          type="button"
+          disabled={cover.isPending}
+          onClick={() => cover.mutate()}
+        >
+          {cover.isPending ? <Spinner /> : null}
+          {m.swap_board_cover_confirm()}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The balloon's (or phone sheet's) body: the request with Manter, Trocar and the mark, or a step. */
+export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const { request, step, setStep } = flow;
   if (step === 'keep') return <KeepStep flow={flow} />;
+  if (step === 'confirm') return <ConfirmStep flow={flow} />;
+  if (step === 'covering') return <CoveringStrip flow={flow} />;
   const first = firstName(request.volunteerName);
   return (
     <div className="space-y-4" data-testid="swap-request-balloon">
@@ -260,10 +468,18 @@ export function SwapRequestFlow({ flow }: SwapRequestFlowProps) {
           })}
         </p>
       ) : null}
-      <Button type="button" variant="outline" onClick={() => setStep('keep')}>
-        <UserRoundCheck />
-        {m.swap_board_keep_action({ name: first })}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => setStep('keep')}>
+          <UserRoundCheck />
+          {m.swap_board_keep_action({ name: first })}
+        </Button>
+        {anchored ? (
+          <Button type="button" onClick={() => setStep('covering')}>
+            <ArrowLeftRight />
+            {m.swap_board_cover_action({ name: first })}
+          </Button>
+        ) : null}
+      </div>
       <LookingMark request={request} />
     </div>
   );

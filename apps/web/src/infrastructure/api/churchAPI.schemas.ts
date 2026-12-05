@@ -7092,6 +7092,17 @@ export type AddMinistryMember201RolesItem = {
   archived: boolean;
 };
 
+/**
+ * An add by someone else: until `endsAt` the caller may undo it (Desfazer) and the Notification is held. Null for a self-add, which has nothing to undo.
+ * @nullable
+ */
+export type AddMinistryMember201UndoWindow = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  undoKey: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endsAt: string;
+} | null;
+
 export type AddMinistryMember201 = {
   memberId: string;
   membershipId: string;
@@ -7100,6 +7111,11 @@ export type AddMinistryMember201 = {
   roles: AddMinistryMember201RolesItem[];
   /** Whether the person added gets a Notification: false when the caller added themselves. */
   notificationPending: boolean;
+  /**
+     * An add by someone else: until `endsAt` the caller may undo it (Desfazer) and the Notification is held. Null for a self-add, which has nothing to undo.
+     * @nullable
+     */
+  undoWindow: AddMinistryMember201UndoWindow;
 };
 
 export type AddMinistryMember401 = {
@@ -7218,6 +7234,56 @@ export const ListMinistryAddCandidates503Error = {
 
 export type ListMinistryAddCandidates503 = {
   error: ListMinistryAddCandidates503Error;
+  message: string;
+};
+
+export type UndoMinistryMemberAddBody = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  undoKey: string;
+};
+
+export type UndoMinistryMemberAdd401 = {
+  error: string;
+  message: string;
+};
+
+export type UndoMinistryMemberAdd403 = {
+  error: string;
+  message: string;
+};
+
+export type UndoMinistryMemberAdd404 = {
+  error: string;
+  message: string;
+};
+
+export type UndoMinistryMemberAdd409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type UndoMinistryMemberAdd422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UndoMinistryMemberAdd503Error = typeof UndoMinistryMemberAdd503Error[keyof typeof UndoMinistryMemberAdd503Error];
+
+
+export const UndoMinistryMemberAdd503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UndoMinistryMemberAdd503 = {
+  error: UndoMinistryMemberAdd503Error;
   message: string;
 };
 
@@ -15213,6 +15279,66 @@ export const KeepSwapRequest503Error = {
 
 export type KeepSwapRequest503 = {
   error: KeepSwapRequest503Error;
+  message: string;
+};
+
+export type CoverSwapRequestBody = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  replacementVolunteerId?: string;
+  reply?: string;
+  placedMessage?: string;
+};
+
+export type CoverSwapRequest200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  undoKey: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endsAt: string;
+};
+
+export type CoverSwapRequest401 = {
+  error: string;
+  message: string;
+};
+
+export type CoverSwapRequest403 = {
+  error: string;
+  message: string;
+};
+
+export type CoverSwapRequest404 = {
+  error: string;
+  message: string;
+};
+
+export type CoverSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  reason?: 'NOT_QUALIFIED' | 'DUPLICATE_ASSIGNMENT';
+};
+
+export type CoverSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type CoverSwapRequest503Error = typeof CoverSwapRequest503Error[keyof typeof CoverSwapRequest503Error];
+
+
+export const CoverSwapRequest503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type CoverSwapRequest503 = {
+  error: CoverSwapRequest503Error;
   message: string;
 };
 

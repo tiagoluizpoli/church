@@ -5,6 +5,9 @@ import { ChurchNotifications } from '@/application/church-notifications';
 import {
   AssignmentId,
   ChurchId,
+  MinistryId,
+  SwapRequestId,
+  UndoKey,
   UserId,
   VolunteerId,
 } from '@/domain/branded-ids';
@@ -27,6 +30,7 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
 
 async function seedOpenRequest() {
   const seed = await seedSchedulingPhase3Base();
@@ -78,7 +82,7 @@ async function seedOpenRequest() {
     ...requirementInput,
     sectorId: otherSector.id,
   });
-  const { volunteer } = await seedVolunteerMembership({
+  const { volunteer, membership } = await seedVolunteerMembership({
     churchId,
     ministryId: seed.ministryAId,
     name: 'Maria',
@@ -104,7 +108,7 @@ async function seedOpenRequest() {
     })
     .returning();
   const request = inserted as NonNullable<typeof inserted>;
-  return { seed, churchId, mine, to, request, role, volunteer };
+  return { seed, churchId, mine, to, request, role, volunteer, membership };
 }
 
 /** Managers writing real outbox rows, as the board's own menus do. */
@@ -307,5 +311,96 @@ describe('closing an open swap request as covered', () => {
           and(eq(assignment.churchId, churchId), eq(assignment.id, mine.id)),
         ),
     ).toEqual([]);
+  });
+
+  /** The balloon's Trocar: the Ministry's ChurchAdmin puts Ana in Maria's spot. */
+  async function coverWithAna() {
+    const opened = await seedOpenRequest();
+    const { seed, churchId, request, role, membership } = opened;
+    // Assigned by the board, so she holds the Role the undo re-checks.
+    await seedRoleQualification({
+      churchId,
+      membershipId: membership.id,
+      roleId: role.id,
+    });
+    const placed = await seedVolunteerMembership({
+      churchId,
+      ministryId: seed.ministryAId,
+      name: 'Ana',
+      email: 'ana-placed@test.com',
+    });
+    await seedRoleQualification({
+      churchId,
+      membershipId: placed.membership.id,
+      roleId: role.id,
+    });
+    const manager = buildDrizzleSwapRequestManager({ db });
+    const command = {
+      churchId: ChurchId.from(churchId),
+      userId: UserId.from(seed.adminUserId),
+      ministryId: MinistryId.from(seed.ministryAId),
+      swapRequestId: SwapRequestId.from(request.id),
+    };
+    const window = await manager.cover({
+      ...command,
+      replacementVolunteerId: VolunteerId.from(placed.volunteer.id),
+      reply: 'Boa viagem',
+      placedMessage: 'Obrigada por cobrir',
+    });
+    return { ...opened, placed, manager, command, window };
+  }
+
+  it('a balloon cover tells the requester and the new person once its window ends, with the messages and frozen facts', async () => {
+    const { seed, churchId, request, volunteer, placed, window } =
+      await coverWithAna();
+    const [replacement] = await db
+      .select()
+      .from(assignment)
+      .where(eq(assignment.volunteerId, placed.volunteer.id));
+    const rows = await db
+      .select()
+      .from(outboxMessage)
+      .where(eq(outboxMessage.churchId, churchId));
+    for (const row of rows) {
+      expect(row.undoKey).toBe(window.undoKey);
+      expect(row.scheduledFor.toISOString()).toBe(window.endsAt);
+    }
+    expect(await outboxPayloads(churchId)).toEqual([
+      {
+        kind: 'swap_request_covered',
+        to: { userId: volunteer.userId, churchId },
+        data: {
+          swapRequestId: request.id,
+          ministryId: seed.ministryAId,
+          ministryName: 'Scheduling Ministry A',
+          ...churchIdentity,
+          leaderName: 'Scheduling Admin',
+          churchTimezone: 'America/Sao_Paulo',
+          shift: coveredSpot,
+          message: 'Boa viagem',
+        },
+      },
+      {
+        kind: 'swap_request_placed',
+        to: { userId: placed.volunteer.userId, churchId },
+        data: {
+          assignmentId: replacement?.id,
+          ministryId: seed.ministryAId,
+          ministryName: 'Scheduling Ministry A',
+          ...churchIdentity,
+          churchTimezone: 'America/Sao_Paulo',
+          shift: coveredSpot,
+          message: 'Obrigada por cobrir',
+        },
+      },
+    ]);
+  });
+
+  it('after a balloon cover is undone, nobody gets anything', async () => {
+    const { churchId, manager, command, window } = await coverWithAna();
+
+    await manager.undo({ ...command, undoKey: UndoKey.from(window.undoKey) });
+
+    expect(await outboxPayloads(churchId)).toEqual([]);
   });
 });

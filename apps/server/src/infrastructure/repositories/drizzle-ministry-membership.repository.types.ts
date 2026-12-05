@@ -9,3 +9,8 @@ export interface InsertAddedVolunteerInput {
   churchId: string;
   userId: string;
 }
+
+export interface HoldsAnyMembershipInput {
+  db: AnyDrizzleDb;
+  volunteerId: string;
+}

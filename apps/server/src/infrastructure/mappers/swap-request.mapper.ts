@@ -5,9 +5,11 @@ import type {
   SwapRequestId,
   UndoKey,
   UserId,
+  VolunteerId,
 } from '../../domain/branded-ids';
 import {
   SwapRequest,
+  type SwapRequestCoverRestore,
   type SwapRequestStatus,
 } from '../../domain/entities/swap-request';
 import type { MapSwapRequestInput } from './swap-request.mapper.types';
@@ -36,6 +38,14 @@ export function mapSwapRequest({ row }: MapSwapRequestInput): SwapRequest {
               endsAt: fromDate({ date: row.undoEndsAt }),
             }
           : undefined,
+      placedMessage: row.placedMessage ?? undefined,
+      replacementVolunteerId: (row.replacementVolunteerId ?? undefined) as
+        | VolunteerId
+        | undefined,
+      // Written only by `closeOpenById` from a `SwapRequestCoverRestore`.
+      coverRestore: (row.coverRestore ?? undefined) as
+        | SwapRequestCoverRestore
+        | undefined,
     },
     createdAt: row.raisedAt,
   });

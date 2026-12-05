@@ -3,7 +3,9 @@ import { ScheduleBaseline } from '@/application/schedule-baseline';
 import { SwapRequestCoverNotices } from '@/application/swap-request-cover-notices';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { ISwapRequestCoverNotices } from '@/domain/contracts/application/swap-request-cover-notices';
+import type { DbSwapRequestManagerDependencies } from '@/domain/contracts/application/swap-request-manager';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
@@ -12,33 +14,56 @@ import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-rol
 import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 
 export interface DrizzleSwapRequestCoverNoticesInput {
   db: AnyDrizzleDb;
   notifications: IChurchNotifications;
 }
 
+const buildScheduleBaseline = ({
+  db,
+}: Pick<DrizzleSwapRequestCoverNoticesInput, 'db'>) =>
+  new ScheduleBaseline({
+    eventRepository: new DrizzleEventRepository({ db }),
+    participationRepository: new DrizzleMinistryParticipationRepository({ db }),
+    roleRepository: new DrizzleRoleRepository({ db }),
+    shiftRepository: new DrizzleShiftRepository({ db }),
+  });
+
 /** The board's cover notices on Drizzle repositories, as the composition root builds them. */
 export function buildDrizzleSwapRequestCoverNotices({
   db,
   notifications,
 }: DrizzleSwapRequestCoverNoticesInput): ISwapRequestCoverNotices {
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
   return new SwapRequestCoverNotices({
     churchRepository: new DrizzleChurchRepository({ db }),
     ministryRepository: new DrizzleMinistryRepository({ db }),
     swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
     volunteerRepository: new DrizzleVolunteerRepository({ db }),
     notifications,
-    scheduleBaseline: new ScheduleBaseline({
-      eventRepository: new DrizzleEventRepository({ db }),
-      participationRepository,
-      roleRepository: new DrizzleRoleRepository({ db }),
-      shiftRepository: new DrizzleShiftRepository({ db }),
-    }),
+    scheduleBaseline: buildScheduleBaseline({ db }),
   });
+}
+
+/** What the Swap request manager's cover and its undo need, on Drizzle repositories. */
+export function buildDrizzleSwapRequestCoverDependencies({
+  db,
+  notifications,
+}: DrizzleSwapRequestCoverNoticesInput): Pick<
+  DbSwapRequestManagerDependencies,
+  | 'assignmentLifecycle'
+  | 'assignmentFactsReader'
+  | 'coverNotices'
+  | 'scheduleBaseline'
+  | 'cycleRepo'
+> {
+  return {
+    ...buildDrizzleAssignmentLifecycle({ db }),
+    coverNotices: buildDrizzleSwapRequestCoverNotices({ db, notifications }),
+    scheduleBaseline: buildScheduleBaseline({ db }),
+    cycleRepo: new DrizzleCycleRepository({ db }),
+  };
 }
 
 /** For manager suites on fakes, which raise no Swap requests: there is never one to cover. */

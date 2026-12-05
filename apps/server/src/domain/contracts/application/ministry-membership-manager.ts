@@ -1,10 +1,20 @@
 import type { Instant } from '@church/time';
 import type { MinistryMembershipOperation } from '../../authority/types';
-import type { ChurchId, MinistryId, RoleId, UserId } from '../../branded-ids';
+import type {
+  ChurchId,
+  MinistryId,
+  RoleId,
+  UndoKey,
+  UserId,
+} from '../../branded-ids';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { IAuthorityManager } from './authority-manager';
 import type { IChurchNotifications } from './church-notifications';
+import type {
+  IUndoWindows,
+  UndoWindow,
+} from '@/domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '@/domain/contracts/infrastructure/church-access.repository';
 import type {
   MembershipTarget,
@@ -99,6 +109,11 @@ export interface MinistryMembershipAdded {
   roles: PersonDetailRole[];
   /** The person was told by a Notification: false for a self-add. */
   notificationPending: boolean;
+  /**
+   * An add by someone else: until `endsAt` the actor may undo it (UI:
+   * Desfazer) and the Notification is held. Null for a self-add.
+   */
+  undoWindow: UndoWindow | null;
 }
 
 export type AddToMinistryOutcome =
@@ -106,13 +121,29 @@ export type AddToMinistryOutcome =
   | { kind: 'not-found' }
   | ({ kind: 'applied' } & MinistryMembershipAdded);
 
+export interface UndoMinistryAddRequest {
+  /** Both from the authenticated Active Church context, never the payload. */
+  churchId: ChurchId;
+  actorId: UserId;
+  ministryId: MinistryId;
+  /** The Ministry Membership the add created. */
+  membershipId: string;
+  /** The `undoKey` the add answered with. */
+  undoKey: UndoKey;
+}
+
+export type UndoMinistryAddOutcome =
+  | { kind: 'forbidden' }
+  | { kind: 'not-found' }
+  | { kind: 'applied' };
+
 /**
  * The one boundary for Ministry Membership changes: Church lock, locked
  * target, fresh authority, rules, Assignment guard, write and audit in one
  * transaction. Typed refusals throw `InvalidMinistryRoleError`,
  * `MinistryRoleRequiredError`, `MinistryMembershipInactiveError` or
  * `UpcomingAssignmentsError`; an add also `AlreadyMinistryMemberError` and
- * `VolunteersInAnotherChurchError`.
+ * `VolunteersInAnotherChurchError`; an undo `UndoWindowClosedError`.
  */
 export interface IMinistryMembershipManager {
   /**
@@ -121,6 +152,15 @@ export interface IMinistryMembershipManager {
    * ended membership is never reopened: the add is a fresh one.
    */
   addToMinistry(input: AddToMinistryRequest): Promise<AddToMinistryOutcome>;
+  /**
+   * Takes back an add by someone else within its undo window: deletes the
+   * membership, its Roles and the Volunteer profile the add created, and
+   * cancels the held Notification, which is never sent. Only the actor who
+   * made the add (`forbidden` otherwise); an ended window, another key or a
+   * self-add throw `UndoWindowClosedError`; an upcoming Assignment that
+   * already needs the membership throws `UpcomingAssignmentsError`.
+   */
+  undoAdd(input: UndoMinistryAddRequest): Promise<UndoMinistryAddOutcome>;
   setMinistryRoles(
     input: SetMinistryRolesRequest,
   ): Promise<MinistryMembershipOutcome>;
@@ -140,6 +180,7 @@ export interface DbMinistryMembershipManagerDependencies {
   membershipRepository: MinistryMembershipRepository;
   roleRepository: RoleRepository;
   notifications: IChurchNotifications;
+  undoWindows: IUndoWindows;
   unitOfWork: UnitOfWork;
 }
 

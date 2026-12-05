@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  CoverSwapRequest200,
+  CoverSwapRequestBody,
   KeepSwapRequest200,
   KeepSwapRequestBody,
   ListMinistrySwapRequests200,
@@ -49,8 +51,24 @@ const keepSwapRequest = (
       );
     }
   /**
- * Within the undo window a keep answered, reopens the request as it was (reason, raise time and mark kept; outcome and reply cleared) and cancels its held answer, so the Volunteer is never told. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since. A refusal changes nothing.
- * @summary Undo the caller’s keep of a Swap request
+ * In one transaction: replaces the requester on the Assignment with `replacementVolunteerId`, or removes them and leaves the spot open when it is absent, under the board’s rules (a Ministry member with the Role, not double-booked, Shift not started); closes the request as covered with the messages and who took the spot; and tells the requester (and the new person) once its undo window ends, leaving the change out of the next schedule updated. Answers that window. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 SWAP_REQUEST_NOT_OPEN when the request is closed (another resolver won) or its Shift has started; 409 HARD_CONSTRAINT_VIOLATION when the replacement breaks a board rule.
+ * @summary Cover a Swap request: replace the Volunteer or leave the spot open
+ */
+const coverSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+    coverSwapRequestBody: CoverSwapRequestBody,
+ ) => {
+      return apiClient<CoverSwapRequest200>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/cover`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: coverSwapRequestBody
+    },
+      );
+    }
+  /**
+ * Within the undo window a keep or cover answered, reopens the request as it was (reason, raise time and mark kept; outcome and messages cleared) and cancels its held Notifications, so nobody is ever told. Undoing a cover also restores the requester’s Assignment under its original id, removes the replacement’s and reverts both people’s last-told baseline, under the board’s rules. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since, or, for a cover, when the spot or either person’s Shifts changed so the board’s rules no longer allow the restore. A refusal changes nothing.
+ * @summary Undo the caller’s keep or cover of a Swap request
  */
 const undoSwapRequest = (
     ministryId: string,
@@ -90,9 +108,10 @@ const unmarkSwapRequest = (
     },
       );
     }
-  return {listMinistrySwapRequests,keepSwapRequest,undoSwapRequest,markSwapRequest,unmarkSwapRequest}};
+  return {listMinistrySwapRequests,keepSwapRequest,coverSwapRequest,undoSwapRequest,markSwapRequest,unmarkSwapRequest}};
 export type ListMinistrySwapRequestsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['listMinistrySwapRequests']>>>
 export type KeepSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['keepSwapRequest']>>>
+export type CoverSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['coverSwapRequest']>>>
 export type UndoSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['undoSwapRequest']>>>
 export type MarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['markSwapRequest']>>>
 export type UnmarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['unmarkSwapRequest']>>>

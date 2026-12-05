@@ -33,6 +33,7 @@ import {
   useMinistryCandidates,
 } from '@/features/ministries/ministry-members-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
+import { showAddedToast } from '@/features/ministries/show-added-toast';
 import { useMembershipChange } from '@/features/people/use-membership-change';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { AddMinistryMember409 } from '@/infrastructure/api/churchAPI.schemas';
@@ -468,9 +469,11 @@ export function AddMinistryMemberDialog({
       const ministry = added.ministry.name;
       // The server says whether anyone is told: only a self-add tells no one.
       if (added.notificationPending) {
-        toast.success(
-          m.ministry_add_member_added({ name: candidate.name, ministry }),
-        );
+        showAddedToast({
+          added,
+          name: candidate.name,
+          refresh: refreshAfterAdd,
+        });
       } else {
         toast.success(m.ministry_add_member_added_self({ ministry }), {
           description: m.ministry_add_member_no_notice(),

@@ -30,10 +30,12 @@ export type {
   MoveAssignmentInput,
 } from './cycle-builder-cell.types';
 
+import { useSwapRequestBoard } from '../swap-request/swap-request-context';
 import {
   AssignmentButton,
   type AssignmentButtonSelectInput,
   FailedAssignmentChip,
+  OpenSpotChip,
   RoleFocusButton,
 } from './cycle-builder-cell-parts';
 import { Button } from '@/components/ui/button';
@@ -91,6 +93,11 @@ export function CycleBuilderCell({
   onDismissFailedWrite,
 }: CycleBuilderCellProps) {
   const hasRoom = assignments.length < peopleNeeded;
+  const { covered, coveringAssignmentId } = useSwapRequestBoard();
+  const coveredHere = covered.get(shiftRequirementId);
+  const openSpotLeft = Boolean(
+    coveredHere && !coveredHere.volunteerId && hasRoom,
+  );
   const verdict = shiftVerdict({
     shift,
     currentInstant,
@@ -153,7 +160,9 @@ export function CycleBuilderCell({
     : { tier: 'none' };
   // Each assignment gesture carries the same availability state.
   const commit = (input: CycleBuilderCellCommitInput) => {
-    onFocus();
+    // A cover's pick goes to its confirm step; the spot keeps its one outline.
+    if (!input.assignmentId || input.assignmentId !== coveringAssignmentId)
+      onFocus();
     onSelect({
       shiftId: shift.shiftId,
       shiftRequirementId,
@@ -338,6 +347,8 @@ export function CycleBuilderCell({
             }
           />
         ))}
+
+        {openSpotLeft ? <OpenSpotChip /> : null}
 
         {failedWrites?.map((failedWrite) => (
           <FailedAssignmentChip

@@ -374,6 +374,11 @@ export function buildManagers({
       notifications,
       undoWindows,
       auditRepo: assignmentAuditRepository,
+      assignmentLifecycle,
+      assignmentFactsReader,
+      coverNotices: swapRequestCoverNotices,
+      scheduleBaseline,
+      cycleRepo: cycleRepository,
       authorityManager,
       unitOfWork,
       config,
@@ -576,6 +581,7 @@ export function buildManagers({
       membershipRepository: ministryMembershipRepository,
       roleRepository,
       notifications,
+      undoWindows,
       unitOfWork,
     });
 

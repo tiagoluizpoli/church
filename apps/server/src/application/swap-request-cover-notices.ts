@@ -73,6 +73,9 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
     cover,
     actorId,
     after,
+    hold,
+    message,
+    placedMessage,
     tx,
   }: SendCoverNoticesInput): Promise<void> {
     const { request, assignment, spot } = cover;
@@ -111,7 +114,9 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
         leaderName: leaderName ?? '',
         churchTimezone: church.timezone,
         shift: shiftLine(spot.snapshot),
+        ...(message ? { message } : {}),
       },
+      ...(hold ? { hold } : {}),
     });
     if (!after || !placed || moved) return;
     await this.scheduleBaseline.recordTold({
@@ -138,7 +143,9 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
         churchName: church.name,
         churchTimezone: church.timezone,
         shift: shiftLine(placed.snapshot),
+        ...(placedMessage ? { message: placedMessage } : {}),
       },
+      ...(hold ? { hold } : {}),
     });
   }
 }

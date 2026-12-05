@@ -1,8 +1,9 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GetPerson200 } from '@/infrastructure/api/churchAPI.schemas';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
@@ -16,6 +17,8 @@ const listMinistries = vi.fn();
 const listMinistryRoles = vi.fn();
 const mintMinistryInvitation = vi.fn();
 const addMinistryMember = vi.fn();
+const undoMinistryMemberAdd = vi.fn();
+const toastSuccess = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   peopleApi: {
@@ -28,6 +31,8 @@ vi.mock('@/utils/api-instances', async () => ({
     mintMinistryInvitation: (...args: unknown[]) =>
       mintMinistryInvitation(...args),
     addMinistryMember: (...args: unknown[]) => addMinistryMember(...args),
+    undoMinistryMemberAdd: (...args: unknown[]) =>
+      undoMinistryMemberAdd(...args),
   },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
@@ -67,6 +72,16 @@ vi.mock('@/components/theme-provider', () => ({
 }));
 
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccess(...args),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}));
 
 function detail(overrides: Partial<GetPerson200> = {}): GetPerson200 {
   return {
@@ -311,6 +326,127 @@ describe('Member detail', () => {
       'li',
     );
     expect(card).toHaveTextContent('Singer');
+  });
+
+  it('shows the Desfazer toast after adding someone else, and Desfazer takes the add back', async () => {
+    getPerson.mockResolvedValue(detail());
+    addMinistryMember.mockResolvedValue({
+      memberId: 'mem-1',
+      membershipId: 'mm-2',
+      ministry: { id: 'm-kids', name: 'Kids' },
+      ministryAccessLevel: 'volunteer',
+      roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
+      notificationPending: true,
+      undoWindow: {
+        undoKey: '66666666-6666-4666-8666-666666666661',
+        endsAt: new Date(Date.now() + 7000).toISOString(),
+      },
+    });
+    undoMinistryMemberAdd.mockResolvedValue(null);
+    const user = userEvent.setup();
+    open();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.people_add_to_ministry_open(),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('combobox', {
+        name: m.people_add_to_ministry_ministry_label(),
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Kids' }));
+    await user.click(
+      await within(dialog).findByRole('button', { name: 'Singer' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit(),
+      }),
+    );
+
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      {
+        description: ReactNode;
+        action: { label: string; onClick: () => void };
+      },
+    ];
+    expect(message).toBe(
+      m.ministry_add_member_added({ name: 'Ana Souza', ministry: 'Kids' }),
+    );
+    expect(options.action.label).toBe(m.undo_toast_action());
+    const notice = render(<>{options.description}</>);
+    expect(notice.container).toHaveTextContent(
+      m.undo_toast_notice_person_other({ names: 'Ana Souza', count: 7 }),
+    );
+    notice.unmount();
+    getPerson.mockClear();
+
+    await act(async () => options.action.onClick());
+
+    expect(undoMinistryMemberAdd).toHaveBeenCalledExactlyOnceWith(
+      'm-kids',
+      'mm-2',
+      { undoKey: '66666666-6666-4666-8666-666666666661' },
+    );
+    // The person page reads the person again, as after the add.
+    await waitFor(() => expect(getPerson).toHaveBeenCalled());
+  });
+
+  it('keeps the no-notice toast for a self-add, with no Desfazer', async () => {
+    getPerson.mockResolvedValue(
+      detail({
+        churchAccess: {
+          accessLevel: 'admin',
+          isLastAdmin: false,
+          isSelf: true,
+        },
+      }),
+    );
+    addMinistryMember.mockResolvedValue({
+      memberId: 'mem-1',
+      membershipId: 'mm-2',
+      ministry: { id: 'm-kids', name: 'Kids' },
+      ministryAccessLevel: 'leader',
+      roles: [],
+      notificationPending: false,
+      undoWindow: null,
+    });
+    const user = userEvent.setup();
+    open();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.people_add_to_ministry_open(),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('combobox', {
+        name: m.people_add_to_ministry_ministry_label(),
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Kids' }));
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: m.ministry_access_level_leader(),
+      }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
+        m.ministry_add_member_added_self({ ministry: 'Kids' }),
+      ),
+    );
   });
 
   it('lets a leader add only as a volunteer', async () => {

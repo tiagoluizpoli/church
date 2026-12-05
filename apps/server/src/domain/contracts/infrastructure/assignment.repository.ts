@@ -14,6 +14,8 @@ import type { Assignment, AssignmentStatus } from '../../entities/assignment';
 import type { TransactionContext } from './transaction-context';
 
 export interface CreateAssignmentInput {
+  /** Restores a removed Assignment under its own id (an undone cover); new otherwise. */
+  id?: AssignmentId;
   eventTimeBlockId?: EventTimeBlockId;
   participationId?: MinistryParticipationId;
   shiftId?: ShiftId;
@@ -22,6 +24,8 @@ export interface CreateAssignmentInput {
   status?: AssignmentStatus;
   reason?: string;
   assignedBy?: UserId;
+  /** With `id`: when it was first assigned. */
+  assignedAt?: Instant;
 }
 
 export interface CreateAssignmentRepositoryInput {

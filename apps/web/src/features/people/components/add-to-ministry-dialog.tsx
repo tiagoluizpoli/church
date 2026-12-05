@@ -22,6 +22,7 @@ import {
 } from '@/features/ministries/components/add-ministry-member-dialog';
 import type { AddMemberLevel } from '@/features/ministries/components/add-ministry-member-dialog.types';
 import { ministryMembersQueryKey } from '@/features/ministries/ministry-members-queries';
+import { showAddedToast } from '@/features/ministries/show-added-toast';
 import type { AddToMinistryDialogProps } from '@/features/people/components/add-to-ministry-dialog.types';
 import { useMembershipChange } from '@/features/people/use-membership-change';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -75,14 +76,17 @@ export function AddToMinistryDialog({
         roleIds,
       }),
     onSuccess: async (added, target) => {
-      toast.success(
-        isSelf
-          ? m.ministry_add_member_added_self({ ministry: added.ministry.name })
-          : m.ministry_add_member_added({
-              name: personName,
-              ministry: added.ministry.name,
-            }),
-      );
+      if (isSelf) {
+        toast.success(
+          m.ministry_add_member_added_self({ ministry: added.ministry.name }),
+        );
+      } else {
+        showAddedToast({
+          added,
+          name: personName,
+          refresh: () => refreshAfterAdd(target),
+        });
+      }
       close();
       await refreshAfterAdd(target);
     },

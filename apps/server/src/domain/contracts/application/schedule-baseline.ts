@@ -40,6 +40,13 @@ export interface RecordToldChangeInput extends ScheduleBaselineKey {
   tx: TransactionContext;
 }
 
+export interface FindToldInput extends ScheduleBaselineKey {
+  churchId: ChurchId;
+  volunteerId: VolunteerId;
+  assignmentId: AssignmentId;
+  tx: TransactionContext;
+}
+
 /**
  * The Schedule's last-told baseline: what each Volunteer was last told about
  * their Assignments, which the next schedule updated compares against.
@@ -55,6 +62,10 @@ export interface IScheduleBaseline {
    * changes stay. A Schedule nobody has been told yet is left alone.
    */
   recordTold(input: RecordToldChangeInput): Promise<void>;
+  /** What the Volunteer was last told about the Assignment; undefined when never told. */
+  findTold(
+    input: FindToldInput,
+  ): Promise<ScheduleAssignmentSnapshot | undefined>;
 }
 
 export interface ScheduleBaselineDependencies {

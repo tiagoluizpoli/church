@@ -62,8 +62,11 @@
     transition: none;
   }
 }
-/* The folded group holds the current page. */
+/* The folded group holds the current page. Drawn in the heading's left padding, so it never
+   truncates a long Module name. */
 .nav-dot {
+  order: -1;
+  margin-left: -0.75rem;
   width: 0.375rem;
   height: 0.375rem;
   flex-shrink: 0;

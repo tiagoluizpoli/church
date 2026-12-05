@@ -1,0 +1,186 @@
+import { m } from '@church/i18n/messages';
+import { ArrowLeftRight, ChevronRight, Eye, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import type {
+  SwapRequestMarkerProps,
+  SwapRequestNextButtonProps,
+  SwapRequestProps,
+  SwapRequestSheetProps,
+  SwapRequestTagProps,
+} from './swap-request-balloon.types';
+import { useSwapRequestBoard } from './swap-request-context';
+import {
+  SwapRequestFlow,
+  swapRequestFlowTitle,
+  useStartsIn,
+  useSwapRequestFlow,
+} from './swap-request-flow';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utils';
+
+/** The house form surface's breakpoint: a balloon above it, a bottom sheet below. */
+export const SWAP_BALLOON_QUERY = '(min-width: 768px)';
+
+/** Forwards every prop, so the balloon's trigger wiring (aria, ref, focus return) lands on it. */
+function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
+  const soon = useStartsIn(request);
+  const { looking, volunteerName: name } = request;
+  const label = !looking
+    ? m.swap_board_tag_label({ name, soon })
+    : looking.isMine
+      ? m.swap_board_tag_label_mine({ name, soon })
+      : m.swap_board_tag_label_other({ name, soon, looker: looking.name });
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      data-testid="swap-request-tag"
+      {...props}
+      className={cn(
+        'radius-control inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-meter-warning/25 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+        className,
+      )}
+    >
+      <ArrowLeftRight className="size-3" aria-hidden />
+      {m.swap_board_tag({ soon })}
+      {looking ? (
+        <span className="inline-flex items-center gap-0.5 text-muted-foreground">
+          <Eye className="ml-0.5 size-3" aria-hidden />
+          {looking.isMine ? m.swap_board_tag_you() : looking.name}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function BalloonContent({ request }: SwapRequestProps) {
+  const flow = useSwapRequestFlow(request);
+  return (
+    <PopoverContent
+      side="bottom"
+      align="start"
+      className="w-[22rem] gap-3 p-4 text-sm"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <PopoverTitle className="font-semibold text-base">
+          {swapRequestFlowTitle(flow)}
+        </PopoverTitle>
+        {/* A Close part inside is what makes base-ui trap focus in the balloon. */}
+        <PopoverClose
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={m.swap_board_close()}
+            />
+          }
+        >
+          <X />
+        </PopoverClose>
+      </div>
+      <SwapRequestFlow flow={flow} />
+    </PopoverContent>
+  );
+}
+
+/** The tag right after the name; above the breakpoint it anchors the request's balloon. */
+export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
+  const {
+    openRequestByAssignment,
+    selectedSwapRequestId,
+    onOpenSwapRequest,
+    onCloseSwapRequest,
+  } = useSwapRequestBoard();
+  const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
+  const tagRef = useRef<HTMLButtonElement>(null);
+  const request = openRequestByAssignment.get(assignmentId);
+  const isOpen = Boolean(request) && selectedSwapRequestId === request?.id;
+  useEffect(() => {
+    // Only as far as needed: never sideways past the cell.
+    if (isOpen)
+      tagRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [isOpen]);
+  if (!request) return null;
+  const open = () => onOpenSwapRequest(request.id);
+  if (!isDesktop) {
+    return <SwapRequestTag ref={tagRef} request={request} onClick={open} />;
+  }
+  return (
+    <Popover
+      open={isOpen}
+      modal="trap-focus"
+      onOpenChange={(next) => (next ? open() : onCloseSwapRequest())}
+    >
+      <PopoverTrigger
+        render={<SwapRequestTag ref={tagRef} request={request} />}
+      />
+      {isOpen ? <BalloonContent key={request.id} request={request} /> : null}
+    </Popover>
+  );
+}
+
+function SheetFlow({ request }: SwapRequestProps) {
+  const { onCloseSwapRequest } = useSwapRequestBoard();
+  const flow = useSwapRequestFlow(request);
+  return (
+    <ResponsiveFormSurface
+      open
+      onOpenChange={(open) => !open && onCloseSwapRequest()}
+      title={swapRequestFlowTitle(flow)}
+    >
+      <SwapRequestFlow flow={flow} />
+    </ResponsiveFormSurface>
+  );
+}
+
+/** Below the breakpoint, or when the request's spot is not on the board, the flow runs in the house sheet/dialog. */
+export function SwapRequestSheet({ request, onBoard }: SwapRequestSheetProps) {
+  const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
+  if (!request || (isDesktop && onBoard)) return null;
+  return <SheetFlow key={request.id} request={request} />;
+}
+
+/** "Pedidos de troca N · Ver próximo": the next open request after the one open, in server order. */
+export function SwapRequestNextButton({
+  openRequests,
+  compact,
+}: SwapRequestNextButtonProps) {
+  const { selectedSwapRequestId, onOpenSwapRequest } = useSwapRequestBoard();
+  // Pressing it dismisses the open balloon first, so remember where we were.
+  const lastRef = useRef<string>(undefined);
+  if (openRequests.length === 0) return null;
+  const current = selectedSwapRequestId ?? lastRef.current;
+  const index = openRequests.findIndex(({ id }) => id === current);
+  const next = openRequests[(index + 1) % openRequests.length];
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size={compact ? 'touch' : 'sm'}
+      data-testid="cycle-builder-swap-request-count"
+      onClick={() => {
+        if (!next) return;
+        lastRef.current = next.id;
+        onOpenSwapRequest(next.id);
+      }}
+    >
+      <ArrowLeftRight aria-hidden />
+      {m.builder_header_swap_requests()}
+      <span className="radius-control bg-meter-warning/20 px-1.5 font-semibold tabular-nums">
+        {openRequests.length}
+      </span>
+      {m.swap_board_next()}
+      <ChevronRight aria-hidden />
+    </Button>
+  );
+}

@@ -46,7 +46,7 @@ export function CycleBuilderHeader({
   cycleEndDate,
   counts,
   stage,
-  openSwapRequestCount = 0,
+  swapRequestAction,
   unsentCount = 0,
   pastCycle = false,
   syncedAt,
@@ -98,16 +98,9 @@ export function CycleBuilderHeader({
                 label={m.builder_header_assigned()}
                 value={counts.assignedCount}
               />
-              {/* Information only: the requests open on the board, and Enviar
-                atualizações sits in the action row. A past Cycle is a record: neither shows. */}
-              {!pastCycle && openSwapRequestCount > 0 ? (
-                <HeaderStatChip
-                  testIdOnValue
-                  testId="cycle-builder-swap-request-count"
-                  label={m.builder_header_swap_requests()}
-                  value={openSwapRequestCount}
-                />
-              ) : null}
+              {/* The open requests step through from here; Enviar atualizações
+                sits in the action row. A past Cycle is a record: neither shows. */}
+              {pastCycle ? null : swapRequestAction}
               {!pastCycle && unsentCount > 0 ? (
                 <HeaderStatChip
                   testIdOnValue

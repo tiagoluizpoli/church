@@ -46,11 +46,12 @@ import {
 import { CycleBuilderHeader } from './cycle-builder-header';
 import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
-import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import {
-  type LeaderSwapRequest,
+  SwapRequestNextButton,
   SwapRequestSheet,
-} from './swap-request/swap-request-sheet';
+} from './swap-request/swap-request-balloon';
+import type { LeaderSwapRequest } from './swap-request/swap-request-balloon.types';
+import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -290,34 +291,53 @@ export function CycleBuilder({
   const removedVolunteerName =
     removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer();
 
-  const [coverAssignmentId, setCoverAssignmentId] = useState<string>();
-  const openRequestByAssignment = useMemo(() => {
-    const entries = swapRequests
-      .filter(({ status }) => status === 'open')
-      .map(({ assignmentId, id }): [string, string] => [assignmentId, id]);
-    return new Map(entries);
-  }, [swapRequests]);
+  // Server order throughout: the header's count, Ver próximo and the tags.
+  const openSwapRequests = useMemo(
+    () => swapRequests.filter(({ status }) => status === 'open'),
+    [swapRequests],
+  );
+  const openRequestByAssignment = useMemo(
+    () =>
+      new Map(
+        openSwapRequests.map((request): [string, LeaderSwapRequest] => [
+          request.assignmentId,
+          request,
+        ]),
+      ),
+    [openSwapRequests],
+  );
   const onOpenSwapRequest = useCallback(
     (id: string) => onSelectSwapRequest?.(id),
     [onSelectSwapRequest],
   );
-  const onCoverHandled = useCallback(() => setCoverAssignmentId(undefined), []);
+  const onCloseSwapRequest = useCallback(
+    () => onSelectSwapRequest?.(undefined),
+    [onSelectSwapRequest],
+  );
   const swapRequestContext = useMemo(
     () => ({
+      ministryId,
       openRequestByAssignment,
+      selectedSwapRequestId,
       onOpenSwapRequest,
-      coverAssignmentId,
-      onCoverHandled,
+      onCloseSwapRequest,
     }),
     [
+      ministryId,
       openRequestByAssignment,
+      selectedSwapRequestId,
       onOpenSwapRequest,
-      coverAssignmentId,
-      onCoverHandled,
+      onCloseSwapRequest,
     ],
   );
-  const selectedSwapRequest = swapRequests.find(
+  const selectedSwapRequest = openSwapRequests.find(
     ({ id }) => id === selectedSwapRequestId,
+  );
+  const selectedOnBoard = Boolean(
+    selectedSwapRequest &&
+      data.assignments.some(
+        ({ id }) => id === selectedSwapRequest.assignmentId,
+      ),
   );
 
   // The action row's Schedule actions, in row order; one primary at its end.
@@ -326,9 +346,6 @@ export function CycleBuilder({
   const unsentCount = data.affectedVolunteerCount ?? 0;
   // Enviar atualizações never shows on a past Cycle.
   const sendableCount = pastCycle ? 0 : unsentCount;
-  const openSwapRequestCount = swapRequests.filter(
-    ({ status }) => status === 'open',
-  ).length;
   const sendUpdatesButton =
     sendableCount > 0 ? (
       <Button
@@ -399,7 +416,12 @@ export function CycleBuilder({
             cycleEndDate={cycleEndDate}
             counts={counts}
             stage={stage}
-            openSwapRequestCount={openSwapRequestCount}
+            swapRequestAction={
+              <SwapRequestNextButton
+                openRequests={openSwapRequests}
+                compact={compact}
+              />
+            }
             unsentCount={unsentCount}
             pastCycle={pastCycle}
             syncedAt={syncedAt}
@@ -534,18 +556,10 @@ export function CycleBuilder({
             onConfirm={actions.confirmUnavailable}
           />
 
-          {selectedSwapRequest ? (
-            <SwapRequestSheet
-              ministryId={ministryId}
-              request={selectedSwapRequest}
-              onCover={() => {
-                // Cover only leads to the board actions; the Assignment change closes the request.
-                setCoverAssignmentId(selectedSwapRequest.assignmentId);
-                onSelectSwapRequest?.(undefined);
-              }}
-              onOpenChange={(open) => !open && onSelectSwapRequest?.(undefined)}
-            />
-          ) : null}
+          <SwapRequestSheet
+            request={selectedSwapRequest}
+            onBoard={selectedOnBoard}
+          />
         </WorkspacePage>
       </RecentlyAddedProvider>
     </SwapRequestBoardProvider>

@@ -16,6 +16,7 @@ export type Managers = Pick<
   | 'redemptionManager'
   | 'volunteerTransferManager'
   | 'outboxDrainer'
+  | 'undoWindows'
   | 'cycleManager'
   | 'planningEventManager'
   | 'volunteerManager'

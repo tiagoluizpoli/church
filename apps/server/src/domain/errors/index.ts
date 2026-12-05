@@ -50,4 +50,5 @@ export * from './sector-name-in-use';
 export * from './shift-has-responses';
 export * from './shift-out-of-bounds';
 export * from './staffed-event-time-block-drop';
+export * from './undo-window-closed';
 export * from './upcoming-assignments';

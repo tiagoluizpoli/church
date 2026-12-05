@@ -1635,6 +1635,7 @@
   "error_swap_request_shift_started": "Este Turno já começou, então não é mais possível enviar um pedido de troca.",
   "error_swap_request_already_open": "Já existe um pedido de troca aberto nesta Escala.",
   "error_swap_request_not_open": "Este pedido de troca já foi encerrado.",
+  "error_undo_window_closed": "Não dá mais para desfazer: o tempo para desfazer acabou.",
   "error_swap_request_reason_too_short": "O motivo precisa ter pelo menos {min} caracteres.",
   "error_swap_request_reason_too_short_generic": "O motivo é curto demais.",
   "error_swap_request_note_too_long": "O motivo pode ter no máximo {max} caracteres.",
@@ -2577,5 +2578,11 @@
   "invitation_fact_expires": "Expira em",
   "invitation_fact_last_resent": "Último reenvio",
   "invitation_never_resent": "Nunca reenviado",
-  "invitations_open_label": "Abrir o convite para {email}"
+  "invitations_open_label": "Abrir o convite para {email}",
+  "undo_toast_action": "Desfazer",
+  "undo_toast_notice_person_one": "{names} recebe um aviso em 1 segundo.",
+  "undo_toast_notice_person_other": "{names} recebe um aviso em {count} segundos.",
+  "undo_toast_notice_people_one": "{names} recebem um aviso em 1 segundo.",
+  "undo_toast_notice_people_other": "{names} recebem um aviso em {count} segundos.",
+  "undo_toast_no_notice": "Ninguém recebe aviso."
 }

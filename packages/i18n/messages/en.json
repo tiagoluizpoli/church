@@ -1635,6 +1635,7 @@
   "error_swap_request_shift_started": "This Shift has already started, so a swap request can no longer be sent.",
   "error_swap_request_already_open": "There is already an open swap request on this Assignment.",
   "error_swap_request_not_open": "This swap request is already closed.",
+  "error_undo_window_closed": "Too late to undo: the time to undo this has ended.",
   "error_swap_request_reason_too_short": "The reason needs at least {min} characters.",
   "error_swap_request_reason_too_short_generic": "The reason is too short.",
   "error_swap_request_note_too_long": "The reason can be at most {max} characters.",
@@ -2577,5 +2578,11 @@
   "invitation_fact_expires": "Expires",
   "invitation_fact_last_resent": "Last resent",
   "invitation_never_resent": "Never resent",
-  "invitations_open_label": "Open the invitation for {email}"
+  "invitations_open_label": "Open the invitation for {email}",
+  "undo_toast_action": "Undo",
+  "undo_toast_notice_person_one": "{names} gets a notice in 1 second.",
+  "undo_toast_notice_person_other": "{names} gets a notice in {count} seconds.",
+  "undo_toast_notice_people_one": "{names} get a notice in 1 second.",
+  "undo_toast_notice_people_other": "{names} get a notice in {count} seconds.",
+  "undo_toast_no_notice": "Nobody gets a notice."
 }

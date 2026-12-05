@@ -192,3 +192,31 @@ describe('server env: object storage', () => {
     expect(await invalidIssues({ [name]: value })).toContain(name);
   });
 });
+
+describe('server env: undo window', () => {
+  it('gives the undo window 10 seconds when the value is unset', async () => {
+    expect((await parse({ UNDO_WINDOW_SECONDS: '' })).UNDO_WINDOW_SECONDS).toBe(
+      10,
+    );
+  });
+
+  it('reads the length the Platform Operator set, in whole seconds', async () => {
+    expect(
+      (await parse({ UNDO_WINDOW_SECONDS: '25' })).UNDO_WINDOW_SECONDS,
+    ).toBe(25);
+  });
+
+  it.each([
+    '0',
+    '-5',
+    '2.5',
+    '1e1',
+    ' 10',
+    '10s',
+    'ten',
+  ])('fails startup on a malformed UNDO_WINDOW_SECONDS (%s)', async (value) => {
+    expect(await invalidIssues({ UNDO_WINDOW_SECONDS: value })).toContain(
+      'UNDO_WINDOW_SECONDS',
+    );
+  });
+});

@@ -67,13 +67,14 @@ describe('deriveE2eUrlSet', () => {
 describe('process environments', () => {
   const urlSet = deriveE2eUrlSet({ env: {} });
 
-  it('gives the server its port, trusted origin, auth URL, and the e2e purpose', () => {
+  it('gives the server its port, trusted origin, auth URL, a short undo window and the e2e purpose', () => {
     expect(serverProcessEnv({ urlSet })).toEqual({
       CHURCH_EXEC_PURPOSE: 'e2e',
       PORT: '4100',
       CORS_ORIGIN: 'http://localhost:4101',
       BETTER_AUTH_URL: 'http://localhost:4100',
       DEV_EMAIL_SENDER: 'capture',
+      UNDO_WINDOW_SECONDS: '3',
     });
   });
 

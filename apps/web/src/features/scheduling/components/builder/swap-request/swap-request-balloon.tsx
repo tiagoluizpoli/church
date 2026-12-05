@@ -3,6 +3,7 @@ import { ArrowLeftRight, ChevronRight, Eye, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import './swap-request.css';
 import type {
+  PopoverOpenChangeDetails,
   SwapRequestMarkerProps,
   SwapRequestNextButtonProps,
   SwapRequestProps,
@@ -11,6 +12,7 @@ import type {
 } from './swap-request-balloon.types';
 import { useSwapRequestBoard } from './swap-request-context';
 import {
+  CoveringStrip,
   SwapRequestFlow,
   swapRequestFlowTitle,
   useStartsIn,
@@ -65,6 +67,23 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
 
 function BalloonContent({ request }: SwapRequestProps) {
   const flow = useSwapRequestFlow(request);
+  if (flow.step === 'covering') {
+    // A strip on the chip that leaves focus free for the cell's picker: no title, no Close part.
+    return (
+      <PopoverContent
+        side="bottom"
+        align="start"
+        initialFocus={false}
+        aria-label={m.swap_board_cover_strip_label({
+          name: request.volunteerName,
+        })}
+        className="w-auto max-w-[min(32rem,calc(100vw-2rem))] p-2 text-sm"
+        data-testid="swap-request-strip"
+      >
+        <CoveringStrip flow={flow} />
+      </PopoverContent>
+    );
+  }
   return (
     <PopoverContent
       side="bottom"
@@ -89,7 +108,7 @@ function BalloonContent({ request }: SwapRequestProps) {
           <X />
         </PopoverClose>
       </div>
-      <SwapRequestFlow flow={flow} />
+      <SwapRequestFlow flow={flow} anchored />
     </PopoverContent>
   );
 }
@@ -101,6 +120,8 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
     selectedSwapRequestId,
     onOpenSwapRequest,
     onCloseSwapRequest,
+    step,
+    setStep,
   } = useSwapRequestBoard();
   const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
   const tagRef = useRef<HTMLButtonElement>(null);
@@ -116,11 +137,22 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
   if (!isDesktop) {
     return <SwapRequestTag ref={tagRef} request={request} onClick={open} />;
   }
+  const covering = isOpen && step === 'covering';
+  // named-parameters-ignore: base-ui's onOpenChange signature (open, eventDetails), not ours
+  const onOpenChange = (
+    next: boolean,
+    { reason }: PopoverOpenChangeDetails,
+  ) => {
+    if (next) return open();
+    // While covering, the leader works in the cell's picker; only Esc leaves, back to the request.
+    if (!covering) return onCloseSwapRequest();
+    if (reason === 'escape-key') setStep('request');
+  };
   return (
     <Popover
       open={isOpen}
-      modal="trap-focus"
-      onOpenChange={(next) => (next ? open() : onCloseSwapRequest())}
+      modal={covering ? false : 'trap-focus'}
+      onOpenChange={onOpenChange}
     >
       <PopoverTrigger
         render={<SwapRequestTag ref={tagRef} request={request} />}

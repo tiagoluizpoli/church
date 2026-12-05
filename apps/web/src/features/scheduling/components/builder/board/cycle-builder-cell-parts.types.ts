@@ -38,6 +38,8 @@ export interface AssignmentDropTargetProps {
   disabled: boolean;
   readOnly: boolean;
   children: ReactNode;
+  /** The spot a Swap request is being covered on: its one outline. */
+  covering?: boolean;
 }
 
 export interface FailedAssignmentWrite {

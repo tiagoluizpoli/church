@@ -23,8 +23,10 @@ import { Route as AppActiveChurchIndexRouteImport } from './routes/app/_active-c
 import { Route as InvitationsChurchInvitationIdRouteImport } from './routes/invitations/church/$invitationId'
 import { Route as AppActiveChurchSchedulesRouteImport } from './routes/app/_active-church/schedules'
 import { Route as AppActiveChurchNotificationsRouteImport } from './routes/app/_active-church/notifications'
+import { Route as AppActiveChurchModulesRouteImport } from './routes/app/_active-church/modules'
 import { Route as AppActiveChurchDashboardRouteImport } from './routes/app/_active-church/dashboard'
 import { Route as AppActiveChurchChurchSettingsRouteImport } from './routes/app/_active-church/church-settings'
+import { Route as AppActiveChurchBillingRouteImport } from './routes/app/_active-church/billing'
 import { Route as AppActiveChurchAvailabilityRouteImport } from './routes/app/_active-church/availability'
 import { Route as AppActiveChurchPlanningAdminRouteImport } from './routes/app/_active-church/_planning-admin'
 import { Route as AppActiveChurchSchedulesIndexRouteImport } from './routes/app/_active-church/schedules/index'
@@ -131,6 +133,11 @@ const AppActiveChurchNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AppActiveChurchRoute,
   } as any)
+const AppActiveChurchModulesRoute = AppActiveChurchModulesRouteImport.update({
+  id: '/modules',
+  path: '/modules',
+  getParentRoute: () => AppActiveChurchRoute,
+} as any)
 const AppActiveChurchDashboardRoute =
   AppActiveChurchDashboardRouteImport.update({
     id: '/dashboard',
@@ -143,6 +150,11 @@ const AppActiveChurchChurchSettingsRoute =
     path: '/church-settings',
     getParentRoute: () => AppActiveChurchRoute,
   } as any)
+const AppActiveChurchBillingRoute = AppActiveChurchBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => AppActiveChurchRoute,
+} as any)
 const AppActiveChurchAvailabilityRoute =
   AppActiveChurchAvailabilityRouteImport.update({
     id: '/availability',
@@ -355,8 +367,10 @@ export interface FileRoutesByFullPath {
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
+  '/app/billing': typeof AppActiveChurchBillingRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/modules': typeof AppActiveChurchModulesRoute
   '/app/notifications': typeof AppActiveChurchNotificationsRoute
   '/app/schedules': typeof AppActiveChurchSchedulesRouteWithChildren
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
@@ -404,8 +418,10 @@ export interface FileRoutesByTo {
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
+  '/app/billing': typeof AppActiveChurchBillingRoute
   '/app/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/modules': typeof AppActiveChurchModulesRoute
   '/app/notifications': typeof AppActiveChurchNotificationsRoute
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
   '/app/event-templates': typeof AppActiveChurchPlanningAdminEventTemplatesRouteRouteWithChildren
@@ -452,8 +468,10 @@ export interface FileRoutesById {
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/app/_active-church/_planning-admin': typeof AppActiveChurchPlanningAdminRouteWithChildren
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
+  '/app/_active-church/billing': typeof AppActiveChurchBillingRoute
   '/app/_active-church/church-settings': typeof AppActiveChurchChurchSettingsRoute
   '/app/_active-church/dashboard': typeof AppActiveChurchDashboardRoute
+  '/app/_active-church/modules': typeof AppActiveChurchModulesRoute
   '/app/_active-church/notifications': typeof AppActiveChurchNotificationsRoute
   '/app/_active-church/schedules': typeof AppActiveChurchSchedulesRouteWithChildren
   '/invitations/church/$invitationId': typeof InvitationsChurchInvitationIdRoute
@@ -503,8 +521,10 @@ export interface FileRouteTypes {
     | '/app/select-church'
     | '/app/switch-church-confirm'
     | '/app/availability'
+    | '/app/billing'
     | '/app/church-settings'
     | '/app/dashboard'
+    | '/app/modules'
     | '/app/notifications'
     | '/app/schedules'
     | '/invitations/church/$invitationId'
@@ -552,8 +572,10 @@ export interface FileRouteTypes {
     | '/app/select-church'
     | '/app/switch-church-confirm'
     | '/app/availability'
+    | '/app/billing'
     | '/app/church-settings'
     | '/app/dashboard'
+    | '/app/modules'
     | '/app/notifications'
     | '/invitations/church/$invitationId'
     | '/app/event-templates'
@@ -599,8 +621,10 @@ export interface FileRouteTypes {
     | '/app/switch-church-confirm'
     | '/app/_active-church/_planning-admin'
     | '/app/_active-church/availability'
+    | '/app/_active-church/billing'
     | '/app/_active-church/church-settings'
     | '/app/_active-church/dashboard'
+    | '/app/_active-church/modules'
     | '/app/_active-church/notifications'
     | '/app/_active-church/schedules'
     | '/invitations/church/$invitationId'
@@ -748,6 +772,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppActiveChurchNotificationsRouteImport
       parentRoute: typeof AppActiveChurchRoute
     }
+    '/app/_active-church/modules': {
+      id: '/app/_active-church/modules'
+      path: '/modules'
+      fullPath: '/app/modules'
+      preLoaderRoute: typeof AppActiveChurchModulesRouteImport
+      parentRoute: typeof AppActiveChurchRoute
+    }
     '/app/_active-church/dashboard': {
       id: '/app/_active-church/dashboard'
       path: '/dashboard'
@@ -760,6 +791,13 @@ declare module '@tanstack/react-router' {
       path: '/church-settings'
       fullPath: '/app/church-settings'
       preLoaderRoute: typeof AppActiveChurchChurchSettingsRouteImport
+      parentRoute: typeof AppActiveChurchRoute
+    }
+    '/app/_active-church/billing': {
+      id: '/app/_active-church/billing'
+      path: '/billing'
+      fullPath: '/app/billing'
+      preLoaderRoute: typeof AppActiveChurchBillingRouteImport
       parentRoute: typeof AppActiveChurchRoute
     }
     '/app/_active-church/availability': {
@@ -1118,8 +1156,10 @@ const AppActiveChurchMinistriesMinistryIdRouteWithChildren =
 interface AppActiveChurchRouteChildren {
   AppActiveChurchPlanningAdminRoute: typeof AppActiveChurchPlanningAdminRouteWithChildren
   AppActiveChurchAvailabilityRoute: typeof AppActiveChurchAvailabilityRoute
+  AppActiveChurchBillingRoute: typeof AppActiveChurchBillingRoute
   AppActiveChurchChurchSettingsRoute: typeof AppActiveChurchChurchSettingsRoute
   AppActiveChurchDashboardRoute: typeof AppActiveChurchDashboardRoute
+  AppActiveChurchModulesRoute: typeof AppActiveChurchModulesRoute
   AppActiveChurchNotificationsRoute: typeof AppActiveChurchNotificationsRoute
   AppActiveChurchSchedulesRoute: typeof AppActiveChurchSchedulesRouteWithChildren
   AppActiveChurchIndexRoute: typeof AppActiveChurchIndexRoute
@@ -1138,8 +1178,10 @@ const AppActiveChurchRouteChildren: AppActiveChurchRouteChildren = {
   AppActiveChurchPlanningAdminRoute:
     AppActiveChurchPlanningAdminRouteWithChildren,
   AppActiveChurchAvailabilityRoute: AppActiveChurchAvailabilityRoute,
+  AppActiveChurchBillingRoute: AppActiveChurchBillingRoute,
   AppActiveChurchChurchSettingsRoute: AppActiveChurchChurchSettingsRoute,
   AppActiveChurchDashboardRoute: AppActiveChurchDashboardRoute,
+  AppActiveChurchModulesRoute: AppActiveChurchModulesRoute,
   AppActiveChurchNotificationsRoute: AppActiveChurchNotificationsRoute,
   AppActiveChurchSchedulesRoute: AppActiveChurchSchedulesRouteWithChildren,
   AppActiveChurchIndexRoute: AppActiveChurchIndexRoute,

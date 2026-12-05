@@ -4,6 +4,7 @@ import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import {
+  Blocks,
   CalendarCheck,
   CalendarRange,
   ChevronDown,
@@ -16,6 +17,7 @@ import {
   LayoutTemplate,
   Mail,
   Menu,
+  Receipt,
   Search,
   Settings,
   Users,
@@ -143,6 +145,21 @@ const NAV_ENTRIES: NavEntry[] = [
     icon: Settings,
     isVisible: (c) => c.isChurchAdmin,
   },
+  // PROTOTYPE (#1308): Módulos and Faturamento entries.
+  {
+    group: 'church',
+    label: () => 'Módulos',
+    to: '/app/modules',
+    icon: Blocks,
+    isVisible: (c) => c.isChurchAdmin,
+  },
+  {
+    group: 'church',
+    label: () => 'Faturamento',
+    to: '/app/billing',
+    icon: Receipt,
+    isVisible: (c) => c.isChurchAdmin,
+  },
 ];
 
 /** How long the page must stay without fetches before a switch's cover lifts. */
@@ -179,6 +196,8 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),
   'church-settings': () => m.nav_church_settings(),
+  modules: () => 'Módulos',
+  billing: () => 'Faturamento',
   ministry: () => m.breadcrumb_ministry(),
   operational: () => m.ministry_tab_structure(),
   sectors: () => m.ministry_tab_sectors(),

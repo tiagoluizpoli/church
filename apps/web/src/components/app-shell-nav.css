@@ -5,7 +5,8 @@
   color: color-mix(in oklab, var(--sidebar-foreground) 72%, transparent);
 }
 .nav-subheading {
-  color: color-mix(in oklab, var(--sidebar-foreground) 64%, transparent);
+  /* 64% read 4.14:1 on the sidebar at 12px regular, under WCAG AA's 4.5:1. */
+  color: color-mix(in oklab, var(--sidebar-foreground) 72%, transparent);
   padding-left: 2.875rem;
 }
 .nav-sublist {

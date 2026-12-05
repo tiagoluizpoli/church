@@ -617,6 +617,13 @@
       "when": 1796489239363,
       "tag": "0087_swap_request_cover",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796490883458,
+      "tag": "0088_swap_request_spot",
+      "breakpoints": true
     }
   ]
 }

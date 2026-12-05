@@ -4,6 +4,9 @@ import type {
   ChurchId,
   CycleId,
   MinistryId,
+  RoleId,
+  SectorId,
+  ShiftId,
   SwapRequestId,
   UndoKey,
   UserId,
@@ -13,12 +16,21 @@ import type {
   ClosedSwapRequestStatus,
   SwapRequest,
   SwapRequestCoverRestore,
+  SwapRequestStatus,
 } from '../../entities/swap-request';
 import type { TransactionContext } from './transaction-context';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
+/** The spot a request was raised on, so it still names it after its Assignment is gone. */
+export interface SwapRequestSpot {
+  shiftId: ShiftId;
+  roleId: RoleId;
+  sectorId: SectorId;
+}
+
 export interface CreateSwapRequestInput {
   swapRequest: SwapRequest;
+  spot: SwapRequestSpot;
   tx?: TransactionContext;
 }
 
@@ -103,7 +115,40 @@ export interface LeaderSwapRequestRow {
   earlierKeptAt?: Instant;
 }
 
+export interface FindSwapRequestForLeaderInput
+  extends FindSwapRequestByIdInput {
+  ministryId: MinistryId;
+}
+
+/** One request of a Ministry in any status, named by the spot it was raised on. */
+export interface LeaderSwapRequestReadRow {
+  id: SwapRequestId;
+  status: SwapRequestStatus;
+  note?: string;
+  reply?: string;
+  placedMessage?: string;
+  raisedAt: Instant;
+  closedAt?: Instant;
+  volunteerName: string;
+  /** Who took the spot, when a cover put someone in. */
+  replacementName?: string;
+  /** Who closed it. */
+  closedByName?: string;
+  eventTitle: string;
+  roleName: string;
+  sectorName: string;
+  shiftId: ShiftId;
+  roleId: RoleId;
+  sectorId: SectorId;
+  startsAt: Instant;
+  endsAt: Instant;
+}
+
 export interface SwapRequestRepository {
+  /** Any request of the Ministry, resolved ones included; null when its spot is unknown or in another Ministry. */
+  findForLeader(
+    input: FindSwapRequestForLeaderInput,
+  ): Promise<LeaderSwapRequestReadRow | null>;
   /** The Ministry's open requests, plus expired ones until their Shift ends. */
   listForLeader(
     input: ListLeaderSwapRequestsInput,

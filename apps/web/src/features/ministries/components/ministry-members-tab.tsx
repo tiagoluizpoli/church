@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
   MinistryMemberProps,
@@ -107,13 +108,21 @@ function MemberCard({ member }: MinistryMemberProps) {
     <Link
       to="/app/people/$memberId"
       params={{ memberId: member.id }}
-      className="surface-subtle workspace-panel block min-h-11 space-y-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="surface-subtle workspace-panel flex min-h-11 items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <MemberName member={member} />
-      <p className="text-muted-foreground text-sm">
-        {levelLabel(member.ministryAccessLevel)}
-      </p>
-      <MemberRoles member={member} />
+      <div className="min-w-0 flex-1 space-y-2">
+        <MemberName member={member} />
+        <p className="break-all text-muted-foreground text-sm">
+          {member.email}
+        </p>
+        <p className="text-sm">{levelLabel(member.ministryAccessLevel)}</p>
+        <MemberRoles member={member} />
+      </div>
+      {/* The whole card opens the person; the chevron says so. */}
+      <ChevronRight
+        aria-hidden="true"
+        className="size-5 shrink-0 text-muted-foreground"
+      />
     </Link>
   );
 }

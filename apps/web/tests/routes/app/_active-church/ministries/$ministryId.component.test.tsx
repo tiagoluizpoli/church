@@ -793,14 +793,17 @@ describe('/app/ministries/$ministryId/members', () => {
     ).toBeNull();
   });
 
-  it('opens the person from a phone card', async () => {
+  it('opens the person from a phone card that shows the email', async () => {
     asAdmin();
     const user = userEvent.setup();
     const { router } = renderWorkspace('/members');
     await membersTable();
 
     const cards = screen.getByTestId('ministry-members-mobile-list');
-    await user.click(within(cards).getByRole('link', { name: /Ana Souza/ }));
+    const card = within(cards).getByRole('link', { name: /Ana Souza/ });
+    // The email tells two people with one name apart on a phone too.
+    expect(within(card).getByText('m-ana@church.test')).toBeVisible();
+    await user.click(card);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/app/people/m-ana'),
     );

@@ -141,10 +141,10 @@ export function RevokeDialog({ item, open, onOpenChange }: RevokeDialogProps) {
 
 function accessLabel(item: GrantsProps['item']): string | null {
   if (item.ministryAccessLevel === 'leader') {
-    return m.ministry_invitation_access_leader();
+    return m.ministry_access_level_leader();
   }
   if (item.ministryAccessLevel === 'volunteer') {
-    return m.ministry_invitation_access_volunteer();
+    return m.ministry_access_level_volunteer();
   }
   return null;
 }

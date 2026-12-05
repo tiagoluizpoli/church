@@ -209,9 +209,11 @@ export function RolePicker({
  */
 export function InviteDialog({
   initialEmail,
-  ministryOnly = false,
+  initialMinistryId,
+  ministryOnly: ministryOnlyProp = false,
   onSuccess,
 }: InviteDialogProps = {}) {
+  const ministryOnly = ministryOnlyProp || initialMinistryId !== undefined;
   const { isChurchAdmin } = useCallerCapabilities();
   const { churchTimezone } = useTimezone();
   const queryClient = useQueryClient();
@@ -220,7 +222,7 @@ export function InviteDialog({
   const ministries = ministriesQuery.data?.ministries ?? [];
 
   const [email, setEmail] = useState('');
-  const [ministryId, setMinistryId] = useState('');
+  const [ministryId, setMinistryId] = useState(initialMinistryId ?? '');
   const [inviteAs, setInviteAs] = useState<InviteAs>('volunteer');
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -315,10 +317,20 @@ export function InviteDialog({
         size={isMobile ? 'touch' : 'default'}
         onClick={() => {
           if (initialEmail !== undefined) setEmail(initialEmail);
+          if (
+            initialMinistryId !== undefined &&
+            initialMinistryId !== ministryId
+          ) {
+            setMinistryId(initialMinistryId);
+            // Roles belong to one Ministry; never carry them over.
+            setRoleIds([]);
+          }
           setOpen(true);
         }}
       >
-        {ministryOnly ? m.people_invite_open() : m.invitations_invite_open()}
+        {ministryOnlyProp
+          ? m.people_invite_open()
+          : m.invitations_invite_open()}
       </Button>
       <ResponsiveFormSurface
         open={open}

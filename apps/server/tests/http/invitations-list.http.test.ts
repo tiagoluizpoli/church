@@ -964,7 +964,7 @@ describe('GET /api/v1/invitations — resends', () => {
     expect({
       small: small.map(({ statements }) => statements),
       large: large.map(({ statements }) => statements),
-    }).toEqual({ small: [11, 11], large: [11, 11] });
+    }).toEqual({ small: [10, 10], large: [10, 10] });
   });
 });
 
@@ -975,7 +975,7 @@ async function seedChurch(id: string) {
 
 describe('GET /api/v1/invitations — pagination', () => {
   beforeEach(async () => {
-    // Equal creation instants across both kinds force the kind/id tie-break.
+    // Equal expiries across both kinds force the kind/id tie-break.
     const tie = new Date('2026-11-01T09:00:00.000Z');
     for (let n = 0; n < 4; n++) {
       await churchOffer({
@@ -995,13 +995,23 @@ describe('GET /api/v1/invitations — pagination', () => {
       ministryId: fx.kidsId,
       inviteeUserId: fx.userIds.member,
       createdAt: new Date('2026-11-01T12:00:00.000Z'),
+      expiresAt: new Date('2026-11-10T12:00:00.000Z'),
     });
   });
 
-  it('walks every row exactly once in a stable newest-first order and clears the cursor at the end', async () => {
+  it('breaks equal expiries by kind then id, walks every row exactly once and clears the cursor at the end', async () => {
     signIn('admin');
     const all = (await list('?limit=50')).items;
-    expect(new Set(all.map((i) => `${i.kind}:${i.id}`)).size).toBe(all.length);
+    const tied = all.filter((i) => i.ministryId !== fx.kidsId);
+    const ministryIds = tied
+      .filter((i) => i.kind === 'ministry')
+      .map((i) => i.id)
+      .sort();
+    expect(all.map((i) => `${i.kind}:${i.id}`)).toEqual([
+      ...[0, 1, 2, 3].map((n) => `church:ci-tie-${n}`),
+      ...ministryIds.map((id) => `ministry:${id}`),
+      `ministry:${all.find((i) => i.ministryId === fx.kidsId)?.id}`,
+    ]);
 
     const seen: string[] = [];
     let cursor: string | undefined;
@@ -1017,7 +1027,6 @@ describe('GET /api/v1/invitations — pagination', () => {
     } while (cursor);
 
     expect(seen).toEqual(all.map((i) => `${i.kind}:${i.id}`));
-    expect(all[0]?.ministryId).toBe(fx.kidsId);
   });
 
   it('refuses a malformed cursor and an over-limit page', async () => {
@@ -1121,8 +1130,8 @@ describe('GET /api/v1/invitations — filters and history', () => {
     signIn('admin');
     const open = (await list()).items;
     expect(open.map((r) => [r.email, r.displayStatus])).toEqual([
-      ['fresh@inv.test', 'pending'],
       ['late@inv.test', 'expired'],
+      ['fresh@inv.test', 'pending'],
       ['member@inv.test', 'pending'],
     ]);
     const pending = (await list('?status=pending')).items;
@@ -1144,11 +1153,27 @@ describe('GET /api/v1/invitations — filters and history', () => {
     expect(
       closed.map((r) => [r.kind, r.email, r.status, r.displayStatus]),
     ).toEqual([
-      ['church', 'gone@inv.test', 'canceled', 'closed'],
-      ['church', 'old@inv.test', 'rejected', 'closed'],
       ['church', 'no@inv.test', 'rejected', 'closed'],
       ['ministry', 'member@inv.test', 'canceled', 'closed'],
       ['ministry', 'volunteer@inv.test', 'rejected', 'closed'],
+      ['church', 'gone@inv.test', 'canceled', 'closed'],
+      ['church', 'old@inv.test', 'rejected', 'closed'],
+    ]);
+  });
+
+  it('lists expired first, then pending by expiry, then closed newest first with unstamped rows last', async () => {
+    signIn('admin');
+    const all = (await list('?status=pending,expired,closed')).items;
+    expect(all.map((r) => [r.kind, r.email, r.displayStatus])).toEqual([
+      ['church', 'late@inv.test', 'expired'],
+      ['church', 'fresh@inv.test', 'pending'],
+      ['ministry', 'member@inv.test', 'pending'],
+      ['church', 'no@inv.test', 'closed'],
+      ['ministry', 'member@inv.test', 'closed'],
+      ['ministry', 'volunteer@inv.test', 'closed'],
+      // No recorded decline or revoke stamp: last, by kind then id.
+      ['church', 'gone@inv.test', 'closed'],
+      ['church', 'old@inv.test', 'closed'],
     ]);
   });
 
@@ -1158,11 +1183,11 @@ describe('GET /api/v1/invitations — filters and history', () => {
       (await list(query)).items.map((r) => r.email);
     expect(await emails('?status=expired,closed')).toEqual([
       'late@inv.test',
-      'gone@inv.test',
-      'old@inv.test',
       'no@inv.test',
       'member@inv.test',
       'volunteer@inv.test',
+      'gone@inv.test',
+      'old@inv.test',
     ]);
     expect(await emails('?status=pending,closed')).toHaveLength(7);
     expect(await emails('?status=closed,pending,closed')).toHaveLength(7);
@@ -1195,7 +1220,7 @@ describe('GET /api/v1/invitations — filters and history', () => {
     ).toHaveLength(0);
     expect(
       (await list('?status=closed&invitedAs=admin')).items.map((r) => r.email),
-    ).toEqual(['gone@inv.test', 'old@inv.test', 'no@inv.test']);
+    ).toEqual(['no@inv.test', 'gone@inv.test', 'old@inv.test']);
     expect((await list('?status=closed&email=GONE@')).items).toHaveLength(1);
     // Ministry rows match the addressed user's email; wildcards are literal.
     expect(
@@ -1248,10 +1273,10 @@ describe('GET /api/v1/invitations — filters and history', () => {
     const second = await list(`${all}&cursor=${first.body.nextCursor}`);
     const third = await list(`${all}&cursor=${second.body.nextCursor}`);
     const items = [...first.items, ...second.items, ...third.items];
-    expect(items).toHaveLength(8);
     expect(third.body.nextCursor).toBeUndefined();
-    expect(new Set(items.map((r) => r.displayStatus))).toEqual(
-      new Set(['pending', 'expired', 'closed']),
+    const whole = (await list('?status=pending,expired,closed')).items;
+    expect(items.map((r) => `${r.kind}:${r.id}`)).toEqual(
+      whole.map((r) => `${r.kind}:${r.id}`),
     );
     expect(new Set(items.map((r) => `${r.kind}:${r.id}`)).size).toBe(8);
   });

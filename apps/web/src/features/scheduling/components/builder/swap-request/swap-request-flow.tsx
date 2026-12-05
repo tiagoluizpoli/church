@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import './swap-request.css';
 import type {
   LeaderSwapRequest,
+  SwapRequestFacts,
+  SwapRequestFactsProps,
   SwapRequestProps,
 } from './swap-request-balloon.types';
 import { useSwapRequestBoard } from './swap-request-context';
@@ -34,7 +36,9 @@ import { adminApi } from '@/utils/api-instances';
 export const firstName = (name: string) => name.split(' ')[0] ?? name;
 
 /** "em 3 dias", "em 5 horas"; empty once the Shift has started. */
-export function useStartsIn(request: LeaderSwapRequest): string {
+export function useStartsIn(
+  request: Pick<SwapRequestFacts, 'startsAt'>,
+): string {
   const { churchTimezone: timeZone } = useTimezone();
   return startsIn({ startTime: request.startsAt, timeZone }) ?? '';
 }
@@ -75,9 +79,11 @@ const SWAP_QUERY_KEYS = [
   CYCLE_BUILDER_QUERY_KEY,
   ['prepare-schedules'],
   ['assignment-detail'],
+  ['ministry-swap-request'],
 ];
 
-function Facts({ request }: SwapRequestProps) {
+/** Who, where and when; shared by the open request and its read-only outcome. */
+export function Facts({ request }: SwapRequestFactsProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const soon = useStartsIn(request);
   const when = formatInstantRangeOf({
@@ -103,7 +109,7 @@ function Facts({ request }: SwapRequestProps) {
 }
 
 function LookingMark({ request }: SwapRequestProps) {
-  const { ministryId } = useSwapRequestBoard();
+  const { ministryId, onStale } = useSwapRequestBoard();
   const { churchTimezone: timeZone } = useTimezone();
   const queryClient = useQueryClient();
   const { looking } = request;
@@ -113,6 +119,10 @@ function LookingMark({ request }: SwapRequestProps) {
       mine
         ? adminApi.unmarkSwapRequest(ministryId, request.id)
         : adminApi.markSwapRequest(ministryId, request.id),
+    // Someone resolved it meanwhile: show what happened instead.
+    onError: (error) => {
+      if (isStaleRequest(error)) onStale(request.id);
+    },
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: ['ministry-swap-requests'] }),
   });
@@ -143,7 +153,7 @@ function LookingMark({ request }: SwapRequestProps) {
               : m.swap_board_mark()}
         </Button>
       </div>
-      {mark.isError ? (
+      {mark.isError && !isStaleRequest(mark.error) ? (
         <p role="alert" className="text-destructive text-xs">
           {m.swap_board_mark_error()}
         </p>
@@ -165,27 +175,29 @@ function useSwapRequestUndo({ request }: SwapRequestProps) {
     );
   // Runs after the balloon closed, so it lives outside the step's mutation.
   const undo = async (undoKey: string) => {
+    let reopened = false;
     try {
       await adminApi.undoSwapRequest(ministryId, request.id, { undoKey });
       for (const [shiftRequirementId, spot] of covered)
         if (spot.requestId === request.id)
           setCovered({ shiftRequirementId, spot: null });
-      onOpenSwapRequest(request.id);
+      reopened = true;
     } catch (error) {
       toast.error(
         isConflict(error)
           ? m.swap_board_undo_refused()
           : m.swap_board_undo_error(),
       );
-    } finally {
-      await refresh();
     }
+    await refresh();
+    // After the list is read again, so the reopened request opens as open, not as its outcome.
+    if (reopened) onOpenSwapRequest(request.id);
   };
   return { refresh, undo };
 }
 
 function KeepStep({ flow }: SwapRequestFlowProps) {
-  const { ministryId, onCloseSwapRequest } = useSwapRequestBoard();
+  const { ministryId, onCloseSwapRequest, onStale } = useSwapRequestBoard();
   const { request, draft, setDraft, setStep } = flow;
   const { refresh, undo } = useSwapRequestUndo({ request });
   const first = firstName(request.volunteerName);
@@ -203,11 +215,9 @@ function KeepStep({ flow }: SwapRequestFlowProps) {
       });
       onCloseSwapRequest();
     },
-    // A stale request (409/404): say so, close, and refetch so the board shows the current state.
+    // Someone else resolved it, or the Volunteer withdrew (409/404): show what happened.
     onError: (error) => {
-      if (!isStaleRequest(error)) return;
-      toast.error(m.swap_board_keep_stale());
-      onCloseSwapRequest();
+      if (isStaleRequest(error)) onStale(request.id);
     },
     onSettled: refresh,
   });
@@ -287,7 +297,8 @@ export function CoveringStrip({ flow }: SwapRequestFlowProps) {
 }
 
 function ConfirmStep({ flow }: SwapRequestFlowProps) {
-  const { ministryId, onCloseSwapRequest, onCovered } = useSwapRequestBoard();
+  const { ministryId, onCloseSwapRequest, onCovered, onStale } =
+    useSwapRequestBoard();
   const { churchTimezone: timeZone } = useTimezone();
   const {
     request,
@@ -330,11 +341,10 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
       clearDrafts();
       onCloseSwapRequest();
     },
-    // A request someone else resolved (409/404): say so, close, and refetch.
+    // A request someone else resolved (409/404): show what happened.
     onError: (error) => {
-      if (!isStaleRequest(error) || isHardConstraint(error)) return;
-      toast.error(m.swap_board_keep_stale());
-      onCloseSwapRequest();
+      if (isStaleRequest(error) && !isHardConstraint(error))
+        onStale(request.id);
     },
     onSettled: refresh,
   });

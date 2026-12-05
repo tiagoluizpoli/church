@@ -6,7 +6,10 @@ import {
   useMemo,
   useState,
 } from 'react';
-import type { LeaderSwapRequest } from './swap-request-balloon.types';
+import type {
+  LeaderSwapRequest,
+  SwapRequestOutcome,
+} from './swap-request-balloon.types';
 import type {
   CoveredInput,
   CoveredSpot,
@@ -28,6 +31,12 @@ interface SwapRequestBoardContextValue extends SwapRequestCoverState {
   onCloseSwapRequest: () => void;
   /** Marks the spot a confirmed cover changed. */
   onCovered: (input: CoveredInput) => void;
+  /** An action found the request no longer open: show its outcome instead. */
+  onStale: (swapRequestId: string) => void;
+  /** The selected request when it is no longer open, read for its outcome. */
+  outcome?: SwapRequestOutcome;
+  /** The requirement (cell) the outcome anchors on, when its spot is on the board. */
+  outcomeAnchor?: string;
 }
 
 const EMPTY: SwapRequestBoardContextValue = {
@@ -36,6 +45,7 @@ const EMPTY: SwapRequestBoardContextValue = {
   onOpenSwapRequest: () => undefined,
   onCloseSwapRequest: () => undefined,
   onCovered: () => undefined,
+  onStale: () => undefined,
   step: 'request',
   setStep: () => undefined,
   setPick: () => undefined,

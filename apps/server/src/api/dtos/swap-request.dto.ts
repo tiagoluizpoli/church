@@ -75,3 +75,29 @@ export const leaderSwapRequestsResponseSchema = z.object({
     }),
   ),
 });
+
+/** One request in any status: its spot, outcome, who resolved it and the messages. */
+export const leaderSwapRequestReadSchema = z.object({
+  id: z.string(),
+  status: z.enum(['open', 'covered', 'kept', 'withdrawn', 'expired']),
+  volunteerName: z.string(),
+  eventTitle: z.string(),
+  roleName: z.string(),
+  sectorName: z.string(),
+  shiftId: z.string(),
+  roleId: z.string(),
+  sectorId: z.string(),
+  startsAt: instantSchema,
+  endsAt: instantSchema,
+  note: z.string().optional(),
+  raisedAt: instantSchema,
+  /** Who took the spot; a covered request without it left the spot open. */
+  coveredBy: z.string().optional(),
+  /** Who closed it; absent while open and for an expired request. */
+  resolvedBy: z.string().optional(),
+  resolvedAt: instantSchema.optional(),
+  /** The leader's message to the requester. */
+  reply: z.string().optional(),
+  /** The leader's message to the person who took the spot. */
+  placedMessage: z.string().optional(),
+});

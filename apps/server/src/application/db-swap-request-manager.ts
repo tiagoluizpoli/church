@@ -218,7 +218,19 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         tx,
       });
       if (open) throw new SwapRequestAlreadyOpenError();
-      await this.swapRequestRepo.create({ swapRequest, tx });
+      const requirement = requirements.find(
+        ({ id }) => id === assignment.shiftRequirementId,
+      );
+      if (!requirement) throw new SwapRequestUnpublishedError();
+      await this.swapRequestRepo.create({
+        swapRequest,
+        spot: {
+          shiftId,
+          roleId: assignment.roleId,
+          sectorId: requirement.sectorId,
+        },
+        tx,
+      });
       const to = await this.recipients.ministryLeadersOrAdmins({
         tx,
         churchId,
@@ -240,11 +252,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
             eventTitle: event.title,
             roleName:
               roles.find((role) => role.id === assignment.roleId)?.name ?? '',
-            sectorName:
-              requirements.find(
-                (requirement) =>
-                  requirement.id === assignment.shiftRequirementId,
-              )?.sectorName ?? '',
+            sectorName: requirement.sectorName,
             startsAt: shift.startTime,
             endsAt: shift.endTime,
           },

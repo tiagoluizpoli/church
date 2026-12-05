@@ -1,5 +1,12 @@
 import type { Instant } from '@church/time';
-import type { ChurchId, CycleId, MinistryId, UserId } from '../../branded-ids';
+import type {
+  ChurchId,
+  CycleId,
+  MinistryId,
+  SwapRequestId,
+  UserId,
+} from '../../branded-ids';
+import type { SwapRequestStatus } from '../../entities/swap-request';
 import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
 
 export interface ListLeaderSwapRequestsCommand {
@@ -46,10 +53,43 @@ export interface LeaderSwapRequestsView {
   schedules: ScheduleSwapRequests[];
 }
 
+export interface ReadLeaderSwapRequestCommand {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  swapRequestId: SwapRequestId;
+}
+
+/** One request of the Ministry in any status, for the read-only outcome. */
+export interface LeaderSwapRequestRead {
+  id: string;
+  /** `expired` also for a request still open once its Shift started. */
+  status: SwapRequestStatus;
+  volunteerName: string;
+  eventTitle: string;
+  roleName: string;
+  sectorName: string;
+  shiftId: string;
+  roleId: string;
+  sectorId: string;
+  startsAt: Instant;
+  endsAt: Instant;
+  note?: string;
+  raisedAt: Instant;
+  coveredBy?: string;
+  resolvedBy?: string;
+  resolvedAt?: Instant;
+  reply?: string;
+  placedMessage?: string;
+}
+
 export interface ISwapRequestListManager {
   listForLeader(
     input: ListLeaderSwapRequestsCommand,
   ): Promise<LeaderSwapRequestsView>;
+  /** Throws `NotFoundError` for an unknown request or one of another Ministry. */
+  readForLeader(
+    input: ReadLeaderSwapRequestCommand,
+  ): Promise<LeaderSwapRequestRead>;
 }
 
 export interface DbSwapRequestListManagerDependencies {

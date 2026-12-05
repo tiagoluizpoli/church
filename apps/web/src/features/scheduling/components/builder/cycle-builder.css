@@ -1,0 +1,166 @@
+/* The scheduling board's one-off styles: utilities no screen but the board uses, moved out of the entry
+   stylesheet's gzip budget (validate:bundle-budget) and loaded with the board's route chunk. Each rule
+   restates the Tailwind utility it replaces, value for value; yellow-500/600 are inlined because the entry
+   no longer emits their theme variables. Unlayered, so each wins over the layered utilities it used to beat. */
+
+/* Board grid: the edge fades while it scrolls sideways (both edges, or only the start). */
+.builder-board-fade-both {
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #0000,
+    #000 2rem calc(100% - 2rem),
+    #0000
+  );
+  mask-image: linear-gradient(90deg, #0000, #000 2rem calc(100% - 2rem), #0000);
+}
+.builder-board-fade-start {
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 2rem);
+  mask-image: linear-gradient(90deg, #0000, #000 2rem);
+}
+/* The board's Card, flat. */
+.builder-board-flat {
+  --tw-shadow: 0 0 #0000;
+  box-shadow:
+    var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+    var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+}
+
+/* A cell where the selected person said they can't serve (dashed) or lacks the Role (dotted). */
+.builder-cell-unavailable,
+.builder-cell-unqualified {
+  --tw-outline-style: dashed;
+  outline-style: dashed;
+  outline-width: 2px;
+  outline-color: var(--color-yellow-700);
+}
+.builder-cell-unqualified {
+  --tw-outline-style: dotted;
+  outline-style: dotted;
+}
+.builder-cell-unavailable:is(.dark *),
+.builder-cell-unqualified:is(.dark *) {
+  outline-color: var(--color-yellow-400);
+}
+
+@media (hover: hover) {
+  .builder-chip:hover {
+    background-color: var(--color-muted);
+  }
+  @supports (color: color-mix(in lab, red, red)) {
+    .builder-chip:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--color-muted) 50%,
+        transparent
+      );
+    }
+  }
+  .builder-rail-icon-button:hover {
+    background-color: var(--color-foreground);
+  }
+  @supports (color: color-mix(in lab, red, red)) {
+    .builder-rail-icon-button:hover {
+      background-color: color-mix(
+        in oklab,
+        var(--color-foreground) 10%,
+        transparent
+      );
+    }
+  }
+}
+
+/* The picker's and suggestions' fit badges. */
+.builder-fit-unavailable {
+  border-color: #edb20059;
+  background-color: #edb2001a;
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .builder-fit-unavailable {
+    border-color: color-mix(
+      in oklab,
+      oklch(79.5% 0.184 86.047) 35%,
+      transparent
+    );
+    background-color: color-mix(
+      in oklab,
+      oklch(79.5% 0.184 86.047) 10%,
+      transparent
+    );
+  }
+}
+.builder-fit-conflict {
+  border-color: var(--color-destructive);
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .builder-fit-conflict {
+    border-color: color-mix(
+      in oklab,
+      var(--color-destructive) 35%,
+      transparent
+    );
+  }
+}
+
+/* The work bar's answers meter. */
+.builder-work-bar-meter {
+  grid-template-columns: auto minmax(4rem, 1fr) auto auto;
+}
+@media not all and (width >= 64rem) {
+  .builder-work-bar-meter {
+    order: -9999;
+  }
+}
+
+/* Volunteer rail. */
+@media (width >= 80rem) {
+  .builder-rail {
+    width: calc(var(--spacing) * 95);
+  }
+  .builder-rail-covering {
+    height: auto;
+  }
+  .builder-rail-list {
+    height: calc(100vh - 16rem);
+  }
+}
+.builder-rail-count {
+  background-color: var(--color-primary);
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .builder-rail-count {
+    background-color: color-mix(
+      in oklab,
+      var(--color-primary) 15%,
+      transparent
+    );
+  }
+}
+/* Only one of the card's close-set tooltips on screen: hide on close, no exit fade. */
+.builder-rail-tooltip:where([data-state="closed"]),
+.builder-rail-tooltip:where([data-closed]:not([data-closed="false"])) {
+  display: none;
+}
+.builder-rail-grip {
+  margin: calc(var(--spacing) * -1.5);
+}
+.builder-rail-grip-touch {
+  margin: calc(var(--spacing) * -3.5);
+}
+.builder-rail-corner {
+  margin-bottom: calc(var(--spacing) * -1.5);
+}
+.builder-rail-corner-touch {
+  margin-right: calc(var(--spacing) * -3);
+}
+.builder-rail-pick-unavailable {
+  border-color: #cd890080;
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .builder-rail-pick-unavailable {
+    border-color: color-mix(
+      in oklab,
+      oklch(68.1% 0.162 75.834) 50%,
+      transparent
+    );
+  }
+}

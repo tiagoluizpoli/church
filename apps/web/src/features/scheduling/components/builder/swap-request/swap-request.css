@@ -25,3 +25,7 @@
 .swap-request-info-icon {
   margin-top: 1px;
 }
+/* The covering strip on the chip: as wide as its one line needs, never past the viewport. */
+.swap-request-strip {
+  max-width: min(32rem, 100vw - 2rem);
+}

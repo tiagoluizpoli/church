@@ -18,6 +18,7 @@ import type {
 import { buttonVariants } from '@/components/ui/button';
 import { usePriority } from '@/features/home/hooks/use-priority';
 import { priorityRole } from '@/features/home/lib/priority';
+import { NO_MINISTRY } from '@/features/people/people-queries';
 import { cn } from '@/lib/utils';
 import { pluralMessage } from '@/shared/utils/plural';
 
@@ -118,7 +119,7 @@ function priorityContent({ priority }: PriorityContentInput): PriorityContent {
         action: (
           <Link
             to="/app/people"
-            search={{ withoutMinistry: true }}
+            search={{ ministryId: NO_MINISTRY }}
             className={actionClass}
           >
             {m.home_priority_see_people()}

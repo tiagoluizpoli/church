@@ -11994,10 +11994,8 @@ export type ListPeopleParams = {
    * @maxLength 254
    */
   search?: string;
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
-  ministryId?: string;
+  ministryId?: 'none' | string;
   access?: ListPeopleAccess;
-  withoutMinistry?: string;
   cursor?: string;
   /**
    * @minimum 1

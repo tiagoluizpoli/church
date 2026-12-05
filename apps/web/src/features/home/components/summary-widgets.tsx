@@ -31,6 +31,7 @@ import { HomeWidget } from '@/features/home/components/home-widget';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { notificationQueryKey } from '@/features/notifications/lib/notification-cache';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
+import { NO_MINISTRY } from '@/features/people/people-queries';
 import {
   adminApi,
   invitationsApi,
@@ -148,7 +149,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             count: people.data.counts.withoutMinistry,
             link: linkOptions({
               to: '/app/people',
-              search: { withoutMinistry: true },
+              search: { ministryId: NO_MINISTRY },
             }),
             Icon: UserX,
           },

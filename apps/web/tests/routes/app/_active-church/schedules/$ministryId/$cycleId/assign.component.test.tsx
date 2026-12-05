@@ -2036,6 +2036,7 @@ describe('Assign board route: swap request tags and balloon', () => {
       return dialog;
     };
     const pickCarla = async (user: ReturnType<typeof userEvent.setup>) => {
+      await openChipPicker(user);
       const picker = await screen.findByTestId('assignment-picker');
       await user.click(
         await within(picker).findByRole('button', { name: /Carla Dias/ }),
@@ -2059,11 +2060,22 @@ describe('Assign board route: swap request tags and balloon', () => {
           name: m.swap_board_cover_action({ name: 'Ana' }),
         }),
       );
+      await screen.findByTestId('swap-request-strip');
       return user;
+    }
+    /** The covered chip's own picker, opened from the chip as anywhere on the board. */
+    async function openChipPicker(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        within(screen.getByTestId('cycle-assignment-assignment-ana')).getByRole(
+          'button',
+          { name: 'ana' },
+        ),
+      );
     }
 
     it('shrinks the balloon to a strip on the one outlined chip, and the cell picker chooses who comes in', async () => {
       await startCovering();
+      await screen.findByTestId('swap-request-strip');
 
       const strip = await screen.findByTestId('swap-request-strip');
       expect(
@@ -2078,12 +2090,20 @@ describe('Assign board route: swap request tags and balloon', () => {
         }),
       ).toBeVisible();
       expect(screen.queryByTestId('swap-request-balloon')).toBeNull();
+      const user = userEvent.setup();
+      await openChipPicker(user);
       expect(
         await within(await screen.findByTestId('assignment-picker')).findByRole(
           'button',
           { name: /Carla Dias/ },
         ),
       ).toBeInTheDocument();
+      // Only the cover takes Ana off: the picker offers no bare removal while covering.
+      expect(
+        within(screen.getByTestId('assignment-picker')).queryByRole('button', {
+          name: m.builder_ui_unassign(),
+        }),
+      ).toBeNull();
       // One outline: the chip being covered, not the cell's focus too.
       expect(
         screen.getByTestId('cycle-assignment-assignment-ana'),

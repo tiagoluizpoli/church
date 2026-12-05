@@ -6,7 +6,7 @@ import {
   RotateCcwIcon,
   XIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { isOptimisticAssignmentId } from '../../../hooks/use-cycle-builder.optimistic';
 import { AssignmentChip } from '../assignment/assignment-chip';
 import { AssignmentPicker } from '../assignment/assignment-picker';
@@ -54,10 +54,6 @@ export function AssignmentButton({
   const covering = coveringAssignmentId === assignment.id;
   const swappedNow =
     covered.get(shiftRequirementId)?.volunteerId === assignment.volunteerId;
-  // Trocar opens this cell's picker: it is the list the covering strip points at.
-  useEffect(() => {
-    if (covering) setOpen(true);
-  }, [covering]);
   const chip = (
     <AssignmentChip
       readOnly={isPending || !isEditable}
@@ -111,9 +107,10 @@ export function AssignmentButton({
           volunteers={pickerVolunteers}
           hasAssignment
           onSelect={(volunteerId) => onSelect({ volunteerId })}
-          onRemove={onRemove}
-          moveTargets={moveTargets}
-          onMove={onMove}
+          // While covering, only the cover takes the requester off: Só tirar, not a bare removal or move.
+          onRemove={covering ? undefined : onRemove}
+          moveTargets={covering ? undefined : moveTargets}
+          onMove={covering ? undefined : onMove}
         />
       )}
       {swappedNow ? (

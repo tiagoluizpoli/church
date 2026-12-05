@@ -79,7 +79,7 @@ A part of the product that only serves other Modules, such as notifications or e
 _Avoid_: Core, shared module, infrastructure, plugin
 
 **Member Range** (pt-BR: Faixa de membros):
-The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the count taken when the Bill is issued decides the range for that Bill, so a change only reaches the next one.
+The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the count taken when the Bill is issued decides the range for that Bill, so a change only reaches the next one. There are six ranges: up to 150, 151–500, 501–1,000, 1,001–2,000, 2,001–5,000 and over 5,000.
 _Avoid_: Tier, plan size, seat count
 
 **Finance** (pt-BR: Financeiro):

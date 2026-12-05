@@ -225,7 +225,7 @@ describe('HomePage', () => {
     expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
   });
 
-  it('groups Home by role, in the sidebar order, each Priority in its own section', async () => {
+  it('groups Home by role, in its own order, each Priority in its own section', async () => {
     givenCapabilities({ isChurchAdmin: true, hasVolunteerMembership: true });
     renderHomePage();
     await screen.findByRole('heading', { name: m.home_priority() });
@@ -234,9 +234,9 @@ describe('HomePage', () => {
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual([
-      m.nav_group_serving(),
-      m.nav_group_scheduling(),
-      m.nav_group_church(),
+      m.home_role_serving_title(),
+      m.home_role_scheduling_title(),
+      m.home_role_church_title(),
     ]);
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
@@ -267,7 +267,7 @@ describe('HomePage', () => {
 
     const title = await screen.findByRole('heading', {
       level: 2,
-      name: m.nav_group_serving(),
+      name: m.home_role_serving_title(),
     });
     expect(title.closest('header')).toHaveClass('sr-only');
   });

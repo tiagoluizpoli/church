@@ -150,7 +150,7 @@ describe('CommandPalette (#219, right-sized from search.spec.ts)', () => {
     expect(
       screen.getByRole('link', {
         name: new RegExp(
-          m.shell_search_go_to({ label: m.nav_group_scheduling() }),
+          m.shell_search_go_to({ label: m.shell_search_scheduling() }),
         ),
       }),
     ).toBeVisible();

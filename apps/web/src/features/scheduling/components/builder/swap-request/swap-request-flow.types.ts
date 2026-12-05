@@ -73,6 +73,6 @@ export interface SwapRequestFlowState {
 
 export interface SwapRequestFlowProps {
   flow: SwapRequestFlowState;
-  /** Anchored on its Assignment on the board, where the cell's picker can cover it. */
+  /** Its Assignment is on the board, where the cell's picker or the rail can cover it. */
   anchored?: boolean;
 }

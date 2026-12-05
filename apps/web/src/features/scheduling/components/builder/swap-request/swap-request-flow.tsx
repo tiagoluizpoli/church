@@ -15,6 +15,7 @@ import type {
   SwapRequestFlowState,
 } from './swap-request-flow.types';
 import { Button } from '@/components/ui/button';
+import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,6 +26,7 @@ import {
   isHardConstraint,
   isStaleRequest,
 } from '@/features/volunteers/lib/http-status';
+import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/shared/components/undo-toast';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
@@ -114,6 +116,8 @@ function LookingMark({ request }: SwapRequestProps) {
   const queryClient = useQueryClient();
   const { looking } = request;
   const mine = Boolean(looking?.isMine);
+  // 14px small print in the phone sheet, 12px in the desktop balloon.
+  const small = useFormControlSize() === 'touch' ? 'text-sm' : 'text-xs';
   const mark = useMutation({
     mutationFn: () =>
       mine
@@ -137,7 +141,7 @@ function LookingMark({ request }: SwapRequestProps) {
   return (
     <div className="space-y-2 border-t pt-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-muted-foreground text-xs">{hint}</p>
+        <p className={cn('text-muted-foreground', small)}>{hint}</p>
         <Button
           type="button"
           variant={mine ? 'secondary' : 'ghost'}
@@ -285,6 +289,28 @@ export function CoveringStrip({ flow }: SwapRequestFlowProps) {
         type="button"
         variant="outline"
         size="sm"
+        onClick={() => {
+          setPick(null);
+          setStep('confirm');
+        }}
+      >
+        {m.swap_board_cover_only_remove()}
+      </Button>
+    </div>
+  );
+}
+
+/** While covering in the phone sheet: the board's rail (ranked, with Escolher) moves in here. */
+function SheetCovering({ flow }: SwapRequestFlowProps) {
+  const { setSheetRail } = useSwapRequestBoard();
+  const { setStep, setPick } = flow;
+  return (
+    <div className="space-y-3">
+      <div ref={setSheetRail} className="swap-request-sheet-rail" />
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
         onClick={() => {
           setPick(null);
           setStep('confirm');
@@ -448,9 +474,11 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
 export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const { request, step, setStep } = flow;
+  const small = useFormControlSize() === 'touch' ? 'text-sm' : 'text-xs';
   if (step === 'keep') return <KeepStep flow={flow} />;
   if (step === 'confirm') return <ConfirmStep flow={flow} />;
-  if (step === 'covering') return <CoveringStrip flow={flow} />;
+  // The balloon shows its own strip; only the phone sheet reaches this step here.
+  if (step === 'covering') return <SheetCovering flow={flow} />;
   const first = firstName(request.volunteerName);
   return (
     <div className="space-y-4" data-testid="swap-request-balloon">
@@ -460,7 +488,7 @@ export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
           <blockquote className="radius-surface bg-muted px-3 py-2">
             {m.swap_board_reason({ reason: request.note })}
           </blockquote>
-          <figcaption className="text-muted-foreground text-xs">
+          <figcaption className={cn('text-muted-foreground', small)}>
             {m.swap_board_raised({
               when: formatInstantOf({ value: request.raisedAt, timeZone }),
             })}
@@ -468,7 +496,12 @@ export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
         </figure>
       ) : null}
       {request.earlierKeptAt ? (
-        <p className="flex items-start gap-1.5 text-muted-foreground text-xs">
+        <p
+          className={cn(
+            'flex items-start gap-1.5 text-muted-foreground',
+            small,
+          )}
+        >
           <Info
             className="swap-request-info-icon size-3.5 shrink-0"
             aria-hidden

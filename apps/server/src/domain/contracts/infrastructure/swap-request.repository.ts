@@ -7,10 +7,12 @@ import type {
   SwapRequestId,
   UndoKey,
   UserId,
+  VolunteerId,
 } from '../../branded-ids';
 import type {
   ClosedSwapRequestStatus,
   SwapRequest,
+  SwapRequestCoverRestore,
 } from '../../entities/swap-request';
 import type { TransactionContext } from './transaction-context';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
@@ -49,6 +51,15 @@ export interface CloseOpenSwapRequestByIdInput
   reply?: string;
   /** The window the close can be undone in; kept on the request until undone. */
   undo?: UndoWindow;
+  /** A cover's outcome, kept on the request until undone. */
+  cover?: SwapRequestCoverOutcome;
+}
+
+/** What a cover records on the request it closes. */
+export interface SwapRequestCoverOutcome {
+  placedMessage?: string;
+  replacementVolunteerId?: VolunteerId;
+  restore: SwapRequestCoverRestore;
 }
 
 export interface ReopenUndoneSwapRequestInput extends FindSwapRequestByIdInput {
@@ -117,7 +128,8 @@ export interface SwapRequestRepository {
   closeOpenById(input: CloseOpenSwapRequestByIdInput): Promise<boolean>;
   /**
    * Undoes a close: reopens the request whose close carries `undoKey`, keeping
-   * its reason, raise time and mark and clearing the outcome, reply and window.
+   * its reason, raise time and mark and clearing the outcome, messages, who
+   * took the spot, the cover's restore record and the window.
    * False when its close no longer carries that key.
    */
   reopenUndone(input: ReopenUndoneSwapRequestInput): Promise<boolean>;

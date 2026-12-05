@@ -256,6 +256,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     closedBy,
     reply,
     undo,
+    cover,
     tx,
   }: CloseOpenSwapRequestByIdInput): Promise<boolean> {
     return this.closeOpenWhere({
@@ -267,6 +268,9 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         reply: reply ?? null,
         undoKey: undo?.undoKey ?? null,
         undoEndsAt: undo ? toDate({ instant: undo.endsAt }) : null,
+        placedMessage: cover?.placedMessage ?? null,
+        replacementVolunteerId: cover?.replacementVolunteerId ?? null,
+        coverRestore: cover?.restore ?? null,
       },
       tx,
     });
@@ -288,6 +292,9 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
           closedAt: null,
           undoKey: null,
           undoEndsAt: null,
+          placedMessage: null,
+          replacementVolunteerId: null,
+          coverRestore: null,
         })
         .where(
           and(

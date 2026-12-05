@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -10,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { church } from './church';
+import { volunteer } from './core';
 
 export const swapRequest = pgTable(
   'swap_request',
@@ -45,6 +47,16 @@ export const swapRequest = pgTable(
     // Notifications' key and end. Cleared when the close is undone.
     undoKey: uuid('undo_key'),
     undoEndsAt: timestamp('undo_ends_at', { withTimezone: true, mode: 'date' }),
+    // A cover's message to the person who took the spot; the requester's reuses `reply`.
+    placedMessage: text('placed_message'),
+    // Who took the spot when a cover put someone in; null when it was left open.
+    replacementVolunteerId: uuid('replacement_volunteer_id').references(
+      () => volunteer.id,
+      { onDelete: 'set null' },
+    ),
+    // What undoing a cover puts back: the removed Assignment as it was and the
+    // requester's last-told entry for it. Cleared when the cover is undone.
+    coverRestore: jsonb('cover_restore'),
   },
   (table) => [
     // One open request per Assignment.

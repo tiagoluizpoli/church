@@ -63,6 +63,7 @@ import {
   seedSentSunday,
 } from '@/tests/test-support/cancellation-fixture';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/swap-request-cover-notices';
 
 const db = schedulingTestDb;
 const eventRepository = new DrizzlePlanningEventRepository({ db });
@@ -487,6 +488,13 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
       config: appConfig,
     }),
     auditRepo: new DrizzleAssignmentAuditRepository({ db: db }),
+    ...buildDrizzleSwapRequestCoverDependencies({
+      db: db,
+      notifications: new ChurchNotifications({
+        churchIdentity: nullChurchIdentity,
+        outboxRepository: new DrizzleOutboxRepository({ db: db }),
+      }),
+    }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),

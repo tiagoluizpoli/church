@@ -11,6 +11,7 @@ import { isOptimisticAssignmentId } from '../../../hooks/use-cycle-builder.optim
 import { AssignmentChip } from '../assignment/assignment-chip';
 import { AssignmentPicker } from '../assignment/assignment-picker';
 import { SwapRequestMarker } from '../swap-request/swap-request-balloon';
+import { useSwapRequestBoard } from '../swap-request/swap-request-context';
 import { useBoardDragIdentity } from './board-drag-identity';
 import type {
   AssignmentButtonProps,
@@ -49,6 +50,10 @@ export function AssignmentButton({
   // this is the sync state, not a domain status.
   const isPending = isOptimisticAssignmentId({ assignmentId: assignment.id });
   const moving = useBoardDragIdentity()?.assignment;
+  const { coveringAssignmentId, covered } = useSwapRequestBoard();
+  const covering = coveringAssignmentId === assignment.id;
+  const swappedNow =
+    covered.get(shiftRequirementId)?.volunteerId === assignment.volunteerId;
   const chip = (
     <AssignmentChip
       readOnly={isPending || !isEditable}
@@ -66,6 +71,7 @@ export function AssignmentButton({
       shiftRequirementId={shiftRequirementId}
       disabled={isPending || !isEditable || Boolean(moving)}
       readOnly={isPending || !isEditable}
+      covering={covering}
     >
       {!isPending && isEditable && moveTargets?.length ? (
         <AssignmentDragGrip
@@ -94,17 +100,24 @@ export function AssignmentButton({
           open={open}
           onOpenChange={(nextOpen) => {
             setOpen(nextOpen);
-            if (nextOpen) onFocus();
+            // Covering keeps its one outline on the chip, never the cell's focus tint too.
+            if (nextOpen && !covering) onFocus();
           }}
           trigger={chip}
           volunteers={pickerVolunteers}
           hasAssignment
           onSelect={(volunteerId) => onSelect({ volunteerId })}
-          onRemove={onRemove}
-          moveTargets={moveTargets}
-          onMove={onMove}
+          // While covering, only the cover takes the requester off: Só tirar, not a bare removal or move.
+          onRemove={covering ? undefined : onRemove}
+          moveTargets={covering ? undefined : moveTargets}
+          onMove={covering ? undefined : onMove}
         />
       )}
+      {swappedNow ? (
+        <span className="self-center px-1 text-muted-foreground text-xs">
+          {m.swap_board_swapped_now()}
+        </span>
+      ) : null}
       <SwapRequestMarker assignmentId={assignment.id} />
     </AssignmentDropTarget>
   );
@@ -148,6 +161,7 @@ function AssignmentDropTarget({
   shiftRequirementId,
   disabled,
   readOnly,
+  covering,
   children,
 }: AssignmentDropTargetProps) {
   const target = useDroppable({
@@ -163,12 +177,26 @@ function AssignmentDropTarget({
         'inline-flex max-w-full rounded-full transition-shadow duration-1000 ease-out',
         recent && 'ring-2 ring-primary/45 ring-offset-1 ring-offset-background',
         target.isOver && 'ring-1 ring-primary ring-offset-1',
+        covering && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
       )}
+      data-covering={covering || undefined}
       data-recent={recent || undefined}
       data-drop-target={readOnly ? undefined : 'replace'}
       data-testid={`cycle-assignment-${assignmentId}`}
     >
       {children}
+    </span>
+  );
+}
+
+/** A spot a cover just left open, until it is filled or the cover undone. */
+export function OpenSpotChip() {
+  return (
+    <span
+      className="inline-flex h-7 items-center rounded-full border border-muted-foreground border-dashed px-2.5 text-muted-foreground text-xs"
+      data-testid="cycle-open-spot"
+    >
+      {m.swap_board_open_spot()}
     </span>
   );
 }

@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
-import { formatInstantOf } from '@/shared/utils/church-time';
+import {
+  formatInstantOf,
+  formatInstantRangeOf,
+} from '@/shared/utils/church-time';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
@@ -26,6 +29,7 @@ const sendScheduleUpdates = vi.fn();
 const setAvailabilityDeadline = vi.fn();
 const keepSwapRequest = vi.fn();
 const undoSwapRequest = vi.fn();
+const coverSwapRequest = vi.fn();
 const toastDismiss = vi.fn();
 const markSwapRequest = vi.fn();
 const unmarkSwapRequest = vi.fn();
@@ -48,6 +52,7 @@ vi.mock('@/utils/api-instances', async () => ({
       setAvailabilityDeadline(...args),
     keepSwapRequest: (...args: unknown[]) => keepSwapRequest(...args),
     undoSwapRequest: (...args: unknown[]) => undoSwapRequest(...args),
+    coverSwapRequest: (...args: unknown[]) => coverSwapRequest(...args),
     markSwapRequest: (...args: unknown[]) => markSwapRequest(...args),
     unmarkSwapRequest: (...args: unknown[]) => unmarkSwapRequest(...args),
     // Read by the Exportar button on the board.
@@ -1996,6 +2001,271 @@ describe('Assign board route: swap request tags and balloon', () => {
         }),
       ).toBeNull(),
     );
+  });
+
+  describe('Trocar and Só tirar', () => {
+    const WINDOW = {
+      undoKey: 'undo-cover',
+      endsAt: '2099-01-01T00:00:10.000Z',
+    };
+    /** Ana alone on the spot; Carla holds the Role and is free. */
+    const boardWithCarla = (assignedVolunteerIds: string[]) => {
+      const board = publishableBoard({
+        assignedVolunteerIds,
+        state: 'published',
+      });
+      const [shift] = board.events[0]?.eventTimeBlocks[0]?.shifts ?? [];
+      (shift as { eligibleVolunteers: object[] }).eligibleVolunteers = [
+        {
+          volunteerId: 'carla',
+          volunteerName: 'Carla Dias',
+          answerState: 'available',
+          conflict: null,
+          qualifiedRoleIds: ['role-1'],
+          ministryAccessLevel: 'volunteer',
+        },
+      ];
+      return board;
+    };
+    const coverDialog = async () => {
+      const dialog = await screen.findByRole('dialog', {
+        name: m.swap_board_cover_title({ name: 'Ana' }),
+      });
+      // Its initial focus lands a frame later; typing before it loses keystrokes.
+      await waitForDialogFocus();
+      return dialog;
+    };
+    const pickCarla = async (user: ReturnType<typeof userEvent.setup>) => {
+      await openChipPicker(user);
+      const picker = await screen.findByTestId('assignment-picker');
+      await user.click(
+        await within(picker).findByRole('button', { name: /Carla Dias/ }),
+      );
+    };
+    async function startCovering() {
+      listWith(anaRequest);
+      getCycleBuilderData.mockResolvedValue(boardWithCarla(['ana']));
+      coverSwapRequest.mockResolvedValue(WINDOW);
+      undoSwapRequest.mockResolvedValue(null);
+      const user = userEvent.setup();
+      renderRoute({
+        initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+        churchTimezone: 'UTC',
+      });
+      await user.click(await tagOf('Ana Souza'));
+      const opened = await balloon();
+      await waitForDialogFocus();
+      await user.click(
+        within(opened).getByRole('button', {
+          name: m.swap_board_cover_action({ name: 'Ana' }),
+        }),
+      );
+      await screen.findByTestId('swap-request-strip');
+      return user;
+    }
+    /** The covered chip's own picker, opened from the chip as anywhere on the board. */
+    async function openChipPicker(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        within(screen.getByTestId('cycle-assignment-assignment-ana')).getByRole(
+          'button',
+          { name: 'ana' },
+        ),
+      );
+    }
+
+    it('shrinks the balloon to a strip on the one outlined chip, and the cell picker chooses who comes in', async () => {
+      await startCovering();
+      await screen.findByTestId('swap-request-strip');
+
+      const strip = await screen.findByTestId('swap-request-strip');
+      expect(
+        within(strip).getByText(m.swap_board_cover_strip({ name: 'Ana' })),
+      ).toBeVisible();
+      expect(
+        within(strip).getByRole('button', { name: m.swap_board_back() }),
+      ).toBeVisible();
+      expect(
+        within(strip).getByRole('button', {
+          name: m.swap_board_cover_only_remove(),
+        }),
+      ).toBeVisible();
+      expect(screen.queryByTestId('swap-request-balloon')).toBeNull();
+      const user = userEvent.setup();
+      await openChipPicker(user);
+      expect(
+        await within(await screen.findByTestId('assignment-picker')).findByRole(
+          'button',
+          { name: /Carla Dias/ },
+        ),
+      ).toBeInTheDocument();
+      // Only the cover takes Ana off: the picker offers no bare removal while covering.
+      expect(
+        within(screen.getByTestId('assignment-picker')).queryByRole('button', {
+          name: m.builder_ui_unassign(),
+        }),
+      ).toBeNull();
+      // One outline: the chip being covered, not the cell's focus too.
+      expect(
+        screen.getByTestId('cycle-assignment-assignment-ana'),
+      ).toHaveAttribute('data-covering', 'true');
+      expect(document.querySelectorAll('[data-covering]')).toHaveLength(1);
+      expect(
+        screen.getByTestId('cycle-requirement-focus-requirement-1'),
+      ).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('confirms a pick from the cell picker, keeping both messages across steps, then Desfazer reopens the request', async () => {
+      const user = await startCovering();
+      await pickCarla(user);
+
+      let dialog = await coverDialog();
+      const when = formatInstantRangeOf({
+        start: anaRequest.startsAt,
+        end: anaRequest.endsAt,
+        timeZone: 'UTC',
+      });
+      expect(
+        within(dialog).getByText(
+          m.swap_board_cover_replace({
+            name: 'Ana',
+            replacement: 'Carla',
+            role: 'Greeter',
+            when,
+          }),
+        ),
+      ).toBeVisible();
+      expect(
+        within(dialog).getByText(
+          m.swap_board_cover_notice_both({ name: 'Ana', replacement: 'Carla' }),
+        ),
+      ).toBeVisible();
+      await user.type(
+        within(dialog).getByLabelText(
+          m.swap_board_message_label({ name: 'Ana' }),
+        ),
+        'Boa viagem',
+      );
+      await user.type(
+        within(dialog).getByLabelText(
+          m.swap_board_message_label({ name: 'Carla' }),
+        ),
+        'Obrigada',
+      );
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: m.swap_board_cover_pick_other(),
+        }),
+      );
+      await pickCarla(user);
+      dialog = await coverDialog();
+      expect(
+        within(dialog).getByLabelText(
+          m.swap_board_message_label({ name: 'Ana' }),
+        ),
+      ).toHaveValue('Boa viagem');
+      expect(
+        within(dialog).getByLabelText(
+          m.swap_board_message_label({ name: 'Carla' }),
+        ),
+      ).toHaveValue('Obrigada');
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: m.swap_board_cover_confirm(),
+        }),
+      );
+
+      await waitFor(() =>
+        expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+          'ministry-1',
+          'request-ana',
+          {
+            replacementVolunteerId: 'carla',
+            reply: 'Boa viagem',
+            placedMessage: 'Obrigada',
+          },
+        ),
+      );
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+      const [message, options] = toastSuccess.mock.calls[0] as [
+        string,
+        { action: { label: string; onClick: () => void } },
+      ];
+      expect(message).toBe(
+        m.swap_board_covered_toast({ name: 'Ana', replacement: 'Carla' }),
+      );
+      expect(options.action.label).toBe(m.undo_toast_action());
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await act(async () => options.action.onClick());
+
+      expect(undoSwapRequest).toHaveBeenCalledExactlyOnceWith(
+        'ministry-1',
+        'request-ana',
+        { undoKey: 'undo-cover' },
+      );
+      expect(await balloon()).toBeVisible();
+    });
+
+    it('Só tirar confirms that the spot stays open, then shows a dashed Vaga aberta', async () => {
+      const user = await startCovering();
+      const strip = await screen.findByTestId('swap-request-strip');
+      await user.click(
+        within(strip).getByRole('button', {
+          name: m.swap_board_cover_only_remove(),
+        }),
+      );
+
+      const dialog = await coverDialog();
+      expect(
+        within(dialog).getByText(
+          m.swap_board_cover_notice_one({ name: 'Ana' }),
+        ),
+      ).toBeVisible();
+      expect(
+        within(dialog).queryByRole('button', {
+          name: m.swap_board_cover_pick_other(),
+        }),
+      ).toBeNull();
+      getCycleBuilderData.mockResolvedValue(boardWithCarla([]));
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: m.swap_board_cover_confirm(),
+        }),
+      );
+
+      await waitFor(() =>
+        expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+          'ministry-1',
+          'request-ana',
+          {
+            replacementVolunteerId: undefined,
+            reply: undefined,
+            placedMessage: undefined,
+          },
+        ),
+      );
+      expect(toastSuccess).toHaveBeenCalledWith(
+        m.swap_board_removed_toast({ name: 'Ana' }),
+        expect.anything(),
+      );
+      expect(await screen.findByTestId('cycle-open-spot')).toHaveTextContent(
+        m.swap_board_open_spot(),
+      );
+    });
+
+    it('Esc while covering returns to the request', async () => {
+      const user = await startCovering();
+      await screen.findByTestId('swap-request-strip');
+
+      await user.click(
+        within(screen.getByTestId('swap-request-strip')).getByText(
+          m.swap_board_cover_strip({ name: 'Ana' }),
+        ),
+      );
+      await user.keyboard('{Escape}');
+
+      expect(await balloon()).toBeVisible();
+      expect(screen.queryByTestId('swap-request-strip')).toBeNull();
+    });
   });
 
   it('opens the alert deep link with the balloon anchored on its Assignment', async () => {

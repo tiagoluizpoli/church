@@ -6,6 +6,7 @@ import type {
   IScheduleBaseline,
   ScheduledAssignmentSnapshot,
 } from './schedule-baseline';
+import type { UndoWindow } from './undo-window';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
@@ -36,6 +37,12 @@ export interface SendCoverNoticesInput {
    * replacement's (newly placed). Absent when it was removed.
    */
   after?: Assignment;
+  /** The balloon's cover: both notices wait for its undo window. Board edits send at once. */
+  hold?: UndoWindow;
+  /** The leader's message to the requester. */
+  message?: string;
+  /** The leader's message to the newly placed person. */
+  placedMessage?: string;
   tx: TransactionContext;
 }
 

@@ -28,6 +28,20 @@ export class SwapRequestNotOpenError extends DomainError {
   }
 }
 
+interface SwapRequestReasonTooShortInput {
+  minLength: number;
+}
+
+/** The reason is required: missing, blank or under the minimum once trimmed. */
+export class SwapRequestReasonTooShortError extends DomainError {
+  readonly code = 'SWAP_REQUEST_REASON_TOO_SHORT' as const;
+  readonly minLength: number;
+  constructor({ minLength }: SwapRequestReasonTooShortInput) {
+    super(`The reason needs at least ${minLength} characters`);
+    this.minLength = minLength;
+  }
+}
+
 interface SwapRequestNoteTooLongInput {
   maxLength: number;
 }

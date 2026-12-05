@@ -14129,8 +14129,12 @@ paths:
       summary: Mint a Ministry Invitation
       tags:
         - ministries
-      description: Create a Ministry Invitation granting a Ministry Access Level and
-        Roles to an emailed recipient.
+      description: "Create a Ministry Invitation granting a Ministry Access Level and
+        Roles to someone outside the Church. Paired-only: it always rides on a
+        Church Invitation to the same address (an existing pending one is
+        reused). An address that already belongs to a Church Member of this
+        Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the
+        Ministry instead."
       requestBody:
         required: true
         content:
@@ -14263,6 +14267,7 @@ paths:
                       - ACTIVE_CHURCH_SELECTION_REQUIRED
                       - PENDING_MINISTRY_INVITATION_EXISTS
                       - INVITEE_ALREADY_MINISTRY_MEMBER
+                      - ADD_CHURCH_MEMBER_INSTEAD
                   message:
                     type: string
                   existingInvitation:
@@ -32439,12 +32444,18 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      keptAt:
+                        nullable: true
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                     required:
                       - id
                       - status
                       - note
                       - reply
                       - raisedAt
+                      - keptAt
                     additionalProperties: false
                 required:
                   - assignmentId

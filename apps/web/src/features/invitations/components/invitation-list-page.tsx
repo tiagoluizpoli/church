@@ -193,6 +193,8 @@ function RevokeDialog({ item, open, onOpenChange }: RevokeDialogProps) {
 const REVOCATION_REASONS: Record<string, () => string> = {
   manual: () => m.invitations_revoke_reason_manual(),
   'ministry-archived': () => m.invitations_revoke_reason_ministry_archived(),
+  'replaced-by-direct-add': () =>
+    m.invitations_revoke_reason_replaced_by_direct_add(),
 };
 
 function statusLabel(status: InvitationStatus): string {

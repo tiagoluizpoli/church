@@ -49,6 +49,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly notifications: IChurchNotifications;
   private readonly authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
   private readonly unitOfWork: UnitOfWork;
+  private readonly noteMinLength: number;
   private readonly noteMaxLength: number;
 
   constructor({
@@ -80,7 +81,8 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     this.notifications = notifications;
     this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
-    const { noteMaxLength } = config.swapRequest;
+    const { noteMinLength, noteMaxLength } = config.swapRequest;
+    this.noteMinLength = noteMinLength;
     this.noteMaxLength = noteMaxLength;
   }
 
@@ -113,6 +115,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       assignmentId,
       note,
       raisedBy: userId,
+      noteMinLength: this.noteMinLength,
       noteMaxLength: this.noteMaxLength,
     });
     // One transaction: the Assignment row stays locked from its validation to the

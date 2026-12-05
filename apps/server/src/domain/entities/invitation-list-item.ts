@@ -66,7 +66,7 @@ export interface InvitationListFilters {
 export interface InvitationClosure {
   actor?: InvitationListNamedRef;
   at?: Date;
-  /** A revocation's `manual` or `ministry-archived`, or a decline's audit reason. */
+  /** A revocation's `manual`, `ministry-archived` or `replaced-by-direct-add`, or a decline's audit reason. */
   reason?: string;
 }
 

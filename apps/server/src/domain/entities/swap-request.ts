@@ -9,6 +9,7 @@ import type {
 import {
   SwapRequestNoteTooLongError,
   SwapRequestNotOpenError,
+  SwapRequestReasonTooShortError,
 } from '../errors/swap-request';
 
 export const SWAP_REQUEST_STATUS_OPTIONS = [
@@ -60,8 +61,11 @@ export interface SwapRequestInput {
 export interface RaiseSwapRequestInput {
   churchId: ChurchId;
   assignmentId: AssignmentId;
+  /** The required reason; the API field keeps its old name. */
   note?: string;
   raisedBy: UserId;
+  /** From `appConfig.swapRequest.noteMinLength`, passed by the use case. */
+  noteMinLength: number;
   /** From `appConfig.swapRequest.noteMaxLength`, passed by the use case. */
   noteMaxLength: number;
 }
@@ -78,16 +82,23 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
     super({ props, id, createdAt, updatedAt });
   }
 
-  /** A new open request; the one-open-per-Assignment rule is enforced by the use case and the repository. */
+  /**
+   * A new open request with its required reason, trimmed; the
+   * one-open-per-Assignment rule is enforced by the use case and the repository.
+   */
   static raise({
     churchId,
     assignmentId,
     note,
     raisedBy,
+    noteMinLength,
     noteMaxLength,
   }: RaiseSwapRequestInput): SwapRequest {
-    const trimmed = note?.trim() || undefined;
-    if (trimmed && trimmed.length > noteMaxLength) {
+    const trimmed = note?.trim() ?? '';
+    if (trimmed.length < noteMinLength) {
+      throw new SwapRequestReasonTooShortError({ minLength: noteMinLength });
+    }
+    if (trimmed.length > noteMaxLength) {
       throw new SwapRequestNoteTooLongError({ maxLength: noteMaxLength });
     }
     return new SwapRequest({

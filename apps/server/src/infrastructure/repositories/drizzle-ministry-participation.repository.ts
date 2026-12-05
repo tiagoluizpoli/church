@@ -59,6 +59,7 @@ import type {
   ListScheduleRowsInput,
   ListScheduleSummariesInput,
   ListSchedulesFactsInput,
+  LockMinistrySchedulesInput,
   LockParticipationInput,
   LockScheduleParticipationsInput,
   MinistryParticipationRepository,
@@ -352,6 +353,27 @@ export class DrizzleMinistryParticipationRepository
     }
 
     return mapMinistryParticipation(row);
+  }
+
+  async lockMinistrySchedules({
+    churchId,
+    ministryId,
+    tx,
+  }: LockMinistrySchedulesInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .innerJoin(cycle, eq(cycle.id, event.cycleId))
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(ministryParticipation.ministryId, ministryId),
+          ne(cycle.state, 'past'),
+        ),
+      )
+      .orderBy(asc(event.cycleId), asc(ministryParticipation.id))
+      .for('no key update', { of: ministryParticipation });
   }
 
   async lockSchedule({

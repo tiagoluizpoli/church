@@ -32,6 +32,12 @@ export interface OpenAvailabilityInput {
   /** Only this Schedule; omitted: every Schedule of the Ministry still asking. */
   cycleId?: CycleId;
   path: AvailabilityOpenerPath;
+  /**
+   * With `settle`, also withdraws on a published Schedule whose Cycle has
+   * not ended, where nothing is created or reopened: a Role loss reaches as
+   * far as leaving the Ministry does.
+   */
+  withdrawOnPublished?: boolean;
   /** The caller's transaction: the opener never opens its own. */
   tx: TransactionContext;
 }
@@ -52,7 +58,10 @@ export interface ScheduleOpening {
 }
 
 export interface OpenAvailabilityResult {
-  /** Every still-asking Schedule it looked at, by Cycle id. */
+  /**
+   * Every still-asking Schedule it looked at, by Cycle id; with
+   * `withdrawOnPublished`, also every published one of an unended Cycle.
+   */
   schedules: ScheduleOpening[];
 }
 
@@ -72,12 +81,20 @@ export interface AskingScheduleLock {
   askRecord: AskRecordRow | null;
 }
 
+export interface LockMinistrySchedulesForOpenerInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
 export interface SettleScheduleInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   cycleId: CycleId;
   ministryMembershipIds: string[];
   path: AvailabilityOpenerPath;
+  /** False on a published Schedule: only `settle`'s withdrawal applies. */
+  asking: boolean;
   tx: TransactionContext;
 }
 
@@ -97,9 +114,11 @@ export interface SettleScheduleInput {
  * Schedules in Cycle id order, and only then any Ministry Membership share
  * lock. The opener takes the first two itself and re-reads whether the
  * Schedule is still asking after the lock, so a call racing a Publish lands
- * wholly before or after it. A caller that has already locked a membership
- * row must take the Schedule locks first (through `lockAskingSchedule`) or
- * it can deadlock against Ask.
+ * wholly before or after it. A caller that locks a membership row (or the
+ * Volunteer profile above it) before calling `open` must take the Schedule
+ * locks first, through `lockMinistrySchedules`, or it can deadlock against
+ * Ask, which share-locks memberships under the Schedule lock, and against
+ * an Assignment, which share-locks them under its participation lock.
  */
 export interface IAvailabilityOpener {
   open(input: OpenAvailabilityInput): Promise<OpenAvailabilityResult>;
@@ -111,6 +130,16 @@ export interface IAvailabilityOpener {
   lockAskingSchedule(
     input: LockAskingScheduleInput,
   ): Promise<AskingScheduleLock>;
+  /**
+   * Takes the Ministry share lock, then the Schedule lock of every Cycle of
+   * the Ministry that is not past (asked or not, so an Ask that commits later
+   * still serializes), in Cycle id order: the locks `open` will need, taken
+   * before the caller locks any membership. An archived Ministry throws
+   * `NotFoundError`.
+   */
+  lockMinistrySchedules(
+    input: LockMinistrySchedulesForOpenerInput,
+  ): Promise<void>;
 }
 
 export interface DbAvailabilityOpenerDependencies {

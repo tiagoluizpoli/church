@@ -236,6 +236,8 @@ export function createMinistryParticipationRepositoryFake() {
     getById: vi.fn<MinistryParticipationRepository['getById']>(),
     lockById: vi.fn<MinistryParticipationRepository['lockById']>(),
     lockSchedule: vi.fn<MinistryParticipationRepository['lockSchedule']>(),
+    lockMinistrySchedules:
+      vi.fn<MinistryParticipationRepository['lockMinistrySchedules']>(),
     findByMinistryEvent:
       vi.fn<MinistryParticipationRepository['findByMinistryEvent']>(),
     create: vi.fn<MinistryParticipationRepository['create']>(),

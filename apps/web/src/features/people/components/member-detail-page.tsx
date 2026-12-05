@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
-import { InviteDialog } from '@/features/invitations/components/invite-dialog';
 import { usePersonAddPrototype } from '@/features/people/components/add-to-ministry.prototype';
 import { ChurchAccessControl } from '@/features/people/components/church-access-control';
 import type {
@@ -28,9 +27,7 @@ export function MemberDetail({ person }: MemberDetailProps) {
           {person.name}
         </h1>
         <p className="break-all text-muted-foreground">{person.email}</p>
-        {person.canInviteToMinistry ? (
-          <InviteDialog initialEmail={person.email} ministryOnly />
-        ) : null}
+        {/* PROTOTYPE (#1409): "Convidar para um Ministério" is gone for Church Members (ADR-0019); adding replaces it. */}
       </header>
       {churchAccess ? (
         <section aria-labelledby="people-church-access" className="space-y-2">

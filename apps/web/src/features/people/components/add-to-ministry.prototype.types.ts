@@ -6,63 +6,75 @@ import type {
 
 export type Level = 'volunteer' | 'leader';
 
+export interface RoleOption {
+  id: string;
+  name: string;
+}
+
 export interface Draft {
   level: Level;
   roleIds: string[];
 }
 
+export interface Candidate extends ListPeople200ItemsItem {
+  elsewhere: boolean;
+  isSelf: boolean;
+}
+
+export interface CandidatesInput {
+  ministryId: string;
+  search: string;
+  exclude: string[];
+}
+
+export interface LevelOptionsProps {
+  value: Level;
+  onChange: (level: Level) => void;
+  isAdmin: boolean;
+}
+
+export interface RolePickerProps {
+  roles: RoleOption[];
+  value: string[];
+  onChange: (roleIds: string[]) => void;
+  optional: boolean;
+  hintId: string;
+  waitingFor?: string;
+}
+
 export interface AnnounceInput {
   name: string;
   ministry: string;
-  self?: boolean;
+  self: boolean;
+  onUndo: () => void;
 }
 
-export interface DraftFieldsProps {
-  ministryId: string;
-  draft: Draft;
-  onChange: (draft: Draft) => void;
-  isAdmin: boolean;
-  compact?: boolean;
-}
-
-export interface Candidate extends ListPeople200ItemsItem {
-  elsewhere: boolean;
-}
-
-/** Church Members with no membership in this Ministry. shortcut: the "volunteers in another Church" flag is faked on the 2nd candidate; the real read adds it. */
-export interface CandidatesInput {
-  ministryId: string;
-  added: string[];
-}
-
-export interface CandidateRowProps {
-  candidate: Candidate;
-  control: ReactNode;
-  htmlFor: string;
-}
-
-export interface SearchFieldProps {
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-}
-
-export interface MatchInput {
-  candidate: Candidate;
+export interface CandidateListProps {
+  candidates: Candidate[];
   search: string;
+  onSearch: (search: string) => void;
+  picked?: Candidate;
+  onPick: (candidate: Candidate) => void;
+  ministryName: string;
+  isLoading: boolean;
 }
 
-export interface AddedRow {
-  person: Candidate;
+export interface MemberRow {
+  id: string;
+  name: string;
+  email: string;
   level: Level;
+  roles: RoleOption[];
+  isSelf: boolean;
 }
 
-export interface AddFromMinistryProps {
+export interface AddPersonDialogProps {
   ministryId: string;
   ministryName: string;
   isAdmin: boolean;
-  candidates: Candidate[];
-  onAdded: (rows: AddedRow[]) => void;
+  exclude: string[];
+  onAdded: (row: MemberRow) => void;
+  onUndo: (memberId: string) => void;
 }
 
 export interface MinistryMembersPrototypeProps {
@@ -70,28 +82,51 @@ export interface MinistryMembersPrototypeProps {
   ministryName: string;
 }
 
+export interface MemberFilters {
+  search: string;
+  level: Level | 'any';
+  roleId: string;
+}
+
+export interface MemberFilterBarProps {
+  filters: MemberFilters;
+  onChange: (filters: MemberFilters) => void;
+  roles: RoleOption[];
+}
+
+export interface MemberCellProps {
+  row: MemberRow;
+}
+
 export interface PersonAddProps {
   person: GetPerson200;
 }
 
-export interface AvailableMinistriesInput {
+export interface AddedMinistry {
+  ministryId: string;
+  ministryName: string;
+  level: Level;
+  roles: RoleOption[];
+}
+
+export interface PersonAddDialogProps {
   person: GetPerson200;
+  ministries: RoleOption[];
   isAdmin: boolean;
-  added: string[];
+  onAdded: (added: AddedMinistry) => void;
+}
+
+export interface PersonAddPrototype {
+  headerAction: ReactNode;
+  addedCards: ReactNode[];
+  afterList: ReactNode;
+  switcher: ReactNode;
 }
 
 export interface ElsewhereNoticeProps {
   name: string;
 }
 
-export interface AddedMinistry extends Draft {
-  ministryId: string;
-  ministryName: string;
-}
-
-export interface PersonVariantProps {
-  person: GetPerson200;
-  ministries: { id: string; name: string }[];
-  isAdmin: boolean;
-  onAdded: (added: AddedMinistry) => void;
+export interface InitialsProps {
+  name: string;
 }

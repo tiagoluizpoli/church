@@ -181,6 +181,8 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   'church-settings': () => m.nav_church_settings(),
   ministry: () => m.breadcrumb_ministry(),
   operational: () => m.ministry_tab_structure(),
+  // PROTOTYPE (#1409): the Ministry's Membros tab.
+  members: () => 'Membros',
   sectors: () => m.ministry_tab_sectors(),
   roles: () => m.ministry_tab_roles(),
   'usual-setup': () => m.ministry_tab_usual_setup(),

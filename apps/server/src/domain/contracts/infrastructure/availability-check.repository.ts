@@ -152,6 +152,41 @@ export interface ScheduleScopeInput {
   tx?: TransactionContext;
 }
 
+export interface ListEligibleMembershipsInput extends ScheduleScopeInput {
+  /** Only these memberships; omitted: every one of the Ministry. */
+  ministryMembershipIds?: string[];
+}
+
+export interface ListAskedCycleIdsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx?: TransactionContext;
+}
+
+export interface ListMembershipChecksInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  ministryMembershipIds: string[];
+  tx?: TransactionContext;
+}
+
+/** A membership's one check in a Cycle, withdrawn or not. */
+export interface MembershipCheckRow {
+  checkId: AvailabilityCheckId;
+  ministryMembershipId: string;
+  withdrawn: boolean;
+}
+
+export interface ReopenChecksInput {
+  churchId: ChurchId;
+  checkIds: AvailabilityCheckId[];
+  tx?: TransactionContext;
+}
+
+export interface WithdrawChecksInput extends ReopenChecksInput {
+  withdrawnAt: Date;
+}
+
 export interface CreateAskRecordInput extends ScheduleScopeInput {
   askedAt: Date;
   answerBy?: CalendarDay;
@@ -210,8 +245,22 @@ export interface AvailabilityCheckRepository {
   ): Promise<ActiveMinistryMembership[]>;
   /** Active memberships holding a Role that a served Shift needs. */
   listEligibleMemberships(
-    input: ScheduleScopeInput,
+    input: ListEligibleMembershipsInput,
   ): Promise<ActiveMinistryMembership[]>;
+  /** Cycles, by id, where the Ministry has an ask record and the Cycle is Sent. */
+  listAskedCycleIds(input: ListAskedCycleIdsInput): Promise<CycleId[]>;
+  /** The memberships' checks in the Cycle, withdrawn ones included. */
+  listMembershipChecks(
+    input: ListMembershipChecksInput,
+  ): Promise<MembershipCheckRow[]>;
+  /**
+   * Back to not confirmed yet: clears the withdrawal, the confirmation and its
+   * time, keeping the UnavailableShift answers. Returns the ids it reopened,
+   * skipping any check that is not withdrawn.
+   */
+  reopenChecks(input: ReopenChecksInput): Promise<AvailabilityCheckId[]>;
+  /** Withdraws the checks not withdrawn yet, keeping state and answers; returns their ids. */
+  withdrawChecks(input: WithdrawChecksInput): Promise<AvailabilityCheckId[]>;
   createAskRecord(input: CreateAskRecordInput): Promise<void>;
   /** The Schedule's ask record; null until it is asked. */
   findAskRecord(input: ScheduleScopeInput): Promise<AskRecordRow | null>;

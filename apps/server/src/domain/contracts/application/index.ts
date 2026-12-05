@@ -6,6 +6,7 @@ export * from './assignment-proposal-manager';
 export * from './authority-guard';
 export * from './authority-manager';
 export * from './availability-check-manager';
+export * from './availability-opener';
 export * from './church-access-manager';
 export * from './church-notifications';
 export * from './church-notifier';

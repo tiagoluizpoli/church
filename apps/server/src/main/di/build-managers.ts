@@ -40,6 +40,7 @@ import {
   DbVolunteerManager,
   DbVolunteerTransferManager,
   InvitationVerificationCodeManager,
+  SchedulePublishedNotices,
 } from '../../application';
 import {
   AssignmentFactsReader,
@@ -155,6 +156,23 @@ export function buildManagers({
     notifications,
     scheduleBaseline,
   });
+  const scheduleChangeReader = new DbScheduleChangeReader({
+    assignmentRepository,
+    eventRepository: planningEventRepository,
+    participationRepository: ministryParticipationRepository,
+    roleRepository,
+    shiftRepository,
+  });
+  const schedulePublishedNotices = new SchedulePublishedNotices({
+    churchRepository,
+    cycleRepository,
+    eventRepository: planningEventRepository,
+    ministryRepository,
+    notifications,
+    participationRepository: ministryParticipationRepository,
+    volunteerRepository,
+    scheduleChangeReader,
+  });
   const assignmentManager =
     overrides.assignmentManager ??
     new DbAssignmentManager({
@@ -166,6 +184,7 @@ export function buildManagers({
       assignmentLifecycle,
       assignmentFactsReader,
       swapRequestCoverNotices,
+      schedulePublishedNotices,
       unitOfWork,
     });
   const eventManager =
@@ -384,13 +403,6 @@ export function buildManagers({
       unitOfWork,
       config,
     });
-  const scheduleChangeReader = new DbScheduleChangeReader({
-    assignmentRepository,
-    eventRepository: planningEventRepository,
-    participationRepository: ministryParticipationRepository,
-    roleRepository,
-    shiftRepository,
-  });
   const participationReader = new DbParticipationReader({
     assignmentRepository,
     availabilityCheckRepository,
@@ -492,6 +504,7 @@ export function buildManagers({
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,
+      publishedNotices: schedulePublishedNotices,
     });
   const availabilityOpener = new DbAvailabilityOpener({
     availabilityCheckRepository,

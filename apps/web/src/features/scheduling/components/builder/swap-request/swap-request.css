@@ -29,3 +29,17 @@
 .swap-request-strip {
   max-width: min(32rem, 100vw - 2rem);
 }
+/* On a phone the sheet holds the board's rail: no card inside the sheet, a list only as tall as
+   its people, and no drag grip (nothing to drag onto from a sheet). */
+.swap-request-sheet-rail .builder-rail {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.swap-request-sheet-rail .builder-rail-list {
+  height: auto;
+  max-height: 20rem;
+}
+.swap-request-sheet-rail .builder-rail-grip-touch {
+  display: none;
+}

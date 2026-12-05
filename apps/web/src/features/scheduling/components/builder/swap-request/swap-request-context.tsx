@@ -37,6 +37,9 @@ interface SwapRequestBoardContextValue extends SwapRequestCoverState {
   outcome?: SwapRequestOutcome;
   /** The requirement (cell) the outcome anchors on, when its spot is on the board. */
   outcomeAnchor?: string;
+  /** On a phone, while covering: where the sheet holds the board's rail. */
+  sheetRail?: HTMLElement | null;
+  setSheetRail: (element: HTMLElement | null) => void;
 }
 
 const EMPTY: SwapRequestBoardContextValue = {
@@ -46,6 +49,7 @@ const EMPTY: SwapRequestBoardContextValue = {
   onCloseSwapRequest: () => undefined,
   onCovered: () => undefined,
   onStale: () => undefined,
+  setSheetRail: () => undefined,
   step: 'request',
   setStep: () => undefined,
   setPick: () => undefined,

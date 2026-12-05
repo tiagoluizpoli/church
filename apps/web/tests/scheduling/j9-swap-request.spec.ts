@@ -46,7 +46,7 @@ async function openBellNotification({
   await page.getByRole('dialog').getByText(title, { exact: true }).click();
 }
 
-test('J9 swap request: raise, keep with a reply, raise again, cover through reassignment, told at once', async ({
+test('J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window', async ({
   browser,
   page,
 }, testInfo) => {
@@ -60,30 +60,28 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
     persona: personas.volunteer,
   });
   const volunteerPage = await volunteerContext.newPage();
-  // Two steps: the reason (at least 10 characters), then the confirmation.
-  const raise = async (reason: string) => {
-    await volunteerPage.goto(`/app/my-schedule/${journey.assignmentId}`);
-    await volunteerPage
-      .getByRole('button', { name: m.swap_ask({}, locale) })
-      .click();
-    await volunteerPage
-      .getByLabel(m.swap_reason_label({}, locale))
-      .fill(reason);
-    await volunteerPage
-      .getByRole('button', { name: m.swap_continue({}, locale) })
-      .click();
-    await volunteerPage
-      .getByRole('button', { name: m.swap_send({}, locale) })
-      .click();
-    await expect(
-      volunteerPage.getByText(m.swap_sent_title({}, locale)),
-    ).toBeVisible({ timeout: 20_000 });
-  };
-  // Montar escala's header counts the open requests; the board opens them.
-  const openCount = page.getByTestId('cycle-builder-swap-request-count');
+  const first = personas.volunteer.name.split(' ')[0] ?? '';
+  const replacementFirst = personas.replacement.name.split(' ')[0] ?? '';
 
-  // Raise #1; the leader sees the count and follows N7 to the open balloon.
-  await raise('Consulta médica');
+  // Two steps: the reason (at least 10 characters), then the confirmation.
+  const reason = 'Consulta médica marcada nesse dia';
+  await volunteerPage.goto(`/app/my-schedule/${journey.assignmentId}`);
+  await volunteerPage
+    .getByRole('button', { name: m.swap_ask({}, locale) })
+    .click();
+  await volunteerPage.getByLabel(m.swap_reason_label({}, locale)).fill(reason);
+  await volunteerPage
+    .getByRole('button', { name: m.swap_continue({}, locale) })
+    .click();
+  await volunteerPage
+    .getByRole('button', { name: m.swap_send({}, locale) })
+    .click();
+  await expect(
+    volunteerPage.getByText(m.swap_sent_title({}, locale)),
+  ).toBeVisible({ timeout: 20_000 });
+
+  // Montar escala's header counts the open request; the alert opens its balloon.
+  const openCount = page.getByTestId('cycle-builder-swap-request-count');
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(openCount).toHaveText('1');
   await openBellNotification({
@@ -104,101 +102,117 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
       }),
     )
     .click();
-  // The alert opens the board with the request's balloon already open.
   const balloon = page.getByTestId('swap-request-balloon');
   await expect(balloon).toBeVisible();
-  await expect(balloon).toContainText('Consulta médica');
+  await expect(balloon).toContainText(reason);
 
-  // Manter, with a message: the balloon closes and the tag clears.
-  const first = personas.volunteer.name.split(' ')[0] ?? '';
+  // Manter, then Desfazer inside the window: the request reopens, nobody is told.
   const keepAction = m.swap_board_keep_action({ name: first }, locale);
   await balloon.getByRole('button', { name: keepAction }).click();
-  const reply = 'Preciso de você nesse culto';
   await page
     .getByLabel(m.swap_board_message_label({ name: first }, locale))
-    .fill(reply);
+    .fill('Preciso de você nesse culto');
   await page.getByRole('button', { name: keepAction }).click();
-  await expect(balloon).toBeHidden();
-  await expect(page.getByTestId('swap-request-tag')).toHaveCount(0);
-  await page.goto(assignBuilderPath({ ministryId, cycleId }));
-  await expect(page.getByTestId('cycle-builder')).toBeVisible();
-  await expect(openCount).toHaveCount(0);
-
-  // N8 leads the Volunteer to the kept Assignment, with the reply.
-  await openBellNotification({
-    page: volunteerPage,
-    kind: 'swap_request_answered',
-    title: m.notification_swap_request_answered_title({}, locale),
-  });
-  await volunteerPage
-    .getByRole('dialog')
-    .getByRole('link', {
-      name: m.notification_swap_request_answered_action({}, locale),
-    })
-    .or(
-      volunteerPage.getByRole('dialog').getByRole('button', {
-        name: m.notification_swap_request_answered_action({}, locale),
-      }),
-    )
-    .click();
-  await expect(volunteerPage).toHaveURL(
-    new RegExp(`/app/my-schedule/${journey.assignmentId}`),
-  );
   await expect(
-    volunteerPage.getByText(
-      m.swap_kept_leader({ leader: personas.leader.name }, locale),
+    page.getByText(m.swap_board_kept_toast({ name: first }, locale)),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: m.undo_toast_action({}, locale) })
+    .click();
+  await expect(balloon).toBeVisible();
+  await expect(balloon).toContainText(reason);
+
+  // Trocar: the rail asks who takes the spot; Escolher leads to the confirmation.
+  await balloon
+    .getByRole('button', {
+      name: m.swap_board_cover_action({ name: first }, locale),
+    })
+    .click();
+  const rail = page.getByTestId('volunteer-pool');
+  await expect(
+    rail.getByRole('heading', {
+      name: m.swap_board_rail_title({ name: first }, locale),
+    }),
+  ).toBeVisible();
+  await rail
+    .getByRole('button', {
+      name: m.builder_ui_pick_me_person(
+        { name: personas.replacement.name },
+        locale,
+      ),
+    })
+    .click();
+  const cover = page.getByRole('dialog', {
+    name: m.swap_board_cover_title({ name: first }, locale),
+  });
+  await expect(cover).toBeVisible();
+  const requesterMessage = 'Boa consulta, fica tranquilo';
+  const placedMessage = 'Obrigada por cobrir esse culto';
+  await cover
+    .getByLabel(m.swap_board_message_label({ name: first }, locale))
+    .fill(requesterMessage);
+  await cover
+    .getByLabel(m.swap_board_message_label({ name: replacementFirst }, locale))
+    .fill(placedMessage);
+  await cover
+    .getByRole('button', { name: m.swap_board_cover_confirm({}, locale) })
+    .click();
+  await expect(
+    page.getByText(
+      m.swap_board_covered_toast(
+        { name: first, replacement: replacementFirst },
+        locale,
+      ),
     ),
   ).toBeVisible();
-  await expect(
-    volunteerPage.getByText(m.swap_kept_reply({ reply }, locale)),
-  ).toBeVisible();
-
-  // Raise again without a cooldown; the leader covers by editing the board, as before the cover step.
-  await raise('Imprevisto');
-  await page.goto(assignBuilderPath({ ministryId, cycleId }));
-  await expect(page.getByTestId('swap-request-tag')).toBeVisible();
-  await page
-    .getByTestId(
-      requirementCellTestId({ requirementId: journey.requirementId }),
-    )
-    .getByTestId('assignment-chip')
-    .click();
-  const picker = page.getByTestId('assignment-picker');
-  await picker.getByRole('textbox').fill(personas.replacement.name);
-  await picker
-    .getByTestId('picker-option')
-    .filter({ hasText: personas.replacement.name })
-    .click();
-  await expect(
-    page
-      .getByTestId(
-        requirementCellTestId({ requirementId: journey.requirementId }),
-      )
-      .getByTestId('assignment-chip'),
-  ).toContainText(personas.replacement.name);
+  const spot = page.getByTestId(
+    requirementCellTestId({ requirementId: journey.requirementId }),
+  );
+  await expect(spot.getByTestId('assignment-chip')).toContainText(
+    personas.replacement.name,
+  );
   await expect(page.getByTestId('swap-request-tag')).toHaveCount(0);
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(page.getByTestId('cycle-builder')).toBeVisible();
   await expect(openCount).toHaveCount(0);
-  // Both people were told at once, so there is nothing left to send.
-  const sendUpdates = m.builder_send_updates({ count: 0 }, locale).split('(');
-  await expect(
-    page.getByRole('button', { name: sendUpdates[0]?.trim() }),
-  ).toHaveCount(0);
 
-  // Covered requester reaches the Volunteer at once, outside schedule updated.
+  // After the window: the requester is told, with the leader's message.
   await openBellNotification({
     page: volunteerPage,
     kind: 'swap_request_covered',
     title: m.notification_swap_request_covered_title({}, locale),
   });
   await expect(volunteerPage.getByRole('dialog')).toContainText(
-    m
-      .notification_swap_request_covered_body(
-        { leaderName: personas.leader.name, shift: '' },
-        locale,
-      )
-      .trim(),
+    m.notification_swap_request_message({ message: requesterMessage }, locale),
   );
+  // The undone Manter never reached them, though its window ended long before.
+  const inbox = await volunteerPage.request.get(
+    `${SERVER_URL}/api/v1/notifications`,
+  );
+  const kinds = (await inbox.json()).items.map(
+    (item: { kind: string }) => item.kind,
+  );
+  expect(kinds).not.toContain('swap_request_answered');
   await volunteerContext.close();
+
+  // And the new person, without being told whom they replace.
+  const replacementContext = await newPersonaContext({
+    browser,
+    persona: personas.replacement,
+  });
+  const replacementPage = await replacementContext.newPage();
+  await openBellNotification({
+    page: replacementPage,
+    kind: 'swap_request_placed',
+    title: m.notification_swap_request_placed_title(
+      { ministryName: ministries.worship.name },
+      locale,
+    ),
+  });
+  const placed = replacementPage.getByRole('dialog');
+  await expect(placed).toContainText(
+    m.notification_swap_request_message({ message: placedMessage }, locale),
+  );
+  await expect(placed).not.toContainText(personas.volunteer.name);
+  await replacementContext.close();
 });

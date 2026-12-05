@@ -53,6 +53,10 @@ export interface SwapRequestSheetProps {
   onBoard: boolean;
 }
 
+export interface SwapRequestSheetFlowProps extends SwapRequestProps {
+  onBoard: boolean;
+}
+
 export interface SwapRequestNextButtonProps {
   /** The open requests, in the server's order. */
   openRequests: LeaderSwapRequest[];

@@ -359,6 +359,32 @@ describe('Member detail', () => {
     expect(screen.queryByText(m.people_add_to_ministry_in_all())).toBeNull();
   });
 
+  it('never says the picked Ministry has no Roles while its Roles load', async () => {
+    getPerson.mockResolvedValue(detail());
+    listMinistryRoles.mockReturnValue(new Promise(() => undefined));
+    const user = userEvent.setup();
+    open();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.people_add_to_ministry_open(),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('combobox', {
+        name: m.people_add_to_ministry_ministry_label(),
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Kids' }));
+    await waitFor(() =>
+      expect(listMinistryRoles).toHaveBeenCalledWith('m-kids'),
+    );
+    expect(
+      within(dialog).queryByText(m.ministry_add_member_no_roles()),
+    ).toBeNull();
+  });
+
   it('explains that someone volunteering in another Church cannot be added here', async () => {
     getPerson.mockResolvedValue(detail({ volunteersInAnotherChurch: true }));
     open();

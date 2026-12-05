@@ -148,7 +148,8 @@ export function RoleChips({
   optional,
   hintId,
 }: RoleChipsProps) {
-  const roles = useMinistryRoles({ ministryId }).data?.roles ?? [];
+  const rolesQuery = useMinistryRoles({ ministryId });
+  const roles = rolesQuery.data?.roles ?? [];
   const toggle = (roleId: string) =>
     onChange(
       value.includes(roleId)
@@ -166,7 +167,16 @@ export function RoleChips({
           </span>
         ) : null}
       </legend>
-      {roles.length === 0 ? (
+      {rolesQuery.isPending ? (
+        // Chip-high, so the chips land without a jump and "no Roles" never flashes.
+        <Pending
+          label={m.invitations_invite_roles_loading()}
+          className="flex gap-2"
+        >
+          <Skeleton className="h-11 w-20 rounded-full md:h-9" />
+          <Skeleton className="h-11 w-20 rounded-full md:h-9" />
+        </Pending>
+      ) : roles.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           {m.ministry_add_member_no_roles()}
         </p>

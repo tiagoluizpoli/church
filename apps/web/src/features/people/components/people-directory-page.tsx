@@ -44,8 +44,8 @@ const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
 function accessLabel(value: string): string {
   if (value === 'admin') return m.join_church_access_admin();
   return value === 'leader'
-    ? m.ministry_invitation_access_leader()
-    : m.ministry_invitation_access_volunteer();
+    ? m.ministry_access_level_leader()
+    : m.ministry_access_level_volunteer();
 }
 
 interface PersonProps {

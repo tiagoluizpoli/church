@@ -156,13 +156,9 @@ describe('People directory', () => {
     ).not.toBeInTheDocument();
     expect(first).toHaveTextContent('ana@example.com');
     expect(first).toHaveTextContent(m.join_church_access_admin());
-    expect(first).toHaveTextContent(
-      `Kids · ${m.ministry_invitation_access_leader()}`,
-    );
+    expect(first).toHaveTextContent('Kids · Líder do ministério');
     expect(first).toHaveTextContent('Worship');
-    expect(first).not.toHaveTextContent(
-      `Worship · ${m.ministry_invitation_access_volunteer()}`,
-    );
+    expect(first).not.toHaveTextContent('Worship · Voluntário');
     expect(second).toHaveTextContent(m.people_no_ministries());
     expect(second).not.toHaveTextContent(m.join_church_access_admin());
     expect(listPeople).toHaveBeenCalledWith({});
@@ -241,7 +237,7 @@ describe('People directory', () => {
     await user.click(screen.getByLabelText(m.people_filter_access()));
     await user.click(
       await screen.findByRole('option', {
-        name: m.ministry_invitation_access_leader(),
+        name: 'Líder do ministério',
       }),
     );
 
@@ -287,7 +283,7 @@ describe('People directory', () => {
     await user.click(screen.getByLabelText(m.people_filter_access()));
     await user.click(
       await screen.findByRole('option', {
-        name: m.ministry_invitation_access_leader(),
+        name: 'Líder do ministério',
       }),
     );
     await waitFor(() =>

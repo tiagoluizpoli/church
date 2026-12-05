@@ -102,8 +102,8 @@ export const outboxMessageStatusEnum = pgEnum('outbox_message_status', [
  * acceptance, Ministry acceptance (existing-member redemption), and
  * Volunteer Transfer, and a ChurchAdmin changing a Church Member's Church
  * access, and the Ministry Membership changes (access, Roles, ended,
- * added). Failed identity checks and throttling are
- * deliberately excluded — those go to the security log, never here.
+ * added, and an add undone within its undo window). Failed identity
+ * checks and throttling are deliberately excluded — those go to the security log, never here.
  */
 export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'acceptance',
@@ -116,6 +116,7 @@ export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'ministry_roles_changed',
   'ministry_membership_ended',
   'ministry_membership_added',
+  'ministry_membership_add_undone',
 ]);
 
 /**

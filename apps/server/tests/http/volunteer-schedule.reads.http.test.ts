@@ -1,6 +1,12 @@
-import { event, eventTimeBlock, ministryParticipation, role } from '@church/db';
+import {
+  event,
+  eventTimeBlock,
+  ministryMembership,
+  ministryParticipation,
+  role,
+} from '@church/db';
 import { parseInstant, resetClock, setTestClock } from '@church/time';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -11,6 +17,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import { VolunteerScheduleController } from '@/api/controllers/volunteer-schedule-controller';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
@@ -65,16 +72,25 @@ beforeAll(async () => {
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     membershipRepository: new DrizzleChurchMembershipRepository({ db }),
   });
-  const controller = new VolunteerScheduleController({
-    sessionGateway: testSessionGateway(),
-    volunteerManager,
-    activeChurchResolver,
-  });
+  const controllers = [
+    new VolunteerScheduleController({
+      sessionGateway: testSessionGateway(),
+      volunteerManager,
+      activeChurchResolver,
+    }),
+    new VolunteerController({
+      sessionGateway: testSessionGateway(),
+      volunteerManager,
+      activeChurchResolver,
+    }),
+  ];
   await app.register(
     async (instance) => {
-      instance.register(controller.registerRoutes.bind(controller), {
-        prefix: controller.prefix,
-      });
+      for (const controller of controllers) {
+        instance.register(controller.registerRoutes.bind(controller), {
+          prefix: controller.prefix,
+        });
+      }
     },
     { prefix: '/api/v1' },
   );
@@ -130,17 +146,34 @@ async function seedWorld() {
     session: { activeOrganizationId: churchId },
   } as never);
 
-  const joinMinistry = async (name: string) => {
-    const joined = await buildMinistry({ db, churchId, name });
+  const addMinistry = async (name: string) =>
+    (await buildMinistry({ db, churchId, name })).id;
+  const join = async (joinedId: string) => {
     await buildMinistryMembership({
       db,
       churchId,
       volunteerId: me.volunteer.id,
-      ministryId: joined.id,
+      ministryId: joinedId,
       ministryAccessLevel: 'volunteer',
       roleIds: [],
     });
-    return joined.id;
+  };
+  const joinMinistry = async (name: string) => {
+    const joinedId = await addMinistry(name);
+    await join(joinedId);
+    return joinedId;
+  };
+  /** Leaves the way removal and transfer do: inactive, with leftAt. */
+  const leave = async (leftId: string) => {
+    await db
+      .update(ministryMembership)
+      .set({ status: 'inactive', leftAt: new Date(NOW) })
+      .where(
+        and(
+          eq(ministryMembership.volunteerId, me.volunteer.id),
+          eq(ministryMembership.ministryId, leftId),
+        ),
+      );
   };
   const cycle = async ({ name, start, end }: SeedCycleInput) => {
     const seeded = await createSchedulingPhase3Cycle({
@@ -247,7 +280,7 @@ async function seedWorld() {
     };
   };
 
-  return { ministryId, joinMinistry, cycle, serve };
+  return { ministryId, addMinistry, join, joinMinistry, leave, cycle, serve };
 }
 
 const YEAR = {
@@ -265,6 +298,13 @@ async function readSchedule() {
   const response = await app.inject(SCHEDULE);
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
+}
+
+function readMinistrySchedule(ministryId: string, cycleId: string) {
+  return app.inject({
+    method: 'GET',
+    url: `/api/v1/volunteer/ministries/${ministryId}/schedule?cycleId=${cycleId}`,
+  });
 }
 
 describe('GET /volunteer/schedule reads (database-backed)', () => {
@@ -468,5 +508,91 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
 
     expect(large[0]?.response.json().schedules).toHaveLength(4);
     expect([small[0]?.statements, large[0]?.statements]).toEqual([16, 16]);
+  });
+});
+
+// ADR-0020: a published Schedule is visible to every current member of its
+// Ministry, gated by membership alone, never by an Assignment or a Notification.
+describe('Who sees a published Ministry Schedule', () => {
+  it('shows it to a member with no Assignment in it', async () => {
+    const { ministryId, cycle, serve } = await seedWorld();
+    const yearId = await cycle(YEAR);
+    const seeded = await serve({
+      ministryId,
+      cycleId: yearId,
+      title: 'Sunday',
+      start: '2030-07-21T12:00:00.000Z',
+      assigned: false,
+    });
+
+    const response = await readMinistrySchedule(ministryId, yearId);
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ published: true, cycleId: yearId });
+    expect(response.json().events).toHaveLength(1);
+    expect(response.json().events[0].rows).toEqual([
+      expect.objectContaining({ shiftId: seeded.shiftId, isYou: false }),
+      expect.objectContaining({ shiftId: seeded.shiftId, isYou: false }),
+    ]);
+    const mine = await readSchedule();
+    expect(mine.assignments).toEqual([]);
+    expect(mine.schedules).toEqual([
+      {
+        ministryId,
+        ministryName: 'Scheduling Ministry A',
+        cycleId: yearId,
+        cycleName: 'Year',
+      },
+    ]);
+  });
+
+  it('shows it to a member who joined after it was published', async () => {
+    const { addMinistry, join, cycle, serve } = await seedWorld();
+    const yearId = await cycle(YEAR);
+    const choirId = await addMinistry('Choir');
+    await serve({
+      ministryId: choirId,
+      cycleId: yearId,
+      title: 'Sunday',
+      start: '2030-07-21T12:00:00.000Z',
+      assigned: false,
+    });
+    expect((await readMinistrySchedule(choirId, yearId)).statusCode).toBe(404);
+
+    await join(choirId);
+
+    const response = await readMinistrySchedule(choirId, yearId);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toMatchObject({ published: true, cycleId: yearId });
+    expect(response.json().events).toHaveLength(1);
+    expect((await readSchedule()).schedules).toContainEqual({
+      ministryId: choirId,
+      ministryName: 'Choir',
+      cycleId: yearId,
+      cycleName: 'Year',
+    });
+  });
+
+  it('hides it at once from a member who left, Assignment or not', async () => {
+    const { ministryId, joinMinistry, leave, cycle, serve } = await seedWorld();
+    // Still a Volunteer elsewhere, so the refusal is this Ministry's own gate.
+    await joinMinistry('Choir');
+    const yearId = await cycle(YEAR);
+    await serve({
+      ministryId,
+      cycleId: yearId,
+      title: 'Sunday',
+      start: '2030-07-21T12:00:00.000Z',
+    });
+    expect((await readMinistrySchedule(ministryId, yearId)).statusCode).toBe(
+      200,
+    );
+
+    await leave(ministryId);
+
+    expect((await readMinistrySchedule(ministryId, yearId)).statusCode).toBe(
+      404,
+    );
+    expect((await readSchedule()).schedules).toEqual([]);
   });
 });

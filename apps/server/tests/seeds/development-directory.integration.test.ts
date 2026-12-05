@@ -182,13 +182,20 @@ type NotificationRow = {
   read: string | null;
 };
 
-type InvitationNotificationRow = {
+type MembershipNoticeRow = {
+  id: string;
   email: string;
-  ministry: string;
-  status: string | null;
-  toUser: boolean | null;
-  sameMinistry: boolean | null;
-  holdsMembership: boolean;
+  type: string;
+  ministry: string | null;
+  namesMinistry: boolean | null;
+  actor: string | null;
+  level: string | null;
+  roles: string[] | null;
+  message: string | null;
+  membershipStatus: string | null;
+  ownMembership: boolean | null;
+  at: string;
+  read: string | null;
 };
 
 type InvitationOfferRow = {
@@ -541,12 +548,12 @@ describe('development seed recipe', () => {
     );
   });
 
-  it('seats 307 Ministry Memberships in the primary Church, two the ChurchAdmin accepted', async () => {
+  it('seats 308 Ministry Memberships in the primary Church, two the ChurchAdmin was added to', async () => {
     expect(
       await activeMembershipCounts({ churchId: seeded.church.id }),
     ).toEqual([
       { ministry: 'Estacionamento', memberships: 40 },
-      { ministry: 'Intercessão', memberships: 100 },
+      { ministry: 'Intercessão', memberships: 101 },
       { ministry: 'Kids', memberships: 151 },
       { ministry: 'Projeção', memberships: 16 },
     ]);
@@ -565,6 +572,7 @@ describe('development seed recipe', () => {
       { ministry: 'Kids', role: 'Auxiliar' },
       { ministry: 'Kids', role: 'Líder' },
       { ministry: 'Projeção', role: 'Operador de Projeção' },
+      { ministry: 'Recepção', role: 'Recepcionista' },
     ]);
 
     const sectors = await testDb
@@ -589,21 +597,66 @@ describe('development seed recipe', () => {
     expect([teamRows?.value, teamMembershipRows?.value]).toEqual([0, 0]);
   });
 
-  it('gives Kids two Ministry leaders and every other Ministry a leader', async () => {
+  it('gives Kids and Intercessão two Ministry leaders, Projeção and Estacionamento one, Recepção none', async () => {
     const churchId = seeded.church.id;
-    expect(await ministryLeaderCount({ churchId, ministryName: 'Kids' })).toBe(
-      2,
-    );
-    for (const ministryName of ['Projeção', 'Intercessão', 'Estacionamento']) {
+    for (const ministryName of ['Kids', 'Intercessão']) {
+      expect(await ministryLeaderCount({ churchId, ministryName })).toBe(2);
+    }
+    for (const ministryName of ['Projeção', 'Estacionamento']) {
       expect(await ministryLeaderCount({ churchId, ministryName })).toBe(1);
     }
+    expect(
+      await ministryLeaderCount({ churchId, ministryName: 'Recepção' }),
+    ).toBe(0);
+  });
+
+  it('leaves Recepção, with its Role declared, without members for the Membros empty state', async () => {
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from ${ministryMembership} mv
+          join ${ministry} m on m.id = mv.ministry_id
+          where m.church_id = ${seeded.church.id} and m.name = 'Recepção'`,
+      }),
+    ).toBe(0);
+  });
+
+  it('shows Ministry Memberships with several Roles and one Ministry leader with none', async () => {
+    const multiRole = await queryCount({
+      query: sql`select count(*) as value from ${ministryMembership} mv
+        where mv.church_id = ${seeded.church.id} and mv.status = 'active'
+          and (select count(*) from ${ministryMembershipRole} q
+            where q.ministry_membership_id = mv.id) > 1`,
+    });
+    expect(multiRole).toBeGreaterThanOrEqual(2);
+
+    const roleLess = await testDb.execute<{
+      email: string;
+      ministry: string;
+      level: string;
+    }>(sql`
+      select u.email, m.name as ministry, mv.ministry_access_level::text as level
+      from ${ministryMembership} mv
+      join ${ministry} m on m.id = mv.ministry_id
+      join ${volunteer} v on v.id = mv.volunteer_id
+      join ${user} u on u.id = v.user_id
+      where mv.status = 'active' and not exists (select 1 from ${ministryMembershipRole} q
+        where q.ministry_membership_id = mv.id)
+      order by u.email`);
+    expect(roleLess.rows).toEqual([
+      {
+        email: 'sergio.lacerda@igreja-semente.test',
+        ministry: 'Intercessão',
+        level: 'leader',
+      },
+    ]);
   });
 
   it("qualifies every Ministry Membership only for its own Ministry's Roles and Sectors", async () => {
     expect(
       await queryCount({
         query: sql`select count(*) as value from ${ministryMembership} mv
-          where not exists (select 1 from ${ministryMembershipRole} q where q.ministry_membership_id = mv.id)`,
+          where mv.ministry_access_level = 'volunteer'
+            and not exists (select 1 from ${ministryMembershipRole} q where q.ministry_membership_id = mv.id)`,
       }),
     ).toBe(0);
     expect(
@@ -697,6 +750,32 @@ describe('development seed recipe', () => {
     expect(
       await activeMembershipCounts({ churchId: seeded.secondChurch.id }),
     ).toEqual([{ ministry: 'Kids', memberships: 4 }]);
+  });
+
+  it('keeps an Igreja Semente Church Member who volunteers only in Igreja Colheita', async () => {
+    const elsewhere = await testDb.execute<{
+      email: string;
+      memberHere: boolean;
+      volunteerHere: boolean;
+      volunteersElsewhere: boolean;
+    }>(sql`
+      select u.email,
+        exists (select 1 from ${member} cm where cm.user_id = u.id
+          and cm.organization_id = ${seeded.church.id}) as "memberHere",
+        exists (select 1 from ${volunteer} v where v.user_id = u.id
+          and v.church_id = ${seeded.church.id}) as "volunteerHere",
+        exists (select 1 from ${volunteer} v where v.user_id = u.id
+          and v.church_id = ${seeded.secondChurch.id} and v.status = 'active'
+          and v.left_at is null) as "volunteersElsewhere"
+      from ${user} u where u.email = 'vitoria.ribeiro@igreja-colheita.test'`);
+    expect(elsewhere.rows).toEqual([
+      {
+        email: 'vitoria.ribeiro@igreja-colheita.test',
+        memberHere: true,
+        volunteerHere: false,
+        volunteersElsewhere: true,
+      },
+    ]);
   });
 
   it('keeps every Church-scoped row inside its own Church', async () => {
@@ -1472,7 +1551,8 @@ describe('development seed recipe', () => {
     expect(
       await queryCount({
         query: sql`select count(*) as value from notification
-          where kind not in ('schedule_published', 'ministry_invitation')`,
+          where kind not in ('schedule_published', 'ministry_added',
+            'ministry_removed', 'ministry_leader_level_changed')`,
       }),
     ).toBe(0);
 
@@ -1518,40 +1598,101 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it('points every ministry invitation Notification at an accepted Ministry Invitation its user holds', async () => {
-    const invitations = await testDb.execute<InvitationNotificationRow>(sql`
-      select u.email, n.data->>'ministryName' as ministry,
-        mi.status, mi.invitee_user_id = n.user_id as "toUser",
-        mi.ministry_id::text = n.data->>'ministryId' as "sameMinistry",
-        exists (select 1 from ${ministryMembership} mv
-          join ${volunteer} v on v.id = mv.volunteer_id
-          where v.user_id = n.user_id and v.church_id = mi.church_id
-            and mv.ministry_id = mi.ministry_id and mv.status = 'active'
-            and mv.left_at is null) as "holdsMembership"
+  it('tells members of direct adds, a removal and a level change in their inbox', async () => {
+    const notices = await testDb.execute<MembershipNoticeRow>(sql`
+      select n.id::text as id, u.email, n.kind as type, m.name as ministry,
+        n.data->>'ministryName' = m.name as "namesMinistry",
+        n.data->>'actorName' as actor,
+        n.data->>'ministryAccessLevel' as level,
+        n.data->'roleNames' as roles,
+        n.data->>'message' as message,
+        mv.status::text as "membershipStatus",
+        v.user_id = n.user_id as "ownMembership",
+        to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as at,
+        to_char(n.read_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as read
       from notification n
       join ${user} u on u.id = n.user_id
-      left join ${ministryInvitation} mi
-        on mi.id::text = n.data->>'ministryInvitationId'
-      where n.kind = 'ministry_invitation'
-      order by u.email, ministry`);
-    expect(invitations.rows).toEqual([
+      left join ${ministry} m on m.id::text = n.data->>'ministryId'
+      left join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+        and mv.ministry_id = m.id
+      left join ${volunteer} v on v.id = mv.volunteer_id
+      where n.kind in ('ministry_added', 'ministry_removed', 'ministry_leader_level_changed')
+      order by u.email, n.created_at desc`);
+    const helena = {
+      email: 'helena.duarte@igreja-semente.test',
+      type: 'ministry_added',
+      namesMinistry: true,
+      level: 'volunteer',
+      message: null,
+      membershipStatus: 'active',
+      ownMembership: true,
+    };
+    expect(notices.rows).toEqual([
       {
-        email: 'helena.duarte@igreja-semente.test',
-        ministry: 'Kids',
-        status: 'accepted',
-        toUser: true,
-        sameMinistry: true,
-        holdsMembership: true,
+        ...helena,
+        id: 'e682ecd8-5aa5-8581-89bc-216ee150ad24',
+        ministry: 'Projeção',
+        actor: 'Ana Almeida',
+        roles: ['Operador de Projeção'],
+        at: '2026-03-14T15:00Z',
+        read: null,
       },
       {
-        email: 'helena.duarte@igreja-semente.test',
-        ministry: 'Projeção',
-        status: 'accepted',
-        toUser: true,
-        sameMinistry: true,
-        holdsMembership: true,
+        ...helena,
+        id: '1ee82564-dfca-8e2d-84ed-70a561b2d5fe',
+        ministry: 'Kids',
+        actor: 'Natália Viana',
+        roles: ['Auxiliar'],
+        at: '2026-03-13T15:00Z',
+        read: '2026-03-14T15:00Z',
+      },
+      {
+        id: 'b5402984-d1b8-8e6c-baf6-2093e82ab252',
+        email: 'natalia.viana@igreja-semente.test',
+        type: 'ministry_leader_level_changed',
+        ministry: 'Kids',
+        namesMinistry: true,
+        actor: null,
+        level: 'leader',
+        roles: null,
+        message: null,
+        membershipStatus: 'active',
+        ownMembership: true,
+        at: '2026-03-12T15:00Z',
+        read: null,
+      },
+      {
+        id: 'bb3f922c-4693-87e4-a9e9-7a33b5c7ed43',
+        email: 'rafael.moura@igreja-semente.test',
+        type: 'ministry_removed',
+        ministry: 'Estacionamento',
+        namesMinistry: true,
+        actor: 'Fábio Viana',
+        level: null,
+        roles: null,
+        message:
+          'Obrigado por servir no estacionamento! Agora o Kids precisa mais de você.',
+        membershipStatus: 'inactive',
+        ownMembership: true,
+        at: '2026-03-11T15:00Z',
+        read: null,
       },
     ]);
+
+    // The ChurchAdmin joined directly: no Ministry Invitation, and none to an
+    // existing member anywhere, is left.
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from ${ministryInvitation} mi
+          where mi.church_invitation_id is null`,
+      }),
+    ).toBe(0);
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from notification
+          where kind = 'ministry_invitation'`,
+      }),
+    ).toBe(0);
   });
 
   it('seeds Igreja Semente invitations in every state Convites shows', async () => {
@@ -1941,6 +2082,24 @@ describe('development seed recipe', () => {
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`delete from notification
           where id = (select id from notification where kind = 'schedule_published' order by id limit 1)`);
+      },
+    },
+    {
+      label: 'the removal notice loses its message',
+      problem: 'ministry_removed',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update notification set data = data - 'message'
+          where kind = 'ministry_removed'`);
+      },
+    },
+    {
+      label: 'an existing member holds a Ministry Invitation',
+      problem: 'existing-member',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update ${ministryInvitation} set church_invitation_id = null,
+            invitee_user_id = (select id from ${user}
+              where email = 'rafael.moura@igreja-semente.test')
+          where id = (select id from ${ministryInvitation} order by id limit 1)`);
       },
     },
     {

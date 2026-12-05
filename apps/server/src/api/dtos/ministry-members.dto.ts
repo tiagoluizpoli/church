@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import { decodeMinistryCandidatesCursor } from '../../domain/ministry-candidates-cursor';
 import { decodeMinistryMembersCursor } from '../../domain/ministry-members-cursor';
-import { roleIdSchema } from './id.dto';
+import { idSchema, ministryParamsSchema, roleIdSchema } from './id.dto';
+import { undoWindowResponseSchema } from './undo-window.dto';
 
 const memberRoleSchema = z.object({
   id: z.string(),
@@ -78,6 +79,20 @@ export const addMinistryMemberResponseSchema = z.object({
     .describe(
       'Whether the person added gets a Notification: false when the caller added themselves.',
     ),
+  undoWindow: undoWindowResponseSchema
+    .nullable()
+    .describe(
+      'An add by someone else: until `endsAt` the caller may undo it (Desfazer) and the Notification is held. Null for a self-add, which has nothing to undo.',
+    ),
+});
+
+export const undoMinistryMemberAddBodySchema = z.object({
+  /** The `undoKey` of the add's `undoWindow`. */
+  undoKey: idSchema,
+});
+
+export const ministryMembershipParamsSchema = ministryParamsSchema.extend({
+  membershipId: idSchema,
 });
 
 export const ministryCandidatesQuerystringSchema = z.object({

@@ -1,5 +1,5 @@
 {
-  "id": "6acc173d-b502-4cc8-9f60-a22874016a36",
+  "id": "e9617106-10e9-4cb7-8a83-175a006b3ff6",
   "prevId": "902cc2c7-c034-4173-9d05-68609040cb5b",
   "version": "7",
   "dialect": "postgresql",
@@ -6622,24 +6622,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "placed_message": {
-          "name": "placed_message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "replacement_volunteer_id": {
-          "name": "replacement_volunteer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cover_restore": {
-          "name": "cover_restore",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -6721,19 +6703,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "looking_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "swap_request_replacement_volunteer_id_volunteer_id_fk": {
-          "name": "swap_request_replacement_volunteer_id_volunteer_id_fk",
-          "tableFrom": "swap_request",
-          "tableTo": "volunteer",
-          "columnsFrom": [
-            "replacement_volunteer_id"
           ],
           "columnsTo": [
             "id"
@@ -6863,7 +6832,8 @@
         "ministry_access_changed",
         "ministry_roles_changed",
         "ministry_membership_ended",
-        "ministry_membership_added"
+        "ministry_membership_added",
+        "ministry_membership_add_undone"
       ]
     },
     "public.invitation_revocation_reason": {

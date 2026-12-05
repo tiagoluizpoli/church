@@ -15,10 +15,11 @@ export async function insertMinistryMembership({
   ministryId,
   volunteerId,
   ministryAccessLevel,
+  undo,
 }: InsertMinistryMembershipInput): Promise<string> {
   const [membership] = await db
     .insert(ministryMembership)
-    .values({ churchId, ministryId, volunteerId, ministryAccessLevel })
+    .values({ churchId, ministryId, volunteerId, ministryAccessLevel, ...undo })
     .returning({ id: ministryMembership.id });
   if (!membership) throw new Error('Ministry membership insert failed');
   return membership.id;

@@ -677,7 +677,8 @@ async function notificationProblems({
       actual: await countOf({
         db,
         query: sql`select count(*) as value from ${notification}
-          where kind not in ('schedule_published', 'ministry_invitation')`,
+          where kind not in ('schedule_published', 'ministry_added',
+            'ministry_removed', 'ministry_leader_level_changed')`,
       }),
       expected: 0,
     },

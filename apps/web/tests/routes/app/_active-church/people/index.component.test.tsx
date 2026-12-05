@@ -13,9 +13,13 @@ import { renderRoute } from '@/tests/setup/render-route';
 
 const getCallerCapabilities = vi.fn();
 const listPeople = vi.fn();
+const listInvitations = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   peopleApi: { listPeople: (...args: unknown[]) => listPeople(...args) },
+  invitationsApi: {
+    listInvitations: (...args: unknown[]) => listInvitations(...args),
+  },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
       getCallerCapabilities(...args),
@@ -93,6 +97,11 @@ beforeEach(() => {
   getCallerCapabilities.mockResolvedValue(
     callerCapabilitiesFixture({ isChurchAdmin: true }),
   );
+  listInvitations.mockResolvedValue({
+    items: [],
+    options: { ministries: [], invitedAs: [] },
+    counts: { pending: 4, expired: 6, accepted: 0, declined: 0, revoked: 0 },
+  });
 });
 
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
@@ -412,5 +421,62 @@ describe('People directory', () => {
     const [englishRow] = await rows();
     expect(englishRow).toHaveTextContent('Admin');
     expect(screen.getByLabelText('Name or email')).toBeInTheDocument();
+  });
+});
+
+describe('Membros tab under Pessoas', () => {
+  it('marks Membros active from the URL, keeping its filters, and badges Convites with the pending count', async () => {
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople('/app/people?access=leader');
+
+    const nav = await screen.findByRole('navigation', {
+      name: m.people_tabs_label(),
+    });
+    const members = within(nav).getByRole('link', {
+      name: m.people_tab_members(),
+    });
+    expect(members).toHaveAttribute('href', '/app/people');
+    expect(members).toHaveAttribute('aria-current', 'page');
+    const invitations = await within(nav).findByRole('link', {
+      name: `${m.people_tab_invitations()} ${m.people_tab_invitations_pending_other({ count: 4 })}`,
+    });
+    expect(invitations).toHaveAttribute('href', '/app/people/invitations');
+    expect(invitations).not.toHaveAttribute('aria-current');
+    expect(listInvitations).toHaveBeenCalledWith({});
+  });
+
+  it('titles the intro Pessoas with the member chips and keeps Convidar pessoa in the body', async () => {
+    listPeople.mockResolvedValue(
+      page([person({})], { counts: { ...COUNTS, total: 7 } }),
+    );
+
+    renderPeople();
+
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: m.nav_people(),
+    });
+    const intro = title.closest('section') as HTMLElement;
+    expect(within(intro).getByText(m.people_description())).toBeVisible();
+    expect(
+      await within(intro).findByTestId('people-total-chip'),
+    ).toHaveTextContent('7');
+    expect(within(intro).queryByTestId('invitations-pending-chip')).toBeNull();
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(intro).not.toContainElement(invite);
+  });
+
+  it('gives a Volunteer no-access without reading invitations', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ hasVolunteerMembership: true }),
+    );
+
+    renderPeople();
+
+    expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(listInvitations).not.toHaveBeenCalled();
   });
 });

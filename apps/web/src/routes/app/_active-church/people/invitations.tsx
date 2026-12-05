@@ -6,7 +6,7 @@ import type { InvitationFilters } from '@/features/invitations/invitation-querie
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
-export const Route = createFileRoute('/app/_active-church/invitations/')({
+export const Route = createFileRoute('/app/_active-church/people/invitations')({
   validateSearch: (search) =>
     z
       .object({
@@ -41,7 +41,7 @@ function InvitationsPage() {
       const trim = (path: string) => path.replace(/\/+$/, '');
       if (
         trim(router.latestLocation.pathname) !==
-        trim(router.buildLocation({ to: '/app/invitations' }).pathname)
+        trim(router.buildLocation({ to: '/app/people/invitations' }).pathname)
       )
         return;
       navigate({ search: next, replace: true });

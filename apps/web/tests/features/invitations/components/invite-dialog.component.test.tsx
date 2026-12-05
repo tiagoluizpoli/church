@@ -96,7 +96,7 @@ function refusal(status: number, data: Record<string, unknown>) {
 async function openInvite() {
   const user = userEvent.setup();
   const { queryClient } = renderRoute({
-    initialPath: '/app/invitations',
+    initialPath: '/app/people/invitations',
     churchTimezone: 'UTC',
   });
   await user.click(

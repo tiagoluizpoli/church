@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import type {
+  FilterBarProps,
+  PeopleDirectoryPageProps,
+  PersonProps,
+} from './people-directory-page.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -23,15 +28,14 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { useInvitationList } from '@/features/invitations/invitation-queries';
+import { PeopleTabs } from '@/features/people/components/people-tabs';
 import {
   PEOPLE_SEARCH_MAX_LENGTH,
   type PeopleFilters,
   usePeopleList,
 } from '@/features/people/people-queries';
-import type {
-  ListPeople200ItemsItem,
-  ListPeople200Options,
-} from '@/infrastructure/api/churchAPI.schemas';
 
 const ANY = 'any';
 const SEARCH_DEBOUNCE_MS = 300;
@@ -46,10 +50,6 @@ function accessLabel(value: string): string {
   return value === 'leader'
     ? m.ministry_invitation_access_leader()
     : m.ministry_invitation_access_volunteer();
-}
-
-interface PersonProps {
-  person: ListPeople200ItemsItem;
 }
 
 function PersonMinistries({ person }: PersonProps) {
@@ -110,12 +110,6 @@ function PersonName({ person }: PersonProps) {
       ) : null}
     </div>
   );
-}
-
-interface FilterBarProps {
-  filters: PeopleFilters;
-  options?: ListPeople200Options;
-  onChange: (filters: PeopleFilters) => void;
 }
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
@@ -265,18 +259,14 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   );
 }
 
-interface PeopleDirectoryPageProps {
-  /** The route's search params; the page never keeps its own copy. */
-  filters: PeopleFilters;
-  onFiltersChange: (filters: PeopleFilters) => void;
-}
-
 /** The Active Church's members within the caller's authority, filterable and paged by name. */
 export function PeopleDirectoryPage({
   filters,
   onFiltersChange,
 }: PeopleDirectoryPageProps) {
   const query = usePeopleList({ filters });
+  // Default filters share the Convites tab's cache; the pending count is scope-wide either way.
+  const invitations = useInvitationList({ filters: {} });
   // A refused refetch keeps React Query's previous pages; drop them so refused rows and options are not shown.
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
@@ -330,11 +320,17 @@ export function PeopleDirectoryPage({
           ) : undefined
         }
       />
+      <PeopleTabs
+        pendingInvitations={invitations.data?.pages[0]?.counts.pending}
+      />
       <FilterBar
         filters={filters}
         options={options}
         onChange={onFiltersChange}
       />
+      <div className="flex justify-end">
+        <InviteDialog />
+      </div>
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

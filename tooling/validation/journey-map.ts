@@ -516,14 +516,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       ...SCHEDULE_LIST_SPEC_PATHS,
     ],
   },
-  // J4 (#667): the Invitations page (list and Invite dialog) and the list
+  // J4 (#667): Pessoas → Convites (list and Invite dialog) and the list
   // controller the invited leader and Volunteer journey drives.
   {
     sourcePathPrefix: 'apps/web/src/features/invitations/',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/web/src/routes/app/_active-church/invitations/',
+    sourcePathPrefix:
+      'apps/web/src/routes/app/_active-church/people/invitations',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {

@@ -83,6 +83,18 @@ export interface ListMembershipRolesInput {
   tx: TransactionContext;
 }
 
+export interface FindMembershipStandingInput {
+  churchId: ChurchId;
+  membershipId: string;
+}
+
+/** A membership's level and held Role names as they stand now. */
+export interface MembershipStanding {
+  ministryAccessLevel: MinistryAccessLevel;
+  /** By name, then id. */
+  roleNames: string[];
+}
+
 export interface LockAddTargetInput {
   churchId: ChurchId;
   /** Church Membership id. */
@@ -169,4 +181,12 @@ export interface MinistryMembershipRepository {
   addMembership(input: AddMembershipInput): Promise<string>;
   /** The held Roles in the detail card shape, by name. */
   listRoles(input: ListMembershipRolesInput): Promise<PersonDetailRole[]>;
+  /**
+   * A plain read, outside any transaction, for a Notification's delivery:
+   * the membership's level and Role names, ended or not. Undefined when it
+   * is unknown in this Church.
+   */
+  findStanding(
+    input: FindMembershipStandingInput,
+  ): Promise<MembershipStanding | undefined>;
 }

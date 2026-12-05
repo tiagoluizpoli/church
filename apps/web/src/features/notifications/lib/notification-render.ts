@@ -17,6 +17,7 @@ import type {
   EventMoveImpact,
   EventWhenInput,
   FormatShiftLineInput,
+  MinistryAddedData,
   MinistryInvitationData,
   RenderedNotification,
   ScheduleUpdateShift,
@@ -259,6 +260,17 @@ export function renderNotification(
         actionLabel: m.notification_swap_request_placed_action(),
       };
     }
+    case 'ministry_added': {
+      const { data } = item;
+      return {
+        title: m.notification_ministry_added_title({
+          ministryName: data.ministryName,
+        }),
+        body: ministryAddedLine(data),
+        kindLabel: m.notification_kind_ministry_added(),
+        actionLabel: m.notification_ministry_added_action(),
+      };
+    }
     case 'ministry_removed': {
       const { data } = item;
       return {
@@ -301,6 +313,23 @@ export function renderNotification(
         kindLabel: m.notification_unknown_kind(),
       };
   }
+}
+
+/** Who added the person, as leader or with which Roles held now. */
+function ministryAddedLine(data: MinistryAddedData): string {
+  const { actorName, roleNames } = data;
+  if (data.ministryAccessLevel === 'leader') {
+    return m.notification_ministry_added_body_leader({ actorName });
+  }
+  if (roleNames.length === 0) {
+    return m.notification_ministry_added_body_volunteer({ actorName });
+  }
+  return m.notification_ministry_added_body_roles({
+    actorName,
+    roleNames: new Intl.ListFormat(getLocale(), {
+      type: 'conjunction',
+    }).format(roleNames),
+  });
 }
 
 /** The leader's optional message to a cover's people, as its own line. */

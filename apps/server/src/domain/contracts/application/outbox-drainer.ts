@@ -13,6 +13,7 @@ import type {
 import type { ErrorReporter } from '@/domain/contracts/infrastructure/error-reporter';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '@/domain/contracts/infrastructure/ministry-membership.repository';
 import type {
   ChainedInvitationOutboxMessage,
   ChurchBootstrapOutboxMessage,
@@ -52,6 +53,8 @@ export interface DbOutboxDrainerDependencies {
   churchRepository: ChurchRepository;
   ministryRepository: MinistryRepository;
   roleRepository: RoleRepository;
+  /** Reads an added membership's level and Roles at delivery. */
+  membershipRepository: MinistryMembershipRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
   emailSender: EmailSender;
   notifier: ChurchNotifier;
@@ -95,6 +98,11 @@ export interface LoadDeliveryFactsInput {
   churchId: ChurchId;
   to: ChurchRecipient;
   request: NotificationRequest;
+}
+
+export interface LoadMinistryAddedFactsInput {
+  churchId: ChurchId;
+  data: Extract<NotificationRequest, { kind: 'ministry_added' }>['data'];
 }
 
 export interface LoadMinistryRemovedFactsInput {

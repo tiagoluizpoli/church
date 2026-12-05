@@ -16,6 +16,7 @@ import {
   cycleReadyToPrepareNotificationDataSchema,
   eventCancelledNotificationDataSchema,
   eventChangedNotificationDataSchema,
+  ministryAddedNotificationDataSchema,
   ministryInvitationNotificationDataSchema,
   ministryLeaderLevelChangedNotificationDataSchema,
   ministryRemovedNotificationDataSchema,
@@ -238,6 +239,20 @@ export function registerChurchSinks({
         actionUrl: data.actionUrl,
       }),
       // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      ministry_added: ({ data, address }) => ({
+        kind: 'ministry.added',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        ministryName: data.ministryName,
+        actorName: data.actorName,
+        ministryAccessLevel: data.ministryAccessLevel,
+        roleNames: data.roleNames,
+        actionUrl: data.actionUrl,
+      }),
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
       ministry_removed: ({ data, address }) => ({
         kind: 'ministry.removed',
         to: address.email,
@@ -381,6 +396,11 @@ export function registerChurchSinks({
       swap_request_placed: ({ data }) => ({
         kind: 'swap_request_placed',
         data: swapRequestPlacedNotificationDataSchema.parse(data),
+      }),
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      ministry_added: ({ data }) => ({
+        kind: 'ministry_added',
+        data: ministryAddedNotificationDataSchema.parse(data),
       }),
       // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
       ministry_removed: ({ data }) => ({

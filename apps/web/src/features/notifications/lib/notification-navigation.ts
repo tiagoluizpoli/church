@@ -84,6 +84,7 @@ export function resolveNotificationDestination(
         },
         isFallback: false,
       };
+    case 'ministry_added':
     case 'ministry_removed':
     case 'ministry_leader_level_changed':
       return { target: { to: '/app' }, isFallback: false };

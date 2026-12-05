@@ -6,6 +6,8 @@ import {
   availabilityCheck,
   cycle,
   member,
+  ministryMembership,
+  ministryMembershipRole,
   ministryParticipation,
   notification,
   outboxMessage,
@@ -65,7 +67,11 @@ import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositori
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { OtelTracing } from '@/infrastructure/services/otel-tracing';
 import { buildChurchMembership } from '@/seeds/builders/church';
-import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
+import {
+  buildMinistry,
+  buildRole,
+  buildSector,
+} from '@/seeds/builders/ministry';
 import {
   buildAssignment,
   buildEventTimeBlock,
@@ -122,6 +128,7 @@ function buildDrainer(
     churchRepository: harness.churchRepository,
     ministryRepository: harness.ministryRepository,
     roleRepository: harness.roleRepository,
+    membershipRepository: harness.membershipRepository,
     volunteerTransferRepository: harness.volunteerTransferRepository,
     emailSender,
     notifier: harness.buildNotifier({ emailSender, inboxRepository }),
@@ -3884,5 +3891,168 @@ describe('ministry_leader_level_changed through the outbox', () => {
               JSON.stringify({ email: 'skipped', inbox: 'skipped' }),
         ),
     );
+  });
+});
+
+describe('ministry_added through the outbox', () => {
+  const pt = { locale: 'pt-BR' } as const;
+  /** The base seed's admin: Ministry A's leader, holding no Role. */
+  const membershipId = '44444444-4444-4444-8444-4444444444a1';
+
+  interface EnqueueAddedInput {
+    actorId?: string;
+    membership?: string;
+  }
+
+  function enqueueAdded({ actorId, membership }: EnqueueAddedInput = {}) {
+    return unitOfWork.run((tx) =>
+      notifications.enqueue({
+        tx,
+        kind: 'ministry_added',
+        to: [
+          {
+            userId: UserId.from(ids.adminUserId),
+            churchId: ChurchId.from(ids.churchId),
+          },
+        ],
+        data: {
+          membershipId: membership ?? membershipId,
+          ministryId: ids.ministryId,
+          actorId: actorId ?? ids.adminUserId,
+        },
+      }),
+    );
+  }
+
+  /** Makes the seeded membership a volunteer holding Vocal and Violão. */
+  async function makeVolunteerWithRoles() {
+    await schedulingTestDb
+      .update(ministryMembership)
+      .set({ ministryAccessLevel: 'volunteer' })
+      .where(eq(ministryMembership.id, membershipId));
+    for (const name of ['Violão', 'Vocal']) {
+      const held = await buildRole({
+        db: schedulingTestDb,
+        churchId: ids.churchId,
+        ministryId: ids.ministryId,
+        name,
+      });
+      await schedulingTestDb.insert(ministryMembershipRole).values({
+        churchId: ids.churchId,
+        ministryMembershipId: membershipId,
+        roleId: held.id,
+      });
+    }
+  }
+
+  it('names the Ministry, the adder and the Roles at delivery: one pt-BR email and one bell row, opening Início', async () => {
+    await makeVolunteerWithRoles();
+    await enqueueAdded();
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.delivered).toHaveLength(1);
+    const email = emailSender.delivered[0];
+    const text = email?.request.text ?? '';
+    expect(email?.request.subject).toBe(
+      'Você agora faz parte de Scheduling Ministry A',
+    );
+    expect(text).toContain(
+      'Scheduling Admin adicionou você como Violão e Vocal.',
+    );
+    expect(text).toContain(
+      `${m.notification_ministry_added_action({}, pt)}: https://app.test/app`,
+    );
+    const inbox = await schedulingTestDb.select().from(notification);
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({
+      userId: ids.adminUserId,
+      kind: 'ministry_added',
+      data: {
+        membershipId,
+        ministryId: ids.ministryId,
+        ministryName: 'Scheduling Ministry A',
+        actorName: 'Scheduling Admin',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Violão', 'Vocal'],
+      },
+    });
+  });
+
+  it('tells someone added as Ministry leader that they lead it, Roles aside', async () => {
+    await enqueueAdded();
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    const email = emailSender.delivered[0];
+    expect(email?.request.subject).toBe(
+      'Você agora faz parte de Scheduling Ministry A',
+    );
+    expect(email?.request.text).toContain(
+      'Scheduling Admin adicionou você como líder do ministério.',
+    );
+    const [row] = await schedulingTestDb.select().from(notification);
+    expect(row?.data).toMatchObject({
+      ministryAccessLevel: 'leader',
+      roleNames: [],
+    });
+  });
+
+  it('skips and logs both channels, not fails, when the adder or the membership is gone', async () => {
+    await enqueueAdded({ actorId: 'gone-user' });
+    await enqueueAdded({ membership: '55555555-5555-4555-8555-555555555555' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.sent).toHaveLength(0);
+    expect(await schedulingTestDb.select().from(notification)).toHaveLength(0);
+    expect(await outboxRows()).toEqual([
+      expect.objectContaining({
+        status: 'sent',
+        channelOutcomes: { email: 'skipped', inbox: 'skipped' },
+      }),
+      expect.objectContaining({
+        status: 'sent',
+        channelOutcomes: { email: 'skipped', inbox: 'skipped' },
+      }),
+    ]);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it('skips and logs a row whose frozen facts predate the Role names instead of rendering undefined', async () => {
+    await enqueueAdded();
+    const oldFacts = {
+      membershipId,
+      ministryId: ids.ministryId,
+      ministryName: 'Scheduling Ministry A',
+      actorName: 'Scheduling Admin',
+      churchName: 'Scheduling Church A',
+      actionUrl: 'https://app.test/app',
+    };
+    for (const row of await outboxRows()) {
+      await schedulingTestDb
+        .update(outboxMessage)
+        .set({ payload: { ...(row.payload as object), facts: oldFacts } })
+        .where(eq(outboxMessage.id, row.id));
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.delivered).toHaveLength(0);
+    expect(await schedulingTestDb.select().from(notification)).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('frozen facts predate a required field'),
+    );
+    warn.mockRestore();
   });
 });

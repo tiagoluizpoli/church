@@ -422,6 +422,7 @@ describe('POST /ministries/:ministryId/members', () => {
         { id: f.guitar, name: 'Guitar', archived: false },
         { id: f.vocals, name: 'Vocals', archived: false },
       ],
+      notificationPending: true,
     });
     expect(created).toMatchObject({ status: 'active', level: 'volunteer' });
     expect(await heldRoles(body.membershipId)).toEqual(
@@ -457,6 +458,7 @@ describe('POST /ministries/:ministryId/members', () => {
       memberId: memberId('ada'),
       ministryAccessLevel: 'leader',
       roles: [],
+      notificationPending: false,
     });
     expect(await activeMemberships('ada', f.worship)).toEqual([
       { id: res.json().membershipId, status: 'active', level: 'leader' },
@@ -636,8 +638,36 @@ describe('POST /ministries/:ministryId/members', () => {
     expect(await audits()).toHaveLength(1);
   });
 
-  it('sends no Notification yet', async () => {
-    await add({ as: 'ada', member: 'pat', roleIds: [f.vocals] });
+  it('tells the person added by someone else, with identifiers only', async () => {
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    expect(notifications.enqueue).toHaveBeenCalledTimes(1);
+    expect(notifications.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'ministry_added',
+        to: [{ userId: 'pat', churchId: CHURCH_A }],
+        data: {
+          membershipId: res.json().membershipId,
+          ministryId: f.worship,
+          actorId: 'lea',
+        },
+      }),
+    );
+    expect(notifications.enqueue.mock.calls[0]?.[0]).not.toHaveProperty('hold');
+  });
+
+  it('tells no one about a self-add', async () => {
+    const res = await add({ as: 'ada', member: 'ada', level: 'leader' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json().notificationPending).toBe(false);
+    expect(notifications.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('tells no one when the add is refused', async () => {
+    await add({ as: 'ada', member: 'val', roleIds: [f.guitar] });
+    await add({ as: 'lea', member: 'pat', level: 'leader' });
     expect(notifications.enqueue).not.toHaveBeenCalled();
   });
 });

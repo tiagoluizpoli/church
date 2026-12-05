@@ -270,6 +270,7 @@ export function buildManagers({
       churchRepository,
       ministryRepository,
       roleRepository,
+      membershipRepository: ministryMembershipRepository,
       volunteerTransferRepository,
       emailSender,
       schedulingFacts: new SchedulingNotificationFacts({

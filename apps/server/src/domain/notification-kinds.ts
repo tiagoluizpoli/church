@@ -163,6 +163,20 @@ export const swapRequestPlacedNotificationDataSchema = z.object({
 });
 
 /**
+ * A ChurchAdmin or leader added the recipient to a Ministry. Every display
+ * fact is resolved at delivery and frozen there: the Ministry and adder
+ * names, and the membership's level and Role names (by name), as they stand.
+ */
+export const ministryAddedNotificationDataSchema = z.object({
+  membershipId: z.uuid(),
+  ministryId: z.uuid(),
+  ministryName: z.string(),
+  actorName: z.string(),
+  ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+  roleNames: z.array(z.string()),
+});
+
+/**
  * A ChurchAdmin or leader ended the recipient's Ministry Membership. The
  * Ministry and remover names are resolved at delivery and frozen there; the
  * message is the remover's optional note, as written.
@@ -328,6 +342,8 @@ export const notificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_placed: swapRequestPlacedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: ministryAddedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: ministryRemovedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed:
@@ -419,6 +435,13 @@ const notificationEnqueueDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_placed: swapRequestPlacedNotificationDataSchema.extend({
     churchName: z.string(),
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: z.object({
+    membershipId: z.uuid(),
+    ministryId: z.uuid(),
+    /** The adder's User id; never the recipient. */
+    actorId: z.string().min(1),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: z.object({
@@ -513,6 +536,10 @@ export const notificationRequestDataSchemas = {
     notificationEnqueueDataSchemas.swap_request_placed.extend(
       requiredChurchIdentitySchema.shape,
     ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: notificationEnqueueDataSchemas.ministry_added.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: notificationEnqueueDataSchemas.ministry_removed.extend(
     requiredChurchIdentitySchema.shape,
@@ -620,6 +647,14 @@ export type SwapRequestPlacedDeliveryFacts =
     /** The new Assignment's page. */
     actionUrl: string;
   };
+export type MinistryAddedDeliveryFacts =
+  NotificationDataOf<'ministry_added'> & {
+    churchName: string;
+    churchLogoUrl?: string | null;
+    churchAccent?: string | null;
+    /** Início. */
+    actionUrl: string;
+  };
 export type MinistryRemovedDeliveryFacts =
   NotificationDataOf<'ministry_removed'> & {
     churchName: string;
@@ -723,6 +758,8 @@ export interface NotificationDeliveryDataByKind {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_placed: SwapRequestPlacedDeliveryFacts;
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: MinistryAddedDeliveryFacts;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: MinistryRemovedDeliveryFacts;
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_leader_level_changed: MinistryLeaderLevelChangedDeliveryFacts;
@@ -807,6 +844,10 @@ export const notificationDeliveryFactsSchemas = {
     .extend({ actionUrl: z.string() }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   swap_request_placed: swapRequestPlacedNotificationDataSchema
+    .extend(emailFactsSchema.shape)
+    .extend({ actionUrl: z.string() }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: ministryAddedNotificationDataSchema
     .extend(emailFactsSchema.shape)
     .extend({ actionUrl: z.string() }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

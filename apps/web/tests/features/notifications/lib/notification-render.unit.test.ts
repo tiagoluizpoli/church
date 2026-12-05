@@ -1074,3 +1074,71 @@ describe('leader level changed in a Ministry', () => {
     });
   });
 });
+
+describe('added to a Ministry', () => {
+  const added = (
+    ministryAccessLevel: 'leader' | 'volunteer',
+    roleNames: string[],
+  ) =>
+    ({
+      ...base,
+      kind: 'ministry_added',
+      data: {
+        membershipId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        actorName: 'Ada Lima',
+        ministryAccessLevel,
+        roleNames,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells a volunteer who added them and as which Roles in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = added('volunteer', ['Violão', 'Vocal']);
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você agora faz parte de Louvor',
+      body: 'Ada Lima adicionou você como Violão e Vocal.',
+      kindLabel: 'Entrada em ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('tells a new leader they lead it in pt-BR, Roles aside', () => {
+    overwriteGetLocale(() => 'pt-BR');
+
+    expect(renderNotification(added('leader', ['Vocal']))).toMatchObject({
+      title: 'Você agora faz parte de Louvor',
+      body: 'Ada Lima adicionou você como líder do ministério.',
+    });
+  });
+
+  it('speaks English at both levels', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(
+      renderNotification(added('volunteer', ['Guitar', 'Vocals'])),
+    ).toEqual({
+      title: 'You are now part of Louvor',
+      body: 'Ada Lima added you as Guitar and Vocals.',
+      kindLabel: 'Added to a Ministry',
+      actionLabel: 'Go to Home',
+    });
+    expect(renderNotification(added('leader', []))).toMatchObject({
+      body: 'Ada Lima added you as Ministry leader.',
+    });
+  });
+
+  it('says volunteer when no Role is held any more', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(renderNotification(added('volunteer', []))).toMatchObject({
+      body: 'Ada Lima added you as a volunteer.',
+    });
+  });
+});

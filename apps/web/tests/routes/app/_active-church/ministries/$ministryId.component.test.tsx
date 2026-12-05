@@ -860,6 +860,42 @@ describe('/app/ministries/$ministryId/members', () => {
     );
   });
 
+  it('offers Convidar pessoa in the tab body, opening the invite dialog with this Ministry chosen', async () => {
+    asLeader();
+    listMinistries.mockResolvedValue({
+      ministries: [ministry('Worship'), { ...ministry('Kids'), id: 'm-kids' }],
+    });
+    const user = userEvent.setup();
+    renderWorkspace('/members');
+    await membersTable();
+
+    const header = screen.getByRole('heading', {
+      level: 1,
+      name: 'Worship',
+    }).parentElement as HTMLElement;
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(header).not.toContainElement(invite);
+    expect(
+      screen
+        .getByRole('navigation', { name: m.ministry_tabs_label() })
+        .compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await user.click(invite);
+    const dialog = await screen.findByRole('dialog', {
+      name: m.invitations_invite_title(),
+    });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('combobox', {
+          name: m.invitations_invite_ministry_label(),
+        }),
+      ).toHaveTextContent('Worship'),
+    );
+  });
+
   it('offers a retry when the list fails to load', async () => {
     asAdmin();
     listMinistryMembers.mockRejectedValueOnce(new Error('boom'));

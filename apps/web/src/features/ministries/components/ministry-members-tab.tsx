@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { MinistryMembersInvite } from '@/features/ministries/components/ministry-members-invite';
 import {
   MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
   useMinistryMembers,
@@ -313,11 +314,14 @@ export function MinistryMembersTab({
             </li>
           </ul>
         ) : null}
-        {/* In the body below the counts, never in the intro panel. */}
-        <AddMinistryMemberDialog
-          ministryId={ministryId}
-          ministryName={ministryName}
-        />
+        {/* In the body below the counts, never in the intro panel: invite someone new, or add a Church Member. */}
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          <MinistryMembersInvite ministryId={ministryId} />
+          <AddMinistryMemberDialog
+            ministryId={ministryId}
+            ministryName={ministryName}
+          />
+        </div>
       </div>
       <FilterBar filters={filters} roles={roles} onChange={onFiltersChange} />
       {query.isError && items.length === 0 ? (

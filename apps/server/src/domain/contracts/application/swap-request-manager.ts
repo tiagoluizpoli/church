@@ -8,7 +8,13 @@ import type {
   UserId,
   VolunteerId,
 } from '../../branded-ids';
-import type { SwapRequestStatus } from '../../entities/swap-request';
+import type { Assignment } from '../../entities/assignment';
+import type { MinistryParticipation } from '../../entities/ministry-participation';
+import type { Shift } from '../../entities/shift';
+import type {
+  SwapRequest,
+  SwapRequestStatus,
+} from '../../entities/swap-request';
 import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '@/domain/contracts/application/church-recipients';
@@ -42,6 +48,15 @@ export interface KeepSwapRequestCommand {
   reply?: string;
 }
 
+/** Sets (or takes over) or clears the caller's "looking into it" mark. */
+export interface MarkSwapRequestCommand {
+  churchId: ChurchId;
+  /** The leader or ChurchAdmin, already authorized for `ministryId`. */
+  userId: UserId;
+  ministryId: MinistryId;
+  swapRequestId: SwapRequestId;
+}
+
 export interface RaisedSwapRequest {
   id: SwapRequestId;
   assignmentId: AssignmentId;
@@ -56,6 +71,10 @@ export interface ISwapRequestManager {
   withdraw(input: WithdrawSwapRequestCommand): Promise<void>;
   /** Closes the open request as `kept` and enqueues N8; never touches the Assignment. */
   keep(input: KeepSwapRequestCommand): Promise<void>;
+  /** Marks an open request as looked into by the caller, taking it over; sends nothing. */
+  mark(input: MarkSwapRequestCommand): Promise<void>;
+  /** Clears the caller's own mark on an open request; another's mark is left as is. Sends nothing. */
+  unmark(input: MarkSwapRequestCommand): Promise<void>;
 }
 
 export interface AssertOwnAssignmentInput {
@@ -71,6 +90,21 @@ export interface AssertClosedInMinistryInput {
   swapRequestId: SwapRequestId;
   raisedBy: UserId;
   tx: TransactionContext;
+}
+
+export interface LoadAnswerableInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  swapRequestId: SwapRequestId;
+  tx: TransactionContext;
+}
+
+/** An open, not-started request of the Ministry with the facts its answer needs. */
+export interface AnswerableSwapRequest {
+  request: SwapRequest;
+  assignment: Assignment;
+  participation: MinistryParticipation;
+  shift: Shift;
 }
 
 export interface DbSwapRequestManagerDependencies {

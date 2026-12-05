@@ -24,6 +24,10 @@ export function mapSwapRequest({ row }: MapSwapRequestInput): SwapRequest {
       raisedAt: fromDate({ date: row.raisedAt }),
       closedBy: (row.closedBy ?? undefined) as UserId | undefined,
       closedAt: row.closedAt ? fromDate({ date: row.closedAt }) : undefined,
+      lookingBy: (row.lookingBy ?? undefined) as UserId | undefined,
+      lookingSince: row.lookingSince
+        ? fromDate({ date: row.lookingSince })
+        : undefined,
     },
     createdAt: row.raisedAt,
   });

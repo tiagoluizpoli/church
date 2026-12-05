@@ -1,5 +1,5 @@
 {
-  "id": "9c612d97-c0f0-46bb-9147-08cf4a849c9b",
+  "id": "dc98b6bc-b6a9-4d75-8f78-0584a6968c01",
   "prevId": "7080e65e-42bc-433c-af44-1bf2f29ff1e2",
   "version": "7",
   "dialect": "postgresql",
@@ -6598,6 +6598,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "looking_by": {
+          "name": "looking_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "looking_since": {
+          "name": "looking_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -6666,6 +6678,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "closed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "swap_request_looking_by_user_id_fk": {
+          "name": "swap_request_looking_by_user_id_fk",
+          "tableFrom": "swap_request",
+          "tableTo": "user",
+          "columnsFrom": [
+            "looking_by"
           ],
           "columnsTo": [
             "id"
@@ -6794,8 +6819,7 @@
         "church_access_changed",
         "ministry_access_changed",
         "ministry_roles_changed",
-        "ministry_membership_ended",
-        "ministry_membership_added"
+        "ministry_membership_ended"
       ]
     },
     "public.invitation_revocation_reason": {

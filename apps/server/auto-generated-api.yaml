@@ -26491,19 +26491,22 @@ paths:
       summary: List invitations
       tags:
         - invitations
-      description: "List the Active Church's invitations still on the way in, newest
-        created first. `status` takes one or more comma-separated words:
-        `pending` (not yet expired), `expired` (pending past its expiry) and
-        `closed` (declined or revoked); it defaults to `pending,expired`.
-        Accepted invitations are never listed, and any other word is a
-        validation error. Each row's `displayStatus` is one of those three
-        words; closed rows carry the closure facts that were recorded. Status,
-        Ministry, invited-as and email filters combine before pagination.
-        `counts` gives `pending`, `expired` and `closed` for the caller's whole
-        scope: it ignores the filters and the cursor, so every page repeats the
-        same values. A ChurchAdmin sees every Ministry offer and admin Church
-        grant; a Ministry leader sees only Ministry offers in the Ministries
-        they lead."
+      description: "List the Active Church's invitations still on the way in. Open
+        rows (pending and expired) come first, soonest expiry first, so expired
+        ones lead; closed rows follow, newest closed first by their recorded
+        decline or revoke time, with rows lacking that time last; kind then id
+        break ties, and the cursor resumes from that exact position. `status`
+        takes one or more comma-separated words: `pending` (not yet expired),
+        `expired` (pending past its expiry) and `closed` (declined or revoked);
+        it defaults to `pending,expired`. Accepted invitations are never listed,
+        and any other word is a validation error. Each row's `displayStatus` is
+        one of those three words; closed rows carry the closure facts that were
+        recorded. Status, Ministry, invited-as and email filters combine before
+        pagination. `counts` gives `pending`, `expired` and `closed` for the
+        caller's whole scope: it ignores the filters and the cursor, so every
+        page repeats the same values. A ChurchAdmin sees every Ministry offer
+        and admin Church grant; a Ministry leader sees only Ministry offers in
+        the Ministries they lead."
       parameters:
         - schema:
             default: pending,expired
@@ -35510,6 +35513,26 @@ paths:
                                 enum:
                                   - open
                                   - expired
+                              looking:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                  isMine:
+                                    type: boolean
+                                  since:
+                                    type: string
+                                    format: date-time
+                                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                required:
+                                  - name
+                                  - isMine
+                                  - since
+                                additionalProperties: false
+                              earlierKeptAt:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                             required:
                               - id
                               - assignmentId
@@ -35672,6 +35695,320 @@ paths:
               properties:
                 reply:
                   type: string
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: swapRequestId
+          required: true
+      responses:
+        "204":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: string
+                nullable: true
+                enum:
+                  - null
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/ministries/{ministryId}/swap-requests/{swapRequestId}/mark:
+    put:
+      operationId: markSwapRequest
+      summary: Mark a Swap request as being looked into by the caller
+      tags:
+        - swap-requests
+      description: Sets the “looking into it” mark to the caller, taking it over from
+        anyone else. Sends nothing; the Volunteer never sees it. Only the
+        Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown
+        request, gets 404. 409 when the request is closed or its Shift has
+        started.
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: swapRequestId
+          required: true
+      responses:
+        "204":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: string
+                nullable: true
+                enum:
+                  - null
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    delete:
+      operationId: unmarkSwapRequest
+      summary: Clear the caller’s “looking into it” mark
+      tags:
+        - swap-requests
+      description: Clears the mark when the caller holds it; another person’s mark is
+        left as is. Sends nothing. Only the Ministry’s leaders and ChurchAdmins
+        may; anyone else, or an unknown request, gets 404. 409 when the request
+        is closed or its Shift has started.
       parameters:
         - schema:
             type: string

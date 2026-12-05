@@ -18,7 +18,11 @@ import {
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
 } from '../dtos/swap-request.dto';
-import type { SwapRequestListControllerDependencies } from './swap-request-list-controller.types';
+import type {
+  MarkRouteDocs,
+  SetMarkInput,
+  SwapRequestListControllerDependencies,
+} from './swap-request-list-controller.types';
 
 /** The leader-facing Swap request read (Spec 28 consumes it). */
 export class SwapRequestListController implements FastifyController {
@@ -76,7 +80,7 @@ export class SwapRequestListController implements FastifyController {
       async (request, reply) => {
         const { ministryId } = request.params;
         const { cycleId } = request.query;
-        const { churchId } = request;
+        const { churchId, userId } = request;
         // Concealed: no 403 first, so a caller cannot tell a foreign Ministry from a missing one.
         await assertManagedMinistry({
           authorityGuard: this.authorityGuard,
@@ -88,6 +92,7 @@ export class SwapRequestListController implements FastifyController {
             churchId,
             ministryId,
             cycleId,
+            userId,
           }),
         );
       },
@@ -135,5 +140,76 @@ export class SwapRequestListController implements FastifyController {
         return reply.status(204).send(null);
       },
     );
+
+    const markSchema = ({
+      operationId,
+      summary,
+      description,
+    }: MarkRouteDocs) => ({
+      tags: ['swap-requests'],
+      operationId,
+      summary,
+      description,
+      params: z.object({
+        ministryId: ministryIdSchema,
+        swapRequestId: swapRequestIdSchema,
+      }),
+      response: {
+        204: z.null(),
+        ...authErrorResponses,
+        404: errorResponseSchema,
+        409: errorResponseSchema,
+      },
+    });
+
+    app.put(
+      '/:ministryId/swap-requests/:swapRequestId/mark',
+      {
+        schema: markSchema({
+          operationId: 'markSwapRequest',
+          summary: 'Mark a Swap request as being looked into by the caller',
+          description:
+            'Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
+        }),
+      },
+      async (request, reply) => {
+        await this.setMark({ request, ...request.params, set: true });
+        return reply.status(204).send(null);
+      },
+    );
+
+    app.delete(
+      '/:ministryId/swap-requests/:swapRequestId/mark',
+      {
+        schema: markSchema({
+          operationId: 'unmarkSwapRequest',
+          summary: 'Clear the caller’s “looking into it” mark',
+          description:
+            'Clears the mark when the caller holds it; another person’s mark is left as is. Sends nothing. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
+        }),
+      },
+      async (request, reply) => {
+        await this.setMark({ request, ...request.params, set: false });
+        return reply.status(204).send(null);
+      },
+    );
+  }
+
+  private async setMark({
+    request,
+    ministryId,
+    swapRequestId,
+    set,
+  }: SetMarkInput): Promise<void> {
+    const { churchId, userId } = request;
+    await assertManagedMinistry({
+      authorityGuard: this.authorityGuard,
+      request,
+      ministryId,
+    });
+    const command = { churchId, userId, ministryId, swapRequestId };
+    await (set
+      ? this.swapRequestManager.mark(command)
+      : this.swapRequestManager.unmark(command));
   }
 }

@@ -82,7 +82,7 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
   // Montar escala's header counts the open requests; the board opens them.
   const openCount = page.getByTestId('cycle-builder-swap-request-count');
 
-  // Raise #1; the leader sees the count and follows N7 to the open sheet.
+  // Raise #1; the leader sees the count and follows N7 to the open balloon.
   await raise('Consulta médica');
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(openCount).toHaveText('1');
@@ -104,18 +104,22 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
       }),
     )
     .click();
-  const sheet = page.getByTestId('swap-request-sheet');
-  await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText('Consulta médica');
+  // The alert opens the board with the request's balloon already open.
+  const balloon = page.getByTestId('swap-request-balloon');
+  await expect(balloon).toBeVisible();
+  await expect(balloon).toContainText('Consulta médica');
 
-  // Keep them on, with a reply: the sheet closes and the indicator clears.
+  // Manter, with a message: the balloon closes and the tag clears.
+  const first = personas.volunteer.name.split(' ')[0] ?? '';
+  const keepAction = m.swap_board_keep_action({ name: first }, locale);
+  await balloon.getByRole('button', { name: keepAction }).click();
   const reply = 'Preciso de você nesse culto';
-  await page.getByLabel(m.swap_board_reply_label({}, locale)).fill(reply);
   await page
-    .getByRole('button', { name: m.swap_board_keep({}, locale) })
-    .click();
-  await expect(sheet).toBeHidden();
-  await expect(page.getByTestId('swap-request-warning')).toHaveCount(0);
+    .getByLabel(m.swap_board_message_label({ name: first }, locale))
+    .fill(reply);
+  await page.getByRole('button', { name: keepAction }).click();
+  await expect(balloon).toBeHidden();
+  await expect(page.getByTestId('swap-request-tag')).toHaveCount(0);
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(page.getByTestId('cycle-builder')).toBeVisible();
   await expect(openCount).toHaveCount(0);
@@ -149,17 +153,16 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
     volunteerPage.getByText(m.swap_kept_reply({ reply }, locale)),
   ).toBeVisible();
 
-  // Raise again without a cooldown; the leader covers through reassignment.
+  // Raise again without a cooldown; the leader covers by editing the board, as before the cover step.
   await raise('Imprevisto');
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
-  await page.getByTestId('swap-request-warning').click();
-  await expect(sheet).toBeVisible();
+  await expect(page.getByTestId('swap-request-tag')).toBeVisible();
   await page
-    .getByRole('button', { name: m.swap_board_cover({}, locale) })
+    .getByTestId(
+      requirementCellTestId({ requirementId: journey.requirementId }),
+    )
+    .getByTestId('assignment-chip')
     .click();
-  await expect(sheet).toBeHidden();
-  // Opening Cover alone closes nothing.
-  await expect(page.getByTestId('swap-request-warning')).toBeVisible();
   const picker = page.getByTestId('assignment-picker');
   await picker.getByRole('textbox').fill(personas.replacement.name);
   await picker
@@ -173,7 +176,7 @@ test('J9 swap request: raise, keep with a reply, raise again, cover through reas
       )
       .getByTestId('assignment-chip'),
   ).toContainText(personas.replacement.name);
-  await expect(page.getByTestId('swap-request-warning')).toHaveCount(0);
+  await expect(page.getByTestId('swap-request-tag')).toHaveCount(0);
   await page.goto(assignBuilderPath({ ministryId, cycleId }));
   await expect(page.getByTestId('cycle-builder')).toBeVisible();
   await expect(openCount).toHaveCount(0);

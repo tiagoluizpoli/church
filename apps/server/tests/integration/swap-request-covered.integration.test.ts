@@ -1,5 +1,5 @@
 import { assignment, outboxMessage, swapRequest } from '@church/db';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import {
@@ -122,7 +122,11 @@ const outboxPayloads = async (churchId: string) =>
       .select()
       .from(outboxMessage)
       .where(eq(outboxMessage.churchId, churchId))
-      .orderBy(asc(outboxMessage.createdAt))
+      // Rows written in one transaction share createdAt; the Notification kind breaks the tie.
+      .orderBy(
+        asc(outboxMessage.createdAt),
+        asc(sql`${outboxMessage.payload}->>'kind'`),
+      )
   ).map((row) => row.payload);
 
 /** The Church identity every enqueued Notification is stamped with. */

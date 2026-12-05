@@ -102,9 +102,9 @@ _Avoid_: Tolerance, overdue window
 The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid.
 _Avoid_: Suspension, block, cancellation
 
-**Module Onboarding** (pt-BR: Implantação):
-The setup a Church goes through before it can use a Module that needs on-site or assisted preparation, such as Kids check-in printers.
-_Avoid_: Installation, setup fee, activation
+**Module Setup** (pt-BR: Configuração do módulo):
+The steps a Church takes in the app to get a Module ready, such as Rooms and Check-in points for Kids. It is self-serve and free, never blocks using the Module, and never moves its Trial.
+_Avoid_: Module Onboarding, Implantação, installation, setup fee
 
 **Church Membership**:
 The Scoped Membership that grants a Person access to a Church. It carries the automatic Member Access Role (pt-BR: Membro) and may carry granted ones such as Admin (UI: Admin · pt-BR: Administrador) or Finance; it is independent of whether the Person is a Volunteer. The Owner grants and revokes any Access Role; a ChurchAdmin grants and revokes any but Finance, which only the Owner grants.

@@ -63,9 +63,7 @@ export const invitationListResponseSchema = z.object({
   counts: z.object({
     pending: z.number().int(),
     expired: z.number().int(),
-    accepted: z.number().int(),
-    declined: z.number().int(),
-    revoked: z.number().int(),
+    closed: z.number().int(),
   }),
   /** Pickers limited to what the caller's authority reaches. */
   options: z.object({
@@ -75,7 +73,13 @@ export const invitationListResponseSchema = z.object({
 });
 
 export const invitationListQuerystringSchema = z.object({
-  status: z.enum([...INVITATION_LIST_STATUS_OPTIONS, 'any']).default('pending'),
+  /** Comma-separated display words, e.g. `pending,expired,closed`; each once is enough. */
+  status: z
+    .string()
+    .default('pending,expired')
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.enum(INVITATION_LIST_STATUS_OPTIONS)).min(1))
+    .transform((statuses) => [...new Set(statuses)]),
   ministryId: ministryIdSchema.optional(),
   invitedAs: z.enum(INVITATION_INVITED_AS_OPTIONS).optional(),
   email: z.string().trim().min(1).max(254).optional(),

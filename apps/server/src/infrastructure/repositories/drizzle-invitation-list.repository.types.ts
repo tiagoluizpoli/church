@@ -4,6 +4,7 @@ import type {
   InvitationListFilters,
   InvitationListKind,
   InvitationListScope,
+  InvitationListStatus,
 } from '../../domain/entities/invitation-list-item';
 import type { InvitationListCursorPosition } from '../../domain/invitation-list-cursor';
 import type { AnyDrizzleDb } from './drizzle-db.types';
@@ -46,11 +47,16 @@ export interface CountScopeInput extends FilterOptionsInput {
   now: Date;
 }
 
-export interface TallyInput {
+export interface StateConditionsInput {
   status: SQL;
   expiresAt: SQL;
-  /** Extra condition an offer must meet to count as pending or expired. */
+  now: Date;
+  /** Extra condition an offer must meet to be pending or expired. */
   outstanding?: SQL;
+}
+
+export interface MatchesStatusInput extends StateConditionsInput {
+  statuses: InvitationListStatus[];
 }
 
 export interface ClosuresInput {

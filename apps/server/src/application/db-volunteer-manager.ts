@@ -1036,12 +1036,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       .sort();
 
     // Only the raiser's own detail read reaches here, so the note is theirs to see.
-    const latestSwapRequest = await this.swapRequestRepo.findLatestByAssignment(
-      {
-        churchId,
-        assignmentId,
-      },
-    );
+    const [latestSwapRequest, keptAt] = await Promise.all([
+      this.swapRequestRepo.findLatestByAssignment({ churchId, assignmentId }),
+      this.swapRequestRepo.findLatestKeptAt({ churchId, assignmentId }),
+    ]);
 
     return {
       assignmentId: assignment.id as string,
@@ -1069,6 +1067,7 @@ export class DbVolunteerManager implements IVolunteerManager {
             note: latestSwapRequest.note ?? null,
             reply: latestSwapRequest.reply ?? null,
             raisedAt: latestSwapRequest.raisedAt,
+            keptAt,
           }
         : null,
     };

@@ -84,6 +84,8 @@ export interface SwapRequestRepository {
   findLatestByAssignment(
     input: FindOpenSwapRequestInput,
   ): Promise<SwapRequest | null>;
+  /** When the Assignment's most recently kept request was kept, if any was. */
+  findLatestKeptAt(input: FindOpenSwapRequestInput): Promise<Instant | null>;
   /** Which of these Assignments carry an open request. */
   listOpenAssignmentIds(
     input: ListOpenAssignmentIdsInput,

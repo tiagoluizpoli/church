@@ -267,6 +267,7 @@ describe('AssignmentDetailPage', () => {
         note: 'Joao will cover',
         reply: null,
         raisedAt: '2026-10-01T10:00:00.000Z',
+        keptAt: null,
       },
     });
     renderPage();
@@ -297,6 +298,7 @@ describe('AssignmentDetailPage', () => {
         note: 'Joao will cover',
         reply,
         raisedAt: '2026-10-01T10:00:00.000Z',
+        keptAt: null,
       },
     });
     renderPage();
@@ -319,6 +321,7 @@ describe('AssignmentDetailPage', () => {
         note: null,
         reply: 'Please stay',
         raisedAt: '2026-10-01T10:00:00.000Z',
+        keptAt: null,
       },
     });
     renderPage();
@@ -336,6 +339,7 @@ describe('AssignmentDetailPage', () => {
         note: null,
         reply: null,
         raisedAt: '2026-10-01T10:00:00.000Z',
+        keptAt: null,
       },
     });
     renderPage();
@@ -351,6 +355,7 @@ describe('AssignmentDetailPage', () => {
     note: 'Joao will cover',
     reply: null,
     raisedAt: '2026-10-01T10:00:00.000Z',
+    keptAt: null,
   } as const;
 
   it('withdraws after one confirm and returns to the no-request state', async () => {

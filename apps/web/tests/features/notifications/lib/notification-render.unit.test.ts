@@ -1,7 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveNotificationDestination } from '@/features/notifications/lib/notification-navigation';
+import {
+  resolveNotificationDestination,
+  resolveNotificationLinks,
+} from '@/features/notifications/lib/notification-navigation';
 import { renderNotification } from '@/features/notifications/lib/notification-render';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 
@@ -1132,6 +1135,77 @@ describe('added to a Ministry', () => {
     expect(renderNotification(added('leader', []))).toMatchObject({
       body: 'Ada Lima added you as Ministry leader.',
     });
+  });
+
+  const CHECK = '33333333-3333-4333-8333-333333333333';
+  const MARCH = '44444444-4444-4444-8444-444444444444';
+  const APRIL = '55555555-5555-4555-8555-555555555555';
+  const withOpen = (open: object) =>
+    ({
+      ...added('volunteer', ['Vocal']),
+      data: { ...added('volunteer', ['Vocal']).data, ...open },
+    }) as GetNotifications200ItemsItem;
+
+  it('lists one line per open check and published Schedule, each linking to it', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = withOpen({
+      openChecks: [{ cycleId: MARCH, cycleName: 'Março', checkId: CHECK }],
+      publishedSchedules: [{ cycleId: APRIL, cycleName: 'Abril' }],
+    });
+
+    expect(renderNotification(item).body).toBe(
+      [
+        'Ada Lima adicionou você como Vocal.',
+        'Responda sua disponibilidade para Março',
+        'A escala de Abril já está publicada',
+      ].join('\n'),
+    );
+    expect(resolveNotificationLinks(item)).toEqual([
+      {
+        label: 'Responda sua disponibilidade para Março',
+        target: {
+          to: '/app/availability/$checkId',
+          params: { checkId: CHECK },
+        },
+      },
+      {
+        label: 'A escala de Abril já está publicada',
+        target: {
+          to: '/app/my-schedule/$ministryId/$cycleId',
+          params: { ministryId: ID, cycleId: APRIL },
+        },
+      },
+    ]);
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('speaks English on the open lines', () => {
+    overwriteGetLocale(() => 'en');
+    const item = withOpen({
+      openChecks: [{ cycleId: MARCH, cycleName: 'March', checkId: CHECK }],
+      publishedSchedules: [{ cycleId: APRIL, cycleName: 'April' }],
+    });
+
+    expect(resolveNotificationLinks(item).map(({ label }) => label)).toEqual([
+      'Answer your availability for March',
+      'The April schedule is already published',
+    ]);
+  });
+
+  it('lists nothing open for empty lists or a row stored before them', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const empty = withOpen({ openChecks: [], publishedSchedules: [] });
+    const old = added('volunteer', ['Vocal']);
+
+    for (const item of [empty, old]) {
+      expect(renderNotification(item).body).toBe(
+        'Ada Lima adicionou você como Vocal.',
+      );
+      expect(resolveNotificationLinks(item)).toEqual([]);
+    }
   });
 
   it('says volunteer when no Role is held any more', () => {

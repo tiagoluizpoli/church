@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
 import type {
   NotificationDestination,
+  NotificationLink,
   OpenNotificationDestinationInput,
 } from '@/features/notifications/lib/notification-navigation.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
@@ -91,6 +92,34 @@ export function resolveNotificationDestination(
     default:
       return { target: { to: '/app/notifications' }, isFallback: true };
   }
+}
+
+/**
+ * The lines of a Notification that each open a place of their own: for
+ * "added", one per open check and one per published Schedule. A row stored
+ * before the lists existed has none.
+ */
+export function resolveNotificationLinks(
+  item: GetNotifications200ItemsItem,
+): NotificationLink[] {
+  if (item.kind !== 'ministry_added') return [];
+  const { ministryId, openChecks = [], publishedSchedules = [] } = item.data;
+  return [
+    ...openChecks.map(({ cycleName, checkId }) => ({
+      label: m.notification_ministry_added_open_check({ cycleName }),
+      target: {
+        to: '/app/availability/$checkId' as const,
+        params: { checkId },
+      },
+    })),
+    ...publishedSchedules.map(({ cycleName, cycleId }) => ({
+      label: m.notification_ministry_added_published_schedule({ cycleName }),
+      target: {
+        to: '/app/my-schedule/$ministryId/$cycleId' as const,
+        params: { ministryId, cycleId },
+      },
+    })),
+  ];
 }
 
 /** Follows a Notification to its destination, or says why it could not. */

@@ -9,6 +9,7 @@ import {
   today,
   toTimeOfDay,
 } from '@church/time';
+import { resolveNotificationLinks } from '@/features/notifications/lib/notification-navigation';
 import type {
   AvailabilityBodyInput,
   CycleReadyToPrepareData,
@@ -266,7 +267,10 @@ export function renderNotification(
         title: m.notification_ministry_added_title({
           ministryName: data.ministryName,
         }),
-        body: ministryAddedLine(data),
+        body: [
+          ministryAddedLine(data),
+          ...resolveNotificationLinks(item).map(({ label }) => label),
+        ].join('\n'),
         kindLabel: m.notification_kind_ministry_added(),
         actionLabel: m.notification_ministry_added_action(),
       };

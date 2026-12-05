@@ -259,7 +259,10 @@ const alertsFor = async (_churchId: string) =>
     (row) => (row.payload as { kind?: string }).kind === 'swap_request',
   );
 
-const raise = (id: string, body: object = {}) =>
+/** A reason that meets the minimum; tests about the reason pass their own. */
+const REASON = 'Vou viajar com a família';
+
+const raise = (id: string, body: object = { note: REASON }) =>
   app.inject({
     method: 'POST',
     url: `${ROOT}/${id}/swap-requests`,
@@ -267,14 +270,16 @@ const raise = (id: string, body: object = {}) =>
   });
 
 describe('Raise a swap request', () => {
-  it('stores one open request with the note and leaves the Assignment untouched', async () => {
+  it('stores one open request with the trimmed reason and leaves the Assignment untouched', async () => {
     const { mine, me } = await seedGraph();
-    const response = await raise(mine.id, { note: '  João will cover  ' });
+    const response = await raise(mine.id, {
+      note: '  Consulta médica no domingo  ',
+    });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({
       assignmentId: mine.id,
       status: 'open',
-      note: 'João will cover',
+      note: 'Consulta médica no domingo',
     });
     const rows = await db.select().from(swapRequest);
     expect(rows).toHaveLength(1);
@@ -298,14 +303,14 @@ describe('Raise a swap request', () => {
       assignmentId: AssignmentId.from(mine.id),
     };
     await withOneConnectionManager(async (manager) => {
-      await manager.raise(command);
+      await manager.raise({ ...command, note: REASON });
       await manager.withdraw(command);
     });
     const [row] = await db.select().from(swapRequest);
     expect(row?.status).toBe('withdrawn');
   });
 
-  it('accepts a request without a note and shows it on the detail read', async () => {
+  it('shows the raised reason on the detail read', async () => {
     const { mine } = await seedGraph();
     expect((await raise(mine.id)).statusCode).toBe(201);
     const detail = await app.inject({
@@ -314,8 +319,31 @@ describe('Raise a swap request', () => {
     });
     expect(detail.json().swapRequest).toMatchObject({
       status: 'open',
-      note: null,
+      note: REASON,
     });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['blank', { note: '      ' }],
+    ['under the minimum once trimmed', { note: '   123456789   ' }],
+  ])('is 400 naming the minimum when the reason is %s, storing and alerting nothing', async (_case, body) => {
+    const { mine, churchId } = await seedGraph();
+    const { noteMinLength: min } = appConfig.swapRequest;
+    expect(min).toBe(10);
+    const response = await raise(mine.id, body);
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error).toBe('SWAP_REQUEST_REASON_TOO_SHORT');
+    expect(response.json().message).toContain(String(min));
+    expect(await db.select().from(swapRequest)).toHaveLength(0);
+    expect(await alertsFor(churchId)).toHaveLength(0);
+  });
+
+  it('accepts a reason of exactly the minimum once trimmed', async () => {
+    const { mine } = await seedGraph();
+    const response = await raise(mine.id, { note: '  1234567890  ' });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().note).toBe('1234567890');
   });
 
   it('is 401 without a session', async () => {
@@ -350,7 +378,7 @@ describe('Raise a swap request', () => {
       await held;
     });
     await lockTaken;
-    const pending = raise(mine.id, { note: 'late' });
+    const pending = raise(mine.id);
     await new Promise((resolve) => setTimeout(resolve, 300));
     release();
     await removal;
@@ -403,7 +431,7 @@ describe('Raise a swap request', () => {
   it('is 409 SWAP_REQUEST_ALREADY_OPEN for a second request', async () => {
     const { mine } = await seedGraph();
     expect((await raise(mine.id)).statusCode).toBe(201);
-    const response = await raise(mine.id, { note: 'again' });
+    const response = await raise(mine.id, { note: 'Outro motivo qualquer' });
     expect(response.statusCode).toBe(409);
     expect(response.json().error).toBe('SWAP_REQUEST_ALREADY_OPEN');
     expect(await db.select().from(swapRequest)).toHaveLength(1);
@@ -445,13 +473,51 @@ describe('The caller’s swap request state on the Assignment detail', () => {
     ['kept', 'Please stay on'],
   ])('reports a %s request', async (status, reply) => {
     const { mine } = await seedGraph();
-    await raise(mine.id, { note: 'João' });
+    await raise(mine.id);
     await closeAs(status, reply);
     expect(await detail(mine.id)).toMatchObject({
       status,
-      note: 'João',
+      note: REASON,
       reply: reply ?? null,
     });
+  });
+
+  it('carries only the request facts: no looking mark and nobody who resolved it', async () => {
+    const { mine } = await seedGraph();
+    const raised = (await raise(mine.id)).json();
+    await closeAs('kept', 'Preciso de você');
+    const [kept] = await db.select().from(swapRequest);
+    expect(await detail(mine.id)).toEqual({
+      id: raised.id,
+      status: 'kept',
+      note: REASON,
+      reply: 'Preciso de você',
+      raisedAt: raised.raisedAt,
+      keptAt: kept?.closedAt?.toISOString(),
+    });
+  });
+
+  it('says when the earlier request was kept once the Volunteer asks again', async () => {
+    const { mine } = await seedGraph();
+    await raise(mine.id);
+    await closeAs('kept', 'Preciso de você');
+    const [kept] = await db.select().from(swapRequest);
+    const again = await raise(mine.id, { note: 'Ainda não vou conseguir' });
+    expect(again.statusCode).toBe(201);
+    expect(await detail(mine.id)).toEqual({
+      id: again.json().id,
+      status: 'open',
+      note: 'Ainda não vou conseguir',
+      reply: null,
+      raisedAt: again.json().raisedAt,
+      keptAt: kept?.closedAt?.toISOString(),
+    });
+  });
+
+  it('has no kept time when no request was kept', async () => {
+    const { mine } = await seedGraph();
+    await raise(mine.id);
+    expect((await detail(mine.id)).keptAt).toBeNull();
   });
 
   it('reads an open request as expired once its Shift has started, writing nothing', async () => {
@@ -496,7 +562,7 @@ describe('N7 swap request alert enqueue', () => {
 
   it('enqueues one outbox row for the leader, who is also a ChurchAdmin, with frozen facts', async () => {
     const { mine, churchId } = await seedGraph();
-    const response = await raise(mine.id, { note: 'João will cover' });
+    const response = await raise(mine.id, { note: 'Consulta médica' });
     const rows = await alerts();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.payload).toMatchObject({
@@ -504,7 +570,7 @@ describe('N7 swap request alert enqueue', () => {
       data: {
         swapRequestId: response.json().id,
         volunteerName: 'Maria Souza Lima',
-        note: 'João will cover',
+        note: 'Consulta médica',
         ministryName: 'Scheduling Ministry A',
         shift: {
           eventTitle: 'Sunday Service',
@@ -539,6 +605,27 @@ describe('N7 swap request alert enqueue', () => {
     expect(recipients.sort()).toEqual(['sched-admin-user', 'second-admin']);
   });
 
+  it('alerts only the leaders, not the other ChurchAdmins, when the Ministry has a leader', async () => {
+    const { mine, churchId } = await seedGraph();
+    await buildUser({
+      db,
+      id: 'second-admin',
+      name: 'Second',
+      email: 's@t.com',
+    });
+    await buildChurchMembership({
+      db,
+      churchId,
+      userId: 'second-admin',
+      accessLevel: 'admin',
+    });
+    await raise(mine.id);
+    const recipients = (await alerts()).map(
+      (row) => (row.payload as { to: { userId: string } }).to.userId,
+    );
+    expect(recipients).toEqual(['sched-admin-user']);
+  });
+
   it('enqueues nothing when the raise is refused', async () => {
     const { theirs } = await seedGraph();
     await raise(theirs.id);
@@ -552,7 +639,7 @@ const withdraw = (id: string) =>
 describe('Withdraw a swap request', () => {
   it('closes the open request as withdrawn, leaves the Assignment alone and notifies nobody', async () => {
     const { mine, me } = await seedGraph();
-    await raise(mine.id, { note: 'x' });
+    await raise(mine.id);
     const outboxBefore = await db.select().from(outboxMessage);
     const response = await withdraw(mine.id);
     expect(response.statusCode).toBe(204);

@@ -10,7 +10,7 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { fromDate, now, nowAsDate, toDate } from '@church/time';
+import { fromDate, type Instant, now, nowAsDate, toDate } from '@church/time';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type {
@@ -270,6 +270,26 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       .orderBy(desc(swapRequest.raisedAt), desc(swapRequest.id))
       .limit(1);
     return row ? mapSwapRequest({ row }) : null;
+  }
+
+  async findLatestKeptAt({
+    churchId,
+    assignmentId,
+    tx,
+  }: FindOpenSwapRequestInput): Promise<Instant | null> {
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ closedAt: swapRequest.closedAt })
+      .from(swapRequest)
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          eq(swapRequest.assignmentId, assignmentId),
+          eq(swapRequest.status, 'kept'),
+        ),
+      )
+      .orderBy(desc(swapRequest.closedAt), desc(swapRequest.id))
+      .limit(1);
+    return row?.closedAt ? fromDate({ date: row.closedAt }) : null;
   }
 
   async listOpenAssignmentIds({

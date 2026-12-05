@@ -12,7 +12,7 @@ import {
 import { loadInvitationJourney } from '@/tests/fixtures/journeys/invitation-journey';
 
 // J4 (#667) — the Ministry setup invitation journey, end to end: a ChurchAdmin
-// invites a leader from the Invitations page, the leader joins from the
+// invites a leader from Pessoas → Convites, the leader joins from the
 // emailed link and code, invites a Volunteer into their own Ministry with
 // Roles from the same page, and the Volunteer joins. Cooldowns, caps,
 // permissions, revocation and failure copy are proved below this seam.
@@ -80,9 +80,14 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
     const { worship } = journey.ministries;
     const baseURL = requiredE2eUrl({ variable: 'PW_WEB_URL' });
 
-    // The admin issues a leader-level offer from the Invitations page.
+    // The admin issues a leader-level offer from Pessoas → Convites.
     await signInPersonaPage({ page, persona: journey.personas.admin });
-    await page.goto('/app/invitations');
+    await page.goto('/app/people');
+    await page
+      .getByRole('navigation', { name: m.people_tabs_label({}, PT) })
+      .getByRole('link', { name: m.people_tab_invitations({}, PT) })
+      .click();
+    await expect(page).toHaveURL(/\/app\/people\/invitations$/);
     await invite({
       page,
       email: journey.leaderEmail,
@@ -136,7 +141,7 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       ]);
 
       // The leader invites a Volunteer into their own Ministry with a Role.
-      await leaderPage.goto('/app/invitations');
+      await leaderPage.goto('/app/people/invitations');
       await invite({
         page: leaderPage,
         email: journey.volunteerEmail,
@@ -170,7 +175,7 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       expect(options.map((option) => option.id)).toEqual([worship.id]);
 
       // The leader's history now shows the Volunteer's accepted offer and Role.
-      await leaderPage.goto('/app/invitations');
+      await leaderPage.goto('/app/people/invitations');
       await leaderPage
         .getByRole('combobox', { name: m.invitations_filter_status({}, PT) })
         .click();

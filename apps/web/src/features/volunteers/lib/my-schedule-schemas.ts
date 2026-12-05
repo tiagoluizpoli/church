@@ -135,6 +135,8 @@ export const cachedAssignmentDetailSchema = z.object({
       note: z.string().nullable(),
       reply: z.string().nullable(),
       raisedAt: z.string(),
+      // Absent in copies stored before the field existed.
+      keptAt: z.string().nullable().default(null),
     })
     .nullable(),
   fetchedAt: z.string(),

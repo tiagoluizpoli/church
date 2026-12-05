@@ -1,5 +1,5 @@
 {
-  "id": "73cce16e-78b0-4f2a-b7a5-aa470af49ebc",
+  "id": "75bd63af-fb9d-4ea7-bd24-e9e3dd68a678",
   "prevId": "6b83a4a2-abc4-472f-ab16-1c742cbd8935",
   "version": "7",
   "dialect": "postgresql",
@@ -6576,18 +6576,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "looking_by": {
-          "name": "looking_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "looking_since": {
-          "name": "looking_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -6656,19 +6644,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "swap_request_looking_by_user_id_fk": {
-          "name": "swap_request_looking_by_user_id_fk",
-          "tableFrom": "swap_request",
-          "tableTo": "user",
-          "columnsFrom": [
-            "looking_by"
           ],
           "columnsTo": [
             "id"
@@ -6805,7 +6780,8 @@
       "schema": "public",
       "values": [
         "manual",
-        "ministry-archived"
+        "ministry-archived",
+        "replaced-by-direct-add"
       ]
     },
     "public.membership_status": {

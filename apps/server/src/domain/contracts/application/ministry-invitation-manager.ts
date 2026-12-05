@@ -151,12 +151,6 @@ export interface EnsureOfferAuthorityInput {
   tx?: TransactionContext;
 }
 
-export interface MintForExistingMemberInput
-  extends MintMinistryInvitationInput {
-  inviteeUserId: UserId;
-  tx: TransactionContext;
-}
-
 export interface MintChainedInput extends MintMinistryInvitationInput {
   tx: TransactionContext;
 }

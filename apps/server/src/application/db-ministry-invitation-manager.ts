@@ -27,7 +27,6 @@ import type {
   MinistryInvitationDeliveryStatus,
   MintAdminInvitationInput,
   MintChainedInput,
-  MintForExistingMemberInput,
   MintMinistryInvitationInput,
   ResendChurchInvitationInput,
   ResendMinistryInvitationInput,
@@ -46,6 +45,7 @@ import type { OutboxRepository } from '../domain/contracts/infrastructure/outbox
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { MinistryInvitation } from '../domain/entities/ministry-invitation';
+import { AddChurchMemberInsteadError } from '../domain/errors/add-church-member-instead';
 import { InsufficientInvitationAuthorityError } from '../domain/errors/insufficient-invitation-authority';
 import { InvalidInvitationRoleError } from '../domain/errors/invalid-invitation-role';
 import { InvitationNotPendingError } from '../domain/errors/invitation-not-pending';
@@ -181,10 +181,10 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
         });
       }
 
-      const mintInput = { ...input, email, roleIds, tx };
-      return inviteeUserId
-        ? this.mintForExistingMember({ ...mintInput, inviteeUserId })
-        : this.mintChained(mintInput);
+      // Paired-only (ADR-0019): a Church Member is added to the Ministry instead.
+      if (inviteeUserId) throw new AddChurchMemberInsteadError();
+
+      return this.mintChained({ ...input, email, roleIds, tx });
     });
   }
 
@@ -574,43 +574,6 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     // 'processing' is a transient infrastructure detail (the worker is
     // mid-send) — the API's vocabulary treats it the same as 'pending'.
     return status === 'processing' ? 'pending' : status;
-  }
-
-  private async mintForExistingMember(
-    input: MintForExistingMemberInput,
-  ): Promise<MinistryInvitation> {
-    const {
-      churchId,
-      ministryId,
-      ministryAccessLevel,
-      inviterId,
-      inviteeUserId,
-      roleIds,
-      tx,
-    } = input;
-
-    const expiresAt = toDate({
-      instant: this.expiryFrom({ milliseconds: this.invitationTtlMs }),
-    });
-    const invitation = await this.repo.create({
-      churchId,
-      ministryId,
-      ministryAccessLevel,
-      inviterId,
-      inviteeUserId,
-      roleIds,
-      expiresAt,
-      tx,
-    });
-
-    await this.enqueueMemberNotification({
-      churchId,
-      userId: inviteeUserId,
-      ministryInvitationId: invitation.id,
-      tx,
-    });
-
-    return invitation;
   }
 
   /** An existing Church Member's invitation is a Notification: email + inbox. */

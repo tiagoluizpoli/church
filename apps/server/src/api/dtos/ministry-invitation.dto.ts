@@ -35,6 +35,7 @@ export const mintMinistryInvitationConflictSchema = z.object({
     'ACTIVE_CHURCH_SELECTION_REQUIRED',
     'PENDING_MINISTRY_INVITATION_EXISTS',
     'INVITEE_ALREADY_MINISTRY_MEMBER',
+    'ADD_CHURCH_MEMBER_INSTEAD',
   ]),
   message: z.string(),
   existingInvitation: z

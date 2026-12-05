@@ -347,12 +347,30 @@ export interface SwapRequestPlacedEmail {
   actionUrl: string;
 }
 
+/** A ChurchAdmin or leader removed the recipient from a Ministry. */
+export interface MinistryRemovedEmail {
+  kind: 'ministry.removed';
+  to: string;
+  churchName: string;
+  /** Absolute URL; absent on payloads queued before the Church identity. */
+  churchLogoUrl?: string | null;
+  /** `#rrggbb`; absent means the app's default brand colour. */
+  churchAccent?: string | null;
+  recipientFirstName: string;
+  ministryName: string;
+  actorName: string;
+  message?: string;
+  /** Início. */
+  actionUrl: string;
+}
+
 export type EmailPayload =
   | EventCancelledEmail
   | EventChangedEmail
   | SwapRequestAnsweredEmail
   | SwapRequestCoveredEmail
   | SwapRequestPlacedEmail
+  | MinistryRemovedEmail
   | SwapRequestEmail
   | AvailabilityEmail
   | CycleReadyToPrepareEmail

@@ -96,7 +96,7 @@ function refusal(status: number, data: Record<string, unknown>) {
 async function openInvite() {
   const user = userEvent.setup();
   const { queryClient } = renderRoute({
-    initialPath: '/app/invitations',
+    initialPath: '/app/people/invitations',
     churchTimezone: 'UTC',
   });
   await user.click(
@@ -411,6 +411,32 @@ describe('Invite dialog', () => {
     expect(
       await within(dialog).findByText(
         m.error_invitee_already_ministry_member(),
+      ),
+    ).toBeVisible();
+  });
+
+  it('tells that an existing Church Member is added, not invited', async () => {
+    mintMinistryInvitation.mockRejectedValue(
+      refusal(409, { error: 'ADD_CHURCH_MEMBER_INSTEAD', message: 'x' }),
+    );
+    const { user, dialog } = await openInvite();
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'member@example.com',
+    );
+    await chooseMinistry({ user, dialog, name: 'Worship' });
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Singer' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        'Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.',
       ),
     ).toBeVisible();
   });

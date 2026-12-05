@@ -14,7 +14,6 @@ import {
   Layers,
   LayoutGrid,
   LayoutTemplate,
-  Mail,
   Menu,
   Search,
   Settings,
@@ -127,13 +126,6 @@ const NAV_ENTRIES: NavEntry[] = [
     label: () => m.nav_people(),
     to: '/app/people',
     icon: Users,
-    isVisible: isAdminOrLeader,
-  },
-  {
-    group: 'church',
-    label: () => m.nav_invitations(),
-    to: '/app/invitations',
-    icon: Mail,
     isVisible: isAdminOrLeader,
   },
   {

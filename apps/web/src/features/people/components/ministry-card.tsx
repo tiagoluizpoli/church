@@ -25,8 +25,8 @@ export function MinistryCard({
         <h3 className="font-medium">{card.ministryName}</h3>
         <Badge variant="outline">
           {card.ministryAccessLevel === 'leader'
-            ? m.ministry_invitation_access_leader()
-            : m.ministry_invitation_access_volunteer()}
+            ? m.ministry_access_level_leader()
+            : m.ministry_access_level_volunteer()}
         </Badge>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">

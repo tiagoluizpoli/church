@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { NotFoundError } from '@church/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import type {
   ChurchId,
@@ -9,6 +9,7 @@ import type {
   RoleId,
   UserId,
 } from '@/domain/branded-ids';
+import { AddChurchMemberInsteadError } from '@/domain/errors/add-church-member-instead';
 import { InsufficientInvitationAuthorityError } from '@/domain/errors/insufficient-invitation-authority';
 import { InvalidInvitationRoleError } from '@/domain/errors/invalid-invitation-role';
 import { InviteeAlreadyMinistryMemberError } from '@/domain/errors/invitee-already-ministry-member';
@@ -176,28 +177,15 @@ describe('DbMinistryInvitationManager.mint — recipient resolution', () => {
     expect(repo.create).not.toHaveBeenCalled();
   });
 
-  it('creates a Ministry-only invitation for an existing Church Member with no pending row', async () => {
+  it('refuses an existing Church Member as one to add instead, creating nothing', async () => {
     repo.findChurchMemberByEmail.mockResolvedValueOnce(inviteeUserId);
     repo.hasActiveMinistryMembership.mockResolvedValueOnce(false);
-    repo.create.mockResolvedValueOnce({
-      id: 'invitation-1',
-      kind: 'ministry-only',
-    });
 
-    const invitation = await createManager().mint(baseMintInput());
-
-    expect(invitation).toEqual({ id: 'invitation-1', kind: 'ministry-only' });
-    expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ churchId, ministryId, inviteeUserId }),
+    await expect(createManager().mint(baseMintInput())).rejects.toBeInstanceOf(
+      AddChurchMemberInsteadError,
     );
-    expect(notifications.enqueue).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: 'ministry_invitation',
-        to: [{ userId: inviteeUserId, churchId }],
-        data: { ministryInvitationId: 'invitation-1' },
-      }),
-    );
-    expect(repo.enqueueOutboxMessage).not.toHaveBeenCalled();
+    expect(repo.create).not.toHaveBeenCalled();
+    expect(notifications.enqueue).not.toHaveBeenCalled();
   });
 
   it('mints a chained pair for a recipient outside the Church with no pending Church Invitation', async () => {
@@ -276,57 +264,5 @@ describe('DbMinistryInvitationManager.getDeliveryStatus', () => {
         ministryInvitationId: 'invitation-1' as MinistryInvitationId,
       }),
     ).rejects.toThrow(MissingOutboxDeliveryRecordError);
-  });
-});
-
-describe('DbMinistryInvitation lifetime', () => {
-  const NOW = new Date('2030-03-01T12:00:00Z');
-  const INJECTED_TTL_MS = 3 * 60 * 60 * 1000;
-  const injected = {
-    ...appConfig,
-    ministryInvitation: { ttlMs: INJECTED_TTL_MS },
-  };
-  const EXPECTED_EXPIRY = new Date(NOW.getTime() + INJECTED_TTL_MS);
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('mints a Ministry-only invitation expiring after the injected lifetime', async () => {
-    repo.findChurchMemberByEmail.mockResolvedValueOnce(inviteeUserId);
-    repo.hasActiveMinistryMembership.mockResolvedValueOnce(false);
-    repo.create.mockResolvedValueOnce({
-      id: 'invitation-1',
-      kind: 'ministry-only',
-    });
-
-    await createManager(injected).mint(baseMintInput());
-
-    expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ expiresAt: EXPECTED_EXPIRY }),
-    );
-  });
-
-  it('defaults to seven days', async () => {
-    repo.findChurchMemberByEmail.mockResolvedValueOnce(inviteeUserId);
-    repo.hasActiveMinistryMembership.mockResolvedValueOnce(false);
-    repo.create.mockResolvedValueOnce({
-      id: 'invitation-1',
-      kind: 'ministry-only',
-    });
-
-    await createManager().mint(baseMintInput());
-
-    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-    expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        expiresAt: new Date(NOW.getTime() + SEVEN_DAYS_MS),
-      }),
-    );
   });
 });

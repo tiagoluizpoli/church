@@ -1,6 +1,7 @@
 import { now, toDate } from '@church/time';
 import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   ChangeMinistryAccessRequest,
   DbMinistryMembershipManagerDependencies,
@@ -47,6 +48,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly churchAccessRepository: ChurchAccessRepository;
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
+  private readonly notifications: IChurchNotifications;
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -54,12 +56,14 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     churchAccessRepository,
     membershipRepository,
     roleRepository,
+    notifications,
     unitOfWork,
   }: DbMinistryMembershipManagerDependencies) {
     this.authorityManager = authorityManager;
     this.churchAccessRepository = churchAccessRepository;
     this.membershipRepository = membershipRepository;
     this.roleRepository = roleRepository;
+    this.notifications = notifications;
     this.unitOfWork = unitOfWork;
   }
 
@@ -235,6 +239,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     actorId,
     memberId,
     membershipId,
+    message,
   }: EndMinistryMembershipRequest): Promise<EndMinistryMembershipOutcome> {
     return this.unitOfWork.run(async (tx) => {
       const locked = await this.lockAndAuthorize({
@@ -266,6 +271,20 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         changedAt: leftAtDate,
         tx,
       });
+      // Leaving on your own tells nobody; anyone else is told at once, with no undo.
+      if (target.subjectUserId !== actorId) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'ministry_removed',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: {
+            membershipId,
+            ministryId: target.ministryId,
+            actorId,
+            ...(message ? { message } : {}),
+          },
+        });
+      }
       return {
         kind: 'applied',
         memberId,

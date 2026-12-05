@@ -126,7 +126,7 @@ function signInAs(capabilities: GetCallerCapabilities200) {
   getCallerCapabilities.mockResolvedValue(capabilities);
 }
 
-function renderInvitations(initialPath = '/app/invitations') {
+function renderInvitations(initialPath = '/app/people/invitations') {
   return renderRoute({ initialPath, churchTimezone: 'UTC' });
 }
 
@@ -275,9 +275,7 @@ describe('Invitations page', () => {
     expect(screen.getByTestId('invitations-expired-chip')).toHaveTextContent(
       '3',
     );
-    expect(screen.getByTestId('invitations-accepted-chip')).toHaveTextContent(
-      '4',
-    );
+    expect(screen.queryByTestId('invitations-accepted-chip')).toBeNull();
     await user.click(
       screen.getByRole('combobox', { name: m.invitations_filter_status() }),
     );
@@ -637,7 +635,7 @@ describe('Invitations filters and history', () => {
   it('loads valid filters from the URL', async () => {
     listInvitations.mockResolvedValue(page([]));
     renderInvitations(
-      '/app/invitations?status=any&email=ana%40example.com&ministryId=11111111-1111-4111-8111-111111111111&invitedAs=leader',
+      '/app/people/invitations?status=any&email=ana%40example.com&ministryId=11111111-1111-4111-8111-111111111111&invitedAs=leader',
     );
     await waitFor(() =>
       expect(listInvitations).toHaveBeenCalledWith({
@@ -655,7 +653,7 @@ describe('Invitations filters and history', () => {
   it('ignores malformed URL filters', async () => {
     listInvitations.mockResolvedValue(page([]));
     renderInvitations(
-      '/app/invitations?status=bad&email=%20%20&ministryId=bad&invitedAs=bad',
+      '/app/people/invitations?status=bad&email=%20%20&ministryId=bad&invitedAs=bad',
     );
     await waitFor(() => expect(listInvitations).toHaveBeenCalledWith({}));
     expect(
@@ -674,7 +672,7 @@ describe('Invitations filters and history', () => {
     ['any', () => m.invitations_empty_history()],
   ])('shows the %s empty copy and exactly one invitation action', async (status, copy) => {
     listInvitations.mockResolvedValue(page([]));
-    renderInvitations(`/app/invitations?status=${status}`);
+    renderInvitations(`/app/people/invitations?status=${status}`);
     expect(
       (await screen.findByText(copy())).closest('[role="status"]'),
     ).not.toBeNull();
@@ -1228,5 +1226,85 @@ describe('Invitations revoke', () => {
     expect(parent).toHaveTextContent(
       'Revogado por Caio em 03/11/2026 10:00 · Revogado: Ministério arquivado',
     );
+  });
+
+  it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
+    listInvitations.mockResolvedValue(
+      page([
+        row({
+          id: 'rollout',
+          status: 'canceled',
+          displayStatus: 'revoked',
+          closure: {
+            at: '2026-12-05T10:00:00Z',
+            reason: 'replaced-by-direct-add',
+          },
+        }),
+      ]),
+    );
+
+    renderInvitations();
+
+    const [rollout] = await rows();
+    await expandCard(rollout);
+    expect(rollout).toHaveTextContent(
+      'Revogado em 05/12/2026 10:00 · Revogado: substituído por adição direta',
+    );
+    expect(rollout).not.toHaveTextContent('replaced-by-direct-add');
+  });
+});
+
+describe('Convites tab under Pessoas', () => {
+  it('marks Convites active from the URL and badges it with the pending count', async () => {
+    listInvitations.mockResolvedValue(
+      page([row({})], {
+        counts: { ...NO_COUNTS, pending: 5, expired: 2, accepted: 9 },
+      }),
+    );
+
+    renderInvitations();
+
+    const nav = await screen.findByRole('navigation', {
+      name: m.people_tabs_label(),
+    });
+    const members = within(nav).getByRole('link', {
+      name: m.people_tab_members(),
+    });
+    expect(members).toHaveAttribute('href', '/app/people');
+    expect(members).not.toHaveAttribute('aria-current');
+    const invitations = await within(nav).findByRole('link', {
+      name: `${m.people_tab_invitations()} ${m.people_tab_invitations_pending_other({ count: 5 })}`,
+    });
+    expect(invitations).toHaveAttribute('href', '/app/people/invitations');
+    expect(invitations).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('titles the intro Pessoas with Pendentes and Expirados chips and keeps Convidar pessoa in the body', async () => {
+    listInvitations.mockResolvedValue(
+      page([row({})], {
+        counts: { ...NO_COUNTS, pending: 5, expired: 2, accepted: 9 },
+      }),
+    );
+
+    renderInvitations();
+
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: m.nav_people(),
+    });
+    const intro = title.closest('section') as HTMLElement;
+    expect(within(intro).getByText(m.people_description())).toBeVisible();
+    expect(
+      await within(intro).findByTestId('invitations-pending-chip'),
+    ).toHaveTextContent('5');
+    expect(
+      within(intro).getByTestId('invitations-expired-chip'),
+    ).toHaveTextContent('2');
+    expect(within(intro).queryByTestId('people-total-chip')).toBeNull();
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(invite).toHaveTextContent('Convidar pessoa');
+    expect(intro).not.toContainElement(invite);
   });
 });

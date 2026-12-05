@@ -3646,3 +3646,124 @@ describe('N7 swap_request through the outbox', () => {
     });
   });
 });
+
+describe('ministry_removed through the outbox', () => {
+  const pt = { locale: 'pt-BR' } as const;
+  const membershipId = '55555555-5555-4555-8555-555555555555';
+
+  interface EnqueueRemovedInput {
+    actorId?: string;
+    message?: string;
+  }
+
+  function enqueueRemoved({ actorId, message }: EnqueueRemovedInput) {
+    return unitOfWork.run((tx) =>
+      notifications.enqueue({
+        tx,
+        kind: 'ministry_removed',
+        to: [
+          {
+            userId: UserId.from(ids.adminUserId),
+            churchId: ChurchId.from(ids.churchId),
+          },
+        ],
+        data: {
+          membershipId,
+          ministryId: ids.ministryId,
+          actorId: actorId ?? ids.adminUserId,
+          ...(message === undefined ? {} : { message }),
+        },
+      }),
+    );
+  }
+
+  it('resolves the Ministry and remover at delivery: one pt-BR email and one bell row with the message, opening Início', async () => {
+    await enqueueRemoved({ message: 'Obrigado por <b>tudo</b>' });
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.delivered).toHaveLength(1);
+    const email = emailSender.delivered[0];
+    const text = email?.request.text ?? '';
+    expect(email?.request.subject).toBe(
+      m.notification_ministry_removed_title(
+        { ministryName: 'Scheduling Ministry A' },
+        pt,
+      ),
+    );
+    expect(text).toContain(
+      m.notification_ministry_removed_body(
+        { actorName: 'Scheduling Admin' },
+        pt,
+      ),
+    );
+    expect(text).toContain(
+      m.notification_ministry_removed_message(
+        { message: 'Obrigado por <b>tudo</b>' },
+        pt,
+      ),
+    );
+    expect(text).toContain(
+      `${m.notification_ministry_removed_action({}, pt)}: https://app.test/app`,
+    );
+    expect(email?.request.html).not.toContain('<b>tudo');
+    const inbox = await schedulingTestDb.select().from(notification);
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({
+      userId: ids.adminUserId,
+      kind: 'ministry_removed',
+      data: {
+        membershipId,
+        ministryId: ids.ministryId,
+        ministryName: 'Scheduling Ministry A',
+        actorName: 'Scheduling Admin',
+        message: 'Obrigado por <b>tudo</b>',
+      },
+    });
+  });
+
+  it('leaves the message line out of both channels when none was written', async () => {
+    await enqueueRemoved({});
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    const text = emailSender.delivered[0]?.request.text ?? '';
+    expect(text).toContain(
+      m.notification_ministry_removed_body(
+        { actorName: 'Scheduling Admin' },
+        pt,
+      ),
+    );
+    expect(text).not.toContain(
+      m
+        .notification_ministry_removed_message({ message: '' }, pt)
+        .split(':')[0],
+    );
+    const [row] = await schedulingTestDb.select().from(notification);
+    expect(row?.data).not.toHaveProperty('message');
+  });
+
+  it('skips both channels, not fails, when the remover can no longer be named', async () => {
+    await enqueueRemoved({ actorId: 'gone-user' });
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.sent).toHaveLength(0);
+    expect(await schedulingTestDb.select().from(notification)).toHaveLength(0);
+    expect(await outboxRows()).toSatisfy(
+      (rows: { status: string; channelOutcomes: unknown }[]) =>
+        rows.length === 1 &&
+        rows.every(
+          (row) =>
+            row.status === 'sent' &&
+            JSON.stringify(row.channelOutcomes) ===
+              JSON.stringify({ email: 'skipped', inbox: 'skipped' }),
+        ),
+    );
+  });
+});

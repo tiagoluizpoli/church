@@ -30,6 +30,7 @@ import type {
   EventMoveImpactLineInput,
   InvitationContentInput,
   MemberNotificationContentInput,
+  MinistryLeaderLevelChangedContentInput,
   MinistryOfferContentInput,
   MinistryOfferLinesInput,
   MinistryRemovedContentInput,
@@ -165,6 +166,13 @@ export function prepareEmail({
         locale,
         from: sender(payload.churchName),
         content: ministryRemovedContent({ payload, locale }),
+      });
+    case 'ministry.leader-level-changed':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: ministryLeaderLevelChangedContent({ payload, locale }),
       });
     case 'transfer.ministry-digest':
     case 'transfer.leaderless-ministry':
@@ -822,6 +830,40 @@ function ministryRemovedContent({
       : [removedLine],
     action: {
       label: m.notification_ministry_removed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Made leader or volunteer, on the bell's catalog keys: the new level in plain words, Início. */
+function ministryLeaderLevelChangedContent({
+  payload,
+  locale,
+}: MinistryLeaderLevelChangedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const names = { ministryName: payload.ministryName };
+  const leader = payload.ministryAccessLevel === 'leader';
+  const title = leader
+    ? m.notification_ministry_leader_level_leader_title(names, options)
+    : m.notification_ministry_leader_level_volunteer_title(names, options);
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: [
+      leader
+        ? m.notification_ministry_leader_level_leader_body({}, options)
+        : m.notification_ministry_leader_level_volunteer_body({}, options),
+    ],
+    action: {
+      label: m.notification_ministry_leader_level_changed_action({}, options),
       url: payload.actionUrl,
     },
     footer: m.email_footer_membership(

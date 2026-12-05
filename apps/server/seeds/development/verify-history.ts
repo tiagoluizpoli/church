@@ -260,6 +260,10 @@ async function standingRuleProblems({
 
 interface CycleProblemsInput extends ChurchScopedInput {
   anchor: CalendarDay;
+  /** The sent history's Cycle: every other check here reads only its rows. */
+  historyCycleId: string;
+  /** Kids' published Cycle for the month after the anchor's (the Swap request board). */
+  swapBoardCycle: { startDate: CalendarDay; endDate: CalendarDay };
 }
 
 /** The one sent cycle, its Events, Participations, Shifts and requirements. */
@@ -268,18 +272,23 @@ async function cycleProblems({
   churchId,
   blueprint,
   anchor,
+  historyCycleId,
+  swapBoardCycle,
 }: CycleProblemsInput): Promise<string[]> {
   const window = historicalCycleWindow({ anchor });
   const timeZone = blueprint.primary.church.timezone;
   const problems = difference({
     label:
-      'Cycles (only the previous complete month, sent; none from the anchor month on)',
+      "Cycles (the previous complete month and Kids' next month, sent; none in the anchor month)",
     actual: await keysOf({
       db,
       query: sql`select church_id || '|' || start_date || '|' || end_date || '|' || state as key
         from ${cycle}`,
     }),
-    expected: [`${churchId}|${window.startDate}|${window.endDate}|sent`],
+    expected: [
+      `${churchId}|${window.startDate}|${window.endDate}|sent`,
+      `${churchId}|${swapBoardCycle.startDate}|${swapBoardCycle.endDate}|sent`,
+    ],
   });
 
   const gatherings = expectedGatherings({ blueprint, ...window });
@@ -291,7 +300,8 @@ async function cycleProblems({
         query: sql`select e.title || '|' || to_char(e.start at time zone ${timeZone}, 'YYYY-MM-DD HH24:MI')
             || '|' || e.status || '|' || (e.source_template_id is not null)
             || '|' || (e.cycle_id = c.id and c.church_id = ${churchId}) as key
-          from ${event} e join ${cycle} c on c.id = e.cycle_id`,
+          from ${event} e join ${cycle} c on c.id = e.cycle_id
+          where e.cycle_id = ${historyCycleId}`,
       }),
       expected: gatherings.map(
         (gathering) =>
@@ -310,7 +320,8 @@ async function cycleProblems({
               where i.participation_id = p.id) as key
           from ${ministryParticipation} p
           join ${event} e on e.id = p.event_id
-          join ${ministry} m on m.id = p.ministry_id`,
+          join ${ministry} m on m.id = p.ministry_id
+          where e.cycle_id = ${historyCycleId}`,
       }),
       expected: gatherings.flatMap((gathering) => {
         const ministryNames = [
@@ -346,7 +357,9 @@ async function cycleProblems({
           join ${ministryParticipation} p on p.id = sr.participation_id
           join ${ministry} m on m.id = p.ministry_id
           join ${role} r on r.id = sr.role_id
-          join ${sector} t on t.id = sr.sector_id`,
+          join ${sector} t on t.id = sr.sector_id
+          join ${event} e on e.id = p.event_id
+          where e.cycle_id = ${historyCycleId}`,
       }),
       expected: gatherings.flatMap((gathering) =>
         gathering.eventTimeBlocks.flatMap((eventTimeBlock) =>
@@ -388,6 +401,8 @@ async function cycleProblems({
     join ${ministryParticipation} p on p.id = sr.participation_id
     join ${ministry} m on m.id = p.ministry_id
     join ${role} r on r.id = sr.role_id
+    join ${event} e on e.id = p.event_id
+    where e.cycle_id = ${historyCycleId}
     group by m.name, r.name, sh.start_time, sr.id`);
   const overfilled = staffing.rows.filter((row) => row.assigned > row.required);
   if (overfilled.length > 0) {
@@ -430,6 +445,7 @@ type StaffingRow = {
 
 interface AssignmentProblemsInput {
   db: SeedWriter;
+  historyCycleId: string;
   blueprint: DevelopmentBlueprint;
   directory: ChurchDirectoryBlueprint;
 }
@@ -437,6 +453,7 @@ interface AssignmentProblemsInput {
 /** Qualification, overlap, unavailability, and the blueprint's trail. */
 async function assignmentProblems({
   db,
+  historyCycleId,
   blueprint,
   directory,
 }: AssignmentProblemsInput): Promise<string[]> {
@@ -505,7 +522,8 @@ async function assignmentProblems({
     'confirmed availability checks': {
       actual: await countOf({
         db,
-        query: sql`select count(*) as value from ${availabilityCheck} where state = 'confirmed'`,
+        query: sql`select count(*) as value from ${availabilityCheck}
+          where state = 'confirmed' and cycle_id = ${historyCycleId}`,
       }),
       expected: memberships,
     },
@@ -620,6 +638,7 @@ async function assignmentProblems({
 
 interface NotificationProblemsInput {
   db: SeedWriter;
+  historyCycleId: string;
   blueprint: DevelopmentBlueprint;
 }
 
@@ -630,6 +649,7 @@ interface NotificationProblemsInput {
  */
 async function notificationProblems({
   db,
+  historyCycleId,
   blueprint,
 }: NotificationProblemsInput): Promise<string[]> {
   const { history } = blueprint;
@@ -661,7 +681,7 @@ async function notificationProblems({
         db,
         query: sql`select count(*) as value from ${scheduleLastTold} s
           join ${volunteer} v on v.id = s.volunteer_id
-          where not exists (select 1 from ${notification} n where n.kind = 'schedule_published'
+          where s.cycle_id = ${historyCycleId} and not exists (select 1 from ${notification} n where n.kind = 'schedule_published'
             and n.user_id = v.user_id and n.church_id = s.church_id
             and n.data->>'cycleId' = s.cycle_id::text and n.data->>'ministryId' = s.ministry_id::text)`,
       }),
@@ -682,7 +702,8 @@ async function notificationProblems({
         db,
         query: sql`select count(*) as value from ${notification}
           where kind not in ('schedule_published', 'ministry_added',
-            'ministry_removed', 'ministry_leader_level_changed')`,
+            'ministry_removed', 'ministry_leader_level_changed', 'swap_request',
+            'swap_request_answered', 'swap_request_covered', 'swap_request_placed')`,
       }),
       expected: 0,
     },
@@ -691,7 +712,7 @@ async function notificationProblems({
         db,
         query: sql`select count(*) as value from ${notification} n
           join ${user} u on u.id = n.user_id
-          where n.kind = 'schedule_published'
+          where n.kind = 'schedule_published' and n.data->>'cycleId' = ${historyCycleId}
             and ((n.read_at is null) <> (u.email in (${unreadEmails}))
               or n.read_at < n.created_at)`,
       }),
@@ -720,6 +741,7 @@ export async function historyProblems({
   blueprint,
 }: HistoryProblemsInput): Promise<string[]> {
   const churchId = seeded.church.id;
+  const historyCycleId = seeded.historicalCycle.id;
   return [
     ...(await standingRuleProblems({ db, churchId, blueprint })),
     ...(await cycleProblems({
@@ -727,12 +749,15 @@ export async function historyProblems({
       churchId,
       blueprint,
       anchor: seeded.anchor,
+      historyCycleId,
+      swapBoardCycle: seeded.swapBoardCycle,
     })),
     ...(await assignmentProblems({
       db,
+      historyCycleId,
       blueprint,
       directory: blueprint.primary,
     })),
-    ...(await notificationProblems({ db, blueprint })),
+    ...(await notificationProblems({ db, historyCycleId, blueprint })),
   ];
 }

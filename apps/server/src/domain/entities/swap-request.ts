@@ -18,6 +18,7 @@ import {
 } from '../errors/swap-request';
 import type { ScheduleAssignmentSnapshot } from '../schedule-last-told';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
+import type { SwapRequestSpot } from '@/domain/contracts/infrastructure/swap-request.repository';
 
 export const SWAP_REQUEST_STATUS_OPTIONS = [
   'open',
@@ -87,6 +88,8 @@ export interface SwapRequestProps {
   replacementVolunteerId?: VolunteerId;
   /** What undoing its cover puts back, until that cover is undone. */
   coverRestore?: SwapRequestCoverRestore;
+  /** The spot it was raised on, while its Shift, Role and Sector still exist. */
+  spot?: SwapRequestSpot;
 }
 
 export interface SwapRequestInput {
@@ -222,5 +225,9 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
 
   get coverRestore(): SwapRequestCoverRestore | undefined {
     return this._props.coverRestore;
+  }
+
+  get spot(): SwapRequestSpot | undefined {
+    return this._props.spot;
   }
 }

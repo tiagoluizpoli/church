@@ -250,6 +250,8 @@ export interface AssignmentDetail {
   roleName: string;
   leaderName: string | null;
   roster: AssignmentRosterGroup[];
+  /** A cover took the caller off: the spot their request recorded, read-only until the Shift ends. */
+  leftSchedule: boolean;
   /** The caller's own latest Swap request on this Assignment; null is "none". */
   swapRequest: {
     id: string;
@@ -262,6 +264,12 @@ export interface AssignmentDetail {
     /** When the Assignment's latest kept request was kept, so a new ask can say so. */
     keptAt: Instant | null;
   } | null;
+}
+
+export interface FindCoveredSpotInput {
+  churchId: ChurchId;
+  assignmentId: AssignmentId;
+  userId: UserId;
 }
 
 export interface GetAssignmentDetailInput {

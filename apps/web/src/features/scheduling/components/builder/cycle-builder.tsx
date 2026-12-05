@@ -376,6 +376,7 @@ export function CycleBuilder({
   const coveringAssignmentId =
     cover.step === 'covering' ? selectedSwapRequest?.assignmentId : undefined;
   const { setCovered } = cover;
+  const [sheetRail, setSheetRail] = useState<HTMLElement | null>(null);
   const onCovered = useCallback(
     ({ request, volunteerId }: CoveredInput) => {
       const shiftRequirementId = data.assignments.find(
@@ -402,6 +403,8 @@ export function CycleBuilder({
       onStale,
       outcome,
       outcomeAnchor,
+      sheetRail,
+      setSheetRail,
     }),
     [
       cover,
@@ -415,6 +418,7 @@ export function CycleBuilder({
       onStale,
       outcome,
       outcomeAnchor,
+      sheetRail,
     ],
   );
   // While covering, the covered chip's own picker chooses who takes the spot.

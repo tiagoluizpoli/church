@@ -301,7 +301,9 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     }),
   ).toHaveCount(2);
 
-  // Replace, undo, then replace again: only the final net change is sent.
+  // Replace, undo, then replace again. A person placed for the first time
+  // after publishing is told at once (#1469), so each step leaves one pending
+  // update: the person who left the spot.
   const choose = async ({ from, name }: { from: string; name: string }) => {
     await chips(requirement).filter({ hasText: from }).click();
     const picker = page.getByTestId('assignment-picker');
@@ -309,31 +311,25 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     await picker.getByTestId('picker-option').filter({ hasText: name }).click();
     await expect(chips(requirement).filter({ hasText: name })).toHaveCount(1);
   };
+  const affectedCount = async () => {
+    const response = await page.request.get(
+      `${SERVER_URL}/api/v1/assign/cycles/${cycleId}/builder`,
+      { params: { ministryId: worshipMinistryId } },
+    );
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    return body.affectedVolunteerCount;
+  };
   const otherName = journey.personas.other.name;
+  const sendLabel = m.builder_send_updates({ count: 1 }, { locale: 'pt-BR' });
   await choose({ from: volunteerName, name: otherName });
-  const sendLabel = m.builder_send_updates({ count: 2 }, { locale: 'pt-BR' });
+  await expect.poll(affectedCount).toBe(1);
   await expect(page.getByRole('button', { name: sendLabel })).toBeVisible();
   await choose({ from: otherName, name: volunteerName });
-  await expect(page.getByRole('button', { name: sendLabel })).toHaveCount(0);
-  await expect
-    .poll(async () => {
-      const response = await page.request.get(
-        `${SERVER_URL}/api/v1/assign/cycles/${cycleId}/builder`,
-        { params: { ministryId: worshipMinistryId } },
-      );
-      expect(response.ok()).toBeTruthy();
-      const body = await response.json();
-      return body.affectedVolunteerCount;
-    })
-    .toBe(0);
-  const onePersonLabel = m.builder_send_updates(
-    { count: 1 },
-    { locale: 'pt-BR' },
-  );
-  await expect(page.getByRole('button', { name: onePersonLabel })).toHaveCount(
-    0,
-  );
+  await expect.poll(affectedCount).toBe(1);
+  await expect(page.getByRole('button', { name: sendLabel })).toBeVisible();
   await choose({ from: volunteerName, name: otherName });
+  await expect.poll(affectedCount).toBe(1);
   await page.getByRole('button', { name: sendLabel }).click();
   await expect(
     page.getByText(m.schedule_updates_sent({}, { locale: 'pt-BR' })),
@@ -345,11 +341,17 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     persona: journey.personas.other,
   });
   const otherPage = await otherContext.newPage();
-  const title = m.notification_schedule_updated_title(
-    { ministryName: journey.ministries.worship.name },
-    { locale: 'pt-BR' },
-  );
-  for (const recipient of [volunteerPage, otherPage]) {
+  // The volunteer who left the spot gets the update; the replacement was told at
+  // once with "schedule published" (#1469) and nothing changed for them since.
+  const openFromBell = async ({
+    recipient,
+    kind,
+    title,
+  }: {
+    recipient: typeof volunteerPage;
+    kind: string;
+    title: string;
+  }) => {
     await recipient.goto('/app/dashboard');
     await expect
       .poll(
@@ -360,7 +362,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
           if (!response.ok()) return false;
           const body = await response.json();
           return body.items.some(
-            (item: { kind: string }) => item.kind === 'schedule_updated',
+            (item: { kind: string }) => item.kind === kind,
           );
         },
         { timeout: 20_000 },
@@ -378,9 +380,25 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
       .getByText(title, { exact: true })
       .click();
     await expect(recipient.getByRole('dialog')).toContainText(eventTitle);
-  }
+  };
+  const ministryName = journey.ministries.worship.name;
+  await openFromBell({
+    recipient: volunteerPage,
+    kind: 'schedule_updated',
+    title: m.notification_schedule_updated_title(
+      { ministryName },
+      { locale: 'pt-BR' },
+    ),
+  });
   await expect(volunteerPage.getByRole('dialog')).toContainText('Removido:');
-  await expect(otherPage.getByRole('dialog')).toContainText('Adicionado:');
+  await openFromBell({
+    recipient: otherPage,
+    kind: 'schedule_published',
+    title: m.notification_schedule_published_title(
+      { ministryName },
+      { locale: 'pt-BR' },
+    ),
+  });
   const emailSchema = z.array(
     z.object({
       payload: z.object({ kind: z.string(), to: z.string() }),
@@ -402,25 +420,22 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
         const updates = emails.filter(
           (email) => email.payload.kind === 'schedule.updated',
         );
-        // Published to each assigned Volunteer: Rafael and Elisa, once each.
+        // Published once each to Rafael and Elisa at publish, and to the
+        // replacement at their first placement (#1469).
         const publishedTo = published.map(({ payload }) => payload.to).sort();
         const expectedTo = [
           journey.personas.volunteer.email,
           journey.pool.elisa.email,
+          journey.personas.other.email,
         ].sort();
-        if (publishedTo.join() !== expectedTo.join() || updates.length !== 2)
+        if (publishedTo.join() !== expectedTo.join() || updates.length !== 1)
           return false;
         const removed = updates.find(
           (email) => email.payload.to === journey.personas.volunteer.email,
         );
-        const added = updates.find(
-          (email) => email.payload.to === journey.personas.other.email,
-        );
         return (
           !!removed?.request.text.includes('Removido:') &&
-          !!added?.request.text.includes('Adicionado:') &&
-          removed.request.text.includes('/app/my-schedule') &&
-          added.request.text.includes('/app/my-schedule')
+          removed.request.text.includes('/app/my-schedule')
         );
       },
       { timeout: 20_000 },

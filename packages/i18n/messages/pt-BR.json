@@ -2533,5 +2533,11 @@
   "export_draft_notice": "Esta escala nunca foi publicada, então o arquivo sai marcado como Rascunho e mostra as vagas.",
   "export_unsent_changes": "Há mudanças ainda não enviadas aos voluntários",
   "export_duplicate_names_title": "Dois voluntários com o mesmo nome",
-  "my_schedule_ministry_next": "Próxima data"
+  "my_schedule_ministry_next": "Próxima data",
+  "undo_toast_action": "Desfazer",
+  "undo_toast_notice_person_one": "{names} recebe um aviso em 1 segundo.",
+  "undo_toast_notice_person_other": "{names} recebe um aviso em {count} segundos.",
+  "undo_toast_notice_people_one": "{names} recebem um aviso em 1 segundo.",
+  "undo_toast_notice_people_other": "{names} recebem um aviso em {count} segundos.",
+  "undo_toast_no_notice": "Ninguém recebe aviso."
 }

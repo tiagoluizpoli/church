@@ -2533,5 +2533,11 @@
   "export_draft_notice": "This schedule was never published, so the file is marked as a draft and shows empty spots.",
   "export_unsent_changes": "Some changes haven't been sent to the volunteers yet",
   "export_duplicate_names_title": "Two volunteers with the same name",
-  "my_schedule_ministry_next": "Next date"
+  "my_schedule_ministry_next": "Next date",
+  "undo_toast_action": "Undo",
+  "undo_toast_notice_person_one": "{names} gets a notice in 1 second.",
+  "undo_toast_notice_person_other": "{names} gets a notice in {count} seconds.",
+  "undo_toast_notice_people_one": "{names} get a notice in 1 second.",
+  "undo_toast_notice_people_other": "{names} get a notice in {count} seconds.",
+  "undo_toast_no_notice": "Nobody gets a notice."
 }

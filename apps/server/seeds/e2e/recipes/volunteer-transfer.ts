@@ -9,9 +9,7 @@ import {
 import type { E2eJourneyRecipe } from '../journey-recipe';
 import {
   type AssignChurch,
-  type AssignChurchMembership,
   type AssignChurchPlan,
-  addAssignChurchMembership,
   assignChurchRootKinds,
   buildAssignChurch,
   EVENT_END_TIME,
@@ -27,11 +25,13 @@ import { cycleWindow } from './scheduling-cycle-window';
 
 /**
  * The starting graph of the Volunteer Transfer journey (#65): two Churches
- * and one User who belongs to both and is an active Volunteer of Church B
- * only, holding a future Assignment on Church B's one Usher seat. The
- * journey itself mints Church A's Ministry Invitation, redeems it, and
- * walks the transfer through the product; the graph holds only the history
- * a real dual-membership Volunteer would already have.
+ * and one User who is an active Volunteer of Church B, holding a future
+ * Assignment on Church B's one Porter seat, and not yet in Church A. The
+ * journey itself mints Church A's paired Church and Ministry Invitation,
+ * accepts only its Church half (the church-only partial acceptance), and
+ * walks the transfer from the pending Ministry half through the product
+ * (#1447): direct add means no Ministry Invitation ever goes to an existing
+ * Church Member.
  */
 
 const RECIPE_NAME = E2E_JOURNEY_RECIPE_NAMES.volunteerTransfer;
@@ -40,7 +40,7 @@ const CHURCH_B_SCOPE = 'b';
 /** Days after the anchor: inside the cycle window, always in the future. */
 const SEAT_EVENT_OFFSET_DAYS = 14;
 
-/** Church A's ChurchAdmin mints the Ministry Invitation the journey redeems. */
+/** Church A's ChurchAdmin mints the paired invitation the journey redeems. */
 const CHURCH_A_PLAN = {
   ministries: {
     worship: {
@@ -115,8 +115,6 @@ export interface VolunteerTransferJourney {
   churchA: AssignChurch<typeof CHURCH_A_PLAN>;
   /** `personas.transferee` is the journey's User. */
   churchB: AssignChurch<typeof CHURCH_B_PLAN>;
-  /** The transferee's plain Church Membership in Church A. */
-  churchAMembership: AssignChurchMembership;
   seat: VolunteerTransferSeat;
 }
 
@@ -147,13 +145,6 @@ export function createVolunteerTransferRecipe({
       scope: CHURCH_B_SCOPE,
     });
     const { transferee } = churchB.personas;
-    const churchAMembership = await addAssignChurchMembership({
-      db,
-      idOf,
-      church: churchA.church,
-      userId: transferee.userId,
-      accessLevel: 'member',
-    });
 
     // A draft cycle whose one Event is still being prepared, as a Ministry
     // leader's in-progress schedule is; the transfer withdraws any active
@@ -207,7 +198,6 @@ export function createVolunteerTransferRecipe({
       anchor,
       churchA,
       churchB,
-      churchAMembership,
       seat: {
         cycle: { id: cycle.id, name: cycle.name },
         event,

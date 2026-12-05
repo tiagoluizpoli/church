@@ -21,3 +21,10 @@ export interface SetMarkInput {
   /** True sets (or takes over) the caller's mark; false clears their own. */
   set: boolean;
 }
+
+/** The OpenAPI words of one mark route. */
+export interface MarkRouteDocs {
+  operationId: string;
+  summary: string;
+  description: string;
+}

@@ -1,4 +1,4 @@
-import type { lt, SQL } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type {
   InvitationEmailDelivery,
   InvitationListFilters,
@@ -13,16 +13,23 @@ export interface DrizzleInvitationListRepositoryInput {
   db: AnyDrizzleDb;
 }
 
-export interface KindQueryInput {
+export interface OffersPageInput {
   churchId: string;
   limit: number;
   position?: InvitationListCursorPosition;
   filters: InvitationListFilters;
   now: Date;
+  /** A leader's Ministries; absent for an admin. */
+  ministryIds?: string[];
+  wantsMinistryRows: boolean;
+  wantsChurchRows: boolean;
 }
 
-export interface MinistryQueryInput extends KindQueryInput {
-  ministryIds?: string[];
+export interface OrderKeyInput {
+  status: SQL;
+  expiresAt: SQL;
+  /** The recorded decline or revoke stamp, NULL when none was recorded. */
+  closedAt: SQL;
 }
 
 export interface DeliveryFacts {
@@ -72,24 +79,6 @@ export interface ClosureFacts {
   at?: Date;
   actorId?: string;
   reason?: string;
-}
-
-export interface RowOrderKey {
-  createdAt: Date;
-  kind: InvitationListKind;
-  id: string;
-}
-
-export interface IsBeforeInput {
-  a: RowOrderKey;
-  b: RowOrderKey;
-}
-
-export interface AfterCursorInput {
-  kind: InvitationListKind;
-  position?: InvitationListCursorPosition;
-  createdAt: Parameters<typeof lt>[0];
-  id: Parameters<typeof lt>[0];
 }
 
 export interface RolesByInvitationInput {

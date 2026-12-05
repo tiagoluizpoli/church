@@ -65,3 +65,102 @@ export interface Scenario {
   lockOn?: string;
   rangeNotice?: 'approaching' | 'crossed';
 }
+
+export interface ModuleStatusBadgeProps {
+  state: ModuleState;
+}
+
+export interface BillStatusBadgeProps {
+  bill: Bill;
+  today: string;
+}
+
+export interface ScenarioProps {
+  scenario: Scenario;
+}
+
+export interface PayDialogProps {
+  bill: Bill;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export interface MethodDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  current?: string;
+}
+
+export interface CoreListProps {
+  className?: string;
+}
+
+export interface PriceLadderProps {
+  module: PaidModule;
+  count: number;
+}
+
+export interface ModuleCardProps {
+  module: PaidModule;
+  state: ModuleState;
+  scenario: Scenario;
+  onConfirm: () => void;
+}
+
+export interface BillLinesProps {
+  bill: Bill;
+  compact?: boolean;
+}
+
+export interface MethodSummaryProps {
+  scenario: Scenario;
+  onChange: () => void;
+}
+
+export interface DayShift {
+  day: string;
+  days: number;
+}
+
+export interface DaySpan {
+  from: string;
+  to: string;
+}
+
+export interface ProrateInput {
+  price: number;
+  fromIso: string;
+}
+
+export interface PreviewInput {
+  modules: Record<PaidModuleKey, ModuleState>;
+  memberCount: number;
+}
+
+export interface DecBillInput {
+  status: Bill['status'];
+  lines: BillLine[];
+  paidOn?: string;
+}
+
+export interface LineInput {
+  key: PaidModuleKey;
+  month: string;
+}
+
+export interface PastInput {
+  month: string;
+  paidOn: string;
+  keys: PaidModuleKey[];
+}
+
+export interface SwitchTermsInput {
+  key: PaidModuleKey;
+  state: ModuleState;
+  scenario: Scenario;
+}
+
+export interface BlockedInput {
+  scenario: Scenario;
+  state: ModuleState;
+}

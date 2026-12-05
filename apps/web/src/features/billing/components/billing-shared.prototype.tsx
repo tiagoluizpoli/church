@@ -29,10 +29,15 @@ import {
   total,
 } from '@/features/billing/billing.prototype.fixtures';
 import type {
-  Bill,
+  BillStatusBadgeProps,
+  MethodDialogProps,
   ModuleState,
+  ModuleStatusBadgeProps,
   PaidModuleKey,
+  PayDialogProps,
   Scenario,
+  ScenarioProps,
+  SwitchTermsInput,
 } from '@/features/billing/billing.prototype.types';
 import { cn } from '@/lib/utils';
 
@@ -43,32 +48,35 @@ export const isOverdue = (scenario: Scenario) =>
 export function useModules(scenario: Scenario) {
   const [modules, setModules] = React.useState(scenario.modules);
   React.useEffect(() => setModules(scenario.modules), [scenario]);
-  const set = (key: PaidModuleKey, state: ModuleState) =>
-    setModules((previous) => ({ ...previous, [key]: state }));
+  const set = (patch: Partial<Record<PaidModuleKey, ModuleState>>) =>
+    setModules((previous) => ({ ...previous, ...patch }));
   const turnOn = (key: PaidModuleKey) => {
     const state = modules[key];
-    if (state.status === 'ending') return set(key, { ...state, status: 'on' });
+    if (state.status === 'ending')
+      return set({ [key]: { ...state, status: 'on' } });
     if (!state.trialUsed)
-      return set(key, {
-        status: 'trial',
-        trialUsed: true,
-        trialEndsOn: addDays(scenario.today, 29),
+      return set({
+        [key]: {
+          status: 'trial',
+          trialUsed: true,
+          trialEndsOn: addDays({ day: scenario.today, days: 29 }),
+        },
       });
-    return set(key, {
-      status: 'on',
-      trialUsed: true,
-      chargeFrom: scenario.today,
+    return set({
+      [key]: { status: 'on', trialUsed: true, chargeFrom: scenario.today },
     });
   };
   const turnOff = (key: PaidModuleKey) => {
     const state = modules[key];
-    set(key, {
-      ...state,
-      status: state.status === 'trial' ? 'off' : 'ending',
-      trialEndsOn: undefined,
+    set({
+      [key]: {
+        ...state,
+        status: state.status === 'trial' ? 'off' : 'ending',
+        trialEndsOn: undefined,
+      },
     });
   };
-  const preview = previewLines(modules, scenario.memberCount);
+  const preview = previewLines({ modules, memberCount: scenario.memberCount });
   return {
     modules,
     setModules,
@@ -79,7 +87,7 @@ export function useModules(scenario: Scenario) {
   };
 }
 
-export function ModuleStatusBadge({ state }: { state: ModuleState }) {
+export function ModuleStatusBadge({ state }: ModuleStatusBadgeProps) {
   if (state.status === 'trial')
     return (
       <Badge className="bg-sky-500/10 text-sky-700 dark:text-sky-300">
@@ -103,13 +111,7 @@ export function ModuleStatusBadge({ state }: { state: ModuleState }) {
   return <Badge variant="outline">Desligado</Badge>;
 }
 
-export function BillStatusBadge({
-  bill,
-  today,
-}: {
-  bill: Bill;
-  today: string;
-}) {
+export function BillStatusBadge({ bill, today }: BillStatusBadgeProps) {
   if (bill.status === 'paid')
     return (
       <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
@@ -119,17 +121,17 @@ export function BillStatusBadge({
   if (bill.status === 'overdue')
     return (
       <Badge variant="destructive">
-        Atrasada há {daysLate(bill, today)} dias
+        Atrasada há {daysLate({ bill, today: today })} dias
       </Badge>
     );
   if (bill.status === 'preview') return <Badge variant="outline">Prévia</Badge>;
   return <Badge variant="secondary">Vence em {day(bill.dueOn)}</Badge>;
 }
 
-export const daysLate = (bill: Bill, today: string) =>
-  daysBetween(bill.dueOn, today);
+export const daysLate = ({ bill, today }: BillStatusBadgeProps) =>
+  daysBetween({ from: bill.dueOn, to: today });
 
-export function RangeChips({ scenario }: { scenario: Scenario }) {
+export function RangeChips({ scenario }: ScenarioProps) {
   return (
     <div className="flex flex-wrap gap-2">
       <HeaderStatChip
@@ -147,11 +149,7 @@ export function RangeChips({ scenario }: { scenario: Scenario }) {
 }
 
 /** What turning a Module on or off means, in plain words (#1305). */
-export function switchTerms(
-  key: PaidModuleKey,
-  state: ModuleState,
-  scenario: Scenario,
-) {
+export function switchTerms({ key, state, scenario }: SwitchTermsInput) {
   const module = moduleByKey(key);
   const range = rangeIndexOf(scenario.memberCount);
   const price = `${brl(module.prices[range])}/mês`;
@@ -178,7 +176,7 @@ export function switchTerms(
       ],
     };
   if (!state.trialUsed) {
-    const end = addDays(scenario.today, 29);
+    const end = addDays({ day: scenario.today, days: 29 });
     return {
       action: 'Testar grátis por 30 dias',
       points: [
@@ -193,14 +191,14 @@ export function switchTerms(
       ],
     };
   }
-  const prorated = previewLines(
-    {
+  const prorated = previewLines({
+    modules: {
       scheduling: { status: 'off', trialUsed: true },
       kids: { status: 'off', trialUsed: true },
       [key]: { status: 'on', trialUsed: true, chargeFrom: scenario.today },
     },
-    scenario.memberCount,
-  )[0];
+    memberCount: scenario.memberCount,
+  })[0];
   return {
     action: 'Ligar',
     points: [
@@ -211,15 +209,7 @@ export function switchTerms(
   };
 }
 
-export function PayDialog({
-  bill,
-  open,
-  onOpenChange,
-}: {
-  bill: Bill;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function PayDialog({ bill, open, onOpenChange }: PayDialogProps) {
   const copy = () => {
     void navigator.clipboard?.writeText(
       '00020126580014br.gov.bcb.pix0136prototype-1308',
@@ -296,11 +286,7 @@ export function MethodDialog({
   open,
   onOpenChange,
   current,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  current?: string;
-}) {
+}: MethodDialogProps) {
   const [picked, setPicked] = React.useState<string>(current ?? 'pix-auto');
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -368,13 +354,13 @@ export function situation(scenario: Scenario) {
     return {
       tone: 'locked' as const,
       title: 'Módulos pagos em só leitura',
-      text: `A fatura de ${bill.month.toLowerCase()} está atrasada há ${daysLate(bill, scenario.today)} dias. A igreja continua usando o básico, nada foi apagado, e tudo volta assim que o pagamento for confirmado. Se ainda estiver em aberto em ${longDay(NEXT_BILL.issuedOn)}, os módulos bloqueados são desligados.`,
+      text: `A fatura de ${bill.month.toLowerCase()} está atrasada há ${daysLate({ bill, today: scenario.today })} dias. A igreja continua usando o básico, nada foi apagado, e tudo volta assim que o pagamento for confirmado. Se ainda estiver em aberto em ${longDay(NEXT_BILL.issuedOn)}, os módulos bloqueados são desligados.`,
     };
   if (bill?.status === 'overdue')
     return {
       tone: 'overdue' as const,
-      title: `Fatura atrasada há ${daysLate(bill, scenario.today)} dias`,
-      text: `O Pix Automático não conseguiu cobrar ${brl(total(bill.lines))}. Se não for paga até ${longDay(addDays(scenario.lockOn ?? '', -1))}, os módulos pagos ficam só para leitura em ${longDay(scenario.lockOn ?? '')}.`,
+      title: `Fatura atrasada há ${daysLate({ bill, today: scenario.today })} dias`,
+      text: `O Pix Automático não conseguiu cobrar ${brl(total(bill.lines))}. Se não for paga até ${longDay(addDays({ day: scenario.lockOn ?? '', days: -1 }))}, os módulos pagos ficam só para leitura em ${longDay(scenario.lockOn ?? '')}.`,
     };
   if (scenario.rangeNotice === 'approaching')
     return {
@@ -386,7 +372,7 @@ export function situation(scenario: Scenario) {
     return {
       tone: 'info' as const,
       title: 'A igreja mudou de faixa',
-      text: `Com ${scenario.memberCount} membros, a fatura de janeiro vai custar ${brl(total(previewLines(scenario.modules, scenario.memberCount)))} em vez de ${brl(total(bill?.lines ?? []))}. A contagem vale no dia em que a fatura é emitida.`,
+      text: `Com ${scenario.memberCount} membros, a fatura de janeiro vai custar ${brl(total(previewLines({ modules: scenario.modules, memberCount: scenario.memberCount })))} em vez de ${brl(total(bill?.lines ?? []))}. A contagem vale no dia em que a fatura é emitida.`,
     };
   if (!scenario.method)
     return {
@@ -402,15 +388,21 @@ export function situation(scenario: Scenario) {
 }
 
 /** Grace Period ruler: due date → notices on D+7 and D+12 → Billing Lock on D+15. */
-export function GraceRuler({ scenario }: { scenario: Scenario }) {
+export function GraceRuler({ scenario }: ScenarioProps) {
   const bill = scenario.current;
   if (!bill || bill.status !== 'overdue') return null;
-  const late = Math.min(daysLate(bill, scenario.today), 15);
+  const late = Math.min(daysLate({ bill, today: scenario.today }), 15);
   const marks = [
     { at: 0, label: `Vencimento · ${day(bill.dueOn)}` },
-    { at: 7, label: `Aviso · ${day(addDays(bill.dueOn, 7))}` },
-    { at: 12, label: `Último aviso · ${day(addDays(bill.dueOn, 12))}` },
-    { at: 15, label: `Só leitura · ${day(addDays(bill.dueOn, 15))}` },
+    { at: 7, label: `Aviso · ${day(addDays({ day: bill.dueOn, days: 7 }))}` },
+    {
+      at: 12,
+      label: `Último aviso · ${day(addDays({ day: bill.dueOn, days: 12 }))}`,
+    },
+    {
+      at: 15,
+      label: `Só leitura · ${day(addDays({ day: bill.dueOn, days: 15 }))}`,
+    },
   ];
   return (
     <div className="space-y-2 pt-2">

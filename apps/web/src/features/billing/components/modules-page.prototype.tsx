@@ -41,10 +41,13 @@ import {
   total,
 } from '@/features/billing/billing.prototype.fixtures';
 import type {
+  BlockedInput,
+  CoreListProps,
+  ModuleCardProps,
   ModuleState,
-  PaidModule,
   PaidModuleKey,
-  Scenario,
+  PriceLadderProps,
+  ScenarioProps,
 } from '@/features/billing/billing.prototype.types';
 import {
   isOverdue,
@@ -84,7 +87,7 @@ export function ModulesPagePrototype() {
   );
 }
 
-function OverdueNotice({ scenario }: { scenario: Scenario }) {
+function OverdueNotice({ scenario }: ScenarioProps) {
   const locked = scenario.modules.scheduling.status === 'locked';
   return (
     <Alert variant="destructive" className="surface-panel">
@@ -101,7 +104,7 @@ function OverdueNotice({ scenario }: { scenario: Scenario }) {
   );
 }
 
-function CoreList({ className }: { className?: string }) {
+function CoreList({ className }: CoreListProps) {
   return (
     <Card className={cn('surface-panel', className)}>
       <CardContent className="space-y-3">
@@ -127,7 +130,7 @@ function CoreList({ className }: { className?: string }) {
   );
 }
 
-function PriceLadder({ module, count }: { module: PaidModule; count: number }) {
+function PriceLadder({ module, count }: PriceLadderProps) {
   const current = rangeIndexOf(count);
   return (
     <table className="w-full text-xs">
@@ -150,12 +153,12 @@ function PriceLadder({ module, count }: { module: PaidModule; count: number }) {
   );
 }
 
-const blocked = (scenario: Scenario, state: ModuleState) =>
+const blocked = ({ scenario, state }: BlockedInput) =>
   isOverdue(scenario) && (state.status === 'off' || state.status === 'ending');
 
 /* ───────────────────────── A · Cards: confirm inside the card ───────────────────────── */
 
-function CardsVariant({ scenario }: { scenario: Scenario }) {
+function CardsVariant({ scenario }: ScenarioProps) {
   const { modules, turnOn, turnOff, nextTotal } = useModules(scenario);
   return (
     <>
@@ -189,20 +192,10 @@ function CardsVariant({ scenario }: { scenario: Scenario }) {
   );
 }
 
-function ModuleCard({
-  module,
-  state,
-  scenario,
-  onConfirm,
-}: {
-  module: PaidModule;
-  state: ModuleState;
-  scenario: Scenario;
-  onConfirm: () => void;
-}) {
+function ModuleCard({ module, state, scenario, onConfirm }: ModuleCardProps) {
   const [confirming, setConfirming] = React.useState(false);
   const [ladder, setLadder] = React.useState(false);
-  const terms = switchTerms(module.key, state, scenario);
+  const terms = switchTerms({ key: module.key, state, scenario });
   const price = module.prices[rangeIndexOf(scenario.memberCount)];
   const turningOn = state.status === 'off' || state.status === 'ending';
   return (
@@ -283,7 +276,7 @@ function ModuleCard({
               <Button
                 type="button"
                 variant={turningOn ? 'default' : 'outline'}
-                disabled={blocked(scenario, state)}
+                disabled={blocked({ scenario, state: state })}
                 onClick={() => setConfirming(true)}
               >
                 {!state.trialUsed && turningOn ? <Sparkles /> : null}
@@ -310,7 +303,7 @@ const COLUMNS = [
   { id: 'actions', name: 'Ligado' },
 ];
 
-function TableVariant({ scenario }: { scenario: Scenario }) {
+function TableVariant({ scenario }: ScenarioProps) {
   const { modules, turnOn, turnOff, preview, nextTotal } = useModules(scenario);
   const [asking, setAsking] = React.useState<PaidModuleKey | null>(null);
   const range = rangeIndexOf(scenario.memberCount);
@@ -327,13 +320,13 @@ function TableVariant({ scenario }: { scenario: Scenario }) {
   const toggle = (key: PaidModuleKey) => (
     <Switch
       checked={['on', 'trial', 'locked'].includes(modules[key].status)}
-      disabled={blocked(scenario, modules[key])}
+      disabled={blocked({ scenario, state: modules[key] })}
       onCheckedChange={() => setAsking(key)}
       aria-label={`Ligar ou desligar ${PAID_MODULES.find((m) => m.key === key)?.name}`}
     />
   );
   const askingTerms = asking
-    ? switchTerms(asking, modules[asking], scenario)
+    ? switchTerms({ key: asking, state: modules[asking], scenario })
     : null;
   return (
     <>
@@ -442,11 +435,14 @@ function TableVariant({ scenario }: { scenario: Scenario }) {
 
 /* ───────────────────────── C · Live bill: pick, see the bill change, confirm once ───────────────────────── */
 
-function LiveBillVariant({ scenario }: { scenario: Scenario }) {
+function LiveBillVariant({ scenario }: ScenarioProps) {
   const { modules, setModules, nextTotal } = useModules(scenario);
   const [draft, setDraft] = React.useState(modules);
   React.useEffect(() => setDraft(modules), [modules]);
-  const drafted = previewLines(draft, scenario.memberCount);
+  const drafted = previewLines({
+    modules: draft,
+    memberCount: scenario.memberCount,
+  });
   const changed = PAID_MODULES.filter(
     ({ key }) => draft[key].status !== modules[key].status,
   );
@@ -471,7 +467,7 @@ function LiveBillVariant({ scenario }: { scenario: Scenario }) {
           : {
               status: 'trial',
               trialUsed: true,
-              trialEndsOn: addDays(scenario.today, 29),
+              trialEndsOn: addDays({ day: scenario.today, days: 29 }),
             };
     setDraft({ ...draft, [key]: next });
   };
@@ -491,13 +487,13 @@ function LiveBillVariant({ scenario }: { scenario: Scenario }) {
                   key={module.key}
                   className={cn(
                     'flex items-start gap-4 py-4 first:pt-0 last:pb-0',
-                    blocked(scenario, modules[module.key]) &&
+                    blocked({ scenario, state: modules[module.key] }) &&
                       'cursor-not-allowed opacity-60',
                   )}
                 >
                   <Switch
                     checked={isOn}
-                    disabled={blocked(scenario, modules[module.key])}
+                    disabled={blocked({ scenario, state: modules[module.key] })}
                     onCheckedChange={() => pick(module.key)}
                     className="mt-1"
                   />
@@ -516,11 +512,11 @@ function LiveBillVariant({ scenario }: { scenario: Scenario }) {
                     </span>
                     {dirty ? (
                       <ul className="space-y-1 pt-1 text-sm">
-                        {switchTerms(
-                          module.key,
-                          modules[module.key],
+                        {switchTerms({
+                          key: module.key,
+                          state: modules[module.key],
                           scenario,
-                        ).points.map((point) => (
+                        }).points.map((point) => (
                           <li key={point}>· {point}</li>
                         ))}
                       </ul>

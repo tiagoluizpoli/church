@@ -40,7 +40,10 @@ import {
 } from '@/features/billing/billing.prototype.fixtures';
 import type {
   Bill,
+  BillLinesProps,
+  MethodSummaryProps,
   Scenario,
+  ScenarioProps,
 } from '@/features/billing/billing.prototype.types';
 import {
   BillStatusBadge,
@@ -63,7 +66,10 @@ const STATES = SCENARIOS.map(({ key, name }) => ({ key, name }));
 const nextBill = (scenario: Scenario): Bill => ({
   ...NEXT_BILL,
   status: 'preview',
-  lines: previewLines(scenario.modules, scenario.memberCount),
+  lines: previewLines({
+    modules: scenario.modules,
+    memberCount: scenario.memberCount,
+  }),
 });
 
 export function BillingPagePrototype() {
@@ -93,13 +99,7 @@ function usePayment() {
   return { paying, setPaying, method, setMethod };
 }
 
-function BillLines({
-  bill,
-  compact = false,
-}: {
-  bill: Bill;
-  compact?: boolean;
-}) {
+function BillLines({ bill, compact = false }: BillLinesProps) {
   if (!bill.lines.length)
     return (
       <p className="text-muted-foreground text-sm">
@@ -128,13 +128,7 @@ function BillLines({
   );
 }
 
-function MethodSummary({
-  scenario,
-  onChange,
-}: {
-  scenario: Scenario;
-  onChange: () => void;
-}) {
+function MethodSummary({ scenario, onChange }: MethodSummaryProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -153,7 +147,7 @@ function MethodSummary({
   );
 }
 
-function SituationAlert({ scenario }: { scenario: Scenario }) {
+function SituationAlert({ scenario }: ScenarioProps) {
   const { tone, title, text } = situation(scenario);
   if (tone === 'ok') return null;
   const Icon =
@@ -183,7 +177,7 @@ const HISTORY_COLUMNS = [
   { id: 'actions', name: 'Documentos' },
 ];
 
-function PanelsVariant({ scenario }: { scenario: Scenario }) {
+function PanelsVariant({ scenario }: ScenarioProps) {
   const pay = usePayment();
   const current = scenario.current;
   const next = nextBill(scenario);
@@ -327,7 +321,7 @@ function PanelsVariant({ scenario }: { scenario: Scenario }) {
 
 /* ───────────────────────── B · Timeline: next → current → past, side column for method/range ───────────────────────── */
 
-function TimelineVariant({ scenario }: { scenario: Scenario }) {
+function TimelineVariant({ scenario }: ScenarioProps) {
   const pay = usePayment();
   const bills = [
     nextBill(scenario),
@@ -478,7 +472,7 @@ function TimelineVariant({ scenario }: { scenario: Scenario }) {
 
 /* ───────────────────────── C · Situation first: one answer, then tabs ───────────────────────── */
 
-function SituationVariant({ scenario }: { scenario: Scenario }) {
+function SituationVariant({ scenario }: ScenarioProps) {
   const pay = usePayment();
   const { tone, title, text } = situation(scenario);
   const next = nextBill(scenario);

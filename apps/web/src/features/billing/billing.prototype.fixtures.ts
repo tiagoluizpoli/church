@@ -9,10 +9,17 @@ import type {
   Bill,
   BillLine,
   CoreModule,
+  DayShift,
+  DaySpan,
+  DecBillInput,
+  LineInput,
   MemberRange,
   ModuleState,
   PaidModule,
   PaidModuleKey,
+  PastInput,
+  PreviewInput,
+  ProrateInput,
   Scenario,
 } from '@/features/billing/billing.prototype.types';
 
@@ -122,24 +129,24 @@ export const day = (iso: string) =>
   `${dayOfMonth(iso)} ${SHORT[monthIndex(iso)]}`;
 export const longDay = (iso: string) =>
   `${dayOfMonth(iso)} de ${LONG[monthIndex(iso)]}`;
-export const addDays = (iso: string, days: number): string =>
-  addCalendarDays({ day: iso as CalendarDay, days });
-export const daysBetween = (from: string, to: string) =>
+export const addDays = ({ day, days }: DayShift): string =>
+  addCalendarDays({ day: day as CalendarDay, days });
+export const daysBetween = ({ from, to }: DaySpan) =>
   calendarDaysBetween({ start: from as CalendarDay, end: to as CalendarDay });
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** Day-based pro-rating, day d included (#1305). Only December is in play here. */
-const prorateDec = (price: number, fromIso: string) => {
+const prorateDec = ({ price, fromIso }: ProrateInput) => {
   const from = dayOfMonth(fromIso);
   const days = DEC_DAYS - from + 1;
   return { amount: round2((price * days) / DEC_DAYS), days, from };
 };
 
 /** Lines the January Bill would carry if it were issued with today's state and count. */
-export function previewLines(
-  modules: Record<PaidModuleKey, ModuleState>,
-  memberCount: number,
-): BillLine[] {
+export function previewLines({
+  modules,
+  memberCount,
+}: PreviewInput): BillLine[] {
   const range = rangeIndexOf(memberCount);
   return PAID_MODULES.flatMap((module): BillLine[] => {
     const state = modules[module.key];
@@ -150,7 +157,7 @@ export function previewLines(
       amount: price,
     };
     if (state.status === 'on' && state.chargeFrom) {
-      const part = prorateDec(price, state.chargeFrom);
+      const part = prorateDec({ price, fromIso: state.chargeFrom });
       return [
         {
           label: module.name,
@@ -173,7 +180,10 @@ export function previewLines(
       state.trialEndsOn &&
       state.trialEndsOn < '2026-12-31'
     ) {
-      const part = prorateDec(price, addDays(state.trialEndsOn, 1));
+      const part = prorateDec({
+        price,
+        fromIso: addDays({ day: state.trialEndsOn, days: 1 }),
+      });
       return [
         {
           label: module.name,
@@ -190,11 +200,7 @@ export function previewLines(
 export const total = (lines: BillLine[]) =>
   round2(lines.reduce((sum, { amount }) => sum + amount, 0));
 
-const decBill = (
-  status: Bill['status'],
-  lines: BillLine[],
-  paidOn?: string,
-): Bill => ({
+const decBill = ({ status, lines, paidOn }: DecBillInput): Bill => ({
   month: 'Dezembro de 2026',
   issuedOn: '2026-12-01',
   dueOn: '2026-12-10',
@@ -202,32 +208,39 @@ const decBill = (
   paidOn,
   lines,
 });
-const line = (
-  key: PaidModuleKey,
-  month: string,
-  amount = moduleByKey(key).prices[1],
-): BillLine => ({
+const line = ({ key, month }: LineInput): BillLine => ({
   label: moduleByKey(key).name,
   detail: `${month} · faixa 151 a 500`,
-  amount,
+  amount: moduleByKey(key).prices[1],
 });
-const past = (month: string, paidOn: string, keys: PaidModuleKey[]): Bill => ({
+const past = ({ month, paidOn, keys }: PastInput): Bill => ({
   month: `${month} de 2026`,
   issuedOn: paidOn,
   dueOn: paidOn,
   status: 'paid',
   paidOn,
-  lines: keys.map((key) => line(key, month)),
+  lines: keys.map((key) => line({ key, month })),
 });
 const historyBoth = [
-  past('Novembro', '2026-11-08', ['scheduling', 'kids']),
-  past('Outubro', '2026-10-09', ['scheduling', 'kids']),
+  past({
+    month: 'Novembro',
+    paidOn: '2026-11-08',
+    keys: ['scheduling', 'kids'],
+  }),
+  past({
+    month: 'Outubro',
+    paidOn: '2026-10-09',
+    keys: ['scheduling', 'kids'],
+  }),
 ];
 const historyOne = [
-  past('Novembro', '2026-11-08', ['scheduling']),
-  past('Outubro', '2026-10-09', ['scheduling']),
+  past({ month: 'Novembro', paidOn: '2026-11-08', keys: ['scheduling'] }),
+  past({ month: 'Outubro', paidOn: '2026-10-09', keys: ['scheduling'] }),
 ];
-const both = [line('scheduling', 'Dezembro'), line('kids', 'Dezembro')];
+const both = [
+  line({ key: 'scheduling', month: 'Dezembro' }),
+  line({ key: 'kids', month: 'Dezembro' }),
+];
 const pixAuto = {
   kind: 'pix-auto',
   label: 'Pix Automático',
@@ -247,7 +260,11 @@ export const SCENARIOS: Scenario[] = [
     today: '2026-12-15',
     memberCount: 312,
     modules: { scheduling: on, kids: { status: 'off', trialUsed: false } },
-    current: decBill('paid', [line('scheduling', 'Dezembro')], '2026-12-08'),
+    current: decBill({
+      status: 'paid',
+      lines: [line({ key: 'scheduling', month: 'Dezembro' })],
+      paidOn: '2026-12-08',
+    }),
     history: historyOne,
     method: pixAuto,
   },
@@ -260,7 +277,11 @@ export const SCENARIOS: Scenario[] = [
       scheduling: on,
       kids: { status: 'trial', trialUsed: true, trialEndsOn: '2026-12-27' },
     },
-    current: decBill('paid', [line('scheduling', 'Dezembro')], '2026-12-08'),
+    current: decBill({
+      status: 'paid',
+      lines: [line({ key: 'scheduling', month: 'Dezembro' })],
+      paidOn: '2026-12-08',
+    }),
     history: historyOne,
     method: pixAuto,
   },
@@ -270,7 +291,7 @@ export const SCENARIOS: Scenario[] = [
     today: '2026-12-15',
     memberCount: 312,
     modules: { scheduling: on, kids: { status: 'ending', trialUsed: true } },
-    current: decBill('paid', both, '2026-12-09'),
+    current: decBill({ status: 'paid', lines: both, paidOn: '2026-12-09' }),
     history: historyBoth,
     method: card,
   },
@@ -280,7 +301,7 @@ export const SCENARIOS: Scenario[] = [
     today: '2026-12-15',
     memberCount: 312,
     modules: { scheduling: on, kids: on },
-    current: decBill('overdue', both),
+    current: decBill({ status: 'overdue', lines: both }),
     history: historyBoth,
     method: pixAuto,
     lockOn: '2026-12-25',
@@ -294,7 +315,7 @@ export const SCENARIOS: Scenario[] = [
       scheduling: { status: 'locked', trialUsed: true },
       kids: { status: 'locked', trialUsed: true },
     },
-    current: decBill('overdue', both),
+    current: decBill({ status: 'overdue', lines: both }),
     history: historyBoth,
     method: pixAuto,
     lockOn: '2026-12-25',
@@ -305,7 +326,7 @@ export const SCENARIOS: Scenario[] = [
     today: '2026-12-15',
     memberCount: 468,
     modules: { scheduling: on, kids: on },
-    current: decBill('paid', both, '2026-12-08'),
+    current: decBill({ status: 'paid', lines: both, paidOn: '2026-12-08' }),
     history: historyBoth,
     method: pixAuto,
     rangeNotice: 'approaching',
@@ -316,7 +337,7 @@ export const SCENARIOS: Scenario[] = [
     today: '2026-12-15',
     memberCount: 512,
     modules: { scheduling: on, kids: on },
-    current: decBill('paid', both, '2026-12-08'),
+    current: decBill({ status: 'paid', lines: both, paidOn: '2026-12-08' }),
     history: historyBoth,
     method: pixAuto,
     rangeNotice: 'crossed',

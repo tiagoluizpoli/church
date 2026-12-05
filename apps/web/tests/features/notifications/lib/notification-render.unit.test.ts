@@ -878,3 +878,95 @@ describe('Notices about a hidden Event', () => {
     );
   });
 });
+
+describe('Swap request cover notices', () => {
+  const shift = {
+    eventTitle: 'Culto',
+    roleName: 'Violão',
+    sectorName: 'Palco',
+    startsAt: '2026-12-13T13:30:00.000Z',
+    endsAt: '2026-12-13T15:00:00.000Z',
+  };
+  const covered = (message?: string) =>
+    ({
+      ...base,
+      kind: 'swap_request_covered',
+      data: {
+        swapRequestId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        leaderName: 'Lídia',
+        churchTimezone: 'America/Sao_Paulo',
+        shift,
+        message,
+      },
+    }) as GetNotifications200ItemsItem;
+  const placed = (message?: string) =>
+    ({
+      ...base,
+      kind: 'swap_request_placed',
+      data: {
+        assignmentId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        churchTimezone: 'America/Sao_Paulo',
+        shift,
+        message,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells the covered requester who took them off and the message, and opens My schedule', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = covered('Obrigada por avisar');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Seu pedido de troca foi atendido',
+      body: 'Lídia tirou você de: dom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nMensagem: Obrigada por avisar',
+      kindLabel: 'Pedido de troca atendido',
+      actionLabel: 'Ver minha escala',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app/my-schedule' },
+      isFallback: false,
+    });
+  });
+
+  it('leaves the message line out of the covered notice when there is none', () => {
+    overwriteGetLocale(() => 'en');
+    expect(renderNotification(covered())).toEqual({
+      title: 'Your swap request was covered',
+      body: 'Lídia took you off: Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      kindLabel: 'Swap request covered',
+      actionLabel: 'See my schedule',
+    });
+  });
+
+  it('tells the newly placed person the Ministry, Shift and message, and opens the Assignment', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = placed('Bem-vinda');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você foi escalado · Louvor',
+      body: 'dom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nMensagem: Bem-vinda',
+      kindLabel: 'Nova escala',
+      actionLabel: 'Ver detalhes',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: {
+        to: '/app/my-schedule/$assignmentId',
+        params: { assignmentId: ID },
+      },
+      isFallback: false,
+    });
+  });
+
+  it('leaves the message line out of the placed notice when there is none', () => {
+    overwriteGetLocale(() => 'en');
+    expect(renderNotification(placed())).toEqual({
+      title: 'You were scheduled · Louvor',
+      body: 'Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      kindLabel: 'New assignment',
+      actionLabel: 'See details',
+    });
+  });
+});

@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
   DownloadIcon,
@@ -60,6 +60,7 @@ import type {
   CoveredInput,
   CoverPick,
 } from './swap-request/swap-request-flow.types';
+import { SwapRequestOutcomeSheet } from './swap-request/swap-request-outcome';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -299,10 +300,28 @@ export function CycleBuilder({
   const removedVolunteerName =
     removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer();
 
+  // Requests an action found no longer open, until the list is read again.
+  const [staleSwapRequestIds, setStaleSwapRequestIds] = useState<
+    ReadonlySet<string>
+  >(new Set());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh list is the server's word again
+  useEffect(
+    () =>
+      setStaleSwapRequestIds((current) => (current.size ? new Set() : current)),
+    [swapRequests],
+  );
+  const onStale = useCallback(
+    (id: string) =>
+      setStaleSwapRequestIds((current) => new Set(current).add(id)),
+    [],
+  );
   // Server order throughout: the header's count, Ver próximo and the tags.
   const openSwapRequests = useMemo(
-    () => swapRequests.filter(({ status }) => status === 'open'),
-    [swapRequests],
+    () =>
+      swapRequests.filter(
+        ({ id, status }) => status === 'open' && !staleSwapRequestIds.has(id),
+      ),
+    [swapRequests, staleSwapRequestIds],
   );
   const openRequestByAssignment = useMemo(
     () =>
@@ -325,6 +344,33 @@ export function CycleBuilder({
   const selectedSwapRequest = openSwapRequests.find(
     ({ id }) => id === selectedSwapRequestId,
   );
+  // A selected request that is no longer open (an alert for a resolved one, or a 409) shows its outcome.
+  const outcomeId = selectedSwapRequest ? undefined : selectedSwapRequestId;
+  const outcomeQuery = useQuery({
+    queryKey: ['ministry-swap-request', ministryId, outcomeId],
+    queryFn: () => adminApi.getMinistrySwapRequest(ministryId, outcomeId ?? ''),
+    enabled: Boolean(outcomeId),
+    retry: false,
+  });
+  const outcome = outcomeId ? outcomeQuery.data : undefined;
+  const outcomeMissing = Boolean(outcomeId) && outcomeQuery.isError;
+  useEffect(() => {
+    if (!outcomeMissing) return;
+    toast.error(m.swap_board_not_found());
+    onSelectSwapRequest?.(undefined);
+  }, [outcomeMissing, onSelectSwapRequest]);
+  // The cell of the spot it was raised on, when that spot is on the board.
+  const outcomeAnchor = outcome
+    ? data.events
+        .flatMap(({ eventTimeBlocks }) => eventTimeBlocks)
+        .flatMap(({ shifts }) => shifts)
+        .filter(({ shiftId }) => shiftId === outcome.shiftId)
+        .flatMap(({ requirements }) => requirements)
+        .find(
+          ({ roleId, sectorId }) =>
+            roleId === outcome.roleId && sectorId === outcome.sectorId,
+        )?.id
+    : undefined;
   const cover = useSwapRequestCoverState(selectedSwapRequestId);
   const coveringAssignmentId =
     cover.step === 'covering' ? selectedSwapRequest?.assignmentId : undefined;
@@ -352,6 +398,9 @@ export function CycleBuilder({
       onOpenSwapRequest,
       onCloseSwapRequest,
       onCovered,
+      onStale,
+      outcome,
+      outcomeAnchor,
     }),
     [
       cover,
@@ -362,6 +411,9 @@ export function CycleBuilder({
       onOpenSwapRequest,
       onCloseSwapRequest,
       onCovered,
+      onStale,
+      outcome,
+      outcomeAnchor,
     ],
   );
   // While covering, the covered chip's own picker chooses who takes the spot.
@@ -639,6 +691,7 @@ export function CycleBuilder({
             request={selectedSwapRequest}
             onBoard={selectedOnBoard}
           />
+          <SwapRequestOutcomeSheet />
         </WorkspacePage>
       </RecentlyAddedProvider>
     </SwapRequestBoardProvider>

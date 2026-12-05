@@ -17,6 +17,7 @@ import { renderRoute } from '@/tests/setup/render-route';
 
 const getCycleBuilderData = vi.fn();
 const listMinistrySwapRequests = vi.fn();
+const getMinistrySwapRequest = vi.fn();
 const getSchedule = vi.fn();
 const getCycleAvailabilityStatus = vi.fn();
 const getCycleParticipation = vi.fn();
@@ -40,6 +41,8 @@ vi.mock('@/utils/api-instances', async () => ({
     getCycleBuilderData: (...args: unknown[]) => getCycleBuilderData(...args),
     listMinistrySwapRequests: (...args: unknown[]) =>
       listMinistrySwapRequests(...args),
+    getMinistrySwapRequest: (...args: unknown[]) =>
+      getMinistrySwapRequest(...args),
     getSchedule: (...args: unknown[]) => getSchedule(...args),
     getCycleAvailabilityStatus: (...args: unknown[]) =>
       getCycleAvailabilityStatus(...args),
@@ -91,6 +94,11 @@ vi.mock('@/components/ui/sonner', () => ({
   Toaster: () => null,
 }));
 
+const notFound = () =>
+  new AxiosError('Not found', undefined, undefined, undefined, {
+    status: 404,
+  } as AxiosResponse);
+
 const swapRequest = {
   id: 'request-1',
   assignmentId: 'assignment-1',
@@ -107,6 +115,7 @@ const swapRequest = {
 beforeEach(() => {
   vi.clearAllMocks();
   listMinistrySwapRequests.mockResolvedValue({ schedules: [] });
+  getMinistrySwapRequest.mockRejectedValue(notFound());
   getSchedule.mockResolvedValue(SCHEDULE);
   getCycleAvailabilityStatus.mockResolvedValue(answersRead({ asked: 0 }));
   getCycleParticipation.mockResolvedValue(participationRead({ available: 0 }));
@@ -297,7 +306,7 @@ describe('Assign board route', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it('keeps the board and says so for an unknown or closed swap request id', async () => {
+  it('keeps the board and says so for an unknown swap request id', async () => {
     renderRoute({
       initialPath: '/app/schedules/ministry-1/cycle-1/assign?swapRequest=gone',
       churchTimezone: 'UTC',
@@ -305,7 +314,7 @@ describe('Assign board route', () => {
 
     await screen.findByTestId('event-builder-route');
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(m.swap_board_unavailable()),
+      expect(toastError).toHaveBeenCalledWith(m.swap_board_not_found()),
     );
     expect(
       screen.queryByTestId('swap-request-balloon'),
@@ -326,7 +335,7 @@ describe('Assign board route', () => {
 
     expect(await screen.findByTestId('event-builder-route')).toBeVisible();
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(m.swap_board_unavailable()),
+      expect(toastError).toHaveBeenCalledWith(m.swap_board_not_found()),
     );
   });
 
@@ -524,7 +533,7 @@ describe('date strip selection in the URL', () => {
       churchTimezone: 'UTC',
     });
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(m.swap_board_unavailable()),
+      expect(toastError).toHaveBeenCalledWith(m.swap_board_not_found()),
     );
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ days: '2026-07-12' }),
@@ -715,6 +724,7 @@ function publishableBoard({
                   {
                     id: 'requirement-1',
                     roleId: 'role-1',
+                    sectorId: 'sector-1',
                     sectorName: 'Main',
                     peopleNeeded: 1,
                   },
@@ -2265,6 +2275,180 @@ describe('Assign board route: swap request tags and balloon', () => {
 
       expect(await balloon()).toBeVisible();
       expect(screen.queryByTestId('swap-request-strip')).toBeNull();
+    });
+  });
+
+  describe('read-only outcome', () => {
+    /** Ana's request, covered by Carla, read through the read-one endpoint. */
+    const outcome = {
+      ...anaRequest,
+      status: 'covered',
+      shiftId: 'shift-1',
+      roleId: 'role-1',
+      sectorId: 'sector-1',
+      coveredBy: 'Carla Dias',
+      resolvedBy: 'Paula Lima',
+      resolvedAt: '2030-08-01T12:00:00.000Z',
+      reply: 'Boa viagem',
+      placedMessage: 'Obrigada por cobrir',
+    };
+    const outcomeOf = () => screen.findByTestId('swap-request-outcome');
+    const expectNoActions = (within_: HTMLElement) => {
+      for (const name of [
+        m.swap_board_keep_action({ name: 'Ana' }),
+        m.swap_board_cover_action({ name: 'Ana' }),
+        m.swap_board_mark(),
+      ])
+        expect(within(within_).queryByRole('button', { name })).toBeNull();
+    };
+
+    it('shows a resolved request from the alert deep link read-only, anchored on its spot', async () => {
+      listWith(biaRequest);
+      getMinistrySwapRequest.mockResolvedValue(outcome);
+      const { router } = openBoard('?swapRequest=request-ana');
+
+      const shown = await outcomeOf();
+      expect(getMinistrySwapRequest).toHaveBeenCalledWith(
+        'ministry-1',
+        'request-ana',
+      );
+      expect(
+        screen.getByTestId('swap-request-outcome-balloon'),
+      ).toContainElement(shown);
+      expect(within(shown).getByText('Ana Souza')).toBeVisible();
+      expect(
+        within(shown).getByText(
+          m.swap_board_outcome_covered({ name: 'Carla Dias' }),
+        ),
+      ).toBeVisible();
+      expect(
+        within(shown).getByText(
+          m.swap_board_outcome_by({
+            name: 'Paula Lima',
+            when: formatInstantOf({
+              value: outcome.resolvedAt,
+              timeZone: 'UTC',
+            }),
+          }),
+        ),
+      ).toBeVisible();
+      expect(
+        within(shown).getByText(
+          m.swap_board_reason({ reason: 'Family trip that weekend' }),
+        ),
+      ).toBeVisible();
+      expect(
+        within(shown).getByText(
+          m.swap_board_outcome_message({
+            name: 'Ana',
+            message: 'Boa viagem',
+          }),
+        ),
+      ).toBeVisible();
+      expect(
+        within(shown).getByText(
+          m.swap_board_outcome_message({
+            name: 'Carla',
+            message: 'Obrigada por cobrir',
+          }),
+        ),
+      ).toBeVisible();
+      expectNoActions(shown);
+      expect(toastError).not.toHaveBeenCalled();
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+    });
+
+    it.each([
+      [
+        'left open',
+        { coveredBy: undefined },
+        () => m.swap_board_outcome_left_open(),
+      ],
+      ['kept', { status: 'kept' }, () => m.swap_board_outcome_kept()],
+      [
+        'withdrawn',
+        { status: 'withdrawn', resolvedBy: 'Ana Souza' },
+        () => m.swap_board_outcome_withdrawn(),
+      ],
+      [
+        'expired',
+        { status: 'expired', resolvedBy: undefined, resolvedAt: undefined },
+        () => m.swap_board_outcome_expired(),
+      ],
+    ] as const)('says plainly when it was %s', async (_case, patch, line) => {
+      listWith();
+      getMinistrySwapRequest.mockResolvedValue({ ...outcome, ...patch });
+      openBoard('?swapRequest=request-ana');
+
+      const shown = await outcomeOf();
+      expect(within(shown).getByText(line())).toBeVisible();
+      expectNoActions(shown);
+    });
+
+    it('falls back to a dialog when the spot is not on the board', async () => {
+      listWith();
+      getMinistrySwapRequest.mockResolvedValue({
+        ...outcome,
+        shiftId: 'shift-gone',
+      });
+      openBoard('?swapRequest=request-ana');
+
+      const dialog = await screen.findByTestId('swap-request-outcome-sheet');
+      expect(dialog).toContainElement(await outcomeOf());
+      expect(
+        within(dialog).getByText(
+          m.swap_board_outcome_covered({ name: 'Carla Dias' }),
+        ),
+      ).toBeVisible();
+      expect(screen.queryByTestId('swap-request-outcome-balloon')).toBeNull();
+    });
+
+    it('shows the outcome when Manter answers 409 because someone else resolved it', async () => {
+      listWith(anaRequest);
+      keepSwapRequest.mockRejectedValue(
+        new AxiosError('Conflict', undefined, undefined, undefined, {
+          status: 409,
+        } as AxiosResponse),
+      );
+      getMinistrySwapRequest.mockResolvedValue({
+        ...outcome,
+        status: 'kept',
+        reply: 'Já falei com ela',
+      });
+      const user = userEvent.setup();
+      openBoard();
+
+      await user.click(await tagOf('Ana Souza'));
+      const opened = await balloon();
+      await waitForDialogFocus();
+      await user.click(
+        within(opened).getByRole('button', {
+          name: m.swap_board_keep_action({ name: 'Ana' }),
+        }),
+      );
+      const dialog = screen.getByRole('dialog', {
+        name: m.swap_board_keep_title({ name: 'Ana' }),
+      });
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: m.swap_board_keep_action({ name: 'Ana' }),
+        }),
+      );
+
+      const shown = await outcomeOf();
+      expect(
+        within(shown).getByText(m.swap_board_outcome_kept()),
+      ).toBeVisible();
+      expect(
+        within(shown).getByText(
+          m.swap_board_outcome_message({
+            name: 'Ana',
+            message: 'Já falei com ela',
+          }),
+        ),
+      ).toBeVisible();
+      expectNoActions(shown);
+      expect(toastError).not.toHaveBeenCalled();
     });
   });
 

@@ -31,6 +31,7 @@ export type {
 } from './cycle-builder-cell.types';
 
 import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import { SwapRequestOutcomeAnchor } from '../swap-request/swap-request-outcome';
 import {
   AssignmentButton,
   type AssignmentButtonSelectInput,
@@ -254,6 +255,7 @@ export function CycleBuilderCell({
       }
       data-testid={`cycle-requirement-${shiftRequirementId}`}
     >
+      <SwapRequestOutcomeAnchor shiftRequirementId={shiftRequirementId} />
       <div className="flex items-center justify-between gap-2">
         <RoleFocusButton
           roleLabel={displayRoleLabel ?? roleLabel}

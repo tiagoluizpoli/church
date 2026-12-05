@@ -230,6 +230,7 @@ function createRepos(): Repos {
     getById: vi.fn(),
     lockById: vi.fn(),
     lockSchedule: vi.fn(),
+    lockMinistrySchedules: vi.fn(),
     findByMinistryEvent: vi.fn(async () => buildParticipation()),
     create: vi.fn(),
     listByEvent: vi.fn(async () => [buildParticipation()]),

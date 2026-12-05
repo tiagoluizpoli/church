@@ -602,6 +602,7 @@ export function buildManagers({
       churchAccessRepository,
       membershipRepository: ministryMembershipRepository,
       roleRepository,
+      availabilityOpener,
       notifications,
       undoWindows,
       unitOfWork,

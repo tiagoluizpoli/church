@@ -41,6 +41,12 @@ export interface LockScheduleParticipationsInput {
   tx: TransactionContext;
 }
 
+export interface LockMinistrySchedulesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
 export interface FindParticipationByMinistryEventInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -330,6 +336,12 @@ export interface MinistryParticipationRepository {
   getById(input: GetParticipationInput): Promise<MinistryParticipation>;
   /** Holds the row until `tx` ends, so its state cannot change under the caller. */
   lockById(input: LockParticipationInput): Promise<MinistryParticipation>;
+  /**
+   * The Schedule lock of every Cycle of the Ministry that is not past, taken
+   * in Cycle id then participation id order: the same rows and order as
+   * `lockSchedule` per Cycle in Cycle id order.
+   */
+  lockMinistrySchedules(input: LockMinistrySchedulesInput): Promise<void>;
   /** Every participation of the (Ministry, Cycle), locked until commit. */
   lockSchedule(
     input: LockScheduleParticipationsInput,

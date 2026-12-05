@@ -4,6 +4,7 @@ import type {
   DbAvailabilityOpenerDependencies,
   IAvailabilityOpener,
   LockAskingScheduleInput,
+  LockMinistrySchedulesForOpenerInput,
   OpenAvailabilityInput,
   OpenAvailabilityResult,
   OpenedCheck,
@@ -44,6 +45,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     ministryMembershipIds,
     cycleId,
     path,
+    withdrawOnPublished = false,
     tx,
   }: OpenAvailabilityInput): Promise<OpenAvailabilityResult> {
     const membershipIds = [...new Set(ministryMembershipIds)];
@@ -70,7 +72,9 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
         timeZone,
         tx,
       });
-      if (refusal) continue;
+      const withdrawsOnly =
+        refusal === 'published' && path === 'settle' && withdrawOnPublished;
+      if (refusal && !withdrawsOnly) continue;
       schedules.push(
         await this.settleSchedule({
           churchId,
@@ -78,6 +82,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
           cycleId: askedCycleId,
           ministryMembershipIds: membershipIds,
           path,
+          asking: !refusal,
           tx,
         }),
       );
@@ -121,13 +126,32 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     return { refusal, askRecord };
   }
 
-  /** Brings one still-asking Schedule's checks in line with eligibility. */
+  async lockMinistrySchedules({
+    churchId,
+    ministryId,
+    tx,
+  }: LockMinistrySchedulesForOpenerInput): Promise<void> {
+    await this.ministryRepository.lockActive({
+      churchId,
+      ministryId,
+      strength: 'share',
+      tx,
+    });
+    await this.participationRepository.lockMinistrySchedules({
+      churchId,
+      ministryId,
+      tx,
+    });
+  }
+
+  /** Brings one Schedule's checks in line with eligibility. */
   private async settleSchedule({
     churchId,
     ministryId,
     cycleId,
     ministryMembershipIds,
     path,
+    asking,
     tx,
   }: SettleScheduleInput): Promise<ScheduleOpening> {
     // Share-locks the eligible memberships, after the Schedule lock.
@@ -156,6 +180,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     const toReopen = existing.filter(
       (check) =>
         settles &&
+        asking &&
         check.withdrawn &&
         eligibleIds.has(check.ministryMembershipId),
     );
@@ -169,7 +194,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     const created = await this.availabilityCheckRepository.createMany({
       churchId,
       checks: ministryMembershipIds
-        .filter((id) => eligibleIds.has(id) && !withCheck.has(id))
+        .filter((id) => asking && eligibleIds.has(id) && !withCheck.has(id))
         .map((ministryMembershipId) => ({ cycleId, ministryMembershipId })),
       tx,
     });

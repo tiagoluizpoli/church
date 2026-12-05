@@ -27,7 +27,9 @@ import {
 import type {
   AddMembershipInput,
   AddTarget,
+  ApplyMembershipRolesInput,
   EndMembershipInput,
+  FindMembershipMinistryInput,
   FindMembershipStandingInput,
   ListMembershipRolesInput,
   ListUpcomingMembershipAssignmentsInput,
@@ -84,6 +86,14 @@ function roleFacts({
       ...target.roleIds.filter((id) => !removed.has(id)),
       ...addedRoleIds,
     ].sort(),
+  };
+}
+
+/** The checks a Role change withdrew and reopened, ids sorted. */
+function checkFacts({ checks }: Pick<SaveMembershipRolesInput, 'checks'>) {
+  return {
+    withdrawnAvailabilityCheckIds: [...checks.withdrawnCheckIds].sort(),
+    reopenedAvailabilityCheckIds: [...checks.reopenedCheckIds].sort(),
   };
 }
 
@@ -233,9 +243,29 @@ export class DrizzleMinistryMembershipRepository
     }));
   }
 
+  async findMinistryId({
+    churchId,
+    membershipId,
+    tx,
+  }: FindMembershipMinistryInput): Promise<MinistryId | undefined> {
+    if (!isValidUuid(membershipId)) return undefined;
+    // list-order: one membership by primary key
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ ministryId: ministryMembership.ministryId })
+      .from(ministryMembership)
+      .innerJoin(ministry, eq(ministry.id, ministryMembership.ministryId))
+      .where(
+        and(
+          eq(ministryMembership.id, membershipId),
+          withChurchIsolation({ table: ministryMembership, churchId }),
+          isNull(ministry.deletedAt),
+        ),
+      );
+    return row ? MinistryId.from(row.ministryId) : undefined;
+  }
+
   async saveRoles(input: SaveMembershipRolesInput): Promise<void> {
     const { churchId, actorId, target, correlationId, changedAt, tx } = input;
-    await this.applyRoleDifference(input);
     await getClient({ db: this.db, tx })
       .insert(identityAudit)
       .values({
@@ -243,7 +273,11 @@ export class DrizzleMinistryMembershipRepository
         actorId,
         subjectId: target.subjectUserId,
         action: 'ministry_roles_changed',
-        details: { ...membershipFacts(input), ...roleFacts(input) },
+        details: {
+          ...membershipFacts(input),
+          ...roleFacts(input),
+          ...checkFacts(input),
+        },
         correlationId,
         timestamp: changedAt,
       });
@@ -261,7 +295,6 @@ export class DrizzleMinistryMembershipRepository
       tx,
     } = input;
     const db = getClient({ db: this.db, tx });
-    await this.applyRoleDifference(input);
     await db
       .update(ministryMembership)
       .set({ ministryAccessLevel: accessLevel })
@@ -280,20 +313,20 @@ export class DrizzleMinistryMembershipRepository
         ...membershipFacts(input),
         beforeAccessLevel: target.ministryAccessLevel,
         afterAccessLevel: accessLevel,
-        ...(rolesChanged ? roleFacts(input) : {}),
+        ...(rolesChanged ? { ...roleFacts(input), ...checkFacts(input) } : {}),
       },
       correlationId,
       timestamp: changedAt,
     });
   }
 
-  private async applyRoleDifference({
+  async applyRoles({
     churchId,
     target,
     addedRoleIds,
     removedRoleIds,
     tx,
-  }: SaveMembershipRolesInput): Promise<void> {
+  }: ApplyMembershipRolesInput): Promise<void> {
     const db = getClient({ db: this.db, tx });
     if (removedRoleIds.length > 0) {
       await db

@@ -10,6 +10,7 @@ import type {
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { IAuthorityManager } from './authority-manager';
+import type { IAvailabilityOpener } from './availability-opener';
 import type { IChurchNotifications } from './church-notifications';
 import type {
   IUndoWindows,
@@ -179,6 +180,7 @@ export interface DbMinistryMembershipManagerDependencies {
   churchAccessRepository: ChurchAccessRepository;
   membershipRepository: MinistryMembershipRepository;
   roleRepository: RoleRepository;
+  availabilityOpener: IAvailabilityOpener;
   notifications: IChurchNotifications;
   undoWindows: IUndoWindows;
   unitOfWork: UnitOfWork;
@@ -205,6 +207,13 @@ export interface GuardUpcomingAssignmentsInput {
   scope: UpcomingAssignmentScope;
   /** The operation's one Instant, also its write and audit time. */
   at: Instant;
+  tx: TransactionContext;
+}
+
+export interface SettleMembershipChecksInput {
+  churchId: ChurchId;
+  /** The changed membership, its Roles already saved. */
+  target: MembershipTarget;
   tx: TransactionContext;
 }
 

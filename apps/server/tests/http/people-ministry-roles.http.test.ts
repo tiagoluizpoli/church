@@ -144,6 +144,7 @@ beforeAll(async () => {
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
+      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications,
       undoWindows: new UndoWindows({
         outboxRepository: new DrizzleOutboxRepository({ db }),
@@ -168,6 +169,7 @@ beforeAll(async () => {
     assignmentManager: scheduling.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: {
+      decideManageMinistry: async () => ({ allowed: true }),
       decideManageAnyMinistry: async () => ({ allowed: true }),
       decideManageParticipation: async () => ({ allowed: true }),
       decideManageShift: async () => ({ allowed: true }),
@@ -2788,6 +2790,523 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
   });
 });
 
+describe('Roles changed while a Schedule asks for availability', () => {
+  const ws = (key: string) => memberships.get(`${key}:${f.worship}`) ?? '';
+
+  interface AnswersRow {
+    volunteerId: string;
+    state: string;
+    unavailableShiftCount: number;
+    shiftCount: number;
+  }
+
+  /** A Worship Schedule asked in March: Manhã needs Vocals, Noite needs Guitar. */
+  async function asking() {
+    const at = (value: string) => parseInstant({ value });
+    const cycle = await buildCycle({
+      db,
+      churchId: CHURCH_A,
+      name: 'Março',
+      startDate: '2027-03-01' as never,
+      endDate: '2027-03-28' as never,
+      state: 'sent',
+    });
+    const event = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: cycle.id,
+      title: 'Culto Março',
+      start: at('2027-03-07T09:00:00.000Z'),
+      end: at('2027-03-07T21:00:00.000Z'),
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: event.id,
+      start: at('2027-03-07T09:00:00.000Z'),
+      end: at('2027-03-07T21:00:00.000Z'),
+    });
+    const participation = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      eventId: event.id,
+      state: 'preparing',
+      eventTimeBlockIds: [block.id],
+    });
+    const sector = await buildSector({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      name: 'Stage Março',
+    });
+    const shiftNeeding = async (roleId: string, start: string, end: string) => {
+      const shift = await buildShift({
+        db,
+        churchId: CHURCH_A,
+        participationId: participation.id,
+        eventTimeBlockId: block.id,
+        start: at(start),
+        end: at(end),
+      });
+      const requirement = await buildShiftRequirement({
+        db,
+        churchId: CHURCH_A,
+        participationId: participation.id,
+        shiftId: shift.id,
+        roleId,
+        sectorId: sector.id,
+        peopleNeeded: 1,
+      });
+      return { ...shift, requirementId: requirement.id };
+    };
+    const manha = await shiftNeeding(
+      f.vocals,
+      '2027-03-07T09:00:00.000Z',
+      '2027-03-07T11:00:00.000Z',
+    );
+    const noite = await shiftNeeding(
+      f.guitar,
+      '2027-03-07T19:00:00.000Z',
+      '2027-03-07T21:00:00.000Z',
+    );
+    const asked = await askAvailability(cycle);
+    expect(asked.statusCode).toBe(200);
+    notifications.enqueue.mockClear();
+    return { cycle, participation, manha, noite };
+  }
+
+  async function answers(cycle: { id: string }) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/prepare/cycles/${cycle.id}/availability-status?ministryId=${f.worship}`,
+      headers: { [USER_HEADER]: 'lea' },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { asked: number; statuses: AnswersRow[] };
+    const rowOf = (key: string) =>
+      body.statuses.find(
+        (row) => row.volunteerId === volunteers.get(`${key}:${CHURCH_A}`),
+      );
+    return { ...body, rowOf };
+  }
+
+  const liveCheckOf = async (key: string) =>
+    (await checksOf(ws(key))).filter((check) => check.withdrawnAt === null);
+
+  const enqueued = () =>
+    notifications.enqueue.mock.calls.map(([call]) => ({
+      kind: call.kind,
+      to: call.to,
+      data: call.data,
+    }));
+
+  const opened = (key: string, cycleId: string, checkId: string) => ({
+    kind: 'availability_opened',
+    to: [{ userId: key, churchId: CHURCH_A }],
+    data: { cycleId, ministryId: f.worship, checkId },
+  });
+
+  const auditDetails = async () =>
+    (await audits()).map(
+      (row) => row.details as unknown as Record<string, unknown>,
+    );
+
+  it('opens a check for a Role gained during an ask, pending for the leader, telling only that person', async () => {
+    const { cycle } = await asking();
+    expect((await answers(cycle)).asked).toBe(3);
+
+    const res = await editRoles({
+      as: 'ada',
+      member: 'lea',
+      membership: ws('lea'),
+      roleIds: [f.vocals],
+    });
+
+    expect(res.statusCode).toBe(200);
+    const [check] = await liveCheckOf('lea');
+    expect(check).toMatchObject({ cycleId: cycle.id, state: 'pending' });
+    const after = await answers(cycle);
+    expect(after.asked).toBe(4);
+    expect(after.rowOf('lea')).toMatchObject({
+      state: 'pending',
+      unavailableShiftCount: 0,
+      shiftCount: 1,
+    });
+    expect(enqueued()).toEqual([opened('lea', cycle.id, check?.id ?? '')]);
+    expect(await auditDetails()).toMatchObject([
+      { withdrawnAvailabilityCheckIds: [], reopenedAvailabilityCheckIds: [] },
+    ]);
+  });
+
+  it('grows a check already held to the Shifts of a newly gained Role, telling nobody', async () => {
+    const { cycle } = await asking();
+    const [before] = await liveCheckOf('val');
+
+    const res = await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.vocals, f.keys, f.guitar],
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect((await checksOf(ws('val'))).map((check) => check.id)).toEqual([
+      before?.id,
+    ]);
+    expect((await answers(cycle)).rowOf('val')).toMatchObject({
+      state: 'pending',
+      shiftCount: 2,
+    });
+    expect(enqueued()).toEqual([]);
+  });
+
+  it('withdraws the check when every needed Role is lost, dropping it from the answers and counts, and audits its id', async () => {
+    const { cycle, manha } = await asking();
+    const [check] = await liveCheckOf('val');
+    await buildUnavailableShift({
+      db,
+      churchId: CHURCH_A,
+      availabilityCheckId: check?.id ?? '',
+      shiftId: manha.id,
+    });
+
+    const res = await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.keys],
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await checkRow(check?.id ?? '')).toMatchObject({
+      state: 'pending',
+      withdrawnAt: new Date(NOW),
+    });
+    const after = await answers(cycle);
+    expect(after.asked).toBe(2);
+    expect(after.rowOf('val')).toBeUndefined();
+    const kept = await db
+      .select({ shiftId: unavailableShift.shiftId })
+      .from(unavailableShift)
+      .where(eq(unavailableShift.availabilityCheckId, check?.id ?? ''));
+    expect(kept).toEqual([{ shiftId: manha.id }]);
+    expect(await auditDetails()).toMatchObject([
+      {
+        withdrawnAvailabilityCheckIds: [check?.id],
+        reopenedAvailabilityCheckIds: [],
+      },
+    ]);
+    expect(enqueued()).toEqual([]);
+  });
+
+  it('keeps the check on a Role still needed, counting only its Shifts', async () => {
+    const { cycle, manha, noite } = await asking();
+    await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.vocals, f.keys, f.guitar],
+    });
+    const [check] = await liveCheckOf('val');
+    for (const shift of [manha, noite]) {
+      await buildUnavailableShift({
+        db,
+        churchId: CHURCH_A,
+        availabilityCheckId: check?.id ?? '',
+        shiftId: shift.id,
+      });
+    }
+
+    const res = await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.keys, f.guitar],
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await liveCheckOf('val')).toMatchObject([{ id: check?.id }]);
+    expect((await answers(cycle)).rowOf('val')).toMatchObject({
+      state: 'pending',
+      unavailableShiftCount: 1,
+      shiftCount: 1,
+    });
+    expect((await auditDetails())[1]).toMatchObject({
+      withdrawnAvailabilityCheckIds: [],
+      reopenedAvailabilityCheckIds: [],
+    });
+    expect(enqueued()).toEqual([]);
+  });
+
+  it('reopens the same check as pending with its earlier answers when the Role comes back', async () => {
+    const { cycle, manha } = await asking();
+    const [check] = await liveCheckOf('val');
+    const checkId = check?.id ?? '';
+    await buildUnavailableShift({
+      db,
+      churchId: CHURCH_A,
+      availabilityCheckId: checkId,
+      shiftId: manha.id,
+    });
+    await db
+      .update(availabilityCheck)
+      .set({
+        state: 'confirmed',
+        confirmedAt: new Date('2026-11-02T09:00:00.000Z'),
+      })
+      .where(eq(availabilityCheck.id, checkId));
+    await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.keys],
+    });
+    expect(await liveCheckOf('val')).toEqual([]);
+
+    const res = await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.keys, f.vocals],
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await checksOf(ws('val'))).toMatchObject([
+      { id: checkId, state: 'pending', confirmedAt: null, withdrawnAt: null },
+    ]);
+    expect((await answers(cycle)).rowOf('val')).toMatchObject({
+      state: 'pending',
+      unavailableShiftCount: 1,
+      shiftCount: 1,
+    });
+    expect(enqueued()).toEqual([opened('val', cycle.id, checkId)]);
+    expect((await auditDetails())[1]).toMatchObject({
+      withdrawnAvailabilityCheckIds: [],
+      reopenedAvailabilityCheckIds: [checkId],
+    });
+  });
+
+  it('opens nothing for a Role gained after publishing, and still withdraws on a Role lost', async () => {
+    const { participation } = await asking();
+    await db
+      .update(ministryParticipation)
+      .set({ state: 'published' })
+      .where(eq(ministryParticipation.id, participation.id));
+    const [valCheck] = await liveCheckOf('val');
+
+    const gained = await editRoles({
+      as: 'ada',
+      member: 'lea',
+      membership: ws('lea'),
+      roleIds: [f.vocals],
+    });
+    const lost = await editRoles({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      roleIds: [f.keys],
+    });
+
+    expect([gained.statusCode, lost.statusCode]).toEqual([200, 200]);
+    expect(await checksOf(ws('lea'))).toEqual([]);
+    expect(await checkRow(valCheck?.id ?? '')).toMatchObject({
+      withdrawnAt: new Date(NOW),
+    });
+    expect((await auditDetails())[1]).toMatchObject({
+      withdrawnAvailabilityCheckIds: [valCheck?.id],
+    });
+    expect(enqueued()).toEqual([]);
+  });
+
+  it('opens and withdraws through a level change that carries Roles, and a level-only change touches no check', async () => {
+    const { cycle } = await asking();
+    const [kimCheck] = await liveCheckOf('kim');
+
+    const demoted = await changeAccess({
+      as: 'ada',
+      member: 'lea',
+      membership: ws('lea'),
+      accessLevel: 'volunteer',
+      roleIds: [f.guitar],
+    });
+    expect(demoted.statusCode).toBe(200);
+    const [leaCheck] = await liveCheckOf('lea');
+    expect(leaCheck).toMatchObject({ cycleId: cycle.id, state: 'pending' });
+    expect(enqueued()).toEqual([
+      opened('lea', cycle.id, leaCheck?.id ?? ''),
+      expect.objectContaining({ kind: 'ministry_leader_level_changed' }),
+    ]);
+
+    notifications.enqueue.mockClear();
+    const promoted = await changeAccess({
+      as: 'ada',
+      member: 'kim',
+      membership: ws('kim'),
+      accessLevel: 'leader',
+      roleIds: [],
+    });
+    expect(promoted.statusCode).toBe(200);
+    expect(await checkRow(kimCheck?.id ?? '')).toMatchObject({
+      withdrawnAt: new Date(NOW),
+    });
+    expect(await auditDetails()).toMatchObject([
+      {
+        withdrawnAvailabilityCheckIds: [],
+        reopenedAvailabilityCheckIds: [],
+      },
+      {
+        withdrawnAvailabilityCheckIds: [kimCheck?.id],
+        reopenedAvailabilityCheckIds: [],
+      },
+    ]);
+
+    const levelOnly = await changeAccess({
+      as: 'ada',
+      member: 'val',
+      membership: ws('val'),
+      accessLevel: 'leader',
+    });
+    expect(levelOnly.statusCode).toBe(200);
+    expect(await liveCheckOf('val')).toHaveLength(1);
+    expect(
+      enqueued().filter(({ kind }) => kind === 'availability_opened'),
+    ).toEqual([]);
+  });
+
+  describe('when a Publish or an Ask overlaps', () => {
+    const lockSchedule = (participationId: string) =>
+      `SELECT id FROM ministry_participation WHERE id = '${participationId}' FOR NO KEY UPDATE`;
+    const gainVocals = () =>
+      editRoles({
+        as: 'ada',
+        member: 'lea',
+        membership: ws('lea'),
+        roleIds: [f.vocals],
+      });
+    /** pia serves Manhã, so the Schedule has an Assignment to publish. */
+    async function publishable() {
+      const schedule = await asking();
+      await buildAssignment({
+        db,
+        churchId: CHURCH_A,
+        participationId: schedule.participation.id,
+        shiftId: schedule.manha.id,
+        volunteerId: volunteers.get(`pia:${CHURCH_A}`) ?? '',
+        roleId: f.vocals,
+        shiftRequirementId: schedule.manha.requirementId,
+        status: 'draft',
+      });
+      return schedule;
+    }
+    const publish = (cycle: { id: string }) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/assign/cycles/${cycle.id}/publish?ministryId=${f.worship}`,
+        headers: { [USER_HEADER]: 'lea' },
+        payload: { confirmBelowFull: true },
+      });
+    type Reply = Awaited<ReturnType<typeof editRoles>>;
+
+    it('opens no check for a Role gain that waited behind a Publish', async () => {
+      const { cycle, participation } = await publishable();
+
+      const [published, gained] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [() => publish(cycle), gainVocals],
+      })) as Reply[];
+
+      expect([published?.statusCode, gained?.statusCode]).toEqual([200, 200]);
+      expect(await checksOf(ws('lea'))).toEqual([]);
+      expect(
+        enqueued().filter(({ kind }) => kind === 'availability_opened'),
+      ).toEqual([]);
+    });
+
+    it('keeps the check of a Role gain that committed before a Publish', async () => {
+      const { cycle, participation } = await publishable();
+
+      const [gained, published] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [gainVocals, () => publish(cycle)],
+      })) as Reply[];
+
+      expect([gained?.statusCode, published?.statusCode]).toEqual([200, 200]);
+      expect(await liveCheckOf('lea')).toMatchObject([
+        { cycleId: cycle.id, state: 'pending' },
+      ]);
+    });
+
+    for (const first of ['assign', 'roles'] as const) {
+      it(`finishes a Role change and an Assignment of that Volunteer without deadlock when the ${first} goes first`, async () => {
+        const { participation, manha } = await asking();
+        // The Assignment share-locks val's membership under its participation lock.
+        const assignVal = () =>
+          app.inject({
+            method: 'POST',
+            url: `/api/v1/assign/shifts/${manha.id}/assignments`,
+            headers: { [USER_HEADER]: 'lea' },
+            payload: {
+              volunteerId: volunteers.get(`val:${CHURCH_A}`),
+              shiftRequirementId: manha.requirementId,
+            },
+          });
+        const addGuitar = () =>
+          editRoles({
+            as: 'ada',
+            member: 'val',
+            membership: ws('val'),
+            roleIds: [f.vocals, f.keys, f.guitar],
+          });
+
+        const replies = (await holding({
+          lock: lockSchedule(participation.id),
+          steps:
+            first === 'assign'
+              ? [assignVal, addGuitar]
+              : [addGuitar, assignVal],
+        })) as Reply[];
+
+        expect(
+          replies.map((reply) => reply.statusCode).sort((a, b) => a - b),
+        ).toEqual([200, 201]);
+        expect(await heldRoles(ws('val'))).toEqual(
+          [f.vocals, f.keys, f.guitar].sort(),
+        );
+      });
+    }
+
+    for (const first of ['ask', 'roles'] as const) {
+      it(`finishes a Role change and an Ask without deadlock when the ${first} goes first`, async () => {
+        const { cycle, participation } = await preparing();
+        const ask = () => askAvailability(cycle);
+        // val holds Vocals, so the Ask share-locks the membership the change locks.
+        const addGuitar = () =>
+          editRoles({
+            as: 'ada',
+            member: 'val',
+            membership: ws('val'),
+            roleIds: [f.vocals, f.keys, f.guitar],
+          });
+
+        const replies = (await holding({
+          lock: lockSchedule(participation.id),
+          steps: first === 'ask' ? [ask, addGuitar] : [addGuitar, ask],
+        })) as Reply[];
+
+        expect(replies.map((reply) => reply.statusCode)).toEqual([200, 200]);
+        expect(await liveCheckOf('val')).toMatchObject([
+          { cycleId: cycle.id, state: 'pending' },
+        ]);
+        expect(await heldRoles(ws('val'))).toEqual(
+          [f.vocals, f.keys, f.guitar].sort(),
+        );
+      });
+    }
+  });
+});
+
 const checkRow = async (id: string) =>
   (
     await db
@@ -2935,7 +3454,7 @@ async function preparing({
       peopleNeeded: 1,
     });
   }
-  return { cycle };
+  return { cycle, participation };
 }
 
 const askAvailability = (cycle: { id: string }) =>

@@ -850,7 +850,7 @@
   "invitations_column_end": "Expires or closed on",
   "invitations_closed_on": "Closed on {date}",
   "invitations_column_invitation": "Invitation",
-  "invitations_column_grants": "Access",
+  "invitations_column_grants": "Invited to",
   "invitations_list_label": "Invitations",
   "invitations_load_failed": "Couldn't load invitations.",
   "invitations_retry": "Try again",

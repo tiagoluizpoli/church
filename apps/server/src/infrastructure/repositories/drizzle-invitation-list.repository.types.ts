@@ -1,4 +1,4 @@
-import type { lt, SQL } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type {
   InvitationEmailDelivery,
   InvitationListFilters,
@@ -14,18 +14,25 @@ export interface DrizzleInvitationListRepositoryInput {
   db: AnyDrizzleDb;
 }
 
-export interface KindQueryInput {
+export interface OffersPageInput {
   churchId: string;
   limit: number;
   position?: InvitationListCursorPosition;
   filters: InvitationListFilters;
   now: Date;
-  /** Narrows the query to one offer, for the single-invitation read. */
+  /** A leader's Ministries; absent for an admin. */
+  ministryIds?: string[];
+  wantsMinistryRows: boolean;
+  wantsChurchRows: boolean;
+  /** Narrows the query to one offer, in any status, for the single-invitation read. */
   id?: string;
 }
 
-export interface MinistryQueryInput extends KindQueryInput {
-  ministryIds?: string[];
+export interface OrderKeyInput {
+  status: SQL;
+  expiresAt: SQL;
+  /** The recorded close stamp, NULL when none was recorded. */
+  closedAt: SQL;
 }
 
 export interface DeliveryFacts {
@@ -86,25 +93,7 @@ export interface ClosureFacts {
   reason?: string;
 }
 
-export interface RowOrderKey {
-  createdAt: Date;
-  kind: InvitationListKind;
-  id: string;
-}
-
-export interface IsBeforeInput {
-  a: RowOrderKey;
-  b: RowOrderKey;
-}
-
-export interface AfterCursorInput {
-  kind: InvitationListKind;
-  position?: InvitationListCursorPosition;
-  createdAt: Parameters<typeof lt>[0];
-  id: Parameters<typeof lt>[0];
-}
-
-/** A row as either kind query returns it, before roles, deliveries and closure are read. */
+/** A row as the offers query returns it, before roles, deliveries and closure are read. */
 export type QueriedRow = Omit<
   InvitationListRow,
   'roles' | 'displayStatus' | 'closure' | 'emailDelivery' | 'lastSentAt'

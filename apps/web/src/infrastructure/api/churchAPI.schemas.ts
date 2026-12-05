@@ -11064,7 +11064,7 @@ export type MarkAllNotificationsRead503 = {
 };
 
 export type ListInvitationsParams = {
-  status?: ListInvitationsStatus;
+  status?: string;
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   ministryId?: string;
   invitedAs?: ListInvitationsInvitedAs;
@@ -11080,18 +11080,6 @@ export type ListInvitationsParams = {
    */
   limit?: number;
 };
-
-export type ListInvitationsStatus = typeof ListInvitationsStatus[keyof typeof ListInvitationsStatus];
-
-
-export const ListInvitationsStatus = {
-  pending: 'pending',
-  accepted: 'accepted',
-  declined: 'declined',
-  revoked: 'revoked',
-  expired: 'expired',
-  any: 'any',
-} as const;
 
 export type ListInvitationsInvitedAs = typeof ListInvitationsInvitedAs[keyof typeof ListInvitationsInvitedAs];
 
@@ -11150,10 +11138,8 @@ export type ListInvitations200ItemsItemDisplayStatus = typeof ListInvitations200
 
 export const ListInvitations200ItemsItemDisplayStatus = {
   pending: 'pending',
-  accepted: 'accepted',
-  declined: 'declined',
-  revoked: 'revoked',
   expired: 'expired',
+  closed: 'closed',
 } as const;
 
 export type ListInvitations200ItemsItemClosureActor = {
@@ -11229,17 +11215,7 @@ export type ListInvitations200Counts = {
      * @minimum -9007199254740991
      * @maximum 9007199254740991
      */
-  accepted: number;
-  /**
-     * @minimum -9007199254740991
-     * @maximum 9007199254740991
-     */
-  declined: number;
-  /**
-     * @minimum -9007199254740991
-     * @maximum 9007199254740991
-     */
-  revoked: number;
+  closed: number;
 };
 
 export type ListInvitations200OptionsMinistriesItem = {
@@ -11362,10 +11338,10 @@ export type GetInvitation200DisplayStatus = typeof GetInvitation200DisplayStatus
 
 export const GetInvitation200DisplayStatus = {
   pending: 'pending',
+  expired: 'expired',
   accepted: 'accepted',
   declined: 'declined',
   revoked: 'revoked',
-  expired: 'expired',
 } as const;
 
 export type GetInvitation200ClosureActor = {

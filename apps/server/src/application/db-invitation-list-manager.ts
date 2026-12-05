@@ -2,15 +2,17 @@ import { nowAsDate } from '@church/time';
 import type { MinistryId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
+  ActionableRow,
   DbInvitationListManagerDependencies,
   GetInvitationRequest,
   IInvitationListManager,
   ListInvitationsRequest,
+  WithActions,
   WithActionsInput,
 } from '../domain/contracts/application/invitation-list-manager';
 import type { InvitationListRepository } from '../domain/contracts/infrastructure/invitation-list.repository';
 import type {
-  InvitationListItem,
+  InvitationDetail,
   InvitationListPage,
 } from '../domain/entities/invitation-list-item';
 
@@ -64,7 +66,7 @@ export class DbInvitationListManager implements IInvitationListManager {
     scope,
     kind,
     id,
-  }: GetInvitationRequest): Promise<InvitationListItem | undefined> {
+  }: GetInvitationRequest): Promise<InvitationDetail | undefined> {
     const row = await this.invitationListRepository.get({
       churchId,
       scope,
@@ -83,12 +85,12 @@ export class DbInvitationListManager implements IInvitationListManager {
   }
 
   /** The caller's own action facts on each row, from one authority read. */
-  private async withActions({
+  private async withActions<R extends ActionableRow>({
     churchId,
     userId,
     actor,
     rows,
-  }: WithActionsInput): Promise<InvitationListItem[]> {
+  }: WithActionsInput<R>): Promise<WithActions<R>[]> {
     // Church rows carry no Ministry, so only an admin may manage them.
     const invitations = rows.map(({ kind, ministryId, ministryAccessLevel }) =>
       kind === 'ministry'

@@ -376,7 +376,7 @@ describe('HomePage', () => {
     vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
       items: [],
       options: { ministries: [], invitedAs: [] },
-      counts: { pending: 4, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+      counts: { pending: 4, expired: 0, closed: 0 },
     });
     vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
       ministries: [],
@@ -431,7 +431,7 @@ describe('HomePage', () => {
     vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
       items: [],
       options: { ministries: [], invitedAs: [] },
-      counts: { pending: 0, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+      counts: { pending: 0, expired: 0, closed: 0 },
     });
     vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
       ministries: [],

@@ -1,8 +1,8 @@
 import type { ChurchId } from '../../branded-ids';
 import type {
+  InvitationDetailRow,
   InvitationListFilters,
   InvitationListKind,
-  InvitationListRow,
   InvitationListRowsPage,
   InvitationListScope,
 } from '../../entities/invitation-list-item';
@@ -25,8 +25,8 @@ export interface GetInvitationInput {
 }
 
 export interface InvitationListRepository {
-  /** Offers matching the filters within the scope, newest-created first with a kind/id tie-break. Throws MinistryInvitationNotFoundError for a Ministry filter outside the scope. */
+  /** Offers matching the filters within the scope (never accepted ones), newest-created first with a kind/id tie-break. Throws MinistryInvitationNotFoundError for a Ministry filter outside the scope. */
   list(input: ListInvitationsInput): Promise<InvitationListRowsPage>;
   /** One offer in any status within the scope; undefined when missing, foreign or out of scope alike. */
-  get(input: GetInvitationInput): Promise<InvitationListRow | undefined>;
+  get(input: GetInvitationInput): Promise<InvitationDetailRow | undefined>;
 }

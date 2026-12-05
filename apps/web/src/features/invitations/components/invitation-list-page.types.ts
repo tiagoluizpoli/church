@@ -17,11 +17,6 @@ export interface InvitationLinkProps extends RowActionProps {
   stretched?: boolean;
 }
 
-export type StatusFilter = Exclude<
-  NonNullable<InvitationFilters['status']>,
-  'any'
->;
-
 export interface FilterBarProps {
   filters: InvitationFilters;
   options?: ListInvitations200Options;

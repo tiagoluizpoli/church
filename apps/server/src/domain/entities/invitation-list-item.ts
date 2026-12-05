@@ -32,16 +32,28 @@ export interface InvitationListRole {
   name: string;
 }
 
-/** The filterable lifecycle words; `expired` is derived (stored pending past its expiry), never persisted. */
+/**
+ * The list's display words: `expired` is stored pending past its expiry (derived, never persisted);
+ * `closed` is declined or revoked. Accepted offers are people now and never listed.
+ */
 export const INVITATION_LIST_STATUS_OPTIONS = [
   'pending',
-  'accepted',
-  'declined',
-  'revoked',
   'expired',
+  'closed',
 ] as const;
 export type InvitationListStatus =
   (typeof INVITATION_LIST_STATUS_OPTIONS)[number];
+
+/** One invitation's own status words: unlike the list, it reads accepted offers and tells declines from revocations. */
+export const INVITATION_DISPLAY_STATUS_OPTIONS = [
+  'pending',
+  'expired',
+  'accepted',
+  'declined',
+  'revoked',
+] as const;
+export type InvitationDisplayStatus =
+  (typeof INVITATION_DISPLAY_STATUS_OPTIONS)[number];
 
 /** Which grant a row carries: a Church-wide admin grant, or a Ministry leader/Volunteer offer. */
 export const INVITATION_INVITED_AS_OPTIONS = [
@@ -52,11 +64,9 @@ export const INVITATION_INVITED_AS_OPTIONS = [
 export type InvitationInvitedAs =
   (typeof INVITATION_INVITED_AS_OPTIONS)[number];
 
-/** `any` lists every status; it is a filter word only, never a row's status. */
-export type InvitationListStatusFilter = InvitationListStatus | 'any';
-
 export interface InvitationListFilters {
-  status: InvitationListStatusFilter;
+  /** One or more display words; a row matching any of them is listed. */
+  status: InvitationListStatus[];
   ministryId?: string;
   invitedAs?: InvitationInvitedAs;
   /** Case-insensitive substring of the addressed email. */
@@ -116,6 +126,20 @@ export interface InvitationListRow
 
 /** Offers per lifecycle word in the caller's scope, unfiltered and cursor-independent. */
 export type InvitationListCounts = Record<InvitationListStatus, number>;
+
+/** One invitation as read by `(kind, id)`, in any status, before the caller's action facts. */
+export interface InvitationDetailRow
+  extends Omit<InvitationListRow, 'displayStatus'> {
+  displayStatus: InvitationDisplayStatus;
+}
+
+/** A list row or one invitation, each with its own status words. */
+export type InvitationWithStatus<
+  S extends InvitationDisplayStatus | InvitationListStatus,
+> = Omit<InvitationListItem, 'displayStatus'> & { displayStatus: S };
+
+/** One invitation with the caller's action facts. */
+export type InvitationDetail = InvitationWithStatus<InvitationDisplayStatus>;
 
 export interface InvitationListRowsPage {
   items: InvitationListRow[];

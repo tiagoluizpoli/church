@@ -1,12 +1,15 @@
 import { fromDate, instantSchema } from '@church/time';
 import { z } from 'zod';
 import {
+  INVITATION_DISPLAY_STATUS_OPTIONS,
   INVITATION_EMAIL_STATE_OPTIONS,
   INVITATION_INVITED_AS_OPTIONS,
   INVITATION_LIST_KIND_OPTIONS,
   INVITATION_LIST_STATUS_OPTIONS,
-  type InvitationListItem,
+  type InvitationDisplayStatus,
   type InvitationListPage,
+  type InvitationListStatus,
+  type InvitationWithStatus,
 } from '../../domain/entities/invitation-list-item';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import { decodeInvitationListCursor } from '../../domain/invitation-list-cursor';
@@ -65,9 +68,7 @@ export const invitationListResponseSchema = z.object({
   counts: z.object({
     pending: z.number().int(),
     expired: z.number().int(),
-    accepted: z.number().int(),
-    declined: z.number().int(),
-    revoked: z.number().int(),
+    closed: z.number().int(),
   }),
   /** Pickers limited to what the caller's authority reaches. */
   options: z.object({
@@ -77,7 +78,13 @@ export const invitationListResponseSchema = z.object({
 });
 
 export const invitationListQuerystringSchema = z.object({
-  status: z.enum([...INVITATION_LIST_STATUS_OPTIONS, 'any']).default('pending'),
+  /** Comma-separated display words, e.g. `pending,expired,closed`; each once is enough. */
+  status: z
+    .string()
+    .default('pending,expired')
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.enum(INVITATION_LIST_STATUS_OPTIONS)).min(1))
+    .transform((statuses) => [...new Set(statuses)]),
   ministryId: ministryIdSchema.optional(),
   invitedAs: z.enum(INVITATION_INVITED_AS_OPTIONS).optional(),
   email: z.string().trim().min(1).max(254).optional(),
@@ -95,7 +102,10 @@ export const invitationReadParamsSchema = z.object({
   id: z.string().min(1),
 });
 
-function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
+/** Wire form of a list row or of one invitation; each keeps its own status words. */
+function toItemResponse<
+  S extends InvitationDisplayStatus | InvitationListStatus,
+>(item: InvitationWithStatus<S>) {
   const {
     createdAt,
     expiresAt,
@@ -123,6 +133,12 @@ function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
     },
   };
 }
+
+/** One invitation: the list row's facts, with its own status words (accepted, declined, revoked). */
+export const invitationDetailResponseSchema =
+  invitationListItemResponseSchema.extend({
+    displayStatus: z.enum(INVITATION_DISPLAY_STATUS_OPTIONS),
+  });
 
 export const invitationListMapper = {
   toItemResponse,

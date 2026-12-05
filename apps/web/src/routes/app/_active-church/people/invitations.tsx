@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { z } from 'zod';
 import { InvitationListPage } from '@/features/invitations/components/invitation-list-page';
 import type { InvitationFilters } from '@/features/invitations/invitation-queries';
+import { invitationStatusParam } from '@/features/invitations/invitation-status';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
@@ -11,17 +12,13 @@ export const Route = createFileRoute('/app/_active-church/people/invitations')({
     z
       .object({
         email: z.string().trim().min(1).max(254).optional().catch(undefined),
+        // Canonical comma-separated words; the default (Pendente + Expirado) stays off the URL.
         status: z
-          .enum([
-            'pending',
-            'expired',
-            'accepted',
-            'declined',
-            'revoked',
-            'any',
-          ])
+          .string()
           .optional()
-          .catch(undefined),
+          .catch(undefined)
+          .transform((param) => invitationStatusParam({ param }))
+          .optional(),
         ministryId: z.string().uuid().optional().catch(undefined),
         invitedAs: z
           .enum(['admin', 'leader', 'volunteer'])

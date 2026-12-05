@@ -26,7 +26,7 @@ import {
   errorResponseSchema,
 } from '../dtos/error-response.dto';
 import {
-  invitationListItemResponseSchema,
+  invitationDetailResponseSchema,
   invitationListMapper,
   invitationListQuerystringSchema,
   invitationListResponseSchema,
@@ -86,7 +86,7 @@ export class InvitationController implements FastifyController {
           operationId: 'listInvitations',
           summary: 'List invitations',
           description:
-            "List the Active Church's offers, newest created first. Pending (the default) includes expired offers badged; Expired is pending past its expiry; Accepted, Declined and Revoked are history with the closure facts that were recorded. `status=any` lists every status. Status, Ministry, invited-as and email filters combine before pagination. `counts` covers the caller's whole scope per status (pending excludes expired): it ignores the filters and the cursor, so every page repeats the same values. A ChurchAdmin sees every Ministry offer and admin Church grant; a Ministry leader sees only Ministry offers in the Ministries they lead.",
+            "List the Active Church's invitations still on the way in, newest created first. `status` takes one or more comma-separated words: `pending` (not yet expired), `expired` (pending past its expiry) and `closed` (declined or revoked); it defaults to `pending,expired`. Accepted invitations are never listed, and any other word is a validation error. Each row's `displayStatus` is one of those three words; closed rows carry the closure facts that were recorded. Status, Ministry, invited-as and email filters combine before pagination. `counts` gives `pending`, `expired` and `closed` for the caller's whole scope: it ignores the filters and the cursor, so every page repeats the same values. A ChurchAdmin sees every Ministry offer and admin Church grant; a Ministry leader sees only Ministry offers in the Ministries they lead.",
           querystring: withPageLimit({
             querystring: invitationListQuerystringSchema,
             maxPageSize: this.maxPageSize,
@@ -127,7 +127,7 @@ export class InvitationController implements FastifyController {
             "Read one offer of the Active Church by its row identity `(kind, id)`, in any status, accepted included. It carries the list row's facts: Roles, inviter, when it was created and expires, the email delivery state, the last email actually sent, the last resend actually sent (absent if never resent), the display status, the closure facts that were recorded (actor, time, reason; for an accepted offer, who accepted and when), and the caller's `canResend`/`canRevoke`. The scope matches the list: a ChurchAdmin reads every Ministry offer and admin Church grant with the Church access level; a Ministry leader reads only Ministry offers in the Ministries they lead, never the Church-wide level. A missing, other-Church or out-of-scope offer is the same 404.",
           params: invitationReadParamsSchema,
           response: {
-            200: invitationListItemResponseSchema,
+            200: invitationDetailResponseSchema,
             ...authErrorResponses,
             404: errorResponseSchema,
           },

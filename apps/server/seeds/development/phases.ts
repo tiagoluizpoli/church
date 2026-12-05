@@ -15,6 +15,7 @@ import {
 import { loadDevelopmentUpcomingCycle } from '../recipes/development-history';
 import type { ReseedPhases } from './reseed';
 import { verifyDevelopmentGraph } from './verify';
+import { availabilityCheckProblems } from './verify-availability';
 
 export interface CreateDevelopmentReseedPhasesInput {
   /** Connected to the target `getDevelopmentDatabaseUrl` resolved. */
@@ -51,6 +52,13 @@ export function createDevelopmentReseedPhases({
             loadDevelopmentUpcomingCycle({ ...seeded.upcoming, db: tx }),
         },
       });
+      // Its Schedules are asking: ADR-0020's check rule.
+      const problems = await availabilityCheckProblems({ db, anchor });
+      if (problems.length > 0) {
+        throw new Error(
+          `Upcoming Cycle is incomplete: ${problems.join('; ')}.`,
+        );
+      }
     },
   };
 }

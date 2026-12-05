@@ -879,6 +879,9 @@ export function createDevelopmentRecipe({
           volunteerIdByEmail: primary.volunteerIdByEmail,
           userIdByEmail,
           leadersOutsideSchedules: [blueprint.ministryStates.roleLessLeader],
+          churchAdminMinistryNames: memberInboxDirectAdds({
+            blueprint: blueprint.primary,
+          }).map(({ ministry }) => ministry.name),
         },
       };
     },

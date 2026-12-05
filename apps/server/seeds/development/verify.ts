@@ -33,6 +33,7 @@ import {
   type DevelopmentRecipeResult,
   memberInboxDirectAdds,
 } from '../recipes/development';
+import { availabilityCheckProblems } from './verify-availability';
 import { historyProblems } from './verify-history';
 
 export interface VerifyDevelopmentGraphInput {
@@ -631,6 +632,7 @@ export async function verifyDevelopmentGraph({
       seeded,
       blueprint: DEVELOPMENT_BLUEPRINT,
     })),
+    ...(await availabilityCheckProblems({ db, anchor: seeded.anchor })),
   ];
 
   if (problems.length > 0) {

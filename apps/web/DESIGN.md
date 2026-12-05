@@ -346,8 +346,14 @@ Before any script or stylesheet arrives, `index.html` paints a boot shell of thi
 
 ### Navigation
 - **Sidebar head:** the church's logo tile and name. For someone in more than one church it is a menu (`ChurchSwitcherMenu`) that switches churches; the same switcher leads the mobile header.
-- **Desktop sidebar:** collapsible (240px ↔ 64px). Items sit under the role groups Servindo, Liderança and Igreja, each headed by a small muted uppercase label (`text-xs`, wide tracking). These group headings are the one place uppercase labels appear. The active item gets a `primary/11` tinted background with a solid `primary` icon chip; inactive items are `sidebar-foreground/78`. Collapsed, the groups become an icon rail with tooltips.
-- **Mobile:** a sticky top header (church switcher, search, menu) in the `sidebar` tone with 44px+ touch targets; the menu opens the same grouped navigation in a `MobileDrawer`.
+- **Sidebar shape:** the sidebar follows the church's Modules, not roles. Every role sees the same shape; only the items change with what the person can open. It starts with **Início**, then **IGREJA** (the Core: Identidade da igreja, Ministérios, Pessoas), then one group per Module that is on (today only **ESCALA DE VOLUNTÁRIOS**). A group with no visible items is not shown.
+- **Inside a Module:** the person's own items come first, with no label (Minha escala, Disponibilidade). The managing items follow under one indented **Gestão** sub-heading, in the order the work happens (Modelos de evento, Ciclos, Escalas). Someone with only one side in a Module sees that side's items directly under the Module, with no sub-heading.
+- **Two heading levels:** a top-level group heading is uppercase, semibold, `sidebar-foreground/72`, `text-xs` with wide tracking on desktop. Gestão is sentence case, regular, `sidebar-foreground/64`, `text-xs`, indented to the item text column, and its items sit behind a thin left guide line. Each group is a nested list labelled by its heading.
+- **Items:** the current item gets a `primary/11` row with a solid `primary` icon chip; hover is `sidebar-accent/60`, weaker than current. Inactive items are `sidebar-foreground/78`. Exactly one item is current.
+- **Icons:** every item has its own icon. Escalas uses a clipboard list, not the people icon of Pessoas; Identidade da igreja uses a church icon, never the gear.
+- **Icon rail:** collapsed (240px ↔ 64px), the sidebar shows every visible item with no headings. A full-width line separates top-level groups, and a short line comes before the Gestão items; two lines never stack, and no line comes first. A Gestão item's tooltip reads "Gestão · Escalas" and its accessible name "Gestão: Escalas"; any other item keeps its plain label.
+- **No Configurações entry** until Modules have feature toggles. When it comes, it is the last item in Igreja.
+- **Mobile:** a sticky top header (church switcher, search, menu) in the `sidebar` tone with 44px+ touch targets; the menu opens the same grouped navigation in a `MobileDrawer`. In the drawer, headings are 14px with normal tracking and 44px tall, and items keep their 48px rows and icon chips.
 - **Tabs:** `Tabs` defaults to a segmented control on a `muted` rail at the control radius; the `line` variant drops the rail and fades a 2px `foreground` underline in under the active label.
 - **Routed tabs:** a page holding two lists of different things (Pessoas: Membros and Convites) uses routed tabs, each with its own `DataTable`, filters and URL search params, in a `nav` like the Ministry workspace's; a tab may carry a count badge. The open tab is part of the URL, and the page keeps one sidebar entry: no list gets its own (Convites has no sidebar entry; it lives under Pessoas).
 - **Breadcrumbs:** desktop-only, derived from the route path. Opaque IDs (UUIDs) are dropped from the trail unless the segment resolves to a real name through live data, such as a cycle ID rendering as the cycle's name once fetched.
@@ -399,7 +405,7 @@ A dedicated component with two renderings: a compact percentage `Badge` per even
 
 ### Don't:
 - **Don't** introduce a cream, sand or warm-tinted body background; the app background is a cool near-white.
-- **Don't** use gradient text, hero-metric tiles, side-stripe colored borders or tiny uppercase eyebrow labels; the sidebar's group headings are the only uppercase labels, and they don't spread into page content.
+- **Don't** use gradient text, hero-metric tiles, side-stripe colored borders or tiny uppercase eyebrow labels; the sidebar's top-level group headings (IGREJA and the Module headings) are the only uppercase labels, and they don't spread into page content. Gestão and other sub-headings are sentence case.
 - **Don't** add a second display typeface "for hierarchy." One family, weight and size do the work.
 - **Don't** put a resting shadow on an in-flow surface (card, panel, table row) or on a full-bleed bottom sheet.
 - **Don't** use raw `red-*` classes or use status colors for anything decorative or unrelated to state.

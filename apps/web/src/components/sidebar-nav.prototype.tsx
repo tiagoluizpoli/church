@@ -9,14 +9,15 @@ import {
   CalendarRange,
   ChevronDown,
   Church,
+  ClipboardList,
   Clock,
+  DoorOpen,
   House,
   Layers,
   LayoutTemplate,
   ScanLine,
   School,
   Users,
-  UsersRound,
 } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -107,7 +108,7 @@ function buildModel(state: string) {
             ]
           : []),
         ...(manages
-          ? [{ label: 'Escalas', to: '/app/schedules', icon: UsersRound }]
+          ? [{ label: 'Escalas', to: '/app/schedules', icon: ClipboardList }]
           : []),
       ],
     },
@@ -117,7 +118,7 @@ function buildModel(state: string) {
             key: 'kids',
             name: 'Kids',
             icon: Baby,
-            mine: [{ label: 'Minhas salas', icon: School }],
+            mine: [{ label: 'Minhas salas', icon: DoorOpen }],
             manage: [
               ...(isAdmin ? [{ label: 'Salas', icon: School }] : []),
               ...(manages ? [{ label: 'Check-in', icon: ScanLine }] : []),
@@ -220,13 +221,8 @@ function buildTree(variant: string, state: string, names: string): ProtoNode[] {
               ...items(mod.manage),
             ]
           : [
-              {
-                kind: 'group',
-                id: `${mod.key}-mine`,
-                label: mineName,
-                level: 2,
-                children: items(mod.mine),
-              },
+              // Only the managing side is labelled: your own items lead the Module unlabelled.
+              ...items(mod.mine),
               {
                 kind: 'group',
                 id: `${mod.key}-manage`,
@@ -269,7 +265,7 @@ function collectGroups(
 /** Rail: no headings, so a top group starts with a divider and a sub-group with a faint one. */
 function flattenForRail(nodes: ProtoNode[]) {
   const out: (
-    | { kind: 'item'; item: ProtoItem }
+    | { kind: 'item'; item: ProtoItem; context?: string }
     | { kind: 'rule'; strong: boolean }
   )[] = [];
   const rule = (strong: boolean) => {
@@ -279,13 +275,13 @@ function flattenForRail(nodes: ProtoNode[]) {
     if (last.kind === 'rule') last.strong ||= strong;
     else out.push({ kind: 'rule', strong });
   };
-  const walk = (list: ProtoNode[]) => {
+  const walk = (list: ProtoNode[], context?: string) => {
     for (const node of list) {
-      if (node.kind === 'item') out.push(node);
+      if (node.kind === 'item') out.push({ ...node, context });
       else if (node.kind === 'divider') rule(false);
       else {
         rule(node.level === 1);
-        walk(node.children);
+        walk(node.children, node.level === 2 ? node.label : undefined);
       }
     }
   };
@@ -325,11 +321,15 @@ function ItemLink({
       </>
     ) : (
       <>
-        <Icon
-          className={`h-4.5 w-4.5 shrink-0 ${
-            active ? 'text-primary' : 'text-sidebar-foreground/60'
+        <span
+          className={`radius-icon flex size-7 shrink-0 items-center justify-center ${
+            active
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-sidebar-foreground/60'
           }`}
-        />
+        >
+          <Icon className="size-4 shrink-0" />
+        </span>
         <span className="overflow-hidden whitespace-nowrap">{item.label}</span>
       </>
     );
@@ -340,10 +340,10 @@ function ItemLink({
             ? 'border-primary/15 bg-primary/11 font-semibold text-foreground'
             : 'border-sidebar-border/55 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
         }`
-      : `radius-surface flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-sidebar-accent ${
+      : `radius-surface flex w-full items-center gap-2.5 px-2 py-1 text-left text-sm transition-colors ${
           active
-            ? 'font-semibold text-primary'
-            : 'font-medium text-sidebar-foreground/78 hover:text-sidebar-accent-foreground'
+            ? 'bg-primary/11 font-semibold text-foreground'
+            : 'font-medium text-sidebar-foreground/78 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground'
         }`;
   if (!item.to) {
     return (
@@ -385,68 +385,79 @@ function TreeNodes({
       {nodes.map((node) => {
         if (node.kind === 'item') {
           return (
-            <ItemLink
-              key={node.item.label}
-              item={node.item}
-              pathname={pathname}
-              variant={variant}
-              onNavigate={onNavigate}
-            />
+            <li key={node.item.label}>
+              <ItemLink
+                item={node.item}
+                pathname={pathname}
+                variant={variant}
+                onNavigate={onNavigate}
+              />
+            </li>
           );
         }
         if (node.kind === 'divider') {
           return (
-            <hr
-              key={node.id}
-              className="mx-3 my-1.5 border-sidebar-border/70 border-dashed"
-            />
+            <li key={node.id} aria-hidden="true">
+              <hr className="mx-3 my-1.5 border-sidebar-border/70 border-dashed" />
+            </li>
           );
         }
         const isOpen = open[node.id] ?? true;
         const hidesActive = !isOpen && containsActive(node, pathname);
         const top = node.level === 1;
+        const headingId = `nav-${node.id}-heading`;
+        const listId = `nav-${node.id}-list`;
         return (
-          <div key={node.id} className={top ? 'space-y-1 pt-2' : 'space-y-0.5'}>
+          <li key={node.id} className={top ? 'pt-3' : 'pt-1'}>
             <button
+              id={headingId}
               type="button"
               aria-expanded={isOpen}
+              aria-controls={listId}
               onClick={() => toggle(node.id)}
-              className={`radius-surface flex w-full items-center gap-2 text-left text-muted-foreground transition-colors hover:text-foreground ${
+              className={`radius-surface flex w-full items-center gap-2 text-left transition-colors hover:text-foreground ${
                 top
-                  ? `px-3 font-medium uppercase tracking-wide ${drawer ? 'h-11 text-sm' : 'py-1.5 text-xs'}`
-                  : `px-3 font-medium ${drawer ? 'h-11 text-sm' : 'py-1 text-[0.8rem]'}`
+                  ? // Top level: the one uppercase label, firm.
+                    `px-3 font-semibold text-sidebar-foreground/72 uppercase ${drawer ? 'h-11 text-sm tracking-normal' : 'py-1.5 text-xs tracking-wide'}`
+                  : // Sub-group: sentence case, lighter, indented to the item text column.
+                    `font-normal text-sidebar-foreground/64 ${drawer ? 'h-11 pl-16 text-sm' : 'py-1 pl-[2.875rem] text-xs'}`
               }`}
             >
-              <span className="flex-1 truncate">{node.label}</span>
+              <span className="truncate">{node.label}</span>
               {hidesActive ? (
-                <span
-                  className="size-1.5 rounded-full bg-primary"
-                  title="A página aberta está aqui dentro"
-                />
+                <span className="flex items-center">
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 rounded-full bg-primary"
+                  />
+                  <span className="sr-only">(contém a página atual)</span>
+                </span>
               ) : null}
               <ChevronDown
-                className={`size-3.5 shrink-0 transition-transform ${isOpen ? '' : '-rotate-90'}`}
+                aria-hidden="true"
+                className={`ml-auto size-3.5 shrink-0 transition-transform ${isOpen ? '' : '-rotate-90'}`}
               />
             </button>
-            {isOpen ? (
-              <div
-                className={
-                  top
-                    ? 'space-y-0.5'
-                    : `ml-4 space-y-0.5 border-sidebar-border border-l ${drawer ? 'pl-2' : 'pl-1'}`
-                }
-              >
-                <TreeNodes
-                  nodes={node.children}
-                  open={open}
-                  toggle={toggle}
-                  pathname={pathname}
-                  variant={variant}
-                  onNavigate={onNavigate}
-                />
-              </div>
-            ) : null}
-          </div>
+            <ul
+              id={listId}
+              aria-labelledby={headingId}
+              hidden={!isOpen}
+              className={
+                top
+                  ? 'space-y-0.5 pt-0.5'
+                  : `space-y-0.5 border-sidebar-border border-l pt-0.5 ${drawer ? 'ml-[2.125rem] pl-2' : 'ml-[1.375rem] pl-1'}`
+              }
+            >
+              <TreeNodes
+                nodes={node.children}
+                open={open}
+                toggle={toggle}
+                pathname={pathname}
+                variant={variant}
+                onNavigate={onNavigate}
+              />
+            </ul>
+          </li>
         );
       })}
     </>
@@ -491,7 +502,7 @@ export function PrototypeNav({
               className={
                 entry.strong
                   ? 'mx-1 my-2 border-sidebar-border'
-                  : 'mx-3 my-1.5 border-sidebar-border/50 border-dashed'
+                  : 'mx-3.5 my-1.5 border-sidebar-border/70'
               }
             />
           ) : (
@@ -501,7 +512,11 @@ export function PrototypeNav({
                   entry.item.to ? (
                     <Link
                       to={entry.item.to}
-                      aria-label={entry.item.label}
+                      aria-label={
+                        entry.context
+                          ? `${entry.context}: ${entry.item.label}`
+                          : entry.item.label
+                      }
                       aria-current={
                         isActive(pathname, entry.item) ? 'page' : undefined
                       }
@@ -509,7 +524,11 @@ export function PrototypeNav({
                   ) : (
                     <button
                       type="button"
-                      aria-label={entry.item.label}
+                      aria-label={
+                        entry.context
+                          ? `${entry.context}: ${entry.item.label}`
+                          : entry.item.label
+                      }
                       onClick={placeholder}
                     />
                   )
@@ -522,7 +541,11 @@ export function PrototypeNav({
               >
                 <entry.item.icon className="h-4.5 w-4.5 shrink-0" />
               </TooltipTrigger>
-              <TooltipContent side="right">{entry.item.label}</TooltipContent>
+              <TooltipContent side="right">
+                {entry.context
+                  ? `${entry.context} · ${entry.item.label}`
+                  : entry.item.label}
+              </TooltipContent>
             </Tooltip>
           ),
         )}
@@ -538,14 +561,16 @@ export function PrototypeNav({
           : 'flex flex-col space-y-1'
       }
     >
-      <TreeNodes
-        nodes={tree}
-        open={open}
-        toggle={toggle}
-        pathname={pathname}
-        variant={variant}
-        onNavigate={onNavigate}
-      />
+      <ul className="space-y-0.5">
+        <TreeNodes
+          nodes={tree}
+          open={open}
+          toggle={toggle}
+          pathname={pathname}
+          variant={variant}
+          onNavigate={onNavigate}
+        />
+      </ul>
     </nav>
   );
 }

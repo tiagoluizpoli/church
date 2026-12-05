@@ -79,12 +79,28 @@ A part of the product that only serves other Modules, such as notifications or e
 _Avoid_: Core, shared module, infrastructure, plugin
 
 **Member Range** (pt-BR: Faixa de membros):
-The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve.
+The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the count taken when the Bill is issued decides the range for that Bill, so a change only reaches the next one.
 _Avoid_: Tier, plan size, seat count
 
 **Finance** (pt-BR: Financeiro):
 The Access Role of the Billing Module that lets a Church Member see prices and bills and manage how the Church pays.
 _Avoid_: Billing admin, treasurer
+
+**Bill** (pt-BR: Fatura):
+What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month.
+_Avoid_: Invoice, charge, subscription
+
+**Trial** (pt-BR: Período de teste):
+The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off.
+_Avoid_: Free period, demo
+
+**Grace Period** (pt-BR: Carência):
+The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock.
+_Avoid_: Tolerance, overdue window
+
+**Billing Lock** (pt-BR: Bloqueio por inadimplência):
+The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid.
+_Avoid_: Suspension, block, cancellation
 
 **Module Onboarding** (pt-BR: Implantação):
 The setup a Church goes through before it can use a Module that needs on-site or assisted preparation, such as Kids check-in printers.

@@ -66,7 +66,6 @@
   "apps/web/src/features/scheduling/components/builder/synced-ago-label.tsx": 2,
   "apps/web/src/features/scheduling/components/builder/volunteer-rail/volunteer-card.tsx": 7,
   "apps/web/src/features/scheduling/components/builder/volunteer-rail/volunteer-pool-list.tsx": 3,
-  "apps/web/src/features/scheduling/components/builder/volunteer-rail/volunteer-pool-sidebar.tsx": 3,
   "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx": 14,
   "apps/web/src/features/scheduling/components/participation-prepare.utils.ts": 12,
   "apps/web/src/features/scheduling/components/planning-admin.tsx": 4,

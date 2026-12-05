@@ -1,3 +1,4 @@
+import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { now } from '@church/time';
 import {
@@ -59,6 +60,8 @@ import {
   isStaffedEventTimeBlock,
   shiftVerdict,
 } from '../../../utils/shift-verdict';
+import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import { SwapRequestRailHeading } from '../swap-request/swap-request-rail-heading';
 import { VolunteerCard } from '../volunteer-rail/volunteer-card';
 import { VolunteerPoolSidebar } from '../volunteer-rail/volunteer-pool-sidebar';
 import {
@@ -291,24 +294,51 @@ export function CycleBuilderMatrix(props: Props) {
     }
     return byCell;
   }, [props.failedWrites]);
+  const { coveringAssignmentId, openRequestByAssignment } =
+    useSwapRequestBoard();
+  const coveringRequest = coveringAssignmentId
+    ? openRequestByAssignment.get(coveringAssignmentId)
+    : undefined;
+  const coveringAssignment = props.data.assignments.find(
+    ({ id }) => id === coveringAssignmentId,
+  );
+  // While covering, the rail ranks for the covered spot, through the same focus it ranks any cell by.
+  const railFocus = useMemo<FocusedShift | null>(
+    () =>
+      coveringAssignment?.shiftId && coveringRequest
+        ? {
+            key: focusKey({
+              shiftRequirementId: coveringAssignment.shiftRequirementId,
+            }),
+            label: '',
+            shiftId: coveringAssignment.shiftId,
+            shiftRequirementId: coveringAssignment.shiftRequirementId,
+            roleId: coveringAssignment.roleId,
+            roleLabel: `${coveringRequest.sectorName} · ${coveringRequest.roleName}`,
+            eventTimeBlockLabel: m.builder_ui_this_shift(),
+          }
+        : focused,
+    [coveringAssignment, coveringRequest, focused],
+  );
+  const covering = railFocus !== focused;
   const focusedShift = useMemo(
     () =>
-      focused
-        ? findShiftContextById({ data: props.data, shiftId: focused.shiftId })
+      railFocus
+        ? findShiftContextById({ data: props.data, shiftId: railFocus.shiftId })
             ?.shift
         : undefined,
-    [focused, props.data],
+    [railFocus, props.data],
   );
   const focusedRanking = useMemo(
     () =>
-      focused && focusedShift
+      railFocus && focusedShift
         ? rankVolunteersForShiftRole({
             shift: focusedShift,
-            roleId: focused.roleId,
+            roleId: railFocus.roleId,
             assignments: props.data.assignments,
           })
         : undefined,
-    [focused, focusedShift, props.data.assignments],
+    [railFocus, focusedShift, props.data.assignments],
   );
   const volunteers = useMemo(
     () =>
@@ -349,17 +379,17 @@ export function CycleBuilderMatrix(props: Props) {
   // Use the same assignment path for focused picks and board actions. A full
   // role can still be focused, so the rail asks for room as the cell does.
   const focusedRoleCanTakeAssignment = Boolean(
-    focused &&
+    railFocus &&
       focusedShift &&
-      allowsAdding({
+      (covering ? allowsChanges : allowsAdding)({
         verdict: shiftVerdict({
           shift: focusedShift,
           currentInstant,
           requirement: {
-            roleId: focused.roleId,
+            roleId: railFocus.roleId,
             hasRoom: requirementHasRoom({
               shift: focusedShift,
-              shiftRequirementId: focused.shiftRequirementId,
+              shiftRequirementId: railFocus.shiftRequirementId,
             }),
           },
         }),
@@ -384,22 +414,22 @@ export function CycleBuilderMatrix(props: Props) {
   );
   const assignableFocusedVolunteerFits = useMemo(
     () =>
-      focused && focusedShift && focusedRoleCanTakeAssignment
+      railFocus && focusedShift && focusedRoleCanTakeAssignment
         ? assignableFits({
             shift: focusedShift,
-            roleId: focused.roleId,
+            roleId: railFocus.roleId,
             excludedVolunteerIds: focusedShiftAssigneeIds,
           })
         : undefined,
     [
-      focused,
+      railFocus,
       focusedShift,
       focusedRoleCanTakeAssignment,
       focusedShiftAssigneeIds,
     ],
   );
   const assignFocusedVolunteer = (volunteerId: string) => {
-    if (!focused || !focusedShift || !focusedRoleCanTakeAssignment) return;
+    if (!railFocus || !focusedShift || !focusedRoleCanTakeAssignment) return;
     // The Shift may have started since the last clock refresh.
     const verdict = shiftVerdict({
       shift: focusedShift,
@@ -409,19 +439,21 @@ export function CycleBuilderMatrix(props: Props) {
     if (focusedShiftAssigneeIds?.has(volunteerId)) return;
     const fit = volunteerFitForShiftRole({
       shift: focusedShift,
-      roleId: focused.roleId,
+      roleId: railFocus.roleId,
       volunteerId,
     });
     if (!isAssignableFit({ fit })) return;
     props.onSelectAssignment({
       volunteerId,
-      shiftId: focused.shiftId,
-      shiftRequirementId: focused.shiftRequirementId,
-      roleId: focused.roleId,
+      shiftId: railFocus.shiftId,
+      shiftRequirementId: railFocus.shiftRequirementId,
+      roleId: railFocus.roleId,
+      // While covering, the pick replaces the covered Assignment.
+      assignmentId: covering ? coveringAssignmentId : undefined,
       volunteerName: volunteers.find(
         (volunteer) => volunteer.volunteerId === volunteerId,
       )?.volunteerName,
-      eventTimeBlockLabel: focused.eventTimeBlockLabel,
+      eventTimeBlockLabel: railFocus.eventTimeBlockLabel,
       // Whatever this pick has to justify — currently unavailability —
       // comes from the shared predicate, never from this call
       // site's own reading of the tier (FR-016).
@@ -572,7 +604,8 @@ export function CycleBuilderMatrix(props: Props) {
                 failedWritesByCell={failedWritesByCell}
                 selectedVolunteerId={props.selectedVolunteerId}
                 selectedVolunteerName={selectedName}
-                focusedKey={focused?.key}
+                // One outline while covering: the covered chip's own.
+                focusedKey={covering ? undefined : focused?.key}
                 onFocusRequirement={setFocused}
                 onClearFocus={() => setFocused(null)}
                 onSelectAssignment={props.onSelectAssignment}
@@ -599,15 +632,20 @@ export function CycleBuilderMatrix(props: Props) {
                       : undefined
                   }
                   focusedVolunteerIds={focusedRanking?.ids}
-                  focusLabel={focused?.label}
+                  focusLabel={railFocus?.label}
                   idealVolunteerId={focusedRanking?.idealVolunteerId}
                   assignableVolunteerFits={assignableFocusedVolunteerFits}
                   onAssignFocusedVolunteer={
-                    focused && focusedRoleCanTakeAssignment
+                    railFocus && focusedRoleCanTakeAssignment
                       ? assignFocusedVolunteer
                       : undefined
                   }
                   onClearFocus={focused ? () => setFocused(null) : undefined}
+                  coverHeading={
+                    covering && coveringRequest ? (
+                      <SwapRequestRailHeading request={coveringRequest} />
+                    ) : undefined
+                  }
                 />
               </fieldset>
             </div>

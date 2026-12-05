@@ -126,6 +126,12 @@ async function openDialog() {
   const dialog = await screen.findByRole('alertdialog', {
     name: m.people_remove_from_ministry_title(names),
   });
+  // The dialog settles its initial focus on Cancel before anyone types.
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: m.people_access_cancel() }),
+    ).toHaveFocus(),
+  );
   return { user, dialog };
 }
 
@@ -228,6 +234,17 @@ describe('Remove from Ministry', () => {
         message: 'Obrigado por tudo, Ana.',
       }),
     );
+  });
+
+  it('opens on Cancel, not the optional message, so a phone keeps its keyboard closed', async () => {
+    const { dialog } = await openDialog();
+
+    expect(
+      within(dialog).getByRole('button', { name: m.people_access_cancel() }),
+    ).toHaveFocus();
+    expect(
+      within(dialog).getByRole('textbox', { name: 'Mensagem (opcional)' }),
+    ).not.toHaveFocus();
   });
 
   it('sends no message when only spaces were typed', async () => {

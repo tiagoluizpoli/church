@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -52,6 +52,8 @@ export function RemoveFromMinistryDialog({
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<MembershipFailure | null>(null);
   const [message, setMessage] = useState('');
+  // Cancel stays the safe first stop; focusing the optional field would open a phone keyboard.
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const names = { name: personName, ministry: card.ministryName };
 
   const start = () => {
@@ -104,7 +106,7 @@ export function RemoveFromMinistryDialog({
         open={open}
         onOpenChange={(next) => !pending && setOpen(next)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent initialFocus={cancelRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {m.people_remove_from_ministry_title(names)}
@@ -139,7 +141,7 @@ export function RemoveFromMinistryDialog({
             ) : null}
           </AlertDialogBody>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>
+            <AlertDialogCancel ref={cancelRef} disabled={pending}>
               {m.people_access_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction

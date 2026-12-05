@@ -26,37 +26,38 @@ export function SwapRequestRailHeading({ request }: SwapRequestProps) {
     return () => rail?.removeEventListener('keydown', onKeyDown);
   }, [setStep]);
   return (
-    <div ref={ref} className="space-y-1" data-testid="swap-request-rail">
-      <div className="flex items-start gap-2">
-        <ArrowLeftRight className="mt-0.5 size-4 shrink-0 text-primary" />
-        <h2 className="min-w-0 flex-1 font-semibold text-sm">
-          {m.swap_board_rail_title({ name: firstName(request.volunteerName) })}
-        </h2>
+    <div ref={ref} className="space-y-2" data-testid="swap-request-rail">
+      <h2 className="flex items-start gap-2 font-semibold text-base">
+        <ArrowLeftRight className="mt-1 size-4 shrink-0 text-primary" />
+        {m.swap_board_rail_title({ name: firstName(request.volunteerName) })}
+      </h2>
+      <div className="space-y-2">
+        <div className="text-muted-foreground text-xs">
+          <p>
+            {m.swap_board_spot({
+              sector: request.sectorName,
+              role: request.roleName,
+              event: request.eventTitle,
+            })}
+          </p>
+          <p>
+            {formatInstantRangeOf({
+              start: request.startsAt,
+              end: request.endsAt,
+              timeZone,
+            })}
+          </p>
+        </div>
         <Button
           type="button"
           size={isTouch ? 'touch' : 'sm'}
-          variant="ghost"
-          className="-my-1 shrink-0"
+          variant="outline"
           onClick={() => setStep('request')}
         >
           <ArrowLeft />
           {m.swap_board_rail_back()}
         </Button>
       </div>
-      <p className="text-muted-foreground text-xs">
-        {m.swap_board_spot({
-          sector: request.sectorName,
-          role: request.roleName,
-          event: request.eventTitle,
-        })}
-      </p>
-      <p className="text-muted-foreground text-xs">
-        {formatInstantRangeOf({
-          start: request.startsAt,
-          end: request.endsAt,
-          timeZone,
-        })}
-      </p>
     </div>
   );
 }

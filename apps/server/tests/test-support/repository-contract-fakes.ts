@@ -111,6 +111,12 @@ export function createAvailabilityCheckRepositoryFake() {
     listMinistryLeaderVolunteerIds:
       vi.fn<AvailabilityCheckRepository['listMinistryLeaderVolunteerIds']>(),
     confirm: vi.fn<AvailabilityCheckRepository['confirm']>(),
+    listAskedCycleIds:
+      vi.fn<AvailabilityCheckRepository['listAskedCycleIds']>(),
+    listMembershipChecks:
+      vi.fn<AvailabilityCheckRepository['listMembershipChecks']>(),
+    reopenChecks: vi.fn<AvailabilityCheckRepository['reopenChecks']>(),
+    withdrawChecks: vi.fn<AvailabilityCheckRepository['withdrawChecks']>(),
   } satisfies AvailabilityCheckRepository;
 }
 

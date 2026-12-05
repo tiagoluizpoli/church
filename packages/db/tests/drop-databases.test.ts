@@ -15,6 +15,7 @@ import {
 } from '@/drop-databases';
 import { getIntegrationDatabaseUrl } from '@/integration-database-url';
 import { integrationWorkerDatabaseName } from '@/integration-worker-database-name';
+import { declaredScopedWorktree } from '@/machine-scope';
 import { scratchDatabaseName } from '@/scratch-database-name';
 
 const SCRATCH_DATABASES = (['dev', 'int', 'e2e'] as const).map((kind) =>
@@ -24,8 +25,9 @@ const KEPT_DATABASE = scratchDatabaseName({
   purpose: 'keep',
   kind: 'int',
 });
+// Worktree-scoped like the scratch names: worktrees share one server.
 const WORKER_DATABASE = integrationWorkerDatabaseName({
-  worktree: 'drop_worker_test',
+  worktree: `${declaredScopedWorktree({ worktree: process.env.CHURCH_WORKTREE ?? 'unspecified' })}_drop`,
   workerId: 1,
 });
 const UNREACHABLE_SERVER_URL = 'postgresql://postgres:postgres@127.0.0.1:1';

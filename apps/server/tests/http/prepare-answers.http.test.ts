@@ -50,6 +50,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
@@ -94,6 +95,7 @@ beforeAll(async () => {
       cycleRepository: new DrizzleCycleRepository({ db }),
       ministryRepository,
       churchRepository: new DrizzleChurchRepository({ db }),
+      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: {} as never,
       unitOfWork,
       config: appConfig,

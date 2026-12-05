@@ -96,6 +96,7 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
@@ -160,6 +161,9 @@ function buildAvailabilityManager({
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
     ministryRepository: new DrizzleMinistryRepository({ db: schedulingTestDb }),
     churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
+    availabilityOpener: buildDrizzleAvailabilityOpener({
+      db: schedulingTestDb,
+    }),
     notifications,
     unitOfWork: uow,
     config: appConfig,

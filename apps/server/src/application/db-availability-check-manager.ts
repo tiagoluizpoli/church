@@ -1,7 +1,6 @@
 import { NotFoundError } from '@church/core';
 import {
   addMilliseconds,
-  compareCalendarDays,
   type Instant,
   millisecondsBetween,
   now,
@@ -26,7 +25,8 @@ import type {
   GetAskPreviewInput,
   IAvailabilityCheckManager,
   ListCycleCheckStatusesInput,
-  LockUnpublishedScheduleInput,
+  LockAskingOrRefuseInput,
+  NotifyOpenedInput,
   OpenChecksInput,
   OpenChecksResult,
   PagedStatuses,
@@ -36,14 +36,17 @@ import type {
   RemindScheduleResult,
   SetDeadlineInput,
 } from '../domain/contracts/application/availability-check-manager';
+import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
-import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
+import type {
+  AskRecordRow,
+  AvailabilityCheckRepository,
+} from '../domain/contracts/infrastructure/availability-check.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { IllegalStateTransitionError } from '../domain/errors';
 import {
   AskBlockedFlaggedShiftsError,
@@ -52,6 +55,7 @@ import {
 import { AskNoEligibleVolunteersError } from '../domain/errors/ask-no-eligible-volunteers';
 import { AskNoLiveShiftsError } from '../domain/errors/ask-no-live-shifts';
 import { RemindOnCooldownError } from '../domain/errors/remind-on-cooldown';
+import { cycleAskRefusal } from '../domain/services/scheduling/schedule-asking';
 
 const ASK_TRANSITION = 'ask_availability';
 const DEADLINE_TRANSITION = 'set_deadline';
@@ -77,15 +81,12 @@ function ensureCycleAskable({
   timeZone,
   transition,
 }: EnsureCycleAskableInput): void {
-  const churchToday = today({ instant: now(), timeZone });
-  if (compareCalendarDays({ left: churchToday, right: cycle.endDate }) > 0) {
-    throw new IllegalStateTransitionError({ from: 'past', to: transition });
-  }
-  if (cycle.state !== 'sent') {
-    throw new IllegalStateTransitionError({
-      from: cycle.state,
-      to: transition,
-    });
+  const refusal = cycleAskRefusal({
+    cycle,
+    churchToday: today({ instant: now(), timeZone }),
+  });
+  if (refusal) {
+    throw new IllegalStateTransitionError({ from: refusal, to: transition });
   }
 }
 
@@ -149,6 +150,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
   private readonly cycleRepository: CycleRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly churchRepository: ChurchRepository;
+  private readonly availabilityOpener: IAvailabilityOpener;
   private readonly notifications: IChurchNotifications;
   private readonly unitOfWork: UnitOfWork;
   private readonly reminderCooldownMs: number;
@@ -159,6 +161,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     cycleRepository,
     ministryRepository,
     churchRepository,
+    availabilityOpener,
     notifications,
     unitOfWork,
     config,
@@ -168,6 +171,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     this.cycleRepository = cycleRepository;
     this.ministryRepository = ministryRepository;
     this.churchRepository = churchRepository;
+    this.availabilityOpener = availabilityOpener;
     this.notifications = notifications;
     this.unitOfWork = unitOfWork;
     this.reminderCooldownMs = config.availability.reminderCooldownMs;
@@ -279,19 +283,11 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
 
     return this.unitOfWork.run(async (tx) => {
       const scope = { churchId, ministryId, cycleId, tx };
-      await this.lockUnpublishedSchedule({
+      const askRecord = await this.lockAskingOrRefuse({
         ...scope,
         timeZone,
         transition: REMIND_TRANSITION,
       });
-      const askRecord =
-        await this.availabilityCheckRepository.findAskRecord(scope);
-      if (!askRecord) {
-        throw new IllegalStateTransitionError({
-          from: 'not_asked',
-          to: REMIND_TRANSITION,
-        });
-      }
 
       const remindedAt = now();
       const remindAvailableAt = this.remindAvailableAt(askRecord);
@@ -353,42 +349,30 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     });
   }
 
-  /** Refuses an archived Ministry, a closed Cycle and a published Schedule; locked so a concurrent publish waits. */
-  private async lockUnpublishedSchedule({
-    timeZone,
+  /**
+   * Takes the Schedule lock through the opener and refuses unless the
+   * Schedule is still asking (an archived Ministry or unknown Cycle is not
+   * found), so a concurrent Publish waits. Returns the ask record.
+   */
+  private async lockAskingOrRefuse({
     transition,
-    ...scope
-  }: LockUnpublishedScheduleInput): Promise<void> {
-    const { churchId, cycleId, ministryId, tx } = scope;
-    await this.ministryRepository.lockActive({
-      churchId,
-      ministryId,
-      strength: 'share',
-      tx,
-    });
-    const cycle = await this.cycleRepository.getById({ churchId, cycleId, tx });
-    ensureCycleAskable({ cycle, timeZone, transition });
-
-    await this.participationRepository.lockSchedule(scope);
-    // Read after the lock. A cancelled Event's rows do not count; a cancelled
-    // block's do, since Ask moves every participation of the Schedule together.
-    const servingRows =
-      await this.participationRepository.listScheduleServingStates({
-        churchId,
-        ministryIds: [ministryId],
-        cycleIds: [cycleId],
-        tx,
-      });
-    const servingStates = servingRows.map(({ state }) => state);
-    if (deriveScheduleStage({ servingStates }) === 'published') {
+    ...input
+  }: LockAskingOrRefuseInput): Promise<AskRecordRow> {
+    const { refusal, askRecord } =
+      await this.availabilityOpener.lockAskingSchedule(input);
+    if (refusal || !askRecord) {
       throw new IllegalStateTransitionError({
-        from: 'published',
+        from: refusal ?? 'not_asked',
         to: transition,
       });
     }
+    return askRecord;
   }
 
-  /** Creates the missing checks and enqueues availability_opened for exactly those Volunteers. */
+  /**
+   * Opens the eligible Volunteers' missing checks through the opener's create
+   * path; a withdrawn check stays withdrawn. The Schedule is already locked.
+   */
   private async openChecks({
     churchId,
     ministryId,
@@ -396,35 +380,56 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     tx,
     eligible,
   }: OpenChecksInput): Promise<OpenChecksResult> {
-    // A membership that once held a withdrawn check keeps it: no new check, no notice.
-    const created = await this.availabilityCheckRepository.createMany({
+    const { schedules } = await this.availabilityOpener.open({
       churchId,
-      checks: eligible.map(({ ministryMembershipId }) => ({
-        cycleId,
-        ministryMembershipId,
-      })),
+      ministryId,
+      cycleId,
+      ministryMembershipIds: eligible.map(
+        ({ ministryMembershipId }) => ministryMembershipId,
+      ),
+      path: 'create',
       tx,
     });
+    const created = schedules.flatMap((schedule) => schedule.created);
+    await this.notifyOpened({
+      churchId,
+      ministryId,
+      cycleId,
+      tx,
+      eligible,
+      created,
+    });
+    return {
+      createdCheckCount: created.length,
+      notifiedVolunteerCount: created.length,
+    };
+  }
+
+  /** Enqueues availability_opened for exactly the Volunteers of the opened checks. */
+  private async notifyOpened({
+    churchId,
+    ministryId,
+    cycleId,
+    tx,
+    eligible,
+    created,
+  }: NotifyOpenedInput): Promise<void> {
     const recipientsByMembership = new Map(
       eligible.map(({ ministryMembershipId, userId }) => [
         ministryMembershipId,
         userId,
       ]),
     );
-    for (const check of created) {
-      const userId = recipientsByMembership.get(check.ministryMembershipId);
+    for (const { checkId, ministryMembershipId } of created) {
+      const userId = recipientsByMembership.get(ministryMembershipId);
       if (!userId) continue;
       await this.notifications.enqueue({
         tx,
         kind: 'availability_opened',
         to: [{ userId, churchId }],
-        data: { cycleId, ministryId, checkId: check.id },
+        data: { cycleId, ministryId, checkId },
       });
     }
-    return {
-      createdCheckCount: created.length,
-      notifiedVolunteerCount: created.length,
-    };
   }
 
   async setDeadline({
@@ -439,22 +444,16 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
 
     await this.unitOfWork.run(async (tx) => {
       const scope = { churchId, ministryId, cycleId, tx };
-      await this.lockUnpublishedSchedule({
+      await this.lockAskingOrRefuse({
         ...scope,
         timeZone,
         transition: DEADLINE_TRANSITION,
       });
 
-      const asked = await this.availabilityCheckRepository.setAnswerBy({
+      await this.availabilityCheckRepository.setAnswerBy({
         ...scope,
         answerBy,
       });
-      if (!asked) {
-        throw new IllegalStateTransitionError({
-          from: 'not_asked',
-          to: DEADLINE_TRANSITION,
-        });
-      }
     });
   }
 

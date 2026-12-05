@@ -1,0 +1,212 @@
+import { now, toDate, today } from '@church/time';
+import type {
+  AskingScheduleLock,
+  DbAvailabilityOpenerDependencies,
+  IAvailabilityOpener,
+  LockAskingScheduleInput,
+  OpenAvailabilityInput,
+  OpenAvailabilityResult,
+  OpenedCheck,
+  ScheduleOpening,
+  SettleScheduleInput,
+} from '../domain/contracts/application/availability-opener';
+import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
+import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
+import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
+import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import { scheduleAskingRefusal } from '../domain/services/scheduling/schedule-asking';
+
+export class DbAvailabilityOpener implements IAvailabilityOpener {
+  private readonly availabilityCheckRepository: AvailabilityCheckRepository;
+  private readonly participationRepository: MinistryParticipationRepository;
+  private readonly cycleRepository: CycleRepository;
+  private readonly ministryRepository: MinistryRepository;
+  private readonly churchRepository: ChurchRepository;
+
+  constructor({
+    availabilityCheckRepository,
+    participationRepository,
+    cycleRepository,
+    ministryRepository,
+    churchRepository,
+  }: DbAvailabilityOpenerDependencies) {
+    this.availabilityCheckRepository = availabilityCheckRepository;
+    this.participationRepository = participationRepository;
+    this.cycleRepository = cycleRepository;
+    this.ministryRepository = ministryRepository;
+    this.churchRepository = churchRepository;
+  }
+
+  async open({
+    churchId,
+    ministryId,
+    ministryMembershipIds,
+    cycleId,
+    path,
+    tx,
+  }: OpenAvailabilityInput): Promise<OpenAvailabilityResult> {
+    const membershipIds = [...new Set(ministryMembershipIds)];
+    if (membershipIds.length === 0) return { schedules: [] };
+
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const cycleIds = cycleId
+      ? [cycleId]
+      : await this.availabilityCheckRepository.listAskedCycleIds({
+          churchId,
+          ministryId,
+          tx,
+        });
+    const schedules: ScheduleOpening[] = [];
+    // In Cycle id order, the one lock order every caller keeps.
+    for (const askedCycleId of cycleIds) {
+      const { refusal } = await this.lockAskingSchedule({
+        churchId,
+        ministryId,
+        cycleId: askedCycleId,
+        timeZone,
+        tx,
+      });
+      if (refusal) continue;
+      schedules.push(
+        await this.settleSchedule({
+          churchId,
+          ministryId,
+          cycleId: askedCycleId,
+          ministryMembershipIds: membershipIds,
+          path,
+          tx,
+        }),
+      );
+    }
+    return { schedules };
+  }
+
+  async lockAskingSchedule({
+    churchId,
+    ministryId,
+    cycleId,
+    timeZone,
+    tx,
+  }: LockAskingScheduleInput): Promise<AskingScheduleLock> {
+    await this.ministryRepository.lockActive({
+      churchId,
+      ministryId,
+      strength: 'share',
+      tx,
+    });
+    const cycle = await this.cycleRepository.getById({ churchId, cycleId, tx });
+    const scope = { churchId, ministryId, cycleId, tx };
+    await this.participationRepository.lockSchedule(scope);
+    // Read after the lock. A cancelled Event's rows do not count; a cancelled
+    // block's do, since Ask moves every participation of the Schedule together.
+    const servingRows =
+      await this.participationRepository.listScheduleServingStates({
+        churchId,
+        ministryIds: [ministryId],
+        cycleIds: [cycleId],
+        tx,
+      });
+    const askRecord =
+      await this.availabilityCheckRepository.findAskRecord(scope);
+    const refusal = scheduleAskingRefusal({
+      cycle,
+      churchToday: today({ instant: now(), timeZone }),
+      servingStates: servingRows.map(({ state }) => state),
+      asked: askRecord !== null,
+    });
+    return { refusal, askRecord };
+  }
+
+  /** Brings one still-asking Schedule's checks in line with eligibility. */
+  private async settleSchedule({
+    churchId,
+    ministryId,
+    cycleId,
+    ministryMembershipIds,
+    path,
+    tx,
+  }: SettleScheduleInput): Promise<ScheduleOpening> {
+    // Share-locks the eligible memberships, after the Schedule lock.
+    const eligible =
+      await this.availabilityCheckRepository.listEligibleMemberships({
+        churchId,
+        ministryId,
+        cycleId,
+        ministryMembershipIds,
+        tx,
+      });
+    const eligibleIds = new Set(
+      eligible.map(({ ministryMembershipId }) => ministryMembershipId),
+    );
+    const existing =
+      await this.availabilityCheckRepository.listMembershipChecks({
+        churchId,
+        cycleId,
+        ministryMembershipIds,
+        tx,
+      });
+    const withCheck = new Set(
+      existing.map(({ ministryMembershipId }) => ministryMembershipId),
+    );
+    const settles = path === 'settle';
+    const toReopen = existing.filter(
+      (check) =>
+        settles &&
+        check.withdrawn &&
+        eligibleIds.has(check.ministryMembershipId),
+    );
+    const toWithdraw = existing.filter(
+      (check) =>
+        settles &&
+        !check.withdrawn &&
+        !eligibleIds.has(check.ministryMembershipId),
+    );
+
+    const created = await this.availabilityCheckRepository.createMany({
+      churchId,
+      checks: ministryMembershipIds
+        .filter((id) => eligibleIds.has(id) && !withCheck.has(id))
+        .map((ministryMembershipId) => ({ cycleId, ministryMembershipId })),
+      tx,
+    });
+    const reopenedIds = new Set(
+      await this.availabilityCheckRepository.reopenChecks({
+        churchId,
+        checkIds: toReopen.map(({ checkId }) => checkId),
+        tx,
+      }),
+    );
+    const withdrawnIds = new Set(
+      await this.availabilityCheckRepository.withdrawChecks({
+        churchId,
+        checkIds: toWithdraw.map(({ checkId }) => checkId),
+        withdrawnAt: toDate({ instant: now() }),
+        tx,
+      }),
+    );
+
+    return {
+      cycleId,
+      created: created.map<OpenedCheck>((check) => ({
+        checkId: check.id,
+        ministryMembershipId: check.ministryMembershipId,
+      })),
+      reopened: toReopen
+        .filter(({ checkId }) => reopenedIds.has(checkId))
+        .map(({ checkId, ministryMembershipId }) => ({
+          checkId,
+          ministryMembershipId,
+        })),
+      withdrawn: toWithdraw
+        .filter(({ checkId }) => withdrawnIds.has(checkId))
+        .map(({ checkId, ministryMembershipId }) => ({
+          checkId,
+          ministryMembershipId,
+        })),
+    };
+  }
+}

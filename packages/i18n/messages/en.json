@@ -718,6 +718,7 @@
   "ministry_add_member_change": "Change",
   "ministry_add_member_added": "{name} is now part of {ministry}.",
   "ministry_add_member_added_self": "You are now part of {ministry}.",
+  "ministry_add_member_no_notice": "No one gets a notice: you added yourself.",
   "ministry_add_member_failed": "Couldn't add the person. Try again.",
   "ministry_add_member_load_failed": "Couldn't load the people.",
   "ministry_setup_guide_title": "Setting up your ministry",

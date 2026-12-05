@@ -946,6 +946,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
       ministry: { id: MINISTRY_ID, name: 'Worship' },
       ministryAccessLevel: 'volunteer',
       roles: [{ id: VOCALS, name: 'Vocal', archived: false }],
+      notificationPending: true,
     });
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);
@@ -1024,6 +1025,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
       ministry: { id: MINISTRY_ID, name: 'Worship' },
       ministryAccessLevel: 'leader',
       roles: [],
+      notificationPending: false,
     });
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);
@@ -1054,9 +1056,11 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
         roleIds: [],
       }),
     );
+    // Adding yourself tells no one, and the toast says so.
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
         m.ministry_add_member_added_self({ ministry: 'Worship' }),
+        { description: m.ministry_add_member_no_notice() },
       ),
     );
   });

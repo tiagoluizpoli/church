@@ -451,14 +451,17 @@ export function AddMinistryMemberDialog({
         roleIds,
       }),
     onSuccess: async (added, candidate) => {
-      toast.success(
-        candidate.isSelf
-          ? m.ministry_add_member_added_self({ ministry: added.ministry.name })
-          : m.ministry_add_member_added({
-              name: candidate.name,
-              ministry: added.ministry.name,
-            }),
-      );
+      const ministry = added.ministry.name;
+      // The server says whether anyone is told: only a self-add tells no one.
+      if (added.notificationPending) {
+        toast.success(
+          m.ministry_add_member_added({ name: candidate.name, ministry }),
+        );
+      } else {
+        toast.success(m.ministry_add_member_added_self({ ministry }), {
+          description: m.ministry_add_member_no_notice(),
+        });
+      }
       close();
       await refreshAfterAdd();
     },

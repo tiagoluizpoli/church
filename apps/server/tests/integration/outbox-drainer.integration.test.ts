@@ -31,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
 import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import {
   ChurchId,
   MinistryId,
@@ -39,6 +40,7 @@ import {
   UserId,
 } from '@/domain/branded-ids';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 import type {
   DeliverEmailInput,
   EmailSender,
@@ -49,6 +51,7 @@ import type {
 } from '@/domain/contracts/infrastructure/notification.repository';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
 import { EmailSendError } from '@/domain/errors/email-send-error';
+import { UndoWindowClosedError } from '@/domain/errors/undo-window-closed';
 import {
   DrizzleNotificationRepository,
   DrizzleRuntimeConfigurationRepository,
@@ -2304,5 +2307,179 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
     await expect(
       churchIdentity.snapshot({ churchId: ChurchId.from(fixture.churchA.id) }),
     ).resolves.toEqual({ churchLogoUrl: LOGO_URL, churchAccent: ACCENT });
+  });
+});
+
+describe('Held Notifications and the undo window (ticket #1440, integration)', () => {
+  const start = '2026-11-02T12:00:00.000Z' as Instant;
+  const { lengthMs } = appConfig.undoWindow;
+  const undoWindows = new UndoWindows({ outboxRepository, config: appConfig });
+
+  beforeEach(() => {
+    setTestClock({ instant: start });
+  });
+
+  afterEach(() => {
+    resetClock();
+  });
+
+  const churchId = () => ChurchId.from(fixture.churchA.id);
+  const member = () => UserId.from(fixture.memberNoVolunteerA);
+  const admin = () => UserId.from(fixture.adminA);
+  const inboxOf = (userId: UserId) =>
+    testDb.select().from(notification).where(eq(notification.userId, userId));
+
+  let ministryInvitationId: string;
+
+  beforeEach(async () => {
+    const invitation = await manager.mint({
+      churchId: churchId(),
+      ministryId: MinistryId.from(fixture.ministryOneA),
+      inviterId: admin(),
+      email: `${fixture.memberNoVolunteerA}@fixture.test`,
+      ministryAccessLevel: 'volunteer',
+      roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
+    });
+    ministryInvitationId = invitation.id;
+    // Only the rows each test queues itself.
+    await testDb.delete(outboxMessage);
+  });
+
+  interface HoldInput {
+    window: UndoWindow;
+    to: UserId;
+  }
+
+  async function holdNotice({ window, to }: HoldInput): Promise<void> {
+    await unitOfWork.run((tx) =>
+      notifications.enqueue({
+        tx,
+        kind: 'ministry_invitation',
+        to: [{ userId: to, churchId: churchId() }],
+        data: { ministryInvitationId },
+        hold: window,
+      }),
+    );
+  }
+
+  function at(milliseconds: number): void {
+    setTestClock({
+      instant: addMilliseconds({ instant: start, milliseconds }),
+    });
+  }
+
+  const drain = () =>
+    buildDrainer({
+      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    }).drainOnce({ limit: 10 });
+
+  it('opens a window of the configured length from now', () => {
+    expect(appConfig.undoWindow.lengthMs).toBe(10_000);
+    expect(undoWindows.start().endsAt).toBe('2026-11-02T12:00:10.000Z');
+  });
+
+  it('gives each window its own key', () => {
+    expect(undoWindows.start().undoKey).not.toBe(undoWindows.start().undoKey);
+  });
+
+  it('does not deliver held Notifications before the window ends, and delivers them after', async () => {
+    await holdNotice({ window: undoWindows.start(), to: member() });
+
+    expect(await drain()).toEqual({ claimed: 0, sent: 0, failed: 0 });
+    at(lengthMs - 1);
+    expect(await drain()).toEqual({ claimed: 0, sent: 0, failed: 0 });
+    expect(await inboxOf(member())).toHaveLength(0);
+
+    at(lengthMs);
+    expect(await drain()).toEqual({ claimed: 1, sent: 1, failed: 0 });
+    expect(await inboxOf(member())).toHaveLength(1);
+  });
+
+  it("cancelling a window removes only that window's pending Notifications", async () => {
+    const undone = undoWindows.start();
+    const kept = undoWindows.start();
+    await holdNotice({ window: undone, to: member() });
+    await holdNotice({ window: kept, to: admin() });
+
+    at(lengthMs - 1);
+    await unitOfWork.run((tx) => undoWindows.cancel({ tx, window: undone }));
+
+    at(lengthMs);
+    expect(await drain()).toEqual({ claimed: 1, sent: 1, failed: 0 });
+    expect(await inboxOf(member())).toHaveLength(0);
+    expect(await inboxOf(admin())).toHaveLength(1);
+  });
+
+  it('refuses to cancel once a held row left pending, rolling back the whole undo', async () => {
+    const window = undoWindows.start();
+    await holdNotice({ window, to: member() });
+    // A drain claimed the row (a clock skew between servers, say).
+    await testDb.update(outboxMessage).set({ status: 'processing' });
+
+    await expect(
+      unitOfWork.run(async (tx) => {
+        await notifications.enqueue({
+          tx,
+          kind: 'ministry_invitation',
+          to: [{ userId: admin(), churchId: churchId() }],
+          data: { ministryInvitationId },
+        });
+        await undoWindows.cancel({ tx, window });
+      }),
+    ).rejects.toThrow(UndoWindowClosedError);
+
+    const rows = await testDb.select().from(outboxMessage);
+    expect(rows.map((row) => row.status)).toEqual(['processing']);
+  });
+
+  it('refuses to cancel once the window ended, rolling back the whole undo and still delivering', async () => {
+    const window = undoWindows.start();
+    await holdNotice({ window, to: member() });
+    at(lengthMs);
+
+    await expect(
+      unitOfWork.run(async (tx) => {
+        await notifications.enqueue({
+          tx,
+          kind: 'ministry_invitation',
+          to: [{ userId: admin(), churchId: churchId() }],
+          data: { ministryInvitationId },
+        });
+        await undoWindows.cancel({ tx, window });
+      }),
+    ).rejects.toThrow(UndoWindowClosedError);
+
+    expect(await drain()).toEqual({ claimed: 1, sent: 1, failed: 0 });
+    expect(await inboxOf(member())).toHaveLength(1);
+    expect(await inboxOf(admin())).toHaveLength(0);
+  });
+
+  it('refuses to cancel an ended window that held no Notifications', async () => {
+    const window = undoWindows.start();
+    at(lengthMs - 1);
+    await unitOfWork.run((tx) => undoWindows.cancel({ tx, window }));
+
+    at(lengthMs);
+    await expect(
+      unitOfWork.run((tx) => undoWindows.cancel({ tx, window })),
+    ).rejects.toThrow(UndoWindowClosedError);
+  });
+
+  it('refuses a window whose stated end is later than its held rows', async () => {
+    const window = undoWindows.start();
+    await holdNotice({ window, to: member() });
+    at(lengthMs);
+    const stretched: UndoWindow = {
+      ...window,
+      endsAt: addMilliseconds({
+        instant: window.endsAt,
+        milliseconds: lengthMs,
+      }),
+    };
+
+    await expect(
+      unitOfWork.run((tx) => undoWindows.cancel({ tx, window: stretched })),
+    ).rejects.toThrow(UndoWindowClosedError);
+    expect(await drain()).toEqual({ claimed: 1, sent: 1, failed: 0 });
   });
 });

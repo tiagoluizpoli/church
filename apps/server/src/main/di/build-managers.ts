@@ -47,6 +47,7 @@ import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
+import { UndoWindows } from '../../application/undo-windows';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
 import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
@@ -164,6 +165,10 @@ export function buildManagers({
     outboxRepository,
     churchIdentity,
   });
+  // Undoable actions hold their Notifications under it (`notifications`'
+  // `hold`), answer with its window and cancel it in their undo.
+  const undoWindows =
+    overrides.undoWindows ?? new UndoWindows({ outboxRepository, config });
   const ministryManager =
     overrides.ministryManager ??
     new DbMinistryManager({
@@ -561,6 +566,7 @@ export function buildManagers({
     redemptionManager,
     volunteerTransferManager,
     outboxDrainer,
+    undoWindows,
     cycleManager,
     planningEventManager,
     volunteerManager,

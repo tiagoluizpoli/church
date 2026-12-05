@@ -44,6 +44,7 @@ export * from './sector-manager';
 export * from './setup-progress-manager';
 export * from './swap-request-list-manager';
 export * from './swap-request-manager';
+export * from './undo-window';
 export * from './usual-setup-manager';
 export * from './usual-setup-staffing-seeder';
 export * from './volunteer-manager';

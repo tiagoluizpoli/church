@@ -1616,6 +1616,7 @@
   "error_swap_request_shift_started": "Este Turno já começou, então não é mais possível enviar um pedido de troca.",
   "error_swap_request_already_open": "Já existe um pedido de troca aberto nesta Escala.",
   "error_swap_request_not_open": "Este pedido de troca já foi encerrado.",
+  "error_undo_window_closed": "Não dá mais para desfazer: o tempo para desfazer acabou.",
   "error_swap_request_note_too_long": "A nota pode ter no máximo {max} caracteres.",
   "error_swap_request_note_too_long_generic": "A nota é longa demais.",
   "swap_ask": "Pedir troca",

@@ -190,6 +190,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_swap_request_not_open,
   },
+  UNDO_WINDOW_CLOSED: { status: 409, message: m.error_undo_window_closed },
   // Takes `{ max }`, so domainErrorMessage renders it; the table entry only gives the status.
   SWAP_REQUEST_NOTE_TOO_LONG: {
     status: 400,

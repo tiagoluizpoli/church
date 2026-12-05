@@ -1616,6 +1616,7 @@
   "error_swap_request_shift_started": "This Shift has already started, so a swap request can no longer be sent.",
   "error_swap_request_already_open": "There is already an open swap request on this Assignment.",
   "error_swap_request_not_open": "This swap request is already closed.",
+  "error_undo_window_closed": "Too late to undo: the time to undo this has ended.",
   "error_swap_request_note_too_long": "The note can be at most {max} characters.",
   "error_swap_request_note_too_long_generic": "The note is too long.",
   "swap_ask": "Ask to swap",

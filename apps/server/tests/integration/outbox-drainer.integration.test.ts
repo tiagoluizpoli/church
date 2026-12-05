@@ -2354,7 +2354,10 @@ describe('Held Notifications and the undo window (ticket #1440, integration)', (
   let ministryInvitationId: string;
 
   beforeEach(async () => {
-    const invitation = await manager.mint({
+    // A stored invitation only gives the held notices real data to name.
+    const invitation = await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: churchId(),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: admin(),

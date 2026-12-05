@@ -296,6 +296,28 @@ export function CoveringStrip({ flow }: SwapRequestFlowProps) {
   );
 }
 
+/** While covering in the phone sheet: the board's rail (ranked, with Escolher) moves in here. */
+function SheetCovering({ flow }: SwapRequestFlowProps) {
+  const { setSheetRail } = useSwapRequestBoard();
+  const { setStep, setPick } = flow;
+  return (
+    <div className="space-y-3">
+      <div ref={setSheetRail} className="swap-request-sheet-rail" />
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full"
+        onClick={() => {
+          setPick(null);
+          setStep('confirm');
+        }}
+      >
+        {m.swap_board_cover_only_remove()}
+      </Button>
+    </div>
+  );
+}
+
 function ConfirmStep({ flow }: SwapRequestFlowProps) {
   const { ministryId, onCloseSwapRequest, onCovered, onStale } =
     useSwapRequestBoard();
@@ -450,7 +472,8 @@ export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
   const { request, step, setStep } = flow;
   if (step === 'keep') return <KeepStep flow={flow} />;
   if (step === 'confirm') return <ConfirmStep flow={flow} />;
-  if (step === 'covering') return <CoveringStrip flow={flow} />;
+  // The balloon shows its own strip; only the phone sheet reaches this step here.
+  if (step === 'covering') return <SheetCovering flow={flow} />;
   const first = firstName(request.volunteerName);
   return (
     <div className="space-y-4" data-testid="swap-request-balloon">

@@ -2477,6 +2477,168 @@ describe('Assign board route: swap request tags and balloon', () => {
         await waitForDialogFocus();
         return { user, tag, opened };
       }
+      async function coverInSheet() {
+        const { user, opened } = await openSheet();
+        await user.click(
+          within(opened).getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        );
+        return { user, opened: await sheet() };
+      }
+
+      it('opens from a 44px tag, and focus returns to the tag when it closes', async () => {
+        const { user, tag, opened } = await openSheet();
+
+        expect(tag).toHaveClass('min-h-11');
+        expect(within(opened).getByText('Ana Souza')).toBeVisible();
+        expect(screen.queryByTestId('swap-request-outcome-balloon')).toBeNull();
+        for (const name of [
+          m.swap_board_keep_action({ name: 'Ana' }),
+          m.swap_board_cover_action({ name: 'Ana' }),
+          m.swap_board_mark(),
+        ])
+          expect(within(opened).getByRole('button', { name })).toHaveClass(
+            'h-11',
+          );
+        await user.click(
+          within(opened).getByRole('button', { name: m.shell_close() }),
+        );
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(tag).toHaveFocus());
+      });
+
+      it('Trocar lists the ranked candidates inside the sheet, and Escolher confirms and covers', async () => {
+        const { user, opened } = await coverInSheet();
+
+        expect(
+          within(opened).getByRole('heading', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBeVisible();
+        const picks = within(opened).getAllByTestId('volunteer-pick-me');
+        // Best first, Dani flagged, Edu double-booked and not offered.
+        expect(picks.map((pick) => pick.getAttribute('aria-label'))).toEqual([
+          m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+          m.builder_ui_pick_me_person_explanation({
+            name: 'Dani Reis',
+            explanation: m.builder_unavailable_confirmation_required(),
+          }),
+        ]);
+        expect(
+          within(opened).getByTestId('volunteer-ideal-badge'),
+        ).toBeVisible();
+        for (const pick of picks) expect(pick).toHaveClass('h-11');
+        // No list far below: the board's own rail is the one in the sheet.
+        expect(screen.getAllByTestId('volunteer-pool')).toHaveLength(1);
+        await waitFor(() => expect(picks[0]).toHaveFocus());
+
+        await user.click(picks[0] as HTMLElement);
+        const confirm = await sheet(m.swap_board_cover_title({ name: 'Ana' }));
+        await waitForDialogFocus();
+        await user.type(
+          within(confirm).getByLabelText(
+            m.swap_board_message_label({ name: 'Ana' }),
+          ),
+          'Boa viagem',
+        );
+        await user.click(
+          within(confirm).getByRole('button', {
+            name: m.swap_board_cover_pick_other(),
+          }),
+        );
+        await user.click(
+          await within(await sheet()).findByRole('button', {
+            name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+          }),
+        );
+        const again = await sheet(m.swap_board_cover_title({ name: 'Ana' }));
+        expect(
+          within(again).getByLabelText(
+            m.swap_board_message_label({ name: 'Ana' }),
+          ),
+        ).toHaveValue('Boa viagem');
+        await user.click(
+          within(again).getByRole('button', {
+            name: m.swap_board_cover_confirm(),
+          }),
+        );
+
+        await waitFor(() =>
+          expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+            'ministry-1',
+            'request-ana',
+            {
+              replacementVolunteerId: 'carla',
+              reply: 'Boa viagem',
+              placedMessage: undefined,
+            },
+          ),
+        );
+        expect(toastSuccess).toHaveBeenCalledWith(
+          m.swap_board_covered_toast({ name: 'Ana', replacement: 'Carla' }),
+          expect.objectContaining({
+            action: expect.objectContaining({ label: m.undo_toast_action() }),
+          }),
+        );
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      });
+
+      it('Só tirar inside the sheet leaves the spot open', async () => {
+        const { user, opened } = await coverInSheet();
+        const onlyRemove = within(opened).getByRole('button', {
+          name: m.swap_board_cover_only_remove(),
+        });
+        expect(onlyRemove).toHaveClass('h-11');
+        await user.click(onlyRemove);
+
+        const confirm = await sheet(m.swap_board_cover_title({ name: 'Ana' }));
+        expect(
+          within(confirm).getByText(
+            m.swap_board_cover_notice_one({ name: 'Ana' }),
+          ),
+        ).toBeVisible();
+        await user.click(
+          within(confirm).getByRole('button', {
+            name: m.swap_board_cover_confirm(),
+          }),
+        );
+        await waitFor(() =>
+          expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+            'ministry-1',
+            'request-ana',
+            {
+              replacementVolunteerId: undefined,
+              reply: undefined,
+              placedMessage: undefined,
+            },
+          ),
+        );
+        expect(toastSuccess).toHaveBeenCalledWith(
+          m.swap_board_removed_toast({ name: 'Ana' }),
+          expect.anything(),
+        );
+      });
+
+      it('Voltar ao pedido from the list returns to the request in the sheet', async () => {
+        const { user, opened } = await coverInSheet();
+        await user.click(
+          within(opened).getByRole('button', {
+            name: m.swap_board_rail_back(),
+          }),
+        );
+        expect(
+          within(await sheet()).getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        ).toBeVisible();
+        expect(
+          screen.queryByRole('heading', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBeNull();
+      });
+
       it('Manter keeps the requester on from the sheet', async () => {
         const { user, opened } = await openSheet();
         await user.click(

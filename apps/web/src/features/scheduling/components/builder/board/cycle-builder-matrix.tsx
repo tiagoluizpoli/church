@@ -9,6 +9,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   useBoardDragScroll,
   useDateStripDragScroll,
@@ -294,7 +295,7 @@ export function CycleBuilderMatrix(props: Props) {
     }
     return byCell;
   }, [props.failedWrites]);
-  const { coveringAssignmentId, openRequestByAssignment } =
+  const { coveringAssignmentId, openRequestByAssignment, sheetRail } =
     useSwapRequestBoard();
   const coveringRequest = coveringAssignmentId
     ? openRequestByAssignment.get(coveringAssignmentId)
@@ -461,6 +462,34 @@ export function CycleBuilderMatrix(props: Props) {
     });
     setFocused(null);
   };
+  const rail = (
+    <fieldset disabled={!canManageAnyRequirement} className="contents">
+      <VolunteerPoolSidebar
+        volunteers={volunteers}
+        assignments={activeAssignments}
+        roles={props.data.roles}
+        selectedVolunteerId={props.selectedVolunteerId}
+        onSelectVolunteer={
+          canManageAnyRequirement ? props.onSelectVolunteer : undefined
+        }
+        focusedVolunteerIds={focusedRanking?.ids}
+        focusLabel={railFocus?.label}
+        idealVolunteerId={focusedRanking?.idealVolunteerId}
+        assignableVolunteerFits={assignableFocusedVolunteerFits}
+        onAssignFocusedVolunteer={
+          railFocus && focusedRoleCanTakeAssignment
+            ? assignFocusedVolunteer
+            : undefined
+        }
+        onClearFocus={focused ? () => setFocused(null) : undefined}
+        coverHeading={
+          covering && coveringRequest ? (
+            <SwapRequestRailHeading request={coveringRequest} />
+          ) : undefined
+        }
+      />
+    </fieldset>
+  );
   return (
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <div className="surface-panel space-y-4 p-4">
@@ -617,37 +646,8 @@ export function CycleBuilderMatrix(props: Props) {
                 onClearFilters={clearFilters}
                 dragScroll={boardDragScroll}
               />
-              <fieldset
-                disabled={!canManageAnyRequirement}
-                className="contents"
-              >
-                <VolunteerPoolSidebar
-                  volunteers={volunteers}
-                  assignments={activeAssignments}
-                  roles={props.data.roles}
-                  selectedVolunteerId={props.selectedVolunteerId}
-                  onSelectVolunteer={
-                    canManageAnyRequirement
-                      ? props.onSelectVolunteer
-                      : undefined
-                  }
-                  focusedVolunteerIds={focusedRanking?.ids}
-                  focusLabel={railFocus?.label}
-                  idealVolunteerId={focusedRanking?.idealVolunteerId}
-                  assignableVolunteerFits={assignableFocusedVolunteerFits}
-                  onAssignFocusedVolunteer={
-                    railFocus && focusedRoleCanTakeAssignment
-                      ? assignFocusedVolunteer
-                      : undefined
-                  }
-                  onClearFocus={focused ? () => setFocused(null) : undefined}
-                  coverHeading={
-                    covering && coveringRequest ? (
-                      <SwapRequestRailHeading request={coveringRequest} />
-                    ) : undefined
-                  }
-                />
-              </fieldset>
+              {/* On a phone, while covering, the sheet holds the rail: no list far below. */}
+              {covering && sheetRail ? createPortal(rail, sheetRail) : rail}
             </div>
           </BoardDragIdentityContext.Provider>
           {/* The drag ghost lives in a portal above the whole layout, so it

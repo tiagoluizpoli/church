@@ -164,8 +164,8 @@ describe('classifyChanges', () => {
     expect(plan.e2eSpecPaths).toEqual([
       'tests/identity/first-admin-onboarding.spec.ts',
       'tests/identity/invitation-journey.spec.ts',
+      'tests/identity/redemption-church-offer.spec.ts',
       'tests/identity/redemption-church-only-sign-in.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
       'tests/identity/redemption-new-user.spec.ts',
     ]);
     expect(plan.missingJourneyMappings).toEqual([]);
@@ -179,8 +179,8 @@ describe('classifyChanges', () => {
     });
 
     expect(plan.e2eSpecPaths).toEqual([
+      'tests/identity/redemption-church-offer.spec.ts',
       'tests/identity/redemption-church-only-sign-in.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
       'tests/identity/redemption-new-user.spec.ts',
       'tests/identity/volunteer-transfer-journey.spec.ts',
     ]);
@@ -268,8 +268,8 @@ describe('classifyChanges', () => {
       expect(plan.e2eSpecPaths).toEqual([
         'tests/identity/first-admin-onboarding.spec.ts',
         'tests/identity/invitation-journey.spec.ts',
+        'tests/identity/redemption-church-offer.spec.ts',
         'tests/identity/redemption-church-only-sign-in.spec.ts',
-        'tests/identity/redemption-existing-member.spec.ts',
         'tests/identity/redemption-new-user.spec.ts',
         'tests/identity/volunteer-transfer-journey.spec.ts',
       ]);
@@ -285,8 +285,8 @@ describe('classifyChanges', () => {
     expect(plan.e2eSpecPaths).toEqual([
       'tests/identity/first-admin-onboarding.spec.ts',
       'tests/identity/invitation-journey.spec.ts',
+      'tests/identity/redemption-church-offer.spec.ts',
       'tests/identity/redemption-church-only-sign-in.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
       'tests/identity/redemption-new-user.spec.ts',
     ]);
     expect(plan.missingJourneyMappings).toEqual([]);
@@ -688,8 +688,8 @@ describe('classifyChanges', () => {
       'tests/identity/cross-tenant-invitation-isolation.spec.ts',
       'tests/identity/first-admin-onboarding.spec.ts',
       'tests/identity/invitation-journey.spec.ts',
+      'tests/identity/redemption-church-offer.spec.ts',
       'tests/identity/redemption-church-only-sign-in.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
       'tests/identity/redemption-new-user.spec.ts',
       'tests/identity/route-protection.spec.ts',
       'tests/identity/volunteer-transfer-journey.spec.ts',
@@ -732,7 +732,7 @@ describe('classifyChanges', () => {
 
     expect(plan.e2eSpecPaths).toEqual([
       'tests/identity/active-church-switching.spec.ts',
-      'tests/identity/redemption-existing-member.spec.ts',
+      'tests/identity/redemption-church-offer.spec.ts',
       'tests/identity/redemption-new-user.spec.ts',
       'tests/scheduling/smoke.spec.ts',
       'tests/scheduling/us3-volunteer-availability.spec.ts',
@@ -800,7 +800,7 @@ describe('classifyChanges', () => {
       expect({ changedPath, e2eSpecPaths: plan.e2eSpecPaths }).toEqual({
         changedPath,
         e2eSpecPaths: expect.arrayContaining([
-          'tests/identity/redemption-existing-member.spec.ts',
+          'tests/identity/redemption-church-offer.spec.ts',
           'tests/identity/redemption-new-user.spec.ts',
         ]),
       });

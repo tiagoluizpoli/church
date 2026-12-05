@@ -354,7 +354,7 @@ function Details({ item, timeZone, id }: DetailsProps) {
 }
 
 function endDate({ item }: RowActionProps): string | null | undefined {
-  return item.displayStatus === 'pending' ? item.expiresAt : item.closure?.at;
+  return item.displayStatus === 'closed' ? item.closure?.at : item.expiresAt;
 }
 
 function invitationRowId(item: ListInvitations200ItemsItem): string {

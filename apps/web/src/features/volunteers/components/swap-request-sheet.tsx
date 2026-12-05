@@ -176,7 +176,7 @@ export function SwapRequestSheet({
             <figcaption className="text-muted-foreground text-sm">
               {m.swap_confirm_reason_label()}
             </figcaption>
-            <blockquote className="whitespace-pre-line break-words border-l-2 pl-3 text-sm">
+            <blockquote className="radius-control whitespace-pre-line break-words border bg-muted/40 px-3 py-2 text-sm">
               {trimmed}
             </blockquote>
           </figure>

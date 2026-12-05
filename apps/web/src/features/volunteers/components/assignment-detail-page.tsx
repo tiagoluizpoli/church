@@ -248,7 +248,7 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
           </p>
         ) : null}
         {reason ? (
-          <blockquote className="whitespace-pre-line break-words border-current/30 border-l-2 pl-3 text-sm">
+          <blockquote className="radius-control whitespace-pre-line break-words border border-current/20 bg-background/70 px-3 py-2 text-sm">
             {reason}
           </blockquote>
         ) : null}

@@ -17,7 +17,9 @@ const RECIPE_NAME = E2E_JOURNEY_RECIPE_NAMES.peopleJourney;
 /**
  * J2's starting graph: the state J4's joining flow leaves behind. A Church
  * with its ChurchAdmin, a Worship leader with no Roles and a Volunteer
- * qualified for one of Worship's two Roles, both already accepted.
+ * qualified for one of Worship's two Roles, both already accepted, and a
+ * Church Member in no Ministry yet, whom the admin adds to Worship from its
+ * Membros tab (#1447).
  */
 const PLAN = {
   ministries: {
@@ -44,6 +46,11 @@ const PLAN = {
       memberships: [
         { ministry: 'worship', accessLevel: 'volunteer', roles: ['vocals'] },
       ],
+    },
+    newcomer: {
+      name: 'Nina Novaes',
+      churchAccessLevel: 'member',
+      memberships: [],
     },
   },
   pool: {},

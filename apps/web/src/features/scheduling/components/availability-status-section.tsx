@@ -118,6 +118,7 @@ function AvailabilityStatusSectionView({
   cycleId,
   ministryId,
   readOnly = false,
+  remindable = !readOnly,
   rosterAlwaysOpen = false,
 }: AvailabilityStatusSectionProps) {
   const queryClient = useQueryClient();
@@ -139,6 +140,10 @@ function AvailabilityStatusSectionView({
     remindAvailableAt: data?.remindAvailableAt,
   });
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
+  // Published: Lembrar stays while someone has not confirmed.
+  const showRemind =
+    remindable &&
+    (!readOnly || (data !== undefined && data.asked > data.confirmed));
   const overdue =
     data !== undefined &&
     answersProgress({ answers: data, churchDay }).deadlinePassed;
@@ -283,7 +288,7 @@ function AvailabilityStatusSectionView({
                     {m.answers_edit_deadline()}
                   </Button>
                 ) : null}
-                {!readOnly ? (
+                {showRemind ? (
                   <AnswersRemindButton
                     remind={remind}
                     count={data.asked - data.confirmed}
@@ -319,7 +324,7 @@ function AvailabilityStatusSectionView({
                 ) : null}
               </div>
             ) : null}
-            {!readOnly && remind.errorMessage ? (
+            {showRemind && remind.errorMessage ? (
               <p role="alert" className="text-destructive text-sm">
                 {remind.errorMessage}
               </p>

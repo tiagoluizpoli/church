@@ -1269,6 +1269,58 @@ describe('Assign board route: answers', () => {
     expect(remindSchedule).toHaveBeenCalledOnce();
   });
 
+  it('keeps Lembrar on a published Schedule while someone has not confirmed, with no deadline edit', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+    );
+    remindSchedule.mockResolvedValue({
+      remindedCount: 2,
+      newCheckCount: 0,
+      remindAvailableAt: '2099-01-01T17:00:00Z',
+    });
+    const { user, bar } = await openAnswersRow();
+
+    await user.click(
+      await within(bar).findByRole('button', {
+        name: m.answers_remind({ count: 2 }),
+      }),
+    );
+
+    expect(remindSchedule).toHaveBeenCalledExactlyOnceWith('cycle-1', {
+      ministryId: 'ministry-1',
+    });
+    await user.click(
+      within(bar).getByRole('button', { name: m.answers_view_roster() }),
+    );
+    const sheet = await screen.findByRole('dialog', {
+      name: m.answers_title(),
+    });
+    expect(
+      await within(sheet).findByTestId('answers-remind'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).queryByRole('button', { name: m.answers_edit_deadline() }),
+    ).toBeNull();
+  });
+
+  it('offers no reminder on a published Schedule of a past Cycle', async () => {
+    getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'published',
+      cycle: { ...SCHEDULE.cycle, state: 'past' },
+    });
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+    );
+    const { bar } = await openAnswersRow();
+
+    expect(
+      await within(bar).findByRole('button', { name: m.answers_view_roster() }),
+    ).toBeVisible();
+    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
+  });
+
   it('offers no reminder once everyone has answered', async () => {
     getCycleAvailabilityStatus.mockResolvedValue(
       answersRead({ asked: 3, confirmed: 3 }),
@@ -1364,10 +1416,12 @@ describe('Assign board route: answers', () => {
       'published',
       publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
       'sent',
+      // Lembrar reaches who can still fill an open spot (#1423).
+      true,
     ],
     // Past by the server's Cycle state, though the board's last day lies ahead.
-    ['past', publishableBoard({ assignedVolunteerIds: [] }), 'past'],
-  ] as const)('keeps the answers read-only on a %s Schedule: no deadline, reminder or edit', async (_case, board, cycleState) => {
+    ['past', publishableBoard({ assignedVolunteerIds: [] }), 'past', false],
+  ] as const)('keeps the answers read-only on a %s Schedule: no deadline or edit', async (_case, board, cycleState, reminds) => {
     getCycleBuilderData.mockResolvedValue(board);
     getSchedule.mockResolvedValue({
       ...SCHEDULE,
@@ -1385,7 +1439,7 @@ describe('Assign board route: answers', () => {
       value: '1/3',
       note: '',
     });
-    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
+    expect(within(bar).queryByTestId('answers-remind') !== null).toBe(reminds);
     await user.click(view);
     const sheet = await screen.findByRole('dialog', {
       name: m.answers_title(),
@@ -1394,7 +1448,9 @@ describe('Assign board route: answers', () => {
     expect(
       within(sheet).queryByRole('button', { name: m.answers_edit_deadline() }),
     ).toBeNull();
-    expect(within(sheet).queryByTestId('answers-remind')).toBeNull();
+    expect(within(sheet).queryByTestId('answers-remind') !== null).toBe(
+      reminds,
+    );
   });
 });
 

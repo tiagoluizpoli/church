@@ -466,6 +466,43 @@ it('keeps Answers visible but removes Deadline editing when read-only', async ()
   expect(api.remindSchedule).not.toHaveBeenCalled();
 });
 
+it('keeps Remind on a read-only Schedule that can still be reminded while someone has not confirmed', async () => {
+  renderWithProviders(
+    <AvailabilityStatusSection
+      cycleId="cycle"
+      ministryId="ministry"
+      readOnly
+      remindable
+    />,
+  );
+  expect(
+    await screen.findByRole('button', { name: m.answers_remind({ count: 1 }) }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: m.answers_edit_deadline() }),
+  ).not.toBeInTheDocument();
+});
+
+it('drops Remind from a read-only Schedule once everyone has confirmed', async () => {
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    ...ANSWERS,
+    confirmed: 3,
+    counts: { pending: 0, available: 2, unavailable: 1 },
+  });
+  renderWithProviders(
+    <AvailabilityStatusSection
+      cycleId="cycle"
+      ministryId="ministry"
+      readOnly
+      remindable
+    />,
+  );
+  expect(
+    await screen.findByRole('progressbar', { name: m.answers_title() }),
+  ).toBeVisible();
+  expect(screen.queryByTestId('answers-remind')).not.toBeInTheDocument();
+});
+
 it('keeps the Answers on screen while a refetch is in flight', async () => {
   const queryClient = new QueryClient();
   renderWithProviders(

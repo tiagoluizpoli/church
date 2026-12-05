@@ -181,7 +181,7 @@ export function CycleBuilderAnswersMeter({
 
 /**
  * The action row's answers actions: Ver respostas (the answers panel in a
- * sheet) and Lembrar while someone hasn't answered. Nothing before the ask,
+ * sheet) and Lembrar while someone hasn't answered, published or not. Nothing before the ask,
  * or when it reached no one.
  */
 export function CycleBuilderAnswersActions({
@@ -190,6 +190,7 @@ export function CycleBuilderAnswersActions({
   asked,
   readOnly,
   compact,
+  remindable,
 }: CycleBuilderAnswersActionsProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const { data, nobodyAsked, pendingCount } = useAnswersView({
@@ -216,7 +217,7 @@ export function CycleBuilderAnswersActions({
           <UsersIcon />
           {m.answers_view_roster()}
         </Button>
-        {!readOnly && pendingCount > 0 ? (
+        {remindable && pendingCount > 0 ? (
           <AnswersRemindButton
             remind={remind}
             count={pendingCount}
@@ -226,7 +227,7 @@ export function CycleBuilderAnswersActions({
           />
         ) : null}
       </div>
-      {!readOnly && remind.errorMessage ? (
+      {remindable && remind.errorMessage ? (
         <p role="alert" className="w-full text-destructive text-sm">
           {remind.errorMessage}
         </p>
@@ -244,6 +245,7 @@ export function CycleBuilderAnswersActions({
           cycleId={cycleId}
           ministryId={ministryId}
           readOnly={readOnly}
+          remindable={remindable}
           rosterAlwaysOpen
         />
       </ResponsiveFormSurface>

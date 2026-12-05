@@ -281,7 +281,7 @@ describe('HomePage', () => {
     ).toBeVisible();
     expect(
       screen.getByRole('link', { name: m.home_priority_see_people() }),
-    ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+    ).toHaveAttribute('href', '/app/people?ministryId=none');
   });
 
   it("shows a leader's biggest gap in Priority with its share filled, and each Cycle's facts in the chart", async () => {
@@ -345,7 +345,7 @@ describe('HomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: /Pessoas sem ministério 3/ }),
-    ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+    ).toHaveAttribute('href', '/app/people?ministryId=none');
     expect(
       screen.getByRole('link', { name: /Convites pendentes 4/ }),
     ).toHaveAttribute('href', '/app/people/invitations?status=pending');

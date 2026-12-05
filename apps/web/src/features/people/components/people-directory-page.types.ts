@@ -1,4 +1,4 @@
-import type { PeopleFilters } from '@/features/people/people-queries';
+import type { PeopleFilters } from '@/features/people/people-queries.types';
 import type {
   ListPeople200ItemsItem,
   ListPeople200Options,

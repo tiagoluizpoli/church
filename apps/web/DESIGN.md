@@ -286,6 +286,7 @@ Sourced from shadcn/ui, ported onto `@base-ui/react` primitives (not Radix), wit
 - **Style:** 20px tall, control radius, `text-xs` medium. Used for counts (unread tabs), staffing percentages and conflict labels.
 - **Variants:** default (primary fill), secondary, destructive, outline, ghost: the same vocabulary as buttons. Focus uses a wider 3px `ring/50` ring than buttons.
 - **Cancelled:** a cancelled Event or time block always carries the `destructive` badge with Planning's "cancelled" label (`CancelledBadge`), so the builder, Prepare and Planning say it the same way.
+- **Ministry Access Level:** the people and Ministry screens show a level as "Voluntário" or "Líder do ministério" ("Volunteer" / "Ministry leader"), from the shared `ministry_access_level_*` messages, never a bare "Líder" that reads like a Role of that name.
 
 ### Avatars
 - **Shape:** square at the control radius.
@@ -345,6 +346,7 @@ Before any script or stylesheet arrives, `index.html` paints a boot shell of thi
 - **Desktop sidebar:** collapsible (240px ↔ 64px). Items sit under the role groups Servindo, Liderança and Igreja, each headed by a small muted uppercase label (`text-xs`, wide tracking). These group headings are the one place uppercase labels appear. The active item gets a `primary/11` tinted background with a solid `primary` icon chip; inactive items are `sidebar-foreground/78`. Collapsed, the groups become an icon rail with tooltips.
 - **Mobile:** a sticky top header (church switcher, search, menu) in the `sidebar` tone with 44px+ touch targets; the menu opens the same grouped navigation in a `MobileDrawer`.
 - **Tabs:** `Tabs` defaults to a segmented control on a `muted` rail at the control radius; the `line` variant drops the rail and fades a 2px `foreground` underline in under the active label.
+- **Routed tabs:** a page holding two lists of different things (Pessoas: Membros and Convites) uses routed tabs, each with its own `DataTable`, filters and URL search params, in a `nav` like the Ministry workspace's; a tab may carry a count badge. The open tab is part of the URL, and the page keeps one sidebar entry: no list gets its own (Convites has no sidebar entry; it lives under Pessoas).
 - **Breadcrumbs:** desktop-only, derived from the route path. Opaque IDs (UUIDs) are dropped from the trail unless the segment resolves to a real name through live data, such as a cycle ID rendering as the cycle's name once fetched.
 
 ### Home: priority line and cycle band

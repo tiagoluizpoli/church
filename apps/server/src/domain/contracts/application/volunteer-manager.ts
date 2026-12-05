@@ -255,9 +255,12 @@ export interface AssignmentDetail {
     id: string;
     /** `open` past the Shift's start already reads as `expired`. */
     status: 'open' | 'withdrawn' | 'covered' | 'kept' | 'expired';
+    /** The required reason; the field keeps its old name. */
     note: string | null;
     reply: string | null;
     raisedAt: Instant;
+    /** When the Assignment's latest kept request was kept, so a new ask can say so. */
+    keptAt: Instant | null;
   } | null;
 }
 

@@ -37,7 +37,10 @@ import {
   type ShiftResponseCount,
 } from '@/domain/errors/shift-has-responses';
 import { ShiftPublishedError } from '@/domain/errors/shift-published';
-import { SwapRequestNoteTooLongError } from '@/domain/errors/swap-request';
+import {
+  SwapRequestNoteTooLongError,
+  SwapRequestReasonTooShortError,
+} from '@/domain/errors/swap-request';
 import {
   type TemplateCollisionReference,
   UnansweredTemplateCollisionsError,
@@ -194,6 +197,12 @@ export function domainErrorMessage({
   if (floor) {
     const { assignedCount: count } = floor;
     return m.error_headcount_below_assigned_count({ count }, { locale });
+  }
+  if (error instanceof SwapRequestReasonTooShortError) {
+    return m.error_swap_request_reason_too_short(
+      { min: error.minLength },
+      { locale },
+    );
   }
   if (error instanceof SwapRequestNoteTooLongError) {
     return m.error_swap_request_note_too_long(

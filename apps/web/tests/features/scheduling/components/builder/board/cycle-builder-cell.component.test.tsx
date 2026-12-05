@@ -297,7 +297,7 @@ describe('CycleBuilderCell', () => {
     );
     expect(screen.getByRole('link', { name: 'Invitations' })).toHaveAttribute(
       'href',
-      '/app/invitations',
+      '/app/people/invitations',
     );
     for (const link of screen.getAllByRole('link')) {
       expect(link).toHaveAttribute('target', '_blank');

@@ -2,8 +2,22 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  DetailsProps,
+  Fact,
+  FilterBarProps,
+  InvitationListPageProps,
+  InvitationRowProps,
+  RefusalBody,
+  RevokeDialogProps,
+  RowActionProps,
+  StatusFilter,
+  ToggleProps,
+  VisibleRow,
+  VisibleRowsInput,
+} from './invitation-list-page.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -48,29 +62,14 @@ import {
   type InvitationFilters,
   useInvitationList,
 } from '@/features/invitations/invitation-queries';
-import type {
-  ListInvitations200ItemsItem,
-  ListInvitations200Options,
-} from '@/infrastructure/api/churchAPI.schemas';
+import { PeopleTabs } from '@/features/people/components/people-tabs';
+import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
 import { adminApi, invitationsApi } from '@/utils/api-instances';
-
-interface InvitationRowProps {
-  item: ListInvitations200ItemsItem;
-  timeZone: string;
-}
-
-interface RowActionProps {
-  item: ListInvitations200ItemsItem;
-}
-
-interface RefusalBody {
-  error?: string;
-}
 
 const RESEND_REFUSALS: Record<string, () => string> = {
   RESEND_COOLDOWN_ACTIVE: () => m.error_resend_cooldown_active(),
@@ -119,11 +118,6 @@ function useResend(item: ListInvitations200ItemsItem) {
     }
   };
   return { pending, resend };
-}
-
-interface RevokeDialogProps extends RowActionProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
 }
 
 /** Revoke behind a confirmation, dispatched by its tagged kind; the server records who, when and why. */
@@ -193,9 +187,10 @@ function RevokeDialog({ item, open, onOpenChange }: RevokeDialogProps) {
 const REVOCATION_REASONS: Record<string, () => string> = {
   manual: () => m.invitations_revoke_reason_manual(),
   'ministry-archived': () => m.invitations_revoke_reason_ministry_archived(),
+  'replaced-by-direct-add': () =>
+    m.invitations_revoke_reason_replaced_by_direct_add(),
 };
 
-type StatusFilter = Exclude<NonNullable<InvitationFilters['status']>, 'any'>;
 const STATUSES: StatusFilter[] = [
   'pending',
   'expired',
@@ -298,14 +293,6 @@ function Grants({ item }: RowActionProps) {
   );
 }
 
-interface Fact {
-  key: string;
-  label: string;
-  value: ReactNode;
-  /** Long values take the whole row of the details list on a phone. */
-  wide?: boolean;
-}
-
 /** What the main row leaves out; unavailable facts are omitted. */
 function factsOf({ item, timeZone }: InvitationRowProps): Fact[] {
   const delivery = emailFact({ item, timeZone });
@@ -356,11 +343,6 @@ function factsOf({ item, timeZone }: InvitationRowProps): Fact[] {
   return facts;
 }
 
-/** The expanded facts as one tinted block of label/value pairs that wraps only when needed. */
-interface DetailsProps extends InvitationRowProps {
-  id?: string;
-}
-
 function Details({ item, timeZone, id }: DetailsProps) {
   return (
     <dl
@@ -392,15 +374,6 @@ function invitationRowId(item: ListInvitations200ItemsItem): string {
 
 function detailsRowId(item: ListInvitations200ItemsItem): string {
   return `${invitationRowId(item)}:details`;
-}
-
-type VisibleRow =
-  | { kind: 'invitation'; item: ListInvitations200ItemsItem }
-  | { kind: 'details'; item: ListInvitations200ItemsItem };
-
-interface VisibleRowsInput {
-  items: ListInvitations200ItemsItem[];
-  expanded: ReadonlySet<string>;
 }
 
 function visibleRows({ items, expanded }: VisibleRowsInput): VisibleRow[] {
@@ -469,12 +442,6 @@ function RowActions({ item }: RowActionProps) {
   );
 }
 
-interface ToggleProps {
-  item: ListInvitations200ItemsItem;
-  expanded: boolean;
-  onToggle: (item: ListInvitations200ItemsItem) => void;
-}
-
 function InvitationCard({
   item,
   timeZone,
@@ -523,12 +490,6 @@ function InvitationCard({
 }
 
 const ANY = 'any';
-
-interface FilterBarProps {
-  filters: InvitationFilters;
-  options?: ListInvitations200Options;
-  onChange: (filters: InvitationFilters) => void;
-}
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
   const committed = filters.email ?? '';
@@ -672,11 +633,6 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   );
 }
 
-interface InvitationListPageProps {
-  filters: InvitationFilters;
-  onFiltersChange: (filters: InvitationFilters) => void;
-}
-
 /** The Active Church's invitations and their history within the caller's authority, with Resend and Revoke where allowed. */
 export function InvitationListPage({
   filters,
@@ -714,8 +670,8 @@ export function InvitationListPage({
   return (
     <WorkspacePage>
       <WorkspaceIntroPanel
-        title={m.nav_invitations()}
-        description={m.invitations_description()}
+        title={m.nav_people()}
+        description={m.people_description()}
         autoFocusTitle
         aside={
           counts ? (
@@ -730,15 +686,11 @@ export function InvitationListPage({
                 label={m.invitations_stat_expired()}
                 value={counts.expired}
               />
-              <HeaderStatChip
-                testId="invitations-accepted-chip"
-                label={m.invitations_stat_accepted()}
-                value={counts.accepted}
-              />
             </div>
           ) : undefined
         }
       />
+      <PeopleTabs pendingInvitations={counts?.pending} />
       <FilterBar filters={filters} options={options} onChange={change} />
       <div
         className={

@@ -129,6 +129,7 @@ beforeAll(async () => {
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
+    notifications,
     unitOfWork,
   });
   // Archives the Ministry while Apply races it.

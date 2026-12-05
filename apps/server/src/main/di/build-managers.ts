@@ -567,6 +567,7 @@ export function buildManagers({
       churchAccessRepository,
       membershipRepository: ministryMembershipRepository,
       roleRepository,
+      notifications,
       unitOfWork,
     });
 

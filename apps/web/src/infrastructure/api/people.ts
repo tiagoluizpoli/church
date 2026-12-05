@@ -10,6 +10,7 @@ import type {
   ChangeMinistryAccess200,
   ChangeMinistryAccessBody,
   EndMinistryMembership200,
+  EndMinistryMembershipBody,
   GetPerson200,
   ListPeople200,
   ListPeopleParams,
@@ -71,15 +72,18 @@ const changeMinistryAccess = (
       );
     }
   /**
- * End one active Ministry Membership: it becomes inactive with leftAt, keeping its Roles, past Assignments and answers as history, and its actionable AvailabilityChecks are withdrawn. A ChurchAdmin removes anyone; a Ministry leader removes volunteer-level members of a Ministry they lead, never a leader or themselves. Refused while an upcoming Assignment depends on the membership, with every such Assignment. Church Membership, the Volunteer profile and other Ministries are unchanged; rejoining is a new Ministry Invitation.
+ * End one active Ministry Membership: it becomes inactive with leftAt, keeping its Roles, past Assignments and answers as history, and its actionable AvailabilityChecks are withdrawn. A ChurchAdmin removes anyone; a Ministry leader removes volunteer-level members of a Ministry they lead, never a leader or themselves. Refused while an upcoming Assignment depends on the membership, with every such Assignment. Church Membership, the Volunteer profile and other Ministries are unchanged; rejoining is a new add to the Ministry. The person is told by bell and email, with the optional message (trimmed, at most 500 characters, blank means none), unless they removed themselves.
  * @summary Remove a member from a Ministry
  */
 const endMinistryMembership = (
     memberId: string,
     membershipId: string,
+    endMinistryMembershipBody: EndMinistryMembershipBody,
  ) => {
       return apiClient<EndMinistryMembership200>(
-      {url: `/api/v1/people/${memberId}/ministry-memberships/${membershipId}`, method: 'DELETE'
+      {url: `/api/v1/people/${memberId}/ministry-memberships/${membershipId}`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: endMinistryMembershipBody
     },
       );
     }

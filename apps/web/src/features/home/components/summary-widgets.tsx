@@ -156,7 +156,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             label: m.home_invites_pending(),
             count: invitations.data.counts.pending,
             link: linkOptions({
-              to: '/app/invitations',
+              to: '/app/people/invitations',
               search: { status: 'pending' },
             }),
             Icon: Mail,
@@ -165,7 +165,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             label: m.home_invites_expired(),
             count: invitations.data.counts.expired,
             link: linkOptions({
-              to: '/app/invitations',
+              to: '/app/people/invitations',
               search: { status: 'expired' },
             }),
             Icon: MailX,

@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -14,7 +14,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 import { UpcomingAssignmentsAlert } from '@/features/people/components/upcoming-assignments-alert';
 import {
   type MembershipFailure,
@@ -23,6 +25,9 @@ import {
 } from '@/features/people/use-membership-change';
 import type { GetPerson200MinistriesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { peopleApi } from '@/utils/api-instances';
+
+/** The server's bound on the remover's message. */
+const MESSAGE_MAX_LENGTH = 500;
 
 interface RemoveFromMinistryDialogProps {
   memberId: string;
@@ -46,10 +51,14 @@ export function RemoveFromMinistryDialog({
   const closeDialog = () => setOpen(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<MembershipFailure | null>(null);
+  const [message, setMessage] = useState('');
+  // Cancel stays the safe first stop; focusing the optional field would open a phone keyboard.
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const names = { name: personName, ministry: card.ministryName };
 
   const start = () => {
     setFailure(null);
+    setMessage('');
     setOpen(true);
   };
 
@@ -58,7 +67,12 @@ export function RemoveFromMinistryDialog({
     setPending(true);
     setFailure(null);
     try {
-      await peopleApi.endMinistryMembership(memberId, card.membershipId);
+      const note = message.trim();
+      await peopleApi.endMinistryMembership(
+        memberId,
+        card.membershipId,
+        note ? { message: note } : {},
+      );
       setOpen(false);
       toast.success(m.people_removed_from_ministry_toast(names));
       await (isSelf ? afterSelfReduction() : refresh());
@@ -92,7 +106,7 @@ export function RemoveFromMinistryDialog({
         open={open}
         onOpenChange={(next) => !pending && setOpen(next)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent initialFocus={cancelRef}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {m.people_remove_from_ministry_title(names)}
@@ -101,23 +115,33 @@ export function RemoveFromMinistryDialog({
               {m.people_remove_from_ministry_description(names)}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {failure ? (
-            // Only with a refusal: an empty body would add a gap.
-            <AlertDialogBody>
-              {failure.kind === 'blocked' ? (
-                <UpcomingAssignmentsAlert
-                  title={m.people_remove_blocked_title({ name: personName })}
-                  assignments={failure.assignments}
-                />
-              ) : (
-                <Alert variant="destructive" role="alert">
-                  <AlertDescription>{failure.message}</AlertDescription>
-                </Alert>
-              )}
-            </AlertDialogBody>
-          ) : null}
+          <AlertDialogBody className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor={`remove-message-${card.membershipId}`}>
+                {m.people_remove_from_ministry_message_label()}
+              </Label>
+              <Textarea
+                id={`remove-message-${card.membershipId}`}
+                value={message}
+                maxLength={MESSAGE_MAX_LENGTH}
+                disabled={pending}
+                onChange={(event) => setMessage(event.target.value)}
+              />
+            </div>
+            {failure?.kind === 'blocked' ? (
+              <UpcomingAssignmentsAlert
+                title={m.people_remove_blocked_title({ name: personName })}
+                assignments={failure.assignments}
+              />
+            ) : null}
+            {failure?.kind === 'message' ? (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{failure.message}</AlertDescription>
+              </Alert>
+            ) : null}
+          </AlertDialogBody>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>
+            <AlertDialogCancel ref={cancelRef} disabled={pending}>
               {m.people_access_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction

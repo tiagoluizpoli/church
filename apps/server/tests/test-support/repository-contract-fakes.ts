@@ -381,6 +381,9 @@ export function createSwapRequestRepositoryFake() {
     findLatestByAssignment: vi
       .fn<SwapRequestRepository['findLatestByAssignment']>()
       .mockResolvedValue(null),
+    findLatestKeptAt: vi
+      .fn<SwapRequestRepository['findLatestKeptAt']>()
+      .mockResolvedValue(null),
     listOpenAssignmentIds: vi
       .fn<SwapRequestRepository['listOpenAssignmentIds']>()
       .mockResolvedValue([]),

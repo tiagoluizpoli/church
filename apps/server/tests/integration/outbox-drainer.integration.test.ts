@@ -79,6 +79,7 @@ import {
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 
 const {
   outboxRepository,
@@ -138,9 +139,32 @@ async function mintInvitation(): Promise<void> {
   });
 }
 
+interface MintOrStoreInput {
+  email: string;
+}
+
+/** Mints for someone outside the Church; a Church Member's invitation can only be a stored one (ADR-0019). */
+async function mintOrStore({ email }: MintOrStoreInput): Promise<void> {
+  const input = {
+    churchId: ChurchId.from(fixture.churchA.id),
+    ministryId: MinistryId.from(fixture.ministryOneA),
+    inviterId: UserId.from(fixture.adminA),
+    email,
+    ministryAccessLevel: 'volunteer' as const,
+    roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
+  };
+  if (email === `${fixture.memberNoVolunteerA}@fixture.test`) {
+    await storeMemberInvitation({ db: testDb, churchIdentity, ...input });
+  } else {
+    await manager.mint(input);
+  }
+}
+
 describe('DbOutboxDrainer (integration)', () => {
   it('sends a real minted invitation end to end and marks it sent', async () => {
-    await manager.mint({
+    await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: ChurchId.from(fixture.churchA.id),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
@@ -198,7 +222,9 @@ describe('DbOutboxDrainer (integration)', () => {
   });
 
   it('two concurrent drains of the same message never send twice', async () => {
-    await manager.mint({
+    await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: ChurchId.from(fixture.churchA.id),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
@@ -277,14 +303,7 @@ describe('DbOutboxDrainer — invitation email retry safety (issue #619, integra
   }
 
   async function mintFor({ email }: MintForInput): Promise<void> {
-    await manager.mint({
-      churchId: ChurchId.from(fixture.churchA.id),
-      ministryId: MinistryId.from(fixture.ministryOneA),
-      inviterId: UserId.from(fixture.adminA),
-      email,
-      ministryAccessLevel: 'volunteer',
-      roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
-    });
+    await mintOrStore({ email });
   }
 
   const memberEmail = () => `${fixture.memberNoVolunteerA}@fixture.test`;
@@ -605,14 +624,7 @@ describe('DbOutboxDrainer — development/staging email delivery mode (ticket #8
   async function mintInvitation({
     email,
   }: MintInvitationForInput): Promise<void> {
-    await manager.mint({
-      churchId: ChurchId.from(fixture.churchA.id),
-      ministryId: MinistryId.from(fixture.ministryOneA),
-      inviterId: UserId.from(fixture.adminA),
-      email,
-      ministryAccessLevel: 'volunteer',
-      roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
-    });
+    await mintOrStore({ email });
   }
 
   function advanceToRetry(): void {
@@ -1253,7 +1265,9 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
   const member = () => UserId.from(fixture.memberNoVolunteerA);
 
   async function inviteMember(): Promise<string> {
-    const invitation = await manager.mint({
+    const invitation = await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: churchId(),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
@@ -1405,7 +1419,9 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
     setTestClock({ instant: '2026-11-02T02:00:00.000Z' as Instant });
     const { inviterName, ministryName, churchName } = await finalFactsFixture();
     const ministryInvitationId = (
-      await manager.mint({
+      await storeMemberInvitation({
+        db: testDb,
+        churchIdentity,
         churchId: churchId(),
         ministryId: MinistryId.from(fixture.ministryOneA),
         inviterId: UserId.from(fixture.adminA),
@@ -1467,7 +1483,9 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
 
   it('N1 offers a zero-Role leader the lead wording without a Roles line', async () => {
     const { inviterName, ministryName, churchName } = await finalFactsFixture();
-    await manager.mint({
+    await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: churchId(),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
@@ -1846,7 +1864,9 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
   it('keeps processing other rows after one row fails terminally', async () => {
     await inviteMember();
     // A second offer needs another Ministry: a repeat is refused as a duplicate.
-    await manager.mint({
+    await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: churchId(),
       ministryId: MinistryId.from(fixture.ministryTwoA),
       inviterId: UserId.from(fixture.adminA),
@@ -2156,7 +2176,9 @@ describe('Church identity snapshot at queue time (ticket #1030, integration)', (
 
   it('freezes the identity into a Ministry invitation to an existing Member', async () => {
     await setIdentity({ logoKey: LOGO_KEY, accentColor: ACCENT });
-    await manager.mint({
+    await storeMemberInvitation({
+      db: testDb,
+      churchIdentity,
       churchId: ChurchId.from(fixture.churchA.id),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),

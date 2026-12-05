@@ -97,6 +97,11 @@ export interface LoadDeliveryFactsInput {
   request: NotificationRequest;
 }
 
+export interface LoadMinistryRemovedFactsInput {
+  churchId: ChurchId;
+  data: Extract<NotificationRequest, { kind: 'ministry_removed' }>['data'];
+}
+
 export interface LoadTransferDigestFactsInput {
   churchId: ChurchId;
   to: ChurchRecipient;

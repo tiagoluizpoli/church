@@ -1,5 +1,5 @@
 {
-  "id": "9f9bd26a-b901-4b29-985d-19e47e505e6b",
+  "id": "75bd63af-fb9d-4ea7-bd24-e9e3dd68a678",
   "prevId": "6b83a4a2-abc4-472f-ab16-1c742cbd8935",
   "version": "7",
   "dialect": "postgresql",
@@ -3909,12 +3909,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "undo_key": {
-          "name": "undo_key",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3943,22 +3937,6 @@
           ],
           "isUnique": false,
           "where": "\"outbox_message\".\"status\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "outbox_message_undo_key_idx": {
-          "name": "outbox_message_undo_key_idx",
-          "columns": [
-            {
-              "expression": "undo_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"outbox_message\".\"undo_key\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6802,7 +6780,8 @@
       "schema": "public",
       "values": [
         "manual",
-        "ministry-archived"
+        "ministry-archived",
+        "replaced-by-direct-add"
       ]
     },
     "public.membership_status": {

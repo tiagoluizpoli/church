@@ -366,36 +366,17 @@ describe('POST /ministries/:ministryId/invitations — delivery by recipient', (
     ]);
   });
 
-  it('addresses an existing Church Member without a Volunteer profile by N1 only, matching email case-insensitively', async () => {
+  it.each([
+    ['without a Volunteer profile', 'MemberNoVolunteer@MINT.test'],
+    ['whose Ministry Membership ended', 'formerWorshipVolunteer@mint.test'],
+  ])('refuses an existing Church Member %s with 409 ADD_CHURCH_MEMBER_INSTEAD and no writes', async (_label, email) => {
     signIn('admin');
-    const res = await mint(
-      fx.worshipId,
-      volunteerOffer('MemberNoVolunteer@MINT.test', [
-        fx.singerId,
-        fx.singerId,
-        fx.drumsId,
-      ]),
-    );
+    const before = await snapshot();
+    const res = await mint(fx.worshipId, volunteerOffer(email));
 
-    expect(res.statusCode).toBe(201);
-    expect(res.json().kind).toBe('ministry-only');
-    expect(await db.select().from(churchInvitation)).toEqual([]);
-    const [offer] = await db.select().from(ministryInvitation);
-    expect(offer?.inviteeUserId).toBe(fx.userIds.memberNoVolunteer);
-    const roles = await db.select().from(ministryInvitationRole);
-    expect(roles.map((row) => row.roleId).sort()).toEqual(
-      [fx.singerId, fx.drumsId].sort(),
-    );
-    const outbox = await outboxKinds();
-    expect(outbox).toEqual([
-      expect.objectContaining({
-        kind: 'notification',
-        payload: expect.objectContaining({
-          kind: 'ministry_invitation',
-          to: { userId: fx.userIds.memberNoVolunteer, churchId: CHURCH_A },
-        }),
-      }),
-    ]);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('ADD_CHURCH_MEMBER_INSTEAD');
+    expect(await snapshot()).toEqual(before);
   });
 });
 
@@ -490,14 +471,8 @@ describe('POST /ministries/:ministryId/invitations — authority and validation'
 });
 
 describe('POST /ministries/:ministryId/invitations — duplicates and membership', () => {
-  it.each([
-    ['a new address', 'dup@mint.test', 'DUP@Mint.Test'],
-    [
-      'an existing Church Member',
-      'memberNoVolunteer@mint.test',
-      'MEMBERNOVOLUNTEER@mint.test',
-    ],
-  ])('refuses a repeat for %s, expired included, without side effects', async (_label, first, repeat) => {
+  it('refuses a repeat for a new address, expired included, without side effects', async () => {
+    const [first, repeat] = ['dup@mint.test', 'DUP@Mint.Test'];
     signIn('admin');
     const created = await mint(fx.worshipId, volunteerOffer(first));
     expect(created.statusCode).toBe(201);
@@ -523,7 +498,7 @@ describe('POST /ministries/:ministryId/invitations — duplicates and membership
     expect(await snapshot()).toEqual(before);
   });
 
-  it('refuses an active Ministry member but lets an ended membership rejoin', async () => {
+  it('refuses an active Ministry member as already in the Ministry', async () => {
     signIn('admin');
     const active = await mint(
       fx.worshipId,
@@ -531,12 +506,6 @@ describe('POST /ministries/:ministryId/invitations — duplicates and membership
     );
     expect(active.statusCode).toBe(409);
     expect(active.json().error).toBe('INVITEE_ALREADY_MINISTRY_MEMBER');
-
-    const former = await mint(
-      fx.worshipId,
-      volunteerOffer('formerWorshipVolunteer@mint.test'),
-    );
-    expect(former.statusCode).toBe(201);
   });
 });
 
@@ -609,14 +578,8 @@ describe('POST /ministries/:ministryId/invitations — shared Church offer', () 
 });
 
 describe('POST /ministries/:ministryId/invitations — concurrency', () => {
-  it.each([
-    ['a new address', 'race@mint.test', 'RACE@mint.test'],
-    [
-      'an existing Church Member',
-      'memberNoVolunteer@mint.test',
-      'MemberNoVolunteer@mint.test',
-    ],
-  ])('yields one offer and one delivery intent for identical requests to %s', async (_label, a, b) => {
+  it('yields one offer and one delivery intent for identical requests to a new address', async () => {
+    const [a, b] = ['race@mint.test', 'RACE@mint.test'];
     signIn('admin');
     const results = await Promise.all([
       mint(fx.worshipId, volunteerOffer(a)),

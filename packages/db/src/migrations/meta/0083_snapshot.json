@@ -1,5 +1,5 @@
 {
-  "id": "35c56d19-bb0f-4c43-bfef-d0f241ec781d",
+  "id": "57fb77d4-57c6-4444-a4e5-91d1471c1fcb",
   "prevId": "dc98b6bc-b6a9-4d75-8f78-0584a6968c01",
   "version": "7",
   "dialect": "postgresql",
@@ -6610,18 +6610,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "undo_key": {
-          "name": "undo_key",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "undo_ends_at": {
-          "name": "undo_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -6831,7 +6819,8 @@
         "church_access_changed",
         "ministry_access_changed",
         "ministry_roles_changed",
-        "ministry_membership_ended"
+        "ministry_membership_ended",
+        "ministry_membership_added"
       ]
     },
     "public.invitation_revocation_reason": {

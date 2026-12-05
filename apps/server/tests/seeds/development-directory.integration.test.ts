@@ -13,14 +13,17 @@ import {
   event,
   eventTemplate,
   eventTimeBlock,
+  invitation,
   member,
   ministry,
   ministryInvitation,
+  ministryInvitationRole,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
   ministryParticipation,
   organization,
+  outboxMessage,
   participationEventTimeBlockInclusion,
   role,
   sector,
@@ -186,6 +189,39 @@ type InvitationNotificationRow = {
   toUser: boolean | null;
   sameMinistry: boolean | null;
   holdsMembership: boolean;
+};
+
+type InvitationOfferRow = {
+  email: string;
+  churchAccess: string | null;
+  churchStatus: string;
+  ministry: string | null;
+  level: string | null;
+  ministryStatus: string | null;
+  roles: string[] | null;
+  inviter: string;
+  sent: string;
+  expires: string;
+  sameExpiry: boolean | null;
+  stateAtAnchor: string;
+  canceled: string | null;
+  canceledBy: string | null;
+  cancelReason: string | null;
+  declined: string | null;
+  declinedBy: string | null;
+};
+
+type InvitationAddresseeRow = {
+  unpairedOpenOrClosed: number;
+  toUsers: number;
+  toMembers: number;
+};
+
+type InvitationEmailRow = {
+  email: string;
+  kind: string;
+  status: string;
+  sent: string | null;
 };
 
 type AuditRow = {
@@ -1514,6 +1550,221 @@ describe('development seed recipe', () => {
         toUser: true,
         sameMinistry: true,
         holdsMembership: true,
+      },
+    ]);
+  });
+
+  it('seeds Igreja Semente invitations in every state Convites shows', async () => {
+    // At the anchor's noon in America/Sao_Paulo, the reseed's own "now".
+    const anchorNoon = '2026-03-15T15:00:00Z';
+    const offers = await testDb.execute<InvitationOfferRow>(sql`
+      select ci.email, ci.role as "churchAccess", ci.status as "churchStatus",
+        m.name as ministry, mi.ministry_access_level::text as level,
+        mi.status::text as "ministryStatus",
+        (select array_agg(r.name order by r.name) from ${ministryInvitationRole} mir
+          join ${role} r on r.id = mir.role_id
+          where mir.ministry_invitation_id = mi.id) as roles,
+        inviter.email as inviter,
+        to_char(ci.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as sent,
+        to_char(ci.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as expires,
+        mi.expires_at = ci.expires_at as "sameExpiry",
+        case
+          when coalesce(mi.status::text, ci.status) in ('canceled', 'rejected') then 'closed'
+          when ci.expires_at <= ${anchorNoon}::timestamptz then 'expired'
+          else 'pending'
+        end as "stateAtAnchor",
+        to_char(coalesce(mi.canceled_at, ci.canceled_at) at time zone 'UTC',
+          'YYYY-MM-DD"T"HH24:MI"Z"') as canceled,
+        canceler.email as "canceledBy",
+        coalesce(mi.cancel_reason, ci.cancel_reason)::text as "cancelReason",
+        to_char(coalesce(mi.declined_at, ci.declined_at) at time zone 'UTC',
+          'YYYY-MM-DD"T"HH24:MI"Z"') as declined,
+        ci.declined_by_id as "declinedBy"
+      from ${invitation} ci
+      left join ${ministryInvitation} mi on mi.church_invitation_id = ci.id
+      left join ${ministry} m on m.id = mi.ministry_id
+      join ${user} inviter on inviter.id = coalesce(mi.inviter_id, ci.inviter_id)
+      left join ${user} canceler
+        on canceler.id = coalesce(mi.canceled_by_id, ci.canceled_by_id)
+      where ci.organization_id = ${seeded.church.id} and ci.status <> 'accepted'
+      order by ci.expires_at, ci.email`);
+
+    const open = {
+      canceled: null,
+      canceledBy: null,
+      cancelReason: null,
+      declined: null,
+      declinedBy: null,
+    };
+    expect(offers.rows).toEqual([
+      {
+        email: 'fabio.lima@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'pending',
+        ministry: 'Estacionamento',
+        level: 'volunteer',
+        ministryStatus: 'pending',
+        roles: ['Orientador de Estacionamento'],
+        inviter: 'fabio.viana@igreja-semente.test',
+        sent: '2026-03-05T15:00Z',
+        expires: '2026-03-12T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'expired',
+        ...open,
+      },
+      {
+        email: 'otavio.reis@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'rejected',
+        ministry: 'Kids',
+        level: 'volunteer',
+        ministryStatus: 'rejected',
+        roles: ['Auxiliar'],
+        inviter: 'natalia.viana@igreja-semente.test',
+        sent: '2026-03-07T15:00Z',
+        expires: '2026-03-14T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'closed',
+        ...open,
+        declined: '2026-03-11T15:00Z',
+      },
+      {
+        email: 'bruna.campos@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'pending',
+        ministry: 'Kids',
+        level: 'volunteer',
+        ministryStatus: 'pending',
+        roles: ['Auxiliar'],
+        inviter: 'natalia.viana@igreja-semente.test',
+        sent: '2026-03-09T15:00Z',
+        expires: '2026-03-16T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'pending',
+        ...open,
+      },
+      {
+        email: 'larissa.prado@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'canceled',
+        ministry: 'Intercessão',
+        level: 'volunteer',
+        ministryStatus: 'canceled',
+        roles: ['Intercessor'],
+        inviter: 'helena.duarte@igreja-semente.test',
+        sent: '2026-03-10T15:00Z',
+        expires: '2026-03-17T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'closed',
+        ...open,
+        canceled: '2026-03-14T15:00Z',
+        canceledBy: 'helena.duarte@igreja-semente.test',
+        cancelReason: 'manual',
+      },
+      {
+        email: 'diego.nunes@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'pending',
+        ministry: 'Projeção',
+        level: 'leader',
+        ministryStatus: 'pending',
+        roles: ['Operador de Projeção'],
+        inviter: 'helena.duarte@igreja-semente.test',
+        sent: '2026-03-13T15:00Z',
+        expires: '2026-03-20T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'pending',
+        ...open,
+      },
+      {
+        email: 'renata.alves@convidados.test',
+        churchAccess: 'admin',
+        churchStatus: 'pending',
+        ministry: null,
+        level: null,
+        ministryStatus: null,
+        roles: null,
+        inviter: 'helena.duarte@igreja-semente.test',
+        sent: '2026-03-14T15:00Z',
+        expires: '2026-03-21T15:00Z',
+        sameExpiry: null,
+        stateAtAnchor: 'pending',
+        ...open,
+      },
+    ]);
+  });
+
+  it('pairs every unaccepted Ministry Invitation and addresses none to a User or Church Member', async () => {
+    const [addressees] = (
+      await testDb.execute<InvitationAddresseeRow>(sql`
+        select
+          (select count(*)::int from ${ministryInvitation} mi
+            where mi.status <> 'accepted' and mi.church_invitation_id is null)
+            as "unpairedOpenOrClosed",
+          (select count(*)::int from ${invitation} ci
+            join ${user} u on u.email = lower(ci.email)
+            where ci.status <> 'accepted') as "toUsers",
+          (select count(*)::int from ${invitation} ci
+            join ${user} u on u.email = lower(ci.email)
+            join ${member} cm on cm.user_id = u.id
+              and cm.organization_id = ci.organization_id
+            where ci.status <> 'accepted') as "toMembers"`)
+    ).rows;
+    expect(addressees).toEqual({
+      unpairedOpenOrClosed: 0,
+      toUsers: 0,
+      toMembers: 0,
+    });
+  });
+
+  it('records the sent invitation email behind each seeded offer', async () => {
+    const emails = await testDb.execute<InvitationEmailRow>(sql`
+      select ci.email, o.kind::text as kind, o.status::text as status,
+        to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as sent
+      from ${invitation} ci
+      join ${outboxMessage} o on o.church_id = ci.organization_id
+        and coalesce(o.payload->>'ministryInvitationId',
+          o.payload->>'churchInvitationId') = coalesce(
+            (select mi.id::text from ${ministryInvitation} mi
+              where mi.church_invitation_id = ci.id), ci.id)
+      where ci.organization_id = ${seeded.church.id} and ci.status <> 'accepted'
+      order by ci.email`);
+    expect(emails.rows).toEqual([
+      {
+        email: 'bruna.campos@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-09T15:01Z',
+      },
+      {
+        email: 'diego.nunes@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-13T15:01Z',
+      },
+      {
+        email: 'fabio.lima@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-05T15:01Z',
+      },
+      {
+        email: 'larissa.prado@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-10T15:01Z',
+      },
+      {
+        email: 'otavio.reis@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-07T15:01Z',
+      },
+      {
+        email: 'renata.alves@convidados.test',
+        kind: 'invitation.church-bootstrap',
+        status: 'sent',
+        sent: '2026-03-14T15:01Z',
       },
     ]);
   });

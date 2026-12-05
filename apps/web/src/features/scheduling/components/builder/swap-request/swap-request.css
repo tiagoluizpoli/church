@@ -1,0 +1,27 @@
+/* The leader's Swap request tag, count and balloon (DESIGN.md). Loaded with the cycle builder's route
+   chunk, out of the entry stylesheet's budget. Same values Tailwind's `meter-warning/60`, `/15` and
+   `muted/50` utilities produce; unlayered, so the tag's hover is restated here. */
+.meter-warning-tint {
+  background-color: color-mix(
+    in oklab,
+    var(--color-meter-warning) 15%,
+    transparent
+  );
+}
+.meter-warning-tag-border {
+  border-color: color-mix(
+    in oklab,
+    var(--color-meter-warning) 60%,
+    transparent
+  );
+}
+.swap-request-tag:hover {
+  background-color: color-mix(in oklab, var(--color-muted) 50%, transparent);
+}
+.swap-request-tag:focus-visible {
+  outline-offset: 2px;
+}
+/* Sits the small info icon on the first line of its text. */
+.swap-request-info-icon {
+  margin-top: 1px;
+}

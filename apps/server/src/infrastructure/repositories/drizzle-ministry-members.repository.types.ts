@@ -12,3 +12,5 @@ export interface ActiveMembershipInput {
 export interface RolesOfInput {
   membershipIds: string[];
 }
+
+export type CandidateConditionsInput = ActiveMembershipInput;

@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { ArrowLeftRight, ChevronRight, Eye, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import './swap-request.css';
 import type {
   SwapRequestMarkerProps,
   SwapRequestNextButtonProps,
@@ -46,7 +47,7 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       data-testid="swap-request-tag"
       {...props}
       className={cn(
-        'radius-control inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+        'swap-request-tag meter-warning-tag-border meter-warning-tint radius-control inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 font-medium text-foreground text-xs leading-none focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
     >
@@ -177,7 +178,7 @@ export function SwapRequestNextButton({
       {m.builder_header_swap_requests()}
       <span
         data-testid="cycle-builder-swap-request-count"
-        className="radius-control bg-meter-warning/15 px-1.5 font-semibold tabular-nums"
+        className="meter-warning-tint radius-control px-1.5 font-semibold tabular-nums"
       >
         {openRequests.length}
       </span>

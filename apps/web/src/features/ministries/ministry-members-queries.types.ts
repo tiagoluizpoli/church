@@ -16,3 +16,16 @@ export interface UseMinistryMembersInput {
   ministryId: string;
   filters: MinistryMembersFilters;
 }
+
+export interface MinistryCandidatesKeyInput {
+  churchId: string | undefined;
+  ministryId: string;
+  search?: string;
+}
+
+export interface UseMinistryCandidatesInput {
+  ministryId: string;
+  /** Already trimmed; empty means no search. */
+  search?: string;
+  enabled: boolean;
+}

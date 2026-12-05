@@ -12381,6 +12381,11 @@ export type GetPerson200MinistriesItem = {
   canChangeMinistryAccess: boolean;
 };
 
+export type GetPerson200AddableMinistriesItem = {
+  id: string;
+  name: string;
+};
+
 export type GetPerson200ChurchAccessAccessLevel = typeof GetPerson200ChurchAccessAccessLevel[keyof typeof GetPerson200ChurchAccessAccessLevel];
 
 
@@ -12400,8 +12405,9 @@ export type GetPerson200 = {
   name: string;
   email: string;
   ministries: GetPerson200MinistriesItem[];
+  addableMinistries: GetPerson200AddableMinistriesItem[];
+  volunteersInAnotherChurch: boolean;
   canChangeChurchAccess: boolean;
-  canInviteToMinistry: boolean;
   churchAccess?: GetPerson200ChurchAccess;
 };
 

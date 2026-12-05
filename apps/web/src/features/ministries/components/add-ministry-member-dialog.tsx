@@ -60,7 +60,7 @@ function levelHint(level: AddMemberLevel): string {
 }
 
 /** The server's localized refusal, else a plain retry message. */
-function refusalMessage(error: unknown): string {
+export function refusalMessage(error: unknown): string {
   const body = isAxiosError<Partial<AddMinistryMember409>>(error)
     ? error.response?.data
     : undefined;
@@ -85,7 +85,11 @@ function Initials({ name }: InitialsProps) {
 }
 
 /** Level as two described options, so "Líder do ministério" never reads as a Role called "Líder". */
-function LevelOptions({ value, onChange, isChurchAdmin }: LevelOptionsProps) {
+export function LevelOptions({
+  value,
+  onChange,
+  isChurchAdmin,
+}: LevelOptionsProps) {
   const id = useId();
   if (!isChurchAdmin) {
     return (
@@ -137,14 +141,15 @@ function LevelOptions({ value, onChange, isChurchAdmin }: LevelOptionsProps) {
 }
 
 /** The Ministry's active Roles as toggle chips; the hint is the disabled add's reason. */
-function RoleChips({
+export function RoleChips({
   ministryId,
   value,
   onChange,
   optional,
   hintId,
 }: RoleChipsProps) {
-  const roles = useMinistryRoles({ ministryId }).data?.roles ?? [];
+  const rolesQuery = useMinistryRoles({ ministryId });
+  const roles = rolesQuery.data?.roles ?? [];
   const toggle = (roleId: string) =>
     onChange(
       value.includes(roleId)
@@ -162,7 +167,16 @@ function RoleChips({
           </span>
         ) : null}
       </legend>
-      {roles.length === 0 ? (
+      {rolesQuery.isPending ? (
+        // Chip-high, so the chips land without a jump and "no Roles" never flashes.
+        <Pending
+          label={m.invitations_invite_roles_loading()}
+          className="flex gap-2"
+        >
+          <Skeleton className="h-11 w-20 rounded-full md:h-9" />
+          <Skeleton className="h-11 w-20 rounded-full md:h-9" />
+        </Pending>
+      ) : roles.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           {m.ministry_add_member_no_roles()}
         </p>

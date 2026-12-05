@@ -87,7 +87,8 @@ function detail(
     name: 'Ana Souza',
     email: 'ana@example.com',
     canChangeChurchAccess: false,
-    canInviteToMinistry: true,
+    addableMinistries: [],
+    volunteersInAnotherChurch: false,
     ministries,
     ...overrides,
   };

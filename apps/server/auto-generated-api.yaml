@@ -28765,9 +28765,22 @@ paths:
                         - canEndMembership
                         - canChangeMinistryAccess
                       additionalProperties: false
-                  canChangeChurchAccess:
+                  addableMinistries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                      required:
+                        - id
+                        - name
+                      additionalProperties: false
+                  volunteersInAnotherChurch:
                     type: boolean
-                  canInviteToMinistry:
+                  canChangeChurchAccess:
                     type: boolean
                   churchAccess:
                     type: object
@@ -28791,8 +28804,9 @@ paths:
                   - name
                   - email
                   - ministries
+                  - addableMinistries
+                  - volunteersInAnotherChurch
                   - canChangeChurchAccess
-                  - canInviteToMinistry
                 additionalProperties: false
         "401":
           description: Default Response

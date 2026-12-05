@@ -51,6 +51,7 @@ const CHURCH_B = '92222222-2222-4222-8222-222222222222';
 let app: FastifyTypedInstance;
 let worshipId: string;
 let kidsId: string;
+let ushersId: string;
 
 beforeAll(async () => {
   app = await createFastify({
@@ -184,7 +185,8 @@ beforeEach(async () => {
   worshipId = (await buildMinistry({ db, churchId: CHURCH_A, name: 'Worship' }))
     .id;
   kidsId = (await buildMinistry({ db, churchId: CHURCH_A, name: 'Kids' })).id;
-  await buildMinistry({ db, churchId: CHURCH_A, name: 'Ushers' });
+  ushersId = (await buildMinistry({ db, churchId: CHURCH_A, name: 'Ushers' }))
+    .id;
   const archived = await buildMinistry({ db, churchId: CHURCH_A, name: 'Old' });
   const bMinistry = await buildMinistry({
     db,
@@ -647,7 +649,8 @@ describe('GET /people/{memberId}', () => {
       name: 'Sam Shared',
       email: 'shared@people.test',
       canChangeChurchAccess: true,
-      canInviteToMinistry: true,
+      addableMinistries: [{ id: ushersId, name: 'Ushers' }],
+      volunteersInAnotherChurch: false,
       churchAccess: { accessLevel: 'member', isLastAdmin: false },
     });
     expect(
@@ -708,6 +711,50 @@ describe('GET /people/{memberId}', () => {
     expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1);
     signIn('admin');
     expect((await get(member('both', CHURCH_B))).res.statusCode).toBe(404);
+  });
+
+  it('offers an admin every active Ministry the person is not in, by name, ended ones included', async () => {
+    signIn('admin');
+    const plain = await get(member('plain'));
+    expect(plain.body.addableMinistries).toEqual([
+      { id: kidsId, name: 'Kids' },
+      { id: ushersId, name: 'Ushers' },
+      { id: worshipId, name: 'Worship' },
+    ]);
+    const ended = await get(member('ended'));
+    expect(ended.body.addableMinistries).toEqual([
+      { id: kidsId, name: 'Kids' },
+      { id: ushersId, name: 'Ushers' },
+      { id: worshipId, name: 'Worship' },
+    ]);
+  });
+
+  it('offers a leader only the led Ministries the person is not in', async () => {
+    signIn('ml');
+    const kidsOnly = await get(member('kidsvol'));
+    expect(kidsOnly.body.addableMinistries).toEqual([
+      { id: worshipId, name: 'Worship' },
+    ]);
+    const inBoth = await get(member('shared'));
+    expect(inBoth.body.addableMinistries).toEqual([]);
+    signIn('wlkv');
+    // Volunteers in Kids, leads only Worship: Kids is never offered.
+    expect((await get(member('kidsvol'))).res.statusCode).toBe(404);
+    expect((await get(member('shared'))).body.addableMinistries).toEqual([]);
+  });
+
+  it('flags someone who volunteers in another Church without naming it', async () => {
+    signIn('admin');
+    const { res, body } = await get(member('both'));
+    expect(res.statusCode).toBe(200);
+    expect(body.volunteersInAnotherChurch).toBe(true);
+    const text = JSON.stringify(body);
+    expect(text).not.toContain('B Band');
+    expect(text).not.toContain(CHURCH_B);
+    expect(text).not.toContain('ppl-b');
+    expect((await get(member('retired'))).body.volunteersInAnotherChurch).toBe(
+      false,
+    );
   });
 
   it('refuses a volunteer, plain member and anonymous caller', async () => {

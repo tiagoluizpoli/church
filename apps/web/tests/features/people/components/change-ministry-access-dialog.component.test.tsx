@@ -85,7 +85,8 @@ function detail(ministries = [card()], isSelf = false): GetPerson200 {
     name: 'Ana Souza',
     email: 'ana@example.com',
     canChangeChurchAccess: false,
-    canInviteToMinistry: false,
+    addableMinistries: [],
+    volunteersInAnotherChurch: false,
     churchAccess: { accessLevel: 'member', isLastAdmin: false, isSelf },
     ministries,
   };

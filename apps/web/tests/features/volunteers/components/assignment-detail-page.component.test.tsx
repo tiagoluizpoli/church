@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { QueryClient } from '@tanstack/react-query';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { toast } from 'sonner';
@@ -205,31 +205,111 @@ describe('AssignmentDetailPage', () => {
     expect(link).toHaveAttribute('href', '/app/my-schedule/kids/cycle-1');
   });
 
-  it('opens the swap sheet with hint, prompt, limit and the stays-line, then sends', async () => {
+  const REASON = 'Family trip that weekend';
+
+  /** Opens the sheet and types a reason; resolves on the reason step. */
+  async function typeReason(
+    user: ReturnType<typeof userEvent.setup>,
+    reason = REASON,
+  ) {
+    await user.click(
+      await screen.findByRole('button', { name: 'Ask to swap' }),
+    );
+    await user.type(screen.getByLabelText("Why can't you serve?"), reason);
+  }
+
+  async function sendWithReason(
+    user: ReturnType<typeof userEvent.setup>,
+    reason = REASON,
+  ) {
+    await typeReason(user, reason);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+  }
+
+  it('asks only why, with the event and date, a live minimum hint and who sees it', async () => {
     api.getAssignmentDetail.mockResolvedValue(DETAIL);
-    api.raiseSwapRequest.mockResolvedValue({});
     const user = userEvent.setup();
     renderPage();
     await user.click(
       await screen.findByRole('button', { name: 'Ask to swap' }),
     );
+    const dialog = screen.getByRole('dialog', { name: 'Ask to swap' });
     expect(
-      screen.getByText(
-        'Find someone to take your place first, then tell your leader who.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText('Who will take your place?')).toBeVisible();
-    expect(screen.getByText('Optional · 0 / 500 characters')).toBeVisible();
-    expect(
-      screen.getByText('Your Assignment stays until your leader changes it.'),
+      within(dialog).getByText('Sunday Service · Mon 12 Oct · 10:00–12:00'),
     ).toBeVisible();
-    await user.type(screen.getByLabelText('Who will take your place?'), 'Joao');
+    const reason = screen.getByLabelText("Why can't you serve?");
+    expect(reason).toHaveAccessibleDescription(
+      "Write at least 10 characters · 10 to go Only the ministry's leaders see this.",
+    );
+    expect(screen.queryByText(/take your place/)).toBeNull();
+    const next = screen.getByRole('button', { name: 'Continue' });
+    expect(next).toBeDisabled();
+    // Trimmed: spaces never count towards the minimum.
+    await user.type(reason, '  Trip   ');
+    expect(
+      screen.getByText('Write at least 10 characters · 6 to go'),
+    ).toBeVisible();
+    expect(next).toBeDisabled();
+    await user.type(reason, 'abroad');
+    expect(screen.getByText('13 / 500 characters')).toBeVisible();
+    expect(next).toBeEnabled();
+    expect(api.raiseSwapRequest).not.toHaveBeenCalled();
+  });
+
+  it('confirms calmly, naming the leader, quoting the reason, then sends the trimmed reason', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    api.raiseSwapRequest.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderPage();
+    await typeReason(user, `  ${REASON}  `);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Send the request?' });
+    expect(
+      within(dialog).getByText('Sunday Service · Mon 12 Oct · 10:00–12:00'),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'This lets Ana Leader know. You stay on the schedule until Ana Leader changes it.',
+      ),
+    ).toBeVisible();
+    expect(within(dialog).getByText('Your reason')).toBeVisible();
+    expect(within(dialog).getByText(REASON)).toBeVisible();
+    expect(screen.queryByLabelText("Why can't you serve?")).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     await waitFor(() =>
       expect(api.raiseSwapRequest).toHaveBeenCalledWith('a-1', {
-        note: 'Joao',
+        note: REASON,
       }),
     );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('says "your leader" on the confirmation when the Assignment has no leader', async () => {
+    api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, leaderName: null });
+    const user = userEvent.setup();
+    renderPage();
+    await typeReason(user);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText(
+        'This lets your leader know. You stay on the schedule until they change it.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('goes Back to the reason with the text kept', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    const user = userEvent.setup();
+    renderPage();
+    await typeReason(user);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('dialog', { name: 'Ask to swap' })).toBeVisible();
+    expect(screen.getByLabelText("Why can't you serve?")).toHaveValue(REASON);
+    expect(api.raiseSwapRequest).not.toHaveBeenCalled();
   });
 
   it('busies only the send button while the swap request is in flight', async () => {
@@ -237,15 +317,12 @@ describe('AssignmentDetailPage', () => {
     api.raiseSwapRequest.mockReturnValue(new Promise(() => {}));
     const user = userEvent.setup();
     renderPage();
-    await user.click(
-      await screen.findByRole('button', { name: 'Ask to swap' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await sendWithReason(user);
     const sending = await screen.findByRole('button', { name: /Sending/ });
     expect(sending).toBeDisabled();
     expect(sending.querySelector('svg.animate-spin')).not.toBeNull();
-    expect(screen.getByLabelText('Who will take your place?')).toBeEnabled();
-    expect(screen.getByText('Sunday Service')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
+    expect(screen.getByText(REASON)).toBeVisible();
   });
 
   it('hides the entry once the Shift has started', async () => {
@@ -258,85 +335,151 @@ describe('AssignmentDetailPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the waiting state with the note and hides the entry while a request is open', async () => {
-    api.getAssignmentDetail.mockResolvedValue({
-      ...DETAIL,
-      swapRequest: {
-        id: 's-1',
-        status: 'open',
-        note: 'Joao will cover',
-        reply: null,
-        raisedAt: '2026-10-01T10:00:00.000Z',
-      },
-    });
+  const OPEN = {
+    id: 's-1',
+    status: 'open',
+    note: REASON,
+    reply: null,
+    raisedAt: '2026-10-01T10:00:00.000Z',
+    keptAt: null,
+  } as const;
+
+  /** The banner's progress steps, in order, with the one still to come marked. */
+  const progress = () =>
+    within(screen.getByRole('list', { name: 'Request progress' }))
+      .getAllByRole('listitem')
+      .map(
+        (step) =>
+          `${step.textContent}${step.getAttribute('aria-current') === 'step' ? ' (next)' : ''}`,
+      );
+
+  it('shows the sent banner: the reason, still scheduled until the leader acts, sent → decision, withdraw', async () => {
+    api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, swapRequest: OPEN });
     renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'Swap request sent',
+    });
+    expect(progress()).toEqual(['Sent', "Leader's decision (next)"]);
     expect(
-      await screen.findByText('Swap requested · waiting for your leader'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "You're still on the schedule until your leader confirms who covers.",
+      within(banner).getByText(
+        'You stay on the schedule until Ana Leader changes it.',
       ),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Your note: Joao will cover')).toBeInTheDocument();
+    ).toBeVisible();
+    expect(within(banner).getByText(REASON)).toBeVisible();
+    expect(
+      within(banner).getByRole('button', { name: 'Withdraw request' }),
+    ).toBeVisible();
+    expect(within(banner).queryByText(/earlier request/)).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Ask to swap' }),
     ).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['covered', null, 'Swap request covered · your leader made the change'],
-    ['kept', 'Please stay', 'Swap request kept · your leader kept you on'],
-    ['expired', null, 'Swap request expired · the shift has started'],
-  ] as const)('shows the %s state, with no note and no waiting line', async (status, reply, line) => {
+  it('says "your leader" in the sent banner when the Assignment has no leader', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      leaderName: null,
+      swapRequest: OPEN,
+    });
+    renderPage();
+    expect(
+      await screen.findByText(
+        'You stay on the schedule until your leader changes it.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows the kept banner with the leader’s message and the ask again', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,
       swapRequest: {
-        id: 's-1',
-        status,
-        note: 'Joao will cover',
-        reply,
-        raisedAt: '2026-10-01T10:00:00.000Z',
+        ...OPEN,
+        status: 'kept',
+        reply: 'Please stay',
+        keptAt: '2026-10-03T12:00:00.000Z',
       },
     });
     renderPage();
-    expect(await screen.findByText(line)).toBeInTheDocument();
-    expect(screen.queryByText(/waiting for your leader/)).toBeNull();
-    expect(screen.queryByText(/still on the schedule/)).toBeNull();
-    expect(screen.queryByText(/Your note/)).toBeNull();
-    if (reply)
-      expect(
-        screen.getByText(`Reply from your leader: ${reply}`),
-      ).toBeInTheDocument();
+    const banner = await screen.findByRole('region', {
+      name: 'Ana Leader kept you on the schedule',
+    });
+    expect(progress()).toEqual(['Sent', 'Kept']);
+    expect(
+      within(banner).getByText('Message from your leader: Please stay'),
+    ).toBeVisible();
+    expect(within(banner).queryByText(REASON)).toBeNull();
+    expect(
+      within(banner).queryByRole('button', { name: 'Withdraw request' }),
+    ).toBeNull();
+    expect(
+      screen.getByText("Still can't make it? You can ask again."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Ask to swap' }),
+    ).toBeInTheDocument();
   });
 
-  it('offers Ask to swap again straight after a kept request', async () => {
+  it('shows the kept banner without a message line when the leader left none', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,
+      leaderName: null,
       swapRequest: {
-        id: 's-1',
+        ...OPEN,
         status: 'kept',
-        note: null,
-        reply: 'Please stay',
-        raisedAt: '2026-10-01T10:00:00.000Z',
+        keptAt: '2026-10-03T12:00:00.000Z',
       },
     });
     renderPage();
     expect(
-      await screen.findByRole('button', { name: 'Ask to swap' }),
-    ).toBeInTheDocument();
+      await screen.findByRole('region', {
+        name: 'Your leader kept you on the schedule',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByText(/Message from your leader/)).toBeNull();
+  });
+
+  it('shows the sent banner with a line that the earlier one was kept after asking again', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, keptAt: '2026-10-03T12:00:00.000Z' },
+    });
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'Swap request sent',
+    });
+    expect(progress()).toEqual(['Sent', "Leader's decision (next)"]);
+    // 12:00Z is 09:00 in São Paulo, Saturday 3 Oct.
+    expect(
+      within(banner).getByText('Your earlier request was kept on Sat 3 Oct.'),
+    ).toBeVisible();
+    expect(within(banner).getByText(REASON)).toBeVisible();
+    expect(
+      within(banner).getByRole('button', { name: 'Withdraw request' }),
+    ).toBeVisible();
+    expect(screen.queryByText(/You can ask again/)).toBeNull();
+  });
+
+  it('shows the expired banner as before, with no reason, progress or withdraw', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, status: 'expired' },
+    });
+    renderPage();
+    expect(
+      await screen.findByText('Swap request expired · the shift has started'),
+    ).toBeVisible();
+    expect(screen.queryByText(REASON)).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Request progress' })).toBeNull();
+    expect(screen.queryByText(/stay on the schedule/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Withdraw request' }),
+    ).toBeNull();
   });
 
   it('offers Ask to swap again after a withdrawn request', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,
-      swapRequest: {
-        id: 's-1',
-        status: 'withdrawn',
-        note: null,
-        reply: null,
-        raisedAt: '2026-10-01T10:00:00.000Z',
-      },
+      swapRequest: { ...OPEN, status: 'withdrawn' },
     });
     renderPage();
     expect(
@@ -345,15 +488,7 @@ describe('AssignmentDetailPage', () => {
     expect(screen.queryByText(/Swap request/)).toBeNull();
   });
 
-  const OPEN = {
-    id: 's-1',
-    status: 'open',
-    note: 'Joao will cover',
-    reply: null,
-    raisedAt: '2026-10-01T10:00:00.000Z',
-  } as const;
-
-  it('withdraws after one confirm and returns to the no-request state', async () => {
+  it('withdraws after one short confirm and returns to the no-request state', async () => {
     api.getAssignmentDetail
       .mockResolvedValueOnce({ ...DETAIL, swapRequest: OPEN })
       .mockResolvedValue(DETAIL);
@@ -363,6 +498,9 @@ describe('AssignmentDetailPage', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Withdraw request' }),
     );
+    expect(
+      screen.getByRole('alertdialog', { name: 'Withdraw your swap request?' }),
+    ).toBeVisible();
     expect(api.withdrawSwapRequest).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     await waitFor(() =>
@@ -371,9 +509,21 @@ describe('AssignmentDetailPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Ask to swap' }),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Swap request sent')).not.toBeInTheDocument();
+  });
+
+  it('keeps the request when the withdraw confirm is dismissed', async () => {
+    api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, swapRequest: OPEN });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Withdraw request' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Keep request' }));
+    expect(api.withdrawSwapRequest).not.toHaveBeenCalled();
     expect(
-      screen.queryByText('Swap requested · waiting for your leader'),
-    ).not.toBeInTheDocument();
+      screen.getByRole('region', { name: 'Swap request sent' }),
+    ).toBeVisible();
   });
 
   it('refetches the current state when the request was already closed', async () => {
@@ -420,10 +570,7 @@ describe('AssignmentDetailPage', () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await user.click(
-      await screen.findByRole('button', { name: 'Ask to swap' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await sendWithReason(user);
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
         'This Shift has already started.',
@@ -433,6 +580,29 @@ describe('AssignmentDetailPage', () => {
     await waitFor(() =>
       expect(api.getAssignmentDetail).toHaveBeenCalledTimes(2),
     );
+  });
+
+  it('keeps the sheet open with the server message on a refused reason', async () => {
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    api.raiseSwapRequest.mockRejectedValue(
+      new AxiosError('bad', '400', undefined, undefined, {
+        status: 400,
+        data: {
+          error: 'SWAP_REQUEST_REASON_TOO_SHORT',
+          message: 'The reason needs at least 10 characters.',
+        },
+        statusText: '',
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await sendWithReason(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The reason needs at least 10 characters.',
+    );
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('closes the sheet and refetches when the Assignment is gone (404)', async () => {
@@ -448,15 +618,50 @@ describe('AssignmentDetailPage', () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await user.click(
-      await screen.findByRole('button', { name: 'Ask to swap' }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await sendWithReason(user);
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(api.getAssignmentDetail).toHaveBeenCalledTimes(2),
     );
+  });
+
+  it('asks in pt-BR: the reason, who sees it and the calm confirmation', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      await screen.findByRole('button', { name: 'Pedir troca' }),
+    );
+    await user.type(
+      screen.getByLabelText('Por que você não pode servir?'),
+      'Consulta médica',
+    );
+    expect(screen.getByText('Só os líderes do ministério veem.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Continuar' }));
+    expect(
+      screen.getByText(
+        'Isso avisa Ana Leader. Você continua escalado até Ana Leader mudar a escala.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Enviar pedido' })).toBeVisible();
+  });
+
+  it('shows the sent banner and Desistir do pedido in pt-BR', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, swapRequest: OPEN });
+    renderPage();
+    expect(
+      await screen.findByRole('region', { name: 'Pedido de troca enviado' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Você continua escalado até Ana Leader mudar a escala.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Desistir do pedido' }),
+    ).toBeVisible();
   });
 
   it('shows the stale-link message with a way back on 404', async () => {

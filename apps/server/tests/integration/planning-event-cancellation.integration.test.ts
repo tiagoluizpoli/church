@@ -510,6 +510,7 @@ describe('a SwapRequest raised while confirm runs', () => {
       churchId: sunday.churchId,
       userId: UserId.from(sunday.bia.userId),
       assignmentId: AssignmentId.from(sunday.biaService.assignment.id),
+      note: 'Vou viajar nesse domingo',
     };
     const confirm = {
       churchId: sunday.churchId,

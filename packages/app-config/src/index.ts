@@ -62,7 +62,11 @@ export const appConfigSchema = z.object({
      */
     emailIdempotencyRetentionMs: positiveInt,
   }),
-  swapRequest: z.object({ noteMaxLength: positiveInt }),
+  swapRequest: z.object({
+    /** The reason (the request's note) needs at least this many trimmed characters. */
+    noteMinLength: positiveInt,
+    noteMaxLength: positiveInt,
+  }),
   availability: z.object({
     /** How long a Schedule must wait between reminders. */
     reminderCooldownMs: positiveInt,
@@ -143,7 +147,7 @@ export const appConfig = appConfigSchema.parse({
     processingLeaseMs: 10 * MINUTE_MS,
     emailIdempotencyRetentionMs: DAY_MS,
   },
-  swapRequest: { noteMaxLength: 500 },
+  swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
   availability: { reminderCooldownMs: DAY_MS },
   notifications: {
     email: { enabled: true },

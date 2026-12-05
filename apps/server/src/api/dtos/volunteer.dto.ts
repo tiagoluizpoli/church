@@ -316,6 +316,7 @@ export const assignmentDetailResponseSchema = z.object({
       note: z.string().nullable(),
       reply: z.string().nullable(),
       raisedAt: instantSchema,
+      keptAt: instantSchema.nullable(),
     })
     .nullable(),
 });

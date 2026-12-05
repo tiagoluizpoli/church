@@ -26,9 +26,11 @@ import {
   errorResponseSchema,
 } from '../dtos/error-response.dto';
 import {
+  invitationListItemResponseSchema,
   invitationListMapper,
   invitationListQuerystringSchema,
   invitationListResponseSchema,
+  invitationReadParamsSchema,
 } from '../dtos/invitation-list.dto';
 import { withPageLimit } from '../dtos/page-limit.dto';
 import { RefusalError } from '../utils/refusal-error';
@@ -111,6 +113,41 @@ export class InvitationController implements FastifyController {
           limit,
         });
         return reply.send(invitationListMapper.toResponse(page));
+      },
+    );
+
+    app.get(
+      '/:kind/:id',
+      {
+        schema: {
+          tags: ['invitations'],
+          operationId: 'getInvitation',
+          summary: 'Read one invitation',
+          description:
+            "Read one offer of the Active Church by its row identity `(kind, id)`, in any status, accepted included. It carries the list row's facts: Roles, inviter, when it was created and expires, the email delivery state, the last email actually sent, the last resend actually sent (absent if never resent), the display status, the closure facts that were recorded (actor, time, reason; for an accepted offer, who accepted and when), and the caller's `canResend`/`canRevoke`. The scope matches the list: a ChurchAdmin reads every Ministry offer and admin Church grant with the Church access level; a Ministry leader reads only Ministry offers in the Ministries they lead, never the Church-wide level. A missing, other-Church or out-of-scope offer is the same 404.",
+          params: invitationReadParamsSchema,
+          response: {
+            200: invitationListItemResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const caller = requestCaller({ request });
+        const scope = await resolveLeadershipScope({
+          authorityGuard: this.authorityGuard,
+          request,
+        });
+        const { kind, id } = request.params;
+        const invitation = await this.invitationListManager.get({
+          ...caller,
+          scope,
+          kind,
+          id,
+        });
+        if (!invitation) throw new RefusalError({ code: 'NOT_FOUND' });
+        return reply.send(invitationListMapper.toItemResponse(invitation));
       },
     );
 

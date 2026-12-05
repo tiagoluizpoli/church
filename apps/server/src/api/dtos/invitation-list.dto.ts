@@ -47,6 +47,8 @@ export const invitationListItemResponseSchema = z.object({
   }),
   /** The latest email actually sent for this offer, even if a later attempt failed; null when unknown. */
   lastSentAt: instantSchema.nullable(),
+  /** That latest sent email, when it was a resend rather than the first email; absent if never resent. */
+  lastResentAt: instantSchema.optional(),
   /** Server-derived: the caller may resend this stored-pending offer, expired included. */
   canResend: z.boolean(),
   /** Server-derived: the caller may revoke this stored-pending offer, expired included. */
@@ -87,9 +89,22 @@ export const invitationListQuerystringSchema = z.object({
     .optional(),
 });
 
+/** One invitation, addressed by its tagged row identity. */
+export const invitationReadParamsSchema = z.object({
+  kind: z.enum(INVITATION_LIST_KIND_OPTIONS),
+  id: z.string().min(1),
+});
+
 function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
-  const { createdAt, expiresAt, emailDelivery, closure, lastSentAt, ...rest } =
-    item;
+  const {
+    createdAt,
+    expiresAt,
+    emailDelivery,
+    closure,
+    lastSentAt,
+    lastResentAt,
+    ...rest
+  } = item;
   return {
     ...rest,
     closure: closure && {
@@ -97,6 +112,7 @@ function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
       at: closure.at ? fromDate({ date: closure.at }) : undefined,
     },
     lastSentAt: lastSentAt ? fromDate({ date: lastSentAt }) : null,
+    lastResentAt: lastResentAt ? fromDate({ date: lastResentAt }) : undefined,
     createdAt: fromDate({ date: createdAt }),
     expiresAt: fromDate({ date: expiresAt }),
     emailDelivery: {
@@ -109,6 +125,7 @@ function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
 }
 
 export const invitationListMapper = {
+  toItemResponse,
   toResponse(page: InvitationListPage) {
     return {
       items: page.items.map(toItemResponse),

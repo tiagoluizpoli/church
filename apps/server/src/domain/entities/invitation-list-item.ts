@@ -99,6 +99,8 @@ export interface InvitationListItem {
   emailDelivery: InvitationEmailDelivery;
   /** The latest email attempt actually sent for this offer, even if a later one failed; absent when unknown. */
   lastSentAt?: Date;
+  /** That latest sent email, when it was a resend rather than the first email; absent if never resent. */
+  lastResentAt?: Date;
   /** The caller may resend this stored-pending offer (expired included) within their authority. */
   canResend: boolean;
   /** The caller may revoke this stored-pending offer (expired included) within their authority. */

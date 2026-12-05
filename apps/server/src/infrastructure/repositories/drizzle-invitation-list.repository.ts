@@ -25,7 +25,9 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import type {
+  GetInvitationInput,
   InvitationListRepository,
   ListInvitationsInput,
 } from '../../domain/contracts/infrastructure/invitation-list.repository';
@@ -51,6 +53,7 @@ import type {
   ClosureFacts,
   ClosuresInput,
   CountScopeInput,
+  DecorateInput,
   DeliveryFacts,
   DeliveryLookupInput,
   DrizzleInvitationListRepositoryInput,
@@ -174,45 +177,7 @@ export class DrizzleInvitationListRepository
       .slice(0, limit + 1);
     const page = merged.slice(0, limit);
 
-    const ministryPage = page.filter((row) => row.kind === 'ministry');
-    const [roles, { latest: deliveries, lastSent }, closures] =
-      await Promise.all([
-        this.rolesByInvitation({ ids: ministryPage.map((r) => r.id) }),
-        this.latestDeliveries({
-          churchId,
-          ministryInvitationIds: ministryPage.map((row) => row.id),
-          churchInvitationIds: page
-            .filter((row) => row.kind === 'church')
-            .map((row) => row.id),
-          pairedParents: new Map(
-            ministryPage.flatMap((row) =>
-              row.churchInvitationId ? [[row.id, row.churchInvitationId]] : [],
-            ),
-          ),
-        }),
-        this.closures({ churchId, rows: page }),
-      ]);
-
-    const items: InvitationListRow[] = page.map(
-      ({ closureFacts: _facts, ...row }) => ({
-        ...row,
-        // A leader must not learn the Church-wide grant behind a paired offer.
-        churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
-        churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
-        roles: roles.get(row.id) ?? [],
-        displayStatus:
-          row.status === 'pending'
-            ? row.expiresAt.getTime() <= now.getTime()
-              ? 'expired'
-              : 'pending'
-            : DISPLAY_STATUS[row.status],
-        closure: closures.get(`${row.kind}:${row.id}`),
-        emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
-          state: 'unavailable',
-        },
-        lastSentAt: lastSent.get(`${row.kind}:${row.id}`),
-      }),
-    );
+    const items = await this.decorate({ churchId, isAdmin, now, rows: page });
     const last = items.at(-1);
     return {
       items,
@@ -227,6 +192,84 @@ export class DrizzleInvitationListRepository
             })
           : undefined,
     };
+  }
+
+  async get({
+    churchId,
+    scope,
+    kind,
+    id,
+    now,
+  }: GetInvitationInput): Promise<InvitationListRow | undefined> {
+    const isAdmin = scope.kind === 'church';
+    // Ministry ids are UUIDs; anything else cannot exist, and must not reach the query.
+    if (kind === 'ministry' && !z.uuid().safeParse(id).success) return;
+    // Standalone admin grants are never visible to a Ministry leader.
+    if (kind === 'church' && !isAdmin) return;
+    const query = {
+      churchId,
+      limit: 1,
+      filters: { status: 'any' as const },
+      now,
+      id,
+    };
+    const [row] =
+      kind === 'ministry'
+        ? await this.ministryOffers({
+            ...query,
+            ministryIds: isAdmin ? undefined : scope.ministryIds,
+          })
+        : await this.adminChurchGrants(query);
+    if (!row) return;
+    const [item] = await this.decorate({ churchId, isAdmin, now, rows: [row] });
+    return item;
+  }
+
+  /** Adds each row's roles, deliveries and closure, hiding Church-wide facts from a leader. */
+  private async decorate({
+    churchId,
+    isAdmin,
+    now,
+    rows,
+  }: DecorateInput): Promise<InvitationListRow[]> {
+    const ministryPage = rows.filter((row) => row.kind === 'ministry');
+    const [roles, { latest: deliveries, lastSent, lastResent }, closures] =
+      await Promise.all([
+        this.rolesByInvitation({ ids: ministryPage.map((r) => r.id) }),
+        this.latestDeliveries({
+          churchId,
+          ministryInvitationIds: ministryPage.map((row) => row.id),
+          churchInvitationIds: rows
+            .filter((row) => row.kind === 'church')
+            .map((row) => row.id),
+          pairedParents: new Map(
+            ministryPage.flatMap((row) =>
+              row.churchInvitationId ? [[row.id, row.churchInvitationId]] : [],
+            ),
+          ),
+        }),
+        this.closures({ churchId, rows }),
+      ]);
+
+    return rows.map(({ closureFacts: _facts, ...row }) => ({
+      ...row,
+      // A leader must not learn the Church-wide grant behind a paired offer.
+      churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
+      churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
+      roles: roles.get(row.id) ?? [],
+      displayStatus:
+        row.status === 'pending'
+          ? row.expiresAt.getTime() <= now.getTime()
+            ? 'expired'
+            : 'pending'
+          : DISPLAY_STATUS[row.status],
+      closure: closures.get(`${row.kind}:${row.id}`),
+      emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
+        state: 'unavailable',
+      },
+      lastSentAt: lastSent.get(`${row.kind}:${row.id}`),
+      lastResentAt: lastResent.get(`${row.kind}:${row.id}`),
+    }));
   }
 
   /** Per-status totals for the whole scope in one aggregate per offer table; the filters and cursor never apply. */
@@ -424,6 +467,7 @@ export class DrizzleInvitationListRepository
     ministryIds,
     filters,
     now,
+    id,
   }: MinistryQueryInput) {
     const rows = await getClient({ db: this.db })
       .select({
@@ -458,6 +502,7 @@ export class DrizzleInvitationListRepository
       .where(
         and(
           eq(ministryInvitation.churchId, churchId),
+          id ? eq(ministryInvitation.id, id) : undefined,
           filters.status === 'any'
             ? undefined
             : eq(ministryInvitation.status, STORED_STATUS[filters.status]),
@@ -538,6 +583,7 @@ export class DrizzleInvitationListRepository
     position,
     filters,
     now,
+    id,
   }: KindQueryInput) {
     const rows = await getClient({ db: this.db })
       .select({
@@ -561,6 +607,7 @@ export class DrizzleInvitationListRepository
       .where(
         and(
           eq(churchInvitation.organizationId, churchId),
+          id ? eq(churchInvitation.id, id) : undefined,
           filters.status === 'any'
             ? undefined
             : eq(churchInvitation.status, STORED_STATUS[filters.status]),
@@ -662,11 +709,12 @@ export class DrizzleInvitationListRepository
   }: DeliveryLookupInput): Promise<DeliveryFacts> {
     const latest = new Map<string, InvitationEmailDelivery>();
     const lastSent = new Map<string, Date>();
+    const lastResent = new Map<string, Date>();
     const offerIds = [
       ...new Set([...churchInvitationIds, ...pairedParents.values()]),
     ];
     const subjectIds = [...ministryInvitationIds, ...offerIds];
-    if (subjectIds.length === 0) return { latest, lastSent };
+    if (subjectIds.length === 0) return { latest, lastSent, lastResent };
 
     const subject = outboxInvitationSubject(outboxMessage.payload);
     // Mirrors the rows `projectInvitationEmailDelivery` reads as sent with a time.
@@ -687,6 +735,11 @@ export class DrizzleInvitationListRepository
         rank: sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${newestFirst})`.as(
           'rank',
         ),
+        // 1 only for a subject's first email; any later row is a resend.
+        firstRank:
+          sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${outboxMessage.createdAt} ASC, ${outboxMessage.id} ASC)`.as(
+            'first_rank',
+          ),
         sentRank:
           sql<number>`row_number() OVER (PARTITION BY ${subject}, ${isSent} ORDER BY ${newestFirst})`.as(
             'sent_rank',
@@ -743,10 +796,13 @@ export class DrizzleInvitationListRepository
           delivery.state === 'sent' &&
           delivery.sentAt &&
           !lastSent.has(subject)
-        )
+        ) {
           lastSent.set(subject, delivery.sentAt);
+          if (Number(row.firstRank) > 1)
+            lastResent.set(subject, delivery.sentAt);
+        }
       }
     }
-    return { latest, lastSent };
+    return { latest, lastSent, lastResent };
   }
 }

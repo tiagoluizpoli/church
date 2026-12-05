@@ -51,6 +51,7 @@ import type {
   NavNode,
   NavTreeProps,
   RailSlot,
+  RailWalkInput,
   ResolveBreadcrumbLabelInput,
 } from '@/components/app-shell.types';
 import {
@@ -148,14 +149,9 @@ const NAV_MODULES: NavModule[] = [
   },
 ];
 
-function groupOf(
-  id: string,
-  label: () => string,
-  level: 1 | 2,
-  children: NavNode[],
-): NavGroupNode[] {
-  // A group with no visible items is not rendered.
-  return children.length > 0 ? [{ id, label, level, children }] : [];
+// A group with no visible items is not rendered.
+function groupOf(group: NavGroupNode): NavGroupNode[] {
+  return group.children.length > 0 ? [group] : [];
 }
 
 // The one nav tree: Início, the Core, then one group per Module that is on.
@@ -164,12 +160,12 @@ function buildNavTree(capabilities: CallerCapabilities): NavNode[] {
     entries.filter((entry) => entry.isVisible(capabilities));
   return [
     HOME_ENTRY,
-    ...groupOf(
-      'church',
-      () => m.nav_group_church(),
-      1,
-      visible(CHURCH_ENTRIES),
-    ),
+    ...groupOf({
+      id: 'church',
+      label: () => m.nav_group_church(),
+      level: 1,
+      children: visible(CHURCH_ENTRIES),
+    }),
     ...NAV_MODULES.filter((module) => module.isOn()).flatMap((module) => {
       const mine = visible(module.mine);
       const manage = visible(module.manage);
@@ -178,15 +174,20 @@ function buildNavTree(capabilities: CallerCapabilities): NavNode[] {
         mine.length > 0 && manage.length > 0
           ? [
               ...mine,
-              ...groupOf(
-                `${module.id}-manage`,
-                () => m.nav_group_management(),
-                2,
-                manage,
-              ),
+              ...groupOf({
+                id: `${module.id}-manage`,
+                label: () => m.nav_group_management(),
+                level: 2,
+                children: manage,
+              }),
             ]
           : [...mine, ...manage];
-      return groupOf(module.id, module.label, 1, children);
+      return groupOf({
+        id: module.id,
+        label: module.label,
+        level: 1,
+        children,
+      });
     }),
   ];
 }
@@ -203,7 +204,7 @@ function flattenEntries(nodes: NavNode[]): NavEntry[] {
 // before a sub-group. Never a line first, never two stacked.
 function flattenForRail(nodes: NavNode[]): RailSlot[] {
   const slots: RailSlot[] = [];
-  const walk = (list: NavNode[], subGroup: string | null) => {
+  const walk = ({ nodes: list, subGroup }: RailWalkInput) => {
     for (const node of list) {
       if (!isGroupNode(node)) {
         slots.push({ kind: 'item', entry: node, subGroup });
@@ -212,10 +213,13 @@ function flattenForRail(nodes: NavNode[]): RailSlot[] {
       const last = slots.at(-1);
       if (last?.kind === 'rule') last.strong ||= node.level === 1;
       else if (last) slots.push({ kind: 'rule', strong: node.level === 1 });
-      walk(node.children, node.level === 2 ? node.label() : null);
+      walk({
+        nodes: node.children,
+        subGroup: node.level === 2 ? node.label() : null,
+      });
     }
   };
-  walk(nodes, null);
+  walk({ nodes, subGroup: null });
   return slots;
 }
 

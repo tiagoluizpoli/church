@@ -48,6 +48,12 @@ export type RailSlot =
   | { kind: 'item'; entry: NavEntry; subGroup: string | null }
   | { kind: 'rule'; strong: boolean };
 
+export interface RailWalkInput {
+  nodes: NavNode[];
+  /** The level-2 heading the items sit under, if any. */
+  subGroup: string | null;
+}
+
 export interface IsOpaqueIdSegmentInput {
   segment: string;
 }

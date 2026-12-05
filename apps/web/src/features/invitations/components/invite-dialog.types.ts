@@ -51,14 +51,10 @@ export interface FieldErrors {
 }
 
 export interface InviteDialogProps {
-  /** Prefills the email on every opening. */
-  initialEmail?: string;
   /**
    * Chooses this Ministry on every opening (a Ministry's Membros tab). It
    * implies Ministry offers only: an Admin invitation would drop it.
    */
   initialMinistryId?: string;
-  /** Ministry offers only: no Admin invitation option (People entry point). */
-  ministryOnly?: boolean;
   onSuccess?: () => void;
 }

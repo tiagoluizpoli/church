@@ -208,12 +208,10 @@ export function RolePicker({
  * A failed send keeps every input for a retry.
  */
 export function InviteDialog({
-  initialEmail,
   initialMinistryId,
-  ministryOnly: ministryOnlyProp = false,
   onSuccess,
 }: InviteDialogProps = {}) {
-  const ministryOnly = ministryOnlyProp || initialMinistryId !== undefined;
+  const ministryOnly = initialMinistryId !== undefined;
   const { isChurchAdmin } = useCallerCapabilities();
   const { churchTimezone } = useTimezone();
   const queryClient = useQueryClient();
@@ -316,7 +314,6 @@ export function InviteDialog({
         type="button"
         size={isMobile ? 'touch' : 'default'}
         onClick={() => {
-          if (initialEmail !== undefined) setEmail(initialEmail);
           if (
             initialMinistryId !== undefined &&
             initialMinistryId !== ministryId
@@ -328,9 +325,7 @@ export function InviteDialog({
           setOpen(true);
         }}
       >
-        {ministryOnlyProp
-          ? m.people_invite_open()
-          : m.invitations_invite_open()}
+        {m.invitations_invite_open()}
       </Button>
       <ResponsiveFormSurface
         open={open}

@@ -75,7 +75,8 @@ function detail(churchAccess: Partial<ChurchAccess> = {}): GetPerson200 {
     name: 'Ana Souza',
     email: 'ana@example.com',
     canChangeChurchAccess: true,
-    canInviteToMinistry: false,
+    addableMinistries: [],
+    volunteersInAnotherChurch: false,
     churchAccess: {
       accessLevel: 'member',
       isLastAdmin: false,

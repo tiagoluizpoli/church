@@ -60,7 +60,7 @@ function levelHint(level: AddMemberLevel): string {
 }
 
 /** The server's localized refusal, else a plain retry message. */
-function refusalMessage(error: unknown): string {
+export function refusalMessage(error: unknown): string {
   const body = isAxiosError<Partial<AddMinistryMember409>>(error)
     ? error.response?.data
     : undefined;
@@ -85,7 +85,11 @@ function Initials({ name }: InitialsProps) {
 }
 
 /** Level as two described options, so "Líder do ministério" never reads as a Role called "Líder". */
-function LevelOptions({ value, onChange, isChurchAdmin }: LevelOptionsProps) {
+export function LevelOptions({
+  value,
+  onChange,
+  isChurchAdmin,
+}: LevelOptionsProps) {
   const id = useId();
   if (!isChurchAdmin) {
     return (
@@ -137,7 +141,7 @@ function LevelOptions({ value, onChange, isChurchAdmin }: LevelOptionsProps) {
 }
 
 /** The Ministry's active Roles as toggle chips; the hint is the disabled add's reason. */
-function RoleChips({
+export function RoleChips({
   ministryId,
   value,
   onChange,

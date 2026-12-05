@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
-import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { AddToMinistryDialog } from '@/features/people/components/add-to-ministry-dialog';
 import { ChurchAccessControl } from '@/features/people/components/church-access-control';
 import { MinistryCard } from '@/features/people/components/ministry-card';
 import { usePerson } from '@/features/people/people-queries';
@@ -27,9 +27,6 @@ export function MemberDetail({ person }: MemberDetailProps) {
           {person.name}
         </h1>
         <p className="break-all text-muted-foreground">{person.email}</p>
-        {person.canInviteToMinistry ? (
-          <InviteDialog initialEmail={person.email} ministryOnly />
-        ) : null}
       </header>
       {churchAccess ? (
         <section aria-labelledby="people-church-access" className="space-y-2">
@@ -57,9 +54,29 @@ export function MemberDetail({ person }: MemberDetailProps) {
         </section>
       ) : null}
       <section aria-labelledby="people-ministries" className="space-y-2">
-        <h2 id="people-ministries" className="font-medium text-lg">
-          {m.people_detail_ministries()}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="people-ministries" className="font-medium text-lg">
+            {m.people_detail_ministries()}
+          </h2>
+          {person.volunteersInAnotherChurch ||
+          person.addableMinistries.length === 0 ? null : (
+            <AddToMinistryDialog
+              memberId={person.id}
+              personName={person.name}
+              isSelf={churchAccess?.isSelf ?? false}
+              ministries={person.addableMinistries}
+            />
+          )}
+        </div>
+        {person.volunteersInAnotherChurch ? (
+          <p className="text-muted-foreground text-sm">
+            {m.people_add_to_ministry_elsewhere()}
+          </p>
+        ) : person.addableMinistries.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            {m.people_add_to_ministry_in_all()}
+          </p>
+        ) : null}
         {person.ministries.length === 0 ? (
           <p className="text-muted-foreground" role="status">
             {m.people_detail_no_ministries()}

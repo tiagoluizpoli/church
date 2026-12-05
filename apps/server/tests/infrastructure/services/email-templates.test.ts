@@ -724,7 +724,7 @@ describe('prepareEmail — Schedule updates', () => {
   it.each([
     'en',
     'pt-BR',
-  ] as const)('renders frozen changes safely in %s', (locale) => {
+  ] as const)('renders frozen changes safely in %s, without a covered tag', (locale) => {
     const shift = {
       eventTitle: 'Vigília <Natal>',
       startsAt: '2026-12-25T02:30:00.000Z' as Instant,
@@ -732,6 +732,8 @@ describe('prepareEmail — Schedule updates', () => {
       roleName: 'Violão & Voz',
       sectorName: '<Palco>',
     };
+    // A row written before #1448 may still carry the tag; it is never read.
+    const coveredBefore = { ...shift, swapRequestCovered: true };
     const email = prepareEmail({
       from,
       locale,
@@ -747,10 +749,7 @@ describe('prepareEmail — Schedule updates', () => {
         actionUrl: 'https://app.church.test/my-schedule',
         changes: [
           { kind: 'added', assignment: shift },
-          {
-            kind: 'removed',
-            assignment: { ...shift, swapRequestCovered: true },
-          },
+          { kind: 'removed', assignment: coveredBefore },
           { kind: 'moved', before: shift, after: shift },
         ],
       },
@@ -762,8 +761,8 @@ describe('prepareEmail — Schedule updates', () => {
         options,
       ),
     );
-    expect(email.request.text).toContain(
-      m.notification_schedule_updated_covered({}, options),
+    expect(email.request.text).not.toContain(
+      locale === 'en' ? '(covered)' : '(coberto)',
     );
     expect(email.request.text).toContain(
       'Vigília <Natal> · Violão & Voz · <Palco>',

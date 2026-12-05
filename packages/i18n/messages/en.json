@@ -265,7 +265,6 @@
   "notification_schedule_updated_added": "Added: {shift}",
   "notification_schedule_updated_removed": "Removed: {shift}",
   "notification_schedule_updated_moved": "Moved: {before} → {after}",
-  "notification_schedule_updated_covered": " (covered)",
   "notification_kind_schedule_published": "Schedule published",
   "notification_schedule_published_title": "{ministryName} schedule published",
   "notification_schedule_published_body": "The {cycleName} schedule is published for {ministryName}.",

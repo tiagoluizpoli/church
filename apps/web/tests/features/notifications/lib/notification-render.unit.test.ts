@@ -244,10 +244,12 @@ describe('retained scheduling Notifications', () => {
   it.each([
     'en',
     'pt-BR',
-  ] as const)('renders personal Schedule changes in %s', (locale) => {
+  ] as const)('renders personal Schedule changes in %s, without reading a covered tag', (locale) => {
     overwriteGetLocale(() => locale);
     const [first, second] = published.shifts;
     if (!first || !second) throw new Error('missing shifts');
+    // A row written before #1448 may still carry the tag; it is never read.
+    const coveredBefore = { ...second, swapRequestCovered: true };
     const item: GetNotifications200ItemsItem = {
       ...base,
       kind: 'schedule_updated',
@@ -259,11 +261,8 @@ describe('retained scheduling Notifications', () => {
         churchTimezone: published.churchTimezone,
         changes: [
           { kind: 'added', assignment: first },
-          {
-            kind: 'removed',
-            assignment: { ...second, swapRequestCovered: true },
-          },
-          { kind: 'moved', before: first, after: second },
+          { kind: 'removed', assignment: coveredBefore },
+          { kind: 'moved', before: coveredBefore, after: first },
         ],
       },
     };
@@ -275,8 +274,8 @@ describe('retained scheduling Notifications', () => {
         options,
       ),
     );
-    expect(rendered.body).toContain(
-      m.notification_schedule_updated_covered({}, options),
+    expect(rendered.body).not.toContain(
+      locale === 'en' ? '(covered)' : '(coberto)',
     );
     expect(rendered.body).toContain('23:30–01:00 · Vigília de Natal');
     expect(rendered.body).toContain('09:00–10:00 · Culto');

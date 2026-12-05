@@ -36,6 +36,7 @@ import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
 import UserMenu from './user-menu';
 import './app-shell-nav.css';
+import { readNavMemory, writeNavMemory } from './app-shell-nav-memory';
 import type {
   AppShellProps,
   BreadcrumbItemModel,
@@ -47,6 +48,7 @@ import type {
   NavGroupNode,
   NavItemLinkProps,
   NavListProps,
+  NavMemory,
   NavModule,
   NavNode,
   NavTreeProps,
@@ -197,6 +199,24 @@ const isGroupNode = (node: NavNode): node is NavGroupNode => 'children' in node;
 function flattenEntries(nodes: NavNode[]): NavEntry[] {
   return nodes.flatMap((node) =>
     isGroupNode(node) ? flattenEntries(node.children) : [node],
+  );
+}
+
+function holdsCurrentPage(group: NavGroupNode, pathname: string): boolean {
+  return flattenEntries(group.children).some((entry) =>
+    isEntryActive({ pathname, entry }),
+  );
+}
+
+// The drawer opens only the path to the current page: every other group folded.
+function foldedOffPath(nodes: NavNode[], pathname: string): string[] {
+  return nodes.flatMap((node) =>
+    isGroupNode(node)
+      ? [
+          ...(holdsCurrentPage(node, pathname) ? [] : [node.id]),
+          ...foldedOffPath(node.children, pathname),
+        ]
+      : [],
   );
 }
 
@@ -385,7 +405,14 @@ function NavItemLink({
 }
 
 // Nested lists, each group's list labelled by its heading.
-function NavTree({ nodes, pathname, variant, onNavigate }: NavTreeProps) {
+function NavTree({
+  nodes,
+  pathname,
+  variant,
+  folded,
+  onToggleGroup,
+  onNavigate,
+}: NavTreeProps) {
   const drawer = variant === 'drawer';
   return nodes.map((node) => {
     if (!isGroupNode(node)) {
@@ -402,11 +429,18 @@ function NavTree({ nodes, pathname, variant, onNavigate }: NavTreeProps) {
     }
     const top = node.level === 1;
     const headingId = `nav-${variant}-${node.id}-heading`;
+    const listId = `nav-${variant}-${node.id}-list`;
+    const isOpen = !folded.includes(node.id);
     return (
       <li key={node.id} className={top ? 'pt-3' : 'pt-1'}>
-        <p
+        {/* The heading is its group's fold button. */}
+        <button
           id={headingId}
-          className={`flex items-center truncate ${
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={listId}
+          onClick={() => onToggleGroup(node.id)}
+          className={`nav-fold radius-surface flex w-full items-center text-left ${
             top
               ? // The sidebar's only uppercase labels.
                 `nav-heading px-3 font-semibold uppercase ${drawer ? 'h-11 text-sm' : 'py-1.5 text-xs tracking-wide'}`
@@ -414,9 +448,19 @@ function NavTree({ nodes, pathname, variant, onNavigate }: NavTreeProps) {
                 `nav-subheading font-normal ${drawer ? 'h-11 text-sm' : 'py-1 text-xs'}`
           }`}
         >
-          {node.label()}
-        </p>
+          <span className="truncate">{node.label()}</span>
+          {!isOpen && holdsCurrentPage(node, pathname) ? (
+            <>
+              {/* The space keeps the hint a separate word in the name. */}{' '}
+              <span aria-hidden="true" className="nav-dot" />
+              <span className="sr-only">{m.nav_contains_current_page()}</span>
+            </>
+          ) : null}
+          <ChevronDown aria-hidden="true" className="nav-chevron size-4" />
+        </button>
         <ul
+          id={listId}
+          hidden={!isOpen}
           aria-labelledby={headingId}
           className={
             top ? 'space-y-0.5 pt-0.5' : 'nav-sublist space-y-0.5 pt-0.5'
@@ -426,6 +470,8 @@ function NavTree({ nodes, pathname, variant, onNavigate }: NavTreeProps) {
             nodes={node.children}
             pathname={pathname}
             variant={variant}
+            folded={folded}
+            onToggleGroup={onToggleGroup}
             onNavigate={onNavigate}
           />
         </ul>
@@ -435,7 +481,14 @@ function NavTree({ nodes, pathname, variant, onNavigate }: NavTreeProps) {
 }
 
 // One render for the desktop sidebar (expanded or icon-only) and the drawer.
-function NavList({ nodes, pathname, variant, onNavigate }: NavListProps) {
+function NavList({
+  nodes,
+  pathname,
+  variant,
+  folded,
+  onToggleGroup,
+  onNavigate,
+}: NavListProps) {
   if (variant === 'collapsed') {
     return (
       <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-5">
@@ -495,6 +548,8 @@ function NavList({ nodes, pathname, variant, onNavigate }: NavListProps) {
           nodes={nodes}
           pathname={pathname}
           variant={variant}
+          folded={folded}
+          onToggleGroup={onToggleGroup}
           onNavigate={onNavigate}
         />
       </ul>
@@ -507,8 +562,11 @@ export function AppShell({
   breadcrumbOverrides,
   notificationBell,
 }: AppShellProps) {
-  const [isCollapsed, setIsCollapsed] = React.useState(false);
+  // Read on first render, so a reload never flashes the other layout.
+  const [navMemory, setNavMemory] = React.useState(readNavMemory);
+  const isCollapsed = navMemory.collapsed;
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
+  const [drawerFolded, setDrawerFolded] = React.useState<string[]>([]);
   // Typed wide: the shipped value is a literal `false`.
   const { commandPalette: paletteEnabled } = appConfig.parked;
   const [isPaletteOpen, setIsPaletteOpen] = React.useState(false);
@@ -662,9 +720,20 @@ export function AppShell({
     }),
   ];
 
-  const handleToggle = React.useCallback(() => {
-    setIsCollapsed((prev) => !prev);
-  }, []);
+  const remember = (next: NavMemory) => {
+    setNavMemory(next);
+    writeNavMemory(next);
+  };
+  const handleToggle = () =>
+    remember({ ...navMemory, collapsed: !navMemory.collapsed });
+  const toggleId = (ids: string[], id: string) =>
+    ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
+  const handleToggleGroup = (id: string) =>
+    remember({ ...navMemory, folded: toggleId(navMemory.folded, id) });
+  const handleOpenDrawer = () => {
+    setDrawerFolded(foldedOffPath(navTree, location.pathname));
+    setIsDrawerOpen(true);
+  };
 
   const handleDrawerOpenChange = React.useCallback((open: boolean) => {
     setIsDrawerOpen(open);
@@ -754,7 +823,7 @@ export function AppShell({
           <button
             type="button"
             data-testid="mobile-drawer-trigger"
-            onClick={() => setIsDrawerOpen(true)}
+            onClick={handleOpenDrawer}
             className="radius-icon flex h-11 w-11 items-center justify-center border border-sidebar-border bg-background/80 p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             aria-label={m.nav_open_menu()}
           >
@@ -863,6 +932,8 @@ export function AppShell({
             nodes={navTree}
             pathname={location.pathname}
             variant={isCollapsed ? 'collapsed' : 'sidebar'}
+            folded={navMemory.folded}
+            onToggleGroup={handleToggleGroup}
           />
         </TooltipProvider>
       </motion.aside>
@@ -987,6 +1058,8 @@ export function AppShell({
             nodes={navTree}
             pathname={location.pathname}
             variant="drawer"
+            folded={drawerFolded}
+            onToggleGroup={(id) => setDrawerFolded((ids) => toggleId(ids, id))}
             onNavigate={() => setIsDrawerOpen(false)}
           />
 

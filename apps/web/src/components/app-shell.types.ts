@@ -82,10 +82,19 @@ export interface GetSelectChurchDestinationInput {
   destination: string;
 }
 
+/** The desktop sidebar as it was left: folded group ids and the icon rail. */
+export interface NavMemory {
+  folded: string[];
+  collapsed: boolean;
+}
+
 export interface NavListProps {
   nodes: NavNode[];
   pathname: string;
   variant: 'sidebar' | 'collapsed' | 'drawer';
+  /** Ids of the folded groups (ignored by the rail). */
+  folded: string[];
+  onToggleGroup: (id: string) => void;
   onNavigate?: () => void;
 }
 
@@ -93,6 +102,8 @@ export interface NavTreeProps {
   nodes: NavNode[];
   pathname: string;
   variant: 'sidebar' | 'drawer';
+  folded: string[];
+  onToggleGroup: (id: string) => void;
   onNavigate?: () => void;
 }
 

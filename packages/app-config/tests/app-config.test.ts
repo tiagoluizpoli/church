@@ -104,3 +104,18 @@ describe('notifications config', () => {
     expect(appConfigSchema.safeParse(bad).success).toBe(false);
   });
 });
+
+describe('undo window policy', () => {
+  it('holds a reversible change for 10 seconds by default', () => {
+    expect(appConfig.undoWindow.lengthMs).toBe(10_000);
+  });
+
+  it('refuses a zero, negative or fractional length', () => {
+    for (const lengthMs of [0, -1000, 2.5]) {
+      expect(
+        appConfigSchema.safeParse({ ...appConfig, undoWindow: { lengthMs } })
+          .success,
+      ).toBe(false);
+    }
+  });
+});

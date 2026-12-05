@@ -136,13 +136,6 @@ async function rows() {
   return within(list).getAllByRole('listitem');
 }
 
-/** Opens a mobile card's Detalhes toggle. */
-async function expandCard(card: HTMLElement) {
-  await userEvent.click(
-    within(card).getByRole('button', { name: m.invitations_details() }),
-  );
-}
-
 /** Opens the ⋯ menu of an invitation's mobile card. */
 async function openMenu(email: string) {
   await userEvent.click(
@@ -150,12 +143,6 @@ async function openMenu(email: string) {
       name: m.invitations_actions_label({ email }),
     }),
   );
-}
-
-/** The description paired with a term of an expanded details list, or null when the fact is omitted. */
-function definition(scope: HTMLElement, term: string): HTMLElement | null {
-  const dt = within(scope).queryAllByText(term, { selector: 'dt' }).at(0);
-  return (dt?.nextElementSibling as HTMLElement | null) ?? null;
 }
 
 function desktopRow(email: string) {
@@ -196,50 +183,6 @@ describe('Invitations page', () => {
     await waitFor(() => expect(listInvitations).toHaveBeenCalledTimes(2));
     expect(await rows()).toHaveLength(1);
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
-  });
-
-  it('retains delivery and closure evidence in the desktop row and labels creation accurately', async () => {
-    listInvitations.mockResolvedValue(
-      page([
-        row({
-          status: 'canceled',
-          displayStatus: 'closed',
-          createdAt: '2026-11-01T13:00:00Z',
-          lastSentAt: '2026-11-03T15:00:00Z',
-          emailDelivery: { state: 'failed' },
-          closure: {
-            actor: { id: 'u2', name: 'Bia' },
-            at: '2026-11-02T10:00:00Z',
-            reason: 'manual',
-          },
-        }),
-      ]),
-    );
-    renderInvitations();
-    await rows();
-    const tableRow = desktopRow('ana@example.com');
-    expect(
-      screen.queryByRole('columnheader', { name: 'Criado em' }),
-    ).not.toBeInTheDocument();
-    expect(tableRow).not.toHaveTextContent(m.invitations_email_failed());
-    await userEvent.click(
-      within(tableRow).getByRole('button', {
-        name: m.invitations_expand_label({ email: 'ana@example.com' }),
-      }),
-    );
-    const table = screen.getByRole('grid', {
-      name: m.invitations_list_label(),
-    });
-    expect(definition(table, m.invitations_fact_created())).toHaveTextContent(
-      '01/11/2026 13:00',
-    );
-    expect(table).not.toHaveTextContent('03/11/2026 15:00');
-    expect(definition(table, m.invitations_fact_email())).toHaveTextContent(
-      m.invitations_email_failed(),
-    );
-    expect(definition(table, m.invitations_fact_closure())).toHaveTextContent(
-      `${m.invitations_revoked_by_on({ name: 'Bia', date: '02/11/2026 10:00' })} · ${m.invitations_revoke_reason_manual()}`,
-    );
   });
 
   it('drops cached rows when a refetch fails', async () => {
@@ -294,7 +237,7 @@ describe('Invitations page', () => {
     expect(listInvitations).toHaveBeenLastCalledWith({});
   });
 
-  it('lists offers with Ministry, Roles, inviter, dates and delivery facts for an admin without a Volunteer profile', async () => {
+  it('lists offers with their Ministry and access for an admin without a Volunteer profile', async () => {
     listInvitations.mockResolvedValue({
       counts: NO_COUNTS,
       options: ADMIN_OPTIONS,
@@ -323,71 +266,48 @@ describe('Invitations page', () => {
     renderInvitations();
 
     const [first, second] = await rows();
-    await expandCard(first);
-    await expandCard(second);
     expect(first).toHaveTextContent('ana@example.com');
     expect(first).toHaveTextContent('Worship');
     expect(first).toHaveTextContent(m.ministry_invitation_access_volunteer());
-    const roles = definition(first, m.ministry_invitation_roles_label());
-    expect(
-      within(roles as HTMLElement).getByText('Singer'),
-    ).toBeInTheDocument();
-    expect(within(roles as HTMLElement).getByText('Drums')).toBeInTheDocument();
-    expect(definition(first, m.invitations_fact_inviter())).toHaveTextContent(
-      'Pastor Paulo',
-    );
-    expect(definition(first, m.invitations_fact_email())).toHaveTextContent(
-      m.invitations_email_sent({ date: '01/11/2026 13:05' }),
-    );
     expect(second).toHaveTextContent('chief@example.com');
     expect(second).toHaveTextContent(m.join_church_access_admin());
-    expect(definition(second, m.invitations_fact_email())).toHaveTextContent(
-      m.invitations_email_failed(),
-    );
-    expect(
-      definition(second, m.ministry_invitation_roles_label()),
-    ).not.toBeInTheDocument();
     expect(listInvitations).toHaveBeenCalledWith({});
   });
 
-  it('keeps secondary facts behind a toggle on the mobile card and omits unavailable ones', async () => {
+  it('opens the invitation page from the whole phone card and keeps the actions in its ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, roles: [] })]),
     );
 
-    renderInvitations();
+    const { router } = renderInvitations();
 
     const [card] = await rows();
-    const toggle = within(card).getByRole('button', {
-      name: m.invitations_details(),
-    });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(card).not.toHaveTextContent('Pastor Paulo');
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(definition(card, m.invitations_fact_inviter())).toHaveTextContent(
-      'Pastor Paulo',
-    );
-    expect(definition(card, m.invitations_fact_created())).toHaveTextContent(
-      '01/11/2026 13:00',
-    );
-    for (const omitted of [
-      m.invitations_fact_email(),
-      m.invitations_fact_closure(),
-      m.ministry_invitation_roles_label(),
-    ]) {
-      expect(definition(card, omitted)).not.toBeInTheDocument();
-    }
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(card).not.toHaveTextContent('Pastor Paulo');
+    expect(
+      within(card).queryByRole('button', { name: /detalhes/i }),
+    ).toBeNull();
     // Actions live in the menu, not as buttons in the card body.
     expect(
       within(card).queryByRole('button', { name: m.invitations_resend() }),
     ).not.toBeInTheDocument();
+    expect(
+      within(card).getByRole('button', {
+        name: m.invitations_actions_label({ email: 'ana@example.com' }),
+      }),
+    ).toBeInTheDocument();
+    const link = within(card).getByRole('link', {
+      name: m.invitations_open_label({ email: 'ana@example.com' }),
+    });
+    // The link stretches over the card, so the whole card is the target.
+    expect(link.className).toContain('after:inset-0');
+    await userEvent.click(link);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        '/app/people/invitations/ministry/mi-1',
+      ),
+    );
   });
-
-  it('shows one line per invitation on desktop and expands its facts as child rows', async () => {
+  it('shows one line per invitation on desktop whose email opens the invitation page', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, canRevoke: true })]),
     );
@@ -403,11 +323,7 @@ describe('Invitations page', () => {
     ]) {
       expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
     }
-    for (const gone of [
-      'Convidado por',
-      'Criado em',
-      m.invitations_details(),
-    ]) {
+    for (const gone of ['Convidado por', 'Criado em', 'Detalhes']) {
       expect(
         screen.queryByRole('columnheader', { name: gone }),
       ).not.toBeInTheDocument();
@@ -424,51 +340,13 @@ describe('Invitations page', () => {
     expect(main).toHaveTextContent('20/11/2026 13:00');
     expect(main).not.toHaveTextContent('Singer');
     expect(main).not.toHaveTextContent('Pastor Paulo');
-    const toggle = within(main).getByRole('button', {
-      name: m.invitations_expand_label({ email: 'ana@example.com' }),
-    });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    const rowCount = screen.getAllByRole('row').length;
-
-    await userEvent.click(toggle);
-
     expect(
-      within(desktopRow('ana@example.com')).getByRole('button', {
-        name: m.invitations_collapse_label({ email: 'ana@example.com' }),
+      within(main).getByRole('link', {
+        name: m.invitations_open_label({ email: 'ana@example.com' }),
       }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    const table = screen.getByRole('grid', {
-      name: m.invitations_list_label(),
-    });
-    expect(screen.getAllByRole('row')).toHaveLength(rowCount + 1);
-    // One child row spanning every column holds the facts, with no dividers of its own.
-    expect(definition(table, m.invitations_fact_inviter())).toHaveTextContent(
-      'Pastor Paulo',
-    );
-    const roles = definition(table, m.ministry_invitation_roles_label());
-    expect(
-      within(roles as HTMLElement).getByText('Singer'),
-    ).toBeInTheDocument();
-    const detailsRow = (roles as HTMLElement).closest('tr') as HTMLElement;
-    const detailCells = detailsRow.querySelectorAll('td, th');
-    expect(detailCells).toHaveLength(1);
-    expect(detailCells[0]).toHaveAttribute('colspan', '5');
-    expect(
-      within(desktopRow('ana@example.com'))
-        .getByRole('button', {
-          name: m.invitations_collapse_label({ email: 'ana@example.com' }),
-        })
-        .getAttribute('aria-controls'),
-    ).toBe(detailsRow.querySelector('dl')?.id);
-
-    await userEvent.click(
-      within(desktopRow('ana@example.com')).getByRole('button', {
-        name: m.invitations_collapse_label({ email: 'ana@example.com' }),
-      }),
-    );
-    expect(screen.getAllByRole('row')).toHaveLength(rowCount);
+    ).toHaveAttribute('href', '/app/people/invitations/ministry/mi-1');
+    expect(within(main).getAllByRole('button')).toHaveLength(1);
   });
-
   it('puts the allowed actions in a ⋯ menu on the desktop row, and none when nothing applies', async () => {
     listInvitations.mockResolvedValue(
       page([
@@ -498,7 +376,7 @@ describe('Invitations page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('badges an expired offer, and never calls an unknown delivery sent', async () => {
+  it('badges an expired offer', async () => {
     listInvitations.mockResolvedValue({
       options: ADMIN_OPTIONS,
       items: [
@@ -513,18 +391,11 @@ describe('Invitations page', () => {
     renderInvitations();
 
     const [expired, queued] = await rows();
-    await expandCard(expired);
-    await expandCard(queued);
     expect(expired).toHaveTextContent(m.invitations_expired_badge());
-    expect(expired).not.toHaveTextContent(m.invitations_email_unavailable());
-    expect(expired).not.toHaveTextContent(
-      m.invitations_email_sent({ date: '' }),
-    );
     expect(queued).not.toHaveTextContent(m.invitations_expired_badge());
-    expect(queued).toHaveTextContent(m.invitations_email_pending());
   });
 
-  it('shows a leader-level row read-only and a zero-Role offer honestly', async () => {
+  it('shows a leader-level row read-only', async () => {
     signInAs(callerCapabilitiesFixture({ ledMinistries: 1 }));
     listInvitations.mockResolvedValue(
       page([row({ ministryAccessLevel: 'leader', roles: [] })], {
@@ -535,11 +406,7 @@ describe('Invitations page', () => {
     renderInvitations();
 
     const [only] = await rows();
-    await expandCard(only);
     expect(only).toHaveTextContent(m.ministry_invitation_access_leader());
-    expect(
-      definition(only, m.ministry_invitation_roles_label()),
-    ).not.toBeInTheDocument();
     expect(
       within(only).queryByRole('button', {
         name: m.invitations_actions_label({ email: 'ana@example.com' }),
@@ -862,41 +729,6 @@ describe('Invitations filters and history', () => {
       expect(listInvitations).toHaveBeenLastCalledWith({}),
     );
     expect(await screen.findByText(m.invitations_empty())).toBeVisible();
-  });
-
-  it('shows closure actor, time and reason where recorded and says plainly when they are not', async () => {
-    listInvitations.mockResolvedValue(
-      page([
-        row({
-          id: 'b',
-          status: 'rejected',
-          displayStatus: 'closed',
-          closure: { at: '2026-11-02T11:00:00Z', reason: 'Moved away' },
-        }),
-        row({ id: 'c', status: 'rejected', displayStatus: 'closed' }),
-        row({ id: 'd', status: 'canceled', displayStatus: 'closed' }),
-      ]),
-    );
-
-    renderInvitations();
-
-    const [linkDecline, legacyDecline, revoked] = await rows();
-    for (const card of [linkDecline, legacyDecline, revoked]) {
-      await expandCard(card);
-    }
-    expect(linkDecline).toHaveTextContent(
-      m.invitations_declined_link_on({ date: '02/11/2026 11:00' }),
-    );
-    expect(linkDecline).toHaveTextContent(
-      m.invitations_closure_reason({ reason: 'Moved away' }),
-    );
-    expect(legacyDecline).not.toHaveTextContent(
-      m.invitations_closure_unavailable(),
-    );
-    expect(revoked).not.toHaveTextContent(m.invitations_closure_unavailable());
-    for (const card of [linkDecline, legacyDecline, revoked]) {
-      expect(card).toHaveTextContent('Encerrado');
-    }
   });
 });
 
@@ -1241,92 +1073,6 @@ describe('Invitations revoke', () => {
     await waitFor(() =>
       expect(listInvitations.mock.calls.length).toBeGreaterThan(listCalls),
     );
-  });
-
-  it('shows who revoked, when and why in Portuguese, archived Ministries included', async () => {
-    listInvitations.mockResolvedValue(
-      page([
-        row({
-          id: 'manual',
-          status: 'canceled',
-          displayStatus: 'closed',
-          closure: {
-            actor: { id: 'u2', name: 'Bia' },
-            at: '2026-11-02T10:00:00Z',
-            reason: 'manual',
-          },
-        }),
-        row({
-          id: 'archived',
-          ministryName: 'Coral antigo',
-          status: 'canceled',
-          displayStatus: 'closed',
-          closure: {
-            actor: { id: 'u3', name: 'Caio' },
-            at: '2026-11-03T10:00:00Z',
-            reason: 'ministry-archived',
-          },
-        }),
-        row({
-          kind: 'church',
-          id: 'parent',
-          email: 'parent@example.com',
-          ministryId: undefined,
-          ministryName: undefined,
-          ministryAccessLevel: undefined,
-          churchAccessLevel: 'admin',
-          roles: [],
-          status: 'canceled',
-          displayStatus: 'closed',
-          closure: {
-            actor: { id: 'u3', name: 'Caio' },
-            at: '2026-11-03T10:00:00Z',
-            reason: 'ministry-archived',
-          },
-        }),
-      ]),
-    );
-
-    renderInvitations();
-
-    const [manual, archived, parent] = await rows();
-    for (const card of [manual, archived, parent]) await expandCard(card);
-    expect(manual).toHaveTextContent(
-      'Revogado por Bia em 02/11/2026 10:00 · Revogado manualmente',
-    );
-    expect(archived).toHaveTextContent('Coral antigo');
-    expect(archived).toHaveTextContent(
-      'Revogado por Caio em 03/11/2026 10:00 · Revogado: Ministério arquivado',
-    );
-    expect(archived).not.toHaveTextContent('ministry-archived');
-    expect(parent).toHaveTextContent(
-      'Revogado por Caio em 03/11/2026 10:00 · Revogado: Ministério arquivado',
-    );
-  });
-
-  it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
-    listInvitations.mockResolvedValue(
-      page([
-        row({
-          id: 'rollout',
-          status: 'canceled',
-          displayStatus: 'closed',
-          closure: {
-            at: '2026-12-05T10:00:00Z',
-            reason: 'replaced-by-direct-add',
-          },
-        }),
-      ]),
-    );
-
-    renderInvitations();
-
-    const [rollout] = await rows();
-    await expandCard(rollout);
-    expect(rollout).toHaveTextContent(
-      'Revogado em 05/12/2026 10:00 · Revogado: substituído por adição direta',
-    );
-    expect(rollout).not.toHaveTextContent('replaced-by-direct-add');
   });
 });
 

@@ -11194,6 +11194,8 @@ export type ListInvitations200ItemsItem = {
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
      */
   lastSentAt: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastResentAt?: string;
   canResend: boolean;
   canRevoke: boolean;
 };
@@ -11285,6 +11287,164 @@ export const ListInvitations503Error = {
 
 export type ListInvitations503 = {
   error: ListInvitations503Error;
+  message: string;
+};
+
+export type GetInvitation200Kind = typeof GetInvitation200Kind[keyof typeof GetInvitation200Kind];
+
+
+export const GetInvitation200Kind = {
+  church: 'church',
+  ministry: 'ministry',
+} as const;
+
+export type GetInvitation200ChurchAccessLevel = typeof GetInvitation200ChurchAccessLevel[keyof typeof GetInvitation200ChurchAccessLevel];
+
+
+export const GetInvitation200ChurchAccessLevel = {
+  admin: 'admin',
+} as const;
+
+export type GetInvitation200MinistryAccessLevel = typeof GetInvitation200MinistryAccessLevel[keyof typeof GetInvitation200MinistryAccessLevel];
+
+
+export const GetInvitation200MinistryAccessLevel = {
+  leader: 'leader',
+  volunteer: 'volunteer',
+} as const;
+
+export type GetInvitation200RolesItem = {
+  id: string;
+  name: string;
+};
+
+export type GetInvitation200InvitedBy = {
+  id: string;
+  name: string;
+};
+
+export type GetInvitation200Status = typeof GetInvitation200Status[keyof typeof GetInvitation200Status];
+
+
+export const GetInvitation200Status = {
+  pending: 'pending',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  canceled: 'canceled',
+} as const;
+
+export type GetInvitation200DisplayStatus = typeof GetInvitation200DisplayStatus[keyof typeof GetInvitation200DisplayStatus];
+
+
+export const GetInvitation200DisplayStatus = {
+  pending: 'pending',
+  expired: 'expired',
+  accepted: 'accepted',
+  declined: 'declined',
+  revoked: 'revoked',
+} as const;
+
+export type GetInvitation200ClosureActor = {
+  id: string;
+  name: string;
+};
+
+export type GetInvitation200Closure = {
+  actor?: GetInvitation200ClosureActor;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  at?: string;
+  reason?: string;
+};
+
+export type GetInvitation200EmailDeliveryState = typeof GetInvitation200EmailDeliveryState[keyof typeof GetInvitation200EmailDeliveryState];
+
+
+export const GetInvitation200EmailDeliveryState = {
+  pending: 'pending',
+  sent: 'sent',
+  failed: 'failed',
+  unavailable: 'unavailable',
+} as const;
+
+export type GetInvitation200EmailDelivery = {
+  state: GetInvitation200EmailDeliveryState;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  sentAt?: string;
+};
+
+export type GetInvitation200 = {
+  kind: GetInvitation200Kind;
+  id: string;
+  churchInvitationId?: string;
+  ministryId?: string;
+  ministryName?: string;
+  email: string;
+  churchAccessLevel?: GetInvitation200ChurchAccessLevel;
+  ministryAccessLevel?: GetInvitation200MinistryAccessLevel;
+  roles: GetInvitation200RolesItem[];
+  invitedBy: GetInvitation200InvitedBy;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  expiresAt: string;
+  status: GetInvitation200Status;
+  displayStatus: GetInvitation200DisplayStatus;
+  closure?: GetInvitation200Closure;
+  emailDelivery: GetInvitation200EmailDelivery;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+     */
+  lastSentAt: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastResentAt?: string;
+  canResend: boolean;
+  canRevoke: boolean;
+};
+
+export type GetInvitation401 = {
+  error: string;
+  message: string;
+};
+
+export type GetInvitation403 = {
+  error: string;
+  message: string;
+};
+
+export type GetInvitation404 = {
+  error: string;
+  message: string;
+};
+
+export type GetInvitation409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetInvitation422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetInvitation503Error = typeof GetInvitation503Error[keyof typeof GetInvitation503Error];
+
+
+export const GetInvitation503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetInvitation503 = {
+  error: GetInvitation503Error;
   message: string;
 };
 

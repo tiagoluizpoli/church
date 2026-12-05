@@ -530,7 +530,7 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
         >
           <SelectTrigger
             id="invitations-filter-status"
-            className="min-h-11 w-full md:min-h-0 md:w-48"
+            className="min-h-11 w-full md:min-h-0 md:w-64"
           >
             <SelectValue>{statuses.map(statusLabel).join(', ')}</SelectValue>
           </SelectTrigger>

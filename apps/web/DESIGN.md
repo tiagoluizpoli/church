@@ -286,6 +286,7 @@ Sourced from shadcn/ui, ported onto `@base-ui/react` primitives (not Radix), wit
 - **Style:** 20px tall, control radius, `text-xs` medium. Used for counts (unread tabs), staffing percentages and conflict labels.
 - **Variants:** default (primary fill), secondary, destructive, outline, ghost: the same vocabulary as buttons. Focus uses a wider 3px `ring/50` ring than buttons.
 - **Cancelled:** a cancelled Event or time block always carries the `destructive` badge with Planning's "cancelled" label (`CancelledBadge`), so the builder, Prepare and Planning say it the same way.
+- **Ministry Access Level:** the people and Ministry screens show a level as "Voluntário" or "Líder do ministério" ("Volunteer" / "Ministry leader"), from the shared `ministry_access_level_*` messages, never a bare "Líder" that reads like a Role of that name.
 
 ### Avatars
 - **Shape:** square at the control radius.

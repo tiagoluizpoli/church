@@ -144,7 +144,8 @@ export function AddToMinistryDialog({
           </>
         }
       >
-        <div className="space-y-5">
+        {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
+        <div className="space-y-5 max-md:pt-3">
           <div className="space-y-2">
             <Label id={`${formId}-ministry`}>
               {m.people_add_to_ministry_ministry_label()}

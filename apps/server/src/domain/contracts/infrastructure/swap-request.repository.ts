@@ -53,6 +53,17 @@ export interface ListLeaderSwapRequestsInput {
   cycleId?: CycleId;
 }
 
+export interface SetSwapRequestMarkInput extends FindSwapRequestByIdInput {
+  userId: UserId;
+}
+
+/** Who marked a request "looking into it". */
+export interface SwapRequestLookingRow {
+  userId: UserId;
+  name: string;
+  since: Instant;
+}
+
 /** One request with the Shift line facts the leader read shows. */
 export interface LeaderSwapRequestRow {
   id: SwapRequestId;
@@ -68,6 +79,9 @@ export interface LeaderSwapRequestRow {
   sectorName: string;
   startsAt: Instant;
   endsAt: Instant;
+  looking?: SwapRequestLookingRow;
+  /** When the latest earlier request on the same Assignment was kept. */
+  earlierKeptAt?: Instant;
 }
 
 export interface SwapRequestRepository {
@@ -91,6 +105,10 @@ export interface SwapRequestRepository {
   findById(input: FindSwapRequestByIdInput): Promise<SwapRequest | null>;
   /** Closes this request only while it is still open; false when a concurrent close won. Never deletes. */
   closeOpenById(input: CloseOpenSwapRequestByIdInput): Promise<boolean>;
+  /** Marks a still-open request as looked into by `userId`, taking it over; false when it is not open. */
+  setMarkIfOpen(input: SetSwapRequestMarkInput): Promise<boolean>;
+  /** Clears the mark of a still-open request only when `userId` holds it; false when it is not open. */
+  clearOwnMarkIfOpen(input: SetSwapRequestMarkInput): Promise<boolean>;
   /** Closes the Assignment's open request only while it is still open; false when none was (already closed or none raised). Never deletes. */
   closeOpenByAssignment(input: CloseOpenSwapRequestInput): Promise<boolean>;
 }

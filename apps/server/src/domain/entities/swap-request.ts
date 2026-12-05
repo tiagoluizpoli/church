@@ -48,6 +48,9 @@ export interface SwapRequestProps {
   raisedAt: Instant;
   closedBy?: UserId;
   closedAt?: Instant;
+  /** Who marked it "looking into it", and since when; kept after it closes. */
+  lookingBy?: UserId;
+  lookingSince?: Instant;
 }
 
 export interface SwapRequestInput {
@@ -149,5 +152,13 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
 
   get closedAt(): Instant | undefined {
     return this._props.closedAt;
+  }
+
+  get lookingBy(): UserId | undefined {
+    return this._props.lookingBy;
+  }
+
+  get lookingSince(): Instant | undefined {
+    return this._props.lookingSince;
   }
 }

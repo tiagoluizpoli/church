@@ -1,0 +1,436 @@
+import { appConfig } from '@church/app-config';
+import { ministryParticipation, outboxMessage, swapRequest } from '@church/db';
+import { eq } from 'drizzle-orm';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { AuthorityGuard } from '@/api/auth/authority-guard';
+import { SwapRequestListController } from '@/api/controllers/swap-request-list-controller';
+import { ChurchNotifications } from '@/application/church-notifications';
+import { ChurchRecipients } from '@/application/church-recipients';
+import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/application/db-authority-manager';
+import { DbSwapRequestListManager } from '@/application/db-swap-request-list-manager';
+import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
+import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { createFastify } from '@/main/fastify/setup';
+import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { buildChurchMembership } from '@/seeds/builders/church';
+import { buildAssignment } from '@/seeds/builders/scheduling';
+import {
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/application/scheduling-schedule.helpers';
+import {
+  createSchedulingPhase3Cycle,
+  createSchedulingPhase3EventGraph,
+  schedulingTestDb as db,
+  resetSchedulingPhase3Db,
+  seedSchedulingPhase3Base,
+} from '@/tests/scheduling-reshape/setup';
+import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
+
+vi.mock('@/main/di/server-auth', () => ({
+  auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
+}));
+const { auth } = await import('@/main/di/server-auth');
+const getSession = vi.mocked(auth.api.getSession);
+let app: FastifyTypedInstance;
+
+function makeManager(database: typeof db = db) {
+  const eventRepo = new DrizzleEventRepository({ db: database });
+  const ministryRepo = new DrizzleMinistryRepository({ db: database });
+  return new DbSwapRequestManager({
+    swapRequestRepo: new DrizzleSwapRequestRepository({ db: database }),
+    assignmentRepo: new DrizzleAssignmentRepository({ db: database }),
+    participationRepo: new DrizzleMinistryParticipationRepository({
+      db: database,
+    }),
+    shiftRepo: new DrizzleShiftRepository({ db: database }),
+    eventRepo,
+    ministryRepo,
+    roleRepo: new DrizzleRoleRepository({ db: database }),
+    churchRepo: new DrizzleChurchRepository({ db: database }),
+    volunteerRepo: new DrizzleVolunteerRepository({ db: database }),
+    recipients: new ChurchRecipients({
+      churchRepository: new DrizzleChurchRepository({ db: database }),
+      volunteerRepository: new DrizzleVolunteerRepository({ db: database }),
+    }),
+    notifications: new ChurchNotifications({
+      churchIdentity: nullChurchIdentity,
+      outboxRepository: new DrizzleOutboxRepository({ db: database }),
+    }),
+    authorityManager: new DbAuthorityManager({
+      actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
+      scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),
+      eventRepository: eventRepo,
+      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({
+        db: database,
+      }),
+      ministryRepository: ministryRepo,
+    }),
+    unitOfWork: new DrizzleUnitOfWork({ db: database }),
+    config: appConfig,
+  });
+}
+
+const HOUR = 3_600_000;
+
+beforeAll(async () => {
+  app = await createFastify({
+    locale: testLocale,
+    errorReporter: testErrorReporter,
+  });
+  const actorRepository = new DrizzleAuthorityActorResolver({ db });
+  const controller = new SwapRequestListController({
+    sessionGateway: testSessionGateway(),
+    swapRequestManager: makeManager(),
+    swapRequestListManager: new DbSwapRequestListManager({
+      swapRequestRepo: new DrizzleSwapRequestRepository({ db }),
+    }),
+    activeChurchResolver: new DbActiveChurchResolver({
+      actorRepository,
+      membershipRepository: new DrizzleChurchMembershipRepository({ db }),
+      churchRepository: new DrizzleChurchRepository({ db }),
+      unitOfWork: new DrizzleUnitOfWork({ db }),
+    }),
+    authorityGuard: new AuthorityGuard({
+      manager: new DbAuthorityManager({
+        actorRepository,
+        scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
+        eventRepository: {} as never,
+        eventTimeBlockRepository: {} as never,
+        ministryRepository: new DrizzleMinistryRepository({ db }),
+      }),
+    }),
+  });
+  await app.register(
+    async (instance) => {
+      instance.register(controller.registerRoutes.bind(controller), {
+        prefix: controller.prefix,
+      });
+    },
+    { prefix: '/api/v1' },
+  );
+  await app.ready();
+});
+afterAll(async () => {
+  await app.close();
+});
+beforeEach(async () => {
+  vi.resetAllMocks();
+  await resetSchedulingPhase3Db();
+});
+
+async function seedGraph() {
+  const base = await seedSchedulingPhase3Base();
+  const { churchAId: churchId, ministryAId: ministryId } = base;
+  const cycle = await createSchedulingPhase3Cycle({
+    churchId,
+    name: 'Future',
+    startDate: new Date('2030-10-01'),
+    endDate: new Date('2030-10-31'),
+    state: 'sent',
+  });
+  const graph = await createSchedulingPhase3EventGraph({
+    churchId,
+    ministryId,
+    cycleId: cycle.id,
+    title: 'Sunday Service',
+    // Wide enough to hold Shifts before and after "now".
+    start: new Date(Date.now() - 10 * 24 * HOUR),
+    end: new Date(Date.now() + 10 * 24 * HOUR),
+    status: 'scheduled',
+  });
+  await db
+    .update(ministryParticipation)
+    .set({ state: 'published' })
+    .where(eq(ministryParticipation.id, graph.participation.id));
+  const role = await seedRole({ churchId, ministryId, name: 'Teacher' });
+  const member = async (
+    name: string,
+    email: string,
+    ministryAccessLevel: 'volunteer' | 'leader',
+  ) => {
+    const seeded = await seedVolunteerMembership({
+      churchId,
+      ministryId,
+      name,
+      email,
+      ministryAccessLevel,
+    });
+    await buildChurchMembership({
+      db,
+      churchId,
+      userId: seeded.volunteer.userId,
+      accessLevel: 'member',
+    });
+    return seeded;
+  };
+  const maria = await member('Maria Souza', 'maria@test.com', 'volunteer');
+  const joao = await member('Joao Pereira', 'joao@test.com', 'volunteer');
+  const ana = await member('Ana Leader', 'ana@test.com', 'leader');
+  // A request on a Shift offset (hours) from now: [start, start + 2h].
+  const requestOn = async ({
+    volunteerId,
+    startOffsetHours,
+    status = 'open',
+    note,
+  }: {
+    volunteerId: string;
+    startOffsetHours: number;
+    status?: 'open' | 'expired';
+    note?: string;
+  }) => {
+    const startTime = new Date(Date.now() + startOffsetHours * HOUR);
+    const shift = await seedShift({
+      churchId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      startTime,
+      endTime: new Date(startTime.getTime() + 2 * HOUR),
+      label: 'Morning',
+    });
+    const requirement = await seedRequirement({
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      roleId: role.id,
+      peopleNeeded: 1,
+    });
+    const assigned = await buildAssignment({
+      db,
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      volunteerId,
+      roleId: role.id,
+      shiftRequirementId: requirement.id,
+      status: 'pending',
+    });
+    const [row] = await db
+      .insert(swapRequest)
+      .values({
+        churchId,
+        assignmentId: assigned.id,
+        status,
+        note,
+        raisedBy: (volunteerId === maria.volunteer.id ? maria : joao).volunteer
+          .userId,
+      })
+      .returning();
+    return row as NonNullable<typeof row>;
+  };
+  return { base, churchId, ministryId, cycle, maria, joao, ana, requestOn };
+}
+
+const signInAs = ({
+  userId,
+  churchId,
+}: {
+  userId: string | null;
+  churchId: string;
+}) =>
+  getSession.mockResolvedValue(
+    userId
+      ? ({
+          user: { id: userId },
+          session: { activeOrganizationId: churchId },
+        } as never)
+      : null,
+  );
+
+const mark = ({
+  method,
+  ministryId,
+  swapRequestId,
+}: {
+  method: 'PUT' | 'DELETE';
+  ministryId: string;
+  swapRequestId: string;
+}) =>
+  app.inject({
+    method,
+    url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`,
+  });
+
+const statusOf = async (id: string) =>
+  (await db.select().from(swapRequest).where(eq(swapRequest.id, id)))[0];
+
+const markOf = async (id: string) => {
+  const [row] = await db
+    .select()
+    .from(swapRequest)
+    .where(eq(swapRequest.id, id));
+  return { by: row?.lookingBy ?? null, since: row?.lookingSince ?? null };
+};
+
+const listed = async (ministryId: string) => {
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/v1/ministries/${ministryId}/swap-requests`,
+  });
+  return response.json().schedules[0].requests[0];
+};
+
+describe('Mark a swap request as being looked into', () => {
+  it('sets the mark to the caller, lets another leader take it over and its holder clear it, sending nothing', async () => {
+    const { base, churchId, ministryId, maria, ana, requestOn } =
+      await seedGraph();
+    const row = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    const before = Date.now();
+    expect(
+      (await mark({ method: 'PUT', ministryId, swapRequestId: row.id }))
+        .statusCode,
+    ).toBe(204);
+    const set = await markOf(row.id);
+    expect(set.by).toBe(ana.volunteer.userId);
+    expect(set.since?.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(await listed(ministryId)).toMatchObject({
+      looking: {
+        name: 'Ana Leader',
+        isMine: true,
+        since: set.since?.toISOString(),
+      },
+    });
+
+    // A ChurchAdmin takes it over: the mark moves to them.
+    signInAs({ userId: base.adminUserId, churchId });
+    expect((await listed(ministryId)).looking).toMatchObject({
+      name: 'Ana Leader',
+      isMine: false,
+    });
+    expect(
+      (await mark({ method: 'PUT', ministryId, swapRequestId: row.id }))
+        .statusCode,
+    ).toBe(204);
+    expect((await markOf(row.id)).by).toBe(base.adminUserId);
+
+    // Clearing someone else's mark changes nothing.
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    expect(
+      (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
+        .statusCode,
+    ).toBe(204);
+    expect((await markOf(row.id)).by).toBe(base.adminUserId);
+
+    signInAs({ userId: base.adminUserId, churchId });
+    expect(
+      (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
+        .statusCode,
+    ).toBe(204);
+    expect(await markOf(row.id)).toEqual({ by: null, since: null });
+    expect((await listed(ministryId)).looking).toBeUndefined();
+    expect(await db.select().from(outboxMessage)).toHaveLength(0);
+    expect((await statusOf(row.id))?.status).toBe('open');
+  });
+
+  it('refuses a closed or Shift-expired request with 409 and keeps a closed request’s mark', async () => {
+    const { churchId, ministryId, maria, ana, requestOn } = await seedGraph();
+    const closed = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    await mark({ method: 'PUT', ministryId, swapRequestId: closed.id });
+    await db
+      .update(swapRequest)
+      .set({ status: 'kept' })
+      .where(eq(swapRequest.id, closed.id));
+    const started = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: -1,
+    });
+
+    for (const id of [closed.id, started.id]) {
+      for (const method of ['PUT', 'DELETE'] as const) {
+        const response = await mark({ method, ministryId, swapRequestId: id });
+        expect(response.statusCode).toBe(409);
+        expect(response.json().error).toBe('SWAP_REQUEST_NOT_OPEN');
+      }
+    }
+    expect((await markOf(closed.id)).by).toBe(ana.volunteer.userId);
+    expect((await markOf(started.id)).by).toBeNull();
+  });
+
+  it('answers 401 unsigned and a concealed 404 for non-leaders, other Ministries and unknown requests', async () => {
+    const { base, churchId, ministryId, maria, requestOn } = await seedGraph();
+    const row = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    const otherLeader = await seedVolunteerMembership({
+      churchId,
+      ministryId: base.ministryBId,
+      name: 'Bia Other',
+      email: 'bia@test.com',
+      ministryAccessLevel: 'leader',
+    });
+    await buildChurchMembership({
+      db,
+      churchId,
+      userId: otherLeader.volunteer.userId,
+      accessLevel: 'member',
+    });
+    const attempts = [
+      { userId: maria.volunteer.userId, ministryId, swapRequestId: row.id },
+      {
+        userId: otherLeader.volunteer.userId,
+        ministryId,
+        swapRequestId: row.id,
+      },
+      {
+        userId: otherLeader.volunteer.userId,
+        ministryId: base.ministryBId,
+        swapRequestId: row.id,
+      },
+      {
+        userId: base.adminUserId,
+        ministryId,
+        swapRequestId: '99999999-9999-4999-8999-999999999999',
+      },
+    ];
+    for (const { userId, ...target } of attempts) {
+      signInAs({ userId, churchId });
+      for (const method of ['PUT', 'DELETE'] as const) {
+        expect((await mark({ method, ...target })).statusCode).toBe(404);
+      }
+    }
+    signInAs({ userId: null, churchId });
+    expect(
+      (await mark({ method: 'PUT', ministryId, swapRequestId: row.id }))
+        .statusCode,
+    ).toBe(401);
+    expect((await markOf(row.id)).by).toBeNull();
+  });
+});

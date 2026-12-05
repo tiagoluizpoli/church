@@ -4,11 +4,14 @@ import type { IAuthorityManager } from '../domain/contracts/application/authorit
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '../domain/contracts/application/church-recipients';
 import type {
+  AnswerableSwapRequest,
   AssertClosedInMinistryInput,
   AssertOwnAssignmentInput,
   DbSwapRequestManagerDependencies,
   ISwapRequestManager,
   KeepSwapRequestCommand,
+  LoadAnswerableInput,
+  MarkSwapRequestCommand,
   RaisedSwapRequest,
   RaiseSwapRequestCommand,
   WithdrawSwapRequestCommand,
@@ -259,55 +262,9 @@ export class DbSwapRequestManager implements ISwapRequestManager {
   }: KeepSwapRequestCommand): Promise<void> {
     const trimmed = reply?.trim() || undefined;
     await this.unitOfWork.run(async (tx) => {
-      const request = await this.swapRequestRepo.findById({
-        churchId,
-        swapRequestId,
-        tx,
-      });
-      if (!request) throw new NotFoundError('Swap request not found');
-      const assignment = await this.assignmentRepo
-        .getById({ churchId, assignmentId: request.assignmentId, tx })
-        .catch((error: unknown) => {
-          if (error instanceof NotFoundError) return null;
-          throw error;
-        });
-      // A cover removes the Assignment; its closed request still answers 409 to the Ministry's leader.
-      if (!assignment) {
-        await this.assertClosedInMinistry({
-          churchId,
-          ministryId,
-          swapRequestId,
-          raisedBy: request.raisedBy,
-          tx,
-        });
-        return;
-      }
-      const { shiftId, participationId } = assignment;
-      if (!shiftId || !participationId) {
-        throw new NotFoundError('Swap request not found');
-      }
-      const participation = await this.participationRepo.getById({
-        churchId,
-        participationId,
-        tx,
-      });
-      // Concealed: another Ministry's request reads as missing.
-      if (participation.ministryId !== ministryId) {
-        throw new NotFoundError('Swap request not found');
-      }
-      const shift = await this.shiftRepo.getById({ churchId, shiftId, tx });
-      // Derived expiry: a request still `open` once its Shift has started is not answerable.
-      const at = nowInstant();
-      if (
-        request.status !== 'open' ||
-        isSwapRequestExpired({
-          status: request.status,
-          shiftStart: shift.startTime,
-          at,
-        })
-      ) {
-        throw new SwapRequestNotOpenError();
-      }
+      const { request, assignment, participation, shift } =
+        await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
+      const participationId = participation.id;
       // Conditional on `open`: a concurrent keep or covered close that won is a refusal.
       const closed = await this.swapRequestRepo.closeOpenById({
         churchId,
@@ -359,6 +316,99 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         },
       });
     });
+  }
+
+  async mark({
+    churchId,
+    userId,
+    ministryId,
+    swapRequestId,
+  }: MarkSwapRequestCommand): Promise<void> {
+    await this.unitOfWork.run(async (tx) => {
+      await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
+      const marked = await this.swapRequestRepo.setMarkIfOpen({
+        churchId,
+        swapRequestId,
+        userId,
+        tx,
+      });
+      if (!marked) throw new SwapRequestNotOpenError();
+    });
+  }
+
+  async unmark({
+    churchId,
+    userId,
+    ministryId,
+    swapRequestId,
+  }: MarkSwapRequestCommand): Promise<void> {
+    await this.unitOfWork.run(async (tx) => {
+      await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
+      const open = await this.swapRequestRepo.clearOwnMarkIfOpen({
+        churchId,
+        swapRequestId,
+        userId,
+        tx,
+      });
+      if (!open) throw new SwapRequestNotOpenError();
+    });
+  }
+
+  /** The Ministry's request, still open and not started; 404 outside the Ministry, 409 once closed. */
+  private async loadAnswerable({
+    churchId,
+    ministryId,
+    swapRequestId,
+    tx,
+  }: LoadAnswerableInput): Promise<AnswerableSwapRequest> {
+    const request = await this.swapRequestRepo.findById({
+      churchId,
+      swapRequestId,
+      tx,
+    });
+    if (!request) throw new NotFoundError('Swap request not found');
+    const assignment = await this.assignmentRepo
+      .getById({ churchId, assignmentId: request.assignmentId, tx })
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      });
+    // A cover removes the Assignment; its closed request still answers 409 to the Ministry's leader.
+    if (!assignment) {
+      return this.assertClosedInMinistry({
+        churchId,
+        ministryId,
+        swapRequestId,
+        raisedBy: request.raisedBy,
+        tx,
+      });
+    }
+    const { shiftId, participationId } = assignment;
+    if (!shiftId || !participationId) {
+      throw new NotFoundError('Swap request not found');
+    }
+    const participation = await this.participationRepo.getById({
+      churchId,
+      participationId,
+      tx,
+    });
+    // Concealed: another Ministry's request reads as missing.
+    if (participation.ministryId !== ministryId) {
+      throw new NotFoundError('Swap request not found');
+    }
+    const shift = await this.shiftRepo.getById({ churchId, shiftId, tx });
+    // Derived expiry: a request still `open` once its Shift has started is not answerable.
+    if (
+      request.status !== 'open' ||
+      isSwapRequestExpired({
+        status: request.status,
+        shiftStart: shift.startTime,
+        at: nowInstant(),
+      })
+    ) {
+      throw new SwapRequestNotOpenError();
+    }
+    return { request, assignment, participation, shift };
   }
 
   async withdraw({

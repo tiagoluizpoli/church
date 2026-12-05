@@ -14532,6 +14532,13 @@ export const ListMinistrySwapRequests200SchedulesItemRequestsItemStatus = {
   expired: 'expired',
 } as const;
 
+export type ListMinistrySwapRequests200SchedulesItemRequestsItemLooking = {
+  name: string;
+  isMine: boolean;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  since: string;
+};
+
 export type ListMinistrySwapRequests200SchedulesItemRequestsItem = {
   id: string;
   assignmentId: string;
@@ -14547,6 +14554,9 @@ export type ListMinistrySwapRequests200SchedulesItemRequestsItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   raisedAt: string;
   status: ListMinistrySwapRequests200SchedulesItemRequestsItemStatus;
+  looking?: ListMinistrySwapRequests200SchedulesItemRequestsItemLooking;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  earlierKeptAt?: string;
 };
 
 export type ListMinistrySwapRequests200SchedulesItem = {
@@ -14655,6 +14665,96 @@ export const KeepSwapRequest503Error = {
 
 export type KeepSwapRequest503 = {
   error: KeepSwapRequest503Error;
+  message: string;
+};
+
+export type MarkSwapRequest401 = {
+  error: string;
+  message: string;
+};
+
+export type MarkSwapRequest403 = {
+  error: string;
+  message: string;
+};
+
+export type MarkSwapRequest404 = {
+  error: string;
+  message: string;
+};
+
+export type MarkSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type MarkSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type MarkSwapRequest503Error = typeof MarkSwapRequest503Error[keyof typeof MarkSwapRequest503Error];
+
+
+export const MarkSwapRequest503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type MarkSwapRequest503 = {
+  error: MarkSwapRequest503Error;
+  message: string;
+};
+
+export type UnmarkSwapRequest401 = {
+  error: string;
+  message: string;
+};
+
+export type UnmarkSwapRequest403 = {
+  error: string;
+  message: string;
+};
+
+export type UnmarkSwapRequest404 = {
+  error: string;
+  message: string;
+};
+
+export type UnmarkSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type UnmarkSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UnmarkSwapRequest503Error = typeof UnmarkSwapRequest503Error[keyof typeof UnmarkSwapRequest503Error];
+
+
+export const UnmarkSwapRequest503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UnmarkSwapRequest503 = {
+  error: UnmarkSwapRequest503Error;
   message: string;
 };
 

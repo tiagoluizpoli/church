@@ -390,6 +390,8 @@ export function createSwapRequestRepositoryFake() {
       .fn<SwapRequestRepository['findById']>()
       .mockResolvedValue(null),
     closeOpenById: vi.fn<SwapRequestRepository['closeOpenById']>(),
+    setMarkIfOpen: vi.fn<SwapRequestRepository['setMarkIfOpen']>(),
+    clearOwnMarkIfOpen: vi.fn<SwapRequestRepository['clearOwnMarkIfOpen']>(),
   } satisfies SwapRequestRepository;
 }
 

@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { MinistryMembersInvite } from '@/features/ministries/components/ministry-members-invite';
 import {
   MINISTRY_MEMBERS_SEARCH_MAX_LENGTH,
   useMinistryMembers,
@@ -313,6 +314,7 @@ export function MinistryMembersTab({
           </ul>
         ) : null}
         {/* The "Adicionar pessoa" button (#1435) goes here, in the body below the counts. */}
+        <MinistryMembersInvite ministryId={ministryId} />
       </div>
       <FilterBar filters={filters} roles={roles} onChange={onFiltersChange} />
       {query.isError && items.length === 0 ? (

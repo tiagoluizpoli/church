@@ -982,6 +982,7 @@
   "people_make_volunteer_description": "{name} deixará de gerenciar {ministry}. As funções e escalas continuam como estão.",
   "people_make_volunteer_own_title": "Tornar você voluntário em {ministry}?",
   "people_make_volunteer_own_description": "Você deixará de liderar {ministry}. Seus outros acessos continuam como estão.",
+  "people_access_level_change": "De {from} para {to}",
   "people_make_volunteer_roles_prompt": "Um voluntário precisa de pelo menos uma função. Escolha as funções em que {name} servirá em {ministry}.",
   "people_made_leader_toast": "{name} agora é líder de {ministry}.",
   "people_made_volunteer_toast": "{name} agora é voluntário em {ministry}.",

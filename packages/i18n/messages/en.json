@@ -982,6 +982,7 @@
   "people_make_volunteer_description": "{name} will no longer manage {ministry}. Their Roles and Assignments stay as they are.",
   "people_make_volunteer_own_title": "Make yourself a volunteer in {ministry}?",
   "people_make_volunteer_own_description": "You will no longer lead {ministry}. Your other access stays as it is.",
+  "people_access_level_change": "From {from} to {to}",
   "people_make_volunteer_roles_prompt": "A volunteer needs at least one Role. Choose the Roles {name} will serve in {ministry}.",
   "people_made_leader_toast": "{name} is now a leader of {ministry}.",
   "people_made_volunteer_toast": "{name} is now a volunteer in {ministry}.",

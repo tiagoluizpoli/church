@@ -202,6 +202,8 @@ export function InvitationDetail({ invitation }: InvitationDetailProps) {
     <WorkspacePage>
       <WorkspaceIntroPanel
         title={invitation.email}
+        // A long address must wrap inside the title on a phone.
+        className="[overflow-wrap:anywhere]"
         autoFocusTitle
         aside={
           <Badge variant="outline">

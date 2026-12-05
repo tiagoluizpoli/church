@@ -49,6 +49,10 @@ import type {
   ResolveBreadcrumbLabelInput,
 } from '@/components/app-shell.types';
 import {
+  PrototypeNav,
+  SidebarPrototypeSwitcher,
+} from '@/components/sidebar-nav.prototype';
+import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -250,7 +254,7 @@ function getSelectChurchDestination({
 }
 
 // One render for the desktop sidebar (expanded or icon-only) and the drawer.
-function NavList({ groups, pathname, variant, onNavigate }: NavListProps) {
+function _NavList({ groups, pathname, variant, onNavigate }: NavListProps) {
   return (
     <nav
       className={
@@ -371,7 +375,7 @@ export function AppShell({
   const visibleEntries = NAV_ENTRIES.filter((entry) =>
     entry.isVisible(capabilities),
   );
-  const navGroups: NavGroupModel[] = GROUP_ORDER.flatMap((group) => {
+  const _navGroups: NavGroupModel[] = GROUP_ORDER.flatMap((group) => {
     const entries = visibleEntries.filter((entry) => entry.group === group);
     return entries.length > 0 ? [{ group, entries }] : [];
   });
@@ -718,8 +722,7 @@ export function AppShell({
 
         {/* Sidebar Nav */}
         <TooltipProvider delay={120}>
-          <NavList
-            groups={navGroups}
+          <PrototypeNav
             pathname={location.pathname}
             variant={isCollapsed ? 'collapsed' : 'sidebar'}
           />
@@ -814,6 +817,8 @@ export function AppShell({
         </main>
       </div>
 
+      <SidebarPrototypeSwitcher />
+
       {/* 5. Mobile Drawer Menu */}
       <MobileDrawer
         open={isDrawerOpen}
@@ -842,8 +847,7 @@ export function AppShell({
             </button>
           ) : null}
 
-          <NavList
-            groups={navGroups}
+          <PrototypeNav
             pathname={location.pathname}
             variant="drawer"
             onNavigate={() => setIsDrawerOpen(false)}

@@ -17,6 +17,10 @@ import {
   IGREJA_SEMENTE_GATHERINGS,
 } from './gatherings';
 import { type HistoryBlueprint, IGREJA_SEMENTE_HISTORY } from './history';
+import {
+  IGREJA_SEMENTE_INVITATIONS,
+  type InvitationsBlueprint,
+} from './invitations';
 
 /** A wordless seed-and-sprout mark, 4:3 like the widest logo allowed. */
 const IGREJA_SEMENTE_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="120 0 400 300">
@@ -159,6 +163,8 @@ export interface DevelopmentBlueprint {
   gatherings: GatheringsBlueprint;
   /** The trail its sent historical Cycle carries. */
   history: HistoryBlueprint;
+  /** The primary Church's open and closed invitations to new addresses. */
+  invitations: InvitationsBlueprint;
 }
 
 /** The scenario `db:reseed:dev` loads. */
@@ -169,6 +175,7 @@ export const DEVELOPMENT_BLUEPRINT: DevelopmentBlueprint = {
   multiChurchMemberships: MULTI_CHURCH_MEMBERSHIPS,
   gatherings: IGREJA_SEMENTE_GATHERINGS,
   history: IGREJA_SEMENTE_HISTORY,
+  invitations: IGREJA_SEMENTE_INVITATIONS,
   keyPersonas: [
     { label: 'ChurchAdmin', email: 'helena.duarte@igreja-semente.test' },
     { label: 'Kids leader', email: 'natalia.viana@igreja-semente.test' },

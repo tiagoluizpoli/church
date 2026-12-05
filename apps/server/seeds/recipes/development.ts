@@ -49,6 +49,7 @@ import {
   loadDevelopmentHistory,
   type SeededHistoricalCycle,
 } from './development-history';
+import { loadDevelopmentInvitations } from './development-invitations';
 
 export interface CreateDevelopmentRecipeInput {
   /** The day date-sensitive data is derived from; fixed for reproduction. */
@@ -654,6 +655,16 @@ export function createDevelopmentRecipe({
         db,
         anchor,
         blueprint: blueprint.primary,
+        church,
+        ministries: primary.ministries,
+        userIdByEmail,
+      });
+
+      await loadDevelopmentInvitations({
+        db,
+        anchor,
+        directory: blueprint.primary,
+        invitations: blueprint.invitations,
         church,
         ministries: primary.ministries,
         userIdByEmail,

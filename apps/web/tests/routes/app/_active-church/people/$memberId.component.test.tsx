@@ -163,7 +163,9 @@ describe('Member detail', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('ana@example.com')).toBeInTheDocument();
     const card = screen.getByRole('heading', { name: 'Worship' }).closest('li');
-    expect(card).toHaveTextContent(m.ministry_invitation_access_leader());
+    expect(
+      within(card as HTMLElement).getByText('Líder do ministério'),
+    ).toBeVisible();
     expect(card).toHaveTextContent('Singer');
     expect(card).toHaveTextContent(`Drummer · ${m.people_role_archived()}`);
     expect(
@@ -432,6 +434,47 @@ describe('Member detail', () => {
       await screen.findByRole('heading', { name: 'Bia Lima', level: 1 }),
     ).toBeInTheDocument();
     expect(getPerson).toHaveBeenCalledWith('mem-9');
+  });
+
+  it('names the Ministry Access Level on each card, never a bare Leader', async () => {
+    getPerson.mockResolvedValue(
+      detail({
+        ministries: [
+          detail().ministries[0],
+          {
+            ...detail().ministries[0],
+            membershipId: 'mm-kids',
+            ministryId: 'm-kids',
+            ministryName: 'Kids',
+            ministryAccessLevel: 'volunteer',
+          },
+        ],
+      }),
+    );
+
+    open();
+
+    const worship = (
+      await screen.findByRole('heading', { name: 'Worship' })
+    ).closest('li') as HTMLElement;
+    const kids = screen
+      .getByRole('heading', { name: 'Kids' })
+      .closest('li') as HTMLElement;
+    expect(within(worship).getByText('Líder do ministério')).toBeVisible();
+    expect(within(kids).getByText('Voluntário')).toBeVisible();
+    expect(screen.queryByText('Líder')).toBeNull();
+  });
+
+  it('names the Ministry Access Level in English', async () => {
+    overwriteGetLocale(() => 'en');
+    getPerson.mockResolvedValue(detail());
+
+    open();
+
+    const worship = (
+      await screen.findByRole('heading', { name: 'Worship' })
+    ).closest('li') as HTMLElement;
+    expect(within(worship).getByText('Ministry leader')).toBeVisible();
   });
 
   it('renders in English', async () => {

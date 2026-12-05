@@ -1,36 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
+import type {
+  NotificationDestination,
+  OpenNotificationDestinationInput,
+} from '@/features/notifications/lib/notification-navigation.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
-
-export type NotificationNavigationTarget =
-  | { to: '/app/notifications' }
-  | { to: '/app/my-schedule' }
-  | { to: '/app/my-schedule/$assignmentId'; params: { assignmentId: string } }
-  | { to: '/app/availability' }
-  | { to: '/app/availability/$checkId'; params: { checkId: string } }
-  | {
-      to: '/app/invitations/ministry/$invitationId';
-      params: { invitationId: string };
-    }
-  | {
-      to: '/app/schedules/$ministryId/$cycleId';
-      params: { ministryId: string; cycleId: string };
-    }
-  | {
-      to: '/app/schedules/$ministryId/$cycleId/assign';
-      params: { ministryId: string; cycleId: string };
-      search: { swapRequest: string };
-    }
-  | {
-      to: '/app/schedules';
-      search: { cycleId: string; ministryIds: string };
-    };
-
-export interface NotificationDestination {
-  target: NotificationNavigationTarget;
-  /** The notification had no destination this build can resolve. */
-  isFallback: boolean;
-}
 
 /**
  * Resolves a Notification to its destination from its kind and identifiers.
@@ -65,6 +39,7 @@ export function resolveNotificationDestination(
     case 'schedule_published':
     case 'schedule_updated':
     case 'event_cancelled':
+    case 'swap_request_covered':
       return { target: { to: '/app/my-schedule' }, isFallback: false };
     case 'swap_request': {
       const { ministryId, cycleId, swapRequestId } = item.data;
@@ -101,6 +76,7 @@ export function resolveNotificationDestination(
       };
     }
     case 'swap_request_answered':
+    case 'swap_request_placed':
       return {
         target: {
           to: '/app/my-schedule/$assignmentId',
@@ -111,11 +87,6 @@ export function resolveNotificationDestination(
     default:
       return { target: { to: '/app/notifications' }, isFallback: true };
   }
-}
-
-export interface OpenNotificationDestinationInput {
-  item: GetNotifications200ItemsItem;
-  navigate: (target: NotificationNavigationTarget) => void;
 }
 
 /** Follows a Notification to its destination, or says why it could not. */

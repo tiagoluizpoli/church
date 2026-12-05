@@ -102,6 +102,14 @@ export interface LoadMinistryRemovedFactsInput {
   data: Extract<NotificationRequest, { kind: 'ministry_removed' }>['data'];
 }
 
+export interface LoadMinistryLeaderLevelChangedFactsInput {
+  churchId: ChurchId;
+  data: Extract<
+    NotificationRequest,
+    { kind: 'ministry_leader_level_changed' }
+  >['data'];
+}
+
 export interface LoadTransferDigestFactsInput {
   churchId: ChurchId;
   to: ChurchRecipient;

@@ -364,6 +364,23 @@ export interface MinistryRemovedEmail {
   actionUrl: string;
 }
 
+/** A ChurchAdmin made the recipient a Ministry leader or a volunteer. */
+export interface MinistryLeaderLevelChangedEmail {
+  kind: 'ministry.leader-level-changed';
+  to: string;
+  churchName: string;
+  /** Absolute URL; absent on payloads queued before the Church identity. */
+  churchLogoUrl?: string | null;
+  /** `#rrggbb`; absent means the app's default brand colour. */
+  churchAccent?: string | null;
+  recipientFirstName: string;
+  ministryName: string;
+  /** The new level. */
+  ministryAccessLevel: MinistryAccessLevel;
+  /** Início. */
+  actionUrl: string;
+}
+
 export type EmailPayload =
   | EventCancelledEmail
   | EventChangedEmail
@@ -371,6 +388,7 @@ export type EmailPayload =
   | SwapRequestCoveredEmail
   | SwapRequestPlacedEmail
   | MinistryRemovedEmail
+  | MinistryLeaderLevelChangedEmail
   | SwapRequestEmail
   | AvailabilityEmail
   | CycleReadyToPrepareEmail

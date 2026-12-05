@@ -176,6 +176,18 @@ export const ministryRemovedNotificationDataSchema = z.object({
 });
 
 /**
+ * A ChurchAdmin made the recipient a Ministry leader or a volunteer. The
+ * Ministry name is resolved at delivery and frozen there; the level is the
+ * new one, as changed.
+ */
+export const ministryLeaderLevelChangedNotificationDataSchema = z.object({
+  membershipId: z.uuid(),
+  ministryId: z.uuid(),
+  ministryName: z.string(),
+  ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+});
+
+/**
  * N7: a Volunteer raised a Swap request. Frozen when raised, so the alert reads
  * the same whatever happens to the Assignment afterwards. The note is for
  * leaders and ChurchAdmins, which is who this goes to.
@@ -318,6 +330,9 @@ export const notificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: ministryRemovedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed:
+    ministryLeaderLevelChangedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: eventChangedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_cancelled: eventCancelledNotificationDataSchema,
@@ -414,6 +429,12 @@ const notificationEnqueueDataSchemas = {
     message: z.string().optional(),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed: z.object({
+    membershipId: z.uuid(),
+    ministryId: z.uuid(),
+    ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: eventChangedNotificationDataSchema.extend({
     churchName: z.string(),
   }),
@@ -496,6 +517,11 @@ export const notificationRequestDataSchemas = {
   ministry_removed: notificationEnqueueDataSchemas.ministry_removed.extend(
     requiredChurchIdentitySchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed:
+    notificationEnqueueDataSchemas.ministry_leader_level_changed.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: notificationEnqueueDataSchemas.event_changed.extend(
     requiredChurchIdentitySchema.shape,
@@ -602,6 +628,14 @@ export type MinistryRemovedDeliveryFacts =
     /** Início. */
     actionUrl: string;
   };
+export type MinistryLeaderLevelChangedDeliveryFacts =
+  NotificationDataOf<'ministry_leader_level_changed'> & {
+    churchName: string;
+    churchLogoUrl?: string | null;
+    churchAccent?: string | null;
+    /** Início. */
+    actionUrl: string;
+  };
 export type CycleReadyToPrepareDeliveryFacts =
   NotificationDataOf<'cycle_ready_to_prepare'> & {
     churchName: string;
@@ -691,6 +725,8 @@ export interface NotificationDeliveryDataByKind {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: MinistryRemovedDeliveryFacts;
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed: MinistryLeaderLevelChangedDeliveryFacts;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: EventChangedDeliveryFacts;
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_cancelled: EventCancelledDeliveryFacts;
@@ -777,6 +813,11 @@ export const notificationDeliveryFactsSchemas = {
   ministry_removed: ministryRemovedNotificationDataSchema
     .extend(emailFactsSchema.shape)
     .extend({ actionUrl: z.string() }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed:
+    ministryLeaderLevelChangedNotificationDataSchema
+      .extend(emailFactsSchema.shape)
+      .extend({ actionUrl: z.string() }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   event_changed: eventChangedNotificationDataSchema
     .extend(emailFactsSchema.shape)

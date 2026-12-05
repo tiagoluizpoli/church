@@ -240,6 +240,44 @@ export function renderNotification(
         actionLabel: m.notification_swap_request_answered_action(),
       };
     }
+    case 'swap_request_covered': {
+      const { data } = item;
+      const shift = formatShiftLine({
+        shift: data.shift,
+        timeZone: data.churchTimezone,
+        locale: getLocale(),
+      });
+      return {
+        title: m.notification_swap_request_covered_title(),
+        body: [
+          m.notification_swap_request_covered_body({
+            leaderName: data.leaderName,
+            shift,
+          }),
+          ...messageLine(data.message),
+        ].join('\n'),
+        kindLabel: m.notification_kind_swap_request_covered(),
+        actionLabel: m.notification_swap_request_covered_action(),
+      };
+    }
+    case 'swap_request_placed': {
+      const { data } = item;
+      return {
+        title: m.notification_swap_request_placed_title({
+          ministryName: data.ministryName,
+        }),
+        body: [
+          formatShiftLine({
+            shift: data.shift,
+            timeZone: data.churchTimezone,
+            locale: getLocale(),
+          }),
+          ...messageLine(data.message),
+        ].join('\n'),
+        kindLabel: m.notification_kind_swap_request_placed(),
+        actionLabel: m.notification_swap_request_placed_action(),
+      };
+    }
     default:
       return {
         title: m.notification_unknown_title(),
@@ -247,6 +285,11 @@ export function renderNotification(
         kindLabel: m.notification_unknown_kind(),
       };
   }
+}
+
+/** The leader's optional message to a cover's people, as its own line. */
+function messageLine(message: string | undefined): string[] {
+  return message ? [m.notification_swap_request_message({ message })] : [];
 }
 
 type MinistryInvitationData = Extract<

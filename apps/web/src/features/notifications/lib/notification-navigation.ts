@@ -65,6 +65,7 @@ export function resolveNotificationDestination(
     case 'schedule_published':
     case 'schedule_updated':
     case 'event_cancelled':
+    case 'swap_request_covered':
       return { target: { to: '/app/my-schedule' }, isFallback: false };
     case 'swap_request': {
       const { ministryId, cycleId, swapRequestId } = item.data;
@@ -101,6 +102,7 @@ export function resolveNotificationDestination(
       };
     }
     case 'swap_request_answered':
+    case 'swap_request_placed':
       return {
         target: {
           to: '/app/my-schedule/$assignmentId',

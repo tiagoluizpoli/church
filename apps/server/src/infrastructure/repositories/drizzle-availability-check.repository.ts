@@ -18,7 +18,12 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { type CalendarDay, fromDate, parseCalendarDay } from '@church/time';
+import {
+  type CalendarDay,
+  fromDate,
+  now,
+  parseCalendarDay,
+} from '@church/time';
 import {
   and,
   asc,
@@ -82,6 +87,7 @@ import type {
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient, withChurchIsolation } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
+import { shiftHasOpenSpot } from './shift-open-spot';
 
 /** A check that can still be answered: not withdrawn, on an active Ministry Membership (joined by the caller). */
 export const actionable = () =>
@@ -679,6 +685,9 @@ export class DrizzleAvailabilityCheckRepository
         endTime: shift.endTime,
         label: shift.label,
         participationState: ministryParticipation.state,
+        openSpot: sql<boolean>`${shiftHasOpenSpot({ at: now() })}`.mapWith(
+          Boolean,
+        ),
         // Only a published Assignment puts the Volunteer on the schedule.
         assigned:
           sql<boolean>`(${eq(ministryParticipation.state, 'published')} and ${exists(
@@ -756,6 +765,7 @@ export class DrizzleAvailabilityCheckRepository
       endTime: fromDate({ date: row.endTime }),
       label: row.label ?? undefined,
       published: row.participationState === 'published',
+      openSpot: row.openSpot,
       assigned: row.assigned,
     }));
   }

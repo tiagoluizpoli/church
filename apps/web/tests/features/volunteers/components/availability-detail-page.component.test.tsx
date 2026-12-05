@@ -46,7 +46,8 @@ vi.mock('@/utils/api-instances', () => ({
   callerCapabilitiesApi: api,
 }));
 
-type FlatShift = Omit<CheckShift, 'answerable'>;
+/** `openSpot`: published with an unfilled spot, not started (the server's read). */
+type FlatShift = Omit<CheckShift, 'answerable'> & { openSpot?: boolean };
 type FlatCheck = Omit<GetAvailabilityCheck200, 'days' | 'counts'> & {
   shifts: FlatShift[];
 };
@@ -67,8 +68,12 @@ function toDetail(check: FlatCheck | undefined): GetAvailabilityCheck200 {
       value: shift.startTime,
       timeZone: 'America/Sao_Paulo',
     });
-    const answerable = !check.readOnly && !shift.published && !ended(shift);
-    byDay.set(date, [...(byDay.get(date) ?? []), { ...shift, answerable }]);
+    const { openSpot = false, ...apiShift } = shift;
+    const answerable =
+      !check.readOnly &&
+      !ended(shift) &&
+      (!shift.published || (check.state === 'pending' && openSpot));
+    byDay.set(date, [...(byDay.get(date) ?? []), { ...apiShift, answerable }]);
   }
   const days = [...byDay.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -1635,6 +1640,56 @@ describe('decision-first layout', () => {
         }),
       }),
     ).toBeVisible();
+  });
+
+  it('keeps an open-spot Shift answerable on a published Schedule and shows filled ones closed', async () => {
+    api.getAvailabilityCheck.mockResolvedValue({
+      ...CHECK,
+      shifts: CHECK.shifts.map((shift) => ({
+        ...shift,
+        published: true,
+        openSpot: shift.shiftId === 'evening',
+      })),
+    });
+    api.answerAvailabilityCheck.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    // Sunday holds the filled morning and the open evening (22:00 in São Paulo).
+    const sunday = await screen.findByRole('region', { name: SUNDAY });
+    const evening = within(sunday).getByRole('switch', {
+      name: /culto à noite/i,
+    });
+    expect(screen.getAllByRole('switch')).toEqual([evening]);
+    expect(
+      within(sunday).getByText(m.availability_detail_locked_unassigned()),
+    ).toBeVisible();
+    expect(
+      screen.queryByTestId('availability-published-chip'),
+    ).not.toBeInTheDocument();
+    await userEvent.click(evening);
+    await userEvent.click(
+      screen.getByRole('button', { name: m.availability_detail_confirm() }),
+    );
+    expect(api.answerAvailabilityCheck).toHaveBeenCalledWith('check-1', {
+      shiftIds: ['evening'],
+      wholeDayDates: [],
+    });
+  });
+
+  it('shows no lock on a day whose published Shifts all have an open spot', async () => {
+    api.getAvailabilityCheck.mockResolvedValue({
+      ...CHECK,
+      shifts: CHECK.shifts.map((shift) => ({
+        ...shift,
+        published: true,
+        openSpot: true,
+      })),
+    });
+    renderPage();
+    await screen.findByRole('region', { name: SUNDAY });
+    expect(screen.getAllByRole('switch').length).toBe(CHECK.shifts.length);
+    expect(
+      screen.queryByText(m.availability_detail_published_day()),
+    ).not.toBeInTheDocument();
   });
 
   it('only points to the schedule once every Shift is published', async () => {

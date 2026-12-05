@@ -116,6 +116,12 @@ export interface CheckShiftOfCheckRow extends CheckShiftRow {
 /** A shift inside the check's scope (its membership ministry × its cycle). */
 export interface CheckShiftRow {
   published: boolean;
+  /**
+   * Has an unfilled spot (a ShiftRequirement with fewer live Assignments than
+   * it needs) and has not started, read in SQL. After publishing it keeps the
+   * Shift answerable for a not-confirmed check.
+   */
+  openSpot: boolean;
   /** On the published schedule for this Shift; always false before publishing. */
   assigned: boolean;
   shiftId: ShiftId;

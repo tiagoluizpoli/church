@@ -26,7 +26,10 @@ export function AvailabilityDay({
   const touch = useFormControlSize() === 'touch';
   const dayLabel = formatCheckDay(day.date);
   const open = day.shifts.filter((shift) => shift.answerable);
-  const hasPublished = day.shifts.some((shift) => shift.published);
+  // A published Shift still open to answers (an unfilled spot) is not closed.
+  const hasPublished = day.shifts.some(
+    (shift) => shift.published && !shift.answerable,
+  );
   const wholeDayUnavailable =
     open.length > 0 && open.every((shift) => !answer.isAvailable(shift));
   const status =

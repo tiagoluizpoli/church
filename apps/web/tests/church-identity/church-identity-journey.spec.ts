@@ -6,7 +6,7 @@ import {
 } from '@/tests/fixtures/journeys/assign-church';
 import { loadMinistryWorkspaceIndexJourney } from '@/tests/fixtures/journeys/ministry-workspace-index';
 
-// #1017 / #996: Church Settings end to end. The ChurchAdmin uploads a logo
+// #1017 / #996 (#1430): Church Identity end to end. The ChurchAdmin uploads a logo
 // (applied at once, through object storage) and saves the settings, then a
 // reload shows both; a Member who isn't a ChurchAdmin can't reach the screen.
 // Each refusal and the undo are proved at the HTTP and component seams.
@@ -50,7 +50,7 @@ async function expectLogoShown({ page }: ExpectLogoShownInput): Promise<void> {
     .toBe(400);
 }
 
-test.describe('Church Settings', () => {
+test.describe('Church Identity', () => {
   test('a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen', async ({
     page,
     browser,
@@ -59,9 +59,9 @@ test.describe('Church Settings', () => {
     const { admin, ministryLeader } = journey.personas;
 
     await signInPersonaPage({ page, persona: admin });
-    await page.goto('/app/church-settings');
+    await page.goto('/app/church-identity');
     await expect(
-      page.getByRole('heading', { name: m.church_settings_title({}, PT) }),
+      page.getByRole('heading', { name: m.church_identity_title({}, PT) }),
     ).toBeVisible();
 
     await page.getByLabel(m.church_settings_logo_file({}, PT)).setInputFiles({
@@ -107,7 +107,7 @@ test.describe('Church Settings', () => {
     });
     try {
       const memberPage = await memberContext.newPage();
-      await memberPage.goto('/app/church-settings');
+      await memberPage.goto('/app/church-identity');
       await expect(
         memberPage.getByText(m.shell_no_access({}, PT)),
       ).toBeVisible();

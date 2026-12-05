@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Church,
   Clock,
   House,
   Layers,
@@ -16,7 +17,6 @@ import {
   LayoutTemplate,
   Menu,
   Search,
-  Settings,
   Users,
   UsersRound,
 } from 'lucide-react';
@@ -130,9 +130,9 @@ const NAV_ENTRIES: NavEntry[] = [
   },
   {
     group: 'church',
-    label: () => m.nav_church_settings(),
-    to: '/app/church-settings',
-    icon: Settings,
+    label: () => m.nav_church_identity(),
+    to: '/app/church-identity',
+    icon: Church,
     isVisible: (c) => c.isChurchAdmin,
   },
 ];
@@ -170,7 +170,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   ministries: () => m.nav_ministries(),
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),
-  'church-settings': () => m.nav_church_settings(),
+  'church-identity': () => m.nav_church_identity(),
   ministry: () => m.breadcrumb_ministry(),
   operational: () => m.ministry_tab_structure(),
   members: () => m.ministry_tab_members(),

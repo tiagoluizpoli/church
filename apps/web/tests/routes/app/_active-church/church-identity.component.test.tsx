@@ -149,7 +149,7 @@ function refusedSave(fieldErrors: FieldErrorFixture[]): AxiosError {
 
 function renderSettings() {
   return renderRoute({
-    initialPath: '/app/church-settings',
+    initialPath: '/app/church-identity',
     churchTimezone: 'UTC',
   });
 }
@@ -182,7 +182,51 @@ beforeEach(() => {
   );
 });
 
-describe('Church Settings screen', () => {
+describe('Church Identity screen', () => {
+  it('renders at /app/church-identity under the Church Identity title', async () => {
+    renderSettings();
+
+    expect(
+      await screen.findByRole('heading', { name: m.church_identity_title() }),
+    ).toBeVisible();
+    expect(m.church_identity_title({}, { locale: 'pt-BR' })).toBe(
+      'Identidade da igreja',
+    );
+    expect(m.church_identity_title({}, { locale: 'en' })).toBe(
+      'Church identity',
+    );
+  });
+
+  it('no longer resolves the old /app/church-settings address', async () => {
+    renderRoute({ initialPath: '/app/church-settings', churchTimezone: 'UTC' });
+
+    expect(
+      await screen.findByRole('heading', { name: m.shell_not_found_title() }),
+    ).toBeVisible();
+    expect(getChurchSettings).not.toHaveBeenCalled();
+  });
+
+  it("names the church's identity when it can't be loaded", async () => {
+    getChurchSettings.mockRejectedValue(
+      new AxiosError('Forbidden', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 403,
+        data: {},
+      } as AxiosResponse),
+    );
+
+    renderSettings();
+
+    expect(
+      await screen.findByText(m.church_identity_load_failed()),
+    ).toBeVisible();
+    expect(m.church_identity_load_failed({}, { locale: 'pt-BR' })).toBe(
+      'Não foi possível carregar a identidade da igreja.',
+    );
+    expect(m.church_identity_load_failed({}, { locale: 'en' })).toBe(
+      "Couldn't load the church identity.",
+    );
+  });
+
   it('refuses a Member who is not a ChurchAdmin without reading the settings', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),

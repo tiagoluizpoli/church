@@ -67,10 +67,10 @@ const INVITATION_JOURNEY_SPEC_PATHS = [
 // the Church access change it consumes from People A.
 const PEOPLE_JOURNEY_SPEC_PATHS = ['tests/people/people-journey.spec.ts'];
 
-// #1017 (#996): Church Settings, the logo upload through object storage and
+// #1017 (#996, #1430): Church Identity, the logo upload through object storage and
 // the settings save, reloaded; a Member is kept off the screen.
-const CHURCH_SETTINGS_JOURNEY_SPEC_PATHS = [
-  'tests/church-settings/church-settings-journey.spec.ts',
+const CHURCH_IDENTITY_JOURNEY_SPEC_PATHS = [
+  'tests/church-identity/church-identity-journey.spec.ts',
 ];
 
 // #1045 (#1001): the Public Church Profile read signed out: Programme, a moved
@@ -186,7 +186,7 @@ const JOURNEY_RECIPE_SPEC_PATHS = [
   'tests/identity/volunteer-transfer-journey.spec.ts',
   ...PEOPLE_JOURNEY_SPEC_PATHS,
   ...MINISTRIES_JOURNEY_SPEC_PATHS,
-  ...CHURCH_SETTINGS_JOURNEY_SPEC_PATHS,
+  ...CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
   ...PUBLIC_CHURCH_PROFILE_SPEC_PATHS,
   'tests/scheduling/a11y-builder.spec.ts',
   'tests/scheduling/a11y-planning-nav.spec.ts',
@@ -353,7 +353,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   ...[
     'apps/web/src/features/church-settings/',
-    'apps/web/src/routes/app/_active-church/church-settings',
+    'apps/web/src/routes/app/_active-church/church-identity',
     'apps/server/src/api/controllers/church-settings-controller.ts',
     'apps/server/src/api/dtos/church-settings.dto.ts',
     'apps/server/src/application/db-church-settings-manager.ts',
@@ -363,7 +363,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/infrastructure/storage/',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
-    specPaths: CHURCH_SETTINGS_JOURNEY_SPEC_PATHS,
+    specPaths: CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
   })),
   ...[
     'apps/web/src/features/public-church/',
@@ -393,7 +393,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: [
-      ...CHURCH_SETTINGS_JOURNEY_SPEC_PATHS,
+      ...CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
       ...PUBLIC_CHURCH_PROFILE_SPEC_PATHS,
     ],
   })),

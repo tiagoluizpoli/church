@@ -444,7 +444,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <WorkspacePage className="space-y-4 pb-28">
         <WorkspaceIntroPanel
-          title={m.church_settings_title()}
+          title={m.church_identity_title()}
           description={m.church_settings_description()}
           aside={
             <div className="flex flex-wrap items-center gap-2">
@@ -728,7 +728,7 @@ export function ChurchSettingsPage() {
 
   if (settings.isPending) {
     return (
-      <Pending className="space-y-3" label={m.church_settings_title()}>
+      <Pending className="space-y-3" label={m.church_identity_title()}>
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-40 w-full" />
       </Pending>
@@ -739,7 +739,7 @@ export function ChurchSettingsPage() {
     return (
       <div className="space-y-3" role="alert">
         <p className="text-muted-foreground">
-          {m.church_settings_load_failed()}
+          {m.church_identity_load_failed()}
         </p>
         <Button variant="outline" onClick={() => settings.refetch()}>
           {m.church_settings_retry()}

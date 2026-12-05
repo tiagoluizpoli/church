@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
  * config load, so a new spec is classified deliberately.
  */
 export const ISOLATED_SPECS = [
-  'church-settings/church-settings-journey.spec.ts',
+  'church-identity/church-identity-journey.spec.ts',
   'public-church/public-church-profile.spec.ts',
   'identity/active-church-switching.spec.ts',
   'identity/cross-tenant-invitation-isolation.spec.ts',

@@ -5,6 +5,7 @@ import {
   DbAssignmentManager,
   DbAssignmentProposalManager,
   DbAvailabilityCheckManager,
+  DbAvailabilityOpener,
   DbChurchAccessManager,
   DbChurchSettingsManager,
   DbCycleManager,
@@ -487,6 +488,13 @@ export function buildManagers({
       volunteerRepository,
       scheduleChangeReader,
     });
+  const availabilityOpener = new DbAvailabilityOpener({
+    availabilityCheckRepository,
+    participationRepository: ministryParticipationRepository,
+    cycleRepository,
+    ministryRepository,
+    churchRepository,
+  });
   const availabilityCheckManager =
     overrides.availabilityCheckManager ??
     new DbAvailabilityCheckManager({
@@ -495,6 +503,7 @@ export function buildManagers({
       cycleRepository,
       ministryRepository,
       churchRepository,
+      availabilityOpener,
       notifications,
       unitOfWork,
       config,

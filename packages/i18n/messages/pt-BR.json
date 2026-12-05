@@ -1783,6 +1783,8 @@
   "swap_board_cover_strip": "Escolha na lista quem entra no lugar de {name}",
   "swap_board_cover_strip_label": "Trocando {name}",
   "swap_board_cover_only_remove": "Só tirar",
+  "swap_board_rail_title": "Quem entra no lugar de {name}?",
+  "swap_board_rail_back": "Voltar ao pedido",
   "swap_board_cover_title": "Trocar {name}",
   "swap_board_cover_replace": "{name} sai e {replacement} entra em {role}, {when}.",
   "swap_board_cover_remove": "{name} sai de {role}, {when}, e a vaga fica aberta.",

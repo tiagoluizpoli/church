@@ -32,6 +32,7 @@ import type {
   MemberNotificationContentInput,
   MinistryOfferContentInput,
   MinistryOfferLinesInput,
+  MinistryRemovedContentInput,
   PasswordResetContentInput,
   PrepareEmailFromInput,
   PrepareLayoutEmailInput,
@@ -157,6 +158,13 @@ export function prepareEmail({
         locale,
         from: sender(payload.churchName),
         content: swapRequestPlacedContent({ payload, locale }),
+      });
+    case 'ministry.removed':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: ministryRemovedContent({ payload, locale }),
       });
     case 'transfer.ministry-digest':
     case 'transfer.leaderless-ministry':
@@ -782,6 +790,47 @@ function swapRequestPlacedContent({
       : [shiftLine],
     action: {
       label: m.notification_swap_request_placed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Removed from a Ministry on the bell's catalog keys: who removed them, the message, Início. */
+function ministryRemovedContent({
+  payload,
+  locale,
+}: MinistryRemovedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_ministry_removed_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const removedLine = m.notification_ministry_removed_body(
+    { actorName: payload.actorName },
+    options,
+  );
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          removedLine,
+          m.notification_ministry_removed_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [removedLine],
+    action: {
+      label: m.notification_ministry_removed_action({}, options),
       url: payload.actionUrl,
     },
     footer: m.email_footer_membership(

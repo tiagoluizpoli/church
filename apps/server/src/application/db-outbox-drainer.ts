@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import { NotFoundError } from '@church/core';
 import {
   addMilliseconds,
   fromDate,
@@ -7,6 +8,7 @@ import {
   nowAsDate,
   toDate,
 } from '@church/time';
+import { MinistryId, UserId } from '../domain/branded-ids';
 import type { ChurchNotifier } from '../domain/contracts/application/church-notifier';
 import type {
   DbOutboxDrainerDependencies,
@@ -17,6 +19,7 @@ import type {
   FailTerminallyInput,
   IOutboxDrainer,
   LoadDeliveryFactsInput,
+  LoadMinistryRemovedFactsInput,
   LoadPendingInvitationFactsInput,
   LoadTransferDigestFactsInput,
   LocaleForInput,
@@ -53,6 +56,7 @@ import type { VolunteerTransferRepository } from '../domain/contracts/infrastruc
 import { EmailSendError } from '../domain/errors/email-send-error';
 import {
   type MinistryInvitationDeliveryFacts,
+  type MinistryRemovedDeliveryFacts,
   type NotificationDeliveryData,
   type NotificationRequest,
   notificationDeliveryFactsSchemas,
@@ -470,6 +474,40 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       case 'transfer_ministry_digest':
       case 'transfer_leaderless_ministry':
         return this.loadTransferDigestFacts({ churchId, to, request });
+      case 'ministry_removed':
+        return this.loadMinistryRemovedFacts({ churchId, data: request.data });
+    }
+  }
+
+  /** The Ministry and remover named now; `null` when either is gone. */
+  private async loadMinistryRemovedFacts({
+    churchId,
+    data,
+  }: LoadMinistryRemovedFactsInput): Promise<MinistryRemovedDeliveryFacts | null> {
+    try {
+      const [church, ministry, actorName] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+        this.churchRepository.findUserName({
+          userId: UserId.from(data.actorId),
+        }),
+      ]);
+      if (actorName === null) return null;
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        actorName,
+        ...(data.message ? { message: data.message } : {}),
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
     }
   }
 

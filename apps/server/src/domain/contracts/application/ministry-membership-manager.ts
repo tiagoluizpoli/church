@@ -4,6 +4,7 @@ import type { ChurchId, RoleId, UserId } from '../../branded-ids';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { IAuthorityManager } from './authority-manager';
+import type { IChurchNotifications } from './church-notifications';
 import type { ChurchAccessRepository } from '@/domain/contracts/infrastructure/church-access.repository';
 import type {
   MembershipTarget,
@@ -34,6 +35,8 @@ export interface EndMinistryMembershipRequest {
   memberId: string;
   /** Ministry Membership id. */
   membershipId: string;
+  /** The remover's optional note to the person, already trimmed; empty means none. */
+  message?: string;
 }
 
 export interface MinistryMembershipEnded {
@@ -96,6 +99,7 @@ export interface DbMinistryMembershipManagerDependencies {
   churchAccessRepository: ChurchAccessRepository;
   membershipRepository: MinistryMembershipRepository;
   roleRepository: RoleRepository;
+  notifications: IChurchNotifications;
   unitOfWork: UnitOfWork;
 }
 

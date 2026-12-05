@@ -254,6 +254,13 @@ export function buildManagers({
       verificationCodeSecret: env.BETTER_AUTH_SECRET,
       config,
     });
+  const availabilityOpener = new DbAvailabilityOpener({
+    availabilityCheckRepository,
+    participationRepository: ministryParticipationRepository,
+    cycleRepository,
+    ministryRepository,
+    churchRepository,
+  });
   const redemptionManager =
     overrides.redemptionManager ??
     new DbRedemptionManager({
@@ -266,6 +273,7 @@ export function buildManagers({
       unitOfWork,
       verificationCodeRepository: invitationVerificationCodeRepository,
       failureLog: new ConsoleRedemptionFailureLog(),
+      availabilityOpener,
       verificationCodeInspector: debugEndpointsEnabled()
         ? verificationCodeInspector
         : undefined,
@@ -281,6 +289,7 @@ export function buildManagers({
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
+      availabilityOpener,
     });
   const outboxDrainer =
     overrides.outboxDrainer ??
@@ -506,13 +515,6 @@ export function buildManagers({
       scheduleChangeReader,
       publishedNotices: schedulePublishedNotices,
     });
-  const availabilityOpener = new DbAvailabilityOpener({
-    availabilityCheckRepository,
-    participationRepository: ministryParticipationRepository,
-    cycleRepository,
-    ministryRepository,
-    churchRepository,
-  });
   const availabilityCheckManager =
     overrides.availabilityCheckManager ??
     new DbAvailabilityCheckManager({

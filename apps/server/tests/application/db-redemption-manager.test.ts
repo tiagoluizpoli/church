@@ -3,6 +3,7 @@ import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import {
   ChurchId,
   ChurchInvitationId,
+  MinistryId,
   MinistryInvitationId,
   UserId,
   VolunteerId,
@@ -142,11 +143,15 @@ function createHarness({
     .fn()
     .mockResolvedValue(undefined);
   const redemptionRepository: RedemptionRepository = {
-    lockInvitedMinistries: async () => {},
+    lockInvitedMinistries: async () => [],
     async acceptPendingMinistryInvitation(input) {
       await persist();
       acceptedInputs.push(input);
-      return VOLUNTEER_ID;
+      return {
+        volunteerId: VOLUNTEER_ID,
+        ministryId: MinistryId.from('66666666-6666-4666-8666-666666666666'),
+        ministryMembershipId: '88888888-8888-4888-8888-888888888888',
+      };
     },
     async declineMinistryInvitation() {},
     async declineChurchInvitation() {
@@ -202,6 +207,11 @@ function createHarness({
       unitOfWork,
       verificationCodeRepository,
       failureLog: { record: vi.fn() },
+      availabilityOpener: {
+        open: vi.fn().mockResolvedValue({ schedules: [] }),
+        lockAskingSchedule: vi.fn(),
+        lockMinistrySchedules: vi.fn().mockResolvedValue(undefined),
+      },
     }),
     recordChurchOnlyPartialAcceptance,
     verificationCodeManager,

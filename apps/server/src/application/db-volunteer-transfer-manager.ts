@@ -1,4 +1,6 @@
+import { NotFoundError } from '@church/core';
 import { compareInstants, fromDate, nowAsDate } from '@church/time';
+import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   ConfirmTransferInput,
@@ -25,6 +27,11 @@ import type { VolunteerTransferRepository } from '../domain/contracts/infrastruc
  * destination-name match, then server-side password verification issuing no
  * session, then the one transaction that retires one profile and births
  * another. A former-Church actor has no input here by construction.
+ *
+ * The new Ministry Membership runs the availability opener, so a transfer
+ * into a Ministry still asking opens the check at once, telling nobody: the
+ * joiner is the actor (#1423). The destination Ministry's Schedule locks come
+ * first, before any profile or membership row (#1454's order).
  */
 export class DbVolunteerTransferManager implements IVolunteerTransferManager {
   private readonly churchRepository: ChurchRepository;
@@ -35,6 +42,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly volunteerTransferRepository: VolunteerTransferRepository;
+  private readonly availabilityOpener: IAvailabilityOpener;
 
   constructor({
     churchRepository,
@@ -45,6 +53,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
+    availabilityOpener,
   }: DbVolunteerTransferManagerDependencies) {
     this.churchRepository = churchRepository;
     this.identityGateway = identityGateway;
@@ -54,6 +63,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.volunteerTransferRepository = volunteerTransferRepository;
+    this.availabilityOpener = availabilityOpener;
   }
 
   async getTransferPreview({
@@ -149,7 +159,19 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     }
 
     const sourceChurchId = resolved.sourceChurchId;
+    const { churchId: destinationChurchId, ministryId } =
+      resolved.ministryInvitation;
     const outcome = await this.unitOfWork.run(async (tx) => {
+      try {
+        await this.availabilityOpener.lockMinistrySchedules({
+          churchId: destinationChurchId,
+          ministryId,
+          tx,
+        });
+      } catch (error) {
+        // An archived Ministry has no Schedule to open; the transfer refuses it.
+        if (!(error instanceof NotFoundError)) throw error;
+      }
       const executed = await this.volunteerTransferRepository.executeTransfer({
         userId,
         ministryInvitationId,
@@ -160,6 +182,15 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
         tx,
       });
       if (executed.kind !== 'transferred') return executed;
+      await this.availabilityOpener.open({
+        churchId: destinationChurchId,
+        ministryId: executed.grantedMembership.ministryId,
+        ministryMembershipIds: [
+          executed.grantedMembership.ministryMembershipId,
+        ],
+        path: 'settle',
+        tx,
+      });
       // Recipients are fixed now: a leader added before delivery is not
       // notified, and the rows roll back with the transfer.
       for (const digest of executed.digests) {

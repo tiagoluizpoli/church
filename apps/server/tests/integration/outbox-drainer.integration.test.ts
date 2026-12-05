@@ -74,6 +74,7 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
@@ -804,6 +805,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
+      availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
     });
   }
 

@@ -32,6 +32,8 @@ const WORKER_DATABASE = integrationWorkerDatabaseName({
   workerId: 99,
 });
 const LOCK_WAIT_MS = 300;
+// Past CREATE DATABASE's own 5-second wait, as a TimescaleDB scheduler can stay.
+const LINGERING_SESSION_MS = 6000;
 const POOL_CLOSE_RACE_DATABASE_COUNT = 10;
 const POOL_CLOSE_RACE_ITERATIONS = 10;
 const POOL_CLOSE_RACE_DATABASES = Array.from(
@@ -387,6 +389,28 @@ describe('provisionDatabases', () => {
     } finally {
       await holder.end();
     }
+  });
+
+  it('outwaits a session that leaves the template after PostgreSQL stops waiting', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    const occupant = new pg.Client({
+      connectionString: databaseUrlFor({ database: INT_DATABASE }),
+    });
+    await occupant.connect();
+
+    const cloning = cloneDatabasesFromTemplate({
+      templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+      databaseNames: [WORKER_DATABASE],
+    });
+    await new Promise((resolve) => setTimeout(resolve, LINGERING_SESSION_MS));
+    await occupant.end();
+
+    await expect(cloning).resolves.toEqual([
+      { database: WORKER_DATABASE, replaced: false },
+    ]);
+    expect(await databaseExists({ database: WORKER_DATABASE })).toBe(true);
   });
 
   it('names the template and what to stop when it is in use', async () => {

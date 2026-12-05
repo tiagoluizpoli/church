@@ -12,7 +12,9 @@ import {
   schedulePublishedNotificationDataSchema,
   scheduleUpdatedNotificationDataSchema,
   swapRequestAnsweredNotificationDataSchema,
+  swapRequestCoveredNotificationDataSchema,
   swapRequestNotificationDataSchema,
+  swapRequestPlacedNotificationDataSchema,
 } from '../../domain/notification-kinds';
 import { idSchema, notificationIdSchema } from './id.dto';
 
@@ -85,6 +87,20 @@ export const memberNotificationResponseSchema = z.discriminatedUnion('kind', [
     id: idSchema,
     kind: z.literal('swap_request_answered'),
     data: swapRequestAnsweredNotificationDataSchema,
+    createdAt: instantSchema,
+    readAt: instantSchema.optional(),
+  }),
+  z.object({
+    id: idSchema,
+    kind: z.literal('swap_request_covered'),
+    data: swapRequestCoveredNotificationDataSchema,
+    createdAt: instantSchema,
+    readAt: instantSchema.optional(),
+  }),
+  z.object({
+    id: idSchema,
+    kind: z.literal('swap_request_placed'),
+    data: swapRequestPlacedNotificationDataSchema,
     createdAt: instantSchema,
     readAt: instantSchema.optional(),
   }),

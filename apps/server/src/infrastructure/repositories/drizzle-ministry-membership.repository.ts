@@ -556,6 +556,7 @@ export class DrizzleMinistryMembershipRepository
     membershipId,
   }: FindMembershipStandingInput): Promise<MembershipStanding | undefined> {
     if (!isValidUuid(membershipId)) return undefined;
+    // list-order: one membership by primary key
     const [found] = await this.db
       .select({ ministryAccessLevel: ministryMembership.ministryAccessLevel })
       .from(ministryMembership)

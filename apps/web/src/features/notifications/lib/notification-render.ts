@@ -279,6 +279,21 @@ export function renderNotification(
         actionLabel: m.notification_ministry_removed_action(),
       };
     }
+    case 'ministry_leader_level_changed': {
+      const { data } = item;
+      const names = { ministryName: data.ministryName };
+      const leader = data.ministryAccessLevel === 'leader';
+      return {
+        title: leader
+          ? m.notification_ministry_leader_level_leader_title(names)
+          : m.notification_ministry_leader_level_volunteer_title(names),
+        body: leader
+          ? m.notification_ministry_leader_level_leader_body()
+          : m.notification_ministry_leader_level_volunteer_body(),
+        kindLabel: m.notification_kind_ministry_leader_level_changed(),
+        actionLabel: m.notification_ministry_leader_level_changed_action(),
+      };
+    }
     default:
       return {
         title: m.notification_unknown_title(),

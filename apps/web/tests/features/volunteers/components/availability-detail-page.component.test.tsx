@@ -1675,6 +1675,23 @@ describe('decision-first layout', () => {
     });
   });
 
+  it('shows no lock on a day whose published Shifts all have an open spot', async () => {
+    api.getAvailabilityCheck.mockResolvedValue({
+      ...CHECK,
+      shifts: CHECK.shifts.map((shift) => ({
+        ...shift,
+        published: true,
+        openSpot: true,
+      })),
+    });
+    renderPage();
+    await screen.findByRole('region', { name: SUNDAY });
+    expect(screen.getAllByRole('switch').length).toBe(CHECK.shifts.length);
+    expect(
+      screen.queryByText(m.availability_detail_published_day()),
+    ).not.toBeInTheDocument();
+  });
+
   it('only points to the schedule once every Shift is published', async () => {
     api.getAvailabilityCheck.mockResolvedValue({
       ...CHECK,

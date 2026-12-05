@@ -58,6 +58,22 @@ export interface IsOpaqueIdSegmentInput {
   segment: string;
 }
 
+export interface HoldsCurrentPageInput {
+  group: NavGroupNode;
+  pathname: string;
+}
+
+export interface FoldedOffPathInput {
+  nodes: NavNode[];
+  pathname: string;
+}
+
+/** Adds the group id when absent, removes it when present. */
+export interface ToggleIdInput {
+  ids: string[];
+  id: string;
+}
+
 export interface IsEntryActiveInput {
   pathname: string;
   entry: NavEntry;
@@ -82,10 +98,19 @@ export interface GetSelectChurchDestinationInput {
   destination: string;
 }
 
+/** The desktop sidebar as it was left: folded group ids and the icon rail. */
+export interface NavMemory {
+  folded: string[];
+  collapsed: boolean;
+}
+
 export interface NavListProps {
   nodes: NavNode[];
   pathname: string;
   variant: 'sidebar' | 'collapsed' | 'drawer';
+  /** Ids of the folded groups (ignored by the rail). */
+  folded: string[];
+  onToggleGroup: (id: string) => void;
   onNavigate?: () => void;
 }
 
@@ -93,6 +118,8 @@ export interface NavTreeProps {
   nodes: NavNode[];
   pathname: string;
   variant: 'sidebar' | 'drawer';
+  folded: string[];
+  onToggleGroup: (id: string) => void;
   onNavigate?: () => void;
 }
 

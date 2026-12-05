@@ -1,11 +1,13 @@
 import { appConfig } from '@church/app-config';
 import {
+  availabilityCheck,
   identityAudit,
   invitation,
   member,
   ministry,
   ministryMembership,
   ministryMembershipRole,
+  ministryParticipation,
   role,
   volunteer,
 } from '@church/db';
@@ -26,15 +28,20 @@ import {
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
+import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
 import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { UndoWindows } from '@/application/undo-windows';
 import { encodeMinistryMembersCursor } from '@/domain/ministry-members-cursor';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
 import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
@@ -42,19 +49,39 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
-import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
+import {
+  buildMinistry,
+  buildRole,
+  buildSector,
+} from '@/seeds/builders/ministry';
+import {
+  buildAssignment,
+  buildCycle,
+  buildEvent,
+  buildEventTimeBlock,
+  buildMinistryParticipation,
+  buildShift,
+  buildShiftRequirement,
+} from '@/seeds/builders/scheduling';
+import {
+  buildAvailabilityCheck,
+  buildUnavailableShift,
+} from '@/seeds/builders/unavailable-shift';
 import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -112,11 +139,51 @@ beforeAll(async () => {
     authorityGuard: new AuthorityGuard({ manager: authorityManager }),
     config: appConfig,
   });
+  const scheduling = createSchedulingManagers();
+  // The leader's Ask, answers and Publish, behind stubbed area gates: their authority is not under test.
+  const stubbedGate = {
+    decideManageMinistry: async () => ({ allowed: true }),
+    decideManageAnyMinistry: async () => ({ allowed: true }),
+    decideManageParticipation: async () => ({ allowed: true }),
+    decideManageShift: async () => ({ allowed: true }),
+  } as never;
+  const assign = new AssignControllers({
+    sessionGateway: testSessionGateway(),
+    ...scheduling.participationModules,
+    assignmentManager: scheduling.assignmentManager,
+    activeChurchResolver: activeChurchResolver as never,
+    authorityGuard: stubbedGate,
+    config: appConfig,
+  });
+  const prepare = new PrepareControllers({
+    sessionGateway: testSessionGateway(),
+    config: appConfig,
+    ...scheduling.participationModules,
+    availabilityCheckManager: new DbAvailabilityCheckManager({
+      participationRepository: new DrizzleMinistryParticipationRepository({
+        db,
+      }),
+      availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({
+        db,
+      }),
+      cycleRepository: new DrizzleCycleRepository({ db }),
+      ministryRepository,
+      churchRepository: new DrizzleChurchRepository({ db }),
+      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
+      notifications,
+      unitOfWork: new DrizzleUnitOfWork({ db }),
+      config: appConfig,
+    }),
+    activeChurchResolver: activeChurchResolver as never,
+    authorityGuard: stubbedGate,
+  });
   await app.register(
     async (instance) => {
-      instance.register(controller.registerRoutes.bind(controller), {
-        prefix: controller.prefix,
-      });
+      for (const routes of [controller, assign, prepare]) {
+        instance.register(routes.registerRoutes.bind(routes), {
+          prefix: routes.prefix,
+        });
+      }
     },
     { prefix: '/api/v1' },
   );
@@ -688,6 +755,347 @@ describe('POST /ministries/:ministryId/members', () => {
     expect(notifications.enqueue).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /ministries/:ministryId/members while a Schedule asks for availability', () => {
+  interface AnswersRow {
+    volunteerId: string;
+    state: string;
+    unavailableShiftCount: number;
+    shiftCount: number;
+  }
+
+  interface ScheduleInput {
+    /** Asked by lea once built; otherwise left preparing. */
+    asked?: boolean;
+  }
+
+  /** A Worship Schedule in March: Manhã needs Vocals, Noite needs Guitar. */
+  async function schedule({ asked = true }: ScheduleInput = {}) {
+    const at = (value: string) => parseInstant({ value });
+    const cycle = await buildCycle({
+      db,
+      churchId: CHURCH_A,
+      name: 'Março',
+      startDate: '2027-03-01' as never,
+      endDate: '2027-03-28' as never,
+      state: 'sent',
+    });
+    const event = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: cycle.id,
+      title: 'Culto Março',
+      start: at('2027-03-07T09:00:00.000Z'),
+      end: at('2027-03-07T21:00:00.000Z'),
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: event.id,
+      start: at('2027-03-07T09:00:00.000Z'),
+      end: at('2027-03-07T21:00:00.000Z'),
+    });
+    const participation = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      eventId: event.id,
+      state: 'preparing',
+      eventTimeBlockIds: [block.id],
+    });
+    const sector = await buildSector({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      name: 'Stage Março',
+    });
+    const shiftNeeding = async (roleId: string, start: string, end: string) => {
+      const shift = await buildShift({
+        db,
+        churchId: CHURCH_A,
+        participationId: participation.id,
+        eventTimeBlockId: block.id,
+        start: at(start),
+        end: at(end),
+      });
+      const requirement = await buildShiftRequirement({
+        db,
+        churchId: CHURCH_A,
+        participationId: participation.id,
+        shiftId: shift.id,
+        roleId,
+        sectorId: sector.id,
+        peopleNeeded: 1,
+      });
+      return { ...shift, requirementId: requirement.id };
+    };
+    const manha = await shiftNeeding(
+      f.vocals,
+      '2027-03-07T09:00:00.000Z',
+      '2027-03-07T11:00:00.000Z',
+    );
+    const noite = await shiftNeeding(
+      f.guitar,
+      '2027-03-07T19:00:00.000Z',
+      '2027-03-07T21:00:00.000Z',
+    );
+    if (asked) expect((await ask(cycle)).statusCode).toBe(200);
+    notifications.enqueue.mockClear();
+    return { cycle, participation, manha, noite };
+  }
+
+  const ask = (cycle: { id: string }) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/v1/prepare/cycles/${cycle.id}/ask-availability`,
+      headers: { [USER_HEADER]: 'lea' },
+      payload: { ministryId: f.worship },
+    });
+
+  async function answers(cycle: { id: string }) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/prepare/cycles/${cycle.id}/availability-status?ministryId=${f.worship}`,
+      headers: { [USER_HEADER]: 'lea' },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { asked: number; statuses: AnswersRow[] };
+    const rowOf = async (key: string) => {
+      const [profile] = await profiles(key);
+      return body.statuses.find((row) => row.volunteerId === profile?.id);
+    };
+    return { ...body, rowOf };
+  }
+
+  const checksOf = (membershipId: string) =>
+    db
+      .select({
+        id: availabilityCheck.id,
+        cycleId: availabilityCheck.cycleId,
+        state: availabilityCheck.state,
+        confirmedAt: availabilityCheck.confirmedAt,
+        withdrawnAt: availabilityCheck.withdrawnAt,
+      })
+      .from(availabilityCheck)
+      .where(eq(availabilityCheck.ministryMembershipId, membershipId));
+
+  const enqueuedKinds = () =>
+    notifications.enqueue.mock.calls.map(([call]) => call.kind);
+
+  it('opens the check at once, pending in the leader’s answers, with no availability_opened', async () => {
+    const { cycle } = await schedule();
+    expect((await answers(cycle)).asked).toBe(1);
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    expect(await checksOf(res.json().membershipId)).toMatchObject([
+      { cycleId: cycle.id, state: 'pending', withdrawnAt: null },
+    ]);
+    const after = await answers(cycle);
+    expect(after.asked).toBe(2);
+    expect(await after.rowOf('pat')).toMatchObject({
+      state: 'pending',
+      unavailableShiftCount: 0,
+      shiftCount: 1,
+    });
+    expect(enqueuedKinds()).toEqual(['ministry_added']);
+  });
+
+  it('opens the check of a ChurchAdmin who adds themselves, telling no one', async () => {
+    const { cycle } = await schedule();
+
+    const res = await add({
+      as: 'ada',
+      member: 'ada',
+      level: 'leader',
+      roleIds: [f.guitar],
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(await checksOf(res.json().membershipId)).toMatchObject([
+      { cycleId: cycle.id, state: 'pending', withdrawnAt: null },
+    ]);
+    expect(notifications.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing for an add without a needed Role, nor for an add after publishing', async () => {
+    const { cycle, participation } = await schedule();
+
+    const noRole = await add({ as: 'ada', member: 'pat', level: 'leader' });
+    await db
+      .update(ministryParticipation)
+      .set({ state: 'published' })
+      .where(eq(ministryParticipation.id, participation.id));
+    const published = await add({
+      as: 'ada',
+      member: 'sid',
+      roleIds: [f.vocals],
+    });
+
+    expect([noRole.statusCode, published.statusCode]).toEqual([201, 201]);
+    expect(await checksOf(noRole.json().membershipId)).toEqual([]);
+    expect(await checksOf(published.json().membershipId)).toEqual([]);
+    expect((await answers(cycle)).asked).toBe(1);
+    expect(enqueuedKinds()).toEqual(['ministry_added', 'ministry_added']);
+  });
+
+  it('reopens the earlier check of someone added back in the same ask on the new membership, pending with their answers', async () => {
+    const { cycle, noite } = await schedule();
+    const ended = memberships.get(`eve:${f.worship}`) ?? '';
+    // eve answered, confirmed and then left during this ask.
+    const earlier = await buildAvailabilityCheck({
+      db,
+      churchId: CHURCH_A,
+      cycleId: cycle.id,
+      ministryMembershipId: ended,
+      state: 'confirmed',
+      withdrawnAt: parseInstant({ value: '2026-11-02T10:00:00.000Z' }),
+    });
+    await db
+      .update(availabilityCheck)
+      .set({ confirmedAt: new Date('2026-11-02T09:00:00.000Z') })
+      .where(eq(availabilityCheck.id, earlier.id));
+    await buildUnavailableShift({
+      db,
+      churchId: CHURCH_A,
+      availabilityCheckId: earlier.id,
+      shiftId: noite.id,
+    });
+
+    const res = await add({ as: 'lea', member: 'eve', roleIds: [f.guitar] });
+
+    expect(res.statusCode).toBe(201);
+    const fresh = res.json().membershipId;
+    expect(await checksOf(fresh)).toEqual([
+      {
+        id: earlier.id,
+        cycleId: cycle.id,
+        state: 'pending',
+        confirmedAt: null,
+        withdrawnAt: null,
+      },
+    ]);
+    expect(await checksOf(ended)).toEqual([]);
+    const after = await answers(cycle);
+    expect(after.asked).toBe(2);
+    expect(await after.rowOf('eve')).toMatchObject({
+      state: 'pending',
+      unavailableShiftCount: 1,
+      shiftCount: 1,
+    });
+    expect(enqueuedKinds()).toEqual(['ministry_added']);
+  });
+
+  describe('when a Publish or an Ask overlaps', () => {
+    const lockSchedule = (participationId: string) =>
+      `SELECT id FROM ministry_participation WHERE id = '${participationId}' FOR NO KEY UPDATE`;
+    // sid already has a Volunteer profile, which the add locks.
+    const addSid = () => add({ as: 'lea', member: 'sid', roleIds: [f.vocals] });
+    const sidWorship = async () =>
+      (await activeMemberships('sid', f.worship))[0]?.id ?? '';
+    /** val serves Manhã, so the Schedule has an Assignment to publish. */
+    async function publishable() {
+      const asked = await schedule();
+      const [valProfile] = await profiles('val');
+      await buildAssignment({
+        db,
+        churchId: CHURCH_A,
+        participationId: asked.participation.id,
+        shiftId: asked.manha.id,
+        volunteerId: valProfile?.id ?? '',
+        roleId: f.vocals,
+        shiftRequirementId: asked.manha.requirementId,
+        status: 'draft',
+      });
+      return asked;
+    }
+    const publish = (cycle: { id: string }) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/assign/cycles/${cycle.id}/publish?ministryId=${f.worship}`,
+        headers: { [USER_HEADER]: 'lea' },
+        payload: { confirmBelowFull: true },
+      });
+    type Reply = Awaited<ReturnType<typeof add>>;
+
+    it('opens no check for an add that waited behind a Publish', async () => {
+      const { cycle, participation } = await publishable();
+
+      const [published, added] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [() => publish(cycle), addSid],
+      })) as Reply[];
+
+      expect([published?.statusCode, added?.statusCode]).toEqual([200, 201]);
+      expect(await checksOf(await sidWorship())).toEqual([]);
+    });
+
+    it('keeps the check of an add that committed before a Publish', async () => {
+      const { cycle, participation } = await publishable();
+
+      const [added, published] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [addSid, () => publish(cycle)],
+      })) as Reply[];
+
+      expect([added?.statusCode, published?.statusCode]).toEqual([201, 200]);
+      expect(await checksOf(await sidWorship())).toMatchObject([
+        { cycleId: cycle.id, state: 'pending', withdrawnAt: null },
+      ]);
+    });
+
+    for (const first of ['ask', 'add'] as const) {
+      it(`finishes an add and an Ask without deadlock when the ${first} goes first, leaving one open check`, async () => {
+        const { cycle, participation } = await schedule({ asked: false });
+        const askNow = () => ask(cycle);
+
+        const replies = (await holding({
+          lock: lockSchedule(participation.id),
+          steps: first === 'ask' ? [askNow, addSid] : [addSid, askNow],
+        })) as Reply[];
+
+        expect(replies.map((reply) => reply.statusCode).sort()).toEqual([
+          200, 201,
+        ]);
+        expect(await checksOf(await sidWorship())).toMatchObject([
+          { cycleId: cycle.id, state: 'pending', withdrawnAt: null },
+        ]);
+      });
+    }
+  });
+});
+
+interface HolderInput {
+  /** Run while the holder keeps its lock; each started request must reach a lock before the next. */
+  steps: (() => Promise<unknown>)[];
+  lock: string;
+}
+
+/**
+ * Holds a row lock from outside the app and starts each step only after
+ * the previous one waits on a lock, so the queue order is the step order.
+ */
+async function holding({ steps, lock }: HolderInput) {
+  const holder = new pg.Client({
+    connectionString: getIntegrationDatabaseUrl(),
+  });
+  await holder.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query(lock);
+    const pending: Promise<unknown>[] = [];
+    for (const step of steps) {
+      pending.push(step());
+      await waitForLockWaiters({ holder, count: pending.length });
+    }
+    await holder.query('COMMIT');
+    return await Promise.all(pending);
+  } finally {
+    await holder.end();
+  }
+}
 
 interface WaitForLockWaitersInput {
   holder: pg.Client;

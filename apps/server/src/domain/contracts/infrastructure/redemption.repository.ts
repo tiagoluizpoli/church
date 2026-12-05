@@ -1,6 +1,7 @@
 import type {
   ChurchId,
   ChurchInvitationId,
+  MinistryId,
   MinistryInvitationId,
   UserId,
   VolunteerId,
@@ -20,6 +21,14 @@ export interface AcceptMinistryInvitationInput {
   correlationId: string;
   auditAction: MinistryAcceptanceAuditAction;
   tx: TransactionContext;
+}
+
+/** What one Ministry Invitation acceptance granted. */
+export interface AcceptedMinistryGrant {
+  volunteerId: VolunteerId;
+  ministryId: MinistryId;
+  /** The Ministry Membership granted or topped up; null on a replay, which grants nothing. */
+  ministryMembershipId: string | null;
 }
 
 export interface LockInvitedMinistriesInput {
@@ -72,11 +81,14 @@ export interface RedemptionRepository {
    * any invitation row: the lock order a Ministry archive shares
    * (`MinistryInvitationRepository.acquireChurchOfferLock`). Archived rows
    * are skipped, never refused here.
+   * @returns the ids of the locked Ministries not archived, in id order.
    */
-  lockInvitedMinistries(input: LockInvitedMinistriesInput): Promise<void>;
+  lockInvitedMinistries(
+    input: LockInvitedMinistriesInput,
+  ): Promise<MinistryId[]>;
   acceptPendingMinistryInvitation(
     input: AcceptMinistryInvitationInput,
-  ): Promise<VolunteerId>;
+  ): Promise<AcceptedMinistryGrant>;
   /** Persists the reject + its 'decline' audit row together; throws if the invitation is not `pending`. */
   declineMinistryInvitation(
     input: DeclineMinistryInvitationInput,

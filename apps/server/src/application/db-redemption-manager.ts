@@ -1,5 +1,6 @@
 import { compareInstants, fromDate, nowAsDate, toDate } from '@church/time';
 import { ChurchInvitationId, type VolunteerId } from '../domain/branded-ids';
+import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IInvitationVerificationCodeManager } from '../domain/contracts/application/invitation-verification-code-manager';
 import type {
   AcceptChurchInvitationInput,
@@ -31,7 +32,9 @@ import type {
   IRedemptionManager,
   IsInvitationRedeemableInput,
   IsUnexpiredInput,
+  LockInvitedSchedulesInput,
   MinistryGrantFailureInput,
+  OpenGrantedChecksInput,
   PublicRedemptionPreview,
   RedeemNewUserInput,
   RedeemNewUserOutcome,
@@ -45,7 +48,10 @@ import type {
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { InvitationVerificationCodeRepository } from '../domain/contracts/infrastructure/invitation-verification-code.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RedemptionRepository } from '../domain/contracts/infrastructure/redemption.repository';
+import type {
+  AcceptedMinistryGrant,
+  RedemptionRepository,
+} from '../domain/contracts/infrastructure/redemption.repository';
 import type { RedemptionFailureLog } from '../domain/contracts/infrastructure/redemption-failure-log';
 import type {
   RedemptionIdentityGateway,
@@ -117,6 +123,14 @@ function isUnexpired({ expiresAt, now }: IsUnexpiredInput): boolean {
  * Checkpoint three from spec §7.4. This is intentionally transport-free: #99
  * will authenticate and call it, while this operation owns the sole database
  * transaction that creates grants and consumes the Ministry Invitation.
+ *
+ * Every grant runs the availability opener for the Ministry Membership it
+ * grants, so a join while a Schedule asks opens the check at once (#1423);
+ * a join tells nobody, as the joiner is the actor. To keep the opener's lock
+ * order (#1454), the invited Ministries' Schedule locks are taken right after
+ * their Ministry share locks, before any invitation, profile or membership
+ * row: Ministry (SHARE, id order) → each Ministry's Schedules (Cycle id
+ * order) → Church Invitation → Ministry Invitation → profile → membership.
  */
 export class DbRedemptionManager implements IRedemptionManager {
   private readonly churchRepository: ChurchRepository;
@@ -128,6 +142,7 @@ export class DbRedemptionManager implements IRedemptionManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly verificationCodeRepository: InvitationVerificationCodeRepository;
   private readonly failureLog: RedemptionFailureLog;
+  private readonly availabilityOpener: IAvailabilityOpener;
   private readonly verificationCodeInspector:
     | VerificationCodeInspector
     | undefined;
@@ -142,6 +157,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     unitOfWork,
     verificationCodeRepository,
     failureLog,
+    availabilityOpener,
     verificationCodeInspector,
   }: DbRedemptionManagerDependencies) {
     this.churchRepository = churchRepository;
@@ -153,6 +169,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     this.unitOfWork = unitOfWork;
     this.verificationCodeRepository = verificationCodeRepository;
     this.failureLog = failureLog;
+    this.availabilityOpener = availabilityOpener;
     this.verificationCodeInspector = verificationCodeInspector;
   }
 
@@ -341,7 +358,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     tx,
   }: AdmitNewPersonInput): Promise<AdmittedNewPerson> {
     // Ministry rows before the Church Invitation: a racing archive's order.
-    await this.redemptionRepository.lockInvitedMinistries({
+    await this.lockInvitedSchedules({
       churchId: preview.churchId,
       ministryInvitationIds: preview.ministries.map(
         (half) => half.ministryInvitationId,
@@ -387,16 +404,19 @@ export class DbRedemptionManager implements IRedemptionManager {
     };
     try {
       // Every pending half joins the one Volunteer profile in this transaction.
-      let volunteerId: VolunteerId | null = null;
+      const grants: AcceptedMinistryGrant[] = [];
       for (const half of preview.ministries) {
-        volunteerId =
+        grants.push(
           await this.redemptionRepository.acceptPendingMinistryInvitation({
             ...grant,
             ministryInvitationId: half.ministryInvitationId,
             acceptedAt: now,
             auditAction: 'acceptance',
-          });
+          }),
+        );
       }
+      await this.openGrantedChecks({ churchId: preview.churchId, grants, tx });
+      const volunteerId = grants.at(-1)?.volunteerId ?? null;
       return { kind: 'full-success', volunteerId, sessionCookie };
     } catch (error) {
       if (!(error instanceof CrossChurchVolunteerConflictError))
@@ -487,17 +507,25 @@ export class DbRedemptionManager implements IRedemptionManager {
     correlationId,
     auditAction = 'acceptance',
   }: AcceptPendingMinistryInvitationInput): Promise<VolunteerId> {
-    return this.unitOfWork.run((tx) =>
-      this.redemptionRepository.acceptPendingMinistryInvitation({
+    return this.unitOfWork.run(async (tx) => {
+      await this.lockInvitedSchedules({
         churchId,
-        ministryInvitationId,
-        userId,
-        acceptedAt,
-        correlationId: correlationId ?? crypto.randomUUID(),
-        auditAction,
+        ministryInvitationIds: [ministryInvitationId],
         tx,
-      }),
-    );
+      });
+      const grant =
+        await this.redemptionRepository.acceptPendingMinistryInvitation({
+          churchId,
+          ministryInvitationId,
+          userId,
+          acceptedAt,
+          correlationId: correlationId ?? crypto.randomUUID(),
+          auditAction,
+          tx,
+        });
+      await this.openGrantedChecks({ churchId, grants: [grant], tx });
+      return grant.volunteerId;
+    });
   }
 
   /**
@@ -678,7 +706,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     });
     // Lock order shared with mint, revoke and archive: every half's
     // Ministry, then the Church Invitation row, then the halves themselves.
-    await this.redemptionRepository.lockInvitedMinistries({
+    await this.lockInvitedSchedules({
       churchId,
       ministryInvitationIds: candidates.ministries.map(
         (half) => half.ministryInvitationId,
@@ -725,15 +753,16 @@ export class DbRedemptionManager implements IRedemptionManager {
       });
     }
     const grant = { churchId, userId, acceptedAt, correlationId, tx };
-    let volunteerId: VolunteerId | null = null;
+    const grants: AcceptedMinistryGrant[] = [];
     try {
       for (const half of bundle.ministries) {
-        volunteerId =
+        grants.push(
           await this.redemptionRepository.acceptPendingMinistryInvitation({
             ...grant,
             ministryInvitationId: half.ministryInvitationId,
             auditAction: 'ministry_acceptance',
-          });
+          }),
+        );
       }
     } catch (error) {
       if (!(error instanceof CrossChurchVolunteerConflictError)) throw error;
@@ -749,7 +778,56 @@ export class DbRedemptionManager implements IRedemptionManager {
       });
       return { kind: 'church-only', sourceChurchId: error.sourceChurchId };
     }
-    return { kind: 'full-success', volunteerId: volunteerId as VolunteerId };
+    await this.openGrantedChecks({ churchId, grants, tx });
+    return {
+      kind: 'full-success',
+      volunteerId: grants.at(-1)?.volunteerId as VolunteerId,
+    };
+  }
+
+  /**
+   * Share-locks the invited Ministries, then takes each one's Schedule locks
+   * through the opener, before any grant write (class comment).
+   */
+  private async lockInvitedSchedules({
+    churchId,
+    ministryInvitationIds,
+    tx,
+  }: LockInvitedSchedulesInput): Promise<void> {
+    const ministryIds = await this.redemptionRepository.lockInvitedMinistries({
+      churchId,
+      ministryInvitationIds,
+      tx,
+    });
+    for (const ministryId of ministryIds) {
+      await this.availabilityOpener.lockMinistrySchedules({
+        churchId,
+        ministryId,
+        tx,
+      });
+    }
+  }
+
+  /**
+   * Opens, or reopens, the checks each granted membership is eligible for in
+   * a Schedule still asking. No availability_opened: the joiner is the actor.
+   */
+  private async openGrantedChecks({
+    churchId,
+    grants,
+    tx,
+  }: OpenGrantedChecksInput): Promise<void> {
+    for (const { ministryId, ministryMembershipId } of grants) {
+      // A replayed acceptance granted nothing new.
+      if (!ministryMembershipId) continue;
+      await this.availabilityOpener.open({
+        churchId,
+        ministryId,
+        ministryMembershipIds: [ministryMembershipId],
+        path: 'settle',
+        tx,
+      });
+    }
   }
 
   /**

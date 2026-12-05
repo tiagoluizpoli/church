@@ -10,8 +10,9 @@ import {
   volunteer,
 } from '@church/db';
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
-import type { VolunteerId } from '../../domain/branded-ids';
+import { MinistryId, type VolunteerId } from '../../domain/branded-ids';
 import type {
+  AcceptedMinistryGrant,
   AcceptMinistryInvitationInput,
   DeclineChurchInvitationInput,
   DeclineChurchInvitationResult,
@@ -60,10 +61,10 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     churchId,
     ministryInvitationIds,
     tx,
-  }: LockInvitedMinistriesInput): Promise<void> {
-    if (ministryInvitationIds.length === 0) return;
-    await getClient({ db: this.db, tx })
-      .select({ id: ministry.id })
+  }: LockInvitedMinistriesInput): Promise<MinistryId[]> {
+    if (ministryInvitationIds.length === 0) return [];
+    const locked = await getClient({ db: this.db, tx })
+      .select({ id: ministry.id, deletedAt: ministry.deletedAt })
       .from(ministry)
       .where(
         and(
@@ -84,6 +85,9 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       )
       .orderBy(asc(ministry.id))
       .for('share');
+    return locked
+      .filter(({ deletedAt }) => deletedAt === null)
+      .map(({ id }) => MinistryId.from(id));
   }
 
   async acceptPendingMinistryInvitation({
@@ -94,7 +98,7 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     correlationId,
     auditAction,
     tx,
-  }: AcceptMinistryInvitationInput): Promise<VolunteerId> {
+  }: AcceptMinistryInvitationInput): Promise<AcceptedMinistryGrant> {
     await this.lockInvitedMinistries({
       churchId,
       ministryInvitationIds: [ministryInvitationId],
@@ -128,7 +132,12 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
         userId,
         tx,
       });
-      if (acceptor) return acceptor.id;
+      if (acceptor)
+        return {
+          volunteerId: acceptor.id,
+          ministryId: MinistryId.from(invitationRow.ministryId),
+          ministryMembershipId: null,
+        };
       throw new PendingMinistryInvitationNotFoundError();
     }
     if (
@@ -229,7 +238,11 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       correlationId,
       timestamp: acceptedAt,
     });
-    return volunteerId as VolunteerId;
+    return {
+      volunteerId: volunteerId as VolunteerId,
+      ministryId: MinistryId.from(invitationGrant.ministryId),
+      ministryMembershipId: membershipId,
+    };
   }
 
   async declineMinistryInvitation({

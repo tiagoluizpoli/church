@@ -3,22 +3,35 @@ import { fileURLToPath } from 'node:url';
 import { appConfig } from '@church/app-config';
 import {
   account,
+  availabilityCheck,
   member,
   ministry,
   ministryInvitation,
+  ministryInvitationRole,
   ministryMembership,
+  ministryParticipation,
+  outboxMessage,
   role,
   session,
   volunteer,
 } from '@church/db';
+import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { hashPassword, makeSignature } from 'better-auth/crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DbRedemptionManager } from '@/application/db-redemption-manager';
 import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
+import {
+  ChurchId,
+  CycleId,
+  MinistryId,
+  RoleId,
+  UserId,
+} from '@/domain/branded-ids';
 import {
   DrizzleInvitationVerificationCodeRepository,
   DrizzleRedemptionRepository,
@@ -32,8 +45,16 @@ import { CaptureEmailSender } from '@/infrastructure/services/capture-email-send
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { buildRole } from '@/seeds/builders/ministry';
+import { buildAssignment } from '@/seeds/builders/scheduling';
 import { buildVolunteer } from '@/seeds/builders/volunteer';
+import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  buildAvailabilityCheckManager,
+  seedAskableSchedule,
+} from '@/tests/test-support/asking-schedule';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -108,6 +129,7 @@ beforeEach(async () => {
     unitOfWork,
     verificationCodeRepository,
     failureLog: { record: () => {} },
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
     churchRepository,
@@ -118,6 +140,7 @@ beforeEach(async () => {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
   });
   app = await createFastify({
     locale: testLocale,
@@ -770,3 +793,376 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
     });
   });
 });
+
+describe('accepting a Ministry Invitation while its Ministry asks for availability', () => {
+  const ASKED_AT = '2026-12-01T12:00:00.000Z';
+  const checkManager = buildAvailabilityCheckManager({
+    db: testDb,
+    notifications,
+  });
+  const churchId = () => ChurchId.from(fixture.churchA.id);
+  const ministryId = () => MinistryId.from(fixture.ministryOneA);
+
+  beforeEach(() => {
+    setTestClock({ instant: parseInstant({ value: ASKED_AT }) });
+  });
+
+  afterEach(() => {
+    resetClock();
+  });
+
+  /**
+   * Worship asked for March: its one Shift needs the fixture Role, which
+   * existingChurchMemberA already holds, so one check is open before anyone joins.
+   */
+  async function asking() {
+    const schedule = await seedAskableSchedule({
+      db: testDb,
+      churchId: fixture.churchA.id,
+      ministryId: fixture.ministryOneA,
+      roleId: fixture.roleInMinistryOneA,
+      holderUserId: fixture.existingChurchMemberA,
+    });
+    const cycleId = CycleId.from(schedule.cycle.id);
+    await checkManager.askSchedule({
+      churchId: churchId(),
+      ministryId: ministryId(),
+      cycleId,
+    });
+    return { ...schedule, cycleId };
+  }
+
+  const answers = (cycleId: CycleId) =>
+    checkManager.listCycleCheckStatuses({
+      churchId: churchId(),
+      ministryId: ministryId(),
+      cycleId,
+    });
+
+  /** adminB, a User of Church B, offered Worship as a Volunteer with these Roles. */
+  async function acceptWorshipAsAdminB(roleIds: string[]) {
+    const invitation = await invitationManager.mint({
+      churchId: churchId(),
+      ministryId: ministryId(),
+      inviterId: UserId.from(fixture.adminA),
+      email: `${fixture.adminB}@fixture.test`,
+      ministryAccessLevel: 'volunteer',
+      roleIds: roleIds.map((id) => RoleId.from(id)),
+    });
+    await testDb.delete(outboxMessage);
+    const cookie = await createSessionCookie({ userId: fixture.adminB });
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/redemption/ministry/${invitation.id}/accept`,
+      headers: { cookie },
+      payload: await reviewedAcceptance({
+        invitationId: invitation.id,
+        cookie,
+      }),
+    });
+    expect(response.json()).toMatchObject({ kind: 'full-success' });
+    return volunteerIdOf(fixture.adminB);
+  }
+
+  async function volunteerIdOf(userId: string) {
+    const [profile] = await testDb
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(
+        and(
+          eq(volunteer.userId, userId),
+          eq(volunteer.churchId, fixture.churchA.id),
+          isNull(volunteer.leftAt),
+        ),
+      );
+    return profile?.id ?? '';
+  }
+
+  async function queued() {
+    const rows = await testDb.select().from(outboxMessage);
+    return rows.map(
+      (row) => row.payload as { kind: string; to: { userId: string } },
+    );
+  }
+
+  async function checksOf(volunteerId: string) {
+    return testDb
+      .select({
+        cycleId: availabilityCheck.cycleId,
+        state: availabilityCheck.state,
+        withdrawnAt: availabilityCheck.withdrawnAt,
+      })
+      .from(availabilityCheck)
+      .innerJoin(
+        ministryMembership,
+        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
+      )
+      .where(eq(ministryMembership.volunteerId, volunteerId));
+  }
+
+  it('opens the check at once, pending in the leader answers list, with no availability_opened', async () => {
+    const { cycleId } = await asking();
+    expect((await answers(cycleId)).asked).toBe(1);
+
+    const joiner = await acceptWorshipAsAdminB([fixture.roleInMinistryOneA]);
+
+    expect(await checksOf(joiner)).toEqual([
+      { cycleId, state: 'pending', withdrawnAt: null },
+    ]);
+    const after = await answers(cycleId);
+    expect(after.asked).toBe(2);
+    expect(after.statuses.find((row) => row.volunteerId === joiner)).toEqual({
+      volunteerId: joiner,
+      volunteerName: 'Fixture Admin B',
+      state: 'pending',
+      unavailableShiftCount: 0,
+      shiftCount: 1,
+    });
+    expect(
+      (await queued()).filter(({ kind }) => kind === 'availability_opened'),
+    ).toEqual([]);
+  });
+
+  it('opens no check for a joiner without a Role some Shift needs', async () => {
+    const { cycleId } = await asking();
+
+    const unneeded = await buildRole({
+      db: testDb,
+      churchId: fixture.churchA.id,
+      ministryId: fixture.ministryOneA,
+      name: 'Unneeded',
+    });
+
+    const joiner = await acceptWorshipAsAdminB([unneeded.id]);
+
+    expect(await checksOf(joiner)).toEqual([]);
+    expect((await answers(cycleId)).asked).toBe(1);
+  });
+
+  it('opens no check once the Schedule is published', async () => {
+    const { cycleId, participation } = await asking();
+    await testDb
+      .update(ministryParticipation)
+      .set({ state: 'published' })
+      .where(eq(ministryParticipation.id, participation.id));
+
+    const joiner = await acceptWorshipAsAdminB([fixture.roleInMinistryOneA]);
+
+    expect(await checksOf(joiner)).toEqual([]);
+    expect((await answers(cycleId)).asked).toBe(1);
+  });
+
+  it('lets Remind reach the joiner, with the cooldown unchanged', async () => {
+    const { cycleId } = await asking();
+    const cooldownEnd = '2026-12-02T12:00:00.000Z';
+    await checkManager.remindSchedule({
+      churchId: churchId(),
+      ministryId: ministryId(),
+      cycleId,
+    });
+    expect((await answers(cycleId)).remindAvailableAt).toEqual(
+      parseInstant({ value: cooldownEnd }),
+    );
+
+    const joiner = await acceptWorshipAsAdminB([fixture.roleInMinistryOneA]);
+
+    expect((await answers(cycleId)).remindAvailableAt).toEqual(
+      parseInstant({ value: cooldownEnd }),
+    );
+    setTestClock({ instant: parseInstant({ value: cooldownEnd }) });
+    expect(
+      await checkManager.remindSchedule({
+        churchId: churchId(),
+        ministryId: ministryId(),
+        cycleId,
+      }),
+    ).toMatchObject({ remindedCount: 2, newCheckCount: 0 });
+    expect(
+      (await queued())
+        .filter(({ kind }) => kind === 'availability_reminder')
+        .map(({ to }) => to.userId)
+        .sort(),
+    ).toEqual([fixture.adminB, fixture.existingChurchMemberA].sort());
+    expect(await checksOf(joiner)).toHaveLength(1);
+  });
+
+  describe('when a Publish overlaps', () => {
+    const { schedulePublisher } =
+      createSchedulingManagers().participationModules;
+    const lockSchedule = (participationId: string) =>
+      `SELECT id FROM ministry_participation WHERE id = '${participationId}' FOR NO KEY UPDATE`;
+
+    /** The holder is drafted on the Shift, so the Schedule has an Assignment to publish. */
+    async function publishable() {
+      const schedule = await asking();
+      await buildAssignment({
+        db: testDb,
+        churchId: fixture.churchA.id,
+        participationId: schedule.participation.id,
+        shiftId: schedule.shift.id,
+        volunteerId: schedule.holder.id,
+        roleId: fixture.roleInMinistryOneA,
+        shiftRequirementId: schedule.requirement.id,
+        status: 'draft',
+      });
+      const invitation = await invitationManager.mint({
+        churchId: churchId(),
+        ministryId: ministryId(),
+        inviterId: UserId.from(fixture.adminA),
+        email: `${fixture.adminB}@fixture.test`,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
+      });
+      const cookie = await createSessionCookie({ userId: fixture.adminB });
+      const payload = await reviewedAcceptance({
+        invitationId: invitation.id,
+        cookie,
+      });
+      await testDb.delete(outboxMessage);
+      const accept = () =>
+        app.inject({
+          method: 'POST',
+          url: `/api/v1/redemption/ministry/${invitation.id}/accept`,
+          headers: { cookie },
+          payload,
+        });
+      const publish = () =>
+        schedulePublisher.publishCycle({
+          churchId: churchId(),
+          cycleId: schedule.cycleId,
+          ministryId: ministryId(),
+          userId: UserId.from(fixture.adminA),
+          confirmBelowFull: true,
+        });
+      return { ...schedule, accept, publish };
+    }
+
+    it('opens no check for an acceptance that waited behind a Publish', async () => {
+      const { participation, accept, publish } = await publishable();
+
+      const [, accepted] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [publish, accept],
+      })) as [unknown, Awaited<ReturnType<typeof accept>>];
+
+      expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+      expect(await checksOf(await volunteerIdOf(fixture.adminB))).toEqual([]);
+      expect(
+        (await queued()).filter(({ kind }) => kind === 'availability_opened'),
+      ).toEqual([]);
+    });
+
+    it('keeps the check of an acceptance that committed before a Publish', async () => {
+      const { cycleId, participation, accept, publish } = await publishable();
+
+      const [accepted] = (await holding({
+        lock: lockSchedule(participation.id),
+        steps: [accept, publish],
+      })) as [Awaited<ReturnType<typeof accept>>];
+
+      expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+      expect(await checksOf(await volunteerIdOf(fixture.adminB))).toEqual([
+        { cycleId, state: 'pending', withdrawnAt: null },
+      ]);
+    });
+  });
+
+  it('opens the check of a Volunteer Transfer into the asking Ministry, with no availability_opened', async () => {
+    const { cycleId } = await asking();
+    const [invitation] = await testDb
+      .insert(ministryInvitation)
+      .values({
+        churchId: fixture.churchA.id,
+        ministryId: fixture.ministryOneA,
+        inviteeUserId: fixture.dualMemberAB,
+        ministryAccessLevel: 'volunteer',
+        inviterId: fixture.adminA,
+        expiresAt: new Date('2026-12-08T12:00:00.000Z'),
+      })
+      .returning({ id: ministryInvitation.id });
+    await testDb.insert(ministryInvitationRole).values({
+      churchId: fixture.churchA.id,
+      ministryInvitationId: invitation?.id ?? '',
+      roleId: fixture.roleInMinistryOneA,
+    });
+    await testDb.insert(account).values({
+      id: crypto.randomUUID(),
+      accountId: fixture.dualMemberAB,
+      providerId: 'credential',
+      userId: fixture.dualMemberAB,
+      password: await hashPassword('correct horse battery staple'),
+    });
+    await testDb.delete(outboxMessage);
+    const cookie = await createSessionCookie({ userId: fixture.dualMemberAB });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/redemption/transfer/${invitation?.id}/confirm`,
+      headers: { cookie },
+      payload: {
+        destinationChurchName: fixture.churchA.name,
+        password: 'correct horse battery staple',
+        idempotencyKey: crypto.randomUUID(),
+      },
+    });
+
+    expect(response.json()).toMatchObject({ kind: 'transferred' });
+    const joiner = await volunteerIdOf(fixture.dualMemberAB);
+    expect(await checksOf(joiner)).toEqual([
+      { cycleId, state: 'pending', withdrawnAt: null },
+    ]);
+    expect((await answers(cycleId)).asked).toBe(2);
+    expect(
+      (await queued()).filter(({ kind }) => kind === 'availability_opened'),
+    ).toEqual([]);
+  });
+});
+
+interface HolderInput {
+  lock: string;
+  steps: (() => Promise<unknown>)[];
+}
+
+/**
+ * Holds a row lock in its own transaction while each step starts and queues
+ * behind it, in order, then lets them all run: the steps take the lock in
+ * the order given.
+ */
+async function holding({ steps, lock }: HolderInput) {
+  const holder = new pg.Client({
+    connectionString: getIntegrationDatabaseUrl(),
+  });
+  await holder.connect();
+  try {
+    await holder.query('BEGIN');
+    await holder.query(lock);
+    const pending: Promise<unknown>[] = [];
+    for (const step of steps) {
+      pending.push(step());
+      await waitForLockWaiters({ holder, count: pending.length });
+    }
+    await holder.query('COMMIT');
+    return await Promise.all(pending);
+  } finally {
+    await holder.end();
+  }
+}
+
+interface WaitForLockWaitersInput {
+  holder: pg.Client;
+  count: number;
+}
+
+async function waitForLockWaiters({ holder, count }: WaitForLockWaitersInput) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    await holder.query('SELECT pg_stat_clear_snapshot()');
+    const { rows } = await holder.query(
+      `SELECT count(*)::int AS waiting FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if (rows[0].waiting >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`fewer than ${count} requests reached a lock`);
+}

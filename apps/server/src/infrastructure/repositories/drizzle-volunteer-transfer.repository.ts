@@ -491,7 +491,15 @@ export class DrizzleVolunteerTransferRepository
       timestamp: confirmedAt,
     });
 
-    return { kind: 'transferred', result: toResult(transferRow), digests };
+    return {
+      kind: 'transferred',
+      result: toResult(transferRow),
+      digests,
+      grantedMembership: {
+        ministryId: MinistryId.from(invitationRow.ministryId),
+        ministryMembershipId: newMembershipId,
+      },
+    };
   }
 
   async getDigestDetails({

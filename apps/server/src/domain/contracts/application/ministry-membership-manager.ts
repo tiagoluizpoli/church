@@ -1,6 +1,6 @@
 import type { Instant } from '@church/time';
 import type { MinistryMembershipOperation } from '../../authority/types';
-import type { ChurchId, RoleId, UserId } from '../../branded-ids';
+import type { ChurchId, MinistryId, RoleId, UserId } from '../../branded-ids';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { IAuthorityManager } from './authority-manager';
@@ -73,14 +73,52 @@ export type MinistryMembershipOutcome =
   | { kind: 'not-found' }
   | ({ kind: 'applied' } & MinistryMembershipChange);
 
+export interface AddToMinistryRequest {
+  /** Both from the authenticated Active Church context, never the payload. */
+  churchId: ChurchId;
+  actorId: UserId;
+  /** The target's Church Membership id. */
+  memberId: string;
+  ministryId: MinistryId;
+  accessLevel: MinistryAccessLevel;
+  /** At least one at `volunteer` level; duplicates count once. */
+  roleIds: RoleId[];
+}
+
+export interface AddedMinistry {
+  id: string;
+  name: string;
+}
+
+/** The fresh membership an add created. */
+export interface MinistryMembershipAdded {
+  memberId: string;
+  membershipId: string;
+  ministry: AddedMinistry;
+  ministryAccessLevel: MinistryAccessLevel;
+  roles: PersonDetailRole[];
+}
+
+export type AddToMinistryOutcome =
+  | { kind: 'forbidden' }
+  | { kind: 'not-found' }
+  | ({ kind: 'applied' } & MinistryMembershipAdded);
+
 /**
  * The one boundary for Ministry Membership changes: Church lock, locked
  * target, fresh authority, rules, Assignment guard, write and audit in one
  * transaction. Typed refusals throw `InvalidMinistryRoleError`,
  * `MinistryRoleRequiredError`, `MinistryMembershipInactiveError` or
- * `UpcomingAssignmentsError`.
+ * `UpcomingAssignmentsError`; an add also `AlreadyMinistryMemberError` and
+ * `VolunteersInAnotherChurchError`.
  */
 export interface IMinistryMembershipManager {
+  /**
+   * Adds a Church Member to a Ministry at once, with no invitation
+   * (ADR-0019), creating their Volunteer profile when they have none. An
+   * ended membership is never reopened: the add is a fresh one.
+   */
+  addToMinistry(input: AddToMinistryRequest): Promise<AddToMinistryOutcome>;
   setMinistryRoles(
     input: SetMinistryRolesRequest,
   ): Promise<MinistryMembershipOutcome>;
@@ -129,7 +167,7 @@ export interface GuardUpcomingAssignmentsInput {
 
 export interface LockGrantableRolesInput {
   churchId: ChurchId;
-  target: MembershipTarget;
+  ministryId: MinistryId;
   addedRoleIds: RoleId[];
   tx: TransactionContext;
 }

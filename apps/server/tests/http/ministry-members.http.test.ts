@@ -73,6 +73,8 @@ beforeAll(async () => {
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: PEOPLE_CONFIG,
     }),
+    // The add is not under test here; its own suite drives it.
+    ministryMembershipManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({ manager: authorityManager }),
     config: PEOPLE_CONFIG,

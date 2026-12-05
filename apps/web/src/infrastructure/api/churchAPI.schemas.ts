@@ -7054,6 +7054,171 @@ export type ListMinistryMembers503 = {
   message: string;
 };
 
+export type AddMinistryMemberBodyMinistryAccessLevel = typeof AddMinistryMemberBodyMinistryAccessLevel[keyof typeof AddMinistryMemberBodyMinistryAccessLevel];
+
+
+export const AddMinistryMemberBodyMinistryAccessLevel = {
+  leader: 'leader',
+  volunteer: 'volunteer',
+} as const;
+
+export type AddMinistryMemberBody = {
+  /** @minLength 1 */
+  memberId: string;
+  ministryAccessLevel: AddMinistryMemberBodyMinistryAccessLevel;
+  /**
+     * @maxItems 200
+     * @items.pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+     */
+  roleIds: string[];
+};
+
+export type AddMinistryMember201Ministry = {
+  id: string;
+  name: string;
+};
+
+export type AddMinistryMember201MinistryAccessLevel = typeof AddMinistryMember201MinistryAccessLevel[keyof typeof AddMinistryMember201MinistryAccessLevel];
+
+
+export const AddMinistryMember201MinistryAccessLevel = {
+  leader: 'leader',
+  volunteer: 'volunteer',
+} as const;
+
+export type AddMinistryMember201RolesItem = {
+  id: string;
+  name: string;
+  archived: boolean;
+};
+
+export type AddMinistryMember201 = {
+  memberId: string;
+  membershipId: string;
+  ministry: AddMinistryMember201Ministry;
+  ministryAccessLevel: AddMinistryMember201MinistryAccessLevel;
+  roles: AddMinistryMember201RolesItem[];
+};
+
+export type AddMinistryMember401 = {
+  error: string;
+  message: string;
+};
+
+export type AddMinistryMember403 = {
+  error: string;
+  message: string;
+};
+
+export type AddMinistryMember404 = {
+  error: string;
+  message: string;
+};
+
+export type AddMinistryMember409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type AddMinistryMember422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+};
+
+export type AddMinistryMember503Error = typeof AddMinistryMember503Error[keyof typeof AddMinistryMember503Error];
+
+
+export const AddMinistryMember503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type AddMinistryMember503 = {
+  error: AddMinistryMember503Error;
+  message: string;
+};
+
+export type ListMinistryAddCandidatesParams = {
+  /**
+   * @minLength 1
+   * @maxLength 254
+   */
+  search?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+};
+
+export type ListMinistryAddCandidates200ItemsItem = {
+  id: string;
+  name: string;
+  email: string;
+  isSelf: boolean;
+  volunteersInAnotherChurch: boolean;
+};
+
+export type ListMinistryAddCandidates200 = {
+  items: ListMinistryAddCandidates200ItemsItem[];
+  nextCursor?: string;
+  /** Whether anyone at all could be added, ignoring the search and cursor, so an empty page tells "no match" from "everyone is already here". */
+  hasCandidates: boolean;
+};
+
+export type ListMinistryAddCandidates401 = {
+  error: string;
+  message: string;
+};
+
+export type ListMinistryAddCandidates403 = {
+  error: string;
+  message: string;
+};
+
+export type ListMinistryAddCandidates404 = {
+  error: string;
+  message: string;
+};
+
+export type ListMinistryAddCandidates409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistryAddCandidates422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistryAddCandidates503Error = typeof ListMinistryAddCandidates503Error[keyof typeof ListMinistryAddCandidates503Error];
+
+
+export const ListMinistryAddCandidates503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type ListMinistryAddCandidates503 = {
+  error: ListMinistryAddCandidates503Error;
+  message: string;
+};
+
 export type ListSectors200SectorsItem = {
   id: string;
   name: string;

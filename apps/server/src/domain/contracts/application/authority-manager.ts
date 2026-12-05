@@ -85,9 +85,9 @@ export type MinistryMembershipHintTarget = Omit<
   'operation'
 >;
 
-/** Whether the caller may perform each operation on one membership. */
+/** Whether the caller may perform each operation on one existing membership; an add has no membership yet. */
 export type MinistryMembershipHints = Record<
-  MinistryMembershipOperation,
+  Exclude<MinistryMembershipOperation, 'add'>,
   boolean
 >;
 

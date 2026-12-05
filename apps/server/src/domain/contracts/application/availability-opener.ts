@@ -46,6 +46,8 @@ export interface OpenAvailabilityInput {
 export interface OpenedCheck {
   checkId: AvailabilityCheckId;
   ministryMembershipId: string;
+  /** A reopened check moved here from the Volunteer's ended membership. */
+  fromMinistryMembershipId?: string;
 }
 
 /** What the opener did in one still-asking Schedule; each list in no set order. */
@@ -104,7 +106,10 @@ export interface SettleScheduleInput {
  * Per Schedule and per given Ministry Membership, eligible meaning it holds a
  * Role that a Shift the Ministry serves in that Cycle needs:
  * - eligible with no live check: reopens its withdrawn check if it has one
- *   (`settle` only), otherwise creates one;
+ *   (`settle` only), otherwise creates one. With none of its own, `settle`
+ *   moves the Volunteer's latest withdrawn check of that Schedule from an
+ *   ended membership onto it and reopens that: a rejoin gets its earlier
+ *   check back, one check per (Cycle, Ministry Membership);
  * - not eligible with a live check: withdraws it (`settle` only).
  * It never enqueues a Notification: each caller picks the heads-up from what
  * it returns.

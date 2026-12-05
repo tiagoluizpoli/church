@@ -331,6 +331,17 @@ export interface MinistryMembershipAddedDetails {
   /** Sorted. */
   roleIds: string[];
   createdVolunteerProfile: boolean;
+  /**
+   * Withdrawn checks of an earlier membership that the add moved onto this
+   * one and reopened (a rejoin during an ask); absent on older rows.
+   */
+  reopenedAvailabilityChecks?: ReopenedAvailabilityCheckDetail[];
+}
+
+/** One check a rejoin moved from the Volunteer's ended membership and reopened. */
+export interface ReopenedAvailabilityCheckDetail {
+  checkId: string;
+  fromMinistryMembershipId: string;
 }
 
 /** `ministry_membership_add_undone` details: the membership an add made, deleted within its undo window, and whether its Volunteer profile went too. */
@@ -339,6 +350,8 @@ export interface MinistryMembershipAddUndoneDetails {
   ministryMembershipId: string;
   ministryId: string;
   removedVolunteerProfile: boolean;
+  /** Checks the add had reopened, back on their earlier membership and withdrawn; absent on older rows. */
+  restoredAvailabilityCheckIds?: string[];
 }
 
 /** Structured per-action facts; null on rows whose action records none. */

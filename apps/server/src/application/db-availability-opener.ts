@@ -191,17 +191,38 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
         !eligibleIds.has(check.ministryMembershipId),
     );
 
+    const missing = ministryMembershipIds.filter(
+      (id) => asking && eligibleIds.has(id) && !withCheck.has(id),
+    );
+    const moved = settles
+      ? await this.availabilityCheckRepository.moveWithdrawnChecks({
+          churchId,
+          cycleId,
+          ministryMembershipIds: missing,
+          tx,
+        })
+      : [];
+    const movedTo = new Set(
+      moved.map(({ ministryMembershipId }) => ministryMembershipId),
+    );
     const created = await this.availabilityCheckRepository.createMany({
       churchId,
-      checks: ministryMembershipIds
-        .filter((id) => asking && eligibleIds.has(id) && !withCheck.has(id))
+      checks: missing
+        .filter((id) => !movedTo.has(id))
         .map((ministryMembershipId) => ({ cycleId, ministryMembershipId })),
       tx,
     });
+    const reopening: OpenedCheck[] = [
+      ...toReopen.map(({ checkId, ministryMembershipId }) => ({
+        checkId,
+        ministryMembershipId,
+      })),
+      ...moved,
+    ];
     const reopenedIds = new Set(
       await this.availabilityCheckRepository.reopenChecks({
         churchId,
-        checkIds: toReopen.map(({ checkId }) => checkId),
+        checkIds: reopening.map(({ checkId }) => checkId),
         tx,
       }),
     );
@@ -220,12 +241,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
         checkId: check.id,
         ministryMembershipId: check.ministryMembershipId,
       })),
-      reopened: toReopen
-        .filter(({ checkId }) => reopenedIds.has(checkId))
-        .map(({ checkId, ministryMembershipId }) => ({
-          checkId,
-          ministryMembershipId,
-        })),
+      reopened: reopening.filter(({ checkId }) => reopenedIds.has(checkId)),
       withdrawn: toWithdraw
         .filter(({ checkId }) => withdrawnIds.has(checkId))
         .map(({ checkId, ministryMembershipId }) => ({

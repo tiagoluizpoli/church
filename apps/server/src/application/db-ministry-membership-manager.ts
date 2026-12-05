@@ -1,3 +1,4 @@
+import { NotFoundError } from '@church/core';
 import { now, toDate } from '@church/time';
 import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
@@ -57,8 +58,8 @@ function roleDifference({ held, requested }: RoleDifferenceInput) {
  * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE). An add
  * locks the Ministry (SHARE) where a change locks the membership.
  *
- * A Roles or level change settles the membership's Availability Checks
- * through the availability opener, so it takes the opener's locks first:
+ * An add, and a Roles or level change, settle the membership's Availability
+ * Checks through the availability opener, so they take its locks first:
  * Church → Ministry (SHARE) → every Schedule of the Ministry in a Cycle not
  * past (Cycle id order) → Volunteer profile → Ministry Membership → Roles.
  * Ask and Publish take the Schedule lock before any membership lock, and an
@@ -105,6 +106,17 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   }: AddToMinistryRequest): Promise<AddToMinistryOutcome> {
     return this.unitOfWork.run(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
+      // The opener's Schedule locks come before the profile's (class comment).
+      try {
+        await this.availabilityOpener.lockMinistrySchedules({
+          churchId,
+          ministryId,
+          tx,
+        });
+      } catch (error) {
+        if (error instanceof NotFoundError) return { kind: 'not-found' };
+        throw error;
+      }
       const target = await this.membershipRepository.lockAddTarget({
         churchId,
         memberId,
@@ -150,17 +162,40 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       // told once the undo window (Desfazer) ends without an undo.
       const notificationPending = target.subjectUserId !== actorId;
       const undoWindow = notificationPending ? this.undoWindows.start() : null;
-      const membershipId = await this.membershipRepository.addMembership({
+      const added = {
         churchId,
         actorId,
         target,
         accessLevel,
         roleIds: granted,
+        tx,
+      };
+      const membershipId = await this.membershipRepository.addMembership({
+        ...added,
+        ...(undoWindow && { undo: undoWindow }),
+      });
+      // A join opens or reopens the check but never sends availability_opened.
+      const { schedules } = await this.availabilityOpener.open({
+        churchId,
+        ministryId: target.ministryId,
+        ministryMembershipIds: [membershipId],
+        path: 'settle',
+        tx,
+      });
+      await this.membershipRepository.saveAdd({
+        ...added,
+        membershipId,
         // An undo's audit shares it, so the two rows read as one story.
         correlationId: undoWindow?.undoKey ?? crypto.randomUUID(),
         changedAt: toDate({ instant: now() }),
-        ...(undoWindow && { undo: undoWindow }),
-        tx,
+        // The undo puts these back on the membership they came from.
+        reopenedChecks: schedules.flatMap(({ reopened }) =>
+          reopened.flatMap(({ checkId, fromMinistryMembershipId }) =>
+            fromMinistryMembershipId
+              ? [{ checkId, fromMinistryMembershipId }]
+              : [],
+          ),
+        ),
       });
       if (undoWindow) {
         await this.notifications.enqueue({

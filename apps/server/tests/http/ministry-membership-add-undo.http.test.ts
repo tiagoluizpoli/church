@@ -1,9 +1,12 @@
 import { appConfig } from '@church/app-config';
 import {
+  availabilityAsk,
+  availabilityCheck,
   identityAudit,
   ministryMembership,
   ministryMembershipRole,
   outboxMessage,
+  unavailableShift,
   volunteer,
 } from '@church/db';
 import {
@@ -57,6 +60,10 @@ import {
   buildShift,
   buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
+import {
+  buildAvailabilityCheck,
+  buildUnavailableShift,
+} from '@/seeds/builders/unavailable-shift';
 import {
   buildMinistryMembership,
   buildVolunteer,
@@ -711,5 +718,178 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     expect(res.json().error).toBe('UPCOMING_ASSIGNMENTS');
     expect(await membershipById(membershipId)).toEqual({ id: membershipId });
     expect(await outbox()).toHaveLength(1);
+  });
+});
+
+describe('POST /ministries/:ministryId/members/:membershipId/undo during an ask', () => {
+  /** A Worship Schedule in December asking for availability: its one Shift needs Vocals. */
+  async function asking() {
+    const at = (value: string) => parseInstant({ value });
+    const cycle = await buildCycle({
+      db,
+      churchId: CHURCH,
+      name: 'Dezembro',
+      startDate: '2026-12-01' as never,
+      endDate: '2026-12-31' as never,
+      state: 'sent',
+    });
+    const event = await buildEvent({
+      db,
+      churchId: CHURCH,
+      cycleId: cycle.id,
+      title: 'Culto Dezembro',
+      start: at('2026-12-06T10:00:00.000Z'),
+      end: at('2026-12-06T12:00:00.000Z'),
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH,
+      eventId: event.id,
+      start: at('2026-12-06T10:00:00.000Z'),
+      end: at('2026-12-06T12:00:00.000Z'),
+    });
+    const participation = await buildMinistryParticipation({
+      db,
+      churchId: CHURCH,
+      ministryId: f.worship,
+      eventId: event.id,
+      state: 'preparing',
+      eventTimeBlockIds: [block.id],
+    });
+    const shift = await buildShift({
+      db,
+      churchId: CHURCH,
+      participationId: participation.id,
+      eventTimeBlockId: block.id,
+      start: at('2026-12-06T10:00:00.000Z'),
+      end: at('2026-12-06T12:00:00.000Z'),
+    });
+    const sector = await buildSector({
+      db,
+      churchId: CHURCH,
+      ministryId: f.worship,
+      name: 'Stage Dezembro',
+    });
+    await buildShiftRequirement({
+      db,
+      churchId: CHURCH,
+      participationId: participation.id,
+      shiftId: shift.id,
+      roleId: f.vocals,
+      sectorId: sector.id,
+      peopleNeeded: 1,
+    });
+    await db.insert(availabilityAsk).values({
+      churchId: CHURCH,
+      ministryId: f.worship,
+      cycleId: cycle.id,
+      askedAt: new Date('2026-11-01T12:00:00.000Z'),
+    });
+    return { cycle, shift };
+  }
+
+  const checksOf = (cycleId: string) =>
+    db
+      .select({
+        id: availabilityCheck.id,
+        ministryMembershipId: availabilityCheck.ministryMembershipId,
+        state: availabilityCheck.state,
+        withdrawnAt: availabilityCheck.withdrawnAt,
+      })
+      .from(availabilityCheck)
+      .where(eq(availabilityCheck.cycleId, cycleId))
+      .orderBy(asc(availabilityCheck.id));
+
+  it('takes back the check the add opened', async () => {
+    const { cycle } = await asking();
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'pat',
+    });
+    expect(await checksOf(cycle.id)).toMatchObject([
+      { ministryMembershipId: membershipId, withdrawnAt: null },
+    ]);
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await checksOf(cycle.id)).toEqual([]);
+  });
+
+  it('puts the earlier check a rejoin reopened back on the ended membership, withdrawn, with its answers', async () => {
+    const { cycle, shift } = await asking();
+    // sid left Worship during this ask, after answering.
+    const ended = await buildMinistryMembership({
+      db,
+      churchId: CHURCH,
+      volunteerId: volunteers.get('sid') ?? '',
+      ministryId: f.worship,
+      ministryAccessLevel: 'volunteer',
+      status: 'inactive',
+      leftAt: parseInstant({ value: '2026-11-02T10:00:00.000Z' }),
+      roleIds: [f.vocals],
+    });
+    const earlier = await buildAvailabilityCheck({
+      db,
+      churchId: CHURCH,
+      cycleId: cycle.id,
+      ministryMembershipId: ended.id,
+      withdrawnAt: parseInstant({ value: '2026-11-02T10:00:00.000Z' }),
+    });
+    await buildUnavailableShift({
+      db,
+      churchId: CHURCH,
+      availabilityCheckId: earlier.id,
+      shiftId: shift.id,
+    });
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'sid',
+    });
+    expect(await checksOf(cycle.id)).toEqual([
+      {
+        id: earlier.id,
+        ministryMembershipId: membershipId,
+        state: 'pending',
+        withdrawnAt: null,
+      },
+    ]);
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await membershipById(membershipId)).toBeUndefined();
+    expect(await checksOf(cycle.id)).toEqual([
+      {
+        id: earlier.id,
+        ministryMembershipId: ended.id,
+        state: 'pending',
+        withdrawnAt: new Date(NOW),
+      },
+    ]);
+    const answers = await db
+      .select({ shiftId: unavailableShift.shiftId })
+      .from(unavailableShift)
+      .where(eq(unavailableShift.availabilityCheckId, earlier.id));
+    expect(answers).toEqual([{ shiftId: shift.id }]);
+    const detailsOf = async (action: string) =>
+      (await audits()).find((row) => row.action === action)?.details;
+    expect(await detailsOf('ministry_membership_added')).toMatchObject({
+      reopenedAvailabilityChecks: [
+        { checkId: earlier.id, fromMinistryMembershipId: ended.id },
+      ],
+    });
+    expect(await detailsOf('ministry_membership_add_undone')).toMatchObject({
+      restoredAvailabilityCheckIds: [earlier.id],
+    });
   });
 });

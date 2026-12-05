@@ -144,11 +144,30 @@ export interface AddMembershipInput {
   accessLevel: MinistryAccessLevel;
   /** Active Roles of the Ministry, already share-locked. */
   roleIds: RoleId[];
-  correlationId: string;
-  changedAt: Date;
   /** An add by someone else: the window the actor may undo it in, kept on the membership. */
   undo?: UndoWindow;
   tx: TransactionContext;
+}
+
+export interface SaveAddInput {
+  churchId: ChurchId;
+  actorId: UserId;
+  target: AddTarget;
+  /** The membership `addMembership` made. */
+  membershipId: string;
+  accessLevel: MinistryAccessLevel;
+  roleIds: RoleId[];
+  correlationId: string;
+  changedAt: Date;
+  /** Earlier checks the availability opener moved onto it and reopened. */
+  reopenedChecks: ReopenedCheck[];
+  tx: TransactionContext;
+}
+
+/** A check moved from the Volunteer's ended membership and reopened. */
+export interface ReopenedCheck {
+  checkId: AvailabilityCheckId;
+  fromMinistryMembershipId: string;
 }
 
 export interface LockUndoAddTargetInput {
@@ -242,12 +261,13 @@ export interface MinistryMembershipRepository {
   lockAddTarget(input: LockAddTargetInput): Promise<AddTarget | undefined>;
   /**
    * Creates the Volunteer profile when the target has none, then a fresh
-   * active Ministry Membership with its Roles, and writes its one
-   * `ministry_membership_added` audit. Returns the membership id. Losing the
-   * one-active-profile race to another Church throws
+   * active Ministry Membership with its Roles. Returns the membership id.
+   * Losing the one-active-profile race to another Church throws
    * `VolunteersInAnotherChurchError`.
    */
   addMembership(input: AddMembershipInput): Promise<string>;
+  /** Writes the add's one `ministry_membership_added` audit, once its checks are settled. */
+  saveAdd(input: SaveAddInput): Promise<void>;
   /**
    * For an undo of an add: locks, in order, the Volunteer profile and the
    * Ministry Membership of this Ministry (both FOR UPDATE: the undo may
@@ -258,7 +278,9 @@ export interface MinistryMembershipRepository {
     input: LockUndoAddTargetInput,
   ): Promise<UndoAddTarget | undefined>;
   /**
-   * Deletes the membership with its Roles, Teams and Availability Checks,
+   * Puts each check the add reopened from an earlier membership (as its
+   * audit recorded) back there, withdrawn with its answers. Then deletes the
+   * membership with its Roles, Teams and remaining Availability Checks,
    * then the Volunteer profile when the add created it and it holds no other
    * membership, and writes the one `ministry_membership_add_undone` audit.
    */

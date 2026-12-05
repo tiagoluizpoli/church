@@ -189,6 +189,23 @@ export interface ReopenChecksInput {
   tx?: TransactionContext;
 }
 
+export interface MoveWithdrawnChecksInput {
+  churchId: ChurchId;
+  cycleId: CycleId;
+  /** Active Ministry Memberships with no check in the Cycle. */
+  ministryMembershipIds: string[];
+  tx?: TransactionContext;
+}
+
+/** A withdrawn check moved to a Volunteer's newer Ministry Membership. */
+export interface MovedCheckRow {
+  checkId: AvailabilityCheckId;
+  /** Where it sits now. */
+  ministryMembershipId: string;
+  /** The ended membership it came from. */
+  fromMinistryMembershipId: string;
+}
+
 export interface WithdrawChecksInput extends ReopenChecksInput {
   withdrawnAt: Date;
 }
@@ -265,6 +282,15 @@ export interface AvailabilityCheckRepository {
    * skipping any check that is not withdrawn.
    */
   reopenChecks(input: ReopenChecksInput): Promise<AvailabilityCheckId[]>;
+  /**
+   * Per given membership, moves its Volunteer's latest withdrawn check of
+   * the Cycle from another membership of the same Ministry onto it, still
+   * withdrawn, answers kept: a rejoin keeps one check per (Cycle, Ministry
+   * Membership). Memberships with no such check are left out.
+   */
+  moveWithdrawnChecks(
+    input: MoveWithdrawnChecksInput,
+  ): Promise<MovedCheckRow[]>;
   /** Withdraws the checks not withdrawn yet, keeping state and answers; returns their ids. */
   withdrawChecks(input: WithdrawChecksInput): Promise<AvailabilityCheckId[]>;
   createAskRecord(input: CreateAskRecordInput): Promise<void>;

@@ -21,6 +21,22 @@ export class SwapRequestAlreadyOpenError extends DomainError {
   }
 }
 
+/** Undoing a close is refused: the Assignment was moved, removed or asked about again since. */
+export class SwapRequestChangedError extends DomainError {
+  readonly code = 'SWAP_REQUEST_CHANGED' as const;
+  constructor() {
+    super('The Assignment changed since the swap request was closed');
+  }
+}
+
+/** Only the person who closed a swap request may undo it. */
+export class SwapRequestUndoForbiddenError extends DomainError {
+  readonly code = 'FORBIDDEN' as const;
+  constructor() {
+    super('Only the person who closed the swap request may undo it');
+  }
+}
+
 export class SwapRequestNotOpenError extends DomainError {
   readonly code = 'SWAP_REQUEST_NOT_OPEN' as const;
   constructor() {

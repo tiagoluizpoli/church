@@ -18,10 +18,12 @@ import { DbActiveChurchResolver } from '@/application/db-active-church-resolver'
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSwapRequestListManager } from '@/application/db-swap-request-list-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
@@ -85,6 +87,11 @@ function makeManager(database: typeof db = db) {
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
     }),
+    undoWindows: new UndoWindows({
+      outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      config: appConfig,
+    }),
+    auditRepo: new DrizzleAssignmentAuditRepository({ db: database }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),

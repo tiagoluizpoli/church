@@ -11,7 +11,18 @@ import {
   volunteer,
 } from '@church/db';
 import { fromDate, type Instant, now, nowAsDate, toDate } from '@church/time';
-import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type {
   AssignmentId,
@@ -28,6 +39,7 @@ import type {
   LeaderSwapRequestRow,
   ListLeaderSwapRequestsInput,
   ListOpenAssignmentIdsInput,
+  ReopenUndoneSwapRequestInput,
   SetSwapRequestMarkInput,
   SwapRequestRepository,
 } from '../../domain/contracts/infrastructure/swap-request.repository';
@@ -243,14 +255,55 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     status,
     closedBy,
     reply,
+    undo,
     tx,
   }: CloseOpenSwapRequestByIdInput): Promise<boolean> {
     return this.closeOpenWhere({
       churchId,
       match: eq(swapRequest.id, swapRequestId),
-      values: { status, closedBy, reply: reply ?? null },
+      values: {
+        status,
+        closedBy,
+        reply: reply ?? null,
+        undoKey: undo?.undoKey ?? null,
+        undoEndsAt: undo ? toDate({ instant: undo.endsAt }) : null,
+      },
       tx,
     });
+  }
+
+  async reopenUndone({
+    churchId,
+    swapRequestId,
+    undoKey,
+    tx,
+  }: ReopenUndoneSwapRequestInput): Promise<boolean> {
+    try {
+      const reopened = await getClient({ db: this.db, tx })
+        .update(swapRequest)
+        .set({
+          status: 'open',
+          reply: null,
+          closedBy: null,
+          closedAt: null,
+          undoKey: null,
+          undoEndsAt: null,
+        })
+        .where(
+          and(
+            withChurchIsolation({ table: swapRequest, churchId }),
+            eq(swapRequest.id, swapRequestId),
+            eq(swapRequest.undoKey, undoKey),
+          ),
+        )
+        .returning({ id: swapRequest.id });
+      return reopened.length > 0;
+    } catch (error) {
+      if (isUniqueViolation({ error, constraint: OPEN_INDEX })) {
+        throw new SwapRequestAlreadyOpenError();
+      }
+      throw error;
+    }
   }
 
   async findLatestByAssignment({
@@ -285,6 +338,11 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
           withChurchIsolation({ table: swapRequest, churchId }),
           eq(swapRequest.assignmentId, assignmentId),
           eq(swapRequest.status, 'kept'),
+          // Not told yet: a keep still in its undo window.
+          or(
+            isNull(swapRequest.undoEndsAt),
+            lte(swapRequest.undoEndsAt, toDate({ instant: now() })),
+          ),
         ),
       )
       .orderBy(desc(swapRequest.closedAt), desc(swapRequest.id))

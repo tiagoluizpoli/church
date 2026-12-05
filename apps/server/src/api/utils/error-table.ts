@@ -208,6 +208,10 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {
     message: m.error_swap_request_reason_too_short_generic,
   },
   UNDO_WINDOW_CLOSED: { status: 409, message: m.error_undo_window_closed },
+  SWAP_REQUEST_CHANGED: {
+    status: 409,
+    message: m.error_swap_request_changed,
+  },
   // Takes `{ max }`, so domainErrorMessage renders it; the table entry only gives the status.
   SWAP_REQUEST_NOTE_TOO_LONG: {
     status: 400,

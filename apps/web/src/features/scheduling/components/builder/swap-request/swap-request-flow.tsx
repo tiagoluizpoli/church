@@ -23,6 +23,7 @@ import {
   isConflict,
   isStaleRequest,
 } from '@/features/volunteers/lib/http-status';
+import { showUndoToast } from '@/shared/components/undo-toast';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   formatInstantOf,
@@ -135,17 +136,44 @@ function LookingMark({ request }: SwapRequestProps) {
 }
 
 function KeepStep({ flow }: SwapRequestFlowProps) {
-  const { ministryId, onCloseSwapRequest } = useSwapRequestBoard();
+  const { ministryId, onCloseSwapRequest, onOpenSwapRequest } =
+    useSwapRequestBoard();
   const queryClient = useQueryClient();
   const { request, draft, setDraft, setStep } = flow;
   const first = firstName(request.volunteerName);
+  const refresh = () =>
+    Promise.all(
+      SWAP_QUERY_KEYS.map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+  // Runs after the balloon closed, so it lives outside this step's mutation.
+  const undo = async (undoKey: string) => {
+    try {
+      await adminApi.undoSwapRequest(ministryId, request.id, { undoKey });
+      onOpenSwapRequest(request.id);
+    } catch (error) {
+      toast.error(
+        isConflict(error)
+          ? m.swap_board_undo_refused()
+          : m.swap_board_undo_error(),
+      );
+    } finally {
+      await refresh();
+    }
+  };
   const keep = useMutation({
     mutationFn: () =>
       adminApi.keepSwapRequest(ministryId, request.id, {
         reply: draft.trim() || undefined,
       }),
-    onSuccess: () => {
-      toast.success(m.swap_board_kept_toast({ name: first }));
+    onSuccess: ({ undoKey, endsAt }) => {
+      showUndoToast({
+        message: m.swap_board_kept_toast({ name: first }),
+        recipients: [request.volunteerName],
+        endsAt,
+        onUndo: () => void undo(undoKey),
+      });
       onCloseSwapRequest();
     },
     // A stale request (409/404): say so, close, and refetch so the board shows the current state.
@@ -154,12 +182,7 @@ function KeepStep({ flow }: SwapRequestFlowProps) {
       toast.error(m.swap_board_keep_stale());
       onCloseSwapRequest();
     },
-    onSettled: () =>
-      Promise.all(
-        SWAP_QUERY_KEYS.map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
+    onSettled: refresh,
   });
   const messageId = `swap-keep-message-${request.id}`;
   return (

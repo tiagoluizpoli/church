@@ -41,6 +41,10 @@ export const swapRequest = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    // The undo window (UI: Desfazer) of the close that ended it: its held
+    // Notifications' key and end. Cleared when the close is undone.
+    undoKey: uuid('undo_key'),
+    undoEndsAt: timestamp('undo_ends_at', { withTimezone: true, mode: 'date' }),
   },
   (table) => [
     // One open request per Assignment.

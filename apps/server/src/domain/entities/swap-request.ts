@@ -11,6 +11,7 @@ import {
   SwapRequestNotOpenError,
   SwapRequestReasonTooShortError,
 } from '../errors/swap-request';
+import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 export const SWAP_REQUEST_STATUS_OPTIONS = [
   'open',
@@ -52,6 +53,8 @@ export interface SwapRequestProps {
   /** Who marked it "looking into it", and since when; kept after it closes. */
   lookingBy?: UserId;
   lookingSince?: Instant;
+  /** The undo window of the close that ended it, until that close is undone. */
+  undoWindow?: UndoWindow;
 }
 
 export interface SwapRequestInput {
@@ -117,7 +120,7 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
     });
   }
 
-  /** Closes an open request; a closed one never reopens. */
+  /** Closes an open request; only an undo of that close reopens it. */
   close({ status, closedBy, reply }: CloseSwapRequestInput): void {
     if (this._props.status !== 'open') throw new SwapRequestNotOpenError();
     this._props = {
@@ -171,5 +174,9 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
 
   get lookingSince(): Instant | undefined {
     return this._props.lookingSince;
+  }
+
+  get undoWindow(): UndoWindow | undefined {
+    return this._props.undoWindow;
   }
 }

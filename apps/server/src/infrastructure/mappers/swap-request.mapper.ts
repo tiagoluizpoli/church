@@ -3,6 +3,7 @@ import type {
   AssignmentId,
   ChurchId,
   SwapRequestId,
+  UndoKey,
   UserId,
 } from '../../domain/branded-ids';
 import {
@@ -28,6 +29,13 @@ export function mapSwapRequest({ row }: MapSwapRequestInput): SwapRequest {
       lookingSince: row.lookingSince
         ? fromDate({ date: row.lookingSince })
         : undefined,
+      undoWindow:
+        row.undoKey && row.undoEndsAt
+          ? {
+              undoKey: row.undoKey as UndoKey,
+              endsAt: fromDate({ date: row.undoEndsAt }),
+            }
+          : undefined,
     },
     createdAt: row.raisedAt,
   });

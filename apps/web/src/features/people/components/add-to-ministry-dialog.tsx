@@ -22,19 +22,11 @@ import {
 } from '@/features/ministries/components/add-ministry-member-dialog';
 import type { AddMemberLevel } from '@/features/ministries/components/add-ministry-member-dialog.types';
 import { ministryMembersQueryKey } from '@/features/ministries/ministry-members-queries';
+import type { AddToMinistryDialogProps } from '@/features/people/components/add-to-ministry-dialog.types';
 import { useMembershipChange } from '@/features/people/use-membership-change';
-import type { GetPerson200AddableMinistriesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
-
-interface AddToMinistryDialogProps {
-  memberId: string;
-  personName: string;
-  isSelf: boolean;
-  /** The server's addable list, already ordered. */
-  ministries: GetPerson200AddableMinistriesItem[];
-}
 
 /**
  * "Adicionar a um ministério" from a person's page (ADR-0019): the Ministry

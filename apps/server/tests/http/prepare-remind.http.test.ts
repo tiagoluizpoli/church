@@ -40,6 +40,7 @@ import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
+import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
   buildMinistryMembership,
   buildVolunteer,
@@ -81,6 +82,10 @@ const REMINDED_AT = '2026-09-03T15:00:00.000Z';
 const REMIND_AVAILABLE_AT = '2026-09-04T15:00:00.000Z';
 const JUST_BEFORE_AVAILABLE = '2026-09-04T14:59:59.999Z';
 const AFTER_CYCLE = '2026-10-05T15:00:00.000Z';
+const STARTED_START = new Date('2026-09-02T12:00:00.000Z');
+const STARTED_END = new Date('2026-09-02T14:00:00.000Z');
+const FILLED_START = new Date('2026-09-07T12:00:00.000Z');
+const FILLED_END = new Date('2026-09-07T14:00:00.000Z');
 const SERVICE_START = new Date('2026-09-06T12:00:00.000Z');
 const SERVICE_END = new Date('2026-09-06T14:00:00.000Z');
 
@@ -227,7 +232,7 @@ async function seedServingPerson({
       roleId,
     });
   }
-  return { userId, membershipId: membership.id };
+  return { userId, membershipId: membership.id, volunteerId: volunteer.id };
 }
 
 /** One served Event whose Shift needs Teacher, plus a signed-in ChurchAdmin. */
@@ -265,7 +270,7 @@ async function seedSchedule() {
     endTime: SERVICE_END,
     label: 'Whole block',
   });
-  await seedRequirement({
+  const requirement = await seedRequirement({
     churchId,
     participationId: graph.participation.id,
     shiftId: shift.id,
@@ -274,7 +279,16 @@ async function seedSchedule() {
   });
   const admin = await seedPerson({ churchId, accessLevel: 'admin' });
   signIn({ userId: admin, churchId });
-  return { seed, churchId, ministryId, cycleId, teacher, graph };
+  return {
+    seed,
+    churchId,
+    ministryId,
+    cycleId,
+    teacher,
+    graph,
+    shift,
+    requirement,
+  };
 }
 
 /** The Schedule already asked of one Teacher holder, with the outbox emptied. */
@@ -331,6 +345,174 @@ interface QueuedPayload {
 async function listQueued() {
   const rows = await db.select().from(outboxMessage);
   return rows.map((row) => row.payload as QueuedPayload);
+}
+
+interface SeedServedShiftInput {
+  churchId: string;
+  ministryId: string;
+  cycleId: string;
+  title: string;
+  start: Date;
+  end: Date;
+  roleId: string;
+}
+
+/** One more served Event whose single Shift needs one holder of the Role. */
+async function seedServedShift({
+  churchId,
+  ministryId,
+  cycleId,
+  title,
+  start,
+  end,
+  roleId,
+}: SeedServedShiftInput) {
+  const graph = await createSchedulingPhase3EventGraph({
+    churchId,
+    cycleId,
+    ministryId,
+    title,
+    start,
+    end,
+    status: 'scheduled',
+  });
+  await seedInclusion({
+    churchId,
+    participationId: graph.participation.id,
+    eventTimeBlockId: graph.eventTimeBlock.id,
+  });
+  const shift = await seedShift({
+    churchId,
+    participationId: graph.participation.id,
+    eventTimeBlockId: graph.eventTimeBlock.id,
+    startTime: start,
+    endTime: end,
+    label: title,
+  });
+  const requirement = await seedRequirement({
+    churchId,
+    participationId: graph.participation.id,
+    shiftId: shift.id,
+    roleId,
+    peopleNeeded: 1,
+  });
+  return { graph, shift, requirement };
+}
+
+interface FillInput {
+  churchId: string;
+  participationId: string;
+  shiftId: string;
+  requirementId: string;
+  roleId: string;
+  volunteerId: string;
+}
+
+function fill({
+  churchId,
+  participationId,
+  shiftId,
+  requirementId,
+  roleId,
+  volunteerId,
+}: FillInput) {
+  return buildAssignment({
+    db,
+    churchId,
+    participationId,
+    shiftId,
+    volunteerId,
+    roleId,
+    shiftRequirementId: requirementId,
+    status: 'pending',
+  });
+}
+
+interface PublishInput {
+  ministryId: string;
+}
+
+function publish({ ministryId }: PublishInput) {
+  return db
+    .update(ministryParticipation)
+    .set({ state: 'published' })
+    .where(eq(ministryParticipation.ministryId, ministryId));
+}
+
+/**
+ * The asked Schedule, published with the holder's Shift still unfilled. Every
+ * other not-confirmed check covers only a filled or started Shift, one check is
+ * confirmed, and a newly eligible Teacher holds no check.
+ */
+async function seedPublished() {
+  const asked = await seedAsked();
+  const { churchId, ministryId, cycleId, teacher } = asked;
+  const singer = await seedRole({ churchId, ministryId, name: 'Singer' });
+  const usher = await seedRole({ churchId, ministryId, name: 'Usher' });
+  const filled = await seedServedShift({
+    churchId,
+    ministryId,
+    cycleId,
+    title: 'Filled',
+    start: FILLED_START,
+    end: FILLED_END,
+    roleId: singer.id,
+  });
+  await seedServedShift({
+    churchId,
+    ministryId,
+    cycleId,
+    title: 'Started',
+    start: STARTED_START,
+    end: STARTED_END,
+    roleId: usher.id,
+  });
+  const filler = await seedServingPerson({
+    churchId,
+    ministryId,
+    roleIds: [singer.id],
+  });
+  await fill({
+    churchId,
+    participationId: filled.graph.participation.id,
+    shiftId: filled.shift.id,
+    requirementId: filled.requirement.id,
+    roleId: singer.id,
+    volunteerId: filler.volunteerId,
+  });
+  const filledOnly = await seedServingPerson({
+    churchId,
+    ministryId,
+    roleIds: [singer.id],
+  });
+  const startedOnly = await seedServingPerson({
+    churchId,
+    ministryId,
+    roleIds: [usher.id],
+  });
+  const confirmedVolunteer = await seedServingPerson({
+    churchId,
+    ministryId,
+    roleIds: [teacher.id],
+  });
+  await db.insert(availabilityCheck).values([
+    { churchId, cycleId, ministryMembershipId: filledOnly.membershipId },
+    { churchId, cycleId, ministryMembershipId: startedOnly.membershipId },
+    {
+      churchId,
+      cycleId,
+      ministryMembershipId: confirmedVolunteer.membershipId,
+      state: 'confirmed',
+      confirmedAt: new Date(ASKED_AT),
+    },
+  ]);
+  const newcomer = await seedServingPerson({
+    churchId,
+    ministryId,
+    roleIds: [teacher.id],
+  });
+  await publish({ ministryId });
+  return { ...asked, newcomer };
 }
 
 describe('POST /prepare/cycles/:cycleId/remind-availability', () => {
@@ -539,6 +721,159 @@ describe('POST /prepare/cycles/:cycleId/remind-availability', () => {
     });
   });
 
+  describe('after publishing', () => {
+    it('reminds only the not-confirmed checks with an open-spot Shift and opens no check', async () => {
+      const { ministryId, cycleId, holder } = await seedPublished();
+      const checksBefore = await listChecks();
+      setClock({ value: REMINDED_AT });
+
+      const response = await remind({ cycleId, ministryId });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        remindedCount: 1,
+        newCheckCount: 0,
+        remindAvailableAt: REMIND_AVAILABLE_AT,
+      });
+      const holderCheck = checksBefore.find(
+        (check) => check.ministryMembershipId === holder.membershipId,
+      );
+      expect(await listQueued()).toEqual([
+        {
+          kind: 'availability_reminder',
+          to: expect.objectContaining({ userId: holder.userId }),
+          data: {
+            cycleId,
+            ministryId,
+            checkId: holderCheck?.id,
+            churchLogoUrl: null,
+            churchAccent: null,
+          },
+        },
+      ]);
+      expect(await listChecks()).toEqual(checksBefore);
+      expect(await lastRemindedAt()).toEqual(new Date(REMINDED_AT));
+    });
+
+    it('answers like nobody to remind once every open spot is filled', async () => {
+      const {
+        churchId,
+        ministryId,
+        cycleId,
+        teacher,
+        graph,
+        shift,
+        requirement,
+      } = await seedPublished();
+      const filler = await seedServingPerson({
+        churchId,
+        ministryId,
+        roleIds: [teacher.id],
+      });
+      await fill({
+        churchId,
+        participationId: graph.participation.id,
+        shiftId: shift.id,
+        requirementId: requirement.id,
+        roleId: teacher.id,
+        volunteerId: filler.volunteerId,
+      });
+      setClock({ value: REMINDED_AT });
+
+      const response = await remind({ cycleId, ministryId });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        remindedCount: 0,
+        newCheckCount: 0,
+        remindAvailableAt: REMIND_AVAILABLE_AT,
+      });
+      expect(await listQueued()).toEqual([]);
+      expect(await lastRemindedAt()).toEqual(new Date(REMINDED_AT));
+    });
+
+    it('keeps the cooldown of a Remind sent while asking', async () => {
+      const { ministryId, cycleId, holder } = await seedAsked();
+      setClock({ value: REMINDED_AT });
+      expect((await remind({ cycleId, ministryId })).statusCode).toBe(200);
+      await db.delete(outboxMessage);
+      await publish({ ministryId });
+      setClock({ value: JUST_BEFORE_AVAILABLE });
+
+      const early = await remind({ cycleId, ministryId });
+
+      expect(early.statusCode).toBe(409);
+      expect(early.json()).toMatchObject({
+        error: 'REMIND_ON_COOLDOWN',
+        remindAvailableAt: REMIND_AVAILABLE_AT,
+      });
+      expect(await listQueued()).toEqual([]);
+
+      setClock({ value: REMIND_AVAILABLE_AT });
+      const again = await remind({ cycleId, ministryId });
+
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toEqual({
+        remindedCount: 1,
+        newCheckCount: 0,
+        remindAvailableAt: '2026-09-05T15:00:00.000Z',
+      });
+      const queued = await listQueued();
+      expect(
+        queued.map(({ kind, to }) => ({ kind, userId: to.userId })),
+      ).toEqual([{ kind: 'availability_reminder', userId: holder.userId }]);
+    });
+
+    it.each([
+      ['an unserved Event', 'scheduled', false],
+      ['a cancelled Event', 'cancelled', true],
+    ] as const)('treats a Schedule whose only preparing row is %s as published', async (_label, status, served) => {
+      const { churchId, ministryId, cycleId, graph, teacher, holder } =
+        await seedAsked();
+      const newcomer = await seedServingPerson({
+        churchId,
+        ministryId,
+        roleIds: [teacher.id],
+      });
+      await db
+        .update(ministryParticipation)
+        .set({ state: 'published' })
+        .where(eq(ministryParticipation.id, graph.participation.id));
+      const other = await createSchedulingPhase3EventGraph({
+        churchId,
+        cycleId,
+        ministryId,
+        title: 'Not serving',
+        start: SERVICE_START,
+        end: SERVICE_END,
+        status,
+      });
+      if (served) {
+        await seedInclusion({
+          churchId,
+          participationId: other.participation.id,
+          eventTimeBlockId: other.eventTimeBlock.id,
+        });
+      }
+
+      const response = await remind({ cycleId, ministryId });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({
+        remindedCount: 1,
+        newCheckCount: 0,
+      });
+      const checks = await listChecks();
+      expect(checks.map((check) => check.ministryMembershipId)).not.toContain(
+        newcomer.membershipId,
+      );
+      const queued = await listQueued();
+      expect(
+        queued.map(({ kind, to }) => ({ kind, userId: to.userId })),
+      ).toEqual([{ kind: 'availability_reminder', userId: holder.userId }]);
+    });
+  });
+
   describe('refusals', () => {
     it('refuses before the Ask and writes nothing', async () => {
       const { churchId, ministryId, cycleId, teacher } = await seedSchedule();
@@ -584,53 +919,19 @@ describe('POST /prepare/cycles/:cycleId/remind-availability', () => {
       return { ...asked, newcomerMembershipId: newcomer.membershipId };
     }
 
-    it('refuses after publish', async () => {
-      const { ministryId, cycleId, graph, newcomerMembershipId } =
-        await seedAskedWithNewcomer();
-      await db
-        .update(ministryParticipation)
-        .set({ state: 'published' })
-        .where(eq(ministryParticipation.id, graph.participation.id));
-
-      await expectRefusedUntouched({
-        cycleId,
-        ministryId,
-        newcomerMembershipId,
-      });
-    });
-
-    it.each([
-      ['an unserved Event', 'scheduled', false],
-      ['a cancelled Event', 'cancelled', true],
-    ] as const)('refuses a published Schedule whose only preparing row is %s', async (_label, status, served) => {
-      const asked = await seedAskedWithNewcomer();
-      const { churchId, ministryId, cycleId, graph, newcomerMembershipId } =
-        asked;
-      await db
-        .update(ministryParticipation)
-        .set({ state: 'published' })
-        .where(eq(ministryParticipation.id, graph.participation.id));
-      const other = await createSchedulingPhase3EventGraph({
+    it('refuses a published Schedule that was never asked', async () => {
+      const { churchId, ministryId, cycleId, teacher } = await seedSchedule();
+      const newcomer = await seedServingPerson({
         churchId,
-        cycleId,
         ministryId,
-        title: 'Not serving',
-        start: SERVICE_START,
-        end: SERVICE_END,
-        status,
+        roleIds: [teacher.id],
       });
-      if (served) {
-        await seedInclusion({
-          churchId,
-          participationId: other.participation.id,
-          eventTimeBlockId: other.eventTimeBlock.id,
-        });
-      }
+      await publish({ ministryId });
 
       await expectRefusedUntouched({
         cycleId,
         ministryId,
-        newcomerMembershipId,
+        newcomerMembershipId: newcomer.membershipId,
       });
     });
 

@@ -26,6 +26,7 @@ import type {
   IAvailabilityCheckManager,
   ListCycleCheckStatusesInput,
   LockAskingOrRefuseInput,
+  LockedSchedule,
   NotifyOpenedInput,
   OpenChecksInput,
   OpenChecksResult,
@@ -39,8 +40,8 @@ import type {
 import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
-  AskRecordRow,
   AvailabilityCheckRepository,
+  ListCheckShiftsByChecksInput,
 } from '../domain/contracts/infrastructure/availability-check.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
@@ -283,10 +284,11 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
 
     return this.unitOfWork.run(async (tx) => {
       const scope = { churchId, ministryId, cycleId, tx };
-      const askRecord = await this.lockAskingOrRefuse({
+      const { askRecord, published } = await this.lockAskingOrRefuse({
         ...scope,
         timeZone,
         transition: REMIND_TRANSITION,
+        allowPublished: true,
       });
 
       const remindedAt = now();
@@ -311,16 +313,31 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
           .filter(({ state }) => state === 'pending')
           .map(({ ministryMembershipId, id }) => [ministryMembershipId, id]),
       );
-      const notConfirmed = memberships.filter(({ ministryMembershipId }) =>
-        pendingCheckIds.has(ministryMembershipId),
-      );
-      const eligible =
-        await this.availabilityCheckRepository.listEligibleMemberships(scope);
-
-      const { createdCheckCount } = await this.openChecks({
-        ...scope,
-        eligible,
+      // After publishing, only a check that could still fill an open spot is reminded.
+      const reachable = published
+        ? await this.checksWithOpenSpot({
+            churchId,
+            checkIds: [...pendingCheckIds.values()],
+            tx,
+          })
+        : new Set(pendingCheckIds.values());
+      const notConfirmed = memberships.filter(({ ministryMembershipId }) => {
+        const checkId = pendingCheckIds.get(ministryMembershipId);
+        return checkId !== undefined && reachable.has(checkId);
       });
+
+      // A published Schedule opens no check.
+      const createdCheckCount = published
+        ? 0
+        : (
+            await this.openChecks({
+              ...scope,
+              eligible:
+                await this.availabilityCheckRepository.listEligibleMemberships(
+                  scope,
+                ),
+            })
+          ).createdCheckCount;
       for (const { ministryMembershipId, userId } of notConfirmed) {
         await this.notifications.enqueue({
           tx,
@@ -351,22 +368,41 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
 
   /**
    * Takes the Schedule lock through the opener and refuses unless the
-   * Schedule is still asking (an archived Ministry or unknown Cycle is not
-   * found), so a concurrent Publish waits. Returns the ask record.
+   * Schedule is still asking, or with `allowPublished` asked and published (an
+   * archived Ministry or unknown Cycle is not found), so a concurrent Publish
+   * waits. Returns the ask record and whether the Schedule is published.
    */
   private async lockAskingOrRefuse({
     transition,
+    allowPublished = false,
     ...input
-  }: LockAskingOrRefuseInput): Promise<AskRecordRow> {
+  }: LockAskingOrRefuseInput): Promise<LockedSchedule> {
     const { refusal, askRecord } =
       await this.availabilityOpener.lockAskingSchedule(input);
-    if (refusal || !askRecord) {
+    const published = allowPublished && refusal === 'published';
+    if ((refusal && !published) || !askRecord) {
       throw new IllegalStateTransitionError({
         from: refusal ?? 'not_asked',
         to: transition,
       });
     }
-    return askRecord;
+    return { askRecord, published };
+  }
+
+  /** The checks covering a Shift with an unfilled spot that has not started. */
+  private async checksWithOpenSpot(
+    input: ListCheckShiftsByChecksInput,
+  ): Promise<Set<string>> {
+    const shifts =
+      await this.availabilityCheckRepository.listCheckShiftsByChecks({
+        ...input,
+        shifts: 'held-roles',
+      });
+    return new Set(
+      shifts
+        .filter(({ openSpot }) => openSpot)
+        .map(({ availabilityCheckId }) => availabilityCheckId),
+    );
   }
 
   /**

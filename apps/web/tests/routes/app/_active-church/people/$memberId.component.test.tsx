@@ -347,6 +347,18 @@ describe('Member detail', () => {
     ).toBeNull();
   });
 
+  it('says nothing about adding when the Church has no Ministry the person could join or holds', async () => {
+    getPerson.mockResolvedValue(
+      detail({ addableMinistries: [], ministries: [] }),
+    );
+    open();
+
+    expect(
+      await screen.findByText(m.people_detail_no_ministries()),
+    ).toBeVisible();
+    expect(screen.queryByText(m.people_add_to_ministry_in_all())).toBeNull();
+  });
+
   it('explains that someone volunteering in another Church cannot be added here', async () => {
     getPerson.mockResolvedValue(detail({ volunteersInAnotherChurch: true }));
     open();

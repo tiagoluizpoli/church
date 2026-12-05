@@ -72,7 +72,8 @@ export function MemberDetail({ person }: MemberDetailProps) {
           <p className="text-muted-foreground text-sm">
             {m.people_add_to_ministry_elsewhere()}
           </p>
-        ) : person.addableMinistries.length === 0 ? (
+        ) : person.addableMinistries.length === 0 &&
+          person.ministries.length > 0 ? (
           <p className="text-muted-foreground text-sm">
             {m.people_add_to_ministry_in_all()}
           </p>

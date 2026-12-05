@@ -2085,6 +2085,190 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     ]);
   });
 
+  it('Send updates leaves out the board edits that covered a Swap request, for the requester and the new person, and keeps their other changes', async () => {
+    const ana = await seedMember({ name: 'Ana', email: 'ana@test.com' });
+    const bruno = await seedMember({ name: 'Bruno', email: 'bruno@test.com' });
+    const carla = await seedMember({ name: 'Carla', email: 'carla@test.com' });
+    const role = await seedRole({
+      churchId: ids.churchId,
+      ministryId: ids.ministryId,
+      name: 'Host',
+    });
+    await seedRoleQualification({
+      churchId: ids.churchId,
+      membershipId: bruno.membership.id,
+      roleId: role.id,
+    });
+    interface BookInput {
+      participation: string;
+      eventTimeBlock: string;
+      volunteerId: string;
+      startTime: string;
+      endTime: string;
+    }
+    const book = async ({
+      participation,
+      eventTimeBlock,
+      volunteerId,
+      startTime,
+      endTime,
+    }: BookInput) => {
+      const booked = await seedShift({
+        churchId: ids.churchId,
+        participationId: participation,
+        eventTimeBlockId: eventTimeBlock,
+        startTime: new Date(startTime),
+        endTime: new Date(endTime),
+        label: 'Shift',
+      });
+      const requirement = await seedRequirement({
+        churchId: ids.churchId,
+        participationId: participation,
+        shiftId: booked.id,
+        roleId: role.id,
+        peopleNeeded: 1,
+      });
+      return buildAssignment({
+        db: schedulingTestDb,
+        churchId: ids.churchId,
+        participationId: participation,
+        shiftId: booked.id,
+        shiftRequirementId: requirement.id,
+        volunteerId,
+        roleId: role.id,
+        status: 'pending',
+      });
+    };
+    const anaVigil = await book({
+      participation: participationId,
+      eventTimeBlock: eventTimeBlockId,
+      volunteerId: ana.volunteer.id,
+      startTime: '2026-12-25T02:30:00.000Z',
+      endTime: '2026-12-25T03:15:00.000Z',
+    });
+    const carlaVigil = await book({
+      participation: participationId,
+      eventTimeBlock: eventTimeBlockId,
+      volunteerId: carla.volunteer.id,
+      startTime: '2026-12-25T03:15:00.000Z',
+      endTime: '2026-12-25T04:00:00.000Z',
+    });
+    const morning = await createSchedulingPhase3EventGraph({
+      churchId: ids.churchId,
+      cycleId,
+      ministryId: ids.ministryId,
+      title: 'Christmas Morning',
+      start: new Date('2026-12-26T10:00:00.000Z'),
+      end: new Date('2026-12-26T12:00:00.000Z'),
+      status: 'scheduled',
+    });
+    await schedulingTestDb
+      .update(ministryParticipation)
+      .set({ state: 'assigning' })
+      .where(eq(ministryParticipation.ministryId, ids.ministryId));
+    const managers = createSchedulingManagers({ notifications });
+    const publishInput = {
+      churchId: ChurchId.from(ids.churchId),
+      cycleId: CycleId.from(cycleId),
+      ministryId: MinistryId.from(ids.ministryId),
+      userId: UserId.from(ids.adminUserId),
+      confirmBelowFull: true,
+    };
+    await managers.participationModules.schedulePublisher.publishCycle(
+      publishInput,
+    );
+    for (const [told, requester] of [
+      [anaVigil, ana],
+      [carlaVigil, carla],
+    ] as const) {
+      await schedulingTestDb.insert(swapRequest).values({
+        churchId: ids.churchId,
+        assignmentId: told.id,
+        status: 'open',
+        raisedBy: requester.volunteer.userId,
+      });
+    }
+    // Genuine changes since the send: Ana and Bruno each gain a morning Shift.
+    await book({
+      participation: morning.participation.id,
+      eventTimeBlock: morning.eventTimeBlock.id,
+      volunteerId: ana.volunteer.id,
+      startTime: '2026-12-26T10:00:00.000Z',
+      endTime: '2026-12-26T11:00:00.000Z',
+    });
+    await book({
+      participation: morning.participation.id,
+      eventTimeBlock: morning.eventTimeBlock.id,
+      volunteerId: bruno.volunteer.id,
+      startTime: '2026-12-26T11:00:00.000Z',
+      endTime: '2026-12-26T12:00:00.000Z',
+    });
+
+    // The board's own menus: Bruno takes Ana's spot, Carla's is removed.
+    await managers.assignmentManager.reassignParticipationAssignment({
+      churchId: ChurchId.from(ids.churchId),
+      assignmentId: AssignmentId.from(anaVigil.id),
+      volunteerId: VolunteerId.from(bruno.volunteer.id),
+      actorId: UserId.from(ids.adminUserId),
+    } as never);
+    await managers.assignmentManager.deleteAssignment({
+      churchId: ChurchId.from(ids.churchId),
+      assignmentId: AssignmentId.from(carlaVigil.id),
+      actorId: UserId.from(ids.adminUserId),
+    });
+    const before = new Set((await outboxRows()).map(({ id }) => id));
+    await managers.participationModules.schedulePublisher.sendScheduleUpdates(
+      publishInput,
+    );
+
+    const sent = (await outboxRows())
+      .filter(({ id }) => !before.has(id))
+      .map(({ payload }) => payload);
+    const addedAt = (userId: string, startsAt: string) => ({
+      kind: 'schedule_updated',
+      to: { userId, churchId: ids.churchId },
+      data: expect.objectContaining({
+        changes: [
+          {
+            kind: 'added',
+            assignment: expect.objectContaining({
+              eventTitle: 'Christmas Morning',
+              startsAt,
+            }),
+          },
+        ],
+      }),
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        addedAt(ana.volunteer.userId, '2026-12-26T10:00:00.000Z'),
+        addedAt(bruno.volunteer.userId, '2026-12-26T11:00:00.000Z'),
+      ]),
+    );
+    expect(JSON.stringify(sent)).not.toContain('swapRequestCovered');
+    const kindsTo = async (userId: string) =>
+      (await outboxRows())
+        .map(
+          ({ payload }) => payload as { kind: string; to: { userId: string } },
+        )
+        .filter(({ to }) => to.userId === userId)
+        .map(({ kind }) => kind);
+    expect(await kindsTo(ana.volunteer.userId)).toEqual([
+      'schedule_published',
+      'swap_request_covered',
+      'schedule_updated',
+    ]);
+    expect(await kindsTo(bruno.volunteer.userId)).toEqual([
+      'swap_request_placed',
+      'schedule_updated',
+    ]);
+    expect(await kindsTo(carla.volunteer.userId)).toEqual([
+      'schedule_published',
+      'swap_request_covered',
+    ]);
+  });
+
   it('Send updates after one EventTimeBlock cancellation tells nothing about it and keeps the sibling genuine change', async () => {
     const ana = await seedMember({ name: 'Ana', email: 'ana@test.com' });
     const carla = await seedMember({ name: 'Carla', email: 'carla@test.com' });

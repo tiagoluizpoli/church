@@ -46,7 +46,9 @@ import {
 import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
+import { ScheduleBaseline } from '../../application/schedule-baseline';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
+import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
 import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
@@ -123,6 +125,28 @@ export function buildManagers({
     volunteerRepository,
     unavailableShiftRepository,
   });
+  const churchIdentity = new DbChurchIdentitySnapshotter({
+    churchRepository,
+    objectStorage,
+  });
+  const notifications = new ChurchNotifications({
+    outboxRepository,
+    churchIdentity,
+  });
+  const scheduleBaseline = new ScheduleBaseline({
+    eventRepository,
+    participationRepository: ministryParticipationRepository,
+    roleRepository,
+    shiftRepository,
+  });
+  const swapRequestCoverNotices = new SwapRequestCoverNotices({
+    churchRepository,
+    ministryRepository,
+    swapRequestRepository,
+    volunteerRepository,
+    notifications,
+    scheduleBaseline,
+  });
   const assignmentManager =
     overrides.assignmentManager ??
     new DbAssignmentManager({
@@ -133,6 +157,7 @@ export function buildManagers({
       cycleRepository,
       assignmentLifecycle,
       assignmentFactsReader,
+      swapRequestCoverNotices,
       unitOfWork,
     });
   const eventManager =
@@ -156,14 +181,6 @@ export function buildManagers({
       precedenceRepository: templatePrecedenceRepository,
       unitOfWork,
     });
-  const churchIdentity = new DbChurchIdentitySnapshotter({
-    churchRepository,
-    objectStorage,
-  });
-  const notifications = new ChurchNotifications({
-    outboxRepository,
-    churchIdentity,
-  });
   const ministryManager =
     overrides.ministryManager ??
     new DbMinistryManager({

@@ -46,7 +46,7 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       data-testid="swap-request-tag"
       {...props}
       className={cn(
-        'radius-control inline-flex shrink-0 items-center gap-1 whitespace-nowrap border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-meter-warning/25 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+        'radius-control inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-meter-warning/25 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
         className,
       )}
     >

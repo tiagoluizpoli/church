@@ -94,6 +94,10 @@ function createHarness(overrides: HarnessOverrides = {}) {
           recipientUserIds: [LEADER_ID],
         },
       ],
+      grantedMembership: {
+        ministryId: MinistryId.from('77777777-7777-4777-8777-777777777777'),
+        ministryMembershipId: '88888888-8888-4888-8888-888888888888',
+      },
     },
     invitation = pendingInvitation(),
   } = overrides;
@@ -186,6 +190,11 @@ function createHarness(overrides: HarnessOverrides = {}) {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
+    availabilityOpener: {
+      open: vi.fn().mockResolvedValue({ schedules: [] }),
+      lockAskingSchedule: vi.fn(),
+      lockMinistrySchedules: vi.fn().mockResolvedValue(undefined),
+    },
   });
 
   return {

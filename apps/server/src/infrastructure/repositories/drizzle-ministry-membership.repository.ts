@@ -24,9 +24,12 @@ import {
   VolunteerId,
 } from '../../domain/branded-ids';
 import type {
+  AddMembershipInput,
+  AddTarget,
   EndMembershipInput,
   ListMembershipRolesInput,
   ListUpcomingMembershipAssignmentsInput,
+  LockAddTargetInput,
   LockMembershipTargetInput,
   MembershipTarget,
   MinistryMembershipRepository,
@@ -35,10 +38,22 @@ import type {
 } from '../../domain/contracts/infrastructure/ministry-membership.repository';
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
+import { VolunteersInAnotherChurchError } from '../../domain/errors/volunteers-in-another-church';
 import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
 import type { AnyDrizzleDb } from './drizzle-db.types';
-import type { DrizzleMinistryMembershipRepositoryInput } from './drizzle-ministry-membership.repository.types';
+import type {
+  DrizzleMinistryMembershipRepositoryInput,
+  InsertAddedVolunteerInput,
+} from './drizzle-ministry-membership.repository.types';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
+import {
+  grantMinistryMembershipRoles,
+  insertMinistryMembership,
+} from './ministry-grant';
+import { isUniqueViolation } from './unique-violation';
+
+/** The one-active-Volunteer-profile partial unique index: the backstop of a cross-Church race. */
+const ONE_ACTIVE_PROFILE = 'volunteer_user_id_active_idx';
 
 /** The ids every Ministry Membership audit starts with. */
 function membershipFacts({ target }: Pick<SaveMembershipRolesInput, 'target'>) {
@@ -356,6 +371,159 @@ export class DrizzleMinistryMembershipRepository
       correlationId,
       timestamp: changedAt,
     });
+  }
+
+  async lockAddTarget({
+    churchId,
+    memberId,
+    ministryId,
+    tx,
+  }: LockAddTargetInput): Promise<AddTarget | undefined> {
+    if (!isValidUuid(ministryId)) return undefined;
+    const db = getClient({ db: this.db, tx });
+    // list-order: one member by primary key
+    const [subject] = await db
+      .select({ userId: churchMember.userId })
+      .from(churchMember)
+      .where(
+        and(
+          eq(churchMember.id, memberId),
+          eq(churchMember.organizationId, churchId),
+        ),
+      );
+    if (!subject) return undefined;
+    // The Volunteer Transfer order: the profile before the Ministry.
+    // list-order: locks the one live volunteer profile per user and church
+    const [profile] = await db
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(
+        and(
+          eq(volunteer.userId, subject.userId),
+          withChurchIsolation({ table: volunteer, churchId }),
+          isNull(volunteer.leftAt),
+        ),
+      )
+      .for('no key update');
+    // SHARE: an archive of the Ministry waits for this add to commit.
+    // list-order: locks one ministry by primary key
+    const [live] = await db
+      .select({ id: ministry.id, name: ministry.name })
+      .from(ministry)
+      .where(
+        and(
+          eq(ministry.id, ministryId),
+          withChurchIsolation({ table: ministry, churchId }),
+          isNull(ministry.deletedAt),
+        ),
+      )
+      .for('share');
+    if (!live) return undefined;
+    const [elsewhere] = await db
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(
+        and(
+          eq(volunteer.userId, subject.userId),
+          ne(volunteer.churchId, churchId),
+          isNull(volunteer.leftAt),
+        ),
+      )
+      .limit(1);
+    const [membership] = profile
+      ? await db
+          .select({ id: ministryMembership.id })
+          .from(ministryMembership)
+          .where(
+            and(
+              eq(ministryMembership.volunteerId, profile.id),
+              eq(ministryMembership.ministryId, ministryId),
+              eq(ministryMembership.status, 'active'),
+              isNull(ministryMembership.leftAt),
+            ),
+          )
+          .limit(1)
+      : [];
+    return {
+      memberId,
+      subjectUserId: UserId.from(subject.userId),
+      ...(profile && { volunteerId: VolunteerId.from(profile.id) }),
+      ministryId: MinistryId.from(live.id),
+      ministryName: live.name,
+      volunteersInAnotherChurch: !!elsewhere,
+      alreadyMember: !!membership,
+    };
+  }
+
+  async addMembership({
+    churchId,
+    actorId,
+    target,
+    accessLevel,
+    roleIds,
+    correlationId,
+    changedAt,
+    tx,
+  }: AddMembershipInput): Promise<string> {
+    const db = getClient({ db: this.db, tx });
+    const volunteerId =
+      target.volunteerId ??
+      (await this.insertVolunteer({
+        db,
+        churchId,
+        userId: target.subjectUserId,
+      }));
+    const membershipId = await insertMinistryMembership({
+      db,
+      churchId,
+      ministryId: target.ministryId,
+      volunteerId,
+      ministryAccessLevel: accessLevel,
+    });
+    await grantMinistryMembershipRoles({
+      db,
+      churchId,
+      ministryMembershipId: membershipId,
+      roleIds,
+    });
+    await db.insert(identityAudit).values({
+      churchId,
+      actorId,
+      subjectId: target.subjectUserId,
+      action: 'ministry_membership_added',
+      details: {
+        churchMembershipId: target.memberId,
+        ministryMembershipId: membershipId,
+        ministryId: target.ministryId,
+        accessLevel,
+        roleIds: [...roleIds].sort(),
+        createdVolunteerProfile: !target.volunteerId,
+      },
+      correlationId,
+      timestamp: changedAt,
+    });
+    return membershipId;
+  }
+
+  /** A fresh profile, the way redemption creates one; the partial unique index refuses a second active one. */
+  private async insertVolunteer({
+    db,
+    churchId,
+    userId,
+  }: InsertAddedVolunteerInput): Promise<string> {
+    try {
+      const [created] = await db
+        .insert(volunteer)
+        .values({ churchId, userId })
+        .returning({ id: volunteer.id });
+      if (!created) throw new Error('Volunteer insert failed');
+      return created.id;
+    } catch (error) {
+      if (isUniqueViolation({ error, constraint: ONE_ACTIVE_PROFILE })) {
+        throw new VolunteersInAnotherChurchError();
+      }
+      throw error;
+    }
   }
 
   async listRoles({

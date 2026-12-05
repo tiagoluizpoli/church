@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, Info, UserRoundCheck } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import './swap-request.css';
 import type {
   LeaderSwapRequest,
   SwapRequestProps,
@@ -227,7 +228,10 @@ export function SwapRequestFlow({ flow }: SwapRequestFlowProps) {
       ) : null}
       {request.earlierKeptAt ? (
         <p className="flex items-start gap-1.5 text-muted-foreground text-xs">
-          <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+          <Info
+            className="swap-request-info-icon size-3.5 shrink-0"
+            aria-hidden
+          />
           {m.swap_board_earlier_kept({
             date: formatInstantOf({ value: request.earlierKeptAt, timeZone }),
           })}

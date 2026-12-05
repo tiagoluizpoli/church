@@ -1,10 +1,14 @@
 import type {
   DbMinistryMembersListManagerDependencies,
   IMinistryMembersListManager,
+  ListMinistryCandidatesRequest,
   ListMinistryMembersRequest,
 } from '../domain/contracts/application/ministry-members-list-manager';
 import type { MinistryMembersRepository } from '../domain/contracts/infrastructure/ministry-members.repository';
-import type { MinistryMembersPage } from '../domain/entities/ministry-member';
+import type {
+  MinistryCandidatesPage,
+  MinistryMembersPage,
+} from '../domain/entities/ministry-member';
 
 /** A Ministry's Membros tab: who serves there, with the same page size as the people list. */
 export class DbMinistryMembersListManager
@@ -26,6 +30,18 @@ export class DbMinistryMembersListManager
     ...request
   }: ListMinistryMembersRequest): Promise<MinistryMembersPage | undefined> {
     return this.ministryMembersRepository.list({
+      ...request,
+      limit: limit ?? this.defaultPageSize,
+    });
+  }
+
+  listCandidates({
+    limit,
+    ...request
+  }: ListMinistryCandidatesRequest): Promise<
+    MinistryCandidatesPage | undefined
+  > {
+    return this.ministryMembersRepository.listCandidates({
       ...request,
       limit: limit ?? this.defaultPageSize,
     });

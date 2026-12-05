@@ -322,12 +322,24 @@ export interface MinistryAccessChangedDetails {
   afterRoleIds?: string[];
 }
 
+/** `ministry_membership_added` details: the fresh membership, its level and Roles, and whether the add created the Volunteer profile. */
+export interface MinistryMembershipAddedDetails {
+  churchMembershipId: string;
+  ministryMembershipId: string;
+  ministryId: string;
+  accessLevel: 'leader' | 'volunteer';
+  /** Sorted. */
+  roleIds: string[];
+  createdVolunteerProfile: boolean;
+}
+
 /** Structured per-action facts; null on rows whose action records none. */
 export type IdentityAuditDetails =
   | ChurchAccessChangedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
-  | MinistryAccessChangedDetails;
+  | MinistryAccessChangedDetails
+  | MinistryMembershipAddedDetails;
 
 export const identityAudit = pgTable('identity_audit', {
   id: uuid('id').primaryKey().defaultRandom(),

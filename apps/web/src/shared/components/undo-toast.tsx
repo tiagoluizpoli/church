@@ -54,9 +54,14 @@ export function showUndoToast({
   endsAt,
   onUndo,
 }: ShowUndoToastInput) {
-  return toast.success(message, {
+  const left = millisecondsLeft(endsAt);
+  const id = toast.success(message, {
     description: <UndoToastNotice recipients={recipients} endsAt={endsAt} />,
-    duration: millisecondsLeft(endsAt),
+    duration: left,
     action: { label: m.undo_toast_action(), onClick: onUndo },
   });
+  // Sonner pauses its own timer on hover or a hidden tab; the window does not,
+  // so "Desfazer" never outlives it.
+  setTimeout(() => toast.dismiss(id), left);
+  return id;
 }

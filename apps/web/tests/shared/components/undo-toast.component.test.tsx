@@ -85,6 +85,17 @@ describe('showUndoToast', () => {
     );
   });
 
+  it('closes at the window end even while the pointer rests on it', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    show({ recipients: ['Ana'], endsAt: '2026-12-05T12:00:04.000Z' });
+    await user.hover(await screen.findByText('Ana saiu e Bruno entrou.'));
+
+    advance(4500);
+    await vi.waitFor(() =>
+      expect(screen.queryByText('Ana saiu e Bruno entrou.')).toBeNull(),
+    );
+  });
+
   it('calls the undo callback when Desfazer is clicked', async () => {
     const onUndo = vi.fn();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

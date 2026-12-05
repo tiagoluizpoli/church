@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -139,6 +139,8 @@ function renderShell() {
 }
 
 beforeEach(() => {
+  // A reload keeps what the sidebar remembered; a new test is a new browser.
+  localStorage.clear();
   asChurches(CHURCH_A);
 });
 
@@ -151,6 +153,18 @@ function navLabels(landmark: HTMLElement): (string | undefined)[] {
 async function findDrawerNav(): Promise<HTMLElement> {
   const drawer = await screen.findByTestId('mobile-drawer-content');
   return within(drawer).getByRole('navigation');
+}
+
+// Opens every folded group, outer first (a folded Module hides its Gestão).
+async function unfoldAll(nav: HTMLElement): Promise<void> {
+  const user = userEvent.setup();
+  for (;;) {
+    const folded = within(nav)
+      .queryAllByRole('button')
+      .find((button) => button.getAttribute('aria-expanded') === 'false');
+    if (!folded) return;
+    await user.click(folded);
+  }
 }
 
 interface PersonaInput {
@@ -332,6 +346,8 @@ describe('AppShell Module nav per persona (#1431)', () => {
 
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
     const drawer = await findDrawerNav();
+    // The drawer opens only the current page's path (#1432).
+    await unfoldAll(drawer);
     expect(navOutline(drawer)).toEqual(outline);
     expect(navHeadings(drawer)).toEqual(headings);
   });
@@ -619,6 +635,8 @@ describe('AppShell Module nav per persona (#1431)', () => {
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
 
     const drawer = await findDrawerNav();
+    // The drawer opens only the current page's path (#1432).
+    await unfoldAll(drawer);
     for (const link of within(drawer).getAllByRole('link')) {
       expect(link.className).toMatch(TOUCH_TARGET_HEIGHT_CLASS);
     }
@@ -867,6 +885,242 @@ describe('AppShell Module nav per persona (#1431)', () => {
     const breadcrumbs = screen.getByTestId('breadcrumbs');
     expect(within(breadcrumbs).getByText(m.nav_cycles())).toBeVisible();
     expect(within(breadcrumbs).queryByText('cycle-1')).not.toBeInTheDocument();
+  });
+});
+
+describe('AppShell group folding (#1432)', () => {
+  const HINT = m.nav_contains_current_page();
+  const ADMIN_WHO_SERVES = {
+    isChurchAdmin: true,
+    hasVolunteerMembership: true,
+  };
+  const foldButton = (nav: HTMLElement, name: string) =>
+    within(nav).getByRole('button', { name });
+  const linkNames = (nav: HTMLElement) =>
+    within(nav)
+      .queryAllByRole('link')
+      .map((link) => link.getAttribute('aria-label') ?? link.textContent);
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    mockPathname = '/app/dashboard';
+    mockHref = '/app/dashboard';
+  });
+
+  it('names the current-page hint in pt-BR and English', () => {
+    expect(m.nav_contains_current_page({}, { locale: 'pt-BR' })).toBe(
+      '(contém a página atual)',
+    );
+    expect(m.nav_contains_current_page({}, { locale: 'en' })).toBe(
+      '(contains the current page)',
+    );
+  });
+
+  it('opens every group on a first desktop visit', () => {
+    asPersona(ADMIN_WHO_SERVES);
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    for (const heading of HEADINGS) {
+      expect(foldButton(sidebar, heading)).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    }
+  });
+
+  it.each([
+    { heading: CHURCH, items: CHURCH_ADMIN },
+    { heading: MODULE, items: [...SERVING, ...ADMIN_MANAGE] },
+    { heading: MANAGEMENT, items: ADMIN_MANAGE },
+  ])('folds and unfolds $heading with its own chevron button', async ({
+    heading,
+    items,
+  }) => {
+    asPersona(ADMIN_WHO_SERVES);
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    const button = foldButton(sidebar, heading);
+    const list = document.getElementById(
+      button.getAttribute('aria-controls') ?? '',
+    );
+    expect(list).toBe(within(sidebar).getByRole('list', { name: heading }));
+    expect(button.querySelector('svg.lucide-chevron-down')).not.toBeNull();
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    for (const item of items) {
+      expect(
+        within(sidebar).queryByRole('link', { name: item }),
+      ).not.toBeInTheDocument();
+    }
+    const outline = navOutline(sidebar);
+    expect(outline).toContain(HOME);
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(navOutline(sidebar)).toEqual(PERSONAS[5].outline);
+  });
+
+  it('remembers folded groups across a reload', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    const { unmount } = renderShell();
+    const user = userEvent.setup();
+    let sidebar = screen.getByTestId('sidebar');
+    await user.click(foldButton(sidebar, CHURCH));
+    await user.click(foldButton(sidebar, MANAGEMENT));
+
+    unmount();
+    renderShell();
+
+    sidebar = screen.getByTestId('sidebar');
+    expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(sidebar, MODULE)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(foldButton(sidebar, MANAGEMENT)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(navOutline(sidebar)).toEqual([HOME, ...under([MODULE], SERVING)]);
+  });
+
+  it('remembers the icon rail across a reload', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    const { unmount } = renderShell();
+    await userEvent.setup().click(screen.getByTestId('sidebar-toggle'));
+
+    unmount();
+    renderShell();
+
+    expect(screen.getByTestId('sidebar-toggle')).toHaveAccessibleName(
+      m.nav_expand_sidebar(),
+    );
+    expect(
+      within(screen.getByTestId('sidebar')).queryAllByRole('list'),
+    ).toEqual([]);
+  });
+
+  it('shows every visible item in the rail whatever is folded', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    await user.click(foldButton(sidebar, CHURCH));
+    await user.click(foldButton(sidebar, MODULE));
+
+    await user.click(screen.getByTestId('sidebar-toggle'));
+
+    expect(linkNames(sidebar)).toEqual([
+      HOME,
+      ...CHURCH_ADMIN,
+      ...SERVING,
+      ...ADMIN_MANAGE.map((item) => `${MANAGEMENT}: ${item}`),
+    ]);
+  });
+
+  it('hints the current page on a folded group that holds it, and only there', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    mockPathname = '/app/cycles/cycle-1';
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
+
+    await user.click(foldButton(sidebar, MANAGEMENT));
+    await user.click(foldButton(sidebar, CHURCH));
+
+    expect(foldButton(sidebar, `${MANAGEMENT} ${HINT}`)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(sidebar, MODULE)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(within(sidebar).getAllByText(HINT)).toHaveLength(1);
+
+    await user.click(foldButton(sidebar, `${MANAGEMENT} ${HINT}`));
+
+    expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it('opens the drawer on the current page path only, ignoring the desktop memory', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    mockPathname = '/app/cycles/cycle-1';
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    // Remembered on desktop: the Module folded, Igreja open.
+    await user.click(foldButton(sidebar, MODULE));
+
+    await user.click(screen.getByTestId('mobile-drawer-trigger'));
+    const drawer = await findDrawerNav();
+
+    expect(foldButton(drawer, CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(drawer, MODULE)).toHaveAttribute('aria-expanded', 'true');
+    expect(foldButton(drawer, MANAGEMENT)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(navOutline(drawer)).toEqual([
+      HOME,
+      ...under([MODULE], SERVING),
+      ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
+    ]);
+
+    // Any other group opens with one tap.
+    await user.click(foldButton(drawer, CHURCH));
+    expect(navOutline(drawer)).toEqual(PERSONAS[5].outline);
+
+    // Each opening starts again from the current path. The closing drawer
+    // still blocks pointer events in jsdom, where its animation never ends.
+    await user.click(within(drawer).getByRole('link', { name: HOME }));
+    fireEvent.click(screen.getByTestId('mobile-drawer-trigger'));
+    expect(foldButton(await findDrawerNav(), CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('falls back to every group open when local storage is unavailable', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+    try {
+      asPersona(ADMIN_WHO_SERVES);
+      renderShell();
+      const sidebar = screen.getByTestId('sidebar');
+      expect(navOutline(sidebar)).toEqual(PERSONAS[5].outline);
+
+      await userEvent.setup().click(foldButton(sidebar, CHURCH));
+
+      expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original);
+    }
   });
 });
 

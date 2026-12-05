@@ -208,16 +208,16 @@ function statusLabel(status: InvitationStatus): string {
 function invitedAsLabel(value: string): string {
   if (value === 'admin') return m.join_church_access_admin();
   return value === 'leader'
-    ? m.ministry_invitation_access_leader()
-    : m.ministry_invitation_access_volunteer();
+    ? m.ministry_access_level_leader()
+    : m.ministry_access_level_volunteer();
 }
 
 function accessLabel(item: ListInvitations200ItemsItem): string | null {
   if (item.ministryAccessLevel === 'leader') {
-    return m.ministry_invitation_access_leader();
+    return m.ministry_access_level_leader();
   }
   if (item.ministryAccessLevel === 'volunteer') {
-    return m.ministry_invitation_access_volunteer();
+    return m.ministry_access_level_volunteer();
   }
   return null;
 }
@@ -749,8 +749,8 @@ export function InvitationListPage({
                   name: m.invitations_column_invitation(),
                   isRowHeader: true,
                 },
-                { id: 'status', name: m.invitations_column_status() },
                 { id: 'grants', name: m.invitations_column_grants() },
+                { id: 'status', name: m.invitations_column_status() },
                 { id: 'end', name: m.invitations_column_end() },
                 { id: 'actions', name: m.invitations_column_actions() },
               ]}

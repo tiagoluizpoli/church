@@ -395,14 +395,15 @@ describe('Invitations page', () => {
     renderInvitations();
 
     await rows();
-    for (const name of [
-      m.invitations_column_invitation(),
-      m.invitations_column_status(),
-      m.invitations_column_grants(),
-      m.invitations_column_end(),
-    ]) {
-      expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
-    }
+    expect(
+      screen.getAllByRole('columnheader').map((header) => header.textContent),
+    ).toEqual([
+      'Convite',
+      'Convidado para',
+      'Situação',
+      'Expira em ou encerrado em',
+      'Ações',
+    ]);
     for (const gone of [
       'Convidado por',
       'Criado em',
@@ -467,6 +468,76 @@ describe('Invitations page', () => {
       }),
     );
     expect(screen.getAllByRole('row')).toHaveLength(rowCount);
+  });
+
+  it('dates open rows by their expiry and closed rows by when they closed, naming what each invites to', async () => {
+    listInvitations.mockResolvedValue(
+      page([
+        row({
+          id: 'mi-late',
+          email: 'late@example.com',
+          displayStatus: 'expired',
+          expiresAt: '2026-10-30T09:00:00Z',
+        }),
+        row({
+          id: 'mi-open',
+          email: 'open@example.com',
+          ministryAccessLevel: 'leader',
+          expiresAt: '2026-11-20T13:00:00Z',
+        }),
+        row({
+          kind: 'church',
+          id: 'ci-gone',
+          email: 'gone@example.com',
+          ministryId: undefined,
+          ministryName: undefined,
+          ministryAccessLevel: undefined,
+          churchAccessLevel: 'admin',
+          status: 'canceled',
+          displayStatus: 'closed',
+          expiresAt: '2026-11-25T13:00:00Z',
+          closure: { at: '2026-10-15T18:30:00Z' },
+        }),
+        row({
+          id: 'mi-old',
+          email: 'old@example.com',
+          status: 'rejected',
+          displayStatus: 'closed',
+          expiresAt: '2026-11-26T13:00:00Z',
+        }),
+      ]),
+    );
+
+    renderInvitations();
+
+    await rows();
+    const cellsOf = (email: string) =>
+      within(desktopRow(email))
+        .getAllByRole('rowheader')
+        .concat(within(desktopRow(email)).getAllByRole('gridcell'))
+        .slice(1, 4)
+        .map((cell) => cell.textContent);
+    expect(cellsOf('late@example.com')).toEqual([
+      'Worship · Voluntário',
+      'Expirado',
+      '30/10/2026 09:00',
+    ]);
+    expect(cellsOf('open@example.com')).toEqual([
+      'Worship · Líder do ministério',
+      'Pendente',
+      '20/11/2026 13:00',
+    ]);
+    expect(cellsOf('gone@example.com')).toEqual([
+      'Administrador',
+      'Encerrado',
+      '15/10/2026 18:30',
+    ]);
+    // A close time that was never recorded shows no date, never the expiry.
+    expect(cellsOf('old@example.com')).toEqual([
+      'Worship · Voluntário',
+      'Encerrado',
+      '',
+    ]);
   });
 
   it('puts the allowed actions in a ⋯ menu on the desktop row, and none when nothing applies', async () => {
@@ -536,7 +607,7 @@ describe('Invitations page', () => {
 
     const [only] = await rows();
     await expandCard(only);
-    expect(only).toHaveTextContent(m.ministry_invitation_access_leader());
+    expect(only).toHaveTextContent('Worship · Líder do ministério');
     expect(
       definition(only, m.ministry_invitation_roles_label()),
     ).not.toBeInTheDocument();

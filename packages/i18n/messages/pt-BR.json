@@ -829,7 +829,7 @@
   "invitations_column_end": "Expira em ou encerrado em",
   "invitations_closed_on": "Encerrado em {date}",
   "invitations_column_invitation": "Convite",
-  "invitations_column_grants": "Acesso",
+  "invitations_column_grants": "Convidado para",
   "invitations_list_label": "Convites",
   "invitations_load_failed": "Não foi possível carregar os convites.",
   "invitations_retry": "Tentar novamente",

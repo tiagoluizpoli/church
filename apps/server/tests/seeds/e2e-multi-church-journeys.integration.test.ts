@@ -1,5 +1,7 @@
 import {
+  addChurchMember,
   assignment,
+  invitation as churchInvitation,
   cycle,
   eventTimeBlock,
   member,
@@ -168,24 +170,23 @@ describe('volunteer-transfer E2E journey recipe', () => {
     await truncateAll();
   });
 
-  it('makes the transferee an active Volunteer of Church B only and a plain member of Church A', async () => {
+  it('makes the transferee an active Volunteer of Church B only, not yet in Church A', async () => {
     const journey = await loadTransfer({ anchor: ANCHOR });
     const { transferee } = journey.churchB.personas;
 
-    expect(await churchRolesOf({ userId: transferee.userId })).toEqual(
-      [
-        { churchId: journey.churchA.church.id, role: 'member' },
-        { churchId: journey.churchB.church.id, role: 'member' },
-      ].sort((left, right) => left.churchId.localeCompare(right.churchId)),
-    );
+    // Not a Church A member: Church A's paired invitation is the way in, as
+    // no Ministry Invitation goes to an existing Church Member (#1447).
+    expect(await churchRolesOf({ userId: transferee.userId })).toEqual([
+      { churchId: journey.churchB.church.id, role: 'member' },
+    ]);
     expect(await profilesOf({ userId: transferee.userId })).toEqual([
       { churchId: journey.churchB.church.id, leftAt: null },
     ]);
     expect(
       await qualifiedRoleIds({ volunteerId: transferee.volunteerId }),
     ).toEqual([journey.churchB.ministries.hospitality.roles.porter.id]);
-    // Church A's Ministry has only its leader: the journey's Ministry
-    // Invitation is what brings the transferee in.
+    // Church A's Ministry has only its leader: the journey's paired
+    // invitation is what brings the transferee in.
     expect(
       await testDb
         .select({ volunteerId: ministryMembership.volunteerId })
@@ -242,14 +243,33 @@ describe('volunteer-transfer E2E journey recipe', () => {
     const fresh = await snapshotAllRows();
     const { transferee } = journey.churchB.personas;
 
-    // What the journey does through the product: Church A mints a Ministry
-    // Invitation and the transferee confirms the transfer.
+    // What the journey does through the product: Church A mints a paired
+    // invitation, the transferee accepts only its Church half (joining
+    // Church A), and confirms the transfer from the pending Ministry half.
+    await testDb.insert(churchInvitation).values({
+      id: 'e2e-transfer-church-invitation',
+      organizationId: journey.churchA.church.id,
+      email: transferee.email,
+      role: 'member',
+      status: 'accepted',
+      expiresAt: new Date('2026-04-15T00:00:00Z'),
+      inviterId: journey.churchA.personas.admin.userId,
+      acceptedAt: new Date('2026-03-16T11:00:00Z'),
+      acceptedById: transferee.userId,
+    });
+    await addChurchMember({
+      db: testDb,
+      churchId: journey.churchA.church.id,
+      userId: transferee.userId,
+      accessLevel: 'member',
+      id: 'e2e-transfer-church-a-member',
+    });
     const [invitation] = await testDb
       .insert(ministryInvitation)
       .values({
         churchId: journey.churchA.church.id,
         ministryId: journey.churchA.ministries.worship.id,
-        inviteeUserId: transferee.userId,
+        churchInvitationId: 'e2e-transfer-church-invitation',
         ministryAccessLevel: 'volunteer',
         inviterId: journey.churchA.personas.admin.userId,
         expiresAt: new Date('2026-04-15T00:00:00Z'),

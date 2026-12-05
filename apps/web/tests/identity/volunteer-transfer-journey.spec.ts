@@ -16,25 +16,27 @@ import { loadVolunteerTransferJourney } from '@/tests/fixtures/journeys/voluntee
 
 const PT = { locale: 'pt-BR' } as const;
 
-// #65 — proves the hardest identity journey end to end: a User who is a
-// member of both Churches and an active Volunteer in the second (Church B)
-// redeems a Ministry Invitation from the first (Church A), receives the
-// cross-Church split, walks all three Volunteer Transfer confirmation layers
-// (spec §8.7 — move, review the real impact, re-authenticate + type the
-// destination Church name), and ends up an active Volunteer of Church A with
-// Church B's schedule showing the vacated seat.
+// #65 — proves the hardest identity journey end to end: a User who is an
+// active Volunteer of Church B accepts a paired Church and Ministry Invitation
+// from Church A. The Church half lands and the Ministry half stays pending (the
+// church-only partial acceptance, spec §7.5). Later the User reopens that
+// pending paired invitation, the way into a Volunteer Transfer that survives
+// direct add (#1447, spec #1421: owner decision 2026-12-05), walks all three
+// confirmation layers (spec §8.7 — move, review the real impact,
+// re-authenticate + type the destination Church name), and ends up an active
+// Volunteer of Church A with Church B's schedule showing the vacated seat.
 //
 // The journey owns both Churches (the `volunteer-transfer` recipe): the
 // transferee is an active Volunteer of Church B only, holding a future
-// Assignment on Church B's one seat, and a plain member of Church A. The
-// Ministry Invitation, its redemption and the transfer stay product-driven.
+// Assignment on Church B's one seat, and not yet in Church A. The paired
+// invitation, its partial acceptance and the transfer stay product-driven.
 interface ConfirmTransferOutcome {
   kind: string;
   destinationVolunteerId?: string;
 }
 
 test.describe('#65 — a Volunteer transfers between Churches', () => {
-  test('a dual-membership User redeems a Church A invitation, splits, walks all three confirmation layers, and Church B is left with the vacated seat', async ({
+  test('a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat', async ({
     browser,
     page,
   }, testInfo) => {
@@ -71,49 +73,82 @@ test.describe('#65 — a Volunteer transfers between Churches', () => {
       await expect(filledSeat).toContainText('1/1');
       await expect(filledSeat.getByTestId('assignment-chip')).toHaveCount(1);
 
-      // Church A's ChurchAdmin mints the Ministry Invitation through the
-      // product; the transferee is already a member of Church A, so it is a
-      // plain "ministry-only" one.
-      const churchAMinistryInvitation = await mintMinistryInvitationAs({
+      // Church A's ChurchAdmin invites the transferee through the product;
+      // they are not in Church A yet, so the Ministry Invitation rides on a
+      // Church Invitation (paired, "chained").
+      const pairedInvitation = await mintMinistryInvitationAs({
         persona: journey.churchA.personas.admin,
         ministryId: churchAMinistry.id,
         email: transferee.email,
         roleIds: [churchAMinistry.roles.usher.id],
       });
-      expect(churchAMinistryInvitation.kind).toBe('ministry-only');
+      expect(pairedInvitation.kind).toBe('chained');
+      const invitationPath = `/app/invitations/ministry/${pairedInvitation.id}`;
+      const acceptPath = `/redemption/ministry/${pairedInvitation.id}/accept`;
 
-      // The browser-driven journey starts here — everything above is fixture
-      // setup indistinguishable from what a real dual-membership Volunteer's
-      // history would already look like.
-      await page.goto(churchAMinistryInvitation.redemptionPath);
+      // The church-only partial acceptance: the transferee volunteers in
+      // Church B, so accepting joins Church A as a member and leaves the
+      // Ministry half pending. They choose to stay a member for now.
+      await page.goto(pairedInvitation.redemptionPath);
+      await page
+        .getByRole('link', { name: m.join_sign_in_to_review({}, PT) })
+        .click();
       await expect(page).toHaveURL(/\/login(\?.*)?$/);
       await signIn({ page, persona: transferee });
-      await expect(page).toHaveURL(
-        new RegExp(
-          `/app/invitations/ministry/${churchAMinistryInvitation.id}$`,
-        ),
-      );
+      await expect(page).toHaveURL(new RegExp(`${invitationPath}$`));
       await expect(
         page.getByRole('heading', {
-          name: m.ministry_invitation_title(
-            { ministryName: churchAMinistry.name },
-            { locale: 'pt-BR' },
+          level: 1,
+          name: m.ministry_invitation_bundle_title(
+            { churchName: churchAName },
+            PT,
           ),
         }),
       ).toBeVisible();
+      const [partialResponse] = await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith(acceptPath)),
+        page
+          .getByRole('button', { name: m.ministry_invitation_accept({}, PT) })
+          .click(),
+      ]);
+      const partialOutcome =
+        (await partialResponse.json()) as AcceptMinistryInvitationOutcome;
+      expect(partialOutcome.kind).toBe('church-only');
+      await page
+        .getByRole('button', {
+          name: m.volunteer_transfer_continue_as_member(
+            { churchName: churchAName },
+            PT,
+          ),
+        })
+        .click();
+      await expect(page).toHaveURL(/:\d+\/app(\?.*)?$/);
+      expect(
+        await fetchActiveChurchStatus({ request: page.request }),
+      ).toMatchObject({
+        status: 'resolved',
+        churchId: journey.churchA.church.id,
+      });
+      // Later, the transferee reopens the paired invitation: its Ministry
+      // half is still pending, and the Church half is already theirs.
+      await page.goto(invitationPath);
+      await expect(
+        page.getByRole('heading', {
+          level: 1,
+          name: m.ministry_invitation_bundle_title(
+            { churchName: churchAName },
+            PT,
+          ),
+        }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(m.ministry_invitation_church_access_existing({}, PT)),
+      ).toBeVisible();
 
       const [acceptResponse] = await Promise.all([
-        page.waitForResponse((response) =>
-          response
-            .url()
-            .endsWith(
-              `/redemption/ministry/${churchAMinistryInvitation.id}/accept`,
-            ),
-        ),
+        page.waitForResponse((response) => response.url().endsWith(acceptPath)),
         page
-          .getByRole('button', {
-            name: m.ministry_invitation_accept({}, { locale: 'pt-BR' }),
-          })
+          .getByRole('button', { name: m.ministry_invitation_accept({}, PT) })
           .click(),
       ]);
       const acceptOutcome =
@@ -195,9 +230,7 @@ test.describe('#65 — a Volunteer transfers between Churches', () => {
         page.waitForResponse((response) =>
           response
             .url()
-            .endsWith(
-              `/redemption/transfer/${churchAMinistryInvitation.id}/confirm`,
-            ),
+            .endsWith(`/redemption/transfer/${pairedInvitation.id}/confirm`),
         ),
         page
           .getByRole('button', {

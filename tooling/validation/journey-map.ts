@@ -24,7 +24,7 @@ export interface JourneyMapping {
 // of silently losing coverage.
 export const CRITICAL_SMOKE_SPEC_PATHS: string[] = [
   'tests/identity/redemption-new-user.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/active-church-switching.spec.ts',
   'tests/scheduling/smoke.spec.ts',
   'tests/scheduling/us3-volunteer-availability.spec.ts',
@@ -53,7 +53,7 @@ const BOOT_SHELL_SPEC_PATH = 'tests/identity/sign-in-boot-shell.spec.ts';
 
 const REDEMPTION_SPEC_PATHS = [
   'tests/identity/redemption-new-user.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/redemption-church-only-sign-in.spec.ts',
 ];
 
@@ -178,7 +178,7 @@ const JOURNEY_RECIPE_SPEC_PATHS = [
   'tests/identity/cross-tenant-invitation-isolation.spec.ts',
   'tests/identity/first-admin-onboarding.spec.ts',
   'tests/identity/invitation-journey.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/redemption-church-only-sign-in.spec.ts',
   'tests/identity/redemption-new-user.spec.ts',
   // Signs in as the shared personas global setup loads from a recipe.

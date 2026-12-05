@@ -10,9 +10,13 @@ import { loadPeopleJourney } from '@/tests/fixtures/journeys/people-journey';
 // J2 (#682) — People, end to end from the accepted leader and Volunteer J4
 // leaves behind: the admin finds the Volunteer, adds a Role that survives a
 // reload, then makes the leader a ChurchAdmin, which the leader's next
-// authenticated request reflects. Refusals, blockers and permissions are
-// proved below this seam.
+// authenticated request reflects. #1447 (spec #1421): the admin adds a Church
+// Member to Worship from its Membros tab, at once, and the added person reads
+// the "added" Notification in the bell. Refusals, blockers and permissions
+// are proved below this seam.
 const PT = { locale: 'pt-BR' } as const;
+/** The e2e undo window holds the Notification 3 s, then the outbox drains it. */
+const OUTBOX_NOTIFICATION_TIMEOUT_MS = 15_000;
 
 interface CallerCapabilities {
   isChurchAdmin: boolean;
@@ -106,6 +110,104 @@ test.describe('J2 — maintain People after joining', () => {
       await openPerson({ page: leaderPage, name: admin.name });
     } finally {
       await leaderContext.close();
+    }
+  });
+
+  test('the admin adds a Church Member from the Membros tab, and they see it in the bell', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const journey = loadPeopleJourney({ testInfo });
+    const { admin, newcomer } = journey.personas;
+    const { worship } = journey.ministries;
+
+    await signInPersonaPage({ page, persona: admin });
+    await page.goto(`/app/ministries/${worship.id}/members`);
+    await page
+      .getByRole('button', { name: m.ministry_add_member_open({}, PT) })
+      .click();
+    const dialog = page.getByRole('dialog');
+    // The radio is visually hidden; its row's name is what a person clicks.
+    await dialog.getByText(newcomer.name, { exact: true }).click();
+    await expect(
+      dialog.getByRole('radio', { name: newcomer.name }),
+    ).toBeChecked();
+    await dialog
+      .getByRole('button', { name: worship.roles.guitar.name, exact: true })
+      .click();
+    await dialog
+      .getByRole('button', {
+        name: m.ministry_add_member_submit_named(
+          { name: newcomer.name.split(' ')[0] ?? newcomer.name },
+          PT,
+        ),
+      })
+      .click();
+    await expect(
+      page.getByText(
+        m.ministry_add_member_added(
+          { name: newcomer.name, ministry: worship.name },
+          PT,
+        ),
+      ),
+    ).toBeVisible();
+    // In the Ministry at once: the Membros table lists them, no acceptance.
+    await expect(
+      page
+        .getByRole('link', {
+          name: m.people_view_label({ name: newcomer.name }, PT),
+        })
+        .first(),
+    ).toBeVisible();
+
+    const newcomerContext = await newPersonaContext({
+      browser,
+      persona: newcomer,
+    });
+    try {
+      const newcomerPage = await newcomerContext.newPage();
+      await newcomerPage.goto('/');
+      const bell = newcomerPage.getByRole('button', {
+        name: m.notification_bell_label({}, PT),
+      });
+      const title = m.notification_ministry_added_title(
+        { ministryName: worship.name },
+        PT,
+      );
+      const item = newcomerPage
+        .getByRole('dialog')
+        .getByText(title, { exact: true });
+      // Held for the undo window, then drained: reload until the inbox has it.
+      await expect
+        .poll(
+          async () => {
+            const inbox = newcomerPage.waitForResponse(
+              (response) =>
+                response.url().endsWith('/api/v1/notifications') &&
+                response.request().method() === 'GET',
+            );
+            await newcomerPage.reload();
+            await inbox;
+            await bell.click();
+            return await item.count();
+          },
+          { timeout: OUTBOX_NOTIFICATION_TIMEOUT_MS },
+        )
+        .toBe(1);
+      await item.click();
+      await expect(
+        newcomerPage
+          .getByRole('dialog')
+          .getByText(
+            m.notification_ministry_added_body_roles(
+              { actorName: admin.name, roleNames: worship.roles.guitar.name },
+              PT,
+            ),
+            { exact: true },
+          ),
+      ).toBeVisible();
+    } finally {
+      await newcomerContext.close();
     }
   });
 });

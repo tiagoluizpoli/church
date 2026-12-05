@@ -116,6 +116,8 @@ export function createAvailabilityCheckRepositoryFake() {
     listMembershipChecks:
       vi.fn<AvailabilityCheckRepository['listMembershipChecks']>(),
     reopenChecks: vi.fn<AvailabilityCheckRepository['reopenChecks']>(),
+    moveWithdrawnChecks:
+      vi.fn<AvailabilityCheckRepository['moveWithdrawnChecks']>(),
     withdrawChecks: vi.fn<AvailabilityCheckRepository['withdrawChecks']>(),
   } satisfies AvailabilityCheckRepository;
 }

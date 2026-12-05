@@ -29,6 +29,7 @@ import {
   asc,
   count,
   countDistinct,
+  desc,
   eq,
   exists,
   inArray,
@@ -38,7 +39,7 @@ import {
   not,
   sql,
 } from 'drizzle-orm';
-import type { PgSelect } from 'drizzle-orm/pg-core';
+import { alias, type PgSelect } from 'drizzle-orm/pg-core';
 import type {
   AvailabilityCheckId,
   CycleId,
@@ -75,6 +76,8 @@ import type {
   ListMinistryLeaderVolunteerIdsInput,
   MembershipCheckRow,
   MinistryLeaderRow,
+  MovedCheckRow,
+  MoveWithdrawnChecksInput,
   RelevantShiftTotalRow,
   ReopenChecksInput,
   RoleWithoutHolderRow,
@@ -260,6 +263,70 @@ export class DrizzleAvailabilityCheckRepository
       )
       .returning({ id: availabilityCheck.id });
     return rows.map((row) => row.id as AvailabilityCheckId);
+  }
+
+  async moveWithdrawnChecks({
+    churchId,
+    cycleId,
+    ministryMembershipIds,
+    tx,
+  }: MoveWithdrawnChecksInput): Promise<MovedCheckRow[]> {
+    if (ministryMembershipIds.length === 0) return [];
+    const db = getClient({ db: this.db, tx });
+    const target = alias(ministryMembership, 'target_membership');
+    // list-order: DISTINCT ON the target membership keeps its latest withdrawn check
+    const latest = await db
+      .selectDistinctOn([target.id], {
+        checkId: availabilityCheck.id,
+        ministryMembershipId: target.id,
+        fromMinistryMembershipId: ministryMembership.id,
+      })
+      .from(target)
+      .innerJoin(
+        ministryMembership,
+        and(
+          eq(ministryMembership.volunteerId, target.volunteerId),
+          eq(ministryMembership.ministryId, target.ministryId),
+          ne(ministryMembership.id, target.id),
+        ),
+      )
+      .innerJoin(
+        availabilityCheck,
+        and(
+          eq(availabilityCheck.ministryMembershipId, ministryMembership.id),
+          eq(availabilityCheck.cycleId, cycleId),
+          isNotNull(availabilityCheck.withdrawnAt),
+        ),
+      )
+      .where(
+        and(
+          withChurchIsolation({ table: target, churchId }),
+          inArray(target.id, ministryMembershipIds),
+        ),
+      )
+      .orderBy(
+        asc(target.id),
+        desc(availabilityCheck.withdrawnAt),
+        desc(availabilityCheck.id),
+      );
+    const moved: MovedCheckRow[] = [];
+    for (const row of latest) {
+      const [updated] = await db
+        .update(availabilityCheck)
+        .set({ ministryMembershipId: row.ministryMembershipId })
+        .where(
+          and(
+            withChurchIsolation({ table: availabilityCheck, churchId }),
+            eq(availabilityCheck.id, row.checkId),
+            isNotNull(availabilityCheck.withdrawnAt),
+          ),
+        )
+        .returning({ id: availabilityCheck.id });
+      if (updated) {
+        moved.push({ ...row, checkId: row.checkId as AvailabilityCheckId });
+      }
+    }
+    return moved;
   }
 
   async withdrawChecks({

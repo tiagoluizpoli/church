@@ -102,6 +102,11 @@ function shiftWhen({ detail, timeZone }: WhenInput): string {
 /** One sentence that says where the Volunteer serves, naming the Ministry only when it adds something. */
 function introLine({ detail, past }: IntroLineInput) {
   const { roleName: role, sectorName: sector, ministryName: ministry } = detail;
+  // A cover took them off: name the spot, never "you serve as".
+  if (detail.leftSchedule)
+    return ministry === sector
+      ? m.assignment_intro_left({ role, sector })
+      : m.assignment_intro_left_ministry({ role, sector, ministry });
   if (ministry === sector)
     return past
       ? m.assignment_intro_past({ role, sector })
@@ -177,7 +182,9 @@ function SwapProgress({ outcome }: SwapProgressProps) {
     { label: m.swap_progress_sent(), done: true },
     outcome === 'kept'
       ? { label: m.swap_progress_kept(), done: true }
-      : { label: m.swap_progress_decision(), done: false },
+      : outcome === 'covered'
+        ? { label: m.swap_progress_covered(), done: true }
+        : { label: m.swap_progress_decision(), done: false },
   ];
   return (
     <ol
@@ -252,9 +259,12 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
             {reason}
           </blockquote>
         ) : null}
-        <div className="pt-1">
-          <SwapWithdrawButton assignmentId={detail.assignmentId} />
-        </div>
+        {/* Read-only once a cover took them off, even while it is still untold. */}
+        {detail.leftSchedule ? null : (
+          <div className="pt-1">
+            <SwapWithdrawButton assignmentId={detail.assignmentId} />
+          </div>
+        )}
       </SwapBanner>
     );
   if (status === 'kept')
@@ -265,6 +275,21 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
         icon={CheckCircle2}
       >
         <SwapProgress outcome="kept" />
+        {reply ? (
+          <p className="whitespace-pre-line break-words text-sm">
+            {m.swap_kept_reply({ reply })}
+          </p>
+        ) : null}
+      </SwapBanner>
+    );
+  if (status === 'covered' && detail.leftSchedule)
+    return (
+      <SwapBanner
+        tone={swapTone.covered}
+        title={m.swap_left_title()}
+        icon={CheckCircle2}
+      >
+        <SwapProgress outcome="covered" />
         {reply ? (
           <p className="whitespace-pre-line break-words text-sm">
             {m.swap_kept_reply({ reply })}
@@ -348,7 +373,9 @@ function AssignmentView({
   const timing = shiftTiming(detail);
   // A Swap request is for upcoming Assignments without one already open.
   const canSwap =
-    timing === 'upcoming' && detail.swapRequest?.status !== 'open';
+    timing === 'upcoming' &&
+    !detail.leftSchedule &&
+    detail.swapRequest?.status !== 'open';
   const past = timing === 'past';
   return (
     <WorkspacePage className={cn(canSwap && 'max-md:pb-20')}>

@@ -57,6 +57,7 @@ const DETAIL: GetAssignmentDetail200 = {
       openCount: 1,
     },
   ],
+  leftSchedule: false,
   swapRequest: null,
 };
 
@@ -474,6 +475,88 @@ describe('AssignmentDetailPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Withdraw request' }),
     ).toBeNull();
+  });
+
+  /** What the requester reads after a cover took them off: the spot, without their seat. */
+  const LEFT = {
+    ...DETAIL,
+    leftSchedule: true,
+    roster: [
+      {
+        sectorName: 'Babies Room',
+        roleName: 'Teacher',
+        people: [{ name: 'Joao P.', isYou: false }],
+        openCount: 2,
+      },
+    ],
+    swapRequest: { ...OPEN, status: 'covered', reply: 'Boa viagem' },
+  } satisfies GetAssignmentDetail200;
+
+  it('says they left the schedule after a cover: the leader’s message, sent → covered, read-only', async () => {
+    api.getAssignmentDetail.mockResolvedValue(LEFT);
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'You left this schedule',
+    });
+    expect(progress()).toEqual(['Sent', 'Covered']);
+    expect(
+      within(banner).getByText('Message from your leader: Boa viagem'),
+    ).toBeVisible();
+    expect(within(banner).queryByText(REASON)).toBeNull();
+    expect(
+      screen.getByText('Your place was Teacher in Babies Room, Kids ministry.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/You serve as/)).toBeNull();
+    expect(screen.queryByText('You')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Ask to swap' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Withdraw request' }),
+    ).toBeNull();
+  });
+
+  it('leaves out the message line when the leader left none', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...LEFT,
+      swapRequest: { ...LEFT.swapRequest, reply: null },
+    });
+    renderPage();
+    expect(
+      await screen.findByRole('region', { name: 'You left this schedule' }),
+    ).toBeVisible();
+    expect(screen.queryByText(/Message from your leader/)).toBeNull();
+  });
+
+  it('keeps today’s covered line on a moved Assignment they still serve', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, status: 'covered' },
+    });
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Swap request covered · your leader made the change',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText('You serve as Teacher in Babies Room, Kids ministry.'),
+    ).toBeVisible();
+    expect(screen.getByText('You')).toBeVisible();
+  });
+
+  it('says Você saiu desta escala in pt-BR, without Você serve como or the Você badge', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    api.getAssignmentDetail.mockResolvedValue(LEFT);
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'Você saiu desta escala',
+    });
+    expect(
+      within(banner).getByText('Mensagem do líder: Boa viagem'),
+    ).toBeVisible();
+    expect(screen.queryByText(/Você serve como/)).toBeNull();
+    expect(screen.queryByText('Você')).toBeNull();
   });
 
   it('offers Ask to swap again after a withdrawn request', async () => {

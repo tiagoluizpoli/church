@@ -128,6 +128,8 @@ export const cachedAssignmentDetailSchema = z.object({
       openCount: z.number(),
     }),
   ),
+  // Absent in copies stored before the field existed.
+  leftSchedule: z.boolean().default(false),
   swapRequest: z
     .object({
       id: z.string(),

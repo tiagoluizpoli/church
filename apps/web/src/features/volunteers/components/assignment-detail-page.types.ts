@@ -39,7 +39,7 @@ export interface SwapStatusProps {
 
 export interface SwapProgressProps {
   /** The outcome step once there is one; null while the leader decides. */
-  outcome: 'kept' | null;
+  outcome: 'kept' | 'covered' | null;
 }
 
 export interface SwapBannerProps {

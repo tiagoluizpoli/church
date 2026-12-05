@@ -14319,6 +14319,7 @@ export type GetAssignmentDetail200 = {
   /** @nullable */
   leaderName: string | null;
   roster: GetAssignmentDetail200RosterItem[];
+  leftSchedule: boolean;
   /** @nullable */
   swapRequest: GetAssignmentDetail200SwapRequest;
 };

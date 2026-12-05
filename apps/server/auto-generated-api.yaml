@@ -33844,6 +33844,8 @@ paths:
                         - people
                         - openCount
                       additionalProperties: false
+                  leftSchedule:
+                    type: boolean
                   swapRequest:
                     nullable: true
                     type: object
@@ -33894,6 +33896,7 @@ paths:
                   - roleName
                   - leaderName
                   - roster
+                  - leftSchedule
                   - swapRequest
                 additionalProperties: false
         "401":

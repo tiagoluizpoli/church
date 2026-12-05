@@ -56,7 +56,6 @@
   "apps/web/src/features/people/authority-refresh.ts": 2,
   "apps/web/src/features/people/components/church-access-control.tsx": 2,
   "apps/web/src/features/people/components/member-detail-page.tsx": 2,
-  "apps/web/src/features/people/components/people-directory-page.tsx": 3,
   "apps/web/src/features/people/components/upcoming-assignments-alert.tsx": 2,
   "apps/web/src/features/people/people-queries.ts": 6,
   "apps/web/src/features/people/use-membership-change.ts": 5,

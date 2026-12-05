@@ -1310,7 +1310,7 @@ describe('Invitations revoke', () => {
         row({
           id: 'rollout',
           status: 'canceled',
-          displayStatus: 'revoked',
+          displayStatus: 'closed',
           closure: {
             at: '2026-12-05T10:00:00Z',
             reason: 'replaced-by-direct-add',

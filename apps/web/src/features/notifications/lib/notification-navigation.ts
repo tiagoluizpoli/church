@@ -84,6 +84,8 @@ export function resolveNotificationDestination(
         },
         isFallback: false,
       };
+    case 'ministry_removed':
+      return { target: { to: '/app' }, isFallback: false };
     default:
       return { target: { to: '/app/notifications' }, isFallback: true };
   }

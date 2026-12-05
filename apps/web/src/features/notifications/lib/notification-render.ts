@@ -268,6 +268,26 @@ export function renderNotification(
         actionLabel: m.notification_swap_request_placed_action(),
       };
     }
+    case 'ministry_removed': {
+      const { data } = item;
+      return {
+        title: m.notification_ministry_removed_title({
+          ministryName: data.ministryName,
+        }),
+        body: [
+          m.notification_ministry_removed_body({ actorName: data.actorName }),
+          ...(data.message
+            ? [
+                m.notification_ministry_removed_message({
+                  message: data.message,
+                }),
+              ]
+            : []),
+        ].join('\n'),
+        kindLabel: m.notification_kind_ministry_removed(),
+        actionLabel: m.notification_ministry_removed_action(),
+      };
+    }
     default:
       return {
         title: m.notification_unknown_title(),

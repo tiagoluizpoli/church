@@ -171,8 +171,9 @@ describe('Remove from Ministry', () => {
     const { user, dialog } = await openDialog();
 
     expect(dialog).toHaveTextContent(
-      m.people_remove_from_ministry_description(names),
+      'Ana Souza deixa de servir em Worship, e as consultas de disponibilidade em aberto deste ministério são retiradas. O serviço anterior, as funções e os outros ministérios continuam. Para voltar, adicione a pessoa ao ministério de novo.',
     );
+    expect(dialog).not.toHaveTextContent('convite');
     await user.click(
       within(dialog).getByRole('button', { name: m.people_access_cancel() }),
     );
@@ -204,14 +205,44 @@ describe('Remove from Ministry', () => {
       await screen.findByText(m.people_detail_no_ministries()),
     ).toBeVisible();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(endMinistryMembership).toHaveBeenCalledWith('mem-1', 'mm-1');
+    expect(endMinistryMembership).toHaveBeenCalledWith('mem-1', 'mm-1', {});
     expect(toastSuccess).toHaveBeenCalledWith(
       m.people_removed_from_ministry_toast(names),
     );
-    // The invitation entry stays for rejoining.
-    expect(
-      screen.getByRole('button', { name: m.people_invite_open() }),
-    ).toBeVisible();
+  });
+
+  it('sends the optional message, trimmed, and none when left blank', async () => {
+    endMinistryMembership.mockResolvedValue({ changed: true });
+    const first = await openDialog();
+    const field = within(first.dialog).getByRole('textbox', {
+      name: 'Mensagem (opcional)',
+    });
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('maxLength', '500');
+
+    await first.user.type(field, '  Obrigado por tudo, Ana.  ');
+    await first.user.click(confirmButton(first.dialog));
+
+    await waitFor(() =>
+      expect(endMinistryMembership).toHaveBeenCalledWith('mem-1', 'mm-1', {
+        message: 'Obrigado por tudo, Ana.',
+      }),
+    );
+  });
+
+  it('sends no message when only spaces were typed', async () => {
+    endMinistryMembership.mockResolvedValue({ changed: true });
+    const { user, dialog } = await openDialog();
+
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Mensagem (opcional)' }),
+      '   ',
+    );
+    await user.click(confirmButton(dialog));
+
+    await waitFor(() =>
+      expect(endMinistryMembership).toHaveBeenCalledWith('mem-1', 'mm-1', {}),
+    );
   });
 
   it('shows not-found when the removal took the member out of the leader’s view', async () => {
@@ -350,8 +381,11 @@ describe('Remove from Ministry', () => {
 
     expect(dialog).toHaveTextContent('Remove Ana Souza from Worship?');
     expect(dialog).toHaveTextContent(
-      'Ana Souza stops serving in Worship, and their open availability checks for it are withdrawn.',
+      'Ana Souza stops serving in Worship, and their open availability checks for it are withdrawn. Past service, Roles and other Ministries stay. To rejoin, add them to the Ministry again.',
     );
+    expect(
+      within(dialog).getByRole('textbox', { name: 'Message (optional)' }),
+    ).toBeVisible();
     expect(confirmButton(dialog)).toHaveTextContent('Remove');
     expect(
       within(dialog).getByRole('button', { name: 'Cancel' }),

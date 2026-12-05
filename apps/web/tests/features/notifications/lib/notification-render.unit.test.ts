@@ -970,3 +970,45 @@ describe('Swap request cover notices', () => {
     });
   });
 });
+
+describe('removed from a Ministry', () => {
+  const removed = (message?: string) =>
+    ({
+      ...base,
+      kind: 'ministry_removed',
+      data: {
+        membershipId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        actorName: 'Ada Lima',
+        message,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells the person who removed them and the message in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = removed('Obrigado por tudo');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você não faz mais parte de Louvor',
+      body: 'Ada Lima removeu você do ministério.\nMensagem: Obrigado por tudo',
+      kindLabel: 'Saída de ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('speaks English and leaves the message line out when there is none', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(renderNotification(removed())).toEqual({
+      title: 'You are no longer part of Louvor',
+      body: 'Ada Lima removed you from the Ministry.',
+      kindLabel: 'Removed from a Ministry',
+      actionLabel: 'Go to Home',
+    });
+  });
+});

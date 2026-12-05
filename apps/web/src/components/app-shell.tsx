@@ -181,6 +181,10 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   settings: () => m.ministry_tab_settings(),
 };
 
+// The router's prefix matching would mark Início current on every child
+// route; exact keeps isEntryActive the only source of aria-current (#1424).
+const NAV_ACTIVE_OPTIONS = { exact: true };
+
 function isEntryActive({ pathname, entry }: IsEntryActiveInput): boolean {
   if (entry.to === APP_HOME && pathname === APP_HOME) {
     return true;
@@ -275,6 +279,7 @@ function NavList({ groups, pathname, variant, onNavigate }: NavListProps) {
                       render={
                         <Link
                           to={entry.to}
+                          activeOptions={NAV_ACTIVE_OPTIONS}
                           aria-current={isActive ? 'page' : undefined}
                           aria-label={label}
                           className={`radius-icon mx-auto flex h-10 w-10 shrink-0 items-center justify-center transition-colors ${
@@ -297,6 +302,7 @@ function NavList({ groups, pathname, variant, onNavigate }: NavListProps) {
                   <Link
                     key={entry.to}
                     to={entry.to}
+                    activeOptions={NAV_ACTIVE_OPTIONS}
                     aria-current={isActive ? 'page' : undefined}
                     className={`radius-surface flex items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-sidebar-accent ${
                       isActive
@@ -320,6 +326,7 @@ function NavList({ groups, pathname, variant, onNavigate }: NavListProps) {
                 <Link
                   key={entry.to}
                   to={entry.to}
+                  activeOptions={NAV_ACTIVE_OPTIONS}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={onNavigate}
                   className={`radius-surface flex h-12 items-center gap-3 border px-4 py-3 font-medium text-base transition-colors ${

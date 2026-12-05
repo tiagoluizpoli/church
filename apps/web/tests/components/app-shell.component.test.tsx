@@ -32,9 +32,32 @@ let mockPathname = '/app/dashboard';
 let mockHref = '/app/dashboard';
 const mockNavigate = vi.fn();
 
+// Mirrors the router's own active matching: a Link on its path (or below it,
+// unless exact) gets aria-current="page" spread last, overriding the caller's.
+function isRouterActive(to: string, exact?: boolean): boolean {
+  return exact
+    ? mockPathname === to
+    : mockPathname === to || mockPathname.startsWith(`${to}/`);
+}
+
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
-    <a href={to} {...props}>
+  Link: ({
+    children,
+    to,
+    activeOptions,
+    ...props
+  }: {
+    children: ReactNode;
+    to: string;
+    activeOptions?: { exact?: boolean };
+  }) => (
+    <a
+      href={to}
+      {...props}
+      {...(isRouterActive(to, activeOptions?.exact) && {
+        'aria-current': 'page',
+      })}
+    >
       {children}
     </a>
   ),
@@ -314,6 +337,77 @@ describe('AppShell flat nav per persona (F7)', () => {
 
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
     expect(current(await findDrawerNav())).toEqual([m.nav_cycles()]);
+  });
+
+  describe.each([
+    {
+      page: 'a Schedule',
+      path: '/app/schedules/ministry-1/cycle-1/assign',
+      owner: m.nav_schedules(),
+    },
+    {
+      page: 'a Ministry',
+      path: '/app/ministries/ministry-1/members',
+      owner: m.nav_ministries(),
+    },
+    { page: 'a person', path: '/app/people/member-1', owner: m.nav_people() },
+  ])('on $page page', ({ path, owner }) => {
+    const current = (nav: HTMLElement) =>
+      within(nav)
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.getAttribute('aria-label') ?? link.textContent);
+
+    beforeEach(() => {
+      asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
+      mockPathname = path;
+      mockHref = path;
+    });
+
+    it('marks only its owning entry current in the sidebar, not Início', () => {
+      renderShell();
+
+      expect(current(screen.getByTestId('sidebar'))).toEqual([owner]);
+    });
+
+    it('marks only its owning entry current in the collapsed rail', async () => {
+      renderShell();
+      await userEvent.setup().click(screen.getByTestId('sidebar-toggle'));
+
+      expect(current(screen.getByTestId('sidebar'))).toEqual([owner]);
+    });
+
+    it('marks only its owning entry current in the drawer', async () => {
+      renderShell();
+      await userEvent
+        .setup()
+        .click(screen.getByTestId('mobile-drawer-trigger'));
+
+      expect(current(await findDrawerNav())).toEqual([owner]);
+    });
+
+    it('names the owning entry in the phone header subtitle', () => {
+      renderShell();
+
+      expect(
+        within(screen.getByTestId('mobile-top-header')).getByText(owner),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    '/app/my-schedule',
+    '/app/schedules/ministry-1/cycle-1',
+    '/app/people/invitations',
+  ])('never marks Início current on %s', (path) => {
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
+    mockPathname = path;
+
+    renderShell();
+
+    expect(
+      within(screen.getByTestId('sidebar')).getByRole('link', { name: HOME }),
+    ).not.toHaveAttribute('aria-current');
   });
 
   it('has no Convites entry and keeps Pessoas active on its Convites tab', () => {

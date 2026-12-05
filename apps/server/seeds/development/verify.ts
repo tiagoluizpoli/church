@@ -1,16 +1,22 @@
+import { appConfig } from '@church/app-config';
 import {
   account,
+  assignment,
   church,
+  event,
   member,
   ministry,
   ministryInvitation,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
+  ministryParticipation,
   notification,
   organization,
   role,
   sector,
+  shift,
+  swapRequest,
   team,
   user,
   volunteer,
@@ -497,6 +503,103 @@ async function membershipNoticeProblems({ db }: DbInput): Promise<string[]> {
   return problems;
 }
 
+interface SwapBoardProblemsInput extends DbInput {
+  swapBoardCycleId: string;
+}
+
+/**
+ * The Kids Swap request board (#1420): three open requests with real reasons,
+ * one marked "looking into it", one raised again after a kept one, one
+ * covered whose replacement serves the spot, and both Kids leaders alerted
+ * of each request with an alert naming it.
+ */
+async function swapBoardProblems({
+  db,
+  swapBoardCycleId,
+}: SwapBoardProblemsInput): Promise<string[]> {
+  const onBoard = sql`(select sr.* from ${swapRequest} sr
+    join ${shift} s on s.id = sr.shift_id
+    join ${ministryParticipation} p on p.id = s.participation_id
+    join ${ministry} m on m.id = p.ministry_id
+    join ${event} e on e.id = p.event_id
+    where m.name = 'Kids' and e.cycle_id = ${swapBoardCycleId})`;
+  const minLength = appConfig.swapRequest.noteMinLength;
+  const checks = {
+    'open Kids Swap requests with a real reason on a live Assignment': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} sr
+          where sr.status = 'open' and char_length(trim(sr.note)) >= ${minLength}
+            and exists (select 1 from ${assignment} a where a.id = sr.assignment_id)`,
+      }),
+      expected: 3,
+    },
+    'open Kids Swap requests marked "looking into it"': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} sr
+          where sr.status = 'open' and sr.looking_by is not null
+            and sr.looking_since is not null`,
+      }),
+      expected: 1,
+    },
+    'kept Kids Swap requests raised again on the same Assignment': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} kept
+          join ${swapRequest} again on again.assignment_id = kept.assignment_id
+          where kept.status = 'kept' and again.status = 'open'
+            and again.raised_at > kept.closed_at`,
+      }),
+      expected: 1,
+    },
+    'covered Kids Swap requests whose replacement serves the spot': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} sr
+          where sr.status = 'covered'
+            and not exists (select 1 from ${assignment} a where a.id = sr.assignment_id)
+            and exists (select 1 from ${assignment} a where a.shift_id = sr.shift_id
+              and a.volunteer_id = sr.replacement_volunteer_id and a.role_id = sr.role_id)`,
+      }),
+      expected: 1,
+    },
+    'swap_request alerts naming a request of their Ministry and Cycle': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${onBoard} sr on sr.id::text = n.data->>'swapRequestId'
+          join ${shift} s on s.id = sr.shift_id
+          join ${ministryParticipation} p on p.id = s.participation_id
+          join ${event} e on e.id = p.event_id
+          where n.kind = 'swap_request' and p.ministry_id::text = n.data->>'ministryId'
+            and e.cycle_id::text = n.data->>'cycleId'`,
+      }),
+      expected: await countOf({
+        db,
+        query: sql`select 2 * count(*) as value from ${onBoard} sr`,
+      }),
+    },
+    'swap_request alerts': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} where kind = 'swap_request'`,
+      }),
+      expected: await countOf({
+        db,
+        query: sql`select 2 * count(*) as value from ${swapRequest}`,
+      }),
+    },
+  };
+  const problems: string[] = [];
+  for (const [label, { actual, expected }] of Object.entries(checks)) {
+    if (actual !== expected) {
+      problems.push(`${actual} ${label}, expected ${expected}`);
+    }
+  }
+  return problems;
+}
+
 /**
  * Reads the committed graph back against the blueprint and refuses it when a
  * critical invariant is missing, so the command never reports success for a
@@ -519,6 +622,10 @@ export async function verifyDevelopmentGraph({
     })),
     ...(await graphWideProblems({ db })),
     ...(await membershipNoticeProblems({ db })),
+    ...(await swapBoardProblems({
+      db,
+      swapBoardCycleId: seeded.swapBoardCycle.id,
+    })),
     ...(await historyProblems({
       db,
       seeded,

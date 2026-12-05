@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import {
   account,
   assignment,
@@ -29,6 +30,7 @@ import {
   sector,
   shift,
   shiftRequirement,
+  swapRequest,
   team,
   templateTimeBlock,
   user,
@@ -1006,7 +1008,7 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it('materializes only the previous complete month as one sent Cycle', async () => {
+  it("materializes the previous complete month and Kids' next month as sent Cycles, none in the anchor's", async () => {
     const cycles = await testDb
       .select({
         churchId: cycle.churchId,
@@ -1014,7 +1016,8 @@ describe('development seed recipe', () => {
         endDate: cycle.endDate,
         state: cycle.state,
       })
-      .from(cycle);
+      .from(cycle)
+      .orderBy(cycle.startDate);
 
     expect(
       cycles.map((cycle) => ({
@@ -1027,6 +1030,12 @@ describe('development seed recipe', () => {
         churchId: seeded.church.id,
         startDate: '2026-02-01',
         endDate: '2026-02-28',
+        state: 'sent',
+      },
+      {
+        churchId: seeded.church.id,
+        startDate: '2026-04-01',
+        endDate: '2026-04-30',
         state: 'sent',
       },
     ]);
@@ -1042,6 +1051,7 @@ describe('development seed recipe', () => {
         fromTemplate: sql<boolean>`${event.sourceTemplateId} is not null`,
       })
       .from(event)
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .orderBy(event.start);
 
     const sunday = ({ day }: SundayInput) => ({
@@ -1095,7 +1105,9 @@ describe('development seed recipe', () => {
         total: count(),
         fromBlocks: sql<number>`count(${eventTimeBlock.sourceTemplateTimeBlockId})::int`,
       })
-      .from(eventTimeBlock);
+      .from(eventTimeBlock)
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id));
     // Four Sundays of three blocks (the 1st the Santa Ceia's), four Wednesdays,
     // the 15th and the manual Encontro Teens.
     expect(eventTimeBlocks).toEqual({ total: 18, fromBlocks: 17 });
@@ -1118,6 +1130,8 @@ describe('development seed recipe', () => {
           ministryParticipation.id,
         ),
       )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .groupBy(ministry.name, ministryParticipation.state)
       .orderBy(ministry.name);
     expect(participations).toEqual([
@@ -1163,7 +1177,9 @@ describe('development seed recipe', () => {
         wholeEventTimeBlock: sql<number>`count(*) filter (where ${shift.startTime} = ${eventTimeBlock.startTime} and ${shift.endTime} = ${eventTimeBlock.endTime})::int`,
       })
       .from(shift)
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId));
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id));
     expect(shifts).toEqual({ total: 61, wholeEventTimeBlock: 61 });
   });
 
@@ -1185,6 +1201,8 @@ describe('development seed recipe', () => {
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
       .innerJoin(role, eq(role.id, shiftRequirement.roleId))
       .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .groupBy(
         ministry.name,
         role.name,
@@ -1273,12 +1291,24 @@ describe('development seed recipe', () => {
       .select({
         required: sql<number>`sum(${shiftRequirement.peopleNeeded})::int`,
       })
-      .from(shiftRequirement);
+      .from(shiftRequirement)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shiftRequirement.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id));
     expect(totals?.required).toBe(365);
 
     const statuses = await testDb
       .select({ status: assignment.status, value: count() })
       .from(assignment)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .groupBy(assignment.status)
       .orderBy(assignment.status);
     expect(statuses).toEqual([{ status: 'pending', value: 364 }]);
@@ -1296,6 +1326,8 @@ describe('development seed recipe', () => {
       join ${ministryParticipation} p on p.id = sr.participation_id
       join ${ministry} m on m.id = p.ministry_id
       join ${role} r on r.id = sr.role_id
+      join ${event} e on e.id = p.event_id
+      where e.cycle_id = ${seeded.historicalCycle.id}
       group by m.name, r.name, sh.start_time, sr.id`);
     expect(result.rows.filter((row) => row.assigned !== row.required)).toEqual([
       {
@@ -1349,7 +1381,8 @@ describe('development seed recipe', () => {
         total: count(),
         confirmed: sql<number>`count(*) filter (where ${availabilityCheck.state} = 'confirmed')::int`,
       })
-      .from(availabilityCheck);
+      .from(availabilityCheck)
+      .where(eq(availabilityCheck.cycleId, seeded.historicalCycle.id));
     expect(checks).toEqual({ total: 305, confirmed: 305 });
 
     const unavailableShifts = await testDb.execute<TrailRow>(sql`
@@ -1487,12 +1520,17 @@ describe('development seed recipe', () => {
     const [created] = await testDb
       .execute<CreatedAuditRow>(sql`
       select count(*)::int as audits,
-        (select count(*)::int from ${assignment}) as assignments,
+        (select count(*)::int from ${assignment} x
+          join ${ministryParticipation} xp on xp.id = x.participation_id
+          join ${event} xe on xe.id = xp.event_id
+          where xe.cycle_id = ${seeded.historicalCycle.id}) as assignments,
         count(*) filter (where au.actor_id = a.assigned_by
           and au.timestamp = a.assigned_at)::int as matching
       from assignment_audit au
       join ${assignment} a on a.id = au.assignment_id
-      where au.action = 'created'`)
+      join ${ministryParticipation} p on p.id = a.participation_id
+      join ${event} e on e.id = p.event_id
+      where au.action = 'created' and e.cycle_id = ${seeded.historicalCycle.id}`)
       .then((result) => result.rows);
     expect(created).toEqual({ audits: 364, assignments: 364, matching: 364 });
 
@@ -1504,7 +1542,10 @@ describe('development seed recipe', () => {
       join ${assignment} a on a.id = au.assignment_id
       join ${volunteer} v on v.id = a.volunteer_id
       join ${user} subject on subject.id = v.user_id
+      join ${ministryParticipation} p on p.id = a.participation_id
+      join ${event} e on e.id = p.event_id
       where au.timestamp <> '2026-01-27T13:00:00Z'
+        and e.cycle_id = ${seeded.historicalCycle.id}
       order by au.timestamp, au.action`);
     expect(audits.rows).toEqual([
       {
@@ -1538,7 +1579,9 @@ describe('development seed recipe', () => {
     const byKind = await testDb.execute<NotificationCountRow>(sql`
       select kind as type, count(*)::int as total,
         count(*) filter (where read_at is null)::int as unread
-      from notification where kind = 'schedule_published' group by kind`);
+      from notification where kind = 'schedule_published'
+        and data->>'cycleId' = ${seeded.historicalCycle.id}
+      group by kind`);
     expect(byKind.rows).toEqual([
       {
         type: 'schedule_published',
@@ -1552,7 +1595,8 @@ describe('development seed recipe', () => {
       await queryCount({
         query: sql`select count(*) as value from notification
           where kind not in ('schedule_published', 'ministry_added',
-            'ministry_removed', 'ministry_leader_level_changed')`,
+            'ministry_removed', 'ministry_leader_level_changed', 'swap_request',
+            'swap_request_answered', 'swap_request_covered', 'swap_request_placed')`,
       }),
     ).toBe(0);
 
@@ -1910,6 +1954,184 @@ describe('development seed recipe', () => {
     ]);
   });
 
+  it("publishes only Kids' Schedule for the month after the anchor's, staffed and told", async () => {
+    const rows = await testDb.execute<{
+      ministry: string;
+      state: string;
+      participations: number;
+      assigned: number;
+      untold: number;
+    }>(sql`
+      select m.name as ministry, p.state,
+        count(distinct p.id)::int as participations,
+        count(distinct a.id)::int as assigned,
+        count(distinct a.id) filter (where not exists (
+          select 1 from schedule_last_told t, jsonb_array_elements(t.assignments) line
+          where t.volunteer_id = a.volunteer_id and t.cycle_id = c.id
+            and line->>'assignmentId' = a.id::text))::int as untold
+      from ${cycle} c
+      join ${event} e on e.cycle_id = c.id
+      join ${ministryParticipation} p on p.event_id = e.id
+      join ${ministry} m on m.id = p.ministry_id
+      left join ${assignment} a on a.participation_id = p.id
+      where c.start_date = '2026-04-01' and c.end_date = '2026-04-30' and c.state = 'sent'
+      group by m.name, p.state`);
+    expect(rows.rows).toEqual([
+      {
+        ministry: 'Kids',
+        state: 'published',
+        participations: expect.any(Number),
+        assigned: expect.any(Number),
+        untold: 0,
+      },
+    ]);
+    expect(rows.rows[0]?.participations).toBeGreaterThan(0);
+    expect(rows.rows[0]?.assigned).toBeGreaterThan(0);
+  });
+
+  /** The Kids board's Swap requests, oldest raise first. */
+  async function kidsSwapRequests() {
+    const rows = await testDb.execute<{
+      id: string;
+      status: string;
+      note: string;
+      assignmentId: string;
+      assignmentExists: boolean;
+      requester: string;
+      looker: string | null;
+      closer: string | null;
+      replacement: string | null;
+      replacementServes: boolean;
+      raisedAt: string;
+      closedAt: string | null;
+    }>(sql`
+      select sr.id, sr.status, sr.note, sr.assignment_id as "assignmentId",
+        exists (select 1 from ${assignment} a where a.id = sr.assignment_id) as "assignmentExists",
+        raiser.email as requester, looker.email as looker, closer.email as closer,
+        ru.email as replacement,
+        exists (select 1 from ${assignment} a where a.shift_id = sr.shift_id
+          and a.volunteer_id = sr.replacement_volunteer_id and a.role_id = sr.role_id) as "replacementServes",
+        sr.raised_at::text as "raisedAt", sr.closed_at::text as "closedAt"
+      from ${swapRequest} sr
+      join ${shift} s on s.id = sr.shift_id
+      join ${ministryParticipation} p on p.id = s.participation_id
+      join ${ministry} m on m.id = p.ministry_id
+      join ${event} e on e.id = p.event_id
+      join ${cycle} c on c.id = e.cycle_id
+      join ${user} raiser on raiser.id = sr.raised_by
+      left join ${user} looker on looker.id = sr.looking_by
+      left join ${user} closer on closer.id = sr.closed_by
+      left join ${volunteer} rv on rv.id = sr.replacement_volunteer_id
+      left join ${user} ru on ru.id = rv.user_id
+      where m.name = 'Kids' and c.start_date = '2026-04-01'
+      order by sr.raised_at, sr.id`);
+    return rows.rows;
+  }
+
+  it('holds three open Swap requests on the Kids board with real reasons: one marked by the other Kids leader, one after a kept request', async () => {
+    const requests = await kidsSwapRequests();
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from ${swapRequest}`,
+      }),
+    ).toBe(requests.length);
+    const open = requests.filter((request) => request.status === 'open');
+    expect(open).toHaveLength(3);
+    for (const request of requests) {
+      expect(request.note.trim().length).toBeGreaterThanOrEqual(
+        appConfig.swapRequest.noteMinLength,
+      );
+    }
+    for (const request of open) {
+      expect(request.assignmentExists).toBe(true);
+    }
+    expect(open.map((request) => request.looker)).toEqual(
+      expect.arrayContaining(['otavio.guimaraes@igreja-semente.test', null]),
+    );
+    expect(open.filter((request) => request.looker !== null)).toHaveLength(1);
+
+    const kept = requests.filter((request) => request.status === 'kept');
+    expect(kept).toHaveLength(1);
+    const [earlier] = kept;
+    const again = open.find(
+      (request) => request.assignmentId === earlier?.assignmentId,
+    );
+    expect(again).toMatchObject({
+      looker: null,
+      requester: earlier?.requester,
+    });
+    expect(earlier?.closer).toBe('natalia.viana@igreja-semente.test');
+    expect(Date.parse(String(earlier?.closedAt))).toBeLessThan(
+      Date.parse(String(again?.raisedAt)),
+    );
+    // Three different people asked, so the three open ones are three spots.
+    expect(new Set(open.map((request) => request.assignmentId)).size).toBe(3);
+  });
+
+  it('covers one request with a replacement, for the read-only outcome', async () => {
+    const covered = (await kidsSwapRequests()).filter(
+      (request) => request.status === 'covered',
+    );
+    expect(covered).toHaveLength(1);
+    expect(covered[0]).toMatchObject({
+      assignmentExists: false,
+      closer: 'natalia.viana@igreja-semente.test',
+      replacementServes: true,
+    });
+    expect(covered[0]?.replacement).not.toBe(covered[0]?.requester);
+  });
+
+  it('alerts both Kids leaders of each request, pointing at real requests, and tells the kept and covered people', async () => {
+    const requests = await kidsSwapRequests();
+    const alerts = await testDb.execute<{
+      email: string;
+      requestId: string;
+      known: boolean;
+      read: boolean;
+    }>(sql`
+      select u.email, n.data->>'swapRequestId' as "requestId",
+        exists (select 1 from ${swapRequest} sr
+          join ${shift} s on s.id = sr.shift_id
+          join ${ministryParticipation} p on p.id = s.participation_id
+          join ${event} e on e.id = p.event_id
+          where sr.id::text = n.data->>'swapRequestId'
+            and p.ministry_id::text = n.data->>'ministryId'
+            and e.cycle_id::text = n.data->>'cycleId'
+            and sr.note = n.data->>'note') as known,
+        n.read_at is not null as read
+      from notification n join ${user} u on u.id = n.user_id
+      where n.kind = 'swap_request'
+      order by u.email, n.created_at`);
+    const leaders = [
+      'natalia.viana@igreja-semente.test',
+      'otavio.guimaraes@igreja-semente.test',
+    ];
+    expect(alerts.rows).toEqual(
+      leaders.flatMap((email) =>
+        requests.map((request) => ({
+          email,
+          requestId: request.id,
+          known: true,
+          read: request.status !== 'open',
+        })),
+      ),
+    );
+
+    const told = await testDb.execute<{ email: string; kind: string }>(sql`
+      select u.email, n.kind from notification n join ${user} u on u.id = n.user_id
+      where n.kind in ('swap_request_answered', 'swap_request_covered', 'swap_request_placed')
+      order by n.kind`);
+    const keptRequest = requests.find((request) => request.status === 'kept');
+    const coveredRequest = requests.find(
+      (request) => request.status === 'covered',
+    );
+    expect(told.rows).toEqual([
+      { email: keptRequest?.requester, kind: 'swap_request_answered' },
+      { email: coveredRequest?.requester, kind: 'swap_request_covered' },
+      { email: coveredRequest?.replacement, kind: 'swap_request_placed' },
+    ]);
+  });
+
   it('passes its own verification', async () => {
     await expect(
       verifyDevelopmentGraph({ db: testDb, seeded }),
@@ -1997,7 +2219,7 @@ describe('development seed recipe', () => {
       problem: 'Cycle',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`insert into ${cycle} (church_id, name, start_date, end_date)
-          values (${seeded.church.id}, 'Março 2026', '2026-03-01', '2026-04-01')`);
+          values (${seeded.church.id}, 'Março 2026', '2026-03-01', '2026-03-31')`);
       },
     },
     {
@@ -2005,7 +2227,8 @@ describe('development seed recipe', () => {
       problem: 'Event',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`update ${event} set status = 'scheduled'
-          where id = (select id from ${event} order by id limit 1)`);
+          where id = (select id from ${event}
+            where cycle_id = ${seeded.historicalCycle.id} order by id limit 1)`);
       },
     },
     {
@@ -2013,7 +2236,8 @@ describe('development seed recipe', () => {
       problem: 'MinistryParticipation',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`update ${ministryParticipation} set state = 'assigning'
-          where id = (select id from ${ministryParticipation} order by id limit 1)`);
+          where id = (select p.id from ${ministryParticipation} p join ${event} e on e.id = p.event_id
+            where e.cycle_id = ${seeded.historicalCycle.id} order by p.id limit 1)`);
       },
     },
     {
@@ -2081,7 +2305,34 @@ describe('development seed recipe', () => {
       problem: 'notification',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`delete from notification
-          where id = (select id from notification where kind = 'schedule_published' order by id limit 1)`);
+          where id = (select id from notification where kind = 'schedule_published'
+            and data->>'cycleId' = ${seeded.historicalCycle.id} order by id limit 1)`);
+      },
+    },
+    {
+      label: 'the marked Swap request loses its "looking into it" mark',
+      problem: 'looking into it',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(
+          sql`update ${swapRequest} set looking_by = null, looking_since = null`,
+        );
+      },
+    },
+    {
+      label: 'the covered Swap request loses its replacement',
+      problem: 'replacement serves the spot',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update ${swapRequest} set replacement_volunteer_id = null
+          where status = 'covered'`);
+      },
+    },
+    {
+      label: 'a Swap request alert points at no request',
+      problem: 'swap_request alerts naming',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update notification
+          set data = jsonb_set(data, '{swapRequestId}', to_jsonb(gen_random_uuid()::text))
+          where id = (select id from notification where kind = 'swap_request' order by id limit 1)`);
       },
     },
     {

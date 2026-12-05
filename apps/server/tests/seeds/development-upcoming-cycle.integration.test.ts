@@ -55,7 +55,7 @@ beforeAll(async () => {
   await phases.upcoming({ seeded });
   const cycles = await testDb.execute<CycleRow>(sql`
     select id, name, state, start_date::text as starts, end_date::text as ends
-    from cycle where start_date > ${ANCHOR}`);
+    from cycle where start_date = ${addCalendarMonths({ day: ANCHOR, months: 2 })}`);
   [upcoming] = cycles.rows as [CycleRow];
 
   const root = createCompositionRoot();

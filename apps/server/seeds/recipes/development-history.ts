@@ -105,7 +105,7 @@ export interface LoadDevelopmentHistoryInput {
   userIdByEmail: Map<string, string>;
 }
 
-interface PlannedRequirement {
+export interface PlannedRequirement {
   id: string;
   roleName: string;
   sectorName: string;
@@ -114,7 +114,7 @@ interface PlannedRequirement {
   required: number;
 }
 
-interface PlannedShift {
+export interface PlannedShift {
   id: string;
   participationId: string;
   ministryId: string;
@@ -176,7 +176,7 @@ interface DayTimeInput {
   timeZone: string;
 }
 
-function instantAt({ day, time, timeZone }: DayTimeInput): Instant {
+export function instantAt({ day, time, timeZone }: DayTimeInput): Instant {
   return toInstant({ day, time: parseTimeOfDay({ value: time }), timeZone });
 }
 
@@ -188,7 +188,7 @@ interface PlanEventsInput {
 }
 
 /** Every Event the cycle holds, in the order a calendar shows them. */
-function planEvents({
+export function planEvents({
   window,
   timeZone,
   gatherings,
@@ -311,7 +311,7 @@ interface MaterializeEventInput {
  * per block, one published MinistryParticipation per serving Ministry with a
  * whole-event-time-block Shift for each event time block it serves, and that Shift's requirements.
  */
-async function materializeEvent({
+export async function materializeEvent({
   db,
   churchId,
   cycleId,
@@ -521,7 +521,7 @@ function overlaps({ left, right }: OverlapsInput): boolean {
   );
 }
 
-interface PlacementTarget {
+export interface PlacementTarget {
   shift: PlannedShift;
   requirement: PlannedRequirement;
 }
@@ -532,7 +532,7 @@ interface PlacementTarget {
  */
 type AssignmentOutcome = Extract<AssignmentStatus, 'pending'> | 'reassigned';
 
-interface AssignmentWrite {
+export interface AssignmentWrite {
   target: PlacementTarget;
   email: string;
   outcome: AssignmentOutcome;
@@ -570,7 +570,7 @@ interface StaffingLedgerInput {
  * history never holds an unqualified, double-booked, unavailable or
  * over-filled Assignment.
  */
-class StaffingLedger {
+export class StaffingLedger {
   private readonly busy = new Map<string, TimeRange[]>();
   /** Unavailable shifts are per Shift, as the product's UNAVAILABLE check reads them. */
   private readonly unavailableShiftIds = new Map<string, Set<string>>();
@@ -767,7 +767,7 @@ interface CycleNameInput {
   startDate: CalendarDay;
 }
 
-function cycleNameOf({ startDate }: CycleNameInput): string {
+export function cycleNameOf({ startDate }: CycleNameInput): string {
   const month = MONTH_NAMES[Number(startDate.slice(5, 7)) - 1];
   return `${month} ${startDate.slice(0, 4)}`;
 }
@@ -875,7 +875,7 @@ interface AskAvailabilityRoundInput {
  * Availability was requested for every Ministry Membership and every check
  * answered; only the blueprint's people left unavailable shifts.
  */
-async function askAvailabilityRound({
+export async function askAvailabilityRound({
   db,
   churchId,
   cycle,
@@ -1090,7 +1090,7 @@ interface StaffByRotationInput {
  * people take turns, skipping whoever the ledger refuses, and leaving open
  * only the declared shortfalls.
  */
-function staffByRotation({
+export function staffByRotation({
   ledger,
   shifts,
   history,
@@ -1263,22 +1263,110 @@ export async function loadDevelopmentHistory({
   });
   staffByRotation({ ledger, shifts, history, assignedAt });
 
-  const assignmentIdOf = ({ target, email }: AssignmentWrite): string =>
-    deriveSeedId({
-      kind: 'assignment',
-      parentIds: [
-        target.shift.id,
-        requireKnown({ ids: volunteerIdByEmail, key: email }),
-      ],
+  await writeStaffedSchedule({
+    db,
+    churchId,
+    timeZone,
+    cycle,
+    ledger,
+    volunteerIdByEmail,
+    userIdByEmail,
+    publishedAt,
+    readAt: ({ email }) =>
+      history.unreadNotificationEmails.includes(email)
+        ? undefined
+        : readAfter({ instant: publishedAt }),
+    told: {
+      writes: ledger.writes.filter(
+        (write) =>
+          compareInstants({ left: write.assignedAt, right: publishedAt }) <= 0,
+      ),
+      at: parseInstant({ value: `${cycle.startDate}T00:00:00.000Z` }),
+    },
+  });
+  for (const audit of trail.audits) {
+    const assignmentId = assignmentIdOf({
+      write: audit.assignment,
+      volunteerIdByEmail,
     });
+    await buildAssignmentAudit({
+      db,
+      churchId,
+      assignmentId,
+      actorId: requireKnown({ ids: userIdByEmail, key: audit.actorEmail }),
+      id: deriveSeedId({
+        kind: 'assignment-audit',
+        parentIds: [assignmentId, audit.action],
+      }),
+      action: audit.action,
+      reason: audit.reason,
+      occurredAt: audit.occurredAt,
+    });
+  }
+
+  return cycle;
+}
+
+interface AssignmentIdOfInput {
+  write: AssignmentWrite;
+  volunteerIdByEmail: Map<string, string>;
+}
+
+export function assignmentIdOf({
+  write,
+  volunteerIdByEmail,
+}: AssignmentIdOfInput): string {
+  return deriveSeedId({
+    kind: 'assignment',
+    parentIds: [
+      write.target.shift.id,
+      requireKnown({ ids: volunteerIdByEmail, key: write.email }),
+    ],
+  });
+}
+
+interface WriteStaffedScheduleInput {
+  db: SeedWriter;
+  churchId: string;
+  timeZone: string;
+  cycle: SeededHistoricalCycle;
+  ledger: StaffingLedger;
+  volunteerIdByEmail: Map<string, string>;
+  userIdByEmail: Map<string, string>;
+  /** Writes assigned by then were told by the whole-Schedule publish. */
+  publishedAt: Instant;
+  /** When the recipient opened their publish notice; `undefined` leaves it unread. */
+  readAt: (input: EmailInput) => Instant | undefined;
+  /** The Assignments each Volunteer's frozen baseline holds, and when it was written. */
+  told: { writes: readonly AssignmentWrite[]; at: Instant };
+}
+
+/**
+ * A staffed Schedule as the product leaves it: every Assignment with its
+ * `created` audit by the leader who made it (a reassigned-away row was
+ * deleted, audit and all), each Volunteer's frozen baseline, and the
+ * whole-Schedule publish notice of everyone assigned by then.
+ */
+export async function writeStaffedSchedule({
+  db,
+  churchId,
+  timeZone,
+  cycle,
+  ledger,
+  volunteerIdByEmail,
+  userIdByEmail,
+  publishedAt,
+  readAt,
+  told,
+}: WriteStaffedScheduleInput): Promise<void> {
+  const idOf = (write: AssignmentWrite): string =>
+    assignmentIdOf({ write, volunteerIdByEmail });
   const userIdOf = ({ email }: EmailInput): string =>
     requireKnown({ ids: userIdByEmail, key: email });
 
-  // Every Assignment with its `created` audit by the
-  // leader who made it. A reassigned-away row was deleted, audit and all.
   for (const write of ledger.writes) {
     if (write.outcome === 'reassigned') continue;
-    const assignmentId = assignmentIdOf(write);
+    const assignmentId = idOf(write);
     await buildAssignment({
       db,
       churchId,
@@ -1307,43 +1395,20 @@ export async function loadDevelopmentHistory({
       occurredAt: write.assignedAt,
     });
   }
-  for (const audit of trail.audits) {
-    const assignmentId = assignmentIdOf(audit.assignment);
-    await buildAssignmentAudit({
-      db,
-      churchId,
-      assignmentId,
-      actorId: userIdOf({ email: audit.actorEmail }),
-      id: deriveSeedId({
-        kind: 'assignment-audit',
-        parentIds: [assignmentId, audit.action],
-      }),
-      action: audit.action,
-      reason: audit.reason,
-      occurredAt: audit.occurredAt,
-    });
-  }
 
-  // Freeze the Assignments each Volunteer was told at whole-Schedule publish.
-  const recipients = new Map<string, AssignmentWrite[]>();
-  for (const write of ledger.writes) {
-    if (compareInstants({ left: write.assignedAt, right: publishedAt }) > 0)
-      continue;
-    const key = `${write.target.shift.ministryId}|${write.email}`;
-    const own = recipients.get(key) ?? [];
-    own.push(write);
-    recipients.set(key, own);
-  }
-  const unread = new Set(history.unreadNotificationEmails);
-  for (const writes of recipients.values()) {
-    const [first] = writes;
-    if (!first) continue;
-    const { email } = first;
-    const { shift } = first.target;
-    const userId = requireKnown({ ids: userIdByEmail, key: email });
-    const volunteerId = requireKnown({ ids: volunteerIdByEmail, key: email });
-    const assignments = writes.map((write) => ({
-      assignmentId: assignmentIdOf(write),
+  const byRecipient = (
+    writes: readonly AssignmentWrite[],
+  ): AssignmentWrite[][] => {
+    const groups = new Map<string, AssignmentWrite[]>();
+    for (const write of writes) {
+      const key = `${write.target.shift.ministryId}|${write.email}`;
+      groups.set(key, [...(groups.get(key) ?? []), write]);
+    }
+    return [...groups.values()];
+  };
+  const linesOf = (writes: readonly AssignmentWrite[]) =>
+    writes.map((write) => ({
+      assignmentId: idOf(write),
       shiftId: write.target.shift.id,
       eventId: write.target.shift.eventId,
       eventTitle: write.target.shift.eventTitle,
@@ -1356,16 +1421,30 @@ export async function loadDevelopmentHistory({
       sectorId: write.target.requirement.sectorId,
       sectorName: write.target.requirement.sectorName,
     }));
+
+  for (const writes of byRecipient(told.writes)) {
+    const [first] = writes;
+    if (!first) continue;
     await db.insert(scheduleLastTold).values({
       churchId,
-      ministryId: shift.ministryId,
+      ministryId: first.target.shift.ministryId,
       cycleId: cycle.id,
-      volunteerId,
-      assignments,
-      toldAt: toDate({
-        instant: parseInstant({ value: `${cycle.startDate}T00:00:00.000Z` }),
-      }),
+      volunteerId: requireKnown({ ids: volunteerIdByEmail, key: first.email }),
+      assignments: linesOf(writes),
+      toldAt: toDate({ instant: told.at }),
     });
+  }
+
+  const published = ledger.writes.filter(
+    (write) =>
+      compareInstants({ left: write.assignedAt, right: publishedAt }) <= 0,
+  );
+  for (const writes of byRecipient(published)) {
+    const [first] = writes;
+    if (!first) continue;
+    const { email } = first;
+    const { shift } = first.target;
+    const userId = userIdOf({ email });
     await buildNotification({
       db,
       userId,
@@ -1386,7 +1465,7 @@ export async function loadDevelopmentHistory({
           ministryId: shift.ministryId,
           ministryName: shift.ministryName,
           churchTimezone: timeZone,
-          shifts: assignments.map(
+          shifts: linesOf(writes).map(
             ({ eventTitle, startsAt, endsAt, roleName, sectorName }) => ({
               eventTitle,
               startsAt,
@@ -1398,13 +1477,9 @@ export async function loadDevelopmentHistory({
         },
       },
       createdAt: publishedAt,
-      readAt: unread.has(email)
-        ? undefined
-        : readAfter({ instant: publishedAt }),
+      readAt: readAt({ email }),
     });
   }
-
-  return cycle;
 }
 
 interface InstantInput {

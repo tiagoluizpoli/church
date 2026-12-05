@@ -47,6 +47,7 @@ import {
   type SeededHistoricalCycle,
 } from './development-history';
 import { loadDevelopmentInvitations } from './development-invitations';
+import { loadDevelopmentSwapBoard } from './development-swap-board';
 
 export interface CreateDevelopmentRecipeInput {
   /** The day date-sensitive data is derived from; fixed for reproduction. */
@@ -62,6 +63,8 @@ export interface DevelopmentRecipeResult {
   keyPersonas: readonly KeyPersona[];
   /** The previous complete month before the anchor's, sent and published. */
   historicalCycle: SeededHistoricalCycle;
+  /** Kids' published Cycle for the month after the anchor's, holding the Swap requests. */
+  swapBoardCycle: SeededHistoricalCycle;
   /** What the upcoming-cycle step needs; loaded after verification. */
   upcoming: Omit<LoadDevelopmentUpcomingCycleInput, 'db'>;
 }
@@ -809,6 +812,19 @@ export function createDevelopmentRecipe({
         userIdByEmail,
       });
 
+      const swapBoardCycle = await loadDevelopmentSwapBoard({
+        db,
+        churchId: church.id,
+        timeZone: blueprint.primary.church.timezone,
+        anchor,
+        directory: blueprint.primary,
+        gatherings: blueprint.gatherings,
+        seededGatherings,
+        ministries: primary.ministries,
+        volunteerIdByEmail: primary.volunteerIdByEmail,
+        userIdByEmail,
+      });
+
       await loadMemberInbox({
         db,
         anchor,
@@ -851,6 +867,7 @@ export function createDevelopmentRecipe({
         secondChurch,
         keyPersonas: blueprint.keyPersonas,
         historicalCycle,
+        swapBoardCycle,
         upcoming: {
           churchId: church.id,
           timeZone: blueprint.primary.church.timezone,

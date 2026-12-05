@@ -23,6 +23,7 @@ import type {
   DashboardUpcomingAssignment,
   DbVolunteerManagerDependencies,
   FilterMinistryScheduleInput,
+  FindCoveredSpotInput,
   GetAssignmentDetailInput,
   GetAvailabilityCheckInput,
   GetDashboardInput,
@@ -61,7 +62,10 @@ import type { MinistryParticipationRepository } from '../domain/contracts/infras
 import type { NotificationRepository } from '../domain/contracts/infrastructure/notification.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
+import type {
+  SwapRequestRepository,
+  SwapRequestSpot,
+} from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
@@ -921,10 +925,19 @@ export class DbVolunteerManager implements IVolunteerManager {
     input: GetAssignmentDetailInput,
   ): Promise<AssignmentDetail> {
     const { churchId, assignmentId, volunteerId, userId } = input;
-    const assignment = await this.assignmentRepo.getById({
-      churchId,
-      assignmentId,
-    });
+    const notFound = () =>
+      new NotFoundError(`Assignment not found: ${assignmentId}`);
+    const assignment = await this.assignmentRepo
+      .getById({ churchId, assignmentId })
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      });
+    // A cover took the requester off: the spot recorded on the request still answers for them.
+    const coveredSpot = assignment
+      ? undefined
+      : await this.findCoveredSpot({ churchId, assignmentId, userId });
+    if (!assignment && !coveredSpot) throw notFound();
     // Self-service only (ADR-0009): the caller must be the Assignment's own Volunteer.
     const decision = await this.authorityManager.decideAuthority({
       churchId,
@@ -933,16 +946,30 @@ export class DbVolunteerManager implements IVolunteerManager {
       resource: {
         type: 'church',
         churchId,
-        ownerVolunteerId: assignment.volunteerId,
+        ownerVolunteerId: assignment?.volunteerId ?? volunteerId,
       },
       scope: 'object',
     });
     if (!decision.allowed) {
       throw new AssignmentAccessDeniedError();
     }
-    const { shiftId, participationId } = assignment;
-    if (!isPublishedStatus(assignment.status) || !shiftId || !participationId) {
-      throw new NotFoundError(`Assignment not found: ${assignmentId}`);
+    const shiftId = assignment?.shiftId ?? coveredSpot?.shiftId;
+    const participationId =
+      assignment?.participationId ??
+      (coveredSpot
+        ? (
+            await this.shiftRepo.getById({
+              churchId,
+              shiftId: coveredSpot.shiftId,
+            })
+          ).participationId
+        : undefined);
+    if (
+      (assignment && !isPublishedStatus(assignment.status)) ||
+      !shiftId ||
+      !participationId
+    ) {
+      throw notFound();
     }
     const participation = await this.participationRepo.getById({
       churchId,
@@ -967,8 +994,13 @@ export class DbVolunteerManager implements IVolunteerManager {
       ]);
     // A stale link to cancelled work reads as gone, like any other.
     const { eventTimeBlockId } = shift;
-    if (inCancelledScope({ group, eventTimeBlockId })) {
-      throw new NotFoundError(`Assignment not found: ${assignmentId}`);
+    if (inCancelledScope({ group, eventTimeBlockId })) throw notFound();
+    // Read-only for its requester only until the Shift ends.
+    if (
+      coveredSpot &&
+      compareInstants({ left: shift.endTime, right: nowInstant() }) <= 0
+    ) {
+      throw notFound();
     }
     const { event } = group;
     const memberships = await this.volunteerRepo.listMinistryMemberships({
@@ -1027,8 +1059,12 @@ export class DbVolunteerManager implements IVolunteerManager {
           a.sectorName.localeCompare(b.sectorName) ||
           a.roleName.localeCompare(b.roleName),
       );
-    const ownRequirement = requirements.find(
-      (requirement) => requirement.id === assignment.shiftRequirementId,
+    const ownRequirement = requirements.find((requirement) =>
+      assignment
+        ? requirement.id === assignment.shiftRequirementId
+        : requirement.shiftId === shiftId &&
+          requirement.roleId === coveredSpot?.roleId &&
+          requirement.sectorId === coveredSpot?.sectorId,
     );
     const [leaderName] = leaderIds
       .map((id) => namesById.get(id as string))
@@ -1048,7 +1084,7 @@ export class DbVolunteerManager implements IVolunteerManager {
       compareInstants({ left: untoldUntil, right: nowInstant() }) > 0;
 
     return {
-      assignmentId: assignment.id as string,
+      assignmentId,
       eventId: event.id as string,
       eventTitle: event.title,
       startTime: shift.startTime,
@@ -1057,9 +1093,12 @@ export class DbVolunteerManager implements IVolunteerManager {
       ministryId: ministry.id as string,
       ministryName: ministry.name,
       sectorName: ownRequirement?.sectorName ?? '',
-      roleName: roleNameOf(assignment.roleId as string),
+      roleName: roleNameOf(
+        (assignment?.roleId ?? coveredSpot?.roleId) as string,
+      ),
       leaderName: leaderName ?? null,
       roster,
+      leftSchedule: !assignment,
       swapRequest: latestSwapRequest
         ? {
             id: latestSwapRequest.id,
@@ -1079,6 +1118,20 @@ export class DbVolunteerManager implements IVolunteerManager {
           }
         : null,
     };
+  }
+
+  /** The spot of the caller's own covered request on a removed Assignment, if that is its latest. */
+  private async findCoveredSpot({
+    churchId,
+    assignmentId,
+    userId,
+  }: FindCoveredSpotInput): Promise<SwapRequestSpot | undefined> {
+    const latest = await this.swapRequestRepo.findLatestByAssignment({
+      churchId,
+      assignmentId,
+    });
+    if (latest?.status !== 'covered' || latest.raisedBy !== userId) return;
+    return latest.spot;
   }
 
   /**

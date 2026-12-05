@@ -26,7 +26,7 @@ const BASE_COMMANDS: CommandItem[] = [
 ];
 
 const SCHEDULING_COMMAND: CommandItem = {
-  label: () => m.nav_group_scheduling(),
+  label: () => m.shell_search_scheduling(),
   to: '/app/schedules',
   icon: CalendarClock,
 };

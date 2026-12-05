@@ -405,6 +405,7 @@ export function createSwapRequestRepositoryFake() {
     reopenUndone: vi.fn<SwapRequestRepository['reopenUndone']>(),
     setMarkIfOpen: vi.fn<SwapRequestRepository['setMarkIfOpen']>(),
     clearOwnMarkIfOpen: vi.fn<SwapRequestRepository['clearOwnMarkIfOpen']>(),
+    findForLeader: vi.fn<SwapRequestRepository['findForLeader']>(),
   } satisfies SwapRequestRepository;
 }
 

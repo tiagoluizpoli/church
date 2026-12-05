@@ -27,6 +27,9 @@ import { alias } from 'drizzle-orm/pg-core';
 import type {
   AssignmentId,
   CycleId,
+  RoleId,
+  SectorId,
+  ShiftId,
   SwapRequestId,
   UserId,
 } from '../../domain/branded-ids';
@@ -36,6 +39,8 @@ import type {
   CreateSwapRequestInput,
   FindOpenSwapRequestInput,
   FindSwapRequestByIdInput,
+  FindSwapRequestForLeaderInput,
+  LeaderSwapRequestReadRow,
   LeaderSwapRequestRow,
   ListLeaderSwapRequestsInput,
   ListOpenAssignmentIdsInput,
@@ -43,7 +48,10 @@ import type {
   SetSwapRequestMarkInput,
   SwapRequestRepository,
 } from '../../domain/contracts/infrastructure/swap-request.repository';
-import type { SwapRequest } from '../../domain/entities/swap-request';
+import type {
+  SwapRequest,
+  SwapRequestStatus,
+} from '../../domain/entities/swap-request';
 import { SwapRequestAlreadyOpenError } from '../../domain/errors/swap-request';
 import { mapSwapRequest } from '../mappers/swap-request.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
@@ -57,6 +65,9 @@ import { isUniqueViolation } from './unique-violation';
 const OPEN_INDEX = 'swap_request_open_assignment_idx';
 const looker = alias(user, 'looker');
 const earlier = alias(swapRequest, 'earlier');
+const raiser = alias(user, 'raiser');
+const closer = alias(user, 'closer');
+const replacement = alias(user, 'replacement');
 
 export class DrizzleSwapRequestRepository implements SwapRequestRepository {
   private readonly db: AnyDrizzleDb;
@@ -65,7 +76,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     this.db = db;
   }
 
-  async create({ swapRequest: request, tx }: CreateSwapRequestInput) {
+  async create({ swapRequest: request, spot, tx }: CreateSwapRequestInput) {
     try {
       await getClient({ db: this.db, tx })
         .insert(swapRequest)
@@ -77,6 +88,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
           note: request.note ?? null,
           raisedBy: request.raisedBy,
           raisedAt: toDate({ instant: request.raisedAt }),
+          ...spot,
         });
     } catch (error) {
       if (isUniqueViolation({ error, constraint: OPEN_INDEX })) {
@@ -166,6 +178,70 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         ? fromDate({ date: earlierKeptAt })
         : undefined,
     }));
+  }
+
+  async findForLeader({
+    churchId,
+    ministryId,
+    swapRequestId,
+  }: FindSwapRequestForLeaderInput): Promise<LeaderSwapRequestReadRow | null> {
+    // list-order: one request by primary key
+    const [row] = await this.db
+      .select({
+        request: swapRequest,
+        volunteerName: raiser.name,
+        closedByName: closer.name,
+        replacementName: replacement.name,
+        eventTitle: event.title,
+        roleName: role.name,
+        sectorName: sector.name,
+        startsAt: shift.startTime,
+        endsAt: shift.endTime,
+      })
+      .from(swapRequest)
+      .innerJoin(shift, eq(shift.id, swapRequest.shiftId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shift.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .innerJoin(role, eq(role.id, swapRequest.roleId))
+      .innerJoin(sector, eq(sector.id, swapRequest.sectorId))
+      .innerJoin(raiser, eq(raiser.id, swapRequest.raisedBy))
+      .leftJoin(closer, eq(closer.id, swapRequest.closedBy))
+      .leftJoin(volunteer, eq(volunteer.id, swapRequest.replacementVolunteerId))
+      .leftJoin(replacement, eq(replacement.id, volunteer.userId))
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          eq(swapRequest.id, swapRequestId),
+          eq(ministryParticipation.ministryId, ministryId),
+        ),
+      );
+    if (!row) return null;
+    const { request } = row;
+    return {
+      id: request.id as SwapRequestId,
+      status: request.status as SwapRequestStatus,
+      note: request.note ?? undefined,
+      reply: request.reply ?? undefined,
+      placedMessage: request.placedMessage ?? undefined,
+      raisedAt: fromDate({ date: request.raisedAt }),
+      closedAt: request.closedAt
+        ? fromDate({ date: request.closedAt })
+        : undefined,
+      volunteerName: row.volunteerName,
+      replacementName: row.replacementName ?? undefined,
+      closedByName: row.closedByName ?? undefined,
+      eventTitle: row.eventTitle,
+      roleName: row.roleName,
+      sectorName: row.sectorName,
+      shiftId: request.shiftId as ShiftId,
+      roleId: request.roleId as RoleId,
+      sectorId: request.sectorId as SectorId,
+      startsAt: fromDate({ date: row.startsAt }),
+      endsAt: fromDate({ date: row.endsAt }),
+    };
   }
 
   async setMarkIfOpen({

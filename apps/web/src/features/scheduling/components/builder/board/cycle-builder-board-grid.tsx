@@ -131,7 +131,7 @@ export function CycleBuilderBoardGrid({
     // fighting for the same width.
     <Card
       className={cn(
-        'min-w-0 touch-pan-y border-0 bg-transparent py-0 shadow-none',
+        'builder-board-flat min-w-0 touch-pan-y border-0 bg-transparent py-0',
       )}
       data-testid="cycle-board-drag-surface"
       onPointerDown={dragScroll.onPointerDown}
@@ -146,9 +146,9 @@ export function CycleBuilderBoardGrid({
           className="min-w-0 pb-3"
           viewportClassName={cn(
             edge.start && edge.end
-              ? '[mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-2rem),transparent)]'
+              ? 'builder-board-fade-both'
               : edge.start
-                ? '[mask-image:linear-gradient(to_right,transparent,black_2rem)]'
+                ? 'builder-board-fade-start'
                 : edge.end
                   ? '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]'
                   : '',

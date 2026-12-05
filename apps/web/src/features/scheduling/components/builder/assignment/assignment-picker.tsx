@@ -1,18 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { TriangleAlertIcon, UnlinkIcon } from 'lucide-react';
-import {
-  type ReactElement,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AvailabilityStatus } from '../../../hooks/use-volunteer-pool';
 import { answerStateRank } from '../../../utils/builder/cycle-builder-answer-state.utils';
+import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
 import type {
-  PickerVolunteer,
-  SuggestedVolunteer,
-} from '../../../utils/builder/cycle-builder-candidate.types';
+  AssignmentPickerProps,
+  DeduplicateSuggestionGroupsInput,
+  SuggestionGroups,
+} from './assignment-picker.types';
 import { SuggestionList } from './suggestion-list';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,14 +21,7 @@ import {
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
-interface SuggestionGroups {
-  safe: SuggestedVolunteer[];
-  needsResponse: SuggestedVolunteer[];
-}
-
-interface DeduplicateSuggestionGroupsInput {
-  suggestions: SuggestionGroups;
-}
+export type { MoveTarget } from './assignment-picker.types';
 
 function availabilityRank(status: AvailabilityStatus): number {
   if (status === 'partial' || status === 'no_response')
@@ -47,9 +36,8 @@ const STATUS_STYLE: Record<AvailabilityStatus, string> = {
   // biome-ignore lint/style/useNamingConvention: API state uses snake_case
   not_asked: 'border border-muted bg-muted text-muted-foreground',
   partial:
-    'border border-yellow-500/35 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300',
-  unavailable:
-    'border border-destructive/35 bg-destructive/10 text-destructive',
+    'builder-fit-unavailable border text-yellow-700 dark:text-yellow-300',
+  unavailable: 'builder-fit-conflict border bg-destructive/10 text-destructive',
   // biome-ignore lint/style/useNamingConvention: AvailabilityStatus snake_case from domain/DB
   no_response: 'border border-muted bg-muted text-muted-foreground',
 };
@@ -64,25 +52,6 @@ const statusLabels = (): Record<AvailabilityStatus, string> => ({
   // biome-ignore lint/style/useNamingConvention: AvailabilityStatus snake_case from domain/DB
   no_response: m.builder_ui_no_response(),
 });
-
-export interface MoveTarget {
-  id: string;
-  sectorName: string;
-}
-
-interface AssignmentPickerProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  trigger: ReactElement;
-  volunteers: PickerVolunteer[];
-  suggestions?: SuggestionGroups;
-  hasAssignment?: boolean;
-  onSelect: (volunteerId: string) => void;
-  onSelectSuggestion?: (suggestion: SuggestedVolunteer) => void;
-  onRemove?: () => void;
-  moveTargets?: MoveTarget[];
-  onMove?: (shiftRequirementId: string) => void;
-}
 
 export function AssignmentPicker({
   open,

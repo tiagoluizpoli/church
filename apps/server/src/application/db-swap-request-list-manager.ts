@@ -1,8 +1,11 @@
+import { NotFoundError } from '@church/core';
 import { now } from '@church/time';
 import type {
   DbSwapRequestListManagerDependencies,
   ISwapRequestListManager,
+  LeaderSwapRequestRead,
   ListLeaderSwapRequestsCommand,
+  ReadLeaderSwapRequestCommand,
   ScheduleSwapRequests,
 } from '../domain/contracts/application/swap-request-list-manager';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
@@ -44,5 +47,32 @@ export class DbSwapRequestListManager implements ISwapRequestListManager {
       schedules.set(cycleId, schedule);
     }
     return { schedules: [...schedules.values()] };
+  }
+
+  async readForLeader(
+    input: ReadLeaderSwapRequestCommand,
+  ): Promise<LeaderSwapRequestRead> {
+    const row = await this.swapRequestRepo.findForLeader(input);
+    if (!row) throw new NotFoundError('Swap request not found');
+    const {
+      replacementName,
+      closedByName,
+      closedAt,
+      status: stored,
+      ...facts
+    } = row;
+    const expired = isSwapRequestExpired({
+      status: stored,
+      shiftStart: row.startsAt,
+      at: now(),
+    });
+    const status = expired ? 'expired' : stored;
+    return {
+      ...facts,
+      status,
+      coveredBy: status === 'covered' ? replacementName : undefined,
+      resolvedBy: status === 'open' ? undefined : closedByName,
+      resolvedAt: status === 'open' ? undefined : closedAt,
+    };
   }
 }

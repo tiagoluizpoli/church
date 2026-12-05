@@ -4,7 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   CycleBuilderWorkBar,
-  EscalaMeter,
+  StaffingMeter,
 } from '@/features/scheduling/components/builder/cycle-builder-work-bar';
 import type { CycleStaffingSummary } from '@/features/scheduling/utils/builder/cycle-builder-staffing.utils.types';
 
@@ -31,7 +31,7 @@ function meterText(meter: HTMLElement) {
 function Meter({ staffing }: MeterProps) {
   return (
     <CycleBuilderWorkBar
-      meters={<EscalaMeter staffing={staffing} />}
+      meters={<StaffingMeter staffing={staffing} />}
       actions={[]}
       compact={false}
     />

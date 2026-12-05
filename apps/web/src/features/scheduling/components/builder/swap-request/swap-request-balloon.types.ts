@@ -1,10 +1,40 @@
 import type { Popover } from '@base-ui/react/popover';
 import type { ComponentProps } from 'react';
-import type { ListMinistrySwapRequests200SchedulesItemRequestsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  GetMinistrySwapRequest200,
+  ListMinistrySwapRequests200SchedulesItemRequestsItem,
+} from '@/infrastructure/api/churchAPI.schemas';
 
 /** One request of the server's leader list, in its order. */
 export type LeaderSwapRequest =
   ListMinistrySwapRequests200SchedulesItemRequestsItem;
+
+/** One request in any status, as the read-only outcome shows it. */
+export type SwapRequestOutcome = GetMinistrySwapRequest200;
+
+/** The facts every view of a request names: who, where and when. */
+export type SwapRequestFacts = Pick<
+  LeaderSwapRequest,
+  | 'volunteerName'
+  | 'sectorName'
+  | 'roleName'
+  | 'eventTitle'
+  | 'startsAt'
+  | 'endsAt'
+>;
+
+export interface SwapRequestFactsProps {
+  request: SwapRequestFacts;
+}
+
+export interface SwapRequestOutcomeAnchorProps {
+  /** The cell's spot; the balloon shows only on the outcome's own spot. */
+  shiftRequirementId: string;
+}
+
+export interface SwapRequestOutcomeProps {
+  outcome: SwapRequestOutcome;
+}
 
 /** Anything that shows one request. */
 export interface SwapRequestProps {

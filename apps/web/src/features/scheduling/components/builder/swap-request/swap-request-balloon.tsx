@@ -78,7 +78,7 @@ function BalloonContent({ request }: SwapRequestProps) {
         aria-label={m.swap_board_cover_strip_label({
           name: request.volunteerName,
         })}
-        className="w-auto max-w-[min(32rem,calc(100vw-2rem))] p-2 text-sm"
+        className="swap-request-strip w-auto p-2 text-sm"
         data-testid="swap-request-strip"
       >
         <CoveringStrip flow={flow} />

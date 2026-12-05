@@ -241,10 +241,8 @@ export function CycleBuilderCell({
         // dangerous tier fainter than the safe one, while this ring is the only
         // way to find where a selected person fits across a scrolling board.
         selectedFit.tier === 'ready' && 'ring-2 ring-primary',
-        selectedFit.tier === 'unavailable' &&
-          'outline-dashed outline-2 outline-yellow-700 dark:outline-yellow-400',
-        selectedFit.tier === 'unqualified' &&
-          'outline-dotted outline-2 outline-yellow-700 dark:outline-yellow-400',
+        selectedFit.tier === 'unavailable' && 'builder-cell-unavailable',
+        selectedFit.tier === 'unqualified' && 'builder-cell-unqualified',
         isFocused && 'border-primary/70 bg-primary/5',
       )}
       data-selected-fit={selectedFit.tier}

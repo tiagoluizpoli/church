@@ -87,8 +87,9 @@ export function VolunteerPoolSidebar({
   return (
     <aside
       className={cn(
-        'surface-panel flex h-full w-full flex-col gap-3 p-4 xl:w-95',
-        coverHeading && 'xl:sticky xl:top-4 xl:h-auto xl:self-start',
+        'builder-rail surface-panel flex h-full w-full flex-col gap-3 p-4',
+        coverHeading &&
+          'builder-rail-covering xl:sticky xl:top-4 xl:self-start',
       )}
       data-testid="volunteer-pool"
     >
@@ -197,7 +198,7 @@ export function VolunteerPoolSidebar({
               onClick={() => setRoleFilter('all')}
               aria-label={m.builder_ui_clear_role({ role: roleFilter })}
               className={cn(
-                'flex items-center justify-center rounded-full hover:bg-foreground/10',
+                'builder-rail-icon-button flex items-center justify-center rounded-full',
                 isTouch ? 'size-11' : 'p-0.5',
               )}
             >
@@ -233,7 +234,7 @@ export function VolunteerPoolSidebar({
       </div>
 
       <ScrollArea
-        className="h-80 xl:h-[calc(100vh-16rem)]"
+        className="builder-rail-list h-80"
         viewportRef={setScrollElement}
       >
         {sortedFilteredVolunteers.length === 0 ? (

@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { toast } from 'sonner';
+import './cycle-builder.css';
 import { CYCLE_BUILDER_QUERY_KEY } from '../../hooks/use-cycle-builder';
 import type { CycleBuilderData } from '../../hooks/use-cycle-builder.types';
 import {
@@ -45,7 +46,7 @@ import {
   CycleBuilderAnswersMeter,
 } from './cycle-builder-answers';
 import { CycleBuilderHeader } from './cycle-builder-header';
-import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
+import { CycleBuilderWorkBar, StaffingMeter } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
 import {
   SwapRequestNextButton,
@@ -559,7 +560,7 @@ export function CycleBuilder({
                   asked={asked}
                   readOnly={answersReadOnly}
                 />
-                <EscalaMeter staffing={staffing} />
+                <StaffingMeter staffing={staffing} />
               </>
             }
             actions={scheduleActions}

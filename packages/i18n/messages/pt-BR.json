@@ -902,6 +902,7 @@
   "invitations_revoked_by_on": "Revogado por {name} em {date}",
   "invitations_revoke_reason_manual": "Revogado manualmente",
   "invitations_revoke_reason_ministry_archived": "Revogado: Ministério arquivado",
+  "invitations_revoke_reason_replaced_by_direct_add": "Revogado: substituído por adição direta",
   "people_view": "Ver",
   "people_view_label": "Ver {name}",
   "people_column_name": "Nome",

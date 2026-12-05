@@ -80,7 +80,7 @@ export const ministryInvitationStatusEnum = pgEnum(
 /** Why a pending invitation was revoked: server-owned, never free text. */
 export const invitationRevocationReasonEnum = pgEnum(
   'invitation_revocation_reason',
-  ['manual', 'ministry-archived'],
+  ['manual', 'ministry-archived', 'replaced-by-direct-add'],
 );
 
 export const outboxMessageKindEnum = pgEnum('outbox_message_kind', [

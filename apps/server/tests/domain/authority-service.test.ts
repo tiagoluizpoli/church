@@ -653,6 +653,39 @@ describe('AuthorityService — ministry membership resource', () => {
       expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
     },
     {
+      name: 'admin adds themselves as Ministry leader',
+      churchMembership: admin,
+      ministryMemberships: [],
+      resource: target({ operation: 'add', level: 'leader', subject: userId }),
+      expectReason: undefined,
+    },
+    {
+      name: 'leader adds a Church Member at volunteer level',
+      churchMembership: member,
+      ministryMemberships: leads,
+      resource: target({ operation: 'add', level: 'volunteer' }),
+      expectReason: undefined,
+    },
+    {
+      name: 'leader may not add at leader level',
+      churchMembership: member,
+      ministryMemberships: leads,
+      resource: target({ operation: 'add', level: 'leader' }),
+      expectReason: 'INSUFFICIENT_ACCESS_LEVEL',
+    },
+    {
+      name: 'leading another Ministry gives no right to add to this one',
+      churchMembership: member,
+      ministryMemberships: [
+        ministryMembership({
+          ministryId: otherMinistryId,
+          accessLevel: 'leader',
+        }),
+      ],
+      resource: target({ operation: 'add', level: 'volunteer' }),
+      expectReason: 'OUTSIDE_SCOPE',
+    },
+    {
       name: 'a volunteer of the Ministry is outside its management scope',
       churchMembership: member,
       ministryMemberships: [ministryMembership({ accessLevel: 'volunteer' })],

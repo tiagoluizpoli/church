@@ -142,6 +142,7 @@ export function buildControllers({
     }),
     new MinistryMembersController({
       ministryMembersListManager,
+      ministryMembershipManager,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

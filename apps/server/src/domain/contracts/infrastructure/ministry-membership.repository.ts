@@ -83,6 +83,40 @@ export interface ListMembershipRolesInput {
   tx: TransactionContext;
 }
 
+export interface LockAddTargetInput {
+  churchId: ChurchId;
+  /** Church Membership id. */
+  memberId: string;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
+/** The locked facts an add to one Ministry is decided on. */
+export interface AddTarget {
+  memberId: string;
+  subjectUserId: UserId;
+  /** The active Volunteer profile in this Church, locked; absent when the add must create one. */
+  volunteerId?: VolunteerId;
+  ministryId: MinistryId;
+  ministryName: string;
+  /** The User holds an active Volunteer profile in a different Church. */
+  volunteersInAnotherChurch: boolean;
+  /** The profile already holds an active Ministry Membership in the Ministry. */
+  alreadyMember: boolean;
+}
+
+export interface AddMembershipInput {
+  churchId: ChurchId;
+  actorId: UserId;
+  target: AddTarget;
+  accessLevel: MinistryAccessLevel;
+  /** Active Roles of the Ministry, already share-locked. */
+  roleIds: RoleId[];
+  correlationId: string;
+  changedAt: Date;
+  tx: TransactionContext;
+}
+
 /**
  * Ministry Membership writes for People. Every method runs in the caller's
  * transaction after the Church lock (`ChurchAccessRepository.lockChurch`).
@@ -118,6 +152,21 @@ export interface MinistryMembershipRepository {
    * `ministry_access_changed` audit.
    */
   saveAccess(input: SaveMembershipAccessInput): Promise<void>;
+  /**
+   * For an add: resolves the Church Member and locks, in order, their active
+   * Volunteer profile in this Church (when they hold one) and the live
+   * Ministry (SHARE, so an archive waits). Undefined for an unknown Church
+   * Member, or a missing, archived or foreign Ministry.
+   */
+  lockAddTarget(input: LockAddTargetInput): Promise<AddTarget | undefined>;
+  /**
+   * Creates the Volunteer profile when the target has none, then a fresh
+   * active Ministry Membership with its Roles, and writes its one
+   * `ministry_membership_added` audit. Returns the membership id. Losing the
+   * one-active-profile race to another Church throws
+   * `VolunteersInAnotherChurchError`.
+   */
+  addMembership(input: AddMembershipInput): Promise<string>;
   /** The held Roles in the detail card shape, by name. */
   listRoles(input: ListMembershipRolesInput): Promise<PersonDetailRole[]>;
 }

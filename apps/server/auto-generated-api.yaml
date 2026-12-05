@@ -15705,6 +15705,436 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+    post:
+      operationId: addMinistryMember
+      summary: Add a Church Member to a Ministry
+      tags:
+        - ministries
+      description: "Adds a Church Member to the Ministry at once, with no invitation
+        (ADR-0019), creating their Volunteer profile when they have none, and
+        answers the fresh membership. A ChurchAdmin adds anyone, themselves
+        included, at either level; a Ministry leader adds to a Ministry they
+        lead at `volunteer` level only (403 at `leader`). At `volunteer` level
+        at least one Role is required (422); only active Roles of this Ministry
+        may be granted. An ended membership is never reopened: rejoining is a
+        fresh membership. Someone already in the Ministry is 409
+        `ALREADY_MINISTRY_MEMBER`; someone who volunteers in another Church is
+        409 `VOLUNTEERS_IN_ANOTHER_CHURCH`, without naming it. An unknown Church
+        Member, or a Ministry outside the caller's reach, archived or unknown,
+        is 404."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                memberId:
+                  type: string
+                  minLength: 1
+                ministryAccessLevel:
+                  type: string
+                  enum:
+                    - leader
+                    - volunteer
+                roleIds:
+                  maxItems: 200
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+              required:
+                - memberId
+                - ministryAccessLevel
+                - roleIds
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+      responses:
+        "201":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  memberId:
+                    type: string
+                  membershipId:
+                    type: string
+                  ministry:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                    required:
+                      - id
+                      - name
+                    additionalProperties: false
+                  ministryAccessLevel:
+                    type: string
+                    enum:
+                      - leader
+                      - volunteer
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        archived:
+                          type: boolean
+                      required:
+                        - id
+                        - name
+                        - archived
+                      additionalProperties: false
+                required:
+                  - memberId
+                  - membershipId
+                  - ministry
+                  - ministryAccessLevel
+                  - roles
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/ministries/{ministryId}/members/candidates:
+    get:
+      operationId: listMinistryAddCandidates
+      summary: List who could be added to a Ministry
+      tags:
+        - ministries
+      description: The Church Members with no active Ministry Membership in a managed
+        Ministry, each with the Church Membership id, name, email, whether it is
+        the caller and whether they volunteer in another Church (that Church is
+        never returned). People with only a pending invitation are not Church
+        Members and never listed. Ordered by name then Church Membership id;
+        search is a trimmed, case-insensitive literal name/email substring.
+        `hasCandidates` ignores the search and the cursor. A ChurchAdmin reads
+        any Ministry, a Ministry leader the ones they lead; a caller who manages
+        no Ministry is 403, and a Ministry outside the caller's reach, archived
+        or unknown is 404.
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 254
+          in: query
+          name: search
+          required: false
+        - schema:
+            type: string
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        email:
+                          type: string
+                        isSelf:
+                          type: boolean
+                        volunteersInAnotherChurch:
+                          type: boolean
+                      required:
+                        - id
+                        - name
+                        - email
+                        - isSelf
+                        - volunteersInAnotherChurch
+                      additionalProperties: false
+                  nextCursor:
+                    type: string
+                  hasCandidates:
+                    type: boolean
+                    description: Whether anyone at all could be added, ignoring the search and
+                      cursor, so an empty page tells "no match" from "everyone
+                      is already here".
+                required:
+                  - items
+                  - hasCandidates
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/ministries/{ministryId}/sectors/:
     get:
       operationId: listSectors

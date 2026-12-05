@@ -575,6 +575,13 @@
       "when": 1796469003681,
       "tag": "0081_outbox_undo_key",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796474720213,
+      "tag": "0082_identity-audit-ministry-membership-added",
+      "breakpoints": true
     }
   ]
 }

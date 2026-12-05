@@ -478,6 +478,8 @@
   "ministry_invitation_title": "Invitation to {ministryName}",
   "ministry_invitation_intro": "{churchName} invited you to serve.",
   "ministry_invitation_ministry_label": "Ministry",
+  "ministry_access_level_volunteer": "Volunteer",
+  "ministry_access_level_leader": "Ministry leader",
   "ministry_invitation_access_level_label": "Ministry Access Level",
   "ministry_invitation_roles_label": "Roles",
   "ministry_invitation_roles_none": "No Roles",

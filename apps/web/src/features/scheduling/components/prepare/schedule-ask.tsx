@@ -5,6 +5,7 @@ import { isAxiosError } from 'axios';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import type { CountInput, ScheduleAskProps } from './schedule-ask.types';
 import { DatePickerField } from '@/components/date-picker-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -26,11 +27,6 @@ const askRefusalSchema = z.object({
     )
     .optional(),
 });
-
-interface ScheduleAskProps {
-  ministryId: string;
-  cycleId: string;
-}
 
 export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
   const { churchTimezone } = useTimezone();
@@ -262,10 +258,6 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
       ) : null}
     </div>
   );
-}
-
-interface CountInput {
-  count: number;
 }
 
 function shiftCountLabel({ count }: CountInput) {

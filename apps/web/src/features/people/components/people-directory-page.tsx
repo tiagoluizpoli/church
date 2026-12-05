@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import type {
+  FilterBarProps,
+  PeopleDirectoryPageProps,
+  PersonProps,
+} from './people-directory-page.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -31,10 +36,6 @@ import {
   type PeopleFilters,
   usePeopleList,
 } from '@/features/people/people-queries';
-import type {
-  ListPeople200ItemsItem,
-  ListPeople200Options,
-} from '@/infrastructure/api/churchAPI.schemas';
 
 const ANY = 'any';
 const SEARCH_DEBOUNCE_MS = 300;
@@ -49,10 +50,6 @@ function accessLabel(value: string): string {
   return value === 'leader'
     ? m.ministry_invitation_access_leader()
     : m.ministry_invitation_access_volunteer();
-}
-
-interface PersonProps {
-  person: ListPeople200ItemsItem;
 }
 
 function PersonMinistries({ person }: PersonProps) {
@@ -113,12 +110,6 @@ function PersonName({ person }: PersonProps) {
       ) : null}
     </div>
   );
-}
-
-interface FilterBarProps {
-  filters: PeopleFilters;
-  options?: ListPeople200Options;
-  onChange: (filters: PeopleFilters) => void;
 }
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
@@ -266,12 +257,6 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
       </div>
     </form>
   );
-}
-
-interface PeopleDirectoryPageProps {
-  /** The route's search params; the page never keeps its own copy. */
-  filters: PeopleFilters;
-  onFiltersChange: (filters: PeopleFilters) => void;
 }
 
 /** The Active Church's members within the caller's authority, filterable and paged by name. */

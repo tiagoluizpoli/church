@@ -92,6 +92,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -130,6 +131,7 @@ beforeAll(async () => {
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
     notifications,
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db }),

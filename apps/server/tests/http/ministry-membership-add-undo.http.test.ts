@@ -65,6 +65,7 @@ import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -112,6 +113,7 @@ beforeAll(async () => {
       churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
+      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: new ChurchNotifications({
         churchIdentity: nullChurchIdentity,
         outboxRepository,

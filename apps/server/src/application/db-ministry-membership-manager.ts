@@ -1,6 +1,7 @@
 import { now, toDate } from '@church/time';
 import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type { IAvailabilityOpener } from '../domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
   AddToMinistryOutcome,
@@ -17,12 +18,16 @@ import type {
   MinistryMembershipOutcome,
   RoleDifferenceInput,
   SetMinistryRolesRequest,
+  SettleMembershipChecksInput,
   UndoMinistryAddOutcome,
   UndoMinistryAddRequest,
 } from '../domain/contracts/application/ministry-membership-manager';
 import type { IUndoWindows } from '../domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
-import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
+import type {
+  MembershipCheckChanges,
+  MinistryMembershipRepository,
+} from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
@@ -51,12 +56,21 @@ function roleDifference({ held, requested }: RoleDifferenceInput) {
  * Lock order: Church (NO KEY UPDATE) → Volunteer profile → Ministry
  * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE). An add
  * locks the Ministry (SHARE) where a change locks the membership.
+ *
+ * A Roles or level change settles the membership's Availability Checks
+ * through the availability opener, so it takes the opener's locks first:
+ * Church → Ministry (SHARE) → every Schedule of the Ministry in a Cycle not
+ * past (Cycle id order) → Volunteer profile → Ministry Membership → Roles.
+ * Ask and Publish take the Schedule lock before any membership lock, and an
+ * Assignment its participation lock before its membership share lock, so
+ * holding the Schedules first never waits on them in the other order.
  */
 export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly authorityManager: IAuthorityManager;
   private readonly churchAccessRepository: ChurchAccessRepository;
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
+  private readonly availabilityOpener: IAvailabilityOpener;
   private readonly notifications: IChurchNotifications;
   private readonly undoWindows: IUndoWindows;
   private readonly unitOfWork: UnitOfWork;
@@ -66,6 +80,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     churchAccessRepository,
     membershipRepository,
     roleRepository,
+    availabilityOpener,
     notifications,
     undoWindows,
     unitOfWork,
@@ -74,6 +89,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     this.churchAccessRepository = churchAccessRepository;
     this.membershipRepository = membershipRepository;
     this.roleRepository = roleRepository;
+    this.availabilityOpener = availabilityOpener;
     this.notifications = notifications;
     this.undoWindows = undoWindows;
     this.unitOfWork = unitOfWork;
@@ -298,15 +314,15 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
 
       const correlationId = crypto.randomUUID();
       const changedAtDate = toDate({ instant: changedAt });
+      const roleChange = { churchId, target, addedRoleIds, removedRoleIds, tx };
+      await this.membershipRepository.applyRoles(roleChange);
+      const checks = await this.settleChecks({ churchId, target, tx });
       await this.membershipRepository.saveRoles({
-        churchId,
+        ...roleChange,
         actorId,
-        target,
-        addedRoleIds,
-        removedRoleIds,
         correlationId,
         changedAt: changedAtDate,
-        tx,
+        checks,
       });
       const roles = await this.membershipRepository.listRoles({
         churchId,
@@ -388,17 +404,24 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
 
       const correlationId = crypto.randomUUID();
       const changedAtDate = toDate({ instant: changedAt });
+      const roleChange = { churchId, target, addedRoleIds, removedRoleIds, tx };
+      // Only a Role change moves eligibility; a level change alone leaves every check.
+      let checks: MembershipCheckChanges = {
+        withdrawnCheckIds: [],
+        reopenedCheckIds: [],
+      };
+      if (rolesChanged) {
+        await this.membershipRepository.applyRoles(roleChange);
+        checks = await this.settleChecks({ churchId, target, tx });
+      }
       await this.membershipRepository.saveAccess({
-        churchId,
+        ...roleChange,
         actorId,
-        target,
         accessLevel,
         rolesChanged,
-        addedRoleIds,
-        removedRoleIds,
         correlationId,
         changedAt: changedAtDate,
-        tx,
+        checks,
       });
       // Only a real level change by someone else is told; Roles alone tell no one.
       if (
@@ -494,6 +517,44 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     });
   }
 
+  /**
+   * Opens, reopens or withdraws the changed membership's checks to match its
+   * Roles. An opened or reopened check is told to that person alone; one that
+   * only grew or was withdrawn tells nobody.
+   */
+  private async settleChecks({
+    churchId,
+    target,
+    tx,
+  }: SettleMembershipChecksInput): Promise<MembershipCheckChanges> {
+    const { schedules } = await this.availabilityOpener.open({
+      churchId,
+      ministryId: target.ministryId,
+      ministryMembershipIds: [target.membershipId],
+      path: 'settle',
+      // Losing a Role reaches every unended Cycle, as leaving does.
+      withdrawOnPublished: true,
+      tx,
+    });
+    const checks: MembershipCheckChanges = {
+      withdrawnCheckIds: [],
+      reopenedCheckIds: [],
+    };
+    for (const { cycleId, created, reopened, withdrawn } of schedules) {
+      checks.withdrawnCheckIds.push(...withdrawn.map(({ checkId }) => checkId));
+      checks.reopenedCheckIds.push(...reopened.map(({ checkId }) => checkId));
+      for (const { checkId } of [...created, ...reopened]) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'availability_opened',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: { cycleId, ministryId: target.ministryId, checkId },
+        });
+      }
+    }
+    return checks;
+  }
+
   /** Only active Roles of the target's Ministry are grantable; the share lock waits out a concurrent archive. */
   private async lockGrantableRoles({
     churchId,
@@ -526,6 +587,21 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     tx,
   }: LockAndAuthorizeInput): Promise<LockAndAuthorizeResult> {
     await this.churchAccessRepository.lockChurch({ churchId, tx });
+    if (operation === 'editRoles' || operation === 'changeLevel') {
+      // The opener's Schedule locks come before the membership's (class comment).
+      const ministryId = await this.membershipRepository.findMinistryId({
+        churchId,
+        membershipId,
+        tx,
+      });
+      if (ministryId) {
+        await this.availabilityOpener.lockMinistrySchedules({
+          churchId,
+          ministryId,
+          tx,
+        });
+      }
+    }
     const target = await this.membershipRepository.lockTarget({
       churchId,
       memberId,

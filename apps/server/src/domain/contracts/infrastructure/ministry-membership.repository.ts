@@ -1,5 +1,6 @@
 import type { Instant } from '@church/time';
 import type {
+  AvailabilityCheckId,
   ChurchId,
   MinistryId,
   RoleId,
@@ -53,15 +54,32 @@ export interface ListUpcomingMembershipAssignmentsInput {
   tx: TransactionContext;
 }
 
-export interface SaveMembershipRolesInput {
+export interface FindMembershipMinistryInput {
   churchId: ChurchId;
-  actorId: UserId;
+  /** Ministry Membership id, possibly malformed. */
+  membershipId: string;
+  tx: TransactionContext;
+}
+
+export interface ApplyMembershipRolesInput {
+  churchId: ChurchId;
   target: MembershipTarget;
   addedRoleIds: RoleId[];
   removedRoleIds: RoleId[];
+  tx: TransactionContext;
+}
+
+/** The Availability Checks a Role change withdrew or reopened, for its audit. */
+export interface MembershipCheckChanges {
+  withdrawnCheckIds: AvailabilityCheckId[];
+  reopenedCheckIds: AvailabilityCheckId[];
+}
+
+export interface SaveMembershipRolesInput extends ApplyMembershipRolesInput {
+  actorId: UserId;
   correlationId: string;
   changedAt: Date;
-  tx: TransactionContext;
+  checks: MembershipCheckChanges;
 }
 
 export interface EndMembershipInput {
@@ -188,7 +206,20 @@ export interface MinistryMembershipRepository {
   listUpcomingMembershipAssignments(
     input: ListUpcomingMembershipAssignmentsInput,
   ): Promise<UpcomingMembershipAssignment[]>;
-  /** Applies the Role difference and writes its one `ministry_roles_changed` audit. */
+  /**
+   * The Ministry of a membership in a live Ministry, read without a lock (a
+   * membership never changes Ministry): what a caller needs to lock the
+   * Schedules before the membership. Undefined when unknown or archived.
+   */
+  findMinistryId(
+    input: FindMembershipMinistryInput,
+  ): Promise<MinistryId | undefined>;
+  /** Applies a Role difference, with no audit: `saveRoles` or `saveAccess` writes it. */
+  applyRoles(input: ApplyMembershipRolesInput): Promise<void>;
+  /**
+   * Writes the one `ministry_roles_changed` audit of a Role difference
+   * already applied, with the checks it withdrew and reopened.
+   */
   saveRoles(input: SaveMembershipRolesInput): Promise<void>;
   /**
    * Ends the membership at `changedAt`, keeping its Role rows, withdraws its
@@ -197,8 +228,9 @@ export interface MinistryMembershipRepository {
    */
   endMembership(input: EndMembershipInput): Promise<void>;
   /**
-   * Applies the level and any Role difference together, with their one
-   * `ministry_access_changed` audit.
+   * Applies the level and writes the one `ministry_access_changed` audit,
+   * which carries any Role difference (already applied through `applyRoles`)
+   * with the checks it withdrew and reopened.
    */
   saveAccess(input: SaveMembershipAccessInput): Promise<void>;
   /**

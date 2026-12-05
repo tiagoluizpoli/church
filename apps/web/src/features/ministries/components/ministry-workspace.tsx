@@ -10,6 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
+import type {
+  MinistryTab,
+  MinistryWorkspaceProps,
+} from '@/features/ministries/components/ministry-workspace.types';
 import { classifyMinistryReadError } from '@/features/ministries/ministry-name';
 import {
   useMinistry,
@@ -19,23 +23,15 @@ import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-type MinistryTabPath =
-  | '/app/ministries/$ministryId/operational'
-  | '/app/ministries/$ministryId/usual-setup'
-  | '/app/ministries/$ministryId/event-groups'
-  | '/app/ministries/$ministryId/settings';
-
-interface MinistryTab {
-  to: MinistryTabPath;
-  label: () => string;
-  adminOnly?: boolean;
-}
-
 /** Routed tabs, in the order #385 fixes; Settings is ChurchAdmin-only. */
 const MINISTRY_TABS: MinistryTab[] = [
   {
     to: '/app/ministries/$ministryId/operational',
     label: m.ministry_tab_structure,
+  },
+  {
+    to: '/app/ministries/$ministryId/members',
+    label: m.ministry_tab_members,
   },
   {
     to: '/app/ministries/$ministryId/usual-setup',
@@ -51,10 +47,6 @@ const MINISTRY_TABS: MinistryTab[] = [
     adminOnly: true,
   },
 ];
-
-interface MinistryWorkspaceProps {
-  ministryId: string;
-}
 
 /** Resolves the Ministry once for every tab; refusals replace the whole workspace. */
 export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {

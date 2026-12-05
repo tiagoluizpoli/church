@@ -322,6 +322,7 @@ Sourced from shadcn/ui, ported onto `@base-ui/react` primitives (not Radix), wit
 
 ### Lists & Tables
 - **DataTable:** renders as a `listbox` only when a selection mode is set; otherwise it is a plain `list` with `listitem` rows and an `aria-label`. Loading and empty states default to localized one-line messages. The actions column (`actionsColumnId`, default `actions`) keeps its title for screen readers only; pass `hideName: false` to show it. A focused cell shows an inset 2px `ring` and a focused row an inset 2px `primary` outline, never color alone.
+- **Ministry Membros tab:** a list page inside the Ministry workspace that follows the table standard: Pessoas / Líderes / Voluntários chips from the server counts, then room for the page's add action in the body (never in the intro), a filter bar (search, "Entra como", "Função") kept in the URL and run on the server, and a `surface-panel` `DataTable` with Nome ("você" on the caller's row), Funções (badges, "Sem função"), Entra como and Ver, one line per desktop row. On a phone each member is one card that opens the person, with the email and a trailing chevron.
 
 ### Sheets & Overlays
 - **Dialog:** floating radius, `popover` fill, `ring-1 ring-foreground/10`, a 100ms fade-and-zoom in and out. Tab wraps from the last control to the first (and Shift+Tab back) immediately, so a fast second Tab can't escape to the page behind. When the footer already has its own "Close", the × takes a different accessible name (`closeLabel`).

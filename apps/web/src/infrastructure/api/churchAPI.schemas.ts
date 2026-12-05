@@ -6932,6 +6932,128 @@ export type ArchiveMinistryRole503 = {
   message: string;
 };
 
+export type ListMinistryMembersParams = {
+  /**
+   * @minLength 1
+   * @maxLength 254
+   */
+  search?: string;
+  level?: ListMinistryMembersLevel;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  roleId?: string;
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+};
+
+export type ListMinistryMembersLevel = typeof ListMinistryMembersLevel[keyof typeof ListMinistryMembersLevel];
+
+
+export const ListMinistryMembersLevel = {
+  leader: 'leader',
+  volunteer: 'volunteer',
+} as const;
+
+export type ListMinistryMembers200ItemsItemMinistryAccessLevel = typeof ListMinistryMembers200ItemsItemMinistryAccessLevel[keyof typeof ListMinistryMembers200ItemsItemMinistryAccessLevel];
+
+
+export const ListMinistryMembers200ItemsItemMinistryAccessLevel = {
+  leader: 'leader',
+  volunteer: 'volunteer',
+} as const;
+
+export type ListMinistryMembers200ItemsItemRolesItem = {
+  id: string;
+  name: string;
+  archived: boolean;
+};
+
+export type ListMinistryMembers200ItemsItem = {
+  id: string;
+  name: string;
+  email: string;
+  isSelf: boolean;
+  ministryAccessLevel: ListMinistryMembers200ItemsItemMinistryAccessLevel;
+  roles: ListMinistryMembers200ItemsItemRolesItem[];
+};
+
+/**
+ * The Ministry's active members, ignoring the filters and the cursor, so every page repeats the same values. Leaders and volunteers add up to the total.
+ */
+export type ListMinistryMembers200Counts = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  total: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  leaders: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  volunteers: number;
+};
+
+export type ListMinistryMembers200 = {
+  items: ListMinistryMembers200ItemsItem[];
+  nextCursor?: string;
+  /** The Ministry's active members, ignoring the filters and the cursor, so every page repeats the same values. Leaders and volunteers add up to the total. */
+  counts: ListMinistryMembers200Counts;
+};
+
+export type ListMinistryMembers401 = {
+  error: string;
+  message: string;
+};
+
+export type ListMinistryMembers403 = {
+  error: string;
+  message: string;
+};
+
+export type ListMinistryMembers404 = {
+  error: string;
+  message: string;
+};
+
+export type ListMinistryMembers409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistryMembers422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListMinistryMembers503Error = typeof ListMinistryMembers503Error[keyof typeof ListMinistryMembers503Error];
+
+
+export const ListMinistryMembers503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type ListMinistryMembers503 = {
+  error: ListMinistryMembers503Error;
+  message: string;
+};
+
 export type ListSectors200SectorsItem = {
   id: string;
   name: string;

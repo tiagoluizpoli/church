@@ -2,6 +2,7 @@
 export type CursorList =
   | 'ministries'
   | 'people'
+  | 'ministry-members'
   | 'invitations'
   | 'schedules'
   | 'answers';

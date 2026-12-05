@@ -46,6 +46,7 @@ import { Route as AppActiveChurchMinistriesMinistryIdSettingsRouteImport } from 
 import { Route as AppActiveChurchMinistriesMinistryIdSectorsRouteImport } from './routes/app/_active-church/ministries/$ministryId/sectors'
 import { Route as AppActiveChurchMinistriesMinistryIdRolesRouteImport } from './routes/app/_active-church/ministries/$ministryId/roles'
 import { Route as AppActiveChurchMinistriesMinistryIdOperationalRouteImport } from './routes/app/_active-church/ministries/$ministryId/operational'
+import { Route as AppActiveChurchMinistriesMinistryIdMembersRouteImport } from './routes/app/_active-church/ministries/$ministryId/members'
 import { Route as AppActiveChurchMinistriesMinistryIdEventGroupsRouteImport } from './routes/app/_active-church/ministries/$ministryId/event-groups'
 import { Route as AppActiveChurchPlanningAdminEventTemplatesNewRouteImport } from './routes/app/_active-church/_planning-admin/event-templates/new'
 import { Route as AppActiveChurchPlanningAdminEventTemplatesTemplateIdRouteImport } from './routes/app/_active-church/_planning-admin/event-templates/$templateId'
@@ -269,6 +270,12 @@ const AppActiveChurchMinistriesMinistryIdOperationalRoute =
     path: '/operational',
     getParentRoute: () => AppActiveChurchMinistriesMinistryIdRoute,
   } as any)
+const AppActiveChurchMinistriesMinistryIdMembersRoute =
+  AppActiveChurchMinistriesMinistryIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => AppActiveChurchMinistriesMinistryIdRoute,
+  } as any)
 const AppActiveChurchMinistriesMinistryIdEventGroupsRoute =
   AppActiveChurchMinistriesMinistryIdEventGroupsRouteImport.update({
     id: '/event-groups',
@@ -382,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/app/event-templates/$templateId': typeof AppActiveChurchPlanningAdminEventTemplatesTemplateIdRoute
   '/app/event-templates/new': typeof AppActiveChurchPlanningAdminEventTemplatesNewRoute
   '/app/ministries/$ministryId/event-groups': typeof AppActiveChurchMinistriesMinistryIdEventGroupsRoute
+  '/app/ministries/$ministryId/members': typeof AppActiveChurchMinistriesMinistryIdMembersRoute
   '/app/ministries/$ministryId/operational': typeof AppActiveChurchMinistriesMinistryIdOperationalRoute
   '/app/ministries/$ministryId/roles': typeof AppActiveChurchMinistriesMinistryIdRolesRoute
   '/app/ministries/$ministryId/sectors': typeof AppActiveChurchMinistriesMinistryIdSectorsRoute
@@ -429,6 +437,7 @@ export interface FileRoutesByTo {
   '/app/event-templates/$templateId': typeof AppActiveChurchPlanningAdminEventTemplatesTemplateIdRoute
   '/app/event-templates/new': typeof AppActiveChurchPlanningAdminEventTemplatesNewRoute
   '/app/ministries/$ministryId/event-groups': typeof AppActiveChurchMinistriesMinistryIdEventGroupsRoute
+  '/app/ministries/$ministryId/members': typeof AppActiveChurchMinistriesMinistryIdMembersRoute
   '/app/ministries/$ministryId/operational': typeof AppActiveChurchMinistriesMinistryIdOperationalRoute
   '/app/ministries/$ministryId/roles': typeof AppActiveChurchMinistriesMinistryIdRolesRoute
   '/app/ministries/$ministryId/sectors': typeof AppActiveChurchMinistriesMinistryIdSectorsRoute
@@ -481,6 +490,7 @@ export interface FileRoutesById {
   '/app/_active-church/_planning-admin/event-templates/$templateId': typeof AppActiveChurchPlanningAdminEventTemplatesTemplateIdRoute
   '/app/_active-church/_planning-admin/event-templates/new': typeof AppActiveChurchPlanningAdminEventTemplatesNewRoute
   '/app/_active-church/ministries/$ministryId/event-groups': typeof AppActiveChurchMinistriesMinistryIdEventGroupsRoute
+  '/app/_active-church/ministries/$ministryId/members': typeof AppActiveChurchMinistriesMinistryIdMembersRoute
   '/app/_active-church/ministries/$ministryId/operational': typeof AppActiveChurchMinistriesMinistryIdOperationalRoute
   '/app/_active-church/ministries/$ministryId/roles': typeof AppActiveChurchMinistriesMinistryIdRolesRoute
   '/app/_active-church/ministries/$ministryId/sectors': typeof AppActiveChurchMinistriesMinistryIdSectorsRoute
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/app/event-templates/$templateId'
     | '/app/event-templates/new'
     | '/app/ministries/$ministryId/event-groups'
+    | '/app/ministries/$ministryId/members'
     | '/app/ministries/$ministryId/operational'
     | '/app/ministries/$ministryId/roles'
     | '/app/ministries/$ministryId/sectors'
@@ -580,6 +591,7 @@ export interface FileRouteTypes {
     | '/app/event-templates/$templateId'
     | '/app/event-templates/new'
     | '/app/ministries/$ministryId/event-groups'
+    | '/app/ministries/$ministryId/members'
     | '/app/ministries/$ministryId/operational'
     | '/app/ministries/$ministryId/roles'
     | '/app/ministries/$ministryId/sectors'
@@ -631,6 +643,7 @@ export interface FileRouteTypes {
     | '/app/_active-church/_planning-admin/event-templates/$templateId'
     | '/app/_active-church/_planning-admin/event-templates/new'
     | '/app/_active-church/ministries/$ministryId/event-groups'
+    | '/app/_active-church/ministries/$ministryId/members'
     | '/app/_active-church/ministries/$ministryId/operational'
     | '/app/_active-church/ministries/$ministryId/roles'
     | '/app/_active-church/ministries/$ministryId/sectors'
@@ -922,6 +935,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppActiveChurchMinistriesMinistryIdOperationalRouteImport
       parentRoute: typeof AppActiveChurchMinistriesMinistryIdRoute
     }
+    '/app/_active-church/ministries/$ministryId/members': {
+      id: '/app/_active-church/ministries/$ministryId/members'
+      path: '/members'
+      fullPath: '/app/ministries/$ministryId/members'
+      preLoaderRoute: typeof AppActiveChurchMinistriesMinistryIdMembersRouteImport
+      parentRoute: typeof AppActiveChurchMinistriesMinistryIdRoute
+    }
     '/app/_active-church/ministries/$ministryId/event-groups': {
       id: '/app/_active-church/ministries/$ministryId/event-groups'
       path: '/event-groups'
@@ -1101,6 +1121,7 @@ const AppActiveChurchSchedulesRouteWithChildren =
 
 interface AppActiveChurchMinistriesMinistryIdRouteChildren {
   AppActiveChurchMinistriesMinistryIdEventGroupsRoute: typeof AppActiveChurchMinistriesMinistryIdEventGroupsRoute
+  AppActiveChurchMinistriesMinistryIdMembersRoute: typeof AppActiveChurchMinistriesMinistryIdMembersRoute
   AppActiveChurchMinistriesMinistryIdOperationalRoute: typeof AppActiveChurchMinistriesMinistryIdOperationalRoute
   AppActiveChurchMinistriesMinistryIdRolesRoute: typeof AppActiveChurchMinistriesMinistryIdRolesRoute
   AppActiveChurchMinistriesMinistryIdSectorsRoute: typeof AppActiveChurchMinistriesMinistryIdSectorsRoute
@@ -1114,6 +1135,8 @@ const AppActiveChurchMinistriesMinistryIdRouteChildren: AppActiveChurchMinistrie
   {
     AppActiveChurchMinistriesMinistryIdEventGroupsRoute:
       AppActiveChurchMinistriesMinistryIdEventGroupsRoute,
+    AppActiveChurchMinistriesMinistryIdMembersRoute:
+      AppActiveChurchMinistriesMinistryIdMembersRoute,
     AppActiveChurchMinistriesMinistryIdOperationalRoute:
       AppActiveChurchMinistriesMinistryIdOperationalRoute,
     AppActiveChurchMinistriesMinistryIdRolesRoute:

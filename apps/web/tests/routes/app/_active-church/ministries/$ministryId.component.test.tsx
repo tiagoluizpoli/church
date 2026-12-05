@@ -17,6 +17,7 @@ const listSectors = vi.fn();
 const listMinistryRoles = vi.fn();
 const renameMinistry = vi.fn();
 const archiveMinistry = vi.fn();
+const listMinistryMembers = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
@@ -26,7 +27,9 @@ vi.mock('@/utils/api-instances', async () => ({
     listMinistryRoles: () => listMinistryRoles(),
     renameMinistry: (...args: unknown[]) => renameMinistry(...args),
     archiveMinistry: (...args: unknown[]) => archiveMinistry(...args),
+    listMinistryMembers: (...args: unknown[]) => listMinistryMembers(...args),
   },
+  peopleApi: { getPerson: () => new Promise(() => undefined) },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
       getCallerCapabilities(...args),
@@ -90,7 +93,61 @@ beforeEach(() => {
   listMinistryRoles.mockResolvedValue({ roles: [] });
   getMinistry.mockResolvedValue(ministry('Worship'));
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
+  listMinistryMembers.mockResolvedValue(membersPage());
 });
+
+const BASS = '44444444-4444-4444-8444-444444444441';
+const VOCALS = '44444444-4444-4444-8444-444444444442';
+
+interface MemberRow {
+  id: string;
+  name: string;
+  email: string;
+  isSelf: boolean;
+  ministryAccessLevel: 'leader' | 'volunteer';
+  roles: { id: string; name: string; archived: boolean }[];
+}
+
+function member(
+  overrides: Partial<MemberRow> & Pick<MemberRow, 'id' | 'name'>,
+) {
+  return {
+    email: `${overrides.id}@church.test`,
+    isSelf: false,
+    ministryAccessLevel: 'volunteer' as const,
+    roles: [],
+    ...overrides,
+  };
+}
+
+const ROWS = [
+  member({
+    id: 'm-ana',
+    name: 'Ana Souza',
+    roles: [
+      { id: BASS, name: 'Baixo', archived: false },
+      { id: VOCALS, name: 'Vocal', archived: true },
+    ],
+  }),
+  member({
+    id: 'm-me',
+    name: 'Bruno Lima',
+    isSelf: true,
+    ministryAccessLevel: 'leader',
+  }),
+];
+
+function membersPage({
+  items = ROWS,
+  nextCursor,
+  counts = { total: 7, leaders: 2, volunteers: 5 },
+}: {
+  items?: MemberRow[];
+  nextCursor?: string;
+  counts?: { total: number; leaders: number; volunteers: number };
+} = {}) {
+  return { items, nextCursor, counts };
+}
 
 function renderWorkspace(tab = '') {
   return renderRoute({
@@ -180,13 +237,14 @@ describe('/app/ministries/$ministryId workspace', () => {
     ).toBeVisible();
   });
 
-  it('shows the four routed tabs in order to a ChurchAdmin', async () => {
+  it('shows the five routed tabs in order to a ChurchAdmin, Membros right after Estrutura', async () => {
     asAdmin();
 
     renderWorkspace('/operational');
 
     expect(await tabNames()).toEqual([
       m.ministry_tab_structure(),
+      m.ministry_tab_members(),
       m.ministry_tab_usual_setup(),
       m.ministry_tab_event_groups(),
       m.ministry_tab_settings(),
@@ -520,5 +578,247 @@ describe('Ministry archive', () => {
     expect(m.ministry_archive_open()).not.toBe(
       m.ministry_archive_open({}, { locale: 'en' }),
     );
+  });
+});
+
+describe('/app/ministries/$ministryId/members', () => {
+  async function membersTable() {
+    return screen.findByRole('grid', {
+      name: m.ministry_members_list_label({ ministry: 'Worship' }),
+    });
+  }
+
+  function lastQuery() {
+    const calls = listMinistryMembers.mock.calls;
+    return calls[calls.length - 1];
+  }
+
+  it('lists the members with Role badges, "Sem função", "você" and the level, and the server counts', async () => {
+    asAdmin();
+    renderWorkspace('/members');
+
+    const table = await membersTable();
+    expect(
+      screen.getByRole('link', { name: m.ministry_tab_members() }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(listMinistryMembers).toHaveBeenCalledWith(MINISTRY_ID, {});
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(
+      rows.map((row) => within(row).getAllByRole('gridcell').length),
+    ).toEqual([3, 3]);
+    const [ana, me] = rows as [HTMLElement, HTMLElement];
+    expect(within(ana).getByRole('rowheader')).toHaveTextContent('Ana Souza');
+    expect(within(ana).getByText('Baixo')).toBeVisible();
+    expect(
+      within(ana).getByText(`Vocal · ${m.people_role_archived()}`),
+    ).toBeVisible();
+    expect(
+      within(ana).getByText(m.ministry_access_level_volunteer()),
+    ).toBeVisible();
+    expect(within(ana).queryByText(m.ministry_members_you())).toBeNull();
+    expect(within(me).getByText(m.ministry_members_you())).toBeVisible();
+    expect(within(me).getByText(m.ministry_members_no_roles())).toBeVisible();
+    expect(
+      within(me).getByText(m.ministry_access_level_leader()),
+    ).toBeVisible();
+    expect(
+      within(me).getByRole('link', {
+        name: m.people_view_label({ name: 'Bruno Lima' }),
+      }),
+    ).toHaveAttribute('href', '/app/people/m-me');
+    expect(screen.getByTestId('ministry-members-total-chip')).toHaveTextContent(
+      '7',
+    );
+    expect(
+      screen.getByTestId('ministry-members-leaders-chip'),
+    ).toHaveTextContent('2');
+    expect(
+      screen.getByTestId('ministry-members-volunteers-chip'),
+    ).toHaveTextContent('5');
+  });
+
+  it('is open to the Ministry leader too', async () => {
+    asLeader();
+    renderWorkspace('/members');
+    expect(await membersTable()).toBeVisible();
+  });
+
+  it('sends the search to the server and keeps it in the URL', async () => {
+    asAdmin();
+    const user = userEvent.setup();
+    const { router } = renderWorkspace('/members');
+    await membersTable();
+
+    await user.type(
+      screen.getByRole('searchbox', {
+        name: m.ministry_members_filter_search(),
+      }),
+      '  ana ',
+    );
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([MINISTRY_ID, { search: 'ana' }]),
+    );
+    expect(router.state.location.search).toEqual({ search: 'ana' });
+  });
+
+  it('sends the level and Role filters to the server, offering the active Roles', async () => {
+    asAdmin();
+    listMinistryRoles.mockResolvedValue({
+      roles: [
+        { id: BASS, name: 'Baixo' },
+        { id: VOCALS, name: 'Vocal' },
+      ],
+    });
+    const user = userEvent.setup();
+    const { router } = renderWorkspace('/members');
+    await membersTable();
+
+    await user.click(screen.getByLabelText(m.ministry_members_filter_level()));
+    await user.click(
+      await screen.findByRole('option', {
+        name: m.ministry_access_level_leader(),
+      }),
+    );
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([MINISTRY_ID, { level: 'leader' }]),
+    );
+
+    await user.click(screen.getByLabelText(m.ministry_members_filter_role()));
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual([m.ministry_members_filter_all_roles(), 'Baixo', 'Vocal']);
+    await user.click(await screen.findByRole('option', { name: 'Vocal' }));
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([
+        MINISTRY_ID,
+        { level: 'leader', roleId: VOCALS },
+      ]),
+    );
+    expect(router.state.location.search).toEqual({
+      level: 'leader',
+      roleId: VOCALS,
+    });
+  });
+
+  it('restores the filters from the URL and drops malformed ones', async () => {
+    asAdmin();
+    renderWorkspace(`/members?search=ana&level=leader&roleId=${BASS}`);
+    await membersTable();
+    expect(listMinistryMembers).toHaveBeenCalledWith(MINISTRY_ID, {
+      search: 'ana',
+      level: 'leader',
+      roleId: BASS,
+    });
+
+    listMinistryMembers.mockClear();
+    renderWorkspace('/members?level=admin&roleId=nope');
+    await waitFor(() =>
+      expect(listMinistryMembers).toHaveBeenCalledWith(MINISTRY_ID, {}),
+    );
+  });
+
+  it("drops a Role filter that is not one of the Ministry's active Roles", async () => {
+    asAdmin();
+    listMinistryRoles.mockResolvedValue({
+      roles: [{ id: BASS, name: 'Baixo' }],
+    });
+    const { router } = renderWorkspace(
+      `/members?level=leader&roleId=${VOCALS}`,
+    );
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([MINISTRY_ID, { level: 'leader' }]),
+    );
+    expect(router.state.location.search).toEqual({ level: 'leader' });
+  });
+
+  it('says the Ministry has no one yet, with no clear-filters button', async () => {
+    asAdmin();
+    listMinistryMembers.mockResolvedValue(
+      membersPage({
+        items: [],
+        counts: { total: 0, leaders: 0, volunteers: 0 },
+      }),
+    );
+    renderWorkspace('/members');
+
+    expect(await screen.findByText(m.ministry_members_empty())).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: m.invitations_clear_filters() }),
+    ).toBeNull();
+  });
+
+  it('says no one matches the filters and clears them in one tap', async () => {
+    asAdmin();
+    listMinistryMembers.mockImplementation(
+      async (_id: string, params: Record<string, string>) =>
+        params.level ? membersPage({ items: [] }) : membersPage(),
+    );
+    const user = userEvent.setup();
+    const { router } = renderWorkspace('/members?level=leader');
+
+    expect(
+      await screen.findByText(m.ministry_members_empty_filtered()),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: m.invitations_clear_filters() }),
+    );
+    await membersTable();
+    expect(lastQuery()).toEqual([MINISTRY_ID, {}]);
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it('loads more pages by cursor', async () => {
+    asAdmin();
+    listMinistryMembers.mockImplementation(
+      async (_id: string, params: Record<string, string>) =>
+        params.cursor
+          ? membersPage({
+              items: [member({ id: 'm-zoe', name: 'Zoe Reis' })],
+            })
+          : membersPage({ nextCursor: 'next-1' }),
+    );
+    const user = userEvent.setup();
+    renderWorkspace('/members');
+    await membersTable();
+
+    await user.click(
+      screen.getByRole('button', { name: m.invitations_load_more() }),
+    );
+    expect(
+      await within(await membersTable()).findByText('Zoe Reis'),
+    ).toBeVisible();
+    expect(lastQuery()).toEqual([MINISTRY_ID, { cursor: 'next-1' }]);
+    expect(
+      screen.queryByRole('button', { name: m.invitations_load_more() }),
+    ).toBeNull();
+  });
+
+  it('opens the person from a phone card that shows the email', async () => {
+    asAdmin();
+    const user = userEvent.setup();
+    const { router } = renderWorkspace('/members');
+    await membersTable();
+
+    const cards = screen.getByTestId('ministry-members-mobile-list');
+    const card = within(cards).getByRole('link', { name: /Ana Souza/ });
+    // The email tells two people with one name apart on a phone too.
+    expect(within(card).getByText('m-ana@church.test')).toBeVisible();
+    await user.click(card);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/app/people/m-ana'),
+    );
+  });
+
+  it('offers a retry when the list fails to load', async () => {
+    asAdmin();
+    listMinistryMembers.mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    renderWorkspace('/members');
+
+    expect(
+      await screen.findByText(m.ministry_members_load_failed()),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+    expect(await membersTable()).toBeVisible();
   });
 });

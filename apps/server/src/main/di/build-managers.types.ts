@@ -35,6 +35,7 @@ export type Managers = Pick<
   | 'notificationManager'
   | 'invitationListManager'
   | 'peopleListManager'
+  | 'ministryMembersListManager'
   | 'setupProgressManager'
   | 'churchSettingsManager'
   | 'publicChurchProfileManager'

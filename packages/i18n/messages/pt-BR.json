@@ -1654,6 +1654,7 @@
   "error_swap_request_already_open": "Já existe um pedido de troca aberto nesta Escala.",
   "error_swap_request_not_open": "Este pedido de troca já foi encerrado.",
   "error_undo_window_closed": "Não dá mais para desfazer: o tempo para desfazer acabou.",
+  "error_swap_request_changed": "Não dá para desfazer: a escala mudou desde então.",
   "error_swap_request_reason_too_short": "O motivo precisa ter pelo menos {min} caracteres.",
   "error_swap_request_reason_too_short_generic": "O motivo é curto demais.",
   "error_swap_request_note_too_long": "O motivo pode ter no máximo {max} caracteres.",

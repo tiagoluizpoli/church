@@ -5,6 +5,7 @@ import type {
   ChurchId,
   MinistryId,
   SwapRequestId,
+  UndoKey,
   UserId,
   VolunteerId,
 } from '../../branded-ids';
@@ -18,7 +19,12 @@ import type {
 import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '@/domain/contracts/application/church-recipients';
+import type {
+  IUndoWindows,
+  UndoWindow,
+} from '@/domain/contracts/application/undo-window';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
@@ -48,6 +54,24 @@ export interface KeepSwapRequestCommand {
   reply?: string;
 }
 
+/** Undoes the caller's own close of a request within its undo window. */
+export interface UndoSwapRequestCommand {
+  churchId: ChurchId;
+  /** The leader or ChurchAdmin, already authorized for `ministryId`. */
+  userId: UserId;
+  ministryId: MinistryId;
+  swapRequestId: SwapRequestId;
+  /** The `undoKey` the close answered with. */
+  undoKey: UndoKey;
+}
+
+export interface RaisedInMinistryInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  raisedBy: UserId;
+  tx: TransactionContext;
+}
+
 /** Sets (or takes over) or clears the caller's "looking into it" mark. */
 export interface MarkSwapRequestCommand {
   churchId: ChurchId;
@@ -69,8 +93,18 @@ export interface ISwapRequestManager {
   raise(input: RaiseSwapRequestCommand): Promise<RaisedSwapRequest>;
   /** Closes the caller's open request as `withdrawn`; never touches the Assignment or notifies. */
   withdraw(input: WithdrawSwapRequestCommand): Promise<void>;
-  /** Closes the open request as `kept` and enqueues N8; never touches the Assignment. */
-  keep(input: KeepSwapRequestCommand): Promise<void>;
+  /**
+   * Closes the open request as `kept` and holds N8 under a new undo window,
+   * which it answers with; never touches the Assignment.
+   */
+  keep(input: KeepSwapRequestCommand): Promise<UndoWindow>;
+  /**
+   * Reopens a request the caller closed, as it was before (reason, raise time,
+   * mark), and cancels its held Notifications, in one transaction. Only the
+   * closer, only within the window (`UndoWindowClosedError`), and only while
+   * the Assignment is unchanged since (`SwapRequestChangedError`).
+   */
+  undo(input: UndoSwapRequestCommand): Promise<void>;
   /** Marks an open request as looked into by the caller, taking it over; sends nothing. */
   mark(input: MarkSwapRequestCommand): Promise<void>;
   /** Clears the caller's own mark on an open request; another's mark is left as is. Sends nothing. */
@@ -119,6 +153,8 @@ export interface DbSwapRequestManagerDependencies {
   volunteerRepo: VolunteerRepository;
   recipients: IChurchRecipients;
   notifications: IChurchNotifications;
+  undoWindows: IUndoWindows;
+  auditRepo: AssignmentAuditRepository;
   authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
   unitOfWork: UnitOfWork;
   config: AppConfig;

@@ -17,6 +17,7 @@ import { ChurchRecipients } from '@/application/church-recipients';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import {
   AssignmentId,
   ChurchId,
@@ -34,6 +35,7 @@ import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-gene
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
@@ -480,6 +482,11 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db }),
     }),
+    undoWindows: new UndoWindows({
+      outboxRepository: new DrizzleOutboxRepository({ db: db }),
+      config: appConfig,
+    }),
+    auditRepo: new DrizzleAssignmentAuditRepository({ db: db }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),

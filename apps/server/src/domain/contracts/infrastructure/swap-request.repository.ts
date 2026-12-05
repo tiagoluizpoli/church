@@ -5,6 +5,7 @@ import type {
   CycleId,
   MinistryId,
   SwapRequestId,
+  UndoKey,
   UserId,
 } from '../../branded-ids';
 import type {
@@ -12,6 +13,7 @@ import type {
   SwapRequest,
 } from '../../entities/swap-request';
 import type { TransactionContext } from './transaction-context';
+import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 export interface CreateSwapRequestInput {
   swapRequest: SwapRequest;
@@ -45,6 +47,12 @@ export interface CloseOpenSwapRequestByIdInput
   status: ClosedSwapRequestStatus;
   closedBy: UserId;
   reply?: string;
+  /** The window the close can be undone in; kept on the request until undone. */
+  undo?: UndoWindow;
+}
+
+export interface ReopenUndoneSwapRequestInput extends FindSwapRequestByIdInput {
+  undoKey: UndoKey;
 }
 
 export interface ListLeaderSwapRequestsInput {
@@ -107,6 +115,12 @@ export interface SwapRequestRepository {
   findById(input: FindSwapRequestByIdInput): Promise<SwapRequest | null>;
   /** Closes this request only while it is still open; false when a concurrent close won. Never deletes. */
   closeOpenById(input: CloseOpenSwapRequestByIdInput): Promise<boolean>;
+  /**
+   * Undoes a close: reopens the request whose close carries `undoKey`, keeping
+   * its reason, raise time and mark and clearing the outcome, reply and window.
+   * False when its close no longer carries that key.
+   */
+  reopenUndone(input: ReopenUndoneSwapRequestInput): Promise<boolean>;
   /** Marks a still-open request as looked into by `userId`, taking it over; false when it is not open. */
   setMarkIfOpen(input: SetSwapRequestMarkInput): Promise<boolean>;
   /** Clears the mark of a still-open request only when `userId` holds it; false when it is not open. */

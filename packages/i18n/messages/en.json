@@ -1654,6 +1654,7 @@
   "error_swap_request_already_open": "There is already an open swap request on this Assignment.",
   "error_swap_request_not_open": "This swap request is already closed.",
   "error_undo_window_closed": "Too late to undo: the time to undo this has ended.",
+  "error_swap_request_changed": "Can’t undo: the schedule has changed since.",
   "error_swap_request_reason_too_short": "The reason needs at least {min} characters.",
   "error_swap_request_reason_too_short_generic": "The reason is too short.",
   "error_swap_request_note_too_long": "The reason can be at most {max} characters.",

@@ -27,11 +27,13 @@ import { ChurchRecipients } from '@/application/church-recipients';
 import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
 import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
 import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
@@ -103,6 +105,11 @@ function makeManager(
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
     }),
+    undoWindows: new UndoWindows({
+      outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      config: appConfig,
+    }),
+    auditRepo: new DrizzleAssignmentAuditRepository({ db: database }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),
@@ -511,6 +518,30 @@ describe('The caller’s swap request state on the Assignment detail', () => {
       reply: null,
       raisedAt: again.json().raisedAt,
       keptAt: kept?.closedAt?.toISOString(),
+    });
+  });
+
+  it('still reads a kept request as sent until its undo window ends', async () => {
+    const { mine } = await seedGraph();
+    const raised = (await raise(mine.id)).json();
+    await closeAs('kept', 'Preciso de você');
+    await db.update(swapRequest).set({
+      undoKey: '99999999-9999-4999-8999-999999999999',
+      undoEndsAt: new Date(Date.now() + 60_000),
+    });
+    expect(await detail(mine.id)).toEqual({
+      id: raised.id,
+      status: 'open',
+      note: REASON,
+      reply: null,
+      raisedAt: raised.raisedAt,
+      keptAt: null,
+    });
+
+    await db.update(swapRequest).set({ undoEndsAt: new Date(Date.now() - 1) });
+    expect(await detail(mine.id)).toMatchObject({
+      status: 'kept',
+      reply: 'Preciso de você',
     });
   });
 

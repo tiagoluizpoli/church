@@ -371,6 +371,8 @@ export function buildManagers({
         volunteerRepository,
       }),
       notifications,
+      undoWindows,
+      auditRepo: assignmentAuditRepository,
       authorityManager,
       unitOfWork,
       config,

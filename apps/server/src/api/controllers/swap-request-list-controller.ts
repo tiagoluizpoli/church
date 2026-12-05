@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UndoKey } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
@@ -17,7 +18,9 @@ import {
   keepSwapRequestBodySchema,
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
+  undoSwapRequestBodySchema,
 } from '../dtos/swap-request.dto';
+import { undoWindowResponseSchema } from '../dtos/undo-window.dto';
 import type {
   MarkRouteDocs,
   SetMarkInput,
@@ -107,12 +110,53 @@ export class SwapRequestListController implements FastifyController {
           summary:
             'Keep the Volunteer on the Assignment and answer the request',
           description:
-            'Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.',
+            'Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once its undo window ends; answers that window. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.',
           params: z.object({
             ministryId: ministryIdSchema,
             swapRequestId: swapRequestIdSchema,
           }),
           body: keepSwapRequestBodySchema,
+          response: {
+            200: undoWindowResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+          },
+        },
+      },
+      async (request) => {
+        const { ministryId, swapRequestId } = request.params;
+        const body = request.body;
+        const { churchId, userId } = request;
+        await assertManagedMinistry({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        return this.swapRequestManager.keep({
+          churchId,
+          userId,
+          ministryId,
+          swapRequestId,
+          reply: body.reply,
+        });
+      },
+    );
+
+    app.post(
+      '/:ministryId/swap-requests/:swapRequestId/undo',
+      {
+        schema: {
+          tags: ['swap-requests'],
+          operationId: 'undoSwapRequest',
+          summary: 'Undo the caller’s keep of a Swap request',
+          description:
+            'Within the undo window a keep answered, reopens the request as it was (reason, raise time and mark kept; outcome and reply cleared) and cancels its held answer, so the Volunteer is never told. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since. A refusal changes nothing.',
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
+          body: undoSwapRequestBodySchema,
           response: {
             204: z.null(),
             ...authErrorResponses,
@@ -123,19 +167,18 @@ export class SwapRequestListController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId, swapRequestId } = request.params;
-        const body = request.body;
         const { churchId, userId } = request;
         await assertManagedMinistry({
           authorityGuard: this.authorityGuard,
           request,
           ministryId,
         });
-        await this.swapRequestManager.keep({
+        await this.swapRequestManager.undo({
           churchId,
           userId,
           ministryId,
           swapRequestId,
-          reply: body.reply,
+          undoKey: UndoKey.from(request.body.undoKey),
         });
         return reply.status(204).send(null);
       },

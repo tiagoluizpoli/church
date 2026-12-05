@@ -1,6 +1,6 @@
 import { instantSchema } from '@church/time';
 import { z } from 'zod';
-import { cycleIdSchema } from './id.dto';
+import { cycleIdSchema, idSchema } from './id.dto';
 
 // The note's maximum length is enforced by the domain (400 naming the limit),
 // not here: a schema violation would answer 422.
@@ -11,6 +11,10 @@ export const raiseSwapRequestBodySchema = z.object({
 // No length limit: none was decided; whitespace-only is trimmed to absent by the use case.
 export const keepSwapRequestBodySchema = z.object({
   reply: z.string().optional(),
+});
+
+export const undoSwapRequestBodySchema = z.object({
+  undoKey: idSchema,
 });
 
 export const swapRequestResponseSchema = z.object({

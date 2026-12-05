@@ -1041,6 +1041,12 @@ export class DbVolunteerManager implements IVolunteerManager {
       this.swapRequestRepo.findLatestKeptAt({ churchId, assignmentId }),
     ]);
 
+    // Still in its undo window, the answer is not told yet: it reads as sent.
+    const untoldUntil = latestSwapRequest?.undoWindow?.endsAt;
+    const untold =
+      untoldUntil !== undefined &&
+      compareInstants({ left: untoldUntil, right: nowInstant() }) > 0;
+
     return {
       assignmentId: assignment.id as string,
       eventId: event.id as string,
@@ -1063,9 +1069,11 @@ export class DbVolunteerManager implements IVolunteerManager {
               at: nowInstant(),
             })
               ? 'expired'
-              : latestSwapRequest.status,
+              : untold
+                ? 'open'
+                : latestSwapRequest.status,
             note: latestSwapRequest.note ?? null,
-            reply: latestSwapRequest.reply ?? null,
+            reply: untold ? null : (latestSwapRequest.reply ?? null),
             raisedAt: latestSwapRequest.raisedAt,
             keptAt,
           }

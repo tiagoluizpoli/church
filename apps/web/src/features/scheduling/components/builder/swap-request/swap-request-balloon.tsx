@@ -46,7 +46,7 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       data-testid="swap-request-tag"
       {...props}
       className={cn(
-        'radius-control inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-meter-warning/25 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
+        'radius-control inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap border border-meter-warning/60 bg-meter-warning/15 px-1.5 py-0.5 font-medium text-foreground text-xs leading-none hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2',
         className,
       )}
     >
@@ -54,7 +54,7 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       {m.swap_board_tag({ soon })}
       {looking ? (
         <span className="inline-flex items-center gap-0.5 text-muted-foreground">
-          <Eye className="ml-0.5 size-3" aria-hidden />
+          <Eye className="size-3" aria-hidden />
           {looking.isMine ? m.swap_board_tag_you() : looking.name}
         </span>
       ) : null}
@@ -68,7 +68,7 @@ function BalloonContent({ request }: SwapRequestProps) {
     <PopoverContent
       side="bottom"
       align="start"
-      className="w-[22rem] gap-3 p-4 text-sm"
+      className="w-80 gap-3 p-4 text-sm"
     >
       <div className="flex items-start justify-between gap-2">
         <PopoverTitle className="font-semibold text-base">
@@ -176,7 +176,7 @@ export function SwapRequestNextButton({
     >
       <ArrowLeftRight aria-hidden />
       {m.builder_header_swap_requests()}
-      <span className="radius-control bg-meter-warning/20 px-1.5 font-semibold tabular-nums">
+      <span className="radius-control bg-meter-warning/15 px-1.5 font-semibold tabular-nums">
         {openRequests.length}
       </span>
       {m.swap_board_next()}

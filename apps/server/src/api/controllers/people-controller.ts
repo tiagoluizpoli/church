@@ -22,6 +22,7 @@ import {
   changeMinistryAccessBodySchema,
   churchAccessChangeBodySchema,
   churchAccessChangeResponseSchema,
+  endMinistryMembershipBodySchema,
   endMinistryMembershipResponseSchema,
   membershipOutcomeMapper,
   ministryMembershipChangeResponseSchema,
@@ -216,8 +217,9 @@ export class PeopleController implements FastifyController {
           operationId: 'endMinistryMembership',
           summary: 'Remove a member from a Ministry',
           description:
-            'End one active Ministry Membership: it becomes inactive with leftAt, keeping its Roles, past Assignments and answers as history, and its actionable AvailabilityChecks are withdrawn. A ChurchAdmin removes anyone; a Ministry leader removes volunteer-level members of a Ministry they lead, never a leader or themselves. Refused while an upcoming Assignment depends on the membership, with every such Assignment. Church Membership, the Volunteer profile and other Ministries are unchanged; rejoining is a new Ministry Invitation.',
+            'End one active Ministry Membership: it becomes inactive with leftAt, keeping its Roles, past Assignments and answers as history, and its actionable AvailabilityChecks are withdrawn. A ChurchAdmin removes anyone; a Ministry leader removes volunteer-level members of a Ministry they lead, never a leader or themselves. Refused while an upcoming Assignment depends on the membership, with every such Assignment. Church Membership, the Volunteer profile and other Ministries are unchanged; rejoining is a new add to the Ministry. The person is told by bell and email, with the optional message (trimmed, at most 500 characters, blank means none), unless they removed themselves.',
           params: ministryMembershipParamsSchema,
+          body: endMinistryMembershipBodySchema,
           response: {
             200: endMinistryMembershipResponseSchema,
             ...authErrorResponses,
@@ -244,6 +246,7 @@ export class PeopleController implements FastifyController {
             actorId,
             memberId,
             membershipId,
+            message: request.body?.message || undefined,
           });
         return reply.send(membershipOutcomeMapper.toResponse(outcome));
       },

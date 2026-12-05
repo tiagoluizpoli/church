@@ -116,6 +116,12 @@ export const ministryMembershipParamsSchema = z.object({
   membershipId: idSchema,
 });
 
+/** The remover's optional note; blank after trimming means none. */
+export const endMinistryMembershipBodySchema = z
+  .object({ message: z.string().trim().max(500).optional() })
+  // A DELETE without a body arrives as null.
+  .nullish();
+
 /** Far above any Ministry's Role catalog; only bounds the request. */
 const MAX_ROLE_IDS_PER_REQUEST = 200;
 

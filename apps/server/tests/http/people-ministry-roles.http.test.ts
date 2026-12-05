@@ -141,6 +141,7 @@ beforeAll(async () => {
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
+      notifications,
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,
@@ -1858,14 +1859,17 @@ interface RemoveInput {
   member: string;
   membership: string;
   locale?: string;
+  /** The request body; absent sends none, as older clients do. */
+  body?: unknown;
 }
 
-function removeFrom({ as, member, membership, locale }: RemoveInput) {
+function removeFrom({ as, member, membership, locale, body }: RemoveInput) {
   return app.inject({
     method: 'DELETE',
     url: `/api/v1/people/${memberId(member)}/ministry-memberships/${membership}`,
     headers: as ? { [USER_HEADER]: as } : {},
     cookies: locale ? { [testLocale.localeCookieName]: locale } : {},
+    ...(body === undefined ? {} : { payload: body as never }),
   });
 }
 
@@ -1928,6 +1932,147 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       timestamp: new Date(NOW),
     });
     expect(rows[0]?.correlationId.length).toBeGreaterThan(0);
+  });
+
+  describe('telling the removed person', () => {
+    const removed = (data: Record<string, unknown>, userId = 'kim') =>
+      expect.objectContaining({
+        kind: 'ministry_removed',
+        to: [{ userId, churchId: CHURCH_A }],
+        data,
+      });
+    const removedCalls = () =>
+      notifications.enqueue.mock.calls.filter(
+        ([input]) => input.kind === 'ministry_removed',
+      );
+
+    it('enqueues "removed" with identifiers only when no message is written', async () => {
+      const res = await removeFrom({
+        as: 'ada',
+        member: 'kim',
+        membership: ws('kim'),
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(removedCalls()).toHaveLength(1);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        removed({
+          membershipId: ws('kim'),
+          ministryId: f.worship,
+          actorId: 'ada',
+        }),
+      );
+      expect(removedCalls()[0]?.[0].data).not.toHaveProperty('message');
+    });
+
+    it('carries the remover’s message, trimmed', async () => {
+      const res = await removeFrom({
+        as: 'lea',
+        member: 'val',
+        membership: ws('val'),
+        body: { message: '  Obrigado por tudo, Val.  ' },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        removed(
+          {
+            membershipId: ws('val'),
+            ministryId: f.worship,
+            actorId: 'lea',
+            message: 'Obrigado por tudo, Val.',
+          },
+          'val',
+        ),
+      );
+    });
+
+    it('treats an empty or blank message as none', async () => {
+      for (const [key, message] of [
+        ['kim', ''],
+        ['val', ' \n\t '],
+      ] as const) {
+        const res = await removeFrom({
+          as: 'ada',
+          member: key,
+          membership: ws(key),
+          body: { message },
+        });
+        expect(res.statusCode, key).toBe(200);
+      }
+      const calls = removedCalls();
+      expect(calls).toHaveLength(2);
+      for (const [input] of calls) {
+        expect(input.data).not.toHaveProperty('message');
+      }
+    });
+
+    it('bounds the message at 500 characters, refusing a longer one and removing nothing', async () => {
+      const longest = 'a'.repeat(500);
+      const tooLong = await removeFrom({
+        as: 'ada',
+        member: 'val',
+        membership: ws('val'),
+        body: { message: `${longest}a` },
+      });
+      expect(tooLong.statusCode).toBe(422);
+      expect(tooLong.json().error).toBe('VALIDATION_ERROR');
+      expect(await membershipRow(ws('val'))).toMatchObject({
+        status: 'active',
+      });
+      expect(removedCalls()).toHaveLength(0);
+
+      const atLimit = await removeFrom({
+        as: 'ada',
+        member: 'val',
+        membership: ws('val'),
+        body: { message: ` ${longest} ` },
+      });
+      expect(atLimit.statusCode).toBe(200);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        removed(
+          {
+            membershipId: ws('val'),
+            ministryId: f.worship,
+            actorId: 'ada',
+            message: longest,
+          },
+          'val',
+        ),
+      );
+    });
+
+    it('sends nothing when an admin removes themselves', async () => {
+      await serves({
+        key: 'ada',
+        ministryId: f.kids,
+        level: 'volunteer',
+        roleIds: [f.teacher],
+      });
+      const own = memberships.get(`ada:${f.kids}`) ?? '';
+
+      const res = await removeFrom({
+        as: 'ada',
+        member: 'ada',
+        membership: own,
+        body: { message: 'Saindo' },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(removedCalls()).toHaveLength(0);
+    });
+
+    it('sends nothing when the removal is refused', async () => {
+      const res = await removeFrom({
+        as: 'lea',
+        member: 'pia',
+        membership: ws('pia'),
+        body: { message: 'Tchau' },
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(removedCalls()).toHaveLength(0);
+    });
   });
 
   describe('authority and scope', () => {

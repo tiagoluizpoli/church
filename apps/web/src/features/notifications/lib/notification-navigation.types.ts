@@ -2,6 +2,7 @@ import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAP
 
 export type NotificationNavigationTarget =
   | { to: '/app/notifications' }
+  | { to: '/app' }
   | { to: '/app/my-schedule' }
   | { to: '/app/my-schedule/$assignmentId'; params: { assignmentId: string } }
   | { to: '/app/availability' }

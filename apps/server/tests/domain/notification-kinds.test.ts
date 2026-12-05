@@ -17,6 +17,7 @@ describe('notification kinds', () => {
       'event_cancelled',
       'event_changed',
       'ministry_invitation',
+      'ministry_removed',
       'schedule_published',
       'schedule_updated',
       'swap_request',
@@ -167,6 +168,71 @@ describe('Swap request cover kinds', () => {
       churchName: 'Igreja',
       actionUrl: 'https://app.church.test/app/my-schedule/x',
     });
+  });
+});
+
+describe('Removed from a Ministry kind', () => {
+  const identity = { churchLogoUrl: null, churchAccent: '#112233' };
+  const ids = {
+    membershipId: '55555555-5555-4555-8555-555555555555',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+  };
+  const actorId = 'user-ada';
+
+  it('enqueues identifiers and the optional message only, never display facts', () => {
+    expect(
+      notificationRequestDataSchemas.ministry_removed.parse({
+        ...ids,
+        actorId,
+        message: 'Obrigado por tudo',
+        ministryName: 'Louvor',
+        actorName: 'Ada',
+        ...identity,
+      }),
+    ).toEqual({ ...ids, actorId, message: 'Obrigado por tudo', ...identity });
+    expect(
+      notificationRequestDataSchemas.ministry_removed.parse({
+        ...ids,
+        actorId,
+        ...identity,
+      }),
+    ).toEqual({ ...ids, actorId, ...identity });
+    expect(() =>
+      notificationRequestDataSchemas.ministry_removed.parse({
+        ...ids,
+        actorId,
+      }),
+    ).toThrow();
+    expect(() =>
+      notificationRequestDataSchemas.ministry_removed.parse({
+        ...ids,
+        ...identity,
+      }),
+    ).toThrow();
+  });
+
+  it('stores the Ministry and remover names resolved at delivery, with the message optional', () => {
+    const stored = { ...ids, ministryName: 'Louvor', actorName: 'Ada' };
+    expect(notificationKindDataSchemas.ministry_removed.parse(stored)).toEqual(
+      stored,
+    );
+    expect(
+      notificationDeliveryFactsSchemas.ministry_removed.parse({
+        ...stored,
+        message: 'Obrigado',
+        churchName: 'Igreja',
+        actionUrl: 'https://app.church.test/app',
+      }),
+    ).toEqual({
+      ...stored,
+      message: 'Obrigado',
+      churchName: 'Igreja',
+      actionUrl: 'https://app.church.test/app',
+    });
+    const { actorName: _actor, ...withoutActor } = stored;
+    expect(() =>
+      notificationKindDataSchemas.ministry_removed.parse(withoutActor),
+    ).toThrow();
   });
 });
 

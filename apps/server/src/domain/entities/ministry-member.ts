@@ -33,3 +33,21 @@ export interface MinistryMembersPage {
   nextCursor?: string;
   counts: MinistryMembersCounts;
 }
+
+/** A Church Member with no active Ministry Membership in the Ministry; `id` is the Church Membership id. */
+export interface MinistryCandidate {
+  id: string;
+  name: string;
+  email: string;
+  /** The row is the caller. */
+  isSelf: boolean;
+  /** Holds an active Volunteer profile in another Church, which is never named. */
+  volunteersInAnotherChurch: boolean;
+}
+
+export interface MinistryCandidatesPage {
+  items: MinistryCandidate[];
+  nextCursor?: string;
+  /** Whether anyone at all could be added, whatever the search and cursor. */
+  hasCandidates: boolean;
+}

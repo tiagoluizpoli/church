@@ -86,15 +86,17 @@ export interface InvitationResource {
   ministryAccessLevel?: MinistryAccessLevel;
 }
 
-/** What a `manage` request does to one Ministry Membership. */
+/** What a `manage` request does to one Ministry Membership; `add` creates it at the stated level. */
 export type MinistryMembershipOperation =
+  | 'add'
   | 'changeLevel'
   | 'editRoles'
   | 'endMembership';
 
 /**
  * One Ministry Membership being managed, with the stored facts the rules are
- * target-aware about: whose it is and its current Ministry Access Level.
+ * target-aware about: whose it is and its current Ministry Access Level (for
+ * an `add`, the level it is created at).
  */
 export interface MinistryMembershipResource {
   type: 'ministryMembership';

@@ -1,6 +1,8 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import type {
+  MinistryCandidatesKeyInput,
   MinistryMembersKeyInput,
+  UseMinistryCandidatesInput,
   UseMinistryMembersInput,
 } from '@/features/ministries/ministry-members-queries.types';
 import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
@@ -37,5 +39,40 @@ export function useMinistryMembers({
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+/** Who could be added to the Ministry, beneath its members key so a refresh of one refreshes both. */
+export function ministryCandidatesQueryKey({
+  churchId,
+  ministryId,
+  search,
+}: MinistryCandidatesKeyInput) {
+  return [
+    ...ministryMembersQueryKey({ churchId, ministryId }),
+    'candidates',
+    search ?? '',
+  ] as const;
+}
+
+/** Name-ordered pages of the Church Members not in the Ministry; the search runs on the server. */
+export function useMinistryCandidates({
+  ministryId,
+  search,
+  enabled,
+}: UseMinistryCandidatesInput) {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  const params = search ? { search } : {};
+  return useInfiniteQuery({
+    queryKey: ministryCandidatesQueryKey({ churchId, ministryId, search }),
+    placeholderData: keepPreviousData,
+    queryFn: ({ pageParam }) =>
+      adminApi.listMinistryAddCandidates(
+        ministryId,
+        pageParam ? { ...params, cursor: pageParam } : params,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled,
   });
 }

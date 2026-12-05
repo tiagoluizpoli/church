@@ -3,6 +3,8 @@ import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
+  AddToMinistryOutcome,
+  AddToMinistryRequest,
   ChangeMinistryAccessRequest,
   DbMinistryMembershipManagerDependencies,
   EndMinistryMembershipOutcome,
@@ -20,10 +22,12 @@ import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/
 import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
 import { InvalidMinistryRoleError } from '../domain/errors/invalid-ministry-role';
 import { MinistryMembershipInactiveError } from '../domain/errors/ministry-membership-inactive';
 import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-required';
 import { UpcomingAssignmentsError } from '../domain/errors/upcoming-assignments';
+import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 
 /** Compares sets: order and duplicate ids never make a change. */
 function roleDifference({ held, requested }: RoleDifferenceInput) {
@@ -41,7 +45,8 @@ function roleDifference({ held, requested }: RoleDifferenceInput) {
  * the Assignment guard are all read fresh after any wait.
  *
  * Lock order: Church (NO KEY UPDATE) → Volunteer profile → Ministry
- * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE).
+ * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE). An add
+ * locks the Ministry (SHARE) where a change locks the membership.
  */
 export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly authorityManager: IAuthorityManager;
@@ -65,6 +70,83 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     this.roleRepository = roleRepository;
     this.notifications = notifications;
     this.unitOfWork = unitOfWork;
+  }
+
+  addToMinistry({
+    churchId,
+    actorId,
+    memberId,
+    ministryId,
+    accessLevel,
+    roleIds,
+  }: AddToMinistryRequest): Promise<AddToMinistryOutcome> {
+    return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      const target = await this.membershipRepository.lockAddTarget({
+        churchId,
+        memberId,
+        ministryId,
+        tx,
+      });
+      if (!target) return { kind: 'not-found' };
+      const decision =
+        await this.authorityManager.decideManageMinistryMembership({
+          churchId,
+          userId: actorId,
+          target: {
+            ministryId,
+            subjectUserId: target.subjectUserId,
+            ministryAccessLevel: accessLevel,
+            operation: 'add',
+          },
+          tx,
+        });
+      if (!decision.allowed) {
+        // A refused level inside the actor's visible scope is 403; anything else hides it.
+        return decision.reason === 'INSUFFICIENT_ACCESS_LEVEL'
+          ? { kind: 'forbidden' }
+          : { kind: 'not-found' };
+      }
+      if (target.alreadyMember) throw new AlreadyMinistryMemberError();
+      // Only the person can start a Volunteer Transfer (ADR-0019).
+      if (!target.volunteerId && target.volunteersInAnotherChurch) {
+        throw new VolunteersInAnotherChurchError();
+      }
+
+      const granted = [...new Set(roleIds)];
+      if (accessLevel === 'volunteer' && granted.length === 0) {
+        throw new MinistryRoleRequiredError();
+      }
+      await this.lockGrantableRoles({
+        churchId,
+        ministryId,
+        addedRoleIds: granted,
+        tx,
+      });
+      const membershipId = await this.membershipRepository.addMembership({
+        churchId,
+        actorId,
+        target,
+        accessLevel,
+        roleIds: granted,
+        correlationId: crypto.randomUUID(),
+        changedAt: toDate({ instant: now() }),
+        tx,
+      });
+      const roles = await this.membershipRepository.listRoles({
+        churchId,
+        membershipId,
+        tx,
+      });
+      return {
+        kind: 'applied',
+        memberId,
+        membershipId,
+        ministry: { id: target.ministryId, name: target.ministryName },
+        ministryAccessLevel: accessLevel,
+        roles,
+      };
+    });
   }
 
   setMinistryRoles({
@@ -106,7 +188,12 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         return { ...applied, roles, changed: false };
       }
 
-      await this.lockGrantableRoles({ churchId, target, addedRoleIds, tx });
+      await this.lockGrantableRoles({
+        churchId,
+        ministryId: target.ministryId,
+        addedRoleIds,
+        tx,
+      });
       if (target.ministryAccessLevel === 'volunteer' && requested.size === 0) {
         throw new MinistryRoleRequiredError();
       }
@@ -183,7 +270,12 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         };
       }
 
-      await this.lockGrantableRoles({ churchId, target, addedRoleIds, tx });
+      await this.lockGrantableRoles({
+        churchId,
+        ministryId: target.ministryId,
+        addedRoleIds,
+        tx,
+      });
       // A demotion needs an active Role to land on; an unchanged volunteer keeps the plain "any Role" rule.
       const demoting =
         accessLevel === 'volunteer' && target.ministryAccessLevel === 'leader';
@@ -315,13 +407,13 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   /** Only active Roles of the target's Ministry are grantable; the share lock waits out a concurrent archive. */
   private async lockGrantableRoles({
     churchId,
-    target,
+    ministryId,
     addedRoleIds,
     tx,
   }: LockGrantableRolesInput): Promise<void> {
     const grantable = await this.roleRepository.lockActiveForUse({
       churchId,
-      ministryId: target.ministryId,
+      ministryId,
       roleIds: addedRoleIds,
       tx,
     });

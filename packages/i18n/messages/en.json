@@ -811,7 +811,6 @@
   "shift_split_span_outside_block": "This Shift must lie within the Time block ({range}).",
   "shift_split_span_overlap": "This Shift must start after the previous one ends.",
   "shift_split_fix_times": "Fix the Shift times to enter people needed.",
-  "invitations_details": "Details",
   "invitations_stat_pending": "Pending",
   "invitations_stat_expired": "Expired",
   "invitations_empty_expired": "No expired invitations.",
@@ -819,8 +818,6 @@
   "invitations_empty_declined": "No declined invitations.",
   "invitations_empty_revoked": "No revoked invitations.",
   "invitations_column_status": "Status",
-  "invitations_expand_label": "Show details for {email}",
-  "invitations_collapse_label": "Hide details for {email}",
   "invitations_actions_label": "Actions for the invitation to {email}",
   "invitations_fact_inviter": "Invited by",
   "invitations_fact_created": "Created",
@@ -2564,5 +2561,15 @@
   "export_draft_notice": "This schedule was never published, so the file is marked as a draft and shows empty spots.",
   "export_unsent_changes": "Some changes haven't been sent to the volunteers yet",
   "export_duplicate_names_title": "Two volunteers with the same name",
-  "my_schedule_ministry_next": "Next date"
+  "my_schedule_ministry_next": "Next date",
+  "invitation_page_loading": "Loading invitation…",
+  "invitation_page_not_found": "Invitation not found",
+  "invitation_page_not_found_description": "It may not exist or may be outside your reach.",
+  "invitation_page_back": "Back to Invitations",
+  "invitation_page_load_failed": "Couldn't load the invitation.",
+  "invitation_page_facts_label": "Invitation details",
+  "invitation_fact_expires": "Expires",
+  "invitation_fact_last_resent": "Last resent",
+  "invitation_never_resent": "Never resent",
+  "invitations_open_label": "Open the invitation for {email}"
 }

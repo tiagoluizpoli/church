@@ -186,18 +186,18 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
         hasText: journey.volunteerEmail,
       });
       await expect(row).toContainText(m.invitations_status_accepted({}, PT));
-      // The Role sits in the row's expandable details.
+      // The Role sits on the invitation's own page, which the row opens.
       await row
-        .getByRole('button', {
-          name: m.invitations_expand_label(
-            { email: journey.volunteerEmail },
-            PT,
-          ),
+        .getByRole('link', {
+          name: m.invitations_open_label({ email: journey.volunteerEmail }, PT),
         })
         .click();
+      await expect(leaderPage).toHaveURL(
+        /\/app\/people\/invitations\/ministry\/[0-9a-f-]+$/,
+      );
       await expect(
-        leaderPage.getByRole('grid', {
-          name: m.invitations_list_label({}, PT),
+        leaderPage.getByRole('region', {
+          name: m.invitation_page_facts_label({}, PT),
         }),
       ).toContainText(worship.roles.usher.name);
     } finally {

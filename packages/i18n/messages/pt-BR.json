@@ -811,7 +811,6 @@
   "shift_split_span_outside_block": "Este Turno deve ficar dentro do Horário ({range}).",
   "shift_split_span_overlap": "Este Turno deve começar depois que o anterior terminar.",
   "shift_split_fix_times": "Corrija os horários dos Turnos para informar as pessoas necessárias.",
-  "invitations_details": "Detalhes",
   "invitations_stat_pending": "Pendentes",
   "invitations_stat_expired": "Expirados",
   "invitations_empty_expired": "Nenhum convite expirado.",
@@ -819,8 +818,6 @@
   "invitations_empty_declined": "Nenhum convite recusado.",
   "invitations_empty_revoked": "Nenhum convite revogado.",
   "invitations_column_status": "Situação",
-  "invitations_expand_label": "Mostrar detalhes de {email}",
-  "invitations_collapse_label": "Ocultar detalhes de {email}",
   "invitations_actions_label": "Ações do convite para {email}",
   "invitations_fact_inviter": "Convidado por",
   "invitations_fact_created": "Criado em",
@@ -2564,5 +2561,15 @@
   "export_draft_notice": "Esta escala nunca foi publicada, então o arquivo sai marcado como Rascunho e mostra as vagas.",
   "export_unsent_changes": "Há mudanças ainda não enviadas aos voluntários",
   "export_duplicate_names_title": "Dois voluntários com o mesmo nome",
-  "my_schedule_ministry_next": "Próxima data"
+  "my_schedule_ministry_next": "Próxima data",
+  "invitation_page_loading": "Carregando convite…",
+  "invitation_page_not_found": "Convite não encontrado",
+  "invitation_page_not_found_description": "Ele pode não existir ou não estar ao seu alcance.",
+  "invitation_page_back": "Voltar para Convites",
+  "invitation_page_load_failed": "Não foi possível carregar o convite.",
+  "invitation_page_facts_label": "Detalhes do convite",
+  "invitation_fact_expires": "Expira em",
+  "invitation_fact_last_resent": "Último reenvio",
+  "invitation_never_resent": "Nunca reenviado",
+  "invitations_open_label": "Abrir o convite para {email}"
 }

@@ -1,0 +1,34 @@
+/* The sidebar's group headings, Gestão guide line and rail lines (DESIGN.md, Navigation). Loaded with
+   the app shell's route chunk, out of the entry stylesheet's budget. Unlayered: no utility on these
+   elements sets the same properties. */
+.nav-heading {
+  color: color-mix(in oklab, var(--sidebar-foreground) 72%, transparent);
+}
+.nav-subheading {
+  color: color-mix(in oklab, var(--sidebar-foreground) 64%, transparent);
+  padding-left: 2.875rem;
+}
+.nav-sublist {
+  border-left: 1px solid var(--sidebar-border);
+  margin-left: 1.375rem;
+  padding-left: 0.25rem;
+}
+[data-nav-variant="drawer"] .nav-subheading {
+  padding-left: 4rem;
+}
+[data-nav-variant="drawer"] .nav-sublist {
+  margin-left: 2.125rem;
+  padding-left: 0.5rem;
+}
+/* Weaker than the current item's primary tint. */
+.nav-item:hover {
+  background-color: color-mix(in oklab, var(--sidebar-accent) 60%, transparent);
+}
+.nav-rule {
+  border-color: color-mix(in oklab, var(--sidebar-border) 70%, transparent);
+  margin: 0.375rem 0.875rem;
+}
+.nav-rule-strong {
+  border-color: var(--sidebar-border);
+  margin: 0.5rem 0.25rem;
+}

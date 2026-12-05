@@ -333,13 +333,22 @@ export interface MinistryMembershipAddedDetails {
   createdVolunteerProfile: boolean;
 }
 
+/** `ministry_membership_add_undone` details: the membership an add made, deleted within its undo window, and whether its Volunteer profile went too. */
+export interface MinistryMembershipAddUndoneDetails {
+  churchMembershipId: string;
+  ministryMembershipId: string;
+  ministryId: string;
+  removedVolunteerProfile: boolean;
+}
+
 /** Structured per-action facts; null on rows whose action records none. */
 export type IdentityAuditDetails =
   | ChurchAccessChangedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
   | MinistryAccessChangedDetails
-  | MinistryMembershipAddedDetails;
+  | MinistryMembershipAddedDetails
+  | MinistryMembershipAddUndoneDetails;
 
 export const identityAudit = pgTable('identity_audit', {
   id: uuid('id').primaryKey().defaultRandom(),

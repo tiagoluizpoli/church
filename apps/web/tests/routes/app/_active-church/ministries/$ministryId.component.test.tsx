@@ -1,7 +1,8 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invitationListQueryKey } from '@/features/invitations/invitation-queries';
 import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.schemas';
@@ -20,7 +21,9 @@ const archiveMinistry = vi.fn();
 const listMinistryMembers = vi.fn();
 const listMinistryAddCandidates = vi.fn();
 const addMinistryMember = vi.fn();
+const undoMinistryMemberAdd = vi.fn();
 const toastSuccess = vi.fn();
+const toastError = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
@@ -34,6 +37,8 @@ vi.mock('@/utils/api-instances', async () => ({
     listMinistryAddCandidates: (...args: unknown[]) =>
       listMinistryAddCandidates(...args),
     addMinistryMember: (...args: unknown[]) => addMinistryMember(...args),
+    undoMinistryMemberAdd: (...args: unknown[]) =>
+      undoMinistryMemberAdd(...args),
   },
   peopleApi: { getPerson: () => new Promise(() => undefined) },
   callerCapabilitiesApi: {
@@ -63,9 +68,10 @@ vi.mock('@/components/theme-provider', () => ({
 vi.mock('sonner', () => ({
   toast: {
     success: (...args: unknown[]) => toastSuccess(...args),
-    error: vi.fn(),
+    error: (...args: unknown[]) => toastError(...args),
     info: vi.fn(),
     warning: vi.fn(),
+    dismiss: vi.fn(),
   },
 }));
 
@@ -74,6 +80,11 @@ vi.mock('@/components/ui/sonner', () => ({
 }));
 
 const MINISTRY_ID = '33333333-3333-4333-8333-333333333331';
+const UNDO_KEY = '66666666-6666-4666-8666-666666666661';
+
+/** An Instant `seconds` from now, as the server answers an undo window's end. */
+const inSeconds = (seconds: number) =>
+  new Date(Date.now() + seconds * 1000).toISOString();
 
 function ministry(name: string) {
   return {
@@ -947,6 +958,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
       ministryAccessLevel: 'volunteer',
       roles: [{ id: VOCALS, name: 'Vocal', archived: false }],
       notificationPending: true,
+      undoWindow: { undoKey: UNDO_KEY, endsAt: inSeconds(10) },
     });
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);
@@ -1004,6 +1016,9 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
           name: 'Carla Dias',
           ministry: 'Worship',
         }),
+        expect.objectContaining({
+          action: expect.objectContaining({ label: m.undo_toast_action() }),
+        }),
       ),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1017,6 +1032,103 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     ).toHaveTextContent('6');
   });
 
+  /** Adds Carla as a volunteer singer and answers the toast the add showed. */
+  async function addCarla(endsAt: string) {
+    asAdmin();
+    addMinistryMember.mockResolvedValue({
+      memberId: 'm-carla',
+      membershipId: '55555555-5555-4555-8555-555555555551',
+      ministry: { id: MINISTRY_ID, name: 'Worship' },
+      ministryAccessLevel: 'volunteer',
+      roles: [{ id: VOCALS, name: 'Vocal', archived: false }],
+      notificationPending: true,
+      undoWindow: { undoKey: UNDO_KEY, endsAt },
+    });
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Vocal' }));
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Carla' }),
+      }),
+    );
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      {
+        description: ReactNode;
+        duration: number;
+        action: { label: string; onClick: () => void };
+      },
+    ];
+    return { message, options };
+  }
+
+  it('says when Carla gets her notice, counted from the window the add answered, and offers Desfazer', async () => {
+    const { message, options } = await addCarla(inSeconds(7));
+
+    expect(message).toBe(
+      m.ministry_add_member_added({ name: 'Carla Dias', ministry: 'Worship' }),
+    );
+    expect(options.action.label).toBe(m.undo_toast_action());
+    // The toast lives until the server's window end, never a client setting.
+    expect(options.duration).toBeGreaterThan(6000);
+    expect(options.duration).toBeLessThanOrEqual(7000);
+    render(<>{options.description}</>);
+    expect(
+      screen.getByText(
+        m.undo_toast_notice_person_other({ names: 'Carla Dias', count: 7 }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('Desfazer calls the undo endpoint with the add’s key and the list refreshes', async () => {
+    undoMinistryMemberAdd.mockResolvedValue(null);
+    listMinistryMembers.mockResolvedValue(
+      membersPage({ counts: { total: 8, leaders: 2, volunteers: 6 } }),
+    );
+    const { options } = await addCarla(inSeconds(10));
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('ministry-members-total-chip'),
+      ).toHaveTextContent('8'),
+    );
+    listMinistryMembers.mockResolvedValue(
+      membersPage({ counts: { total: 7, leaders: 2, volunteers: 5 } }),
+    );
+
+    await act(async () => options.action.onClick());
+
+    expect(undoMinistryMemberAdd).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      '55555555-5555-4555-8555-555555555551',
+      { undoKey: UNDO_KEY },
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('ministry-members-total-chip'),
+      ).toHaveTextContent('7'),
+    );
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('says plainly that a refused Desfazer changed nothing and the remove is the way back', async () => {
+    undoMinistryMemberAdd.mockRejectedValue(
+      refusal(409, { error: 'UNDO_WINDOW_CLOSED' }),
+    );
+    const { options } = await addCarla(inSeconds(10));
+
+    await act(async () => options.action.onClick());
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(
+        m.ministry_add_member_undo_refused({ name: 'Carla Dias' }),
+      ),
+    );
+  });
+
   it('lets a ChurchAdmin add someone as Ministry leader with no Role', async () => {
     asAdmin();
     addMinistryMember.mockResolvedValue({
@@ -1026,6 +1138,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
       ministryAccessLevel: 'leader',
       roles: [],
       notificationPending: false,
+      undoWindow: null,
     });
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);

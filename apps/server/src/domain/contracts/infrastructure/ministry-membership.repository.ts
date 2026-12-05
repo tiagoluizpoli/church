@@ -3,6 +3,7 @@ import type {
   ChurchId,
   MinistryId,
   RoleId,
+  UndoKey,
   UserId,
   VolunteerId,
 } from '../../branded-ids';
@@ -13,6 +14,7 @@ import type {
 import type { PersonDetailRole } from '../../entities/people-list-item';
 import type { UpcomingMembershipAssignment } from '../../upcoming-membership-assignments';
 import type { TransactionContext } from './transaction-context';
+import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 export interface LockMembershipTargetInput {
   churchId: ChurchId;
@@ -126,6 +128,41 @@ export interface AddMembershipInput {
   roleIds: RoleId[];
   correlationId: string;
   changedAt: Date;
+  /** An add by someone else: the window the actor may undo it in, kept on the membership. */
+  undo?: UndoWindow;
+  tx: TransactionContext;
+}
+
+export interface LockUndoAddTargetInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  /** Ministry Membership id. */
+  membershipId: string;
+  tx: TransactionContext;
+}
+
+/** What an undo of a direct add may take back, as the add kept it on the membership. */
+export interface AddUndo {
+  window: UndoWindow;
+  /** Who made the add: the only one who may undo it. */
+  actorId: UserId;
+  /** The add created the Volunteer profile. */
+  removesVolunteer: boolean;
+}
+
+/** The locked chain of a membership an undo targets, with the add's undo facts when it has them. */
+export interface UndoAddTarget extends MembershipTarget {
+  /** Absent for a self-add, a membership not made by a direct add, or one already undone. */
+  undo?: AddUndo;
+}
+
+export interface RemoveUndoneAddInput {
+  churchId: ChurchId;
+  actorId: UserId;
+  target: UndoAddTarget;
+  /** The add's `undoKey`, shared by both audit rows. */
+  correlationId: UndoKey;
+  changedAt: Date;
   tx: TransactionContext;
 }
 
@@ -179,6 +216,21 @@ export interface MinistryMembershipRepository {
    * `VolunteersInAnotherChurchError`.
    */
   addMembership(input: AddMembershipInput): Promise<string>;
+  /**
+   * For an undo of an add: locks, in order, the Volunteer profile and the
+   * Ministry Membership of this Ministry (both FOR UPDATE: the undo may
+   * delete them). Undefined when the membership is unknown, deleted, of
+   * another Ministry or Church.
+   */
+  lockUndoAddTarget(
+    input: LockUndoAddTargetInput,
+  ): Promise<UndoAddTarget | undefined>;
+  /**
+   * Deletes the membership with its Roles, Teams and Availability Checks,
+   * then the Volunteer profile when the add created it and it holds no other
+   * membership, and writes the one `ministry_membership_add_undone` audit.
+   */
+  removeUndoneAdd(input: RemoveUndoneAddInput): Promise<void>;
   /** The held Roles in the detail card shape, by name. */
   listRoles(input: ListMembershipRolesInput): Promise<PersonDetailRole[]>;
   /**

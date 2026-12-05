@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { UndoKey } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { IMinistryMembersListManager } from '../../domain/contracts/application/ministry-members-list-manager';
@@ -20,8 +22,10 @@ import {
   addMinistryMemberResponseSchema,
   ministryCandidatesQuerystringSchema,
   ministryCandidatesResponseSchema,
+  ministryMembershipParamsSchema,
   ministryMembersQuerystringSchema,
   ministryMembersResponseSchema,
+  undoMinistryMemberAddBodySchema,
 } from '../dtos/ministry-members.dto';
 import { withPageLimit } from '../dtos/page-limit.dto';
 import { membershipOutcomeMapper } from '../dtos/people-list.dto';
@@ -163,7 +167,7 @@ export class MinistryMembersController implements FastifyController {
           body: addMinistryMemberBodySchema,
           summary: 'Add a Church Member to a Ministry',
           description:
-            "Adds a Church Member to the Ministry at once, with no invitation (ADR-0019), creating their Volunteer profile when they have none, and answers the fresh membership. A ChurchAdmin adds anyone, themselves included, at either level; a Ministry leader adds to a Ministry they lead at `volunteer` level only (403 at `leader`). At `volunteer` level at least one Role is required (422); only active Roles of this Ministry may be granted. An ended membership is never reopened: rejoining is a fresh membership. Someone already in the Ministry is 409 `ALREADY_MINISTRY_MEMBER`; someone who volunteers in another Church is 409 `VOLUNTEERS_IN_ANOTHER_CHURCH`, without naming it. An unknown Church Member, or a Ministry outside the caller's reach, archived or unknown, is 404. The person added is told by a bell and email Notification at once, and `notificationPending` says so; adding yourself tells nobody.",
+            "Adds a Church Member to the Ministry at once, with no invitation (ADR-0019), creating their Volunteer profile when they have none, and answers the fresh membership. A ChurchAdmin adds anyone, themselves included, at either level; a Ministry leader adds to a Ministry they lead at `volunteer` level only (403 at `leader`). At `volunteer` level at least one Role is required (422); only active Roles of this Ministry may be granted. An ended membership is never reopened: rejoining is a fresh membership. Someone already in the Ministry is 409 `ALREADY_MINISTRY_MEMBER`; someone who volunteers in another Church is 409 `VOLUNTEERS_IN_ANOTHER_CHURCH`, without naming it. An unknown Church Member, or a Ministry outside the caller's reach, archived or unknown, is 404. Someone else added is told by a bell and email Notification once `undoWindow` ends without an undo (Desfazer), and `notificationPending` says so; adding yourself tells nobody and answers no window.",
           response: {
             201: addMinistryMemberResponseSchema,
             ...authErrorResponses,
@@ -192,6 +196,44 @@ export class MinistryMembersController implements FastifyController {
         return reply
           .code(201)
           .send(membershipOutcomeMapper.toResponse(outcome));
+      },
+    );
+
+    app.post(
+      '/:ministryId/members/:membershipId/undo',
+      {
+        schema: {
+          tags: ['ministries'],
+          operationId: 'undoMinistryMemberAdd',
+          params: ministryMembershipParamsSchema,
+          body: undoMinistryMemberAddBodySchema,
+          summary: 'Undo the caller’s add of a Church Member to a Ministry',
+          description:
+            'Within the undo window the add answered (Desfazer), puts the person back where they were: deletes the membership and its Roles, and the Volunteer profile when the add created it and it holds no other membership, and cancels the held Notification, so the person is never told. The identity audit keeps both the add and the undo. Only the person who made the add (403 for anyone else who manages the Ministry). 409 `UNDO_WINDOW_CLOSED` once the window has ended, for another window’s key, for a self-add or an ended membership; afterwards the way back is the normal remove. 409 `UPCOMING_ASSIGNMENTS` while an upcoming Assignment already needs the membership. An unknown or already undone membership, or one outside the caller’s reach, is 404. A refusal changes nothing.',
+          response: {
+            204: z.null(),
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        await assertMinistryFunction({
+          authorityGuard: this.authorityGuard,
+          request,
+        });
+        const { churchId, userId: actorId } = requestCaller({ request });
+        const { ministryId, membershipId } = request.params;
+        const outcome = await this.ministryMembershipManager.undoAdd({
+          churchId,
+          actorId,
+          ministryId,
+          membershipId,
+          undoKey: UndoKey.from(request.body.undoKey),
+        });
+        membershipOutcomeMapper.toResponse(outcome);
+        return reply.status(204).send(null);
       },
     );
   }

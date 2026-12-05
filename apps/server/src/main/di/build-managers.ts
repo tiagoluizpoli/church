@@ -576,6 +576,7 @@ export function buildManagers({
       membershipRepository: ministryMembershipRepository,
       roleRepository,
       notifications,
+      undoWindows,
       unitOfWork,
     });
 

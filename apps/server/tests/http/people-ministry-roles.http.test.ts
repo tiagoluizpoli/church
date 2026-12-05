@@ -36,6 +36,7 @@ import { DbChurchAccessManager } from '@/application/db-church-access-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
 import { DbPeopleListManager } from '@/application/db-people-list-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import { ChurchId, MinistryId, RoleId } from '@/domain/branded-ids';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
@@ -45,6 +46,7 @@ import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cy
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
@@ -142,6 +144,10 @@ beforeAll(async () => {
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
       notifications,
+      undoWindows: new UndoWindows({
+        outboxRepository: new DrizzleOutboxRepository({ db }),
+        config: appConfig,
+      }),
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,

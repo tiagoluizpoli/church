@@ -28,12 +28,14 @@ import { MinistryMembersController } from '@/api/controllers/ministry-members-co
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import { encodeMinistryMembersCursor } from '@/domain/ministry-members-cursor';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
 import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
@@ -98,6 +100,10 @@ beforeAll(async () => {
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
       notifications,
+      undoWindows: new UndoWindows({
+        outboxRepository: new DrizzleOutboxRepository({ db }),
+        config: appConfig,
+      }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     }),
     activeChurchResolver: activeChurchResolver as never,
@@ -423,6 +429,10 @@ describe('POST /ministries/:ministryId/members', () => {
         { id: f.vocals, name: 'Vocals', archived: false },
       ],
       notificationPending: true,
+      undoWindow: {
+        undoKey: expect.any(String),
+        endsAt: '2026-11-03T12:00:10.000Z',
+      },
     });
     expect(created).toMatchObject({ status: 'active', level: 'volunteer' });
     expect(await heldRoles(body.membershipId)).toEqual(
@@ -459,6 +469,7 @@ describe('POST /ministries/:ministryId/members', () => {
       ministryAccessLevel: 'leader',
       roles: [],
       notificationPending: false,
+      undoWindow: null,
     });
     expect(await activeMemberships('ada', f.worship)).toEqual([
       { id: res.json().membershipId, status: 'active', level: 'leader' },
@@ -654,7 +665,11 @@ describe('POST /ministries/:ministryId/members', () => {
         },
       }),
     );
-    expect(notifications.enqueue.mock.calls[0]?.[0]).not.toHaveProperty('hold');
+    // Held for the shared undo window the add answers (Desfazer, #1443).
+    expect(notifications.enqueue.mock.calls[0]?.[0]).toHaveProperty('hold', {
+      undoKey: res.json().undoWindow.undoKey,
+      endsAt: parseInstant({ value: res.json().undoWindow.endsAt }),
+    });
   });
 
   it('tells no one about a self-add', async () => {

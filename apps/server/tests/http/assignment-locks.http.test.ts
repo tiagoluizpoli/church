@@ -34,6 +34,7 @@ import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import {
   AvailabilityCheckId,
   ChurchId,
@@ -130,6 +131,10 @@ beforeAll(async () => {
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
     notifications,
+    undoWindows: new UndoWindows({
+      outboxRepository: new DrizzleOutboxRepository({ db }),
+      config: appConfig,
+    }),
     unitOfWork,
   });
   // Archives the Ministry while Apply races it.

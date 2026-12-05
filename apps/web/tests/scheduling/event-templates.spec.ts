@@ -17,10 +17,11 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await page.goto('/');
   // At this viewport the Scheduling navigation lives in the drawer.
   await page.getByRole('button', { name: 'Abrir menu' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('link', { name: 'Modelos de evento' })
-    .click();
+  const drawer = page.getByRole('dialog');
+  // The drawer opens only the group holding the current page (#1432); an admin
+  // who does not serve sees the manage pages straight under the Module.
+  await drawer.getByRole('button', { name: /^Escala de voluntários/ }).click();
+  await drawer.getByRole('link', { name: 'Modelos de evento' }).click();
 
   await expect(page).toHaveURL(/\/event-templates$/);
   const rows = page.getByTestId('saved-template-row');

@@ -13,7 +13,6 @@ import type {
   RefusalBody,
   RevokeDialogProps,
   RowActionProps,
-  StatusFilter,
   ToggleProps,
   VisibleRow,
   VisibleRowsInput,
@@ -62,6 +61,13 @@ import {
   type InvitationFilters,
   useInvitationList,
 } from '@/features/invitations/invitation-queries';
+import {
+  DEFAULT_INVITATION_STATUSES,
+  INVITATION_STATUSES,
+  invitationStatusParam,
+  parseInvitationStatuses,
+} from '@/features/invitations/invitation-status';
+import type { InvitationStatus } from '@/features/invitations/invitation-status.types';
 import { PeopleTabs } from '@/features/people/components/people-tabs';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
@@ -189,21 +195,11 @@ const REVOCATION_REASONS: Record<string, () => string> = {
   'ministry-archived': () => m.invitations_revoke_reason_ministry_archived(),
 };
 
-const STATUSES: StatusFilter[] = [
-  'pending',
-  'expired',
-  'accepted',
-  'declined',
-  'revoked',
-];
-
-function statusLabel(status: StatusFilter): string {
+function statusLabel(status: InvitationStatus): string {
   return {
     pending: m.invitations_status_pending(),
     expired: m.invitations_status_expired(),
-    accepted: m.invitations_status_accepted(),
-    declined: m.invitations_status_declined(),
-    revoked: m.invitations_status_revoked(),
+    closed: m.invitations_status_closed(),
   }[status];
 }
 
@@ -243,14 +239,7 @@ function closureFact({ item, timeZone }: InvitationRowProps): string | null {
   const { actor, at, reason } = item.closure ?? {};
   const date = at ? formatInstantOf({ value: at, timeZone }) : undefined;
   let fact: string;
-  if (item.displayStatus === 'accepted') {
-    fact =
-      actor && date
-        ? m.invitations_accepted_by_on({ name: actor.name, date })
-        : date
-          ? m.invitations_accepted_on({ date })
-          : '';
-  } else if (item.displayStatus === 'declined') {
+  if (item.status === 'rejected') {
     fact =
       actor && date
         ? m.invitations_declined_by_on({ name: actor.name, date })
@@ -501,7 +490,9 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   });
   const isAdmin = options?.invitedAs.includes('admin') ?? false;
   const showMinistry = isAdmin || (options?.ministries.length ?? 0) >= 2;
-  const status = filters.status ?? 'pending';
+  const statuses =
+    parseInvitationStatuses({ param: filters.status }) ??
+    DEFAULT_INVITATION_STATUSES;
   return (
     <form
       aria-label={m.invitations_filters_label()}
@@ -529,27 +520,22 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           {m.invitations_filter_status()}
         </Label>
         <Select
-          value={status}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              status: value as InvitationFilters['status'],
-            })
-          }
+          multiple
+          value={statuses}
+          onValueChange={(value) => {
+            // The filter always keeps at least one status.
+            if (value.length === 0) return;
+            onChange({ ...filters, status: value.join(',') });
+          }}
         >
           <SelectTrigger
             id="invitations-filter-status"
             className="min-h-11 w-full md:min-h-0 md:w-48"
           >
-            <SelectValue>
-              {status === ANY
-                ? m.invitations_filter_all()
-                : statusLabel(status as StatusFilter)}
-            </SelectValue>
+            <SelectValue>{statuses.map(statusLabel).join(', ')}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ANY}>{m.invitations_filter_all()}</SelectItem>
-            {STATUSES.map((value) => (
+            {INVITATION_STATUSES.map((value) => (
               <SelectItem key={value} value={value}>
                 {statusLabel(value)}
               </SelectItem>
@@ -652,17 +638,17 @@ export function InvitationListPage({
       return next;
     });
   const rows = visibleRows({ items, expanded });
-  const status = filters.status ?? 'pending';
+  // The route keeps the default statuses off `filters`, so any status here is a filter.
   const isFiltered = Boolean(
-    filters.ministryId || filters.invitedAs || filters.email,
+    filters.status || filters.ministryId || filters.invitedAs || filters.email,
   );
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;
-  // The server defaults to Pending, so the default status stays off the request.
+  // The server defaults to Pendente + Expirado, so the default stays off the request.
   const change = (next: InvitationFilters) =>
     onFiltersChange({
       ...next,
-      status: next.status === 'pending' ? undefined : next.status,
+      status: invitationStatusParam({ param: next.status }),
     });
 
   return (
@@ -692,20 +678,12 @@ export function InvitationListPage({
       <FilterBar filters={filters} options={options} onChange={change} />
       <div
         className={
-          query.isSuccess &&
-          !loading &&
-          !isFiltered &&
-          status === 'pending' &&
-          items.length === 0
+          query.isSuccess && !loading && !isFiltered && items.length === 0
             ? 'space-y-2'
             : 'flex justify-end'
         }
       >
-        {query.isSuccess &&
-        !loading &&
-        !isFiltered &&
-        status === 'pending' &&
-        items.length === 0 ? (
+        {query.isSuccess && !loading && !isFiltered && items.length === 0 ? (
           <p role="status" className="text-muted-foreground">
             {m.invitations_empty()}
           </p>
@@ -744,35 +722,19 @@ export function InvitationListPage({
             </Pending>
           </CardContent>
         </Card>
-      ) : items.length === 0 &&
-        !isFiltered &&
-        status === 'pending' ? null : items.length === 0 ? (
+      ) : items.length === 0 && !isFiltered ? null : items.length === 0 ? (
         <div className="space-y-2" role="status">
           <p className="text-muted-foreground">
-            {isFiltered
-              ? m.invitations_empty_filtered()
-              : status === 'pending'
-                ? m.invitations_empty()
-                : status === 'any'
-                  ? m.invitations_empty_history()
-                  : status === 'expired'
-                    ? m.invitations_empty_expired()
-                    : status === 'accepted'
-                      ? m.invitations_empty_accepted()
-                      : status === 'declined'
-                        ? m.invitations_empty_declined()
-                        : m.invitations_empty_revoked()}
+            {m.invitations_empty_filtered()}
           </p>
-          {isFiltered ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11 md:min-h-0"
-              onClick={() => change({ status: filters.status })}
-            >
-              {m.invitations_clear_filters()}
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 md:min-h-0"
+            onClick={() => change({})}
+          >
+            {m.invitations_clear_filters()}
+          </Button>
         </div>
       ) : (
         <Card className="surface-panel">

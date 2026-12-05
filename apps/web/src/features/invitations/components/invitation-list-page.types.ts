@@ -23,11 +23,6 @@ export interface RevokeDialogProps extends RowActionProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export type StatusFilter = Exclude<
-  NonNullable<InvitationFilters['status']>,
-  'any'
->;
-
 export interface Fact {
   key: string;
   label: string;

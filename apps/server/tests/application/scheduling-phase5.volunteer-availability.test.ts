@@ -68,6 +68,7 @@ const instant = (value: string) => parseInstant({ value });
 const shifts: [CheckShiftRow, CheckShiftRow] = [
   {
     published: false,
+    openSpot: false,
     assigned: false,
     shiftId: morning,
     eventId,
@@ -77,6 +78,7 @@ const shifts: [CheckShiftRow, CheckShiftRow] = [
   },
   {
     published: false,
+    openSpot: false,
     assigned: false,
     shiftId: evening,
     eventId,

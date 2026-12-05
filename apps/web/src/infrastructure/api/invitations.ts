@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetInvitation200,
   ListInvitations200,
   ListInvitationsParams,
   MintAdminInvitation200,
@@ -20,7 +21,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getInvitations = () => {
 /**
- * List the Active Church's offers, newest created first. Pending (the default) includes expired offers badged; Expired is pending past its expiry; Accepted, Declined and Revoked are history with the closure facts that were recorded. `status=any` lists every status. Status, Ministry, invited-as and email filters combine before pagination. `counts` covers the caller's whole scope per status (pending excludes expired): it ignores the filters and the cursor, so every page repeats the same values. A ChurchAdmin sees every Ministry offer and admin Church grant; a Ministry leader sees only Ministry offers in the Ministries they lead.
+ * List the Active Church's invitations still on the way in. Open rows (pending and expired) come first, soonest expiry first, so expired ones lead; closed rows follow, newest closed first by their recorded decline or revoke time, with rows lacking that time last; kind then id break ties, and the cursor resumes from that exact position. `status` takes one or more comma-separated words: `pending` (not yet expired), `expired` (pending past its expiry) and `closed` (declined or revoked); it defaults to `pending,expired`. Accepted invitations are never listed, and any other word is a validation error. Each row's `displayStatus` is one of those three words; closed rows carry the closure facts that were recorded. Status, Ministry, invited-as and email filters combine before pagination. `counts` gives `pending`, `expired` and `closed` for the caller's whole scope: it ignores the filters and the cursor, so every page repeats the same values. A ChurchAdmin sees every Ministry offer and admin Church grant; a Ministry leader sees only Ministry offers in the Ministries they lead.
  * @summary List invitations
  */
 const listInvitations = (
@@ -29,6 +30,19 @@ const listInvitations = (
       return apiClient<ListInvitations200>(
       {url: `/api/v1/invitations/`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * Read one offer of the Active Church by its row identity `(kind, id)`, in any status, accepted included. It carries the list row's facts: Roles, inviter, when it was created and expires, the email delivery state, the last email actually sent, the last resend actually sent (absent if never resent), the display status, the closure facts that were recorded (actor, time, reason; for an accepted offer, who accepted and when), and the caller's `canResend`/`canRevoke`. The scope matches the list: a ChurchAdmin reads every Ministry offer and admin Church grant with the Church access level; a Ministry leader reads only Ministry offers in the Ministries they lead, never the Church-wide level. A missing, other-Church or out-of-scope offer is the same 404.
+ * @summary Read one invitation
+ */
+const getInvitation = (
+    kind: 'church' | 'ministry',
+    id: string,
+ ) => {
+      return apiClient<GetInvitation200>(
+      {url: `/api/v1/invitations/${kind}/${id}`, method: 'GET'
     },
       );
     }
@@ -70,8 +84,9 @@ const revokeChurchInvitation = (
     },
       );
     }
-  return {listInvitations,mintAdminInvitation,resendChurchInvitation,revokeChurchInvitation}};
+  return {listInvitations,getInvitation,mintAdminInvitation,resendChurchInvitation,revokeChurchInvitation}};
 export type ListInvitationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['listInvitations']>>>
+export type GetInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['getInvitation']>>>
 export type MintAdminInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['mintAdminInvitation']>>>
 export type ResendChurchInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['resendChurchInvitation']>>>
 export type RevokeChurchInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['revokeChurchInvitation']>>>

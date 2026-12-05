@@ -1,4 +1,4 @@
-import { nowAsDate } from '@church/time';
+import { nowAsDate, toDate } from '@church/time';
 import type {
   ChurchIdentitySnapshot,
   ChurchIdentitySnapshotter,
@@ -32,6 +32,7 @@ export class ChurchNotifications implements IChurchNotifications {
     kind,
     to,
     data,
+    hold,
   }: EnqueueNotificationInput<K>): Promise<void> {
     const recipients = new Map(
       to.map((recipient) => [
@@ -59,7 +60,9 @@ export class ChurchNotifications implements IChurchNotifications {
         churchId,
         payload: { to: { userId, churchId }, ...request },
         correlationId,
-        scheduledFor: nowAsDate(),
+        // Held rows wait for their undo window; the drainer claims only due rows.
+        scheduledFor: hold ? toDate({ instant: hold.endsAt }) : nowAsDate(),
+        undoKey: hold?.undoKey,
         tx,
       });
     }

@@ -1,7 +1,10 @@
 import { now, toDate } from '@church/time';
 import { RoleId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
+import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type {
+  AddToMinistryOutcome,
+  AddToMinistryRequest,
   ChangeMinistryAccessRequest,
   DbMinistryMembershipManagerDependencies,
   EndMinistryMembershipOutcome,
@@ -14,15 +17,21 @@ import type {
   MinistryMembershipOutcome,
   RoleDifferenceInput,
   SetMinistryRolesRequest,
+  UndoMinistryAddOutcome,
+  UndoMinistryAddRequest,
 } from '../domain/contracts/application/ministry-membership-manager';
+import type { IUndoWindows } from '../domain/contracts/application/undo-window';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import { AlreadyMinistryMemberError } from '../domain/errors/already-ministry-member';
 import { InvalidMinistryRoleError } from '../domain/errors/invalid-ministry-role';
 import { MinistryMembershipInactiveError } from '../domain/errors/ministry-membership-inactive';
 import { MinistryRoleRequiredError } from '../domain/errors/ministry-role-required';
+import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 import { UpcomingAssignmentsError } from '../domain/errors/upcoming-assignments';
+import { VolunteersInAnotherChurchError } from '../domain/errors/volunteers-in-another-church';
 
 /** Compares sets: order and duplicate ids never make a change. */
 function roleDifference({ held, requested }: RoleDifferenceInput) {
@@ -40,13 +49,16 @@ function roleDifference({ held, requested }: RoleDifferenceInput) {
  * the Assignment guard are all read fresh after any wait.
  *
  * Lock order: Church (NO KEY UPDATE) → Volunteer profile → Ministry
- * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE).
+ * Membership (both NO KEY UPDATE) → newly granted Roles (SHARE). An add
+ * locks the Ministry (SHARE) where a change locks the membership.
  */
 export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   private readonly authorityManager: IAuthorityManager;
   private readonly churchAccessRepository: ChurchAccessRepository;
   private readonly membershipRepository: MinistryMembershipRepository;
   private readonly roleRepository: RoleRepository;
+  private readonly notifications: IChurchNotifications;
+  private readonly undoWindows: IUndoWindows;
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -54,13 +66,177 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     churchAccessRepository,
     membershipRepository,
     roleRepository,
+    notifications,
+    undoWindows,
     unitOfWork,
   }: DbMinistryMembershipManagerDependencies) {
     this.authorityManager = authorityManager;
     this.churchAccessRepository = churchAccessRepository;
     this.membershipRepository = membershipRepository;
     this.roleRepository = roleRepository;
+    this.notifications = notifications;
+    this.undoWindows = undoWindows;
     this.unitOfWork = unitOfWork;
+  }
+
+  addToMinistry({
+    churchId,
+    actorId,
+    memberId,
+    ministryId,
+    accessLevel,
+    roleIds,
+  }: AddToMinistryRequest): Promise<AddToMinistryOutcome> {
+    return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      const target = await this.membershipRepository.lockAddTarget({
+        churchId,
+        memberId,
+        ministryId,
+        tx,
+      });
+      if (!target) return { kind: 'not-found' };
+      const decision =
+        await this.authorityManager.decideManageMinistryMembership({
+          churchId,
+          userId: actorId,
+          target: {
+            ministryId,
+            subjectUserId: target.subjectUserId,
+            ministryAccessLevel: accessLevel,
+            operation: 'add',
+          },
+          tx,
+        });
+      if (!decision.allowed) {
+        // A refused level inside the actor's visible scope is 403; anything else hides it.
+        return decision.reason === 'INSUFFICIENT_ACCESS_LEVEL'
+          ? { kind: 'forbidden' }
+          : { kind: 'not-found' };
+      }
+      if (target.alreadyMember) throw new AlreadyMinistryMemberError();
+      // Only the person can start a Volunteer Transfer (ADR-0019).
+      if (!target.volunteerId && target.volunteersInAnotherChurch) {
+        throw new VolunteersInAnotherChurchError();
+      }
+
+      const granted = [...new Set(roleIds)];
+      if (accessLevel === 'volunteer' && granted.length === 0) {
+        throw new MinistryRoleRequiredError();
+      }
+      await this.lockGrantableRoles({
+        churchId,
+        ministryId,
+        addedRoleIds: granted,
+        tx,
+      });
+      // Adding yourself tells nobody and has nothing to undo. Anyone else is
+      // told once the undo window (Desfazer) ends without an undo.
+      const notificationPending = target.subjectUserId !== actorId;
+      const undoWindow = notificationPending ? this.undoWindows.start() : null;
+      const membershipId = await this.membershipRepository.addMembership({
+        churchId,
+        actorId,
+        target,
+        accessLevel,
+        roleIds: granted,
+        // An undo's audit shares it, so the two rows read as one story.
+        correlationId: undoWindow?.undoKey ?? crypto.randomUUID(),
+        changedAt: toDate({ instant: now() }),
+        ...(undoWindow && { undo: undoWindow }),
+        tx,
+      });
+      if (undoWindow) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'ministry_added',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: { membershipId, ministryId: target.ministryId, actorId },
+          hold: undoWindow,
+        });
+      }
+      const roles = await this.membershipRepository.listRoles({
+        churchId,
+        membershipId,
+        tx,
+      });
+      return {
+        kind: 'applied',
+        memberId,
+        membershipId,
+        ministry: { id: target.ministryId, name: target.ministryName },
+        ministryAccessLevel: accessLevel,
+        roles,
+        notificationPending,
+        undoWindow,
+      };
+    });
+  }
+
+  undoAdd({
+    churchId,
+    actorId,
+    ministryId,
+    membershipId,
+    undoKey,
+  }: UndoMinistryAddRequest): Promise<UndoMinistryAddOutcome> {
+    return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      const target = await this.membershipRepository.lockUndoAddTarget({
+        churchId,
+        ministryId,
+        membershipId,
+        tx,
+      });
+      if (!target) return { kind: 'not-found' };
+      // Undoing an add takes the authority to make it, read fresh under the lock.
+      const decision =
+        await this.authorityManager.decideManageMinistryMembership({
+          churchId,
+          userId: actorId,
+          target: {
+            ministryId,
+            subjectUserId: target.subjectUserId,
+            ministryAccessLevel: target.ministryAccessLevel,
+            operation: 'add',
+          },
+          tx,
+        });
+      if (!decision.allowed) {
+        return decision.reason === 'INSUFFICIENT_ACCESS_LEVEL'
+          ? { kind: 'forbidden' }
+          : { kind: 'not-found' };
+      }
+      const { undo } = target;
+      // A self-add, another window's key or an ended membership has nothing to undo.
+      if (
+        !undo ||
+        undo.window.undoKey !== undoKey ||
+        target.status !== 'active'
+      ) {
+        throw new UndoWindowClosedError();
+      }
+      if (undo.actorId !== actorId) return { kind: 'forbidden' };
+      const undoneAt = now();
+      await this.guardUpcomingAssignments({
+        churchId,
+        target,
+        scope: { kind: 'membership' },
+        at: undoneAt,
+        tx,
+      });
+      // Throws once the window ended or the Notification left: nothing is undone.
+      await this.undoWindows.cancel({ tx, window: undo.window });
+      await this.membershipRepository.removeUndoneAdd({
+        churchId,
+        actorId,
+        target,
+        correlationId: undoKey,
+        changedAt: toDate({ instant: undoneAt }),
+        tx,
+      });
+      return { kind: 'applied' };
+    });
   }
 
   setMinistryRoles({
@@ -102,7 +278,12 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         return { ...applied, roles, changed: false };
       }
 
-      await this.lockGrantableRoles({ churchId, target, addedRoleIds, tx });
+      await this.lockGrantableRoles({
+        churchId,
+        ministryId: target.ministryId,
+        addedRoleIds,
+        tx,
+      });
       if (target.ministryAccessLevel === 'volunteer' && requested.size === 0) {
         throw new MinistryRoleRequiredError();
       }
@@ -179,7 +360,12 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         };
       }
 
-      await this.lockGrantableRoles({ churchId, target, addedRoleIds, tx });
+      await this.lockGrantableRoles({
+        churchId,
+        ministryId: target.ministryId,
+        addedRoleIds,
+        tx,
+      });
       // A demotion needs an active Role to land on; an unchanged volunteer keeps the plain "any Role" rule.
       const demoting =
         accessLevel === 'volunteer' && target.ministryAccessLevel === 'leader';
@@ -214,6 +400,22 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         changedAt: changedAtDate,
         tx,
       });
+      // Only a real level change by someone else is told; Roles alone tell no one.
+      if (
+        accessLevel !== target.ministryAccessLevel &&
+        target.subjectUserId !== actorId
+      ) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'ministry_leader_level_changed',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: {
+            membershipId,
+            ministryId: target.ministryId,
+            ministryAccessLevel: accessLevel,
+          },
+        });
+      }
       const roles = await this.membershipRepository.listRoles({
         churchId,
         membershipId,
@@ -235,6 +437,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
     actorId,
     memberId,
     membershipId,
+    message,
   }: EndMinistryMembershipRequest): Promise<EndMinistryMembershipOutcome> {
     return this.unitOfWork.run(async (tx) => {
       const locked = await this.lockAndAuthorize({
@@ -266,6 +469,20 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         changedAt: leftAtDate,
         tx,
       });
+      // Leaving on your own tells nobody; anyone else is told at once, with no undo.
+      if (target.subjectUserId !== actorId) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'ministry_removed',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: {
+            membershipId,
+            ministryId: target.ministryId,
+            actorId,
+            ...(message ? { message } : {}),
+          },
+        });
+      }
       return {
         kind: 'applied',
         memberId,
@@ -280,13 +497,13 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
   /** Only active Roles of the target's Ministry are grantable; the share lock waits out a concurrent archive. */
   private async lockGrantableRoles({
     churchId,
-    target,
+    ministryId,
     addedRoleIds,
     tx,
   }: LockGrantableRolesInput): Promise<void> {
     const grantable = await this.roleRepository.lockActiveForUse({
       churchId,
-      ministryId: target.ministryId,
+      ministryId,
       roleIds: addedRoleIds,
       tx,
     });

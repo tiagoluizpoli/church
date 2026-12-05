@@ -724,7 +724,7 @@ describe('prepareEmail — Schedule updates', () => {
   it.each([
     'en',
     'pt-BR',
-  ] as const)('renders frozen changes safely in %s', (locale) => {
+  ] as const)('renders frozen changes safely in %s, without a covered tag', (locale) => {
     const shift = {
       eventTitle: 'Vigília <Natal>',
       startsAt: '2026-12-25T02:30:00.000Z' as Instant,
@@ -732,6 +732,8 @@ describe('prepareEmail — Schedule updates', () => {
       roleName: 'Violão & Voz',
       sectorName: '<Palco>',
     };
+    // A row written before #1448 may still carry the tag; it is never read.
+    const coveredBefore = { ...shift, swapRequestCovered: true };
     const email = prepareEmail({
       from,
       locale,
@@ -747,10 +749,7 @@ describe('prepareEmail — Schedule updates', () => {
         actionUrl: 'https://app.church.test/my-schedule',
         changes: [
           { kind: 'added', assignment: shift },
-          {
-            kind: 'removed',
-            assignment: { ...shift, swapRequestCovered: true },
-          },
+          { kind: 'removed', assignment: coveredBefore },
           { kind: 'moved', before: shift, after: shift },
         ],
       },
@@ -762,8 +761,8 @@ describe('prepareEmail — Schedule updates', () => {
         options,
       ),
     );
-    expect(email.request.text).toContain(
-      m.notification_schedule_updated_covered({}, options),
+    expect(email.request.text).not.toContain(
+      locale === 'en' ? '(covered)' : '(coberto)',
     );
     expect(email.request.text).toContain(
       'Vigília <Natal> · Violão & Voz · <Palco>',
@@ -1118,5 +1117,110 @@ describe('prepareEmail — platform layout (Faixa)', () => {
     expect(text).not.toContain(
       m.email_layout_credit({ appName: 'Igreja App' }, ptBR),
     );
+  });
+});
+
+describe('prepareEmail — Swap request cover notices', () => {
+  const shift = {
+    eventTitle: 'Culto <Domingo>',
+    roleName: 'Violão',
+    sectorName: 'Palco',
+    startsAt: '2026-12-13T13:30:00.000Z' as Instant,
+    endsAt: '2026-12-13T15:00:00.000Z' as Instant,
+  };
+  const member = {
+    to: 'ana@example.com',
+    churchName: 'Igreja & <Graça>',
+    recipientFirstName: 'Ana',
+    ministryName: 'Louvor',
+    churchTimezone: 'America/Sao_Paulo',
+    shift,
+  };
+  const myScheduleUrl = 'https://app.church.test/app/my-schedule';
+  const assignmentUrl =
+    'https://app.church.test/app/my-schedule/44444444-4444-4444-8444-444444444444';
+
+  function render(payload: EmailPayload, locale: 'en' | 'pt-BR') {
+    return prepareEmail({ payload, from, locale, appName }).request;
+  }
+
+  it.each([
+    {
+      locale: 'pt-BR',
+      subject: 'Seu pedido de troca foi atendido',
+      body: 'Lídia tirou você de: dom 13 dez · 10:30–12:00 · Culto <Domingo> · Violão · Palco',
+      message: 'Mensagem: Obrigada por avisar',
+      action: 'Ver minha escala',
+    },
+    {
+      locale: 'en',
+      subject: 'Your swap request was covered',
+      body: 'Lídia took you off: Sun 13 Dec · 10:30–12:00 · Culto <Domingo> · Violão · Palco',
+      message: 'Message: Obrigada por avisar',
+      action: 'See my schedule',
+    },
+  ] as const)('tells the covered requester in $locale, with the message and My schedule', ({
+    locale,
+    subject,
+    body,
+    message,
+    action,
+  }) => {
+    const covered = {
+      ...member,
+      kind: 'swap-request.covered',
+      leaderName: 'Lídia',
+      actionUrl: myScheduleUrl,
+    } as const;
+    const email = render(
+      { ...covered, message: 'Obrigada por avisar' },
+      locale,
+    );
+
+    expect(email.subject).toBe(subject);
+    expect(email.text).toContain(body);
+    expect(email.text).toContain(message);
+    expect(email.text).toContain(`${action}: ${myScheduleUrl}`);
+    expect(email.html).toContain(`<a href="${myScheduleUrl}"`);
+    expect(email.html).toContain('Culto &lt;Domingo&gt;');
+    expect(email.from).toBe('"Igreja & <Graça>" <church@example.com>');
+    expect(render(covered, locale).text).not.toContain(message.split(':')[0]);
+  });
+
+  it.each([
+    {
+      locale: 'pt-BR',
+      subject: 'Você foi escalado · Louvor',
+      shiftLine: 'dom 13 dez · 10:30–12:00 · Culto <Domingo> · Violão · Palco',
+      message: 'Mensagem: Bem-vinda',
+      action: 'Ver detalhes',
+    },
+    {
+      locale: 'en',
+      subject: 'You were scheduled · Louvor',
+      shiftLine: 'Sun 13 Dec · 10:30–12:00 · Culto <Domingo> · Violão · Palco',
+      message: 'Message: Bem-vinda',
+      action: 'See details',
+    },
+  ] as const)('tells the newly placed person in $locale, with the message and the Assignment', ({
+    locale,
+    subject,
+    shiftLine,
+    message,
+    action,
+  }) => {
+    const placed = {
+      ...member,
+      kind: 'swap-request.placed',
+      actionUrl: assignmentUrl,
+    } as const;
+    const email = render({ ...placed, message: 'Bem-vinda' }, locale);
+
+    expect(email.subject).toBe(subject);
+    expect(email.text).toContain(shiftLine);
+    expect(email.text).toContain(message);
+    expect(email.text).toContain(`${action}: ${assignmentUrl}`);
+    expect(email.html).toContain(`<a href="${assignmentUrl}"`);
+    expect(render(placed, locale).text).not.toContain(message.split(':')[0]);
   });
 });

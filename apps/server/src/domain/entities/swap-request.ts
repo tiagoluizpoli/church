@@ -3,13 +3,21 @@ import { compareInstants, type Instant, now } from '@church/time';
 import type {
   AssignmentId,
   ChurchId,
+  MinistryParticipationId,
+  RoleId,
+  ShiftId,
+  ShiftRequirementId,
   SwapRequestId,
   UserId,
+  VolunteerId,
 } from '../branded-ids';
 import {
   SwapRequestNoteTooLongError,
   SwapRequestNotOpenError,
+  SwapRequestReasonTooShortError,
 } from '../errors/swap-request';
+import type { ScheduleAssignmentSnapshot } from '../schedule-last-told';
+import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 export const SWAP_REQUEST_STATUS_OPTIONS = [
   'open',
@@ -38,6 +46,26 @@ export function isSwapRequestExpired({
   );
 }
 
+/** The requester's Assignment as a cover removed it, to restore under its own id. */
+export interface CoveredAssignment {
+  participationId: MinistryParticipationId;
+  shiftId: ShiftId;
+  roleId: RoleId;
+  shiftRequirementId: ShiftRequirementId;
+  volunteerId: VolunteerId;
+  assignedAt: Instant;
+  assignedBy?: UserId;
+}
+
+/** What undoing a cover puts back. */
+export interface SwapRequestCoverRestore {
+  assignment: CoveredAssignment;
+  /** The replacement's Assignment, when the cover put someone in. */
+  replacementAssignmentId?: AssignmentId;
+  /** The requester's last-told entry for the Assignment, when they had been told it. */
+  told?: ScheduleAssignmentSnapshot;
+}
+
 export interface SwapRequestProps {
   churchId: ChurchId;
   assignmentId: AssignmentId;
@@ -48,6 +76,17 @@ export interface SwapRequestProps {
   raisedAt: Instant;
   closedBy?: UserId;
   closedAt?: Instant;
+  /** Who marked it "looking into it", and since when; kept after it closes. */
+  lookingBy?: UserId;
+  lookingSince?: Instant;
+  /** The undo window of the close that ended it, until that close is undone. */
+  undoWindow?: UndoWindow;
+  /** A cover's message to the person who took the spot. */
+  placedMessage?: string;
+  /** Who took the spot, when a cover put someone in. */
+  replacementVolunteerId?: VolunteerId;
+  /** What undoing its cover puts back, until that cover is undone. */
+  coverRestore?: SwapRequestCoverRestore;
 }
 
 export interface SwapRequestInput {
@@ -60,8 +99,11 @@ export interface SwapRequestInput {
 export interface RaiseSwapRequestInput {
   churchId: ChurchId;
   assignmentId: AssignmentId;
+  /** The required reason; the API field keeps its old name. */
   note?: string;
   raisedBy: UserId;
+  /** From `appConfig.swapRequest.noteMinLength`, passed by the use case. */
+  noteMinLength: number;
   /** From `appConfig.swapRequest.noteMaxLength`, passed by the use case. */
   noteMaxLength: number;
 }
@@ -78,16 +120,23 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
     super({ props, id, createdAt, updatedAt });
   }
 
-  /** A new open request; the one-open-per-Assignment rule is enforced by the use case and the repository. */
+  /**
+   * A new open request with its required reason, trimmed; the
+   * one-open-per-Assignment rule is enforced by the use case and the repository.
+   */
   static raise({
     churchId,
     assignmentId,
     note,
     raisedBy,
+    noteMinLength,
     noteMaxLength,
   }: RaiseSwapRequestInput): SwapRequest {
-    const trimmed = note?.trim() || undefined;
-    if (trimmed && trimmed.length > noteMaxLength) {
+    const trimmed = note?.trim() ?? '';
+    if (trimmed.length < noteMinLength) {
+      throw new SwapRequestReasonTooShortError({ minLength: noteMinLength });
+    }
+    if (trimmed.length > noteMaxLength) {
       throw new SwapRequestNoteTooLongError({ maxLength: noteMaxLength });
     }
     return new SwapRequest({
@@ -103,7 +152,7 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
     });
   }
 
-  /** Closes an open request; a closed one never reopens. */
+  /** Closes an open request; only an undo of that close reopens it. */
   close({ status, closedBy, reply }: CloseSwapRequestInput): void {
     if (this._props.status !== 'open') throw new SwapRequestNotOpenError();
     this._props = {
@@ -149,5 +198,29 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
 
   get closedAt(): Instant | undefined {
     return this._props.closedAt;
+  }
+
+  get lookingBy(): UserId | undefined {
+    return this._props.lookingBy;
+  }
+
+  get lookingSince(): Instant | undefined {
+    return this._props.lookingSince;
+  }
+
+  get undoWindow(): UndoWindow | undefined {
+    return this._props.undoWindow;
+  }
+
+  get placedMessage(): string | undefined {
+    return this._props.placedMessage;
+  }
+
+  get replacementVolunteerId(): VolunteerId | undefined {
+    return this._props.replacementVolunteerId;
+  }
+
+  get coverRestore(): SwapRequestCoverRestore | undefined {
+    return this._props.coverRestore;
   }
 }

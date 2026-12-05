@@ -18,9 +18,10 @@ import {
 } from 'vitest';
 import * as picker from '@/features/scheduling/components/builder/assignment/assignment-picker';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
-import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-sheet';
+import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-balloon.types';
 import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
 import { dateLabel } from '@/features/scheduling/utils/builder/cycle-builder-date.utils';
+import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
 import { LG_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -76,7 +77,7 @@ vi.mock(
 );
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
 }));
 
 const builderData: CycleBuilderData = {
@@ -1900,11 +1901,13 @@ describe('Swap requests on the board', () => {
     sectorName: 'Main',
     startsAt: '2026-08-02T09:00:00.000Z',
     endsAt: '2026-08-02T11:00:00.000Z',
-    note: 'Ada covers',
+    note: 'Family trip that weekend',
     raisedAt: '2026-08-01T10:00:00.000Z',
     status: 'open',
   };
   const data = boardData({ state: 'published' });
+  const soon = () =>
+    startsIn({ startTime: request.startsAt, timeZone: 'UTC' }) ?? '';
 
   it('keeps context-only consumers quiet on unrelated renders and updates them for swap changes', () => {
     const requests = [request];
@@ -1932,7 +1935,7 @@ describe('Swap requests on the board', () => {
     expect(
       swapContextConsumer.mock.lastCall?.[0].openRequestByAssignment.get(
         'assignment-1',
-      ),
+      )?.id,
     ).toBe('request-1');
     rerender(renderTree(requests));
     expect(swapContextConsumer).toHaveBeenCalledTimes(count);
@@ -1945,86 +1948,78 @@ describe('Swap requests on the board', () => {
     ).toBe(false);
   });
 
-  it('warns on an open request and opens its sheet from the warning', async () => {
+  it('tags an open request right after the name, in the warning tone, and opens it from the tag', async () => {
     const onSelectSwapRequest = vi.fn();
     renderBuilder({ data, swapRequests: [request], onSelectSwapRequest });
 
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: m.swap_board_warning_label({ name: 'Grace Hopper' }),
-      }),
-    );
+    const tag = screen.getByRole('button', {
+      name: m.swap_board_tag_label({ name: 'Grace Hopper', soon: soon() }),
+    });
+    expect(tag).toHaveTextContent(m.swap_board_tag({ soon: soon() }));
+    expect(tag).toHaveClass('whitespace-nowrap', 'text-xs');
+    expect(tag.className).toMatch(/meter-warning/);
+    await userEvent.click(tag);
 
     expect(onSelectSwapRequest).toHaveBeenCalledWith('request-1');
   });
 
-  it('shows no warning for an expired request', () => {
+  it('shows no tag for an expired request', () => {
     renderBuilder({
       data,
       swapRequests: [{ ...request, status: 'expired' }],
     });
 
-    expect(
-      screen.queryByTestId('swap-request-warning'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('swap-request-tag')).not.toBeInTheDocument();
   });
 
-  it('shows the request facts in the sheet', () => {
+  it('says who is looking on the tag and in its accessible name', () => {
     renderBuilder({
       data,
-      swapRequests: [request],
-      selectedSwapRequestId: 'request-1',
+      swapRequests: [
+        {
+          ...request,
+          looking: {
+            name: 'Carlos Lima',
+            isMine: false,
+            since: '2026-08-01T11:00:00.000Z',
+          },
+        },
+      ],
     });
 
-    const sheet = screen.getByTestId('swap-request-sheet');
-    expect(within(sheet).getByText('Grace Hopper')).toBeVisible();
-    expect(within(sheet).getByText(/Sunday Gathering/)).toBeVisible();
-    expect(within(sheet).getByText('Main × Greeter')).toBeVisible();
-    expect(within(sheet).getByText('Ada covers')).toBeVisible();
-    expect(within(sheet).getByText(m.swap_board_status_open())).toBeVisible();
-  });
-
-  it('presents an expired request as Unanswered without any action', () => {
-    renderBuilder({
-      data,
-      swapRequests: [{ ...request, status: 'expired' }],
-      selectedSwapRequestId: 'request-1',
-    });
-
-    expect(screen.getByText(m.swap_board_status_expired())).toBeVisible();
-    expect(screen.getByText(m.swap_board_expired_hint())).toBeVisible();
-    expect(
-      screen.getAllByRole('button').map((button) => button.textContent),
-    ).not.toContain(expect.stringMatching(/keep|cover/i));
-  });
-
-  it('Cover closes the sheet and opens the Assignment actions without answering the request', async () => {
-    const keep = vi.spyOn(adminApi, 'keepSwapRequest');
-    const onSelectSwapRequest = vi.fn();
-    renderBuilder({
-      data,
-      swapRequests: [request],
-      selectedSwapRequestId: 'request-1',
-      onSelectSwapRequest,
-    });
-
-    await userEvent.click(
-      screen.getByRole('button', { name: m.swap_board_cover() }),
+    const tag = screen.getByTestId('swap-request-tag');
+    expect(tag).toHaveAccessibleName(
+      m.swap_board_tag_label_other({
+        name: 'Grace Hopper',
+        soon: soon(),
+        looker: 'Carlos Lima',
+      }),
     );
-
-    expect(onSelectSwapRequest).toHaveBeenCalledWith(undefined);
-    expect(await screen.findByTestId('assignment-picker')).toBeInTheDocument();
-    expect(keep).not.toHaveBeenCalled();
+    expect(tag).toHaveTextContent('Carlos Lima');
   });
 
-  describe('Keep them on', () => {
+  describe('Manter', () => {
+    const KEPT_WINDOW = {
+      undoKey: 'undo-1',
+      endsAt: '2099-01-01T00:00:10.000Z',
+    };
     const keepWith = (implementation: () => Promise<unknown>) =>
       vi
         .spyOn(adminApi, 'keepSwapRequest')
         .mockImplementation(implementation as never);
+    const openKeepStep = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: m.swap_board_keep_action({ name: 'Grace' }),
+        }),
+      );
+      return screen.getByLabelText(
+        m.swap_board_message_label({ name: 'Grace' }),
+      );
+    };
 
-    it('sends the trimmed reply, then closes the sheet', async () => {
-      const keep = keepWith(() => Promise.resolve(null));
+    it('sends the trimmed message, then closes with a toast', async () => {
+      const keep = keepWith(() => Promise.resolve(KEPT_WINDOW));
       const onSelectSwapRequest = vi.fn();
       renderBuilder({
         data,
@@ -2032,14 +2027,17 @@ describe('Swap requests on the board', () => {
         selectedSwapRequestId: 'request-1',
         onSelectSwapRequest,
       });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
 
-      await userEvent.type(
-        screen.getByLabelText(m.swap_board_reply_label()),
-        '  Stay with us  ',
-      );
-      await userEvent.click(
-        screen.getByRole('button', { name: m.swap_board_keep() }),
-      );
+      await userEvent.type(await openKeepStep(), '  Stay with us  ');
+      expect(
+        screen.getByText(m.swap_board_keep_body({ name: 'Grace' })),
+      ).toBeVisible();
+      const keepButtons = screen.getAllByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Grace' }),
+      });
+      await userEvent.click(keepButtons[keepButtons.length - 1] as HTMLElement);
 
       await waitFor(() =>
         expect(onSelectSwapRequest).toHaveBeenCalledWith(undefined),
@@ -2047,23 +2045,40 @@ describe('Swap requests on the board', () => {
       expect(keep).toHaveBeenCalledWith('ministry-1', 'request-1', {
         reply: 'Stay with us',
       });
+      expect(toast.success).toHaveBeenCalledWith(
+        m.swap_board_kept_toast({ name: 'Grace' }),
+        expect.objectContaining({
+          action: expect.objectContaining({ label: m.undo_toast_action() }),
+        }),
+      );
     });
 
-    it('sends no reply when it is blank', async () => {
-      const keep = keepWith(() => Promise.resolve(null));
+    it('keeps the message when going back and forth, and sends none when blank', async () => {
+      const keep = keepWith(() => Promise.resolve(KEPT_WINDOW));
       renderBuilder({
         data,
         swapRequests: [request],
         selectedSwapRequestId: 'request-1',
       });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
 
+      await userEvent.type(await openKeepStep(), 'Draft');
+      await userEvent.click(
+        screen.getByRole('button', { name: m.swap_board_back() }),
+      );
+      expect(await openKeepStep()).toHaveValue('Draft');
+      await userEvent.clear(
+        screen.getByLabelText(m.swap_board_message_label({ name: 'Grace' })),
+      );
       await userEvent.type(
-        screen.getByLabelText(m.swap_board_reply_label()),
+        screen.getByLabelText(m.swap_board_message_label({ name: 'Grace' })),
         '   ',
       );
-      await userEvent.click(
-        screen.getByRole('button', { name: m.swap_board_keep() }),
-      );
+      const keepButtons = screen.getAllByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Grace' }),
+      });
+      await userEvent.click(keepButtons[keepButtons.length - 1] as HTMLElement);
 
       await waitFor(() =>
         expect(keep).toHaveBeenCalledWith('ministry-1', 'request-1', {
@@ -2072,7 +2087,7 @@ describe('Swap requests on the board', () => {
       );
     });
 
-    it('recovers from a conflict with a no-longer-open message and closes the sheet', async () => {
+    it('recovers from a conflict with a no-longer-open message and closes', async () => {
       keepWith(() =>
         Promise.reject(
           new AxiosError('conflict', '409', undefined, undefined, {
@@ -2091,10 +2106,14 @@ describe('Swap requests on the board', () => {
         selectedSwapRequestId: 'request-1',
         onSelectSwapRequest,
       });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
 
-      await userEvent.click(
-        screen.getByRole('button', { name: m.swap_board_keep() }),
-      );
+      await openKeepStep();
+      const keepButtons = screen.getAllByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Grace' }),
+      });
+      await userEvent.click(keepButtons[keepButtons.length - 1] as HTMLElement);
 
       await waitFor(() =>
         expect(onSelectSwapRequest).toHaveBeenCalledWith(undefined),

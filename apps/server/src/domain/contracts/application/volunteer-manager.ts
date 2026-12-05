@@ -255,9 +255,12 @@ export interface AssignmentDetail {
     id: string;
     /** `open` past the Shift's start already reads as `expired`. */
     status: 'open' | 'withdrawn' | 'covered' | 'kept' | 'expired';
+    /** The required reason; the field keeps its old name. */
     note: string | null;
     reply: string | null;
     raisedAt: Instant;
+    /** When the Assignment's latest kept request was kept, so a new ask can say so. */
+    keptAt: Instant | null;
   } | null;
 }
 
@@ -277,7 +280,7 @@ export interface VolunteerAvailabilityCheckSummary {
   ministryName: string;
   state: AvailabilityCheckState;
   confirmedAt?: Instant;
-  /** Answerable Shifts only: unpublished and not yet ended. */
+  /** Answerable Shifts only, while any are; otherwise every Shift of the check. */
   totalShiftCount: number;
   unavailableShiftCount: number;
 }
@@ -293,8 +296,18 @@ export interface VolunteerCheckShift {
   endTime: Instant;
   label?: string;
   available: boolean;
-  /** The Volunteer can still change this answer: open check, unpublished and not ended. */
+  /**
+   * The Volunteer can still change this answer: open check, not ended, and
+   * unpublished, or published with an unfilled spot for a not-confirmed check.
+   */
   answerable: boolean;
+}
+
+/** A check Shift before day grouping decides whether it is answerable. */
+export interface UngroupedCheckShift
+  extends Omit<VolunteerCheckShift, 'answerable'> {
+  /** Unfilled spot, not started: keeps a published Shift open to a not-confirmed check. */
+  openSpot: boolean;
 }
 
 export interface VolunteerCheckDay {

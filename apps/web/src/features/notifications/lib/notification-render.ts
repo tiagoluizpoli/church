@@ -1,12 +1,3 @@
-interface ScheduleUpdateShift {
-  startsAt: string;
-  endsAt: string;
-  /** An anonymised line puts the Ministry here, or nothing. */
-  eventTitle?: string;
-  roleName: string;
-  sectorName?: string;
-}
-
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
@@ -18,18 +9,26 @@ import {
   today,
   toTimeOfDay,
 } from '@church/time';
+import type {
+  AvailabilityBodyInput,
+  CycleReadyToPrepareData,
+  EventCancelledTitleInput,
+  EventChangedData,
+  EventMoveImpact,
+  EventWhenInput,
+  FormatShiftLineInput,
+  MinistryAddedData,
+  MinistryInvitationData,
+  RenderedNotification,
+  ScheduleUpdateShift,
+  WeekdayOfStartInput,
+} from '@/features/notifications/lib/notification-render.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import {
   formatCalendarDateOnly,
   formatInstantOf,
 } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
-
-interface FormatShiftLineInput {
-  shift: ScheduleUpdateShift;
-  timeZone: string;
-  locale: ReturnType<typeof getLocale>;
-}
 
 function formatShiftLine({ shift, timeZone, locale }: FormatShiftLineInput) {
   const startsAt = parseInstant({ value: shift.startsAt });
@@ -53,14 +52,6 @@ function formatShiftLine({ shift, timeZone, locale }: FormatShiftLineInput) {
   ]
     .filter(Boolean)
     .join(' · ');
-}
-
-export interface RenderedNotification {
-  title: string;
-  body: string;
-  kindLabel: string;
-  /** The detail action's words when the kind names its own. */
-  actionLabel?: string;
 }
 
 /**
@@ -99,21 +90,12 @@ export function renderNotification(
         formatShiftLine({ shift, timeZone, locale: getLocale() });
       const lines = data.changes.map((change) => {
         if (change.kind === 'moved') {
-          const before =
-            format(change.before) +
-            (change.before.swapRequestCovered
-              ? m.notification_schedule_updated_covered()
-              : '');
           return m.notification_schedule_updated_moved({
-            before,
+            before: format(change.before),
             after: format(change.after),
           });
         }
-        const shift =
-          format(change.assignment) +
-          (change.kind === 'removed' && change.assignment.swapRequestCovered
-            ? m.notification_schedule_updated_covered()
-            : '');
+        const shift = format(change.assignment);
         return change.kind === 'added'
           ? m.notification_schedule_updated_added({ shift })
           : m.notification_schedule_updated_removed({ shift });
@@ -240,6 +222,90 @@ export function renderNotification(
         actionLabel: m.notification_swap_request_answered_action(),
       };
     }
+    case 'swap_request_covered': {
+      const { data } = item;
+      const shift = formatShiftLine({
+        shift: data.shift,
+        timeZone: data.churchTimezone,
+        locale: getLocale(),
+      });
+      return {
+        title: m.notification_swap_request_covered_title(),
+        body: [
+          m.notification_swap_request_covered_body({
+            leaderName: data.leaderName,
+            shift,
+          }),
+          ...messageLine(data.message),
+        ].join('\n'),
+        kindLabel: m.notification_kind_swap_request_covered(),
+        actionLabel: m.notification_swap_request_covered_action(),
+      };
+    }
+    case 'swap_request_placed': {
+      const { data } = item;
+      return {
+        title: m.notification_swap_request_placed_title({
+          ministryName: data.ministryName,
+        }),
+        body: [
+          formatShiftLine({
+            shift: data.shift,
+            timeZone: data.churchTimezone,
+            locale: getLocale(),
+          }),
+          ...messageLine(data.message),
+        ].join('\n'),
+        kindLabel: m.notification_kind_swap_request_placed(),
+        actionLabel: m.notification_swap_request_placed_action(),
+      };
+    }
+    case 'ministry_added': {
+      const { data } = item;
+      return {
+        title: m.notification_ministry_added_title({
+          ministryName: data.ministryName,
+        }),
+        body: ministryAddedLine(data),
+        kindLabel: m.notification_kind_ministry_added(),
+        actionLabel: m.notification_ministry_added_action(),
+      };
+    }
+    case 'ministry_removed': {
+      const { data } = item;
+      return {
+        title: m.notification_ministry_removed_title({
+          ministryName: data.ministryName,
+        }),
+        body: [
+          m.notification_ministry_removed_body({ actorName: data.actorName }),
+          ...(data.message
+            ? [
+                m.notification_ministry_removed_message({
+                  message: data.message,
+                }),
+              ]
+            : []),
+        ].join('\n'),
+        kindLabel: m.notification_kind_ministry_removed(),
+        actionLabel: m.notification_ministry_removed_action(),
+      };
+    }
+    case 'ministry_leader_level_changed': {
+      const { data } = item;
+      const names = { ministryName: data.ministryName };
+      const leader = data.ministryAccessLevel === 'leader';
+      return {
+        title: leader
+          ? m.notification_ministry_leader_level_leader_title(names)
+          : m.notification_ministry_leader_level_volunteer_title(names),
+        body: leader
+          ? m.notification_ministry_leader_level_leader_body()
+          : m.notification_ministry_leader_level_volunteer_body(),
+        kindLabel: m.notification_kind_ministry_leader_level_changed(),
+        actionLabel: m.notification_ministry_leader_level_changed_action(),
+      };
+    }
     default:
       return {
         title: m.notification_unknown_title(),
@@ -249,10 +315,27 @@ export function renderNotification(
   }
 }
 
-type MinistryInvitationData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'ministry_invitation' }
->['data'];
+/** Who added the person, as leader or with which Roles held now. */
+function ministryAddedLine(data: MinistryAddedData): string {
+  const { actorName, roleNames } = data;
+  if (data.ministryAccessLevel === 'leader') {
+    return m.notification_ministry_added_body_leader({ actorName });
+  }
+  if (roleNames.length === 0) {
+    return m.notification_ministry_added_body_volunteer({ actorName });
+  }
+  return m.notification_ministry_added_body_roles({
+    actorName,
+    roleNames: new Intl.ListFormat(getLocale(), {
+      type: 'conjunction',
+    }).format(roleNames),
+  });
+}
+
+/** The leader's optional message to a cover's people, as its own line. */
+function messageLine(message: string | undefined): string[] {
+  return message ? [m.notification_swap_request_message({ message })] : [];
+}
 
 /**
  * T1's inviter-led offer from the frozen facts. A row stored before those
@@ -295,21 +378,6 @@ function ministryInvitationWords(data: MinistryInvitationData) {
   };
 }
 
-interface AvailabilityData {
-  ministryName: string;
-  cycleName: string;
-  cycleStartDate: string;
-  cycleEndDate: string;
-  shiftCount?: number;
-  answerBy?: string;
-  deadlinePassed?: boolean;
-}
-
-interface AvailabilityBodyInput {
-  data: AvailabilityData;
-  isReminder: boolean;
-}
-
 /**
  * The email's fact lines; rows frozen before the count and Deadline lack them.
  * Only N4 says the Deadline was missed; N3 always says Answer by. Cycle bounds
@@ -346,11 +414,6 @@ function availabilityBody({ data, isReminder }: AvailabilityBodyInput) {
   return `${shifts}\n${answerLine}\n${markOnly}`;
 }
 
-type CycleReadyToPrepareData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'cycle_ready_to_prepare' }
->['data'];
-
 /** N2: the sent Cycle, its days and Events, and the recipient's Ministries. */
 function cycleReadyToPrepareWords(data: CycleReadyToPrepareData) {
   const { cycleName, eventCount, ministries } = data;
@@ -382,11 +445,6 @@ function cycleReadyToPrepareWords(data: CycleReadyToPrepareData) {
     ].join('\n'),
   };
 }
-
-type EventChangedData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'event_changed' }
->['data'];
 
 /** N10: the Event, who changed it and the recipient's affected Ministries. */
 function eventChangedWords(data: EventChangedData) {
@@ -468,11 +526,6 @@ function eventChangedWords(data: EventChangedData) {
   };
 }
 
-type EventMoveImpact = Extract<
-  EventChangedData['change'],
-  { kind: 'move' }
->['impacts'][number];
-
 /** One Ministry's affected count, noting answers given for the old time. */
 function eventMoveImpactLine({
   ministryName,
@@ -488,11 +541,6 @@ function eventMoveImpactLine({
   return answersGiven ? `${line} · ${m.prepare_answers_coverage_note()}` : line;
 }
 
-interface WeekdayOfStartInput {
-  start: string;
-  timeZone: string;
-}
-
 /** The start's Church-Timezone weekday as it reads mid-sentence. */
 function weekdayOfStart({ start, timeZone }: WeekdayOfStartInput): string {
   const startInstant = parseInstant({ value: start });
@@ -505,14 +553,6 @@ function weekdayOfStart({ start, timeZone }: WeekdayOfStartInput): string {
 function hiddenEventName(input: WeekdayOfStartInput): string {
   const weekday = weekdayOfStart(input);
   return m.notification_hidden_event_name({ weekday });
-}
-
-interface EventCancelledTitleInput {
-  eventTitle: string;
-  hidden?: boolean;
-  eventTimeBlockId?: string;
-  start: string;
-  timeZone: string;
 }
 
 /**
@@ -544,12 +584,6 @@ function eventCancelledTitle({
   }
   const day = formatDayLabel({ day: startDay, locale });
   return m.notification_event_cancelled_title({ eventTitle, day });
-}
-
-interface EventWhenInput {
-  start: string;
-  end: string;
-  timeZone: string;
 }
 
 /** The Church-Timezone day and time range of an Event. */

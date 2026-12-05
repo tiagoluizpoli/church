@@ -12,7 +12,7 @@ import {
 import { loadInvitationJourney } from '@/tests/fixtures/journeys/invitation-journey';
 
 // J4 (#667) — the Ministry setup invitation journey, end to end: a ChurchAdmin
-// invites a leader from the Invitations page, the leader joins from the
+// invites a leader from Pessoas → Convites, the leader joins from the
 // emailed link and code, invites a Volunteer into their own Ministry with
 // Roles from the same page, and the Volunteer joins. Cooldowns, caps,
 // permissions, revocation and failure copy are proved below this seam.
@@ -80,9 +80,14 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
     const { worship } = journey.ministries;
     const baseURL = requiredE2eUrl({ variable: 'PW_WEB_URL' });
 
-    // The admin issues a leader-level offer from the Invitations page.
+    // The admin issues a leader-level offer from Pessoas → Convites.
     await signInPersonaPage({ page, persona: journey.personas.admin });
-    await page.goto('/app/invitations');
+    await page.goto('/app/people');
+    await page
+      .getByRole('navigation', { name: m.people_tabs_label({}, PT) })
+      .getByRole('link', { name: m.people_tab_invitations({}, PT) })
+      .click();
+    await expect(page).toHaveURL(/\/app\/people\/invitations$/);
     await invite({
       page,
       email: journey.leaderEmail,
@@ -136,7 +141,7 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       ]);
 
       // The leader invites a Volunteer into their own Ministry with a Role.
-      await leaderPage.goto('/app/invitations');
+      await leaderPage.goto('/app/people/invitations');
       await invite({
         page: leaderPage,
         email: journey.volunteerEmail,
@@ -144,6 +149,10 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
         as: 'volunteer',
         roles: [worship.roles.usher.name],
         pickMinistry: false,
+      });
+      const volunteerOffer = await findListedInvitation({
+        request: leaderPage.request,
+        email: journey.volunteerEmail,
       });
       // The Volunteer joins from the link their own captured T1 carries.
       const volunteerPath = await fetchEmailedJoiningPath({
@@ -169,32 +178,28 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       });
       expect(options.map((option) => option.id)).toEqual([worship.id]);
 
-      // The leader's history now shows the Volunteer's accepted offer and Role.
-      await leaderPage.goto('/app/invitations');
-      await leaderPage
-        .getByRole('combobox', { name: m.invitations_filter_status({}, PT) })
-        .click();
-      await leaderPage
-        .getByRole('option', { name: m.invitations_status_accepted({}, PT) })
-        .click();
-      const row = leaderPage.getByRole('row').filter({
-        hasText: journey.volunteerEmail,
-      });
-      await expect(row).toContainText(m.invitations_status_accepted({}, PT));
-      // The Role sits in the row's expandable details.
-      await row
-        .getByRole('button', {
-          name: m.invitations_expand_label(
-            { email: journey.volunteerEmail },
-            PT,
-          ),
-        })
-        .click();
+      // Accepted offers are people now: the leader's Convites no longer lists it.
+      await leaderPage.goto('/app/people/invitations');
       await expect(
-        leaderPage.getByRole('grid', {
-          name: m.invitations_list_label({}, PT),
+        leaderPage.getByText(m.invitations_empty({}, PT)),
+      ).toBeVisible();
+      await expect(leaderPage.getByText(journey.volunteerEmail)).toHaveCount(0);
+      // A stored link still opens the accepted invitation read-only, with its Role.
+      await leaderPage.goto(
+        `/app/people/invitations/ministry/${volunteerOffer.id}`,
+      );
+      const facts = leaderPage.getByRole('region', {
+        name: m.invitation_page_facts_label({}, PT),
+      });
+      await expect(facts).toContainText(worship.roles.usher.name);
+      await expect(
+        leaderPage.getByText(m.invitations_status_accepted({}, PT), {
+          exact: true,
         }),
-      ).toContainText(worship.roles.usher.name);
+      ).toBeVisible();
+      await expect(
+        leaderPage.getByRole('button', { name: m.invitations_revoke({}, PT) }),
+      ).toHaveCount(0);
     } finally {
       await leaderContext.close();
       await volunteerContext.close();

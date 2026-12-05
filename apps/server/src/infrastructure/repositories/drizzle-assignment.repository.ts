@@ -141,6 +141,10 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
     const [row] = await db
       .insert(assignment)
       .values({
+        ...(input.id ? { id: input.id } : {}),
+        ...(input.assignedAt
+          ? { assignedAt: toDate({ instant: input.assignedAt }) }
+          : {}),
         churchId,
         participationId: requirement.participationId,
         shiftId: targetShift.id,

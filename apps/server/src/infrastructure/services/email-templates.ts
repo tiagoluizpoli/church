@@ -30,12 +30,17 @@ import type {
   EventMoveImpactLineInput,
   InvitationContentInput,
   MemberNotificationContentInput,
+  MinistryAddedContentInput,
+  MinistryLeaderLevelChangedContentInput,
   MinistryOfferContentInput,
   MinistryOfferLinesInput,
+  MinistryRemovedContentInput,
   PasswordResetContentInput,
   PrepareEmailFromInput,
   PrepareLayoutEmailInput,
   SwapRequestAnsweredContentInput,
+  SwapRequestCoveredContentInput,
+  SwapRequestPlacedContentInput,
   TransferDigestContentInput,
   VerificationCodeContentInput,
   WithChurchPlaceInput,
@@ -141,6 +146,41 @@ export function prepareEmail({
         locale,
         from: sender(payload.churchName),
         content: swapRequestAnsweredContent({ payload, locale }),
+      });
+    case 'swap-request.covered':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: swapRequestCoveredContent({ payload, locale }),
+      });
+    case 'swap-request.placed':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: swapRequestPlacedContent({ payload, locale }),
+      });
+    case 'ministry.removed':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: ministryRemovedContent({ payload, locale }),
+      });
+    case 'ministry.added':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: ministryAddedContent({ payload, locale }),
+      });
+    case 'ministry.leader-level-changed':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: ministryLeaderLevelChangedContent({ payload, locale }),
       });
     case 'transfer.ministry-digest':
     case 'transfer.leaderless-ministry':
@@ -266,21 +306,12 @@ function memberNotificationContent({
       });
     const list = payload.changes.map((change) => {
       if (change.kind === 'moved') {
-        const before =
-          format(change.before) +
-          (change.before.swapRequestCovered
-            ? m.notification_schedule_updated_covered({}, options)
-            : '');
         return m.notification_schedule_updated_moved(
-          { before, after: format(change.after) },
+          { before: format(change.before), after: format(change.after) },
           options,
         );
       }
-      const shift =
-        format(change.assignment) +
-        (change.kind === 'removed' && change.assignment.swapRequestCovered
-          ? m.notification_schedule_updated_covered({}, options)
-          : '');
+      const shift = format(change.assignment);
       return change.kind === 'added'
         ? m.notification_schedule_updated_added({ shift }, options)
         : m.notification_schedule_updated_removed({ shift }, options);
@@ -681,6 +712,210 @@ function swapRequestAnsweredContent({
       : [keptLine, shiftLine, askAgainLine],
     action: {
       label: m.notification_swap_request_answered_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Covered requester on the bell's catalog keys: who took them off, the message, My schedule. */
+function swapRequestCoveredContent({
+  payload,
+  locale,
+}: SwapRequestCoveredContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_swap_request_covered_title({}, options);
+  const shift = formatShiftLine({
+    ...payload.shift,
+    churchTimezone: payload.churchTimezone,
+    locale,
+  });
+  const coveredLine = m.notification_swap_request_covered_body(
+    { leaderName: payload.leaderName, shift },
+    options,
+  );
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          coveredLine,
+          m.notification_swap_request_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [coveredLine],
+    action: {
+      label: m.notification_swap_request_covered_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Newly placed on the bell's catalog keys: the Shift, the message, the Assignment page. */
+function swapRequestPlacedContent({
+  payload,
+  locale,
+}: SwapRequestPlacedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_swap_request_placed_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const shiftLine = formatShiftLine({
+    ...payload.shift,
+    churchTimezone: payload.churchTimezone,
+    locale,
+  });
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          shiftLine,
+          m.notification_swap_request_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [shiftLine],
+    action: {
+      label: m.notification_swap_request_placed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Added to a Ministry on the bell's catalog keys: who added them, as leader or with which Roles, Início. */
+function ministryAddedContent({
+  payload,
+  locale,
+}: MinistryAddedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_ministry_added_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const { actorName, roleNames } = payload;
+  const addedLine =
+    payload.ministryAccessLevel === 'leader'
+      ? m.notification_ministry_added_body_leader({ actorName }, options)
+      : roleNames.length > 0
+        ? m.notification_ministry_added_body_roles(
+            {
+              actorName,
+              roleNames: new Intl.ListFormat(locale, {
+                type: 'conjunction',
+              }).format(roleNames),
+            },
+            options,
+          )
+        : m.notification_ministry_added_body_volunteer({ actorName }, options);
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: [addedLine],
+    action: {
+      label: m.notification_ministry_added_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Removed from a Ministry on the bell's catalog keys: who removed them, the message, Início. */
+function ministryRemovedContent({
+  payload,
+  locale,
+}: MinistryRemovedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_ministry_removed_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const removedLine = m.notification_ministry_removed_body(
+    { actorName: payload.actorName },
+    options,
+  );
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: payload.message
+      ? [
+          removedLine,
+          m.notification_ministry_removed_message(
+            { message: payload.message },
+            options,
+          ),
+        ]
+      : [removedLine],
+    action: {
+      label: m.notification_ministry_removed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Made leader or volunteer, on the bell's catalog keys: the new level in plain words, Início. */
+function ministryLeaderLevelChangedContent({
+  payload,
+  locale,
+}: MinistryLeaderLevelChangedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const names = { ministryName: payload.ministryName };
+  const leader = payload.ministryAccessLevel === 'leader';
+  const title = leader
+    ? m.notification_ministry_leader_level_leader_title(names, options)
+    : m.notification_ministry_leader_level_volunteer_title(names, options);
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: [
+      leader
+        ? m.notification_ministry_leader_level_leader_body({}, options)
+        : m.notification_ministry_leader_level_volunteer_body({}, options),
+    ],
+    action: {
+      label: m.notification_ministry_leader_level_changed_action({}, options),
       url: payload.actionUrl,
     },
     footer: m.email_footer_membership(

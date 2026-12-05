@@ -244,10 +244,12 @@ describe('retained scheduling Notifications', () => {
   it.each([
     'en',
     'pt-BR',
-  ] as const)('renders personal Schedule changes in %s', (locale) => {
+  ] as const)('renders personal Schedule changes in %s, without reading a covered tag', (locale) => {
     overwriteGetLocale(() => locale);
     const [first, second] = published.shifts;
     if (!first || !second) throw new Error('missing shifts');
+    // A row written before #1448 may still carry the tag; it is never read.
+    const coveredBefore = { ...second, swapRequestCovered: true };
     const item: GetNotifications200ItemsItem = {
       ...base,
       kind: 'schedule_updated',
@@ -259,11 +261,8 @@ describe('retained scheduling Notifications', () => {
         churchTimezone: published.churchTimezone,
         changes: [
           { kind: 'added', assignment: first },
-          {
-            kind: 'removed',
-            assignment: { ...second, swapRequestCovered: true },
-          },
-          { kind: 'moved', before: first, after: second },
+          { kind: 'removed', assignment: coveredBefore },
+          { kind: 'moved', before: coveredBefore, after: first },
         ],
       },
     };
@@ -275,8 +274,8 @@ describe('retained scheduling Notifications', () => {
         options,
       ),
     );
-    expect(rendered.body).toContain(
-      m.notification_schedule_updated_covered({}, options),
+    expect(rendered.body).not.toContain(
+      locale === 'en' ? '(covered)' : '(coberto)',
     );
     expect(rendered.body).toContain('23:30–01:00 · Vigília de Natal');
     expect(rendered.body).toContain('09:00–10:00 · Culto');
@@ -876,5 +875,270 @@ describe('Notices about a hidden Event', () => {
     expect(renderNotification(n10({ kind: 'add' })).title).toBe(
       'New event in Dezembro: Thursday event',
     );
+  });
+});
+
+describe('Swap request cover notices', () => {
+  const shift = {
+    eventTitle: 'Culto',
+    roleName: 'Violão',
+    sectorName: 'Palco',
+    startsAt: '2026-12-13T13:30:00.000Z',
+    endsAt: '2026-12-13T15:00:00.000Z',
+  };
+  const covered = (message?: string) =>
+    ({
+      ...base,
+      kind: 'swap_request_covered',
+      data: {
+        swapRequestId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        leaderName: 'Lídia',
+        churchTimezone: 'America/Sao_Paulo',
+        shift,
+        message,
+      },
+    }) as GetNotifications200ItemsItem;
+  const placed = (message?: string) =>
+    ({
+      ...base,
+      kind: 'swap_request_placed',
+      data: {
+        assignmentId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        churchTimezone: 'America/Sao_Paulo',
+        shift,
+        message,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells the covered requester who took them off and the message, and opens My schedule', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = covered('Obrigada por avisar');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Seu pedido de troca foi atendido',
+      body: 'Lídia tirou você de: dom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nMensagem: Obrigada por avisar',
+      kindLabel: 'Pedido de troca atendido',
+      actionLabel: 'Ver minha escala',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app/my-schedule' },
+      isFallback: false,
+    });
+  });
+
+  it('leaves the message line out of the covered notice when there is none', () => {
+    overwriteGetLocale(() => 'en');
+    expect(renderNotification(covered())).toEqual({
+      title: 'Your swap request was covered',
+      body: 'Lídia took you off: Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      kindLabel: 'Swap request covered',
+      actionLabel: 'See my schedule',
+    });
+  });
+
+  it('tells the newly placed person the Ministry, Shift and message, and opens the Assignment', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = placed('Bem-vinda');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você foi escalado · Louvor',
+      body: 'dom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nMensagem: Bem-vinda',
+      kindLabel: 'Nova escala',
+      actionLabel: 'Ver detalhes',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: {
+        to: '/app/my-schedule/$assignmentId',
+        params: { assignmentId: ID },
+      },
+      isFallback: false,
+    });
+  });
+
+  it('leaves the message line out of the placed notice when there is none', () => {
+    overwriteGetLocale(() => 'en');
+    expect(renderNotification(placed())).toEqual({
+      title: 'You were scheduled · Louvor',
+      body: 'Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      kindLabel: 'New assignment',
+      actionLabel: 'See details',
+    });
+  });
+});
+
+describe('removed from a Ministry', () => {
+  const removed = (message?: string) =>
+    ({
+      ...base,
+      kind: 'ministry_removed',
+      data: {
+        membershipId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        actorName: 'Ada Lima',
+        message,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells the person who removed them and the message in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = removed('Obrigado por tudo');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você não faz mais parte de Louvor',
+      body: 'Ada Lima removeu você do ministério.\nMensagem: Obrigado por tudo',
+      kindLabel: 'Saída de ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('speaks English and leaves the message line out when there is none', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(renderNotification(removed())).toEqual({
+      title: 'You are no longer part of Louvor',
+      body: 'Ada Lima removed you from the Ministry.',
+      kindLabel: 'Removed from a Ministry',
+      actionLabel: 'Go to Home',
+    });
+  });
+});
+
+describe('leader level changed in a Ministry', () => {
+  const levelChanged = (ministryAccessLevel: 'leader' | 'volunteer') =>
+    ({
+      ...base,
+      kind: 'ministry_leader_level_changed',
+      data: {
+        membershipId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        ministryAccessLevel,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells a new leader in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = levelChanged('leader');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Agora você é líder de Louvor',
+      body: 'Você agora cuida das escalas e das pessoas deste ministério.',
+      kindLabel: 'Mudança no ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('tells a leader made volunteer in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = levelChanged('volunteer');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você agora é voluntário em Louvor',
+      body: 'Você continua servindo, mas não cuida mais do ministério.',
+      kindLabel: 'Mudança no ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('speaks English in both directions', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(renderNotification(levelChanged('leader'))).toEqual({
+      title: 'You are now a leader of Louvor',
+      body: 'You now look after the schedules and people of this Ministry.',
+      kindLabel: 'Ministry change',
+      actionLabel: 'Go to Home',
+    });
+    expect(renderNotification(levelChanged('volunteer'))).toEqual({
+      title: 'You are now a volunteer in Louvor',
+      body: 'You still serve, but you no longer look after the Ministry.',
+      kindLabel: 'Ministry change',
+      actionLabel: 'Go to Home',
+    });
+  });
+});
+
+describe('added to a Ministry', () => {
+  const added = (
+    ministryAccessLevel: 'leader' | 'volunteer',
+    roleNames: string[],
+  ) =>
+    ({
+      ...base,
+      kind: 'ministry_added',
+      data: {
+        membershipId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        actorName: 'Ada Lima',
+        ministryAccessLevel,
+        roleNames,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells a volunteer who added them and as which Roles in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = added('volunteer', ['Violão', 'Vocal']);
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você agora faz parte de Louvor',
+      body: 'Ada Lima adicionou você como Violão e Vocal.',
+      kindLabel: 'Entrada em ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('tells a new leader they lead it in pt-BR, Roles aside', () => {
+    overwriteGetLocale(() => 'pt-BR');
+
+    expect(renderNotification(added('leader', ['Vocal']))).toMatchObject({
+      title: 'Você agora faz parte de Louvor',
+      body: 'Ada Lima adicionou você como líder do ministério.',
+    });
+  });
+
+  it('speaks English at both levels', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(
+      renderNotification(added('volunteer', ['Guitar', 'Vocals'])),
+    ).toEqual({
+      title: 'You are now part of Louvor',
+      body: 'Ada Lima added you as Guitar and Vocals.',
+      kindLabel: 'Added to a Ministry',
+      actionLabel: 'Go to Home',
+    });
+    expect(renderNotification(added('leader', []))).toMatchObject({
+      body: 'Ada Lima added you as Ministry leader.',
+    });
+  });
+
+  it('says volunteer when no Role is held any more', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(renderNotification(added('volunteer', []))).toMatchObject({
+      body: 'Ada Lima added you as a volunteer.',
+    });
   });
 });

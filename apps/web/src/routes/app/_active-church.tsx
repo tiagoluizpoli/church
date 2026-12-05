@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
+import { useInvitationBreadcrumbs } from '@/features/invitations/invitation-queries';
 import { useUsualSetupBlockBreadcrumb } from '@/features/ministries/usual-setup-queries';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
 import { usePersonBreadcrumb } from '@/features/people/people-queries';
@@ -134,6 +135,7 @@ function ActiveChurchLayout() {
   const usualSetupBlockBreadcrumb = useUsualSetupBlockBreadcrumb({ churchId });
   const personBreadcrumb = usePersonBreadcrumb({ churchId });
   const cycleEventBreadcrumbs = useCycleEventBreadcrumbs();
+  const invitationBreadcrumbs = useInvitationBreadcrumbs({ churchId });
   const overrides = [
     cycleBreadcrumb,
     ministryBreadcrumb,
@@ -141,6 +143,7 @@ function ActiveChurchLayout() {
     usualSetupBlockBreadcrumb,
     personBreadcrumb,
     ...cycleEventBreadcrumbs,
+    ...invitationBreadcrumbs,
   ].filter((override) => override !== null);
   const breadcrumbOverrides = overrides.length > 0 ? overrides : undefined;
 

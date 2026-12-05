@@ -16,6 +16,7 @@ import {
   DrizzleEventRepository,
   DrizzleEventTimeBlockRepository,
   DrizzleMinistryInvitationRepository,
+  DrizzleMinistryMembershipRepository,
   DrizzleMinistryRepository,
   DrizzleNotificationRepository,
   DrizzleOutboxRepository,
@@ -56,6 +57,7 @@ export function createMinistryInvitationTestHarness({
     config: harnessConfig,
   });
   const roleRepository = new DrizzleRoleRepository({ db });
+  const membershipRepository = new DrizzleMinistryMembershipRepository({ db });
   const ministryRepository = new DrizzleMinistryRepository({ db });
   const churchRepository = new DrizzleChurchRepository({ db });
   const outboxRepository = new DrizzleOutboxRepository({ db });
@@ -119,6 +121,7 @@ export function createMinistryInvitationTestHarness({
   return {
     ministryInvitationRepository,
     roleRepository,
+    membershipRepository,
     ministryRepository,
     churchRepository,
     outboxRepository,

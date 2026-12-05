@@ -59,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 // The tabs that already fit: pinned so a change to the bar's scrolling keeps them.
-for (const tab of ['operational', 'usual-setup'] as const) {
+for (const tab of ['operational', 'members'] as const) {
   test(`the ${tab} tab is on screen at 320px with the bar unscrolled`, async ({
     page,
   }, testInfo) => {

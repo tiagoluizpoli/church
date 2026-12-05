@@ -3,9 +3,10 @@ import { useCallback } from 'react';
 import { z } from 'zod';
 import { PeopleDirectoryPage } from '@/features/people/components/people-directory-page';
 import {
+  NO_MINISTRY,
   PEOPLE_SEARCH_MAX_LENGTH,
-  type PeopleFilters,
 } from '@/features/people/people-queries';
+import type { PeopleFilters } from '@/features/people/people-queries.types';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
@@ -18,10 +19,12 @@ const peopleSearchSchema = z.object({
     .max(PEOPLE_SEARCH_MAX_LENGTH)
     .optional()
     .catch(undefined),
-  ministryId: z.string().uuid().optional().catch(undefined),
+  // One Ministry, or the members in no Ministry; a stale `withoutMinistry` key is dropped with the other unknowns.
+  ministryId: z
+    .union([z.literal(NO_MINISTRY), z.string().uuid()])
+    .optional()
+    .catch(undefined),
   access: z.enum(['admin', 'leader', 'volunteer']).optional().catch(undefined),
-  // The router parses `?withoutMinistry=true` to a boolean; only `true` filters.
-  withoutMinistry: z.literal(true).optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/app/_active-church/people/')({
@@ -30,7 +33,14 @@ export const Route = createFileRoute('/app/_active-church/people/')({
 });
 
 function PeoplePage() {
-  const filters = Route.useSearch();
+  // Only the known filters: the router keeps unknown keys, such as a stale `withoutMinistry`, in the search.
+  const filters = Route.useSearch({
+    select: ({ search, ministryId, access }): PeopleFilters => ({
+      ...(search && { search }),
+      ...(ministryId && { ministryId }),
+      ...(access && { access }),
+    }),
+  });
   const navigate = Route.useNavigate();
   const router = useRouter();
   const onFiltersChange = useCallback(

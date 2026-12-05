@@ -3,6 +3,7 @@ import * as schema from '@church/db';
 import {
   invitation as churchInvitation,
   ministryInvitation,
+  outboxMessage,
   role,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
@@ -16,12 +17,13 @@ import {
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
 import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
+import { AddChurchMemberInsteadError } from '@/domain/errors/add-church-member-instead';
 import { InsufficientInvitationAuthorityError } from '@/domain/errors/insufficient-invitation-authority';
 import { InvalidInvitationRoleError } from '@/domain/errors/invalid-invitation-role';
 import { InviteeAlreadyMinistryMemberError } from '@/domain/errors/invitee-already-ministry-member';
@@ -270,18 +272,19 @@ describe('DbMinistryInvitationManager.mint', () => {
     ).resolves.toMatchObject({ roleIds: [active.id] });
   });
 
-  it('addresses an existing Church Member by inviteeUserId rather than chaining', async () => {
-    const invitation = await manager.mint({
-      churchId: ChurchId.from(fixture.churchA.id),
-      ministryId: MinistryId.from(fixture.ministryOneA),
-      inviterId: UserId.from(fixture.adminA),
-      email: `${fixture.existingChurchMemberA}@fixture.test`,
-      ministryAccessLevel: 'volunteer',
-      roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
-    });
-
-    expect(invitation.kind).toBe('ministry-only');
-    expect(invitation.inviteeUserId).toBe(fixture.existingChurchMemberA);
+  it('refuses an existing Church Member as one to add instead, writing nothing', async () => {
+    await expect(
+      manager.mint({
+        churchId: ChurchId.from(fixture.churchA.id),
+        ministryId: MinistryId.from(fixture.ministryOneA),
+        inviterId: UserId.from(fixture.adminA),
+        email: `${fixture.existingChurchMemberA}@fixture.test`,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
+      }),
+    ).rejects.toBeInstanceOf(AddChurchMemberInsteadError);
+    expect(await testDb.select().from(ministryInvitation)).toEqual([]);
+    expect(await testDb.select().from(outboxMessage)).toEqual([]);
   });
 
   it('rejects an invitee who already holds Ministry Membership in that Ministry', async () => {
@@ -298,31 +301,23 @@ describe('DbMinistryInvitationManager.mint', () => {
   });
 
   it('rolls back the offer and any Church offer when the delivery intent cannot be written', async () => {
-    const failingManager = new DbMinistryInvitationManager({
-      churchIdentity: nullChurchIdentity,
-      repo: ministryInvitationRepository,
-      roleRepository,
-      ministryRepository,
-      authorityManager,
-      unitOfWork,
-      outboxRepository,
-      notifications: {
-        enqueue: () => Promise.reject(new Error('outbox unavailable')),
-      },
-      config: appConfig,
-    });
+    vi.spyOn(
+      ministryInvitationRepository,
+      'enqueueOutboxMessage',
+    ).mockRejectedValueOnce(new Error('outbox unavailable'));
 
     await expect(
-      failingManager.mint({
+      manager.mint({
         churchId: ChurchId.from(fixture.churchA.id),
         ministryId: MinistryId.from(fixture.ministryOneA),
         inviterId: UserId.from(fixture.adminA),
-        email: `${fixture.existingChurchMemberA}@fixture.test`,
+        email: 'rolled-back@fixture.test',
         ministryAccessLevel: 'volunteer',
         roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
       }),
     ).rejects.toThrow('outbox unavailable');
     expect(await testDb.select().from(ministryInvitation)).toEqual([]);
+    expect(await testDb.select().from(churchInvitation)).toEqual([]);
   });
 });
 
@@ -332,7 +327,7 @@ describe('DbMinistryInvitationManager.resend', () => {
       churchId: ChurchId.from(fixture.churchA.id),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
-      email: `${fixture.existingChurchMemberA}@fixture.test`,
+      email: 'resend-refresh@fixture.test',
       ministryAccessLevel: 'volunteer',
       roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
     });
@@ -352,7 +347,7 @@ describe('DbMinistryInvitationManager.resend', () => {
       churchId: ChurchId.from(fixture.churchA.id),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
-      email: `${fixture.existingChurchMemberA}@fixture.test`,
+      email: 'resend-one-connection@fixture.test',
       ministryAccessLevel: 'volunteer',
       roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
     });
@@ -381,7 +376,7 @@ describe('DbMinistryInvitationManager.resend', () => {
       churchId: ChurchId.from(fixture.churchA.id),
       ministryId: MinistryId.from(fixture.ministryOneA),
       inviterId: UserId.from(fixture.adminA),
-      email: `${fixture.existingChurchMemberA}@fixture.test`,
+      email: 'resend-unauthorized@fixture.test',
       ministryAccessLevel: 'volunteer',
       roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
     });

@@ -3,9 +3,11 @@ import {
   church,
   member,
   ministry,
+  ministryInvitation,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
+  notification,
   organization,
   role,
   sector,
@@ -23,7 +25,7 @@ import type {
 import type { SeededChurchSummary, SeedWriter } from '../recipe';
 import {
   type DevelopmentRecipeResult,
-  memberInboxInvitations,
+  memberInboxDirectAdds,
 } from '../recipes/development';
 import { historyProblems } from './verify-history';
 
@@ -74,12 +76,17 @@ function expectMinistry({
     if (seat.ministryLeader) expectation.leaders += size;
     expectation.qualifications += seat.roles.length * size;
   }
-  // The primary ChurchAdmin joined through the invitations behind their inbox.
   if (blueprint === DEVELOPMENT_BLUEPRINT.primary) {
-    for (const invitation of memberInboxInvitations({ blueprint })) {
-      if (invitation.ministry.name !== ministryBlueprint.name) continue;
+    // The primary ChurchAdmin was added directly, behind their inbox.
+    for (const directAdd of memberInboxDirectAdds({ blueprint })) {
+      if (directAdd.ministry.name !== ministryBlueprint.name) continue;
       expectation.memberships += 1;
-      expectation.qualifications += invitation.roleNames.length;
+      expectation.qualifications += directAdd.roleNames.length;
+    }
+    const { roleLessLeader } = DEVELOPMENT_BLUEPRINT.ministryStates;
+    if (roleLessLeader.ministry.name === ministryBlueprint.name) {
+      expectation.memberships += 1;
+      expectation.leaders += 1;
     }
   }
   return expectation;
@@ -161,6 +168,8 @@ async function ministryProblems({
     .where(
       and(
         eq(ministryMembership.ministryId, ministryId),
+        eq(ministryMembership.status, 'active'),
+        isNull(ministryMembership.leftAt),
         eq(role.ministryId, ministryId),
       ),
     );
@@ -225,7 +234,14 @@ async function churchProblems({
     .where(eq(ministry.churchId, seededChurch.id));
   const ministryIdByName = new Map(ministries.map((row) => [row.name, row.id]));
 
-  for (const ministryBlueprint of blueprint.ministries) {
+  const declaredMinistries =
+    blueprint === DEVELOPMENT_BLUEPRINT.primary
+      ? [
+          ...blueprint.ministries,
+          DEVELOPMENT_BLUEPRINT.ministryStates.emptyMinistry,
+        ]
+      : blueprint.ministries;
+  for (const ministryBlueprint of declaredMinistries) {
     const ministryLabel = `${ministryBlueprint.name} in ${label}`;
     const ministryId = ministryIdByName.get(ministryBlueprint.name);
     if (!ministryId) {
@@ -275,6 +291,7 @@ function expectedPeople(): number {
       }
     }
   }
+  emails.add(DEVELOPMENT_BLUEPRINT.ministryStates.roleLessLeader.person.email);
   return emails.size;
 }
 
@@ -285,7 +302,7 @@ function expectedCrossMinistryVolunteers(): number {
     ),
   );
   const primary = DEVELOPMENT_BLUEPRINT.primary;
-  if (memberInboxInvitations({ blueprint: primary }).length > 1) {
+  if (memberInboxDirectAdds({ blueprint: primary }).length > 1) {
     emails.add(primary.churchAdmin.email);
   }
   return emails.size;
@@ -376,8 +393,9 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
     db,
     query: sql`select (
         (select count(*) from ${ministryMembership} mv
-          where not exists (select 1 from ${ministryMembershipRole} q
-            where q.ministry_membership_id = mv.id))
+          where mv.ministry_access_level = 'volunteer'
+            and not exists (select 1 from ${ministryMembershipRole} q
+              where q.ministry_membership_id = mv.id))
       + (select count(*) from ${ministryMembershipRole} q
           join ${ministryMembership} mv on mv.id = q.ministry_membership_id
           join ${role} r on r.id = q.role_id
@@ -386,7 +404,7 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
   });
   if (misqualified > 0) {
     problems.push(
-      `${misqualified} Ministry Memberships lack Role qualifications or hold another Ministry's Role`,
+      `${misqualified} volunteer Ministry Memberships lack Role qualifications or hold another Ministry's Role`,
     );
   }
 
@@ -421,6 +439,65 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
 }
 
 /**
+ * The member inbox's membership notices: the ChurchAdmin's direct adds, one
+ * removal with a message and one level change, each over a membership of the
+ * recipient's own; and no existing-member Ministry Invitation left behind.
+ */
+async function membershipNoticeProblems({ db }: DbInput): Promise<string[]> {
+  const checks = {
+    "ministry_added notices over the recipient's active membership": {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+          join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
+          where n.kind = 'ministry_added' and mv.status = 'active'`,
+      }),
+      expected: memberInboxDirectAdds({
+        blueprint: DEVELOPMENT_BLUEPRINT.primary,
+      }).length,
+    },
+    'ministry_removed notices with a message over an ended membership': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+          join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
+          where n.kind = 'ministry_removed' and mv.status = 'inactive'
+            and mv.left_at is not null and n.data->>'message' <> ''`,
+      }),
+      expected: 1,
+    },
+    "ministry_leader_level_changed notices at the membership's level": {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+          join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
+          where n.kind = 'ministry_leader_level_changed' and mv.status = 'active'
+            and mv.ministry_access_level::text = n.data->>'ministryAccessLevel'`,
+      }),
+      expected: 1,
+    },
+    'existing-member Ministry Invitations': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${ministryInvitation}
+          where ${ministryInvitation.churchInvitationId} is null`,
+      }),
+      expected: 0,
+    },
+  };
+  const problems: string[] = [];
+  for (const [label, { actual, expected }] of Object.entries(checks)) {
+    if (actual !== expected) {
+      problems.push(`${actual} ${label}, expected ${expected}`);
+    }
+  }
+  return problems;
+}
+
+/**
  * Reads the committed graph back against the blueprint and refuses it when a
  * critical invariant is missing, so the command never reports success for a
  * graph a developer cannot rely on.
@@ -441,6 +518,7 @@ export async function verifyDevelopmentGraph({
       blueprint: DEVELOPMENT_BLUEPRINT.second,
     })),
     ...(await graphWideProblems({ db })),
+    ...(await membershipNoticeProblems({ db })),
     ...(await historyProblems({
       db,
       seeded,

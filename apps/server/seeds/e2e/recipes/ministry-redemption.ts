@@ -24,10 +24,12 @@ const CHURCH_B_SCOPE = 'b';
 /**
  * Church A is where invitations are minted and redeemed: its ChurchAdmin,
  * Worship and Care Ministries (one Role each), and a Church Member who has
- * no Volunteer profile yet (the existing-member journey's starting state).
- * Church B is a second tenant the new-user journey proves its outsider never
- * joins. The journeys mint and redeem the invitations themselves, through
- * the product.
+ * no Volunteer profile yet, whom Church B invites Church-only (#945) and who
+ * is the wrong login for Church A's offer (#861). No journey sends that
+ * Member a Ministry Invitation: inside a Church they are added directly
+ * (#1447). Church B is a second tenant the new-user journey proves its
+ * outsider never joins. The journeys mint and redeem the invitations
+ * themselves, through the product.
  */
 const CHURCH_A_PLAN = {
   ministries: {
@@ -138,8 +140,8 @@ export function createMinistryRedemptionRecipe({
       email: `member-only@${churchAEmailDomain}`,
       passwordHash: await hashPassword(SEED_PERSONA_PASSWORD),
     });
-    // Direct state by purpose (ADR 0006): the journey starts from a Member
-    // who was never invited to a Ministry.
+    // Direct state by purpose (ADR 0006): a plain Member of Church A, in no
+    // Ministry.
     await addChurchMember({
       db,
       churchId: churchA.church.id,

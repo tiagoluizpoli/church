@@ -6,17 +6,14 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import {
-  type PoolVolunteer,
-  useVolunteerPool,
-} from '../../../hooks/use-volunteer-pool';
-import type { AssignableFitTier } from '../../../utils/builder/cycle-builder-fit.utils';
+import { useVolunteerPool } from '../../../hooks/use-volunteer-pool';
 import {
   type GroupMode,
   partitionVolunteersByFocus,
   toGroupMode,
 } from '../../../utils/builder/volunteer-pool-groups';
 import { VolunteerPoolList } from './volunteer-pool-list';
+import type { VolunteerPoolSidebarProps } from './volunteer-pool-sidebar.types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,48 +31,6 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 
-interface RoleOption {
-  id: string;
-  name: string;
-}
-
-interface PoolAssignmentInput {
-  volunteerId: string;
-  roleId: string;
-  status: string;
-}
-
-interface VolunteerPoolSidebarProps {
-  volunteers: PoolVolunteer[];
-  assignments: PoolAssignmentInput[];
-  roles: RoleOption[];
-  selectedVolunteerId?: string;
-  onSelectVolunteer?: (volunteerId: string) => void;
-  /**
-   * Candidates for the focused shift×role, ranked best-first. They are
-   * promoted to the top of the rail rather than filtering it — an unranked
-   * volunteer is still assignable, that is the override path.
-   */
-  focusedVolunteerIds?: string[];
-  focusLabel?: string;
-  /** Top of the focused shift's safe recommendations, badged as the Ideal pick. */
-  idealVolunteerId?: string;
-  /**
-   * Everyone the leader may commit to the focused shift×role, mapped to the
-   * fit tier that pick would land in — computed upstream, since the rail cannot
-   * see the board's assignment state. While it and the handler below are set,
-   * each listed card's "Select shift" action becomes "Pick me", and the tier is
-   * what lets that button warn when the pick will demand an override reason.
-   */
-  assignableVolunteerFits?: Map<string, AssignableFitTier>;
-  /**
-   * Commits a person straight to the focused shift×role. The rail stops being a
-   * hint and becomes the assignment surface.
-   */
-  onAssignFocusedVolunteer?: (volunteerId: string) => void;
-  onClearFocus?: () => void;
-}
-
 export function VolunteerPoolSidebar({
   volunteers,
   assignments,
@@ -88,6 +43,7 @@ export function VolunteerPoolSidebar({
   assignableVolunteerFits,
   onAssignFocusedVolunteer,
   onClearFocus,
+  coverHeading,
 }: VolunteerPoolSidebarProps) {
   const isTouch = useFormControlSize() === 'touch';
   // The base-ui ScrollArea Viewport is the actual scroller; the list windows
@@ -130,78 +86,83 @@ export function VolunteerPoolSidebar({
 
   return (
     <aside
-      className="surface-panel flex h-full w-full flex-col gap-3 p-4 xl:w-95"
+      className={cn(
+        'surface-panel flex h-full w-full flex-col gap-3 p-4 xl:w-95',
+        coverHeading && 'xl:sticky xl:top-4 xl:h-auto xl:self-start',
+      )}
       data-testid="volunteer-pool"
     >
-      <div className="flex items-center gap-2">
-        <UsersRoundIcon className="size-4 text-primary" />
-        <h2 className="font-semibold text-sm">
-          {m.builder_ui_volunteer_list()}
-        </h2>
-        <Badge variant="secondary" className="ml-auto">
-          {sortedFilteredVolunteers.length}
-        </Badge>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                size={isTouch ? 'icon-touch' : 'icon-sm'}
-                variant={
-                  isGrouped || roleFilter !== 'all' ? 'secondary' : 'ghost'
-                }
-                aria-label={m.builder_ui_filter_group()}
-              />
-            }
-          >
-            <SlidersHorizontalIcon className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>
-                {m.builder_ui_group_volunteers()}
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={groupMode}
-                onValueChange={(value) => {
-                  const mode = toGroupMode({ value });
-                  if (mode) setGroupMode(mode);
-                }}
-              >
-                <DropdownMenuRadioItem value="all">
-                  {m.builder_ui_show_all()}
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="status">
-                  {m.builder_ui_by_status()}
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="role">
-                  {m.builder_ui_by_role()}
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>
-                {m.builder_ui_filter_role()}
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={roleFilter}
-                onValueChange={(value) => setRoleFilter(value)}
-              >
-                <DropdownMenuRadioItem value="all">
-                  {m.builder_ui_all_roles()}
-                </DropdownMenuRadioItem>
-                {roles.map((role) => (
-                  <DropdownMenuRadioItem key={role.id} value={role.name}>
-                    {role.name}
+      {coverHeading ?? (
+        <div className="flex items-center gap-2">
+          <UsersRoundIcon className="size-4 text-primary" />
+          <h2 className="font-semibold text-sm">
+            {m.builder_ui_volunteer_list()}
+          </h2>
+          <Badge variant="secondary" className="ml-auto">
+            {sortedFilteredVolunteers.length}
+          </Badge>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  size={isTouch ? 'icon-touch' : 'icon-sm'}
+                  variant={
+                    isGrouped || roleFilter !== 'all' ? 'secondary' : 'ghost'
+                  }
+                  aria-label={m.builder_ui_filter_group()}
+                />
+              }
+            >
+              <SlidersHorizontalIcon className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {m.builder_ui_group_volunteers()}
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={groupMode}
+                  onValueChange={(value) => {
+                    const mode = toGroupMode({ value });
+                    if (mode) setGroupMode(mode);
+                  }}
+                >
+                  <DropdownMenuRadioItem value="all">
+                    {m.builder_ui_show_all()}
                   </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {focusLabel ? (
+                  <DropdownMenuRadioItem value="status">
+                    {m.builder_ui_by_status()}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="role">
+                    {m.builder_ui_by_role()}
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {m.builder_ui_filter_role()}
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={roleFilter}
+                  onValueChange={(value) => setRoleFilter(value)}
+                >
+                  <DropdownMenuRadioItem value="all">
+                    {m.builder_ui_all_roles()}
+                  </DropdownMenuRadioItem>
+                  {roles.map((role) => (
+                    <DropdownMenuRadioItem key={role.id} value={role.name}>
+                      {role.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+      {focusLabel && !coverHeading ? (
         <div className="flex items-center justify-between gap-2">
           <p className="text-muted-foreground text-xs">{focusLabel}</p>
           {onClearFocus ? (
@@ -245,7 +206,12 @@ export function VolunteerPoolSidebar({
           </Badge>
         </div>
       ) : null}
-      <p className="text-muted-foreground text-xs">
+      <p
+        className={cn(
+          'text-muted-foreground text-xs',
+          coverHeading && 'sr-only',
+        )}
+      >
         {focusPartition
           ? m.builder_ui_pool_focused_help()
           : m.builder_ui_pool_help()}{' '}

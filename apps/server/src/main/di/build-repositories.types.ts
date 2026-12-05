@@ -35,6 +35,7 @@ export type Repositories = Pick<
   | 'notificationRepository'
   | 'invitationListRepository'
   | 'peopleListRepository'
+  | 'ministryMembersRepository'
   | 'setupProgressRepository'
   | 'churchAccessRepository'
   | 'ministryMembershipRepository'

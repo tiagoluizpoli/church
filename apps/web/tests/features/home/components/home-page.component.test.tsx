@@ -225,7 +225,7 @@ describe('HomePage', () => {
     expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
   });
 
-  it('groups Home by role, in the sidebar order, each Priority in its own section', async () => {
+  it('groups Home by role, in its own order, each Priority in its own section', async () => {
     givenCapabilities({ isChurchAdmin: true, hasVolunteerMembership: true });
     renderHomePage();
     await screen.findByRole('heading', { name: m.home_priority() });
@@ -234,9 +234,9 @@ describe('HomePage', () => {
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual([
-      m.nav_group_serving(),
-      m.nav_group_scheduling(),
-      m.nav_group_church(),
+      m.home_role_serving_title(),
+      m.home_role_scheduling_title(),
+      m.home_role_church_title(),
     ]);
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
@@ -267,7 +267,7 @@ describe('HomePage', () => {
 
     const title = await screen.findByRole('heading', {
       level: 2,
-      name: m.nav_group_serving(),
+      name: m.home_role_serving_title(),
     });
     expect(title.closest('header')).toHaveClass('sr-only');
   });
@@ -281,7 +281,7 @@ describe('HomePage', () => {
     ).toBeVisible();
     expect(
       screen.getByRole('link', { name: m.home_priority_see_people() }),
-    ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+    ).toHaveAttribute('href', '/app/people?ministryId=none');
   });
 
   it("shows a leader's biggest gap in Priority with its share filled, and each Cycle's facts in the chart", async () => {
@@ -345,13 +345,13 @@ describe('HomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: /Pessoas sem ministério 3/ }),
-    ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+    ).toHaveAttribute('href', '/app/people?ministryId=none');
     expect(
       screen.getByRole('link', { name: /Convites pendentes 4/ }),
-    ).toHaveAttribute('href', '/app/invitations?status=pending');
+    ).toHaveAttribute('href', '/app/people/invitations?status=pending');
     expect(
       screen.getByRole('link', { name: /Convites vencidos 2/ }),
-    ).toHaveAttribute('href', '/app/invitations?status=expired');
+    ).toHaveAttribute('href', '/app/people/invitations?status=expired');
     expect(
       screen.getByRole('link', { name: /Ministérios para revisar 3/ }),
     ).toHaveAttribute('href', '/app/ministries?status=review');
@@ -376,7 +376,7 @@ describe('HomePage', () => {
     vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
       items: [],
       options: { ministries: [], invitedAs: [] },
-      counts: { pending: 4, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+      counts: { pending: 4, expired: 0, closed: 0 },
     });
     vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
       ministries: [],
@@ -431,7 +431,7 @@ describe('HomePage', () => {
     vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
       items: [],
       options: { ministries: [], invitedAs: [] },
-      counts: { pending: 0, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+      counts: { pending: 0, expired: 0, closed: 0 },
     });
     vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
       ministries: [],

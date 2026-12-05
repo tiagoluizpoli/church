@@ -1,6 +1,7 @@
 import { instantSchema } from '@church/time';
 import { z } from 'zod';
-import { cycleIdSchema } from './id.dto';
+import { errorResponseSchema } from './error-response.dto';
+import { cycleIdSchema, idSchema } from './id.dto';
 
 // The note's maximum length is enforced by the domain (400 naming the limit),
 // not here: a schema violation would answer 422.
@@ -11,6 +12,24 @@ export const raiseSwapRequestBodySchema = z.object({
 // No length limit: none was decided; whitespace-only is trimmed to absent by the use case.
 export const keepSwapRequestBodySchema = z.object({
   reply: z.string().optional(),
+});
+
+export const coverSwapRequestBodySchema = z.object({
+  /** Who takes the spot; absent leaves it open ("Só tirar"). */
+  replacementVolunteerId: idSchema.optional(),
+  /** The message to the requester, as keep's reply. */
+  reply: z.string().optional(),
+  /** The message to the person who takes the spot. */
+  placedMessage: z.string().optional(),
+});
+
+/** A cover's 409: a closed request, or the replacement's board rule it breaks. */
+export const coverSwapRequestConflictSchema = errorResponseSchema.extend({
+  reason: z.enum(['NOT_QUALIFIED', 'DUPLICATE_ASSIGNMENT']).optional(),
+});
+
+export const undoSwapRequestBodySchema = z.object({
+  undoKey: idSchema,
 });
 
 export const swapRequestResponseSchema = z.object({
@@ -43,6 +62,14 @@ export const leaderSwapRequestsResponseSchema = z.object({
           note: z.string().optional(),
           raisedAt: instantSchema,
           status: z.enum(['open', 'expired']),
+          looking: z
+            .object({
+              name: z.string(),
+              isMine: z.boolean(),
+              since: instantSchema,
+            })
+            .optional(),
+          earlierKeptAt: instantSchema.optional(),
         }),
       ),
     }),

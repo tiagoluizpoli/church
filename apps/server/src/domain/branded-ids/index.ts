@@ -19,6 +19,7 @@ export * from './swap-request-id';
 export * from './team-id';
 export * from './template-time-block-id';
 export * from './unavailable-shift-id';
+export * from './undo-key';
 export * from './user-id';
 export * from './usual-setup-id';
 export * from './volunteer-id';

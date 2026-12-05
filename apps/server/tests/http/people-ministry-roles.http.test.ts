@@ -36,6 +36,7 @@ import { DbChurchAccessManager } from '@/application/db-church-access-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
 import { DbPeopleListManager } from '@/application/db-people-list-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import { ChurchId, MinistryId, RoleId } from '@/domain/branded-ids';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
@@ -45,6 +46,7 @@ import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cy
 import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
 import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
@@ -141,6 +143,11 @@ beforeAll(async () => {
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
+      notifications,
+      undoWindows: new UndoWindows({
+        outboxRepository: new DrizzleOutboxRepository({ db }),
+        config: appConfig,
+      }),
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,
@@ -1827,6 +1834,128 @@ describe('PATCH /people/:memberId/ministry-memberships/:membershipId/access', ()
     expect(await audits()).toEqual([]);
   });
 
+  describe('telling the person their level changed', () => {
+    const levelChanged = (data: Record<string, unknown>, userId: string) =>
+      expect.objectContaining({
+        kind: 'ministry_leader_level_changed',
+        to: [{ userId, churchId: CHURCH_A }],
+        data,
+      });
+    const levelChangedCalls = () =>
+      notifications.enqueue.mock.calls.filter(
+        ([input]) => input.kind === 'ministry_leader_level_changed',
+      );
+
+    it('enqueues identifiers and the new level when a volunteer is made leader', async () => {
+      const res = await changeAccess({
+        as: 'ada',
+        member: 'val',
+        membership: ws('val'),
+        accessLevel: 'leader',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(levelChangedCalls()).toHaveLength(1);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        levelChanged(
+          {
+            membershipId: ws('val'),
+            ministryId: f.worship,
+            ministryAccessLevel: 'leader',
+          },
+          'val',
+        ),
+      );
+    });
+
+    it('enqueues once, not again for the Roles, when a leader is made volunteer with new Roles', async () => {
+      const res = await changeAccess({
+        as: 'ada',
+        member: 'lea',
+        membership: ws('lea'),
+        accessLevel: 'volunteer',
+        roleIds: [f.guitar],
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(notifications.enqueue).toHaveBeenCalledTimes(1);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        levelChanged(
+          {
+            membershipId: ws('lea'),
+            ministryId: f.worship,
+            ministryAccessLevel: 'volunteer',
+          },
+          'lea',
+        ),
+      );
+    });
+
+    it('sends nothing when the level stays the same, with or without a Roles change', async () => {
+      for (const [member, accessLevel, roleIds] of [
+        ['lea', 'leader', undefined],
+        ['pia', 'leader', [f.vocals, f.guitar]],
+        ['val', 'volunteer', [f.vocals]],
+      ] as const) {
+        const res = await changeAccess({
+          as: 'ada',
+          member,
+          membership: ws(member),
+          accessLevel,
+          roleIds,
+        });
+        expect(res.statusCode, member).toBe(200);
+      }
+      expect(notifications.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing on a Roles-only edit', async () => {
+      const res = await editRoles({
+        as: 'lea',
+        member: 'kim',
+        membership: ws('kim'),
+        roleIds: [f.guitar, f.vocals],
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().changed).toBe(true);
+      expect(notifications.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when an admin changes their own level', async () => {
+      await serves({
+        key: 'ada',
+        ministryId: f.kids,
+        level: 'volunteer',
+        roleIds: [f.teacher],
+      });
+      const own = memberships.get(`ada:${f.kids}`) ?? '';
+
+      const res = await changeAccess({
+        as: 'ada',
+        member: 'ada',
+        membership: own,
+        accessLevel: 'leader',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().changed).toBe(true);
+      expect(levelChangedCalls()).toHaveLength(0);
+    });
+
+    it('sends nothing when the change is refused', async () => {
+      const res = await changeAccess({
+        as: 'ada',
+        member: 'lea',
+        membership: ws('lea'),
+        accessLevel: 'volunteer',
+      });
+
+      expect(res.statusCode).toBe(409);
+      expect(notifications.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
   it('applies authority at once: a promoted volunteer can manage others, a demoted leader cannot', async () => {
     const edit = (as: string) =>
       editRoles({
@@ -1858,14 +1987,17 @@ interface RemoveInput {
   member: string;
   membership: string;
   locale?: string;
+  /** The request body; absent sends none, as older clients do. */
+  body?: unknown;
 }
 
-function removeFrom({ as, member, membership, locale }: RemoveInput) {
+function removeFrom({ as, member, membership, locale, body }: RemoveInput) {
   return app.inject({
     method: 'DELETE',
     url: `/api/v1/people/${memberId(member)}/ministry-memberships/${membership}`,
     headers: as ? { [USER_HEADER]: as } : {},
     cookies: locale ? { [testLocale.localeCookieName]: locale } : {},
+    ...(body === undefined ? {} : { payload: body as never }),
   });
 }
 
@@ -1928,6 +2060,147 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       timestamp: new Date(NOW),
     });
     expect(rows[0]?.correlationId.length).toBeGreaterThan(0);
+  });
+
+  describe('telling the removed person', () => {
+    const removed = (data: Record<string, unknown>, userId = 'kim') =>
+      expect.objectContaining({
+        kind: 'ministry_removed',
+        to: [{ userId, churchId: CHURCH_A }],
+        data,
+      });
+    const removedCalls = () =>
+      notifications.enqueue.mock.calls.filter(
+        ([input]) => input.kind === 'ministry_removed',
+      );
+
+    it('enqueues "removed" with identifiers only when no message is written', async () => {
+      const res = await removeFrom({
+        as: 'ada',
+        member: 'kim',
+        membership: ws('kim'),
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(removedCalls()).toHaveLength(1);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        removed({
+          membershipId: ws('kim'),
+          ministryId: f.worship,
+          actorId: 'ada',
+        }),
+      );
+      expect(removedCalls()[0]?.[0].data).not.toHaveProperty('message');
+    });
+
+    it('carries the remover’s message, trimmed', async () => {
+      const res = await removeFrom({
+        as: 'lea',
+        member: 'val',
+        membership: ws('val'),
+        body: { message: '  Obrigado por tudo, Val.  ' },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        removed(
+          {
+            membershipId: ws('val'),
+            ministryId: f.worship,
+            actorId: 'lea',
+            message: 'Obrigado por tudo, Val.',
+          },
+          'val',
+        ),
+      );
+    });
+
+    it('treats an empty or blank message as none', async () => {
+      for (const [key, message] of [
+        ['kim', ''],
+        ['val', ' \n\t '],
+      ] as const) {
+        const res = await removeFrom({
+          as: 'ada',
+          member: key,
+          membership: ws(key),
+          body: { message },
+        });
+        expect(res.statusCode, key).toBe(200);
+      }
+      const calls = removedCalls();
+      expect(calls).toHaveLength(2);
+      for (const [input] of calls) {
+        expect(input.data).not.toHaveProperty('message');
+      }
+    });
+
+    it('bounds the message at 500 characters, refusing a longer one and removing nothing', async () => {
+      const longest = 'a'.repeat(500);
+      const tooLong = await removeFrom({
+        as: 'ada',
+        member: 'val',
+        membership: ws('val'),
+        body: { message: `${longest}a` },
+      });
+      expect(tooLong.statusCode).toBe(422);
+      expect(tooLong.json().error).toBe('VALIDATION_ERROR');
+      expect(await membershipRow(ws('val'))).toMatchObject({
+        status: 'active',
+      });
+      expect(removedCalls()).toHaveLength(0);
+
+      const atLimit = await removeFrom({
+        as: 'ada',
+        member: 'val',
+        membership: ws('val'),
+        body: { message: ` ${longest} ` },
+      });
+      expect(atLimit.statusCode).toBe(200);
+      expect(notifications.enqueue).toHaveBeenCalledWith(
+        removed(
+          {
+            membershipId: ws('val'),
+            ministryId: f.worship,
+            actorId: 'ada',
+            message: longest,
+          },
+          'val',
+        ),
+      );
+    });
+
+    it('sends nothing when an admin removes themselves', async () => {
+      await serves({
+        key: 'ada',
+        ministryId: f.kids,
+        level: 'volunteer',
+        roleIds: [f.teacher],
+      });
+      const own = memberships.get(`ada:${f.kids}`) ?? '';
+
+      const res = await removeFrom({
+        as: 'ada',
+        member: 'ada',
+        membership: own,
+        body: { message: 'Saindo' },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(removedCalls()).toHaveLength(0);
+    });
+
+    it('sends nothing when the removal is refused', async () => {
+      const res = await removeFrom({
+        as: 'lea',
+        member: 'pia',
+        membership: ws('pia'),
+        body: { message: 'Tchau' },
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(removedCalls()).toHaveLength(0);
+    });
   });
 
   describe('authority and scope', () => {

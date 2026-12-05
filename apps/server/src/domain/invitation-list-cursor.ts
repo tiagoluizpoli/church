@@ -1,4 +1,3 @@
-import { fromDate, isInstant, parseInstant, toDate } from '@church/time';
 import {
   INVITATION_LIST_KIND_OPTIONS,
   type InvitationListKind,
@@ -8,22 +7,31 @@ import { decodeListCursor, encodeListCursor } from './list-cursor';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Church Invitation ids are Better Auth strings, not UUIDs.
 const SAFE_ID = /^[\w-]{1,128}$/;
+const GROUPS = ['0', '1', '2'];
+const SORT_KEY = /^-?\d{1,19}$/;
 
+/**
+ * A row's place in the list order: its group (0 open, 1 closed with a stamp, 2 closed without),
+ * its sort instant in microseconds (negated for closed rows, so newest closed sorts first; 0 when
+ * unstamped), then kind and id.
+ */
 export interface InvitationListCursorPosition {
-  createdAt: Date;
+  group: number;
+  sortKey: string;
   kind: InvitationListKind;
   id: string;
 }
 
-/** Opaque, URL-safe `(createdAt, kind, id)` position: kind then id break equal-Instant ties. */
+/** Opaque, URL-safe `(group, sortKey, kind, id)` position. */
 export function encodeInvitationListCursor({
-  createdAt,
+  group,
+  sortKey,
   kind,
   id,
 }: InvitationListCursorPosition): string {
   return encodeListCursor({
     owner: 'invitations',
-    fields: [fromDate({ date: createdAt }), kind, id],
+    fields: [String(group), sortKey, kind, id],
   });
 }
 
@@ -35,18 +43,19 @@ export interface DecodeInvitationListCursorInput {
 export function decodeInvitationListCursor({
   cursor,
 }: DecodeInvitationListCursorInput): InvitationListCursorPosition | undefined {
-  const [instant, kind, id] =
-    decodeListCursor({ owner: 'invitations', cursor, size: 3 }) ?? [];
-  if (!instant || !kind || !id) return undefined;
+  const [group, sortKey, kind, id] =
+    decodeListCursor({ owner: 'invitations', cursor, size: 4 }) ?? [];
+  if (!group || !sortKey || !kind || !id) return undefined;
+  if (!GROUPS.includes(group) || !SORT_KEY.test(sortKey)) return undefined;
   if (!INVITATION_LIST_KIND_OPTIONS.includes(kind as InvitationListKind)) {
     return undefined;
   }
   if (!(kind === 'ministry' ? UUID.test(id) : SAFE_ID.test(id))) {
     return undefined;
   }
-  if (!isInstant({ value: instant })) return undefined;
   return {
-    createdAt: toDate({ instant: parseInstant({ value: instant }) }),
+    group: Number(group),
+    sortKey,
     kind: kind as InvitationListKind,
     id,
   };

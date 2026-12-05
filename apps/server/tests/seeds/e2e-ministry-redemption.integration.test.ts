@@ -119,9 +119,10 @@ describe('ministry-redemption E2E journey recipe', () => {
     const { worship } = journey.churchA.ministries;
     const churchAId = journey.churchA.church.id;
 
-    // What the redemptions do through the product: the existing Member gains
-    // a Volunteer profile and Ministry Membership, and the outsider is created
-    // with a Church Membership, a Volunteer profile and the same Ministry.
+    // What the redemptions do through the product: the outsider is created
+    // with a Church Membership, a Volunteer profile and a Ministry
+    // Membership, and the account-only User gains the same through a Church
+    // link. No journey invites the existing Member to a Ministry (#1447).
     const outsiderId = randomUUID();
     await testDb.insert(user).values({
       id: outsiderId,
@@ -144,11 +145,7 @@ describe('ministry-redemption E2E journey recipe', () => {
       accessLevel: 'admin',
       id: randomUUID(),
     });
-    for (const userId of [
-      journey.memberOnly.userId,
-      outsiderId,
-      journey.accountOnly.userId,
-    ]) {
+    for (const userId of [outsiderId, journey.accountOnly.userId]) {
       const redeemed = await buildVolunteer({
         db: testDb,
         churchId: churchAId,

@@ -2,12 +2,13 @@ import { addChurchMember } from '@church/db';
 import {
   addCalendarDays,
   type CalendarDay,
+  type Instant,
   parseTimeOfDay,
-  toDate,
   toInstant,
 } from '@church/time';
 import { hashPassword } from 'better-auth/crypto';
 import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';
+import type { NotificationKind } from '../../src/domain/notification-kinds';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import { DEVELOPMENT_BLUEPRINT } from '../blueprints/development';
 import type {
@@ -17,6 +18,7 @@ import type {
   MinistrySeat,
   Person,
 } from '../blueprints/directory/types';
+import type { MinistryStatesBlueprint } from '../blueprints/ministry-states';
 import {
   buildChurchAddresses,
   buildChurchContactGroups,
@@ -31,12 +33,7 @@ import {
 } from '../builders/church';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildAuthenticatableUser } from '../builders/identity';
-import {
-  buildMinistry,
-  buildMinistryInvitation,
-  buildRole,
-  buildSector,
-} from '../builders/ministry';
+import { buildMinistry, buildRole, buildSector } from '../builders/ministry';
 import { buildNotification } from '../builders/notification';
 import { buildMinistryMembership, buildVolunteer } from '../builders/volunteer';
 import type { SeededChurchSummary, SeedRecipe, SeedWriter } from '../recipe';
@@ -49,6 +46,7 @@ import {
   loadDevelopmentHistory,
   type SeededHistoricalCycle,
 } from './development-history';
+import { loadDevelopmentInvitations } from './development-invitations';
 
 export interface CreateDevelopmentRecipeInput {
   /** The day date-sensitive data is derived from; fixed for reproduction. */
@@ -388,61 +386,72 @@ interface LoadMemberInboxInput {
   userIdByEmail: Map<string, string>;
 }
 
-interface MemberInboxInvitationsInput {
+interface MemberInboxDirectAddsInput {
   blueprint: ChurchDirectoryBlueprint;
 }
 
-/** A Ministry Invitation the ChurchAdmin accepted, and the Roles it granted. */
-export interface MemberInboxInvitation {
+/** A Ministry a leader added the ChurchAdmin to, and the Roles it granted. */
+export interface MemberInboxDirectAdd {
   ministry: MinistryBlueprint;
   roleNames: readonly string[];
 }
 
 /**
- * The Ministry Invitations behind the ChurchAdmin's inbox: the Church's first
- * two Ministries, each granting its last-declared Role (Auxiliar in Kids,
- * not Líder) as a plain volunteer.
+ * The direct adds behind the ChurchAdmin's inbox: the Church's first two
+ * Ministries, each granting its last-declared Role (Auxiliar in Kids, not
+ * Líder) as a plain volunteer.
  */
-export function memberInboxInvitations({
+export function memberInboxDirectAdds({
   blueprint,
-}: MemberInboxInvitationsInput): MemberInboxInvitation[] {
+}: MemberInboxDirectAddsInput): MemberInboxDirectAdd[] {
   return blueprint.ministries.slice(0, 2).map((ministry) => ({
     ministry,
     roleNames: ministry.roles.slice(-1),
   }));
 }
 
-interface InvitationLeaderInput {
+interface MinistryLeaderInput {
   ministry: MinistryBlueprint;
-  userIdByEmail: Map<string, string>;
 }
 
-/** The Ministry's first leader, who sent the seeded invitation. */
-function invitingLeader({
-  ministry,
-  userIdByEmail,
-}: InvitationLeaderInput): string {
+/** The Ministry's first leader, who adds and removes its members. */
+function firstLeader({ ministry }: MinistryLeaderInput): Person {
   const leader = ministry.schedule.find((group) => group.seat.ministryLeader)
     ?.people[0];
   if (!leader) {
     throw new Error(
-      `Development blueprint Ministry ${ministry.name} has no leader to invite.`,
+      `Development blueprint Ministry ${ministry.name} has no leader.`,
     );
   }
-  return requireId({
-    ids: userIdByEmail,
-    key: leader.email,
-    description: `User ${leader.email}`,
+  return leader;
+}
+
+interface NoonBeforeAnchorInput {
+  anchor: CalendarDay;
+  timeZone: string;
+  days: number;
+}
+
+/** Noon in the Church Timezone, `days` before the anchor. */
+function noonBeforeAnchor({
+  anchor,
+  timeZone,
+  days,
+}: NoonBeforeAnchorInput): Instant {
+  return toInstant({
+    day: addCalendarDays({ day: anchor, days: -days }),
+    time: parseTimeOfDay({ value: '12:00' }),
+    timeZone,
   });
 }
 
 /**
  * Seeds each ChurchAdmin's private inbox with one unread and one read
- * Ministry invitation Notification naming a Ministry of their own Church —
+ * "added to a Ministry" Notification naming a Ministry of their own Church —
  * enough to see the bell, the unread count and the detail sheet, and never
- * another Church's inbox. Each points to a real Ministry Invitation the
- * admin accepted, so they hold its Ministry Membership through a Volunteer
- * profile of their own.
+ * another Church's inbox. Each points to the Ministry Membership the
+ * Ministry's leader added them to, through a Volunteer profile of their own.
+ * The ids are the ones the accepted invitations they replace had.
  */
 async function loadMemberInbox({
   db,
@@ -457,14 +466,7 @@ async function loadMemberInbox({
     key: blueprint.churchAdmin.email,
     description: `User ${blueprint.churchAdmin.email}`,
   });
-  const noon = parseTimeOfDay({ value: '12:00' });
-  const evening = parseTimeOfDay({ value: '18:00' });
-  const sentOn = (days: number) =>
-    toInstant({
-      day: addCalendarDays({ day: anchor, days }),
-      time: noon,
-      timeZone: blueprint.church.timezone,
-    });
+  const timeZone = blueprint.church.timezone;
   const adminVolunteer = await buildVolunteer({
     db,
     churchId: church.id,
@@ -477,42 +479,13 @@ async function loadMemberInbox({
   for (const [
     index,
     { ministry: ministryBlueprint, roleNames },
-  ] of memberInboxInvitations({ blueprint }).entries()) {
+  ] of memberInboxDirectAdds({ blueprint }).entries()) {
     const structure = requireMinistryIds({
       ministries,
       name: ministryBlueprint.name,
     });
-    const sentAt = sentOn(-1 - index);
-    const acceptedAt = toInstant({
-      day: addCalendarDays({ day: anchor, days: -1 - index }),
-      time: evening,
-      timeZone: blueprint.church.timezone,
-    });
-    const roleIds = roleNames.map((name) =>
-      requireId({
-        ids: structure.roleIdByName,
-        key: name,
-        description: `Role ${name}`,
-      }),
-    );
-    const invitation = await buildMinistryInvitation({
-      db,
-      churchId: church.id,
-      ministryId: structure.ministryId,
-      inviteeUserId: userId,
-      inviterId: invitingLeader({ ministry: ministryBlueprint, userIdByEmail }),
-      id: deriveSeedId({
-        kind: 'ministry-invitation',
-        parentIds: [church.id, userId, structure.ministryId],
-      }),
-      ministryAccessLevel: 'volunteer',
-      status: 'accepted',
-      roleIds,
-      createdAt: toDate({ instant: sentAt }),
-      acceptedAt: toDate({ instant: acceptedAt }),
-      expiresAt: toDate({ instant: sentOn(6 - index) }),
-    });
-    await buildMinistryMembership({
+    const addedAt = noonBeforeAnchor({ anchor, timeZone, days: 1 + index });
+    const membership = await buildMinistryMembership({
       db,
       churchId: church.id,
       volunteerId: adminVolunteer.id,
@@ -521,8 +494,14 @@ async function loadMemberInbox({
         kind: 'ministry-membership',
         parentIds: [structure.ministryId, adminVolunteer.id],
       }),
-      ministryAccessLevel: invitation.ministryAccessLevel,
-      roleIds,
+      ministryAccessLevel: 'volunteer',
+      roleIds: roleNames.map((name) =>
+        requireId({
+          ids: structure.roleIdByName,
+          key: name,
+          description: `Role ${name}`,
+        }),
+      ),
     });
     await buildNotification({
       db,
@@ -537,17 +516,205 @@ async function loadMemberInbox({
         parentIds: [church.id, userId, structure.ministryId],
       }),
       payload: {
-        kind: 'ministry_invitation',
+        kind: 'ministry_added',
         data: {
-          ministryInvitationId: invitation.id,
+          membershipId: membership.id,
           ministryId: structure.ministryId,
           ministryName: ministryBlueprint.name,
+          actorName: firstLeader({ ministry: ministryBlueprint }).name,
+          ministryAccessLevel: membership.ministryAccessLevel,
+          roleNames: [...roleNames],
         },
       },
-      createdAt: sentAt,
-      readAt: index === 0 ? undefined : sentOn(-index),
+      createdAt: addedAt,
+      readAt:
+        index === 0
+          ? undefined
+          : noonBeforeAnchor({ anchor, timeZone, days: index }),
     });
   }
+}
+
+interface LoadMinistryStatesInput {
+  context: ChurchDirectoryContext;
+  anchor: CalendarDay;
+  blueprint: ChurchDirectoryBlueprint;
+  states: MinistryStatesBlueprint;
+  ministries: Map<string, SeededMinistryIds>;
+  volunteerIdByEmail: Map<string, string>;
+}
+
+interface MembershipNoticeIdsInput {
+  churchId: string;
+  userId: string;
+  ministryId: string;
+  kind: NotificationKind;
+}
+
+/** A membership notice's own id and the outbox row it was delivered from. */
+function membershipNoticeIds({
+  churchId,
+  userId,
+  ministryId,
+  kind,
+}: MembershipNoticeIdsInput): { id: string; sourceOutboxId: string } {
+  const parentIds = [churchId, userId, ministryId, kind];
+  return {
+    id: deriveSeedId({ kind: 'notification', parentIds }),
+    sourceOutboxId: deriveSeedId({ kind: 'notification-outbox', parentIds }),
+  };
+}
+
+/**
+ * What the Membros tab and the member inbox show beyond the schedules: a
+ * Ministry nobody has joined, a Ministry leader with no Role, a Volunteer a
+ * leader removed from a second Ministry with a message, and a leader the
+ * ChurchAdmin made one.
+ */
+async function loadMinistryStates({
+  context,
+  anchor,
+  blueprint,
+  states,
+  ministries,
+  volunteerIdByEmail,
+}: LoadMinistryStatesInput): Promise<void> {
+  const { db, churchId, userIdByEmail } = context;
+  const timeZone = blueprint.church.timezone;
+
+  await buildMinistryStructure({ context, ministry: states.emptyMinistry });
+
+  const { roleLessLeader } = states;
+  const leaderUserId = await buildPersonUser({
+    context,
+    person: roleLessLeader.person,
+  });
+  await addPlainChurchMembership({ db, churchId, userId: leaderUserId });
+  const leaderVolunteer = await buildVolunteer({
+    db,
+    churchId,
+    userId: leaderUserId,
+    id: deriveSeedId({
+      kind: 'volunteer',
+      parentIds: [churchId, leaderUserId],
+    }),
+  });
+  await seatVolunteer({
+    context,
+    ministry: requireMinistryIds({
+      ministries,
+      name: roleLessLeader.ministry.name,
+    }),
+    volunteerId: leaderVolunteer.id,
+    seat: { ministryLeader: true, roles: [] },
+  });
+
+  const { removal } = states;
+  const removedFrom = requireMinistryIds({
+    ministries,
+    name: removal.ministry.name,
+  });
+  const removedVolunteerId = requireId({
+    ids: volunteerIdByEmail,
+    key: removal.email,
+    description: `Volunteer ${removal.email}`,
+  });
+  const removedAt = noonBeforeAnchor({
+    anchor,
+    timeZone,
+    days: removal.daysBeforeAnchor,
+  });
+  const ended = await buildMinistryMembership({
+    db,
+    churchId,
+    volunteerId: removedVolunteerId,
+    ministryId: removedFrom.ministryId,
+    id: deriveSeedId({
+      kind: 'ministry-membership',
+      parentIds: [removedFrom.ministryId, removedVolunteerId],
+    }),
+    ministryAccessLevel: 'volunteer',
+    status: 'inactive',
+    leftAt: removedAt,
+    roleIds: removal.roleNames.map((name) =>
+      requireId({
+        ids: removedFrom.roleIdByName,
+        key: name,
+        description: `Role ${name}`,
+      }),
+    ),
+  });
+  const removedUserId = requireId({
+    ids: userIdByEmail,
+    key: removal.email,
+    description: `User ${removal.email}`,
+  });
+  await buildNotification({
+    db,
+    userId: removedUserId,
+    churchId,
+    ...membershipNoticeIds({
+      churchId,
+      userId: removedUserId,
+      ministryId: removedFrom.ministryId,
+      kind: 'ministry_removed',
+    }),
+    payload: {
+      kind: 'ministry_removed',
+      data: {
+        membershipId: ended.id,
+        ministryId: removedFrom.ministryId,
+        ministryName: removal.ministry.name,
+        actorName: firstLeader({ ministry: removal.ministry }).name,
+        message: removal.message,
+      },
+    },
+    createdAt: removedAt,
+  });
+
+  const { levelChange } = states;
+  const changedIn = requireMinistryIds({
+    ministries,
+    name: levelChange.ministry.name,
+  });
+  const changedUserId = requireId({
+    ids: userIdByEmail,
+    key: levelChange.email,
+    description: `User ${levelChange.email}`,
+  });
+  const changedVolunteerId = requireId({
+    ids: volunteerIdByEmail,
+    key: levelChange.email,
+    description: `Volunteer ${levelChange.email}`,
+  });
+  await buildNotification({
+    db,
+    userId: changedUserId,
+    churchId,
+    ...membershipNoticeIds({
+      churchId,
+      userId: changedUserId,
+      ministryId: changedIn.ministryId,
+      kind: 'ministry_leader_level_changed',
+    }),
+    payload: {
+      kind: 'ministry_leader_level_changed',
+      data: {
+        membershipId: deriveSeedId({
+          kind: 'ministry-membership',
+          parentIds: [changedIn.ministryId, changedVolunteerId],
+        }),
+        ministryId: changedIn.ministryId,
+        ministryName: levelChange.ministry.name,
+        ministryAccessLevel: 'leader',
+      },
+    },
+    createdAt: noonBeforeAnchor({
+      anchor,
+      timeZone,
+      days: levelChange.daysBeforeAnchor,
+    }),
+  });
 }
 
 interface RequireMinistryIdsInput {
@@ -621,14 +788,6 @@ export function createDevelopmentRecipe({
         }
       }
 
-      for (const persona of blueprint.keyPersonas) {
-        requireId({
-          ids: userIdByEmail,
-          key: persona.email,
-          description: `key persona ${persona.email}`,
-        });
-      }
-
       const seededGatherings = await loadGatherings({
         db,
         churchId: church.id,
@@ -659,6 +818,33 @@ export function createDevelopmentRecipe({
         userIdByEmail,
       });
 
+      await loadMinistryStates({
+        context: { db, churchId: church.id, passwordHash, userIdByEmail },
+        anchor,
+        blueprint: blueprint.primary,
+        states: blueprint.ministryStates,
+        ministries: primary.ministries,
+        volunteerIdByEmail: primary.volunteerIdByEmail,
+      });
+
+      for (const persona of blueprint.keyPersonas) {
+        requireId({
+          ids: userIdByEmail,
+          key: persona.email,
+          description: `key persona ${persona.email}`,
+        });
+      }
+
+      await loadDevelopmentInvitations({
+        db,
+        anchor,
+        directory: blueprint.primary,
+        invitations: blueprint.invitations,
+        church,
+        ministries: primary.ministries,
+        userIdByEmail,
+      });
+
       return {
         anchor,
         church,
@@ -675,6 +861,7 @@ export function createDevelopmentRecipe({
           ministries: primary.ministries,
           volunteerIdByEmail: primary.volunteerIdByEmail,
           userIdByEmail,
+          leadersOutsideSchedules: [blueprint.ministryStates.roleLessLeader],
         },
       };
     },

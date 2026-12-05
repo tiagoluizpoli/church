@@ -6,6 +6,15 @@ export interface InsertMinistryMembershipInput {
   ministryId: string;
   volunteerId: string;
   ministryAccessLevel: 'leader' | 'volunteer';
+  /** A direct add by someone else: its undo window, kept until undone. */
+  undo?: MinistryMembershipUndoColumns;
+}
+
+export interface MinistryMembershipUndoColumns {
+  undoKey: string;
+  undoEndsAt: Date;
+  undoActorId: string;
+  undoRemovesVolunteer: boolean;
 }
 
 export interface GrantMinistryMembershipRolesInput {

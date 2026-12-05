@@ -32,6 +32,7 @@ import type {
   HistoryBlueprint,
   ServicePost,
 } from '../blueprints/history';
+import type { RoleLessLeaderBlueprint } from '../blueprints/ministry-states';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildNotification } from '../builders/notification';
 import {
@@ -1424,7 +1425,10 @@ interface ShiftMomentInput {
 }
 
 export interface LoadDevelopmentUpcomingCycleInput
-  extends Omit<LoadDevelopmentHistoryInput, 'history'> {}
+  extends Omit<LoadDevelopmentHistoryInput, 'history'> {
+  /** Ministry leaders seated outside the schedules, e.g. one with no Role. */
+  leadersOutsideSchedules: readonly RoleLessLeaderBlueprint[];
+}
 
 /**
  * Two months after the anchor's: a sent Cycle (with the leaders'
@@ -1443,6 +1447,7 @@ export async function loadDevelopmentUpcomingCycle({
   ministries,
   volunteerIdByEmail,
   userIdByEmail,
+  leadersOutsideSchedules,
 }: LoadDevelopmentUpcomingCycleInput): Promise<SeededHistoricalCycle> {
   const startDate = addCalendarMonths({ day: anchor, months: 2 });
   const cycle: SeededHistoricalCycle = {
@@ -1520,6 +1525,7 @@ export async function loadDevelopmentUpcomingCycle({
     cycle,
     eventCount: plannedEvents.length,
     directory,
+    leadersOutsideSchedules,
     ministries,
     userIdByEmail,
     sentAt: instantAt({
@@ -1623,12 +1629,18 @@ interface LedMinistry {
   name: string;
 }
 
+interface LeadInput {
+  email: string;
+  ministryName: string;
+}
+
 interface NotifyCycleReadyToPrepareInput {
   db: SeedWriter;
   churchId: string;
   cycle: SeededHistoricalCycle;
   eventCount: number;
   directory: ChurchDirectoryBlueprint;
+  leadersOutsideSchedules: readonly RoleLessLeaderBlueprint[];
   ministries: Map<string, SeededMinistryStructure>;
   userIdByEmail: Map<string, string>;
   sentAt: Instant;
@@ -1645,25 +1657,29 @@ async function notifyCycleReadyToPrepare({
   cycle,
   eventCount,
   directory,
+  leadersOutsideSchedules,
   ministries,
   userIdByEmail,
   sentAt,
   readAt,
 }: NotifyCycleReadyToPrepareInput): Promise<void> {
   const ledByEmail = new Map<string, LedMinistry[]>();
+  const lead = ({ email, ministryName }: LeadInput): void => {
+    const { ministryId } = requireMinistry({ ministries, name: ministryName });
+    const led = ledByEmail.get(email) ?? [];
+    led.push({ id: ministryId, name: ministryName });
+    ledByEmail.set(email, led);
+  };
   for (const ministryBlueprint of directory.ministries) {
-    const { ministryId } = requireMinistry({
-      ministries,
-      name: ministryBlueprint.name,
-    });
     for (const group of ministryBlueprint.schedule) {
       if (!group.seat.ministryLeader) continue;
       for (const { email } of group.people) {
-        const led = ledByEmail.get(email) ?? [];
-        led.push({ id: ministryId, name: ministryBlueprint.name });
-        ledByEmail.set(email, led);
+        lead({ email, ministryName: ministryBlueprint.name });
       }
     }
+  }
+  for (const { person, ministry } of leadersOutsideSchedules) {
+    lead({ email: person.email, ministryName: ministry.name });
   }
   for (const [email, led] of ledByEmail) {
     const userId = requireKnown({ ids: userIdByEmail, key: email });

@@ -1,0 +1,859 @@
+import { appConfig } from '@church/app-config';
+import {
+  identityAudit,
+  invitation,
+  member,
+  ministry,
+  ministryMembership,
+  ministryMembershipRole,
+  role,
+  volunteer,
+} from '@church/db';
+import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { and, eq } from 'drizzle-orm';
+import pg from 'pg';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { AuthorityGuard } from '@/api/auth/authority-guard';
+import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
+import { DbAuthorityManager } from '@/application/db-authority-manager';
+import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
+import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
+import { UndoWindows } from '@/application/undo-windows';
+import { encodeMinistryMembersCursor } from '@/domain/ministry-members-cursor';
+import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
+import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { createFastify } from '@/main/fastify/setup';
+import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
+import { buildUser } from '@/seeds/builders/identity';
+import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
+import {
+  buildMinistryMembership,
+  buildVolunteer,
+} from '@/seeds/builders/volunteer';
+import {
+  resetSchedulingPhase3Db,
+  schedulingTestDb,
+} from '@/tests/scheduling-reshape/setup';
+import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
+import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testSessionGateway } from '@/tests/test-support/session-gateway';
+
+vi.mock('@/main/di/server-auth', () => ({
+  auth: { api: { getSession: vi.fn() } },
+}));
+
+const mockGetSession = vi.mocked(
+  (await import('@/main/di/server-auth')).auth.api.getSession,
+);
+const activeChurchResolver = { resolve: vi.fn() };
+
+const db = schedulingTestDb;
+const CHURCH_A = 'a7777777-7777-4777-8777-777777777777';
+const CHURCH_B = 'a8888888-8888-4888-8888-888888888888';
+const NOW = '2026-11-03T12:00:00.000Z';
+const USER_HEADER = 'x-test-user';
+
+let app: FastifyTypedInstance;
+const notifications = createChurchNotificationsSpy();
+
+beforeAll(async () => {
+  app = await createFastify({
+    locale: testLocale,
+    errorReporter: testErrorReporter,
+  });
+  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const authorityManager = new DbAuthorityManager({
+    actorRepository: new DrizzleAuthorityActorResolver({ db }),
+    scopeRepository: {} as never,
+    eventRepository: {} as never,
+    eventTimeBlockRepository: {} as never,
+    ministryRepository,
+  });
+  // Real managers, repositories, AuthorityService and PostgreSQL; only session and Active Church are seams.
+  const controller = new MinistryMembersController({
+    sessionGateway: testSessionGateway(),
+    ministryMembersListManager: new DbMinistryMembersListManager({
+      ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
+      config: appConfig,
+    }),
+    ministryMembershipManager: new DbMinistryMembershipManager({
+      authorityManager,
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
+      membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
+      roleRepository: new DrizzleRoleRepository({ db }),
+      notifications,
+      undoWindows: new UndoWindows({
+        outboxRepository: new DrizzleOutboxRepository({ db }),
+        config: appConfig,
+      }),
+      unitOfWork: new DrizzleUnitOfWork({ db }),
+    }),
+    activeChurchResolver: activeChurchResolver as never,
+    authorityGuard: new AuthorityGuard({ manager: authorityManager }),
+    config: appConfig,
+  });
+  await app.register(
+    async (instance) => {
+      instance.register(controller.registerRoutes.bind(controller), {
+        prefix: controller.prefix,
+      });
+    },
+    { prefix: '/api/v1' },
+  );
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+afterEach(() => {
+  resetClock();
+});
+
+const memberId = (key: string, church = CHURCH_A) =>
+  `m-${key}-${church.slice(0, 2)}`;
+
+interface PersonInput {
+  key: string;
+  name?: string;
+  church?: string;
+  access?: 'admin' | 'member';
+}
+
+async function person({
+  key,
+  name = key,
+  church = CHURCH_A,
+  access = 'member',
+}: PersonInput) {
+  await buildUser({
+    db,
+    id: key,
+    name,
+    email: `${key}@add.test`,
+  }).catch(() => undefined);
+  await buildChurchMembership({
+    db,
+    id: memberId(key, church),
+    churchId: church,
+    userId: key,
+    accessLevel: access,
+  });
+}
+
+interface ServesInput {
+  key: string;
+  ministryId: string;
+  level: 'leader' | 'volunteer';
+  roleIds?: string[];
+  church?: string;
+  ended?: boolean;
+}
+
+const volunteers = new Map<string, string>();
+const memberships = new Map<string, string>();
+
+async function serves({
+  key,
+  ministryId,
+  level,
+  roleIds = [],
+  church = CHURCH_A,
+  ended,
+}: ServesInput) {
+  let volunteerId = volunteers.get(`${key}:${church}`);
+  if (!volunteerId) {
+    volunteerId = (await buildVolunteer({ db, churchId: church, userId: key }))
+      .id;
+    volunteers.set(`${key}:${church}`, volunteerId);
+  }
+  const membership = await buildMinistryMembership({
+    db,
+    churchId: church,
+    volunteerId,
+    ministryId,
+    ministryAccessLevel: level,
+    status: ended ? 'inactive' : 'active',
+    leftAt: ended
+      ? parseInstant({ value: '2026-02-01T00:00:00.000Z' })
+      : undefined,
+    roleIds,
+  });
+  memberships.set(`${key}:${ministryId}`, membership.id);
+  return membership.id;
+}
+
+interface Fixture {
+  worship: string;
+  kids: string;
+  archived: string;
+  foreign: string;
+  vocals: string;
+  guitar: string;
+  /** Archived. */
+  keys: string;
+  teacher: string;
+}
+
+let f: Fixture;
+
+beforeEach(async () => {
+  vi.resetAllMocks();
+  volunteers.clear();
+  memberships.clear();
+  setTestClock({ instant: parseInstant({ value: NOW }) });
+  mockGetSession.mockImplementation((async ({
+    headers,
+  }: {
+    headers: Headers;
+  }) => {
+    const id = headers.get(USER_HEADER);
+    return id
+      ? { user: { id }, session: { activeOrganizationId: null } }
+      : null;
+  }) as never);
+  activeChurchResolver.resolve.mockImplementation(
+    async ({ userId }: { userId: string }) => {
+      const volunteerId = volunteers.get(`${userId}:${CHURCH_A}`) ?? null;
+      return {
+        status: 'resolved',
+        churchId: CHURCH_A,
+        volunteerId,
+        hasVolunteerMembership: volunteerId !== null,
+        autoSelected: false,
+      };
+    },
+  );
+  await resetSchedulingPhase3Db();
+  await buildChurch({
+    db,
+    id: CHURCH_A,
+    name: 'A',
+    slug: 'add-a',
+    timezone: 'UTC',
+  });
+  await buildChurch({
+    db,
+    id: CHURCH_B,
+    name: 'Igreja B',
+    slug: 'add-b',
+    timezone: 'UTC',
+  });
+  const worship = (
+    await buildMinistry({ db, churchId: CHURCH_A, name: 'Worship' })
+  ).id;
+  const kids = (await buildMinistry({ db, churchId: CHURCH_A, name: 'Kids' }))
+    .id;
+  const archived = (
+    await buildMinistry({ db, churchId: CHURCH_A, name: 'Old' })
+  ).id;
+  const foreign = (
+    await buildMinistry({ db, churchId: CHURCH_B, name: 'B Band' })
+  ).id;
+  const roleOf = async (ministryId: string, name: string) =>
+    (await buildRole({ db, churchId: CHURCH_A, ministryId, name })).id;
+  f = {
+    worship,
+    kids,
+    archived,
+    foreign,
+    vocals: await roleOf(worship, 'Vocals'),
+    guitar: await roleOf(worship, 'Guitar'),
+    keys: await roleOf(worship, 'Keys'),
+    teacher: await roleOf(kids, 'Teacher'),
+  };
+  await db
+    .update(role)
+    .set({ archivedAt: new Date('2026-03-01T00:00:00.000Z') })
+    .where(eq(role.id, f.keys));
+  await db
+    .update(ministry)
+    .set({ deletedAt: new Date('2026-03-01T00:00:00.000Z') })
+    .where(eq(ministry.id, f.archived));
+
+  await person({ key: 'ada', name: 'Ada Admin', access: 'admin' });
+  await person({ key: 'lea', name: 'Lea Leader' });
+  await serves({ key: 'lea', ministryId: f.worship, level: 'leader' });
+  await person({ key: 'kim', name: 'Kim Kids' });
+  await serves({ key: 'kim', ministryId: f.kids, level: 'leader' });
+  await person({ key: 'val', name: 'Val Volunteer' });
+  await serves({
+    key: 'val',
+    ministryId: f.worship,
+    level: 'volunteer',
+    roleIds: [f.vocals],
+  });
+  // Serves in Kids only: has a Volunteer profile here, not in Worship.
+  await person({ key: 'sid', name: 'Sid Kids' });
+  await serves({
+    key: 'sid',
+    ministryId: f.kids,
+    level: 'volunteer',
+    roleIds: [f.teacher],
+  });
+  await person({ key: 'pat', name: 'Pat Plain' });
+  await person({ key: 'eve', name: 'Eve Ended' });
+  await serves({
+    key: 'eve',
+    ministryId: f.worship,
+    level: 'volunteer',
+    roleIds: [f.guitar],
+    ended: true,
+  });
+  // A member here whose active Volunteer profile is in Church B.
+  await person({ key: 'bo', name: 'Bo Both' });
+  await person({ key: 'bo', church: CHURCH_B });
+  await serves({
+    key: 'bo',
+    ministryId: f.foreign,
+    level: 'volunteer',
+    church: CHURCH_B,
+  });
+  // Only in Church B.
+  await person({ key: 'out', name: 'Otto Outside', church: CHURCH_B });
+  // Only a pending Church Invitation to A.
+  await buildUser({
+    db,
+    id: 'inv',
+    name: 'Ina Invited',
+    email: 'inv@add.test',
+  });
+  await db.insert(invitation).values({
+    id: 'inv-a',
+    organizationId: CHURCH_A,
+    email: 'inv@add.test',
+    role: 'member',
+    status: 'pending',
+    expiresAt: new Date('2026-12-31T00:00:00.000Z'),
+    inviterId: 'ada',
+  });
+});
+
+interface AddInput {
+  as: string;
+  member: string;
+  ministryId?: string;
+  level?: 'leader' | 'volunteer';
+  roleIds?: string[];
+}
+
+const add = ({
+  as,
+  member,
+  ministryId = f.worship,
+  level = 'volunteer',
+  roleIds = [],
+}: AddInput) =>
+  app.inject({
+    method: 'POST',
+    url: `/api/v1/ministries/${ministryId}/members`,
+    headers: { [USER_HEADER]: as },
+    payload: {
+      memberId: memberId(member),
+      ministryAccessLevel: level,
+      roleIds,
+    },
+  });
+
+const activeMemberships = async (userId: string, ministryId: string) =>
+  db
+    .select({
+      id: ministryMembership.id,
+      status: ministryMembership.status,
+      level: ministryMembership.ministryAccessLevel,
+    })
+    .from(ministryMembership)
+    .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+    .where(
+      and(
+        eq(volunteer.userId, userId),
+        eq(ministryMembership.ministryId, ministryId),
+      ),
+    );
+
+const heldRoles = async (membershipId: string) =>
+  (
+    await db
+      .select({ roleId: ministryMembershipRole.roleId })
+      .from(ministryMembershipRole)
+      .where(eq(ministryMembershipRole.ministryMembershipId, membershipId))
+  )
+    .map(({ roleId }) => roleId)
+    .sort();
+
+const profiles = (userId: string) =>
+  db
+    .select({ id: volunteer.id, churchId: volunteer.churchId })
+    .from(volunteer)
+    .where(eq(volunteer.userId, userId));
+
+const audits = () => db.select().from(identityAudit);
+
+describe('POST /ministries/:ministryId/members', () => {
+  it('lets a ChurchAdmin add a Church Member at volunteer level, creating their Volunteer profile', async () => {
+    const res = await add({
+      as: 'ada',
+      member: 'pat',
+      roleIds: [f.vocals, f.guitar],
+    });
+
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    const [created] = await activeMemberships('pat', f.worship);
+    expect(body).toEqual({
+      membershipId: created?.id,
+      memberId: memberId('pat'),
+      ministry: { id: f.worship, name: 'Worship' },
+      ministryAccessLevel: 'volunteer',
+      roles: [
+        { id: f.guitar, name: 'Guitar', archived: false },
+        { id: f.vocals, name: 'Vocals', archived: false },
+      ],
+      notificationPending: true,
+      undoWindow: {
+        undoKey: expect.any(String),
+        endsAt: '2026-11-03T12:00:10.000Z',
+      },
+    });
+    expect(created).toMatchObject({ status: 'active', level: 'volunteer' });
+    expect(await heldRoles(body.membershipId)).toEqual(
+      [f.vocals, f.guitar].sort(),
+    );
+    expect(await profiles('pat')).toEqual([
+      { id: expect.any(String), churchId: CHURCH_A },
+    ]);
+    const rows = await audits();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      churchId: CHURCH_A,
+      actorId: 'ada',
+      subjectId: 'pat',
+      action: 'ministry_membership_added',
+      timestamp: new Date(NOW),
+      details: {
+        churchMembershipId: memberId('pat'),
+        ministryMembershipId: body.membershipId,
+        ministryId: f.worship,
+        accessLevel: 'volunteer',
+        roleIds: [f.vocals, f.guitar].sort(),
+        createdVolunteerProfile: true,
+      },
+    });
+  });
+
+  it('lets a ChurchAdmin add themselves as Ministry leader with no Role', async () => {
+    const res = await add({ as: 'ada', member: 'ada', level: 'leader' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({
+      memberId: memberId('ada'),
+      ministryAccessLevel: 'leader',
+      roles: [],
+      notificationPending: false,
+      undoWindow: null,
+    });
+    expect(await activeMemberships('ada', f.worship)).toEqual([
+      { id: res.json().membershipId, status: 'active', level: 'leader' },
+    ]);
+  });
+
+  it('reuses an existing Volunteer profile in this Church', async () => {
+    const res = await add({
+      as: 'ada',
+      member: 'sid',
+      level: 'leader',
+      roleIds: [f.vocals],
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(await profiles('sid')).toEqual([
+      { id: volunteers.get(`sid:${CHURCH_A}`), churchId: CHURCH_A },
+    ]);
+    const [row] = await audits();
+    expect(row?.details).toMatchObject({ createdVolunteerProfile: false });
+  });
+
+  it('lets a Ministry leader add a Church Member to their own Ministry at volunteer level', async () => {
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ ministryAccessLevel: 'volunteer' });
+  });
+
+  it('refuses a Ministry leader adding at leader level with 403 and another Ministry with 404', async () => {
+    const asLeader = await add({ as: 'lea', member: 'pat', level: 'leader' });
+    expect(asLeader.statusCode).toBe(403);
+
+    const elsewhere = await add({
+      as: 'lea',
+      member: 'pat',
+      ministryId: f.kids,
+      roleIds: [f.teacher],
+    });
+    expect(elsewhere.statusCode).toBe(404);
+
+    expect(await activeMemberships('pat', f.worship)).toEqual([]);
+    expect(await activeMemberships('pat', f.kids)).toEqual([]);
+    expect(await audits()).toEqual([]);
+  });
+
+  it('refuses a caller who manages no Ministry with 403', async () => {
+    const res = await add({ as: 'pat', member: 'pat', roleIds: [f.vocals] });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('answers 404 for an unknown Church Member, one of another Church, and an archived, unknown or foreign Ministry', async () => {
+    const unknown = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ministries/${f.worship}/members`,
+      headers: { [USER_HEADER]: 'ada' },
+      payload: {
+        memberId: 'm-nobody',
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      },
+    });
+    expect(unknown.statusCode).toBe(404);
+    const outsider = await app.inject({
+      method: 'POST',
+      url: `/api/v1/ministries/${f.worship}/members`,
+      headers: { [USER_HEADER]: 'ada' },
+      payload: {
+        memberId: memberId('out', CHURCH_B),
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      },
+    });
+    expect(outsider.statusCode).toBe(404);
+    for (const ministryId of [
+      f.archived,
+      f.foreign,
+      'f0000000-0000-4000-8000-000000000000',
+    ]) {
+      const res = await add({
+        as: 'ada',
+        member: 'pat',
+        ministryId,
+        level: 'leader',
+      });
+      expect(res.statusCode).toBe(404);
+    }
+    expect(await profiles('pat')).toEqual([]);
+    expect(await audits()).toEqual([]);
+  });
+
+  it('refuses volunteer level with no Role with 422', async () => {
+    const res = await add({ as: 'ada', member: 'pat', roleIds: [] });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error).toBe('VALIDATION_ERROR');
+    expect(await profiles('pat')).toEqual([]);
+  });
+
+  it('refuses an archived Role and a Role of another Ministry', async () => {
+    for (const roleIds of [[f.vocals, f.keys], [f.teacher]]) {
+      const res = await add({ as: 'ada', member: 'pat', roleIds });
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error).toBe('INVALID_MINISTRY_ROLE');
+    }
+    expect(await profiles('pat')).toEqual([]);
+    expect(await audits()).toEqual([]);
+  });
+
+  it('refuses someone already an active member with 409', async () => {
+    const res = await add({ as: 'ada', member: 'val', roleIds: [f.guitar] });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('ALREADY_MINISTRY_MEMBER');
+    expect(await heldRoles(memberships.get(`val:${f.worship}`) ?? '')).toEqual([
+      f.vocals,
+    ]);
+  });
+
+  it('refuses someone who volunteers in another Church with 409, never naming it', async () => {
+    const res = await add({ as: 'ada', member: 'bo', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(409);
+    const body = res.json();
+    expect(body.error).toBe('VOLUNTEERS_IN_ANOTHER_CHURCH');
+    expect(JSON.stringify(body)).not.toContain(CHURCH_B);
+    expect(JSON.stringify(body)).not.toContain('Igreja B');
+    expect(await profiles('bo')).toHaveLength(1);
+  });
+
+  it('adds back someone whose membership ended as a fresh membership, keeping the ended one', async () => {
+    const ended = memberships.get(`eve:${f.worship}`);
+
+    const res = await add({ as: 'ada', member: 'eve', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    const fresh = res.json().membershipId;
+    expect(fresh).not.toBe(ended);
+    const rows = await activeMemberships('eve', f.worship);
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { id: ended, status: 'inactive', level: 'volunteer' },
+        { id: fresh, status: 'active', level: 'volunteer' },
+      ]),
+    );
+    expect(await heldRoles(ended ?? '')).toEqual([f.guitar]);
+    expect(await heldRoles(fresh)).toEqual([f.vocals]);
+    expect(await profiles('eve')).toHaveLength(1);
+  });
+
+  it('turns two concurrent adds of the same person into one membership and one conflict', async () => {
+    const holder = new pg.Client({
+      connectionString: getIntegrationDatabaseUrl(),
+    });
+    await holder.connect();
+    let results: Awaited<ReturnType<typeof add>>[];
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        `SELECT id FROM church WHERE id = '${CHURCH_A}' FOR NO KEY UPDATE`,
+      );
+      const first = add({ as: 'ada', member: 'pat', roleIds: [f.vocals] });
+      await waitForLockWaiters({ holder, count: 1 });
+      const second = add({ as: 'lea', member: 'pat', roleIds: [f.guitar] });
+      await waitForLockWaiters({ holder, count: 2 });
+      await holder.query('COMMIT');
+      results = await Promise.all([first, second]);
+    } finally {
+      await holder.end();
+    }
+
+    expect(results.map((r) => r.statusCode)).toEqual([201, 409]);
+    expect(results[1]?.json().error).toBe('ALREADY_MINISTRY_MEMBER');
+    expect(await activeMemberships('pat', f.worship)).toHaveLength(1);
+    expect(await profiles('pat')).toHaveLength(1);
+    expect(await audits()).toHaveLength(1);
+  });
+
+  it('tells the person added by someone else, with identifiers only', async () => {
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    expect(notifications.enqueue).toHaveBeenCalledTimes(1);
+    expect(notifications.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'ministry_added',
+        to: [{ userId: 'pat', churchId: CHURCH_A }],
+        data: {
+          membershipId: res.json().membershipId,
+          ministryId: f.worship,
+          actorId: 'lea',
+        },
+      }),
+    );
+    // Held for the shared undo window the add answers (Desfazer, #1443).
+    expect(notifications.enqueue.mock.calls[0]?.[0]).toHaveProperty('hold', {
+      undoKey: res.json().undoWindow.undoKey,
+      endsAt: parseInstant({ value: res.json().undoWindow.endsAt }),
+    });
+  });
+
+  it('tells no one about a self-add', async () => {
+    const res = await add({ as: 'ada', member: 'ada', level: 'leader' });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json().notificationPending).toBe(false);
+    expect(notifications.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('tells no one when the add is refused', async () => {
+    await add({ as: 'ada', member: 'val', roleIds: [f.guitar] });
+    await add({ as: 'lea', member: 'pat', level: 'leader' });
+    expect(notifications.enqueue).not.toHaveBeenCalled();
+  });
+});
+
+interface WaitForLockWaitersInput {
+  holder: pg.Client;
+  count: number;
+}
+
+async function waitForLockWaiters({ holder, count }: WaitForLockWaitersInput) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    await holder.query('SELECT pg_stat_clear_snapshot()');
+    const { rows } = await holder.query(
+      `SELECT count(*)::int AS waiting FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if (rows[0].waiting >= count) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`fewer than ${count} requests reached a lock`);
+}
+
+interface CandidateRow {
+  id: string;
+  name: string;
+  email: string;
+  isSelf: boolean;
+  volunteersInAnotherChurch: boolean;
+}
+
+interface CandidatesInput {
+  as?: string;
+  ministryId?: string;
+  query?: string;
+}
+
+async function candidates({
+  as = 'ada',
+  ministryId = f.worship,
+  query = '',
+}: CandidatesInput = {}) {
+  const res = await app.inject({
+    method: 'GET',
+    url: `/api/v1/ministries/${ministryId}/members/candidates${query}`,
+    headers: { [USER_HEADER]: as },
+  });
+  const body = res.json();
+  return { res, body, items: (body.items ?? []) as CandidateRow[] };
+}
+
+describe('GET /ministries/:ministryId/members/candidates', () => {
+  it('lists the Church Members not in the Ministry, by name then id, without invitation-only people', async () => {
+    const { res, body } = await candidates();
+
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({
+      hasCandidates: true,
+      items: [
+        {
+          id: memberId('ada'),
+          name: 'Ada Admin',
+          email: 'ada@add.test',
+          isSelf: true,
+          volunteersInAnotherChurch: false,
+        },
+        {
+          id: memberId('bo'),
+          name: 'Bo Both',
+          email: 'bo@add.test',
+          isSelf: false,
+          volunteersInAnotherChurch: true,
+        },
+        {
+          id: memberId('eve'),
+          name: 'Eve Ended',
+          email: 'eve@add.test',
+          isSelf: false,
+          volunteersInAnotherChurch: false,
+        },
+        {
+          id: memberId('kim'),
+          name: 'Kim Kids',
+          email: 'kim@add.test',
+          isSelf: false,
+          volunteersInAnotherChurch: false,
+        },
+        {
+          id: memberId('pat'),
+          name: 'Pat Plain',
+          email: 'pat@add.test',
+          isSelf: false,
+          volunteersInAnotherChurch: false,
+        },
+        {
+          id: memberId('sid'),
+          name: 'Sid Kids',
+          email: 'sid@add.test',
+          isSelf: false,
+          volunteersInAnotherChurch: false,
+        },
+      ],
+    });
+    expect(JSON.stringify(body)).not.toContain(CHURCH_B);
+  });
+
+  it("lets the Ministry's leader read every Church Member not in it, and refuses other callers", async () => {
+    const own = await candidates({ as: 'lea' });
+    expect(own.res.statusCode).toBe(200);
+    expect(own.items.map((i) => i.id)).toContain(memberId('kim'));
+
+    expect((await candidates({ as: 'kim' })).res.statusCode).toBe(404);
+    expect((await candidates({ as: 'pat' })).res.statusCode).toBe(403);
+    for (const ministryId of [f.archived, f.foreign]) {
+      expect((await candidates({ ministryId })).res.statusCode).toBe(404);
+    }
+  });
+
+  it('searches name and email, and says the Ministry still has candidates when nothing matches', async () => {
+    const byName = await candidates({ query: '?search=%20kids%20' });
+    expect(byName.items.map((i) => i.id)).toEqual([
+      memberId('kim'),
+      memberId('sid'),
+    ]);
+    const byEmail = await candidates({ query: '?search=pat%40add' });
+    expect(byEmail.items.map((i) => i.id)).toEqual([memberId('pat')]);
+
+    const none = await candidates({ query: '?search=zzz' });
+    expect(none.body).toEqual({ items: [], hasCandidates: true });
+  });
+
+  it('says so when the whole Church is already in the Ministry', async () => {
+    await db.delete(member).where(eq(member.id, memberId('bo')));
+    for (const key of ['ada', 'eve', 'kim', 'pat', 'sid']) {
+      await serves({ key, ministryId: f.worship, level: 'leader' });
+    }
+
+    const { body } = await candidates();
+    expect(body).toEqual({ items: [], hasCandidates: false });
+  });
+
+  it('pages with a cursor that stays stable across equal names', async () => {
+    await person({ key: 'zz2', name: 'Same Name' });
+    await person({ key: 'zz1', name: 'Same Name' });
+
+    const first = await candidates({ query: '?limit=6' });
+    expect(first.items.map((i) => i.id)).toEqual([
+      memberId('ada'),
+      memberId('bo'),
+      memberId('eve'),
+      memberId('kim'),
+      memberId('pat'),
+      memberId('zz1'),
+    ]);
+    const second = await candidates({
+      query: `?limit=6&cursor=${first.body.nextCursor}`,
+    });
+    expect(second.items.map((i) => i.id)).toEqual([
+      memberId('zz2'),
+      memberId('sid'),
+    ]);
+    expect(second.body.nextCursor).toBeUndefined();
+  });
+
+  it("refuses a malformed cursor and the members list's cursor", async () => {
+    for (const cursor of [
+      'nope!',
+      encodeMinistryMembersCursor({ name: 'A', id: 'm-1' }),
+    ]) {
+      const { res } = await candidates({ query: `?cursor=${cursor}` });
+      expect(res.statusCode).toBe(422);
+    }
+  });
+});

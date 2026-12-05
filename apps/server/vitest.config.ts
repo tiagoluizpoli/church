@@ -88,7 +88,8 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 30000,
     hookTimeout: 30000,
-    env: { NODE_ENV: 'test' },
+    // A short undo window, as in the e2e environment (#1440).
+    env: { NODE_ENV: 'test', UNDO_WINDOW_SECONDS: '1' },
     // Load the compiled catalog with Node, not Vite's transform (spike #395).
     server: { deps: { external: [/packages\/i18n\/src\/paraglide\//] } },
     // Inherited by every project below.

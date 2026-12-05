@@ -6,6 +6,7 @@ import type {
   AssignmentAuditLogEntry,
   AssignmentAuditRepository,
   CreateAssignmentAuditRepositoryInput,
+  HasAuditEntrySinceInput,
   ListAuditByActorInput,
   ListAuditByChurchInput,
   ListAuditByEventInput,
@@ -92,6 +93,19 @@ class MockAssignmentAuditRepository implements AssignmentAuditRepository {
     _input: ListAuditByEventInput,
   ): Promise<AssignmentAuditLogEntry[]> {
     return [];
+  }
+
+  async hasEntrySince({
+    churchId,
+    assignmentId,
+    since,
+  }: HasAuditEntrySinceInput): Promise<boolean> {
+    return Array.from(this.audits.values()).some(
+      (au) =>
+        au.churchId === churchId &&
+        au.assignmentId === assignmentId &&
+        compareInstants({ left: au.occurredAt, right: since }) > 0,
+    );
   }
 }
 

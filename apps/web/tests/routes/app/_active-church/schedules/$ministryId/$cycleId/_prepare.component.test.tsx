@@ -901,7 +901,7 @@ it('previews counts and unheld Roles with People and Invitations links that open
   );
   for (const [label, href] of [
     [m.nav_people(), '/app/people'],
-    [m.nav_invitations(), '/app/invitations'],
+    [m.nav_invitations(), '/app/people/invitations'],
   ]) {
     const links = within(dialog).getAllByRole('link', { name: label });
     expect(links).toHaveLength(2);

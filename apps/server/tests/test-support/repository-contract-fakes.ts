@@ -78,6 +78,7 @@ export function createAssignmentAuditRepositoryFake() {
     listByChurch: vi.fn<AssignmentAuditRepository['listByChurch']>(),
     listByActor: vi.fn<AssignmentAuditRepository['listByActor']>(),
     listByEvent: vi.fn<AssignmentAuditRepository['listByEvent']>(),
+    hasEntrySince: vi.fn<AssignmentAuditRepository['hasEntrySince']>(),
   } satisfies AssignmentAuditRepository;
 }
 
@@ -381,6 +382,9 @@ export function createSwapRequestRepositoryFake() {
     findLatestByAssignment: vi
       .fn<SwapRequestRepository['findLatestByAssignment']>()
       .mockResolvedValue(null),
+    findLatestKeptAt: vi
+      .fn<SwapRequestRepository['findLatestKeptAt']>()
+      .mockResolvedValue(null),
     listOpenAssignmentIds: vi
       .fn<SwapRequestRepository['listOpenAssignmentIds']>()
       .mockResolvedValue([]),
@@ -390,6 +394,9 @@ export function createSwapRequestRepositoryFake() {
       .fn<SwapRequestRepository['findById']>()
       .mockResolvedValue(null),
     closeOpenById: vi.fn<SwapRequestRepository['closeOpenById']>(),
+    reopenUndone: vi.fn<SwapRequestRepository['reopenUndone']>(),
+    setMarkIfOpen: vi.fn<SwapRequestRepository['setMarkIfOpen']>(),
+    clearOwnMarkIfOpen: vi.fn<SwapRequestRepository['clearOwnMarkIfOpen']>(),
   } satisfies SwapRequestRepository;
 }
 

@@ -6,14 +6,20 @@ import {
   RotateCcwIcon,
   XIcon,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
-import type { CycleBuilderAssignment } from '../../../hooks/use-cycle-builder';
+import { useState } from 'react';
 import { isOptimisticAssignmentId } from '../../../hooks/use-cycle-builder.optimistic';
-import type { PickerVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
 import { AssignmentChip } from '../assignment/assignment-chip';
 import { AssignmentPicker } from '../assignment/assignment-picker';
+import { SwapRequestMarker } from '../swap-request/swap-request-balloon';
 import { useSwapRequestBoard } from '../swap-request/swap-request-context';
 import { useBoardDragIdentity } from './board-drag-identity';
+import type {
+  AssignmentButtonProps,
+  AssignmentDragGripProps,
+  AssignmentDropTargetProps,
+  FailedAssignmentChipProps,
+  RoleFocusButtonProps,
+} from './cycle-builder-cell-parts.types';
 import { useRecentlyAdded } from './recently-added-context';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -23,27 +29,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-
-interface AssignmentButtonProps {
-  assignment: CycleBuilderAssignment;
-  shiftId: string;
-  shiftLabel: string;
-  shiftRequirementId: string;
-  roleId: string;
-  isUnavailable: boolean;
-  isEditable?: boolean;
-  onRemove: () => void;
-  onSelect: (input: AssignmentButtonSelectInput) => void;
-  pickerVolunteers: PickerVolunteer[];
-  onFocus: () => void;
-  moveTargets?: import('../assignment/assignment-picker').MoveTarget[];
-  onMove?: (shiftRequirementId: string) => void;
-}
-
-export interface AssignmentButtonSelectInput {
-  volunteerId: string;
-  volunteerName?: string;
-}
 
 export function AssignmentButton({
   assignment,
@@ -65,24 +50,10 @@ export function AssignmentButton({
   // this is the sync state, not a domain status.
   const isPending = isOptimisticAssignmentId({ assignmentId: assignment.id });
   const moving = useBoardDragIdentity()?.assignment;
-  const {
-    openRequestByAssignment,
-    onOpenSwapRequest,
-    coverAssignmentId,
-    onCoverHandled,
-  } = useSwapRequestBoard();
-  const openSwapRequestId = openRequestByAssignment.get(assignment.id);
-  const coverRequested = coverAssignmentId === assignment.id;
-  useEffect(() => {
-    if (!coverRequested) return;
-    // Wait a tick so the closing sheet's focus restore does not dismiss the picker.
-    const timer = setTimeout(() => {
-      setOpen(true);
-      onFocus();
-      onCoverHandled();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [coverRequested, onFocus, onCoverHandled]);
+  const { coveringAssignmentId, covered } = useSwapRequestBoard();
+  const covering = coveringAssignmentId === assignment.id;
+  const swappedNow =
+    covered.get(shiftRequirementId)?.volunteerId === assignment.volunteerId;
   const chip = (
     <AssignmentChip
       readOnly={isPending || !isEditable}
@@ -100,6 +71,7 @@ export function AssignmentButton({
       shiftRequirementId={shiftRequirementId}
       disabled={isPending || !isEditable || Boolean(moving)}
       readOnly={isPending || !isEditable}
+      covering={covering}
     >
       {!isPending && isEditable && moveTargets?.length ? (
         <AssignmentDragGrip
@@ -108,20 +80,6 @@ export function AssignmentButton({
           shiftRequirementId={shiftRequirementId}
           roleId={roleId}
         />
-      ) : null}
-      {openSwapRequestId ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={m.swap_board_warning_label({
-            name: assignment.volunteerName ?? assignment.volunteerId,
-          })}
-          data-testid="swap-request-warning"
-          onClick={() => onOpenSwapRequest(openSwapRequestId)}
-        >
-          ⚠
-        </Button>
       ) : null}
       {assignment.lateMark ? (
         <Tooltip>
@@ -142,26 +100,27 @@ export function AssignmentButton({
           open={open}
           onOpenChange={(nextOpen) => {
             setOpen(nextOpen);
-            if (nextOpen) onFocus();
+            // Covering keeps its one outline on the chip, never the cell's focus tint too.
+            if (nextOpen && !covering) onFocus();
           }}
           trigger={chip}
           volunteers={pickerVolunteers}
           hasAssignment
           onSelect={(volunteerId) => onSelect({ volunteerId })}
-          onRemove={onRemove}
-          moveTargets={moveTargets}
-          onMove={onMove}
+          // While covering, only the cover takes the requester off: Só tirar, not a bare removal or move.
+          onRemove={covering ? undefined : onRemove}
+          moveTargets={covering ? undefined : moveTargets}
+          onMove={covering ? undefined : onMove}
         />
       )}
+      {swappedNow ? (
+        <span className="self-center px-1 text-muted-foreground text-xs">
+          {m.swap_board_swapped_now()}
+        </span>
+      ) : null}
+      <SwapRequestMarker assignmentId={assignment.id} />
     </AssignmentDropTarget>
   );
-}
-
-interface AssignmentDragGripProps {
-  assignment: CycleBuilderAssignment;
-  shiftId: string;
-  shiftRequirementId: string;
-  roleId: string;
 }
 
 function AssignmentDragGrip({
@@ -196,21 +155,13 @@ function AssignmentDragGrip({
   );
 }
 
-interface AssignmentDropTargetProps {
-  assignmentId: string;
-  shiftId: string;
-  shiftRequirementId: string;
-  disabled: boolean;
-  readOnly: boolean;
-  children: ReactNode;
-}
-
 function AssignmentDropTarget({
   assignmentId,
   shiftId,
   shiftRequirementId,
   disabled,
   readOnly,
+  covering,
   children,
 }: AssignmentDropTargetProps) {
   const target = useDroppable({
@@ -226,7 +177,9 @@ function AssignmentDropTarget({
         'inline-flex max-w-full rounded-full transition-shadow duration-1000 ease-out',
         recent && 'ring-2 ring-primary/45 ring-offset-1 ring-offset-background',
         target.isOver && 'ring-1 ring-primary ring-offset-1',
+        covering && 'ring-2 ring-primary ring-offset-1 ring-offset-background',
       )}
+      data-covering={covering || undefined}
       data-recent={recent || undefined}
       data-drop-target={readOnly ? undefined : 'replace'}
       data-testid={`cycle-assignment-${assignmentId}`}
@@ -236,21 +189,16 @@ function AssignmentDropTarget({
   );
 }
 
-export interface FailedAssignmentWrite {
-  failedWriteId: string;
-  shiftId: string;
-  shiftRequirementId: string;
-  roleId: string;
-  volunteerId: string;
-  volunteerName: string;
-  message: string;
-}
-
-interface FailedAssignmentChipProps {
-  failedWrite: FailedAssignmentWrite;
-  isEditable?: boolean;
-  onRetry: () => void;
-  onDismiss: () => void;
+/** A spot a cover just left open, until it is filled or the cover undone. */
+export function OpenSpotChip() {
+  return (
+    <span
+      className="inline-flex h-7 items-center rounded-full border border-muted-foreground border-dashed px-2.5 text-muted-foreground text-xs"
+      data-testid="cycle-open-spot"
+    >
+      {m.swap_board_open_spot()}
+    </span>
+  );
 }
 
 /**
@@ -330,13 +278,6 @@ export function FailedAssignmentChip({
   );
 }
 
-interface RoleFocusButtonProps {
-  roleLabel: string;
-  shiftRequirementId: string;
-  isFocused: boolean;
-  onToggleFocus: () => void;
-}
-
 /**
  * The cell's role label, doubling as the rail's focus control. Focusing is its
  * own affordance because the only way to make the rail rank for a shift×role
@@ -374,3 +315,8 @@ export function RoleFocusButton({
     </Button>
   );
 }
+
+export type {
+  AssignmentButtonSelectInput,
+  FailedAssignmentWrite,
+} from './cycle-builder-cell-parts.types';

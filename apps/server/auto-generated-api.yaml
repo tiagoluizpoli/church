@@ -15446,6 +15446,265 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+  /api/v1/ministries/{ministryId}/members:
+    get:
+      operationId: listMinistryMembers
+      summary: List a Ministry's members
+      tags:
+        - ministries
+      description: "The active Ministry Memberships of a managed Ministry, each with
+        the person's Church Membership id, name, email, whether it is the
+        caller, the Ministry Access Level and the Roles held there (archived
+        ones flagged, ordered by name then id). Ordered by name then Church
+        Membership id. Search (trimmed, case-insensitive literal name/email
+        substring), `level` and `roleId` (holds that Role) combine before
+        pagination. `counts` covers the whole Ministry: it ignores the filters
+        and the cursor. A ChurchAdmin reads any Ministry, a Ministry leader the
+        ones they lead; a caller who manages no Ministry is 403, and a Ministry
+        outside the caller's reach, archived or unknown is 404."
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 254
+          in: query
+          name: search
+          required: false
+        - schema:
+            type: string
+            enum:
+              - leader
+              - volunteer
+          in: query
+          name: level
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: query
+          name: roleId
+          required: false
+        - schema:
+            type: string
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+          in: query
+          name: limit
+          required: false
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        email:
+                          type: string
+                        isSelf:
+                          type: boolean
+                        ministryAccessLevel:
+                          type: string
+                          enum:
+                            - leader
+                            - volunteer
+                        roles:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                              name:
+                                type: string
+                              archived:
+                                type: boolean
+                            required:
+                              - id
+                              - name
+                              - archived
+                            additionalProperties: false
+                      required:
+                        - id
+                        - name
+                        - email
+                        - isSelf
+                        - ministryAccessLevel
+                        - roles
+                      additionalProperties: false
+                  nextCursor:
+                    type: string
+                  counts:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      leaders:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      volunteers:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - total
+                      - leaders
+                      - volunteers
+                    additionalProperties: false
+                    description: The Ministry's active members, ignoring the filters and the cursor,
+                      so every page repeats the same values. Leaders and
+                      volunteers add up to the total.
+                required:
+                  - items
+                  - counts
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/ministries/{ministryId}/sectors/:
     get:
       operationId: listSectors

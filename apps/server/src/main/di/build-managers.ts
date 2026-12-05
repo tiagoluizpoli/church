@@ -15,6 +15,7 @@ import {
   DbMinistryInvitationManager,
   DbMinistryManager,
   DbMinistryMembershipManager,
+  DbMinistryMembersListManager,
   DbMinistryRoleManager,
   DbNotificationManager,
   DbOutboxDrainer,
@@ -94,6 +95,7 @@ export function buildManagers({
     notificationRepository,
     invitationListRepository,
     peopleListRepository,
+    ministryMembersRepository,
     setupProgressRepository,
     churchAccessRepository,
     ministryMembershipRepository,
@@ -521,6 +523,9 @@ export function buildManagers({
       authorityManager,
       config,
     });
+  const ministryMembersListManager =
+    overrides.ministryMembersListManager ??
+    new DbMinistryMembersListManager({ ministryMembersRepository, config });
 
   const setupProgressManager =
     overrides.setupProgressManager ??
@@ -596,6 +601,7 @@ export function buildManagers({
     notificationManager,
     invitationListManager,
     peopleListManager,
+    ministryMembersListManager,
     setupProgressManager,
     churchSettingsManager,
     publicChurchProfileManager,

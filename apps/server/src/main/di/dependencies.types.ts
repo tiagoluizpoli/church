@@ -18,6 +18,7 @@ import type {
   IMinistryInvitationManager,
   IMinistryManager,
   IMinistryMembershipManager,
+  IMinistryMembersListManager,
   IMinistryRoleManager,
   INotificationManager,
   IOutboxDrainer,
@@ -61,6 +62,7 @@ import type {
   InvitationVerificationCodeRepository,
   MinistryInvitationRepository,
   MinistryMembershipRepository,
+  MinistryMembersRepository,
   MinistryParticipationRepository,
   MinistryRepository,
   NotificationRepository,
@@ -129,6 +131,7 @@ export interface CompositionRootDependencies {
   notificationRepository: NotificationRepository;
   invitationListRepository: InvitationListRepository;
   peopleListRepository: PeopleListRepository;
+  ministryMembersRepository: MinistryMembersRepository;
   setupProgressRepository: SetupProgressRepository;
   churchAccessRepository: ChurchAccessRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
@@ -185,6 +188,7 @@ export interface CompositionRootDependencies {
   notificationManager: INotificationManager;
   invitationListManager: IInvitationListManager;
   peopleListManager: IPeopleListManager;
+  ministryMembersListManager: IMinistryMembersListManager;
   setupProgressManager: ISetupProgressManager;
   churchAccessManager: IChurchAccessManager;
   churchSettingsManager: IChurchSettingsManager;

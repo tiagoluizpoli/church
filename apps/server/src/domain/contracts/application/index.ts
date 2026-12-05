@@ -22,6 +22,7 @@ export * from './invitation-revocation';
 export * from './invitation-verification-code-manager';
 export * from './ministry-invitation-manager';
 export * from './ministry-manager';
+export * from './ministry-members-list-manager';
 export * from './ministry-membership-manager';
 export * from './ministry-role-manager';
 export * from './notification-manager';

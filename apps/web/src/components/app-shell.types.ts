@@ -58,6 +58,22 @@ export interface IsOpaqueIdSegmentInput {
   segment: string;
 }
 
+export interface HoldsCurrentPageInput {
+  group: NavGroupNode;
+  pathname: string;
+}
+
+export interface FoldedOffPathInput {
+  nodes: NavNode[];
+  pathname: string;
+}
+
+/** Adds the group id when absent, removes it when present. */
+export interface ToggleIdInput {
+  ids: string[];
+  id: string;
+}
+
 export interface IsEntryActiveInput {
   pathname: string;
   entry: NavEntry;

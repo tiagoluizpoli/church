@@ -41,7 +41,9 @@ import type {
   AppShellProps,
   BreadcrumbItemModel,
   ChurchNameProps,
+  FoldedOffPathInput,
   GetSelectChurchDestinationInput,
+  HoldsCurrentPageInput,
   IsEntryActiveInput,
   IsOpaqueIdSegmentInput,
   NavEntry,
@@ -55,6 +57,7 @@ import type {
   RailSlot,
   RailWalkInput,
   ResolveBreadcrumbLabelInput,
+  ToggleIdInput,
 } from '@/components/app-shell.types';
 import {
   Breadcrumb,
@@ -202,19 +205,19 @@ function flattenEntries(nodes: NavNode[]): NavEntry[] {
   );
 }
 
-function holdsCurrentPage(group: NavGroupNode, pathname: string): boolean {
+function holdsCurrentPage({ group, pathname }: HoldsCurrentPageInput): boolean {
   return flattenEntries(group.children).some((entry) =>
     isEntryActive({ pathname, entry }),
   );
 }
 
 // The drawer opens only the path to the current page: every other group folded.
-function foldedOffPath(nodes: NavNode[], pathname: string): string[] {
+function foldedOffPath({ nodes, pathname }: FoldedOffPathInput): string[] {
   return nodes.flatMap((node) =>
     isGroupNode(node)
       ? [
-          ...(holdsCurrentPage(node, pathname) ? [] : [node.id]),
-          ...foldedOffPath(node.children, pathname),
+          ...(holdsCurrentPage({ group: node, pathname }) ? [] : [node.id]),
+          ...foldedOffPath({ nodes: node.children, pathname }),
         ]
       : [],
   );
@@ -449,7 +452,7 @@ function NavTree({
           }`}
         >
           <span className="truncate">{node.label()}</span>
-          {!isOpen && holdsCurrentPage(node, pathname) ? (
+          {!isOpen && holdsCurrentPage({ group: node, pathname }) ? (
             <>
               {/* The space keeps the hint a separate word in the name. */}{' '}
               <span aria-hidden="true" className="nav-dot" />
@@ -726,12 +729,14 @@ export function AppShell({
   };
   const handleToggle = () =>
     remember({ ...navMemory, collapsed: !navMemory.collapsed });
-  const toggleId = (ids: string[], id: string) =>
+  const toggleId = ({ ids, id }: ToggleIdInput) =>
     ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
   const handleToggleGroup = (id: string) =>
-    remember({ ...navMemory, folded: toggleId(navMemory.folded, id) });
+    remember({ ...navMemory, folded: toggleId({ ids: navMemory.folded, id }) });
   const handleOpenDrawer = () => {
-    setDrawerFolded(foldedOffPath(navTree, location.pathname));
+    setDrawerFolded(
+      foldedOffPath({ nodes: navTree, pathname: location.pathname }),
+    );
     setIsDrawerOpen(true);
   };
 
@@ -1059,7 +1064,9 @@ export function AppShell({
             pathname={location.pathname}
             variant="drawer"
             folded={drawerFolded}
-            onToggleGroup={(id) => setDrawerFolded((ids) => toggleId(ids, id))}
+            onToggleGroup={(id) =>
+              setDrawerFolded((ids) => toggleId({ ids, id }))
+            }
             onNavigate={() => setIsDrawerOpen(false)}
           />
 

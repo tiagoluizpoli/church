@@ -2,23 +2,13 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { CalendarClock, Clock, Home, Search } from 'lucide-react';
 import * as React from 'react';
+import type { CommandItem, CommandPaletteProps } from './command-palette.types';
 import { MobileDrawer } from './mobile-drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import {
   isAdminOrLeader,
   useCallerCapabilities,
 } from '@/shared/hooks/use-caller-capabilities';
-
-export interface CommandPaletteProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-interface CommandItem {
-  label: () => string;
-  to: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
 
 const BASE_COMMANDS: CommandItem[] = [
   { label: () => m.nav_home(), to: '/app', icon: Home },

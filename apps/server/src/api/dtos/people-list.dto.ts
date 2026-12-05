@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../domain/authority/types';
 import type { PersonDetailResult } from '../../domain/contracts/application/people-list-manager';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
-import { PEOPLE_ACCESS_OPTIONS } from '../../domain/entities/people-list-item';
+import {
+  NO_MINISTRY_FILTER,
+  PEOPLE_ACCESS_OPTIONS,
+} from '../../domain/entities/people-list-item';
 import { decodePeopleListCursor } from '../../domain/people-list-cursor';
 import { RefusalError } from '../utils/refusal-error';
 import { errorResponseSchema } from './error-response.dto';
@@ -44,12 +47,14 @@ export const peopleListResponseSchema = z.object({
   }),
 });
 
-export const peopleListQuerystringSchema = z.object({
+/** Strict: an unknown key, such as the removed `withoutMinistry` flag, is a validation error. */
+export const peopleListQuerystringSchema = z.strictObject({
   search: z.string().trim().min(1).max(254).optional(),
-  ministryId: ministryIdSchema.optional(),
+  /** A Ministry id, or `none` for the members in no visible Ministry. */
+  ministryId: z
+    .union([z.literal(NO_MINISTRY_FILTER), ministryIdSchema])
+    .optional(),
   access: z.enum(PEOPLE_ACCESS_OPTIONS).optional(),
-  /** `true` keeps only members in no visible Ministry; `false` or absent applies no filter. */
-  withoutMinistry: z.stringbool().optional(),
   cursor: z
     .string()
     .refine((cursor) => decodePeopleListCursor({ cursor }) !== undefined, {

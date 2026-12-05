@@ -32,17 +32,18 @@ import { InviteDialog } from '@/features/invitations/components/invite-dialog';
 import { useInvitationList } from '@/features/invitations/invitation-queries';
 import { PeopleTabs } from '@/features/people/components/people-tabs';
 import {
+  NO_MINISTRY,
   PEOPLE_SEARCH_MAX_LENGTH,
-  type PeopleFilters,
   usePeopleList,
 } from '@/features/people/people-queries';
+import type { PeopleFilters } from '@/features/people/people-queries.types';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 const ANY = 'any';
 const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
-const WITHOUT_MINISTRY = 'without-ministry';
 const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
 
 function accessLabel(value: string): string {
@@ -146,7 +147,14 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
     );
     return () => clearTimeout(timer.current);
   }, [trimmed, committed]);
-  const showMinistry = (options?.ministries.length ?? 0) > 0;
+  // Only a ChurchAdmin can see someone in no Ministry: a leader's scope never holds one.
+  const { isChurchAdmin } = useCallerCapabilities();
+  const showMinistry = isChurchAdmin || (options?.ministries.length ?? 0) > 0;
+  const ministryLabel =
+    filters.ministryId === NO_MINISTRY
+      ? m.people_stat_without_ministry()
+      : (options?.ministries.find((x) => x.id === filters.ministryId)?.name ??
+        m.people_filter_all_ministries());
   return (
     <form
       aria-label={m.people_filters_label()}
@@ -182,13 +190,17 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
             }
           >
             <SelectTrigger id="people-filter-ministry" className={TRIGGER}>
-              <SelectValue>
-                {options?.ministries.find((x) => x.id === filters.ministryId)
-                  ?.name ?? m.invitations_filter_any()}
-              </SelectValue>
+              <SelectValue>{ministryLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ANY}>{m.invitations_filter_any()}</SelectItem>
+              <SelectItem value={ANY}>
+                {m.people_filter_all_ministries()}
+              </SelectItem>
+              {isChurchAdmin ? (
+                <SelectItem value={NO_MINISTRY}>
+                  {m.people_stat_without_ministry()}
+                </SelectItem>
+              ) : null}
               {options?.ministries.map((ministry) => (
                 <SelectItem key={ministry.id} value={ministry.id}>
                   {ministry.name}
@@ -227,34 +239,6 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           </SelectContent>
         </Select>
       </div>
-      <div className={FIELD}>
-        <Label htmlFor="people-filter-membership">
-          {m.people_filter_membership()}
-        </Label>
-        <Select
-          value={filters.withoutMinistry ? WITHOUT_MINISTRY : ANY}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              withoutMinistry: value === WITHOUT_MINISTRY || undefined,
-            })
-          }
-        >
-          <SelectTrigger id="people-filter-membership" className={TRIGGER}>
-            <SelectValue>
-              {filters.withoutMinistry
-                ? m.people_stat_without_ministry()
-                : m.invitations_filter_any()}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>{m.invitations_filter_any()}</SelectItem>
-            <SelectItem value={WITHOUT_MINISTRY}>
-              {m.people_stat_without_ministry()}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
     </form>
   );
 }
@@ -274,10 +258,7 @@ export function PeopleDirectoryPage({
   const options = data?.pages[0]?.options;
   const counts = data?.pages[0]?.counts;
   const isFiltered = Boolean(
-    filters.search ||
-      filters.ministryId ||
-      filters.access ||
-      filters.withoutMinistry,
+    filters.search || filters.ministryId || filters.access,
   );
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;

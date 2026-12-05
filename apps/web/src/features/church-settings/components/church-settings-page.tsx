@@ -62,19 +62,32 @@ import {
 import { AccentPicker } from '@/features/church-settings/components/accent-picker';
 import { AddressSection } from '@/features/church-settings/components/address-section';
 import { ChurchPreview } from '@/features/church-settings/components/church-preview';
+import type {
+  AllSectionsInput,
+  ChurchSettingsEditorProps,
+  CountInput,
+  FieldErrors,
+  SaveBarProps,
+  SectionCardProps,
+  SectionKey,
+  SectionOpenState,
+  SlugErrorInput,
+} from '@/features/church-settings/components/church-settings-page.types';
 import { ContactsSection } from '@/features/church-settings/components/contacts-section';
 import { LegalSection } from '@/features/church-settings/components/legal-section';
 import { LogoCard } from '@/features/church-settings/components/logo-card';
 import { SocialSection } from '@/features/church-settings/components/social-section';
 import { groupOrder } from '@/features/church-settings/contact-groups';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { GetChurchSettings200 } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 
-const SECTIONS = ['info', 'contacts', 'address', 'social', 'legal'] as const;
-type SectionKey = (typeof SECTIONS)[number];
-type SectionOpenState = Record<SectionKey, boolean>;
-type FieldErrors = Record<string, string>;
+const SECTIONS: readonly SectionKey[] = [
+  'info',
+  'contacts',
+  'address',
+  'social',
+  'legal',
+];
 
 const INFO_FIELDS = ['name', 'slug', 'website', 'accentColor'];
 const CONTACTS_PREFIX = 'contacts.';
@@ -87,28 +100,16 @@ const SLUG_REFUSAL_MESSAGES: Record<ChurchSlugRefusal, () => string> = {
   RESERVED: m.error_church_settings_slug_reserved,
 };
 
-interface SlugErrorInput {
-  slug: string;
-}
-
 /** The immediate, client-side refusal of a typed slug, or undefined while it is acceptable. */
 function slugError({ slug }: SlugErrorInput): string | undefined {
   const refusal = churchSlugRefusal(slug.trim());
   return refusal ? SLUG_REFUSAL_MESSAGES[refusal]() : undefined;
 }
 
-interface CountInput {
-  count: number;
-}
-
 function sectionErrorsLabel({ count }: CountInput): string {
   return count === 1
     ? m.church_settings_section_errors_one()
     : m.church_settings_section_errors_many({ count });
-}
-
-interface AllSectionsInput {
-  open: boolean;
 }
 
 function allSections({ open }: AllSectionsInput): SectionOpenState {
@@ -119,16 +120,6 @@ function allSections({ open }: AllSectionsInput): SectionOpenState {
     social: open,
     legal: open,
   };
-}
-
-interface SectionCardProps {
-  id: SectionKey;
-  title: string;
-  summary: string;
-  errors: number;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
 }
 
 /** A collapsible settings section; its collapsed header keeps a summary, and the error count always shows. */
@@ -182,13 +173,6 @@ function SectionCard({
   );
 }
 
-interface SaveBarProps {
-  errorCount: number;
-  isSaving: boolean;
-  onDiscard: () => void;
-  onSave: () => void;
-}
-
 function SaveBar({ errorCount, isSaving, onDiscard, onSave }: SaveBarProps) {
   return (
     <section
@@ -216,10 +200,6 @@ function SaveBar({ errorCount, isSaving, onDiscard, onSave }: SaveBarProps) {
       </div>
     </section>
   );
-}
-
-interface ChurchSettingsEditorProps {
-  saved: GetChurchSettings200;
 }
 
 function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {

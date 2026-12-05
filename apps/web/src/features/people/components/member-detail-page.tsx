@@ -8,6 +8,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
 import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { usePersonAddPrototype } from '@/features/people/components/add-to-ministry.prototype';
 import { ChurchAccessControl } from '@/features/people/components/church-access-control';
 import { MinistryCard } from '@/features/people/components/ministry-card';
 import { usePerson } from '@/features/people/people-queries';
@@ -20,6 +21,7 @@ interface MemberDetailProps {
 /** The scoped member detail; Church access renders only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {
   const { churchAccess } = person;
+  const proto = usePersonAddPrototype({ person });
   return (
     <WorkspacePage className="space-y-6">
       <header className="space-y-1">
@@ -57,10 +59,13 @@ export function MemberDetail({ person }: MemberDetailProps) {
         </section>
       ) : null}
       <section aria-labelledby="people-ministries" className="space-y-2">
-        <h2 id="people-ministries" className="font-medium text-lg">
-          {m.people_detail_ministries()}
-        </h2>
-        {person.ministries.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="people-ministries" className="font-medium text-lg">
+            {m.people_detail_ministries()}
+          </h2>
+          {proto.headerAction}
+        </div>
+        {person.ministries.length === 0 && proto.addedCards.length === 0 ? (
           <p className="text-muted-foreground" role="status">
             {m.people_detail_no_ministries()}
           </p>
@@ -75,8 +80,11 @@ export function MemberDetail({ person }: MemberDetailProps) {
                 isSelf={churchAccess?.isSelf ?? false}
               />
             ))}
+            {proto.addedCards}
           </ul>
         )}
+        {proto.afterList}
+        {proto.switcher}
       </section>
     </WorkspacePage>
   );

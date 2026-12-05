@@ -21,6 +21,7 @@ import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 type MinistryTabPath =
   | '/app/ministries/$ministryId/operational'
+  | '/app/ministries/$ministryId/members'
   | '/app/ministries/$ministryId/usual-setup'
   | '/app/ministries/$ministryId/event-groups'
   | '/app/ministries/$ministryId/settings';
@@ -37,6 +38,8 @@ const MINISTRY_TABS: MinistryTab[] = [
     to: '/app/ministries/$ministryId/operational',
     label: m.ministry_tab_structure,
   },
+  // PROTOTYPE (#1409): the Ministry's members tab, home of "add a Church Member".
+  { to: '/app/ministries/$ministryId/members', label: () => 'Membros' },
   {
     to: '/app/ministries/$ministryId/usual-setup',
     label: m.ministry_tab_usual_setup,

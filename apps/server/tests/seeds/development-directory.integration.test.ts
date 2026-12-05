@@ -70,6 +70,8 @@ import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 const ANCHOR = parseCalendarDay({ value: '2026-03-15' });
+/** Kids' own scheduled seats, each asked and confirmed on the swap board. */
+const SWAP_BOARD_KIDS_SEATS = 140;
 /** One per (published Schedule, Volunteer assigned when it was published). */
 const SCHEDULE_PUBLISHED = 237;
 /** rafael.moura and joao.pereira never opened theirs. */
@@ -2132,6 +2134,36 @@ describe('development seed recipe', () => {
     ]);
   });
 
+  it("gives every live availability check of a Cycle not yet ended a needed Role, Kids' swap board its seats only", async () => {
+    // Nothing in this graph is still asking: the swap board is published.
+    const checks = await testDb.execute<{
+      email: string;
+      live: boolean;
+      needed: boolean;
+    }>(sql`
+      select u.email, ch.withdrawn_at is null as live,
+        exists (select 1 from ${ministryMembershipRole} r
+          join ${shiftRequirement} sr on sr.role_id = r.role_id
+          join ${ministryParticipation} p on p.id = sr.participation_id
+          join ${event} e on e.id = p.event_id
+          where r.ministry_membership_id = mv.id and p.ministry_id = mv.ministry_id
+            and e.cycle_id = ch.cycle_id and mv.status = 'active') as needed
+      from ${availabilityCheck} ch
+      join ${cycle} c on c.id = ch.cycle_id
+      join ${ministryMembership} mv on mv.id = ch.ministry_membership_id
+      join ${volunteer} v on v.id = mv.volunteer_id
+      join ${user} u on u.id = v.user_id
+      where c.end_date >= ${ANCHOR}
+      order by u.email`);
+    expect(checks.rows).toHaveLength(SWAP_BOARD_KIDS_SEATS);
+    expect(checks.rows.filter((row) => !row.live || !row.needed)).toEqual([]);
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from availability_ask`,
+      }),
+    ).toBe(0);
+  });
+
   it('passes its own verification', async () => {
     await expect(
       verifyDevelopmentGraph({ db: testDb, seeded }),
@@ -2365,6 +2397,34 @@ describe('development seed recipe', () => {
             join ${volunteer} v on v.id = mv.volunteer_id
             join ${user} usr on usr.id = v.user_id
             where usr.email = 'bruno.dias@igreja-semente.test' order by u.id limit 1)`);
+      },
+    },
+    {
+      label:
+        'an eligible member of an asking Schedule has no live availability check',
+      problem: 'without a live availability check',
+      break: async ({ tx }: SeedTransactionInput) => {
+        // Kids' swap board, back to assigning and asked, with one check withdrawn.
+        await tx.execute(sql`update ${ministryParticipation} p set state = 'assigning'
+          from ${event} e, ${ministry} m
+          where e.id = p.event_id and m.id = p.ministry_id and m.name = 'Kids'
+            and e.cycle_id = ${seeded.swapBoardCycle.id}`);
+        await tx.execute(sql`insert into availability_ask (church_id, ministry_id, cycle_id, asked_at)
+          select church_id, id, ${seeded.swapBoardCycle.id}, now() from ${ministry}
+          where name = 'Kids' and church_id = ${seeded.church.id}`);
+        await tx.execute(sql`update ${availabilityCheck} set withdrawn_at = now()
+          where id = (select id from ${availabilityCheck}
+            where cycle_id = ${seeded.swapBoardCycle.id} order by id limit 1)`);
+      },
+    },
+    {
+      label:
+        'a live availability check sits on a membership with no needed Role',
+      problem: 'without a needed Role for their Schedule',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`delete from ${ministryMembershipRole}
+          where ministry_membership_id = (select ministry_membership_id from ${availabilityCheck}
+            where cycle_id = ${seeded.swapBoardCycle.id} order by id limit 1)`);
       },
     },
   ])('refuses the graph when $label', async ({

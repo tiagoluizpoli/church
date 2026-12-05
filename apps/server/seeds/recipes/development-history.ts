@@ -1,4 +1,9 @@
-import { event, eventTimeBlock, scheduleLastTold } from '@church/db';
+import {
+  availabilityAsk,
+  event,
+  eventTimeBlock,
+  scheduleLastTold,
+} from '@church/db';
 import {
   addCalendarDays,
   addCalendarMonths,
@@ -1503,6 +1508,8 @@ export interface LoadDevelopmentUpcomingCycleInput
   extends Omit<LoadDevelopmentHistoryInput, 'history'> {
   /** Ministry leaders seated outside the schedules, e.g. one with no Role. */
   leadersOutsideSchedules: readonly RoleLessLeaderBlueprint[];
+  /** Ministries a leader added the ChurchAdmin to before the Ask. */
+  churchAdminMinistryNames: readonly string[];
 }
 
 /**
@@ -1523,6 +1530,7 @@ export async function loadDevelopmentUpcomingCycle({
   volunteerIdByEmail,
   userIdByEmail,
   leadersOutsideSchedules,
+  churchAdminMinistryNames,
 }: LoadDevelopmentUpcomingCycleInput): Promise<SeededHistoricalCycle> {
   const startDate = addCalendarMonths({ day: anchor, months: 2 });
   const cycle: SeededHistoricalCycle = {
@@ -1567,6 +1575,11 @@ export async function loadDevelopmentUpcomingCycle({
     );
   }
   await markPublicEventChanges({ db, churchId, cycleId: cycle.id });
+  const confirmedAt = instantAt({
+    day: addCalendarDays({ day: anchor, days: -1 }),
+    time: '20:00',
+    timeZone,
+  });
   await askAvailabilityRound({
     db,
     churchId,
@@ -1588,12 +1601,41 @@ export async function loadDevelopmentUpcomingCycle({
         directory.ministries.map((ministry) => [ministry.name, ministry]),
       ),
     }),
-    confirmedAt: instantAt({
-      day: addCalendarDays({ day: anchor, days: -1 }),
-      time: '20:00',
-      timeZone,
-    }),
+    confirmedAt,
   });
+  await askChurchAdminDirectAdds({
+    db,
+    churchId,
+    cycleId: cycle.id,
+    adminUserId: requireKnown({
+      ids: userIdByEmail,
+      key: directory.churchAdmin.email,
+    }),
+    ministryIds: churchAdminMinistryNames.map(
+      (name) => requireMinistry({ ministries, name }).ministryId,
+    ),
+    confirmedAt,
+  });
+  // Ask's record per serving Schedule, so the opener and Remind see it asking.
+  for (const name of ministryOrder) {
+    const { ministryId } = requireMinistry({ ministries, name });
+    await db.insert(availabilityAsk).values({
+      id: deriveSeedId({
+        kind: 'availability-ask',
+        parentIds: [cycle.id, ministryId],
+      }),
+      churchId,
+      ministryId,
+      cycleId: cycle.id,
+      askedAt: toDate({
+        instant: instantAt({
+          day: addCalendarDays({ day: anchor, days: -1 }),
+          time: '14:00',
+          timeZone,
+        }),
+      }),
+    });
+  }
   await notifyCycleReadyToPrepare({
     db,
     churchId,
@@ -1615,6 +1657,50 @@ export async function loadDevelopmentUpcomingCycle({
     }),
   });
   return cycle;
+}
+
+interface AskChurchAdminDirectAddsInput {
+  db: SeedWriter;
+  churchId: string;
+  cycleId: string;
+  adminUserId: string;
+  ministryIds: readonly string[];
+  confirmedAt: Instant;
+}
+
+/**
+ * The ChurchAdmin's direct-add memberships, seated outside the blueprint's
+ * schedules, were asked and confirmed with everyone else (ADR-0020).
+ */
+async function askChurchAdminDirectAdds({
+  db,
+  churchId,
+  cycleId,
+  adminUserId,
+  ministryIds,
+  confirmedAt,
+}: AskChurchAdminDirectAddsInput): Promise<void> {
+  const volunteerId = deriveSeedId({
+    kind: 'volunteer',
+    parentIds: [churchId, adminUserId],
+  });
+  for (const ministryId of ministryIds) {
+    const membershipId = deriveSeedId({
+      kind: 'ministry-membership',
+      parentIds: [ministryId, volunteerId],
+    });
+    await buildConfirmedAvailabilityCheck({
+      db,
+      churchId,
+      cycleId,
+      ministryMembershipId: membershipId,
+      id: deriveSeedId({
+        kind: 'availability-check',
+        parentIds: [cycleId, membershipId],
+      }),
+      confirmedAt,
+    });
+  }
 }
 
 interface MarkPublicEventChangesInput {

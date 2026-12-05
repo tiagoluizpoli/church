@@ -8,6 +8,7 @@ import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 import { createDevelopmentReseedPhases } from '@/seeds/development/phases';
+import { availabilityCheckProblems } from '@/seeds/development/verify-availability';
 import type { DevelopmentRecipeResult } from '@/seeds/recipes/development';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -186,6 +187,40 @@ describe('development upcoming Cycle step', () => {
       select count(*)::int as total from notification
       where kind = 'cycle_ready_to_prepare'`);
     expect(notifications.rows).toEqual([{ total: inbox.rows.length }]);
+  });
+
+  it("records each serving Ministry's ask and gives every eligible member a live check", async () => {
+    const asked = await testDb.execute<{ name: string }>(sql`
+      select m.name from availability_ask a join ministry m on m.id = a.ministry_id
+      where a.cycle_id = ${upcoming.id} order by m.name`);
+    const serving = await testDb.execute<{ name: string }>(sql`
+      select distinct m.name from ministry_participation p
+      join event e on e.id = p.event_id join ministry m on m.id = p.ministry_id
+      where e.cycle_id = ${upcoming.id} order by m.name`);
+    expect(serving.rows.length).toBeGreaterThan(0);
+    expect(asked.rows).toEqual(serving.rows);
+
+    // The ChurchAdmin, added directly before the Ask, was asked like everyone.
+    const adminChecks = await testDb.execute<{
+      name: string;
+      state: string;
+    }>(sql`
+      select m.name, ch.state::text as state from availability_check ch
+      join ministry_membership mv on mv.id = ch.ministry_membership_id
+      join ministry m on m.id = mv.ministry_id
+      join volunteer v on v.id = mv.volunteer_id
+      join "user" u on u.id = v.user_id
+      where ch.cycle_id = ${upcoming.id} and u.email = ${CHURCH_ADMIN}
+        and ch.withdrawn_at is null
+      order by m.name`);
+    expect(adminChecks.rows).toEqual([
+      { name: 'Kids', state: 'confirmed' },
+      { name: 'Projeção', state: 'confirmed' },
+    ]);
+
+    expect(
+      await availabilityCheckProblems({ db: testDb, anchor: ANCHOR }),
+    ).toEqual([]);
   });
 
   it("opens Kids' Schedule board for the ChurchAdmin", async () => {

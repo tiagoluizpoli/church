@@ -100,7 +100,7 @@ beforeEach(() => {
   listInvitations.mockResolvedValue({
     items: [],
     options: { ministries: [], invitedAs: [] },
-    counts: { pending: 4, expired: 6, accepted: 0, declined: 0, revoked: 0 },
+    counts: { pending: 4, expired: 6, closed: 0 },
   });
 });
 

@@ -19,7 +19,6 @@ import {
   isNull,
   lt,
   lte,
-  ne,
   or,
   type SQL,
   sql,
@@ -57,34 +56,36 @@ import type {
   FilterOptionsInput,
   IsBeforeInput,
   KindQueryInput,
+  MatchesStatusInput,
   MinistryQueryInput,
   RolesByInvitationInput,
-  TallyInput,
+  StateConditionsInput,
 } from './drizzle-invitation-list.repository.types';
 import { containsPattern, getClient } from './helpers';
 
-const NO_OFFERS: InvitationListCounts = {
-  pending: 0,
-  expired: 0,
-  accepted: 0,
-  declined: 0,
-  revoked: 0,
-};
+const NO_OFFERS: InvitationListCounts = { pending: 0, expired: 0, closed: 0 };
 
-/** Filter words onto the storage words of both tables; `expired` is stored pending, narrowed by the clock. */
-const STORED_STATUS = {
-  pending: 'pending',
-  expired: 'pending',
-  accepted: 'accepted',
-  declined: 'rejected',
-  revoked: 'canceled',
-} as const;
-
-const DISPLAY_STATUS = {
-  accepted: 'accepted',
-  rejected: 'declined',
-  canceled: 'revoked',
-} as const;
+/** Each display word as a condition on either offer table; accepted offers match none. */
+function stateConditions({
+  status,
+  expiresAt,
+  now,
+  outstanding,
+}: StateConditionsInput): Record<keyof InvitationListCounts, SQL> {
+  return {
+    pending: and(
+      sql`${status} = 'pending'`,
+      sql`${expiresAt} > ${now}`,
+      outstanding,
+    ) as SQL,
+    expired: and(
+      sql`${status} = 'pending'`,
+      sql`${expiresAt} <= ${now}`,
+      outstanding,
+    ) as SQL,
+    closed: sql`${status} in ('rejected', 'canceled')`,
+  };
+}
 
 const inviter = alias(user, 'inviter');
 const invitee = alias(user, 'invitee');
@@ -95,6 +96,15 @@ function isBefore({ a, b }: IsBeforeInput): boolean {
   if (time !== 0) return time < 0;
   if (a.kind !== b.kind) return a.kind > b.kind;
   return a.id > b.id;
+}
+
+/** A row in any of the wanted display words. */
+function matchesStatus({
+  statuses,
+  ...input
+}: MatchesStatusInput): SQL | undefined {
+  const states = stateConditions(input);
+  return or(...statuses.map((word) => states[word]));
 }
 
 /** Rows strictly after the cursor in the newest-first order, for one kind. */
@@ -205,7 +215,7 @@ export class DrizzleInvitationListRepository
             ? row.expiresAt.getTime() <= now.getTime()
               ? 'expired'
               : 'pending'
-            : DISPLAY_STATUS[row.status],
+            : 'closed',
         closure: closures.get(`${row.kind}:${row.id}`),
         emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
           state: 'unavailable',
@@ -235,29 +245,14 @@ export class DrizzleInvitationListRepository
     scope,
     now,
   }: CountScopeInput): Promise<InvitationListCounts> {
-    const tally = ({ status, expiresAt, outstanding }: TallyInput) => {
-      const when = (condition: SQL | undefined) =>
-        sql<number>`count(*) filter (where ${condition ?? sql`true`})`.mapWith(
-          Number,
-        );
+    const tally = (input: Omit<StateConditionsInput, 'now'>) => {
+      const states = stateConditions({ ...input, now });
+      const when = (condition: SQL) =>
+        sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
       return {
-        pending: when(
-          and(
-            sql`${status} = 'pending'`,
-            sql`${expiresAt} > ${now}`,
-            outstanding,
-          ),
-        ),
-        expired: when(
-          and(
-            sql`${status} = 'pending'`,
-            sql`${expiresAt} <= ${now}`,
-            outstanding,
-          ),
-        ),
-        accepted: when(sql`${status} = 'accepted'`),
-        declined: when(sql`${status} = 'rejected'`),
-        revoked: when(sql`${status} = 'canceled'`),
+        pending: when(states.pending),
+        expired: when(states.expired),
+        closed: when(states.closed),
       };
     };
     const client = getClient({ db: this.db });
@@ -306,9 +301,7 @@ export class DrizzleInvitationListRepository
     return {
       pending: a.pending + b.pending,
       expired: a.expired + b.expired,
-      accepted: a.accepted + b.accepted,
-      declined: a.declined + b.declined,
-      revoked: a.revoked + b.revoked,
+      closed: a.closed + b.closed,
     };
   }
 
@@ -458,21 +451,14 @@ export class DrizzleInvitationListRepository
       .where(
         and(
           eq(ministryInvitation.churchId, churchId),
-          filters.status === 'any'
-            ? undefined
-            : eq(ministryInvitation.status, STORED_STATUS[filters.status]),
-          filters.status === 'expired'
-            ? lte(ministryInvitation.expiresAt, now)
-            : undefined,
-          // Outstanding offers die with their Ministry; its history stays readable.
-          filters.status === 'pending' || filters.status === 'expired'
-            ? isNull(ministry.deletedAt)
-            : filters.status === 'any'
-              ? or(
-                  ne(ministryInvitation.status, 'pending'),
-                  isNull(ministry.deletedAt),
-                )
-              : undefined,
+          matchesStatus({
+            statuses: filters.status,
+            status: sql`${ministryInvitation.status}`,
+            expiresAt: sql`${ministryInvitation.expiresAt}`,
+            now,
+            // Outstanding offers die with their Ministry; its history stays readable.
+            outstanding: isNull(ministry.deletedAt),
+          }),
           ministryIds
             ? inArray(ministryInvitation.ministryId, ministryIds)
             : undefined,
@@ -561,12 +547,12 @@ export class DrizzleInvitationListRepository
       .where(
         and(
           eq(churchInvitation.organizationId, churchId),
-          filters.status === 'any'
-            ? undefined
-            : eq(churchInvitation.status, STORED_STATUS[filters.status]),
-          filters.status === 'expired'
-            ? lte(churchInvitation.expiresAt, now)
-            : undefined,
+          matchesStatus({
+            statuses: filters.status,
+            status: sql`${churchInvitation.status}`,
+            expiresAt: sql`${churchInvitation.expiresAt}`,
+            now,
+          }),
           eq(churchInvitation.role, 'admin'),
           filters.email
             ? ilike(

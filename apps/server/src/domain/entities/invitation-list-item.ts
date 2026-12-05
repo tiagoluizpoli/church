@@ -32,13 +32,14 @@ export interface InvitationListRole {
   name: string;
 }
 
-/** The filterable lifecycle words; `expired` is derived (stored pending past its expiry), never persisted. */
+/**
+ * The list's display words: `expired` is stored pending past its expiry (derived, never persisted);
+ * `closed` is declined or revoked. Accepted offers are people now and never listed.
+ */
 export const INVITATION_LIST_STATUS_OPTIONS = [
   'pending',
-  'accepted',
-  'declined',
-  'revoked',
   'expired',
+  'closed',
 ] as const;
 export type InvitationListStatus =
   (typeof INVITATION_LIST_STATUS_OPTIONS)[number];
@@ -52,11 +53,9 @@ export const INVITATION_INVITED_AS_OPTIONS = [
 export type InvitationInvitedAs =
   (typeof INVITATION_INVITED_AS_OPTIONS)[number];
 
-/** `any` lists every status; it is a filter word only, never a row's status. */
-export type InvitationListStatusFilter = InvitationListStatus | 'any';
-
 export interface InvitationListFilters {
-  status: InvitationListStatusFilter;
+  /** One or more display words; a row matching any of them is listed. */
+  status: InvitationListStatus[];
   ministryId?: string;
   invitedAs?: InvitationInvitedAs;
   /** Case-insensitive substring of the addressed email. */

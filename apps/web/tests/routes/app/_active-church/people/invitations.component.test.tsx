@@ -107,13 +107,7 @@ const LEADER_OPTIONS: ListInvitations200Options = {
   invitedAs: ['leader', 'volunteer'],
 };
 
-const NO_COUNTS = {
-  pending: 0,
-  expired: 0,
-  accepted: 0,
-  declined: 0,
-  revoked: 0,
-};
+const NO_COUNTS = { pending: 0, expired: 0, closed: 0 };
 
 function page(
   items: ListInvitations200ItemsItem[],
@@ -209,7 +203,7 @@ describe('Invitations page', () => {
       page([
         row({
           status: 'canceled',
-          displayStatus: 'revoked',
+          displayStatus: 'closed',
           createdAt: '2026-11-01T13:00:00Z',
           lastSentAt: '2026-11-03T15:00:00Z',
           emailDelivery: { state: 'failed' },
@@ -261,10 +255,10 @@ describe('Invitations page', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows scope-wide counts and offers all statuses', async () => {
+  it('shows Pendentes and Expirados counts and offers the three statuses, Pendente and Expirado chosen', async () => {
     listInvitations.mockResolvedValue(
       page([], {
-        counts: { ...NO_COUNTS, pending: 8, expired: 3, accepted: 4 },
+        counts: { ...NO_COUNTS, pending: 8, expired: 3, closed: 4 },
       }),
     );
     const user = userEvent.setup();
@@ -275,17 +269,29 @@ describe('Invitations page', () => {
     expect(screen.getByTestId('invitations-expired-chip')).toHaveTextContent(
       '3',
     );
-    expect(screen.queryByTestId('invitations-accepted-chip')).toBeNull();
-    await user.click(
-      screen.getByRole('combobox', { name: m.invitations_filter_status() }),
+    expect(screen.queryByTestId('invitations-closed-chip')).toBeNull();
+    const status = screen.getByRole('combobox', {
+      name: m.invitations_filter_status(),
+    });
+    expect(status).toHaveTextContent(
+      `${m.invitations_status_pending()}, ${m.invitations_status_expired()}`,
     );
+    await user.click(status);
     // base-ui opens the Select in an animation frame after mousedown, so the option can mount after the click resolves.
-    await user.click(
-      await screen.findByRole('option', { name: m.invitations_filter_all() }),
-    );
-    await waitFor(() =>
-      expect(listInvitations).toHaveBeenLastCalledWith({ status: 'any' }),
-    );
+    await screen.findByRole('listbox');
+    expect(
+      screen
+        .getAllByRole('option')
+        .map((option) => [
+          option.textContent,
+          option.getAttribute('aria-selected'),
+        ]),
+    ).toEqual([
+      [m.invitations_status_pending(), 'true'],
+      [m.invitations_status_expired(), 'true'],
+      [m.invitations_status_closed(), 'false'],
+    ]);
+    expect(listInvitations).toHaveBeenLastCalledWith({});
   });
 
   it('lists offers with Ministry, Roles, inviter, dates and delivery facts for an admin without a Volunteer profile', async () => {
@@ -635,11 +641,11 @@ describe('Invitations filters and history', () => {
   it('loads valid filters from the URL', async () => {
     listInvitations.mockResolvedValue(page([]));
     renderInvitations(
-      '/app/people/invitations?status=any&email=ana%40example.com&ministryId=11111111-1111-4111-8111-111111111111&invitedAs=leader',
+      '/app/people/invitations?status=closed,expired&email=ana%40example.com&ministryId=11111111-1111-4111-8111-111111111111&invitedAs=leader',
     );
     await waitFor(() =>
       expect(listInvitations).toHaveBeenCalledWith({
-        status: 'any',
+        status: 'expired,closed',
         email: 'ana@example.com',
         ministryId: '11111111-1111-4111-8111-111111111111',
         invitedAs: 'leader',
@@ -648,6 +654,26 @@ describe('Invitations filters and history', () => {
     expect(
       screen.getByRole('searchbox', { name: m.invitations_filter_email() }),
     ).toHaveValue('ana@example.com');
+  });
+
+  it.each([
+    'pending,expired',
+    'expired,pending,expired',
+  ])('keeps the default status %j off the request', async (status) => {
+    listInvitations.mockResolvedValue(page([]));
+    renderInvitations(`/app/people/invitations?status=${status}`);
+    await waitFor(() => expect(listInvitations).toHaveBeenCalledWith({}));
+  });
+
+  it.each([
+    'bad',
+    'accepted',
+    'any',
+    'pending,revoked',
+  ])('ignores the malformed status %j', async (status) => {
+    listInvitations.mockResolvedValue(page([]));
+    renderInvitations(`/app/people/invitations?status=${status}`);
+    await waitFor(() => expect(listInvitations).toHaveBeenCalledWith({}));
   });
 
   it('ignores malformed URL filters', async () => {
@@ -663,22 +689,34 @@ describe('Invitations filters and history', () => {
     ).not.toBeNull();
   });
 
-  it.each([
-    ['pending', () => m.invitations_empty()],
-    ['expired', () => m.invitations_empty_expired()],
-    ['accepted', () => m.invitations_empty_accepted()],
-    ['declined', () => m.invitations_empty_declined()],
-    ['revoked', () => m.invitations_empty_revoked()],
-    ['any', () => m.invitations_empty_history()],
-  ])('shows the %s empty copy and exactly one invitation action', async (status, copy) => {
+  it('says nothing is open, with one invitation action, when the default view is empty', async () => {
     listInvitations.mockResolvedValue(page([]));
-    renderInvitations(`/app/people/invitations?status=${status}`);
+    renderInvitations();
     expect(
-      (await screen.findByText(copy())).closest('[role="status"]'),
+      (await screen.findByText(m.invitations_empty())).closest(
+        '[role="status"]',
+      ),
     ).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: m.invitations_clear_filters() }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: m.invitations_invite_open() }),
     ).toHaveLength(1);
+  });
+
+  it('treats a status choice with no match as a filtered-empty result', async () => {
+    listInvitations.mockResolvedValue(page([]));
+    renderInvitations('/app/people/invitations?status=closed');
+    expect(
+      (await screen.findByText(m.invitations_empty_filtered())).closest(
+        '[role="status"]',
+      ),
+    ).not.toBeNull();
+    expect(screen.queryByText(m.invitations_empty())).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: m.invitations_clear_filters() }),
+    ).toBeVisible();
   });
 
   async function pick(label: string, option: string) {
@@ -686,6 +724,53 @@ describe('Invitations filters and history', () => {
     await user.click(await screen.findByRole('combobox', { name: label }));
     await user.click(await screen.findByRole('option', { name: option }));
   }
+
+  /** Toggles one status in the multi-choice filter, then closes it. */
+  async function toggleStatus(option: string) {
+    await pick(m.invitations_filter_status(), option);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+    );
+  }
+
+  it('adds and removes statuses, keeps one chosen, and round-trips them through the URL', async () => {
+    listInvitations.mockResolvedValue(page([row({})]));
+    const { router } = renderInvitations();
+    await rows();
+
+    await toggleStatus(m.invitations_status_closed());
+    await vi.waitFor(() =>
+      expect(listInvitations).toHaveBeenLastCalledWith({
+        status: 'pending,expired,closed',
+      }),
+    );
+    expect(router.state.location.search).toEqual({
+      status: 'pending,expired,closed',
+    });
+
+    await toggleStatus(m.invitations_status_pending());
+    await toggleStatus(m.invitations_status_expired());
+    await vi.waitFor(() =>
+      expect(listInvitations).toHaveBeenLastCalledWith({ status: 'closed' }),
+    );
+    expect(router.state.location.search).toEqual({ status: 'closed' });
+
+    // The last chosen status stays: the filter never sends an empty set.
+    const calls = listInvitations.mock.calls.length;
+    await toggleStatus(m.invitations_status_closed());
+    expect(router.state.location.search).toEqual({ status: 'closed' });
+    expect(listInvitations).toHaveBeenCalledTimes(calls);
+
+    // Back to the default: it leaves the URL and the request.
+    await toggleStatus(m.invitations_status_pending());
+    await toggleStatus(m.invitations_status_expired());
+    await toggleStatus(m.invitations_status_closed());
+    await vi.waitFor(() =>
+      expect(listInvitations).toHaveBeenLastCalledWith({}),
+    );
+    expect(router.state.location.search).toEqual({});
+  });
 
   it('offers admins every picker and sends a combined filter set, restarting at the first page', async () => {
     listInvitations.mockResolvedValueOnce(
@@ -696,7 +781,7 @@ describe('Invitations filters and history', () => {
 
     renderInvitations();
     await rows();
-    await pick(m.invitations_filter_status(), m.invitations_status_accepted());
+    await toggleStatus(m.invitations_status_closed());
     await pick(m.invitations_filter_ministry(), 'Worship');
     await pick(m.invitations_filter_invited_as(), m.join_church_access_admin());
     await user.type(
@@ -706,7 +791,7 @@ describe('Invitations filters and history', () => {
 
     await vi.waitFor(() =>
       expect(listInvitations).toHaveBeenLastCalledWith({
-        status: 'accepted',
+        status: 'pending,expired,closed',
         ministryId: '11111111-1111-4111-8111-111111111111',
         invitedAs: 'admin',
         email: 'ANA',
@@ -752,18 +837,18 @@ describe('Invitations filters and history', () => {
     ).toBeVisible();
   });
 
-  it('distinguishes empty history from a filtered-empty result and clears the filters', async () => {
+  it('distinguishes nothing open from a filtered-empty result and clears every filter', async () => {
     listInvitations.mockResolvedValue(page([]));
     const user = userEvent.setup();
 
     renderInvitations();
-    await pick(m.invitations_filter_status(), m.invitations_status_declined());
     expect(
-      (await screen.findByText(m.invitations_empty_declined())).closest(
+      (await screen.findByText(m.invitations_empty())).closest(
         '[role="status"]',
       ),
     ).not.toBeNull();
 
+    await toggleStatus(m.invitations_status_closed());
     await pick(m.invitations_filter_invited_as(), m.join_church_access_admin());
     expect(
       (await screen.findByText(m.invitations_empty_filtered())).closest(
@@ -774,42 +859,31 @@ describe('Invitations filters and history', () => {
       screen.getByRole('button', { name: m.invitations_clear_filters() }),
     );
     await vi.waitFor(() =>
-      expect(listInvitations).toHaveBeenLastCalledWith({ status: 'declined' }),
+      expect(listInvitations).toHaveBeenLastCalledWith({}),
     );
+    expect(await screen.findByText(m.invitations_empty())).toBeVisible();
   });
 
   it('shows closure actor, time and reason where recorded and says plainly when they are not', async () => {
     listInvitations.mockResolvedValue(
       page([
         row({
-          id: 'a',
-          status: 'accepted',
-          displayStatus: 'accepted',
-          closure: {
-            actor: { id: 'u2', name: 'Ana' },
-            at: '2026-11-02T10:00:00Z',
-          },
-        }),
-        row({
           id: 'b',
           status: 'rejected',
-          displayStatus: 'declined',
+          displayStatus: 'closed',
           closure: { at: '2026-11-02T11:00:00Z', reason: 'Moved away' },
         }),
-        row({ id: 'c', status: 'rejected', displayStatus: 'declined' }),
-        row({ id: 'd', status: 'canceled', displayStatus: 'revoked' }),
+        row({ id: 'c', status: 'rejected', displayStatus: 'closed' }),
+        row({ id: 'd', status: 'canceled', displayStatus: 'closed' }),
       ]),
     );
 
     renderInvitations();
 
-    const [accepted, linkDecline, legacyDecline, revoked] = await rows();
-    for (const card of [accepted, linkDecline, legacyDecline, revoked]) {
+    const [linkDecline, legacyDecline, revoked] = await rows();
+    for (const card of [linkDecline, legacyDecline, revoked]) {
       await expandCard(card);
     }
-    expect(accepted).toHaveTextContent(
-      m.invitations_accepted_by_on({ name: 'Ana', date: '02/11/2026 10:00' }),
-    );
     expect(linkDecline).toHaveTextContent(
       m.invitations_declined_link_on({ date: '02/11/2026 11:00' }),
     );
@@ -820,7 +894,9 @@ describe('Invitations filters and history', () => {
       m.invitations_closure_unavailable(),
     );
     expect(revoked).not.toHaveTextContent(m.invitations_closure_unavailable());
-    expect(revoked).toHaveTextContent(m.invitations_status_revoked());
+    for (const card of [linkDecline, legacyDecline, revoked]) {
+      expect(card).toHaveTextContent('Encerrado');
+    }
   });
 });
 
@@ -1173,7 +1249,7 @@ describe('Invitations revoke', () => {
         row({
           id: 'manual',
           status: 'canceled',
-          displayStatus: 'revoked',
+          displayStatus: 'closed',
           closure: {
             actor: { id: 'u2', name: 'Bia' },
             at: '2026-11-02T10:00:00Z',
@@ -1184,7 +1260,7 @@ describe('Invitations revoke', () => {
           id: 'archived',
           ministryName: 'Coral antigo',
           status: 'canceled',
-          displayStatus: 'revoked',
+          displayStatus: 'closed',
           closure: {
             actor: { id: 'u3', name: 'Caio' },
             at: '2026-11-03T10:00:00Z',
@@ -1201,7 +1277,7 @@ describe('Invitations revoke', () => {
           churchAccessLevel: 'admin',
           roles: [],
           status: 'canceled',
-          displayStatus: 'revoked',
+          displayStatus: 'closed',
           closure: {
             actor: { id: 'u3', name: 'Caio' },
             at: '2026-11-03T10:00:00Z',
@@ -1234,7 +1310,7 @@ describe('Invitations revoke', () => {
         row({
           id: 'rollout',
           status: 'canceled',
-          displayStatus: 'revoked',
+          displayStatus: 'closed',
           closure: {
             at: '2026-12-05T10:00:00Z',
             reason: 'replaced-by-direct-add',
@@ -1258,7 +1334,7 @@ describe('Convites tab under Pessoas', () => {
   it('marks Convites active from the URL and badges it with the pending count', async () => {
     listInvitations.mockResolvedValue(
       page([row({})], {
-        counts: { ...NO_COUNTS, pending: 5, expired: 2, accepted: 9 },
+        counts: { ...NO_COUNTS, pending: 5, expired: 2, closed: 9 },
       }),
     );
 
@@ -1282,7 +1358,7 @@ describe('Convites tab under Pessoas', () => {
   it('titles the intro Pessoas with Pendentes and Expirados chips and keeps Convidar pessoa in the body', async () => {
     listInvitations.mockResolvedValue(
       page([row({})], {
-        counts: { ...NO_COUNTS, pending: 5, expired: 2, accepted: 9 },
+        counts: { ...NO_COUNTS, pending: 5, expired: 2, closed: 9 },
       }),
     );
 

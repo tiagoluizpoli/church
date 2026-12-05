@@ -15,6 +15,6 @@ export interface ListInvitationsInput {
 }
 
 export interface InvitationListRepository {
-  /** Offers matching the filters within the scope, newest-created first with a kind/id tie-break. Throws MinistryInvitationNotFoundError for a Ministry filter outside the scope. */
+  /** Offers matching the filters within the scope (never accepted ones), newest-created first with a kind/id tie-break. Throws MinistryInvitationNotFoundError for a Ministry filter outside the scope. */
   list(input: ListInvitationsInput): Promise<InvitationListRowsPage>;
 }

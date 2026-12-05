@@ -1665,7 +1665,7 @@
   "swap_board_tag_label_mine": "Swap request from {name}, {soon}, you are looking into it",
   "swap_board_tag_label_other": "Swap request from {name}, {soon}, {looker} is looking into it",
   "swap_board_tag_you": "you",
-  "swap_board_next": "See next",
+  "swap_board_next": "· See next",
   "swap_board_title": "Swap request",
   "swap_board_keep_title": "Keep {name} on the schedule",
   "swap_board_spot": "{sector} · {role} · {event}",

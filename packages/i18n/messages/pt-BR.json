@@ -1665,7 +1665,7 @@
   "swap_board_tag_label_mine": "Pedido de troca de {name}, {soon}, você está vendo",
   "swap_board_tag_label_other": "Pedido de troca de {name}, {soon}, {looker} está vendo",
   "swap_board_tag_you": "você",
-  "swap_board_next": "Ver próximo",
+  "swap_board_next": "· Ver próximo",
   "swap_board_title": "Pedido de troca",
   "swap_board_keep_title": "Manter {name} na escala",
   "swap_board_spot": "{sector} · {role} · {event}",

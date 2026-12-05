@@ -265,7 +265,6 @@
   "notification_schedule_updated_added": "Adicionado: {shift}",
   "notification_schedule_updated_removed": "Removido: {shift}",
   "notification_schedule_updated_moved": "Alterado: {before} → {after}",
-  "notification_schedule_updated_covered": " (coberto)",
   "notification_kind_schedule_published": "Escala publicada",
   "notification_schedule_published_title": "Escala de {ministryName} publicada",
   "notification_schedule_published_body": "A escala de {cycleName} foi publicada para {ministryName}.",

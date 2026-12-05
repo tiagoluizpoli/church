@@ -5,13 +5,20 @@ import type { MinistryAccessLevel } from './ministry-membership';
 export const PEOPLE_ACCESS_OPTIONS = ['admin', 'leader', 'volunteer'] as const;
 export type PeopleAccess = (typeof PEOPLE_ACCESS_OPTIONS)[number];
 
+/** The reserved Ministry filter value: members in no visible Ministry. Never a Ministry id. */
+export const NO_MINISTRY_FILTER = 'none';
+
+/**
+ * One Ministry's members, or {@link NO_MINISTRY_FILTER}: exactly the members
+ * `counts.withoutMinistry` counts.
+ */
+export type PeopleMinistryFilter = MinistryId | typeof NO_MINISTRY_FILTER;
+
 export interface PeopleListFilters {
   /** Trimmed case-insensitive literal substring of name or email. */
   search?: string;
-  ministryId?: string;
+  ministryId?: PeopleMinistryFilter;
   access?: PeopleAccess;
-  /** Only members with no active membership in a visible Ministry, as `counts.withoutMinistry` counts them. */
-  withoutMinistry?: boolean;
 }
 
 /** What the caller may see; decided by the application, enforced in the query itself. */

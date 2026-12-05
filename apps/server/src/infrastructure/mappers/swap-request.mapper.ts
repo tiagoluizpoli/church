@@ -2,6 +2,9 @@ import { fromDate } from '@church/time';
 import type {
   AssignmentId,
   ChurchId,
+  RoleId,
+  SectorId,
+  ShiftId,
   SwapRequestId,
   UndoKey,
   UserId,
@@ -46,6 +49,14 @@ export function mapSwapRequest({ row }: MapSwapRequestInput): SwapRequest {
       coverRestore: (row.coverRestore ?? undefined) as
         | SwapRequestCoverRestore
         | undefined,
+      spot:
+        row.shiftId && row.roleId && row.sectorId
+          ? {
+              shiftId: row.shiftId as ShiftId,
+              roleId: row.roleId as RoleId,
+              sectorId: row.sectorId as SectorId,
+            }
+          : undefined,
     },
     createdAt: row.raisedAt,
   });

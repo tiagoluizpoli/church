@@ -4,37 +4,24 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import type { BreadcrumbSegmentOverride } from '@/components/app-shell';
 import type {
-  GetInvitation200Kind,
-  ListInvitationsParams,
-} from '@/infrastructure/api/churchAPI.schemas';
+  ChurchKeyInput,
+  InvitationKeyInput,
+  InvitationKind,
+  ListKeyInput,
+  UseInvitationInput,
+  UseInvitationListInput,
+} from './invitation-queries.types';
+import type { BreadcrumbSegmentOverride } from '@/components/app-shell';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { invitationsApi } from '@/utils/api-instances';
 
 /** Root of every Invitations read, scoped to the Active Church below it. */
 export const INVITATIONS_QUERY_KEY = ['invitations'] as const;
 
-type InvitationKind = GetInvitation200Kind;
-
-interface ChurchKeyInput {
-  churchId: string | undefined;
-}
-
-export type InvitationFilters = Omit<ListInvitationsParams, 'cursor' | 'limit'>;
-
-interface ListKeyInput {
-  churchId: string | undefined;
-  filters?: InvitationFilters;
-}
-
 /** Church, then filters: a switch of either reads another key and restarts at the first page. */
 export function invitationListQueryKey({ churchId, filters }: ListKeyInput) {
   return [...INVITATIONS_QUERY_KEY, churchId, 'list', filters ?? {}] as const;
-}
-
-interface UseInvitationListInput {
-  filters: InvitationFilters;
 }
 
 /** Newest-first pages of invitations under the filters; Pending is the server default. */
@@ -51,12 +38,6 @@ export function useInvitationList({ filters }: UseInvitationListInput) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
-}
-
-interface InvitationKeyInput {
-  churchId: string | undefined;
-  kind: string;
-  id: string;
 }
 
 /** One invitation beneath the Church root, so every resend or revoke refetches it with the list. */
@@ -76,8 +57,6 @@ function invitationQuery({ churchId, kind, id }: InvitationKeyInput) {
     enabled: isInvitationKind(kind) && id !== '',
   };
 }
-
-type UseInvitationInput = Omit<InvitationKeyInput, 'churchId'>;
 
 export function useInvitation({ kind, id }: UseInvitationInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
@@ -105,3 +84,5 @@ export function useInvitationBreadcrumbs({
     },
   ];
 }
+
+export type { InvitationFilters } from './invitation-queries.types';

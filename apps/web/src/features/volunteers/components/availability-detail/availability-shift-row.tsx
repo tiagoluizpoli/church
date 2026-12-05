@@ -47,22 +47,8 @@ export function AvailabilityShiftRow({
           ) : null}
         </p>
       </div>
-      {shift.published ? (
-        <Badge
-          variant="secondary"
-          className={cn(
-            'h-7 shrink-0 px-2.5 text-sm md:h-5 md:px-2 md:text-xs',
-            shift.assigned
-              ? 'bg-green-600/10 text-green-700 dark:text-green-400'
-              : SECONDARY_TONE,
-          )}
-        >
-          <Lock aria-hidden />
-          {shift.assigned
-            ? m.availability_detail_locked_assigned()
-            : m.availability_detail_locked_unassigned()}
-        </Badge>
-      ) : shift.answerable ? (
+      {/* An open spot on a published Schedule stays answerable to a not-confirmed check. */}
+      {shift.answerable ? (
         <label
           htmlFor={id}
           className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm md:min-h-7 md:gap-2 md:text-xs"
@@ -94,6 +80,21 @@ export function AvailabilityShiftRow({
             onCheckedChange={onToggle}
           />
         </label>
+      ) : shift.published ? (
+        <Badge
+          variant="secondary"
+          className={cn(
+            'h-7 shrink-0 px-2.5 text-sm md:h-5 md:px-2 md:text-xs',
+            shift.assigned
+              ? 'bg-green-600/10 text-green-700 dark:text-green-400'
+              : SECONDARY_TONE,
+          )}
+        >
+          <Lock aria-hidden />
+          {shift.assigned
+            ? m.availability_detail_locked_assigned()
+            : m.availability_detail_locked_unassigned()}
+        </Badge>
       ) : (
         // Over or read-only: the answer as it stands, nothing left to change.
         <Badge

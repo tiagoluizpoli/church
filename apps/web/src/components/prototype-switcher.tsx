@@ -14,10 +14,10 @@ interface PrototypeSwitcherProps {
 }
 
 /** Reads `?variant=` and `?state=`; the first option is the default. */
-export function usePrototypeParams(
-  variants: PrototypeOption[],
-  states: PrototypeOption[] = [],
-) {
+export function usePrototypeParams({
+  variants,
+  states = [],
+}: PrototypeSwitcherProps) {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
   const navigate = useNavigate();
   const variant =
@@ -40,7 +40,7 @@ export function PrototypeSwitcher({
   variants,
   states = [],
 }: PrototypeSwitcherProps) {
-  const { variant, state, set } = usePrototypeParams(variants, states);
+  const { variant, state, set } = usePrototypeParams({ variants, states });
   const index = Math.max(
     0,
     variants.findIndex(({ key }) => key === variant),

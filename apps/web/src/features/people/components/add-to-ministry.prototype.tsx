@@ -56,7 +56,10 @@ const draftValid = (draft: Draft) =>
   draft.level === 'leader' || draft.roleIds.length > 0;
 
 function usePrototype() {
-  const { variant, state } = usePrototypeParams(VARIANTS, STATES);
+  const { variant, state } = usePrototypeParams({
+    variants: VARIANTS,
+    states: STATES,
+  });
   return {
     variant,
     isAdmin: state !== 'leader',
@@ -68,15 +71,13 @@ function levelLabel(level: Level) {
   return level === 'leader' ? 'Líder' : 'Voluntário';
 }
 
-function announce({
-  name,
-  ministry,
-  self,
-}: {
+interface AnnounceInput {
   name: string;
   ministry: string;
   self?: boolean;
-}) {
+}
+
+function announce({ name, ministry, self }: AnnounceInput) {
   toast.success(`${name} agora faz parte de ${ministry}.`, {
     description: self
       ? 'Você se adicionou, então não há aviso.'
@@ -203,13 +204,12 @@ interface Candidate extends ListPeople200ItemsItem {
 }
 
 /** Church Members with no membership in this Ministry. shortcut: the "volunteers in another Church" flag is faked on the 2nd candidate; the real read adds it. */
-function useCandidates({
-  ministryId,
-  added,
-}: {
+interface CandidatesInput {
   ministryId: string;
   added: string[];
-}) {
+}
+
+function useCandidates({ ministryId, added }: CandidatesInput) {
   const query = usePeopleList({ filters: {} });
   const people = query.data?.pages.flatMap((page) => page.items) ?? [];
   return people
@@ -246,15 +246,13 @@ function CandidateRow({ candidate, control, htmlFor }: CandidateRowProps) {
   );
 }
 
-function SearchField({
-  value,
-  onChange,
-  label,
-}: {
+interface SearchFieldProps {
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   label: string;
-}) {
+}
+
+function SearchField({ value, onChange, label }: SearchFieldProps) {
   return (
     <div className="relative">
       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -270,7 +268,12 @@ function SearchField({
   );
 }
 
-const matches = (candidate: Candidate, search: string) =>
+interface MatchInput {
+  candidate: Candidate;
+  search: string;
+}
+
+const matches = ({ candidate, search }: MatchInput) =>
   `${candidate.name} ${candidate.email}`
     .toLowerCase()
     .includes(search.trim().toLowerCase());
@@ -359,7 +362,7 @@ function AddDialogFromMinistry({
             >
               <ul className="max-h-56 overflow-y-auto rounded-md border p-1">
                 {candidates
-                  .filter((x) => matches(x, search))
+                  .filter((x) => matches({ candidate: x, search }))
                   .map((candidate) => (
                     <CandidateRow
                       key={candidate.id}
@@ -423,7 +426,7 @@ function AddPanelFromMinistry({
         />
         <ul className="max-h-72 overflow-y-auto rounded-md border p-1">
           {candidates
-            .filter((x) => matches(x, search))
+            .filter((x) => matches({ candidate: x, search }))
             .map((candidate) => (
               <CandidateRow
                 key={candidate.id}
@@ -498,7 +501,9 @@ function AddInlineFromMinistry({
   const [focused, setFocused] = useState(false);
   const [person, setPerson] = useState<Candidate>();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  const suggestions = candidates.filter((x) => matches(x, search)).slice(0, 6);
+  const suggestions = candidates
+    .filter((x) => matches({ candidate: x, search }))
+    .slice(0, 6);
   if (person) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-md border border-primary/40 border-dashed bg-primary/5 px-3 py-2">
@@ -718,11 +723,17 @@ interface PersonAddProps {
   person: GetPerson200;
 }
 
-function useAvailableMinistries(
-  person: GetPerson200,
-  isAdmin: boolean,
-  added: string[],
-) {
+interface AvailableMinistriesInput {
+  person: GetPerson200;
+  isAdmin: boolean;
+  added: string[];
+}
+
+function useAvailableMinistries({
+  person,
+  isAdmin,
+  added,
+}: AvailableMinistriesInput) {
   const all = useMinistryList({ enabled: true }).data?.ministries ?? [];
   const open = all.filter(
     (x) =>
@@ -733,7 +744,11 @@ function useAvailableMinistries(
   return isAdmin ? open : open.slice(0, 1);
 }
 
-function ElsewhereNotice({ name }: { name: string }) {
+interface ElsewhereNoticeProps {
+  name: string;
+}
+
+function ElsewhereNotice({ name }: ElsewhereNoticeProps) {
   return (
     <p className="rounded-md border border-dashed px-3 py-2 text-muted-foreground text-sm">
       {name} participa como voluntário em outra igreja, então não dá para
@@ -1001,11 +1016,11 @@ interface PersonVariantProps {
 export function usePersonAddPrototype({ person }: PersonAddProps) {
   const { variant, isAdmin, elsewhereDemo } = usePrototype();
   const [added, setAdded] = useState<AddedMinistry[]>([]);
-  const ministries = useAvailableMinistries(
+  const ministries = useAvailableMinistries({
     person,
     isAdmin,
-    added.map((x) => x.ministryId),
-  );
+    added: added.map((x) => x.ministryId),
+  });
   const props: PersonVariantProps = {
     person,
     ministries,

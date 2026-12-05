@@ -1,0 +1,51 @@
+/* The "Adicionar pessoa" dialog (DESIGN.md, Sheets & Overlays). Loaded with the Ministry route chunk,
+   out of the entry stylesheet's budget. Unlayered, so it wins over the shared components' utilities. */
+
+/* Two fixed columns: who on the left, how they come in on the right. */
+.add-member-columns {
+  display: grid;
+  gap: 2rem;
+}
+@media (min-width: 48rem) {
+  .add-member-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+  .add-member-how {
+    border-left: 1px solid var(--border);
+    padding-left: 2rem;
+  }
+  /* The list keeps one height whatever it shows, so nothing moves on a pick or a search. */
+  .add-member-list {
+    height: 20rem;
+  }
+}
+
+.add-member-waiting {
+  min-height: 10rem;
+}
+
+.add-member-search {
+  padding-left: 2.25rem;
+}
+
+.add-member-more {
+  margin-inline: 0.5rem;
+}
+
+/* The level as two described options, side by side once the column is wide enough. */
+.add-member-levels {
+  container-type: inline-size;
+}
+.add-member-level-options {
+  display: grid;
+  gap: 0.5rem;
+}
+@container (min-width: 28rem) {
+  .add-member-level-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.add-member-level:has([data-checked]) {
+  border-color: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 5%, transparent);
+}

@@ -18,6 +18,9 @@ const listMinistryRoles = vi.fn();
 const renameMinistry = vi.fn();
 const archiveMinistry = vi.fn();
 const listMinistryMembers = vi.fn();
+const listMinistryAddCandidates = vi.fn();
+const addMinistryMember = vi.fn();
+const toastSuccess = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
@@ -28,6 +31,9 @@ vi.mock('@/utils/api-instances', async () => ({
     renameMinistry: (...args: unknown[]) => renameMinistry(...args),
     archiveMinistry: (...args: unknown[]) => archiveMinistry(...args),
     listMinistryMembers: (...args: unknown[]) => listMinistryMembers(...args),
+    listMinistryAddCandidates: (...args: unknown[]) =>
+      listMinistryAddCandidates(...args),
+    addMinistryMember: (...args: unknown[]) => addMinistryMember(...args),
   },
   peopleApi: { getPerson: () => new Promise(() => undefined) },
   callerCapabilitiesApi: {
@@ -52,6 +58,15 @@ vi.mock('@/components/app-shell', () => ({
 
 vi.mock('@/components/theme-provider', () => ({
   ThemeProvider: ({ children }: ChildrenProps) => children,
+}));
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccess(...args),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+  },
 }));
 
 vi.mock('@/components/ui/sonner', () => ({
@@ -94,6 +109,7 @@ beforeEach(() => {
   getMinistry.mockResolvedValue(ministry('Worship'));
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
   listMinistryMembers.mockResolvedValue(membersPage());
+  listMinistryAddCandidates.mockResolvedValue(candidatesPage());
 });
 
 const BASS = '44444444-4444-4444-8444-444444444441';
@@ -147,6 +163,41 @@ function membersPage({
   counts?: { total: number; leaders: number; volunteers: number };
 } = {}) {
   return { items, nextCursor, counts };
+}
+
+interface CandidateRow {
+  id: string;
+  name: string;
+  email: string;
+  isSelf: boolean;
+  volunteersInAnotherChurch: boolean;
+}
+
+function candidate(
+  overrides: Partial<CandidateRow> & Pick<CandidateRow, 'id' | 'name'>,
+) {
+  return {
+    email: `${overrides.id}@church.test`,
+    isSelf: false,
+    volunteersInAnotherChurch: false,
+    ...overrides,
+  };
+}
+
+const CANDIDATES = [
+  candidate({ id: 'm-bo', name: 'Bo Both', volunteersInAnotherChurch: true }),
+  candidate({ id: 'm-carla', name: 'Carla Dias' }),
+  candidate({ id: 'm-self', name: 'Dora Admin', isSelf: true }),
+];
+
+function candidatesPage({
+  items = CANDIDATES,
+  hasCandidates = true,
+}: {
+  items?: CandidateRow[];
+  hasCandidates?: boolean;
+} = {}) {
+  return { items, hasCandidates };
 }
 
 function renderWorkspace(tab = '') {
@@ -820,5 +871,264 @@ describe('/app/ministries/$ministryId/members', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: m.common_retry() }));
     expect(await membersTable()).toBeVisible();
+  });
+});
+
+describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
+  const ROLES = [
+    { id: BASS, name: 'Baixo' },
+    { id: VOCALS, name: 'Vocal' },
+  ];
+
+  async function openDialog() {
+    const user = userEvent.setup();
+    renderWorkspace('/members');
+    await user.click(
+      await screen.findByRole('button', { name: m.ministry_add_member_open() }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: m.ministry_add_member_title({ ministry: 'Worship' }),
+    });
+    return { user, dialog };
+  }
+
+  async function candidateList(dialog: HTMLElement) {
+    return within(dialog).findByRole('radiogroup', {
+      name: m.ministry_add_member_candidates_label({ ministry: 'Worship' }),
+    });
+  }
+
+  beforeEach(() => {
+    listMinistryRoles.mockResolvedValue({ roles: ROLES });
+  });
+
+  it('adds a picked Church Member at volunteer level with a Role, then refreshes the list and counts', async () => {
+    asAdmin();
+    addMinistryMember.mockResolvedValue({
+      memberId: 'm-carla',
+      membershipId: '55555555-5555-4555-8555-555555555551',
+      ministry: { id: MINISTRY_ID, name: 'Worship' },
+      ministryAccessLevel: 'volunteer',
+      roles: [{ id: VOCALS, name: 'Vocal', archived: false }],
+    });
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    expect(listMinistryAddCandidates).toHaveBeenCalledWith(MINISTRY_ID, {});
+
+    // Nothing is picked yet: the right column waits and the add is off.
+    expect(
+      within(dialog).getByText(m.ministry_add_member_pick_first()),
+    ).toBeVisible();
+    const submit = within(dialog).getByRole('button', {
+      name: m.ministry_add_member_submit(),
+    });
+    expect(submit).toBeDisabled();
+
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+    // A ChurchAdmin chooses the level from two described options.
+    expect(
+      within(dialog).getByRole('radio', {
+        name: new RegExp(m.ministry_access_level_volunteer()),
+      }),
+    ).toBeChecked();
+    expect(
+      within(dialog).getByRole('radio', {
+        name: new RegExp(m.ministry_access_level_leader()),
+      }),
+    ).not.toBeChecked();
+    // At volunteer level the one hint carries the rule and the disabled add points to it.
+    const named = within(dialog).getByRole('button', {
+      name: m.ministry_add_member_submit_named({ name: 'Carla' }),
+    });
+    expect(named).toBeDisabled();
+    expect(named).toHaveAccessibleDescription(
+      m.ministry_add_member_role_required(),
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Vocal' }));
+    expect(
+      within(dialog).getByRole('button', { name: 'Vocal' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    listMinistryMembers.mockResolvedValue(
+      membersPage({ counts: { total: 8, leaders: 2, volunteers: 6 } }),
+    );
+    await user.click(named);
+
+    await waitFor(() =>
+      expect(addMinistryMember).toHaveBeenCalledWith(MINISTRY_ID, {
+        memberId: 'm-carla',
+        ministryAccessLevel: 'volunteer',
+        roleIds: [VOCALS],
+      }),
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        m.ministry_add_member_added({
+          name: 'Carla Dias',
+          ministry: 'Worship',
+        }),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('ministry-members-total-chip'),
+      ).toHaveTextContent('8'),
+    );
+    expect(
+      screen.getByTestId('ministry-members-volunteers-chip'),
+    ).toHaveTextContent('6');
+  });
+
+  it('lets a ChurchAdmin add someone as Ministry leader with no Role', async () => {
+    asAdmin();
+    addMinistryMember.mockResolvedValue({
+      memberId: 'm-self',
+      membershipId: '55555555-5555-4555-8555-555555555552',
+      ministry: { id: MINISTRY_ID, name: 'Worship' },
+      ministryAccessLevel: 'leader',
+      roles: [],
+    });
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    const self = within(list).getByRole('radio', { name: /Dora Admin/ });
+    expect(self).toHaveAccessibleName(
+      expect.stringContaining(m.ministry_members_you()),
+    );
+
+    await user.click(self);
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: new RegExp(m.ministry_access_level_leader()),
+      }),
+    );
+    expect(
+      within(dialog).getByText(m.ministry_add_member_leader_roles_optional()),
+    ).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Dora' }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(addMinistryMember).toHaveBeenCalledWith(MINISTRY_ID, {
+        memberId: 'm-self',
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        m.ministry_add_member_added_self({ ministry: 'Worship' }),
+      ),
+    );
+  });
+
+  it('greys out someone who volunteers in another Church, email and reason still shown', async () => {
+    asAdmin();
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+
+    const bo = within(list).getByRole('radio', { name: /Bo Both/ });
+    expect(bo).toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(list).getByText('Bo Both'));
+    expect(bo).not.toBeChecked();
+    expect(
+      within(dialog).getByText(m.ministry_add_member_pick_first()),
+    ).toBeVisible();
+    expect(bo).toHaveAccessibleName(
+      expect.stringContaining(m.ministry_add_member_volunteers_elsewhere()),
+    );
+    expect(within(list).getByText('m-bo@church.test')).toBeVisible();
+  });
+
+  it('shows a Ministry leader "Entra como voluntário" instead of a level choice', async () => {
+    asLeader();
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+
+    expect(
+      within(dialog).getByText(m.ministry_add_member_as_volunteer()),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByRole('radio', {
+        name: new RegExp(m.ministry_access_level_leader()),
+      }),
+    ).toBeNull();
+  });
+
+  it('searches on the server, and says when no one matches or everyone is already here', async () => {
+    asAdmin();
+    listMinistryAddCandidates.mockImplementation(
+      async (_id: string, params: Record<string, string>) =>
+        params.search ? candidatesPage({ items: [] }) : candidatesPage(),
+    );
+    const { user, dialog } = await openDialog();
+    await candidateList(dialog);
+
+    await user.type(
+      within(dialog).getByRole('searchbox', {
+        name: m.ministry_add_member_who(),
+      }),
+      ' zé ',
+    );
+    await waitFor(() =>
+      expect(listMinistryAddCandidates).toHaveBeenLastCalledWith(MINISTRY_ID, {
+        search: 'zé',
+      }),
+    );
+    expect(
+      await within(dialog).findByText(
+        m.ministry_add_member_no_match({ search: 'zé', ministry: 'Worship' }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole('link', {
+        name: m.ministry_add_member_invite_link(),
+      }),
+    ).toHaveAttribute('href', '/app/people');
+  });
+
+  it('says the whole Church is already in the Ministry', async () => {
+    asAdmin();
+    listMinistryAddCandidates.mockResolvedValue(
+      candidatesPage({ items: [], hasCandidates: false }),
+    );
+    const { dialog } = await openDialog();
+
+    expect(
+      await within(dialog).findByText(
+        m.ministry_add_member_everyone_here({ ministry: 'Worship' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it("shows the server's refusal in the dialog and keeps it open", async () => {
+    asAdmin();
+    addMinistryMember.mockRejectedValue(
+      refusal(409, {
+        error: 'ALREADY_MINISTRY_MEMBER',
+        message: 'Esta pessoa já faz parte deste ministério.',
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Baixo' }));
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Carla' }),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        'Esta pessoa já faz parte deste ministério.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { AddMinistryMemberDialog } from './add-ministry-member-dialog';
 import type {
   MinistryMemberProps,
   MinistryMembersFilterBarProps,
@@ -312,7 +313,11 @@ export function MinistryMembersTab({
             </li>
           </ul>
         ) : null}
-        {/* The "Adicionar pessoa" button (#1435) goes here, in the body below the counts. */}
+        {/* In the body below the counts, never in the intro panel. */}
+        <AddMinistryMemberDialog
+          ministryId={ministryId}
+          ministryName={ministryName}
+        />
       </div>
       <FilterBar filters={filters} roles={roles} onChange={onFiltersChange} />
       {query.isError && items.length === 0 ? (

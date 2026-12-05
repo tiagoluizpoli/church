@@ -41,6 +41,7 @@ import {
   SectorId,
   ShiftId,
   ShiftRequirementId,
+  SwapRequestId,
   UserId,
   VolunteerId,
 } from '@/domain/branded-ids';
@@ -91,6 +92,7 @@ import {
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { buildDrizzleSwapRequestManager } from '@/tests/test-support/swap-request-manager';
 
 const harness = createMinistryInvitationTestHarness({ db: schedulingTestDb });
 const { outboxRepository, unitOfWork } = harness;
@@ -2269,6 +2271,184 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       'schedule_published',
       'swap_request_covered',
     ]);
+  });
+
+  it('Send updates leaves out the balloon covers, for the requester and the new person, and keeps their other changes', async () => {
+    const ana = await seedMember({ name: 'Ana', email: 'ana@test.com' });
+    const bruno = await seedMember({ name: 'Bruno', email: 'bruno@test.com' });
+    const carla = await seedMember({ name: 'Carla', email: 'carla@test.com' });
+    const role = await seedRole({
+      churchId: ids.churchId,
+      ministryId: ids.ministryId,
+      name: 'Host',
+    });
+    await seedRoleQualification({
+      churchId: ids.churchId,
+      membershipId: bruno.membership.id,
+      roleId: role.id,
+    });
+    interface BookInput {
+      participation: string;
+      eventTimeBlock: string;
+      volunteerId: string;
+      startTime: string;
+      endTime: string;
+    }
+    const book = async ({
+      participation,
+      eventTimeBlock,
+      volunteerId,
+      startTime,
+      endTime,
+    }: BookInput) => {
+      const booked = await seedShift({
+        churchId: ids.churchId,
+        participationId: participation,
+        eventTimeBlockId: eventTimeBlock,
+        startTime: new Date(startTime),
+        endTime: new Date(endTime),
+        label: 'Shift',
+      });
+      const requirement = await seedRequirement({
+        churchId: ids.churchId,
+        participationId: participation,
+        shiftId: booked.id,
+        roleId: role.id,
+        peopleNeeded: 1,
+      });
+      return buildAssignment({
+        db: schedulingTestDb,
+        churchId: ids.churchId,
+        participationId: participation,
+        shiftId: booked.id,
+        shiftRequirementId: requirement.id,
+        volunteerId,
+        roleId: role.id,
+        status: 'pending',
+      });
+    };
+    const vigil = (volunteerId: string, startTime: string, endTime: string) =>
+      book({
+        participation: participationId,
+        eventTimeBlock: eventTimeBlockId,
+        volunteerId,
+        startTime,
+        endTime,
+      });
+    const anaVigil = await vigil(
+      ana.volunteer.id,
+      '2026-12-25T02:30:00.000Z',
+      '2026-12-25T03:15:00.000Z',
+    );
+    const carlaVigil = await vigil(
+      carla.volunteer.id,
+      '2026-12-25T03:15:00.000Z',
+      '2026-12-25T04:00:00.000Z',
+    );
+    const morning = await createSchedulingPhase3EventGraph({
+      churchId: ids.churchId,
+      cycleId,
+      ministryId: ids.ministryId,
+      title: 'Christmas Morning',
+      start: new Date('2026-12-26T10:00:00.000Z'),
+      end: new Date('2026-12-26T12:00:00.000Z'),
+      status: 'scheduled',
+    });
+    await schedulingTestDb
+      .update(ministryParticipation)
+      .set({ state: 'assigning' })
+      .where(eq(ministryParticipation.ministryId, ids.ministryId));
+    const managers = createSchedulingManagers({ notifications });
+    const publishInput = {
+      churchId: ChurchId.from(ids.churchId),
+      cycleId: CycleId.from(cycleId),
+      ministryId: MinistryId.from(ids.ministryId),
+      userId: UserId.from(ids.adminUserId),
+      confirmBelowFull: true,
+    };
+    await managers.participationModules.schedulePublisher.publishCycle(
+      publishInput,
+    );
+    const requests: string[] = [];
+    for (const [told, requester] of [
+      [anaVigil, ana],
+      [carlaVigil, carla],
+    ] as const) {
+      const [row] = await schedulingTestDb
+        .insert(swapRequest)
+        .values({
+          churchId: ids.churchId,
+          assignmentId: told.id,
+          status: 'open',
+          note: 'Não vou conseguir ir',
+          raisedBy: requester.volunteer.userId,
+        })
+        .returning();
+      requests.push(row?.id as string);
+    }
+    // Genuine changes since the send: Ana and Bruno each gain a morning Shift.
+    for (const [volunteer, startTime, endTime] of [
+      [ana, '2026-12-26T10:00:00.000Z', '2026-12-26T11:00:00.000Z'],
+      [bruno, '2026-12-26T11:00:00.000Z', '2026-12-26T12:00:00.000Z'],
+    ] as const)
+      await book({
+        participation: morning.participation.id,
+        eventTimeBlock: morning.eventTimeBlock.id,
+        volunteerId: volunteer.volunteer.id,
+        startTime,
+        endTime,
+      });
+
+    // The balloon: Trocar puts Bruno in Ana's spot; Só tirar leaves Carla's open.
+    const swaps = buildDrizzleSwapRequestManager({
+      db: schedulingTestDb,
+      notifications,
+    });
+    const cover = {
+      churchId: ChurchId.from(ids.churchId),
+      userId: UserId.from(ids.adminUserId),
+      ministryId: MinistryId.from(ids.ministryId),
+    };
+    await swaps.cover({
+      ...cover,
+      swapRequestId: SwapRequestId.from(requests[0] as string),
+      replacementVolunteerId: VolunteerId.from(bruno.volunteer.id),
+    });
+    await swaps.cover({
+      ...cover,
+      swapRequestId: SwapRequestId.from(requests[1] as string),
+    });
+    const before = new Set((await outboxRows()).map(({ id }) => id));
+    await managers.participationModules.schedulePublisher.sendScheduleUpdates(
+      publishInput,
+    );
+
+    const sent = (await outboxRows())
+      .filter(({ id }) => !before.has(id))
+      .map(({ payload }) => payload);
+    const addedAt = (userId: string, startsAt: string) => ({
+      kind: 'schedule_updated',
+      to: { userId, churchId: ids.churchId },
+      data: expect.objectContaining({
+        changes: [
+          {
+            kind: 'added',
+            assignment: expect.objectContaining({
+              eventTitle: 'Christmas Morning',
+              startsAt,
+            }),
+          },
+        ],
+      }),
+    });
+    expect(sent).toHaveLength(2);
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        addedAt(ana.volunteer.userId, '2026-12-26T10:00:00.000Z'),
+        addedAt(bruno.volunteer.userId, '2026-12-26T11:00:00.000Z'),
+      ]),
+    );
+    expect(JSON.stringify(sent)).not.toContain('swapRequestCovered');
   });
 
   it('Send updates after one EventTimeBlock cancellation tells nothing about it and keeps the sibling genuine change', async () => {

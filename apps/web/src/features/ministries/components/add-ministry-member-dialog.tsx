@@ -200,7 +200,7 @@ function CandidateRow({ candidate, picked }: CandidateRowProps) {
   const blocked = candidate.volunteersInAnotherChurch;
   return (
     <Label
-      className={`flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 font-normal ${blocked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-muted/60 has-data-checked:bg-primary/8'}`}
+      className={`add-member-candidate flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 font-normal ${blocked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-muted/60 has-data-checked:bg-primary/8'}`}
     >
       <RadioGroupItem
         value={candidate.id}

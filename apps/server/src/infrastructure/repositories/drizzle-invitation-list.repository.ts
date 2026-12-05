@@ -22,12 +22,15 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import type {
+  GetInvitationInput,
   InvitationListRepository,
   ListInvitationsInput,
 } from '../../domain/contracts/infrastructure/invitation-list.repository';
 import type {
   InvitationClosure,
+  InvitationDetailRow,
   InvitationEmailDelivery,
   InvitationListCounts,
   InvitationListKind,
@@ -48,6 +51,7 @@ import type {
   ChurchStatus,
   ClosuresInput,
   CountScopeInput,
+  DecorateInput,
   DeliveryFacts,
   DeliveryLookupInput,
   DrizzleInvitationListRepositoryInput,
@@ -95,6 +99,13 @@ function matchesStatus({
   const states = stateConditions(input);
   return or(...statuses.map((word) => states[word]));
 }
+
+/** Closed storage words onto one invitation's own status words. */
+const DISPLAY_STATUS = {
+  accepted: 'accepted',
+  rejected: 'declined',
+  canceled: 'revoked',
+} as const;
 
 /** An exact instant for the order key: microseconds, as Postgres stores it. */
 const micros = (instant: SQL) =>
@@ -170,45 +181,20 @@ export class DrizzleInvitationListRepository
     });
     const page = merged.slice(0, limit);
 
-    const ministryPage = page.filter((row) => row.kind === 'ministry');
-    const [roles, { latest: deliveries, lastSent }, closures] =
-      await Promise.all([
-        this.rolesByInvitation({ ids: ministryPage.map((r) => r.id) }),
-        this.latestDeliveries({
-          churchId,
-          ministryInvitationIds: ministryPage.map((row) => row.id),
-          churchInvitationIds: page
-            .filter((row) => row.kind === 'church')
-            .map((row) => row.id),
-          pairedParents: new Map(
-            ministryPage.flatMap((row) =>
-              row.churchInvitationId ? [[row.id, row.churchInvitationId]] : [],
-            ),
-          ),
-        }),
-        this.closures({ churchId, rows: page }),
-      ]);
-
-    const items: InvitationListRow[] = page.map(
-      ({ closureFacts: _facts, group: _group, sortKey: _key, ...row }) => ({
-        ...row,
-        // A leader must not learn the Church-wide grant behind a paired offer.
-        churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
-        churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
-        roles: roles.get(row.id) ?? [],
-        displayStatus:
-          row.status === 'pending'
-            ? row.expiresAt.getTime() <= now.getTime()
-              ? 'expired'
-              : 'pending'
-            : 'closed',
-        closure: closures.get(`${row.kind}:${row.id}`),
-        emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
-          state: 'unavailable',
-        },
-        lastSentAt: lastSent.get(`${row.kind}:${row.id}`),
-      }),
-    );
+    const detailed = await this.decorate({
+      churchId,
+      isAdmin,
+      now,
+      rows: page.map(({ group: _group, sortKey: _key, ...row }) => row),
+    });
+    // The list's words: declined and revoked are one `closed`, and accepted never lists.
+    const items: InvitationListRow[] = detailed.map((row) => ({
+      ...row,
+      displayStatus:
+        row.displayStatus === 'pending' || row.displayStatus === 'expired'
+          ? row.displayStatus
+          : 'closed',
+    }));
     const last = page.at(-1);
     return {
       items,
@@ -224,6 +210,86 @@ export class DrizzleInvitationListRepository
             })
           : undefined,
     };
+  }
+
+  async get({
+    churchId,
+    scope,
+    kind,
+    id,
+    now,
+  }: GetInvitationInput): Promise<InvitationDetailRow | undefined> {
+    const isAdmin = scope.kind === 'church';
+    // Ministry ids are UUIDs; anything else cannot exist, and must not reach the query.
+    if (kind === 'ministry' && !z.uuid().safeParse(id).success) return;
+    // Standalone admin grants are never visible to a Ministry leader.
+    if (kind === 'church' && !isAdmin) return;
+    const [row] = await this.offersPage({
+      churchId,
+      limit: 1,
+      filters: { status: [] },
+      now,
+      id,
+      ministryIds: isAdmin ? undefined : scope.ministryIds,
+      wantsMinistryRows: kind === 'ministry',
+      wantsChurchRows: kind === 'church',
+    });
+    if (!row) return;
+    const { group: _group, sortKey: _key, ...offer } = row;
+    const [item] = await this.decorate({
+      churchId,
+      isAdmin,
+      now,
+      rows: [offer],
+    });
+    return item;
+  }
+
+  /** Adds each row's roles, deliveries and closure, hiding Church-wide facts from a leader. */
+  private async decorate({
+    churchId,
+    isAdmin,
+    now,
+    rows,
+  }: DecorateInput): Promise<InvitationDetailRow[]> {
+    const ministryPage = rows.filter((row) => row.kind === 'ministry');
+    const [roles, { latest: deliveries, lastSent, lastResent }, closures] =
+      await Promise.all([
+        this.rolesByInvitation({ ids: ministryPage.map((r) => r.id) }),
+        this.latestDeliveries({
+          churchId,
+          ministryInvitationIds: ministryPage.map((row) => row.id),
+          churchInvitationIds: rows
+            .filter((row) => row.kind === 'church')
+            .map((row) => row.id),
+          pairedParents: new Map(
+            ministryPage.flatMap((row) =>
+              row.churchInvitationId ? [[row.id, row.churchInvitationId]] : [],
+            ),
+          ),
+        }),
+        this.closures({ churchId, rows }),
+      ]);
+
+    return rows.map(({ closureFacts: _facts, ...row }) => ({
+      ...row,
+      // A leader must not learn the Church-wide grant behind a paired offer.
+      churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
+      churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
+      roles: roles.get(row.id) ?? [],
+      displayStatus:
+        row.status === 'pending'
+          ? row.expiresAt.getTime() <= now.getTime()
+            ? 'expired'
+            : 'pending'
+          : DISPLAY_STATUS[row.status],
+      closure: closures.get(`${row.kind}:${row.id}`),
+      emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
+        state: 'unavailable',
+      },
+      lastSentAt: lastSent.get(`${row.kind}:${row.id}`),
+      lastResentAt: lastResent.get(`${row.kind}:${row.id}`),
+    }));
   }
 
   /** Per-status totals for the whole scope in one aggregate per offer table; the filters and cursor never apply. */
@@ -407,9 +473,10 @@ export class DrizzleInvitationListRepository
     ministryIds,
     wantsMinistryRows,
     wantsChurchRows,
+    id,
   }: OffersPageInput) {
     const client = getClient({ db: this.db });
-    const ministryClosedAt = sql`CASE ${ministryInvitation.status} WHEN 'rejected' THEN ${ministryInvitation.declinedAt} WHEN 'canceled' THEN ${ministryInvitation.canceledAt} END`;
+    const ministryClosedAt = sql`CASE ${ministryInvitation.status} WHEN 'accepted' THEN ${ministryInvitation.acceptedAt} WHEN 'rejected' THEN ${ministryInvitation.declinedAt} WHEN 'canceled' THEN ${ministryInvitation.canceledAt} END`;
     const ministryRows = client
       .select({
         kind: sql<InvitationListKind>`'ministry'`.as('kind'),
@@ -478,14 +545,19 @@ export class DrizzleInvitationListRepository
         and(
           wantsMinistryRows ? undefined : sql`false`,
           eq(ministryInvitation.churchId, churchId),
-          matchesStatus({
-            statuses: filters.status,
-            status: sql`${ministryInvitation.status}`,
-            expiresAt: sql`${ministryInvitation.expiresAt}`,
-            now,
-            // Outstanding offers die with their Ministry; its history stays readable.
-            outstanding: isNull(ministry.deletedAt),
-          }),
+          // One offer by id reads in any status, accepted included; a Church id is not a UUID.
+          id
+            ? wantsMinistryRows
+              ? eq(ministryInvitation.id, id)
+              : undefined
+            : matchesStatus({
+                statuses: filters.status,
+                status: sql`${ministryInvitation.status}`,
+                expiresAt: sql`${ministryInvitation.expiresAt}`,
+                now,
+                // Outstanding offers die with their Ministry; its history stays readable.
+                outstanding: isNull(ministry.deletedAt),
+              }),
           ministryIds
             ? inArray(ministryInvitation.ministryId, ministryIds)
             : undefined,
@@ -504,7 +576,7 @@ export class DrizzleInvitationListRepository
         ),
       );
 
-    const churchClosedAt = sql`CASE ${churchInvitation.status} WHEN 'rejected' THEN ${churchInvitation.declinedAt} WHEN 'canceled' THEN ${churchInvitation.canceledAt} END`;
+    const churchClosedAt = sql`CASE ${churchInvitation.status} WHEN 'accepted' THEN ${churchInvitation.acceptedAt} WHEN 'rejected' THEN ${churchInvitation.declinedAt} WHEN 'canceled' THEN ${churchInvitation.canceledAt} END`;
     const churchRows = client
       .select({
         kind: sql<InvitationListKind>`'church'`.as('kind'),
@@ -534,7 +606,7 @@ export class DrizzleInvitationListRepository
           .as('closed_at'),
         closedById: sql<
           string | null
-        >`CASE ${churchInvitation.status} WHEN 'rejected' THEN ${churchInvitation.declinedById} WHEN 'canceled' THEN ${churchInvitation.canceledById} END`.as(
+        >`CASE ${churchInvitation.status} WHEN 'accepted' THEN ${churchInvitation.acceptedById} WHEN 'rejected' THEN ${churchInvitation.declinedById} WHEN 'canceled' THEN ${churchInvitation.canceledById} END`.as(
           'closed_by_id',
         ),
         closeReason: sql<
@@ -554,12 +626,16 @@ export class DrizzleInvitationListRepository
         and(
           wantsChurchRows ? undefined : sql`false`,
           eq(churchInvitation.organizationId, churchId),
-          matchesStatus({
-            statuses: filters.status,
-            status: sql`${churchInvitation.status}`,
-            expiresAt: sql`${churchInvitation.expiresAt}`,
-            now,
-          }),
+          id
+            ? wantsChurchRows
+              ? eq(churchInvitation.id, id)
+              : undefined
+            : matchesStatus({
+                statuses: filters.status,
+                status: sql`${churchInvitation.status}`,
+                expiresAt: sql`${churchInvitation.expiresAt}`,
+                now,
+              }),
           eq(churchInvitation.role, 'admin'),
           filters.email
             ? ilike(
@@ -648,11 +724,12 @@ export class DrizzleInvitationListRepository
   }: DeliveryLookupInput): Promise<DeliveryFacts> {
     const latest = new Map<string, InvitationEmailDelivery>();
     const lastSent = new Map<string, Date>();
+    const lastResent = new Map<string, Date>();
     const offerIds = [
       ...new Set([...churchInvitationIds, ...pairedParents.values()]),
     ];
     const subjectIds = [...ministryInvitationIds, ...offerIds];
-    if (subjectIds.length === 0) return { latest, lastSent };
+    if (subjectIds.length === 0) return { latest, lastSent, lastResent };
 
     const subject = outboxInvitationSubject(outboxMessage.payload);
     // Mirrors the rows `projectInvitationEmailDelivery` reads as sent with a time.
@@ -673,6 +750,11 @@ export class DrizzleInvitationListRepository
         rank: sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${newestFirst})`.as(
           'rank',
         ),
+        // 1 only for a subject's first email; any later row is a resend.
+        firstRank:
+          sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${outboxMessage.createdAt} ASC, ${outboxMessage.id} ASC)`.as(
+            'first_rank',
+          ),
         sentRank:
           sql<number>`row_number() OVER (PARTITION BY ${subject}, ${isSent} ORDER BY ${newestFirst})`.as(
             'sent_rank',
@@ -729,10 +811,13 @@ export class DrizzleInvitationListRepository
           delivery.state === 'sent' &&
           delivery.sentAt &&
           !lastSent.has(subject)
-        )
+        ) {
           lastSent.set(subject, delivery.sentAt);
+          if (Number(row.firstRank) > 1)
+            lastResent.set(subject, delivery.sentAt);
+        }
       }
     }
-    return { latest, lastSent };
+    return { latest, lastSent, lastResent };
   }
 }

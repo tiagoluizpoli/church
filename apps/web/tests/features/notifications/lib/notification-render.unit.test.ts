@@ -1011,3 +1011,66 @@ describe('removed from a Ministry', () => {
     });
   });
 });
+
+describe('leader level changed in a Ministry', () => {
+  const levelChanged = (ministryAccessLevel: 'leader' | 'volunteer') =>
+    ({
+      ...base,
+      kind: 'ministry_leader_level_changed',
+      data: {
+        membershipId: ID,
+        ministryId: ID,
+        ministryName: 'Louvor',
+        ministryAccessLevel,
+      },
+    }) as GetNotifications200ItemsItem;
+
+  it('tells a new leader in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = levelChanged('leader');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Agora você é líder de Louvor',
+      body: 'Você agora cuida das escalas e das pessoas deste ministério.',
+      kindLabel: 'Mudança no ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('tells a leader made volunteer in pt-BR, opening Início', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const item = levelChanged('volunteer');
+
+    expect(renderNotification(item)).toEqual({
+      title: 'Você agora é voluntário em Louvor',
+      body: 'Você continua servindo, mas não cuida mais do ministério.',
+      kindLabel: 'Mudança no ministério',
+      actionLabel: 'Ir para o início',
+    });
+    expect(resolveNotificationDestination(item)).toEqual({
+      target: { to: '/app' },
+      isFallback: false,
+    });
+  });
+
+  it('speaks English in both directions', () => {
+    overwriteGetLocale(() => 'en');
+
+    expect(renderNotification(levelChanged('leader'))).toEqual({
+      title: 'You are now a leader of Louvor',
+      body: 'You now look after the schedules and people of this Ministry.',
+      kindLabel: 'Ministry change',
+      actionLabel: 'Go to Home',
+    });
+    expect(renderNotification(levelChanged('volunteer'))).toEqual({
+      title: 'You are now a volunteer in Louvor',
+      body: 'You still serve, but you no longer look after the Ministry.',
+      kindLabel: 'Ministry change',
+      actionLabel: 'Go to Home',
+    });
+  });
+});

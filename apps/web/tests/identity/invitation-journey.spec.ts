@@ -150,6 +150,10 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
         roles: [worship.roles.usher.name],
         pickMinistry: false,
       });
+      const volunteerOffer = await findListedInvitation({
+        request: leaderPage.request,
+        email: journey.volunteerEmail,
+      });
       // The Volunteer joins from the link their own captured T1 carries.
       const volunteerPath = await fetchEmailedJoiningPath({
         request: page.request,
@@ -180,6 +184,22 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
         leaderPage.getByText(m.invitations_empty({}, PT)),
       ).toBeVisible();
       await expect(leaderPage.getByText(journey.volunteerEmail)).toHaveCount(0);
+      // A stored link still opens the accepted invitation read-only, with its Role.
+      await leaderPage.goto(
+        `/app/people/invitations/ministry/${volunteerOffer.id}`,
+      );
+      const facts = leaderPage.getByRole('region', {
+        name: m.invitation_page_facts_label({}, PT),
+      });
+      await expect(facts).toContainText(worship.roles.usher.name);
+      await expect(
+        leaderPage.getByText(m.invitations_status_accepted({}, PT), {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        leaderPage.getByRole('button', { name: m.invitations_revoke({}, PT) }),
+      ).toHaveCount(0);
     } finally {
       await leaderContext.close();
       await volunteerContext.close();

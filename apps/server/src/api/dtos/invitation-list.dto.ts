@@ -1,12 +1,15 @@
 import { fromDate, instantSchema } from '@church/time';
 import { z } from 'zod';
 import {
+  INVITATION_DISPLAY_STATUS_OPTIONS,
   INVITATION_EMAIL_STATE_OPTIONS,
   INVITATION_INVITED_AS_OPTIONS,
   INVITATION_LIST_KIND_OPTIONS,
   INVITATION_LIST_STATUS_OPTIONS,
-  type InvitationListItem,
+  type InvitationDisplayStatus,
   type InvitationListPage,
+  type InvitationListStatus,
+  type InvitationWithStatus,
 } from '../../domain/entities/invitation-list-item';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
 import { decodeInvitationListCursor } from '../../domain/invitation-list-cursor';
@@ -47,6 +50,8 @@ export const invitationListItemResponseSchema = z.object({
   }),
   /** The latest email actually sent for this offer, even if a later attempt failed; null when unknown. */
   lastSentAt: instantSchema.nullable(),
+  /** That latest sent email, when it was a resend rather than the first email; absent if never resent. */
+  lastResentAt: instantSchema.optional(),
   /** Server-derived: the caller may resend this stored-pending offer, expired included. */
   canResend: z.boolean(),
   /** Server-derived: the caller may revoke this stored-pending offer, expired included. */
@@ -91,9 +96,25 @@ export const invitationListQuerystringSchema = z.object({
     .optional(),
 });
 
-function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
-  const { createdAt, expiresAt, emailDelivery, closure, lastSentAt, ...rest } =
-    item;
+/** One invitation, addressed by its tagged row identity. */
+export const invitationReadParamsSchema = z.object({
+  kind: z.enum(INVITATION_LIST_KIND_OPTIONS),
+  id: z.string().min(1),
+});
+
+/** Wire form of a list row or of one invitation; each keeps its own status words. */
+function toItemResponse<
+  S extends InvitationDisplayStatus | InvitationListStatus,
+>(item: InvitationWithStatus<S>) {
+  const {
+    createdAt,
+    expiresAt,
+    emailDelivery,
+    closure,
+    lastSentAt,
+    lastResentAt,
+    ...rest
+  } = item;
   return {
     ...rest,
     closure: closure && {
@@ -101,6 +122,7 @@ function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
       at: closure.at ? fromDate({ date: closure.at }) : undefined,
     },
     lastSentAt: lastSentAt ? fromDate({ date: lastSentAt }) : null,
+    lastResentAt: lastResentAt ? fromDate({ date: lastResentAt }) : undefined,
     createdAt: fromDate({ date: createdAt }),
     expiresAt: fromDate({ date: expiresAt }),
     emailDelivery: {
@@ -112,7 +134,14 @@ function toItemResponse(item: InvitationListItem): InvitationListItemResponse {
   };
 }
 
+/** One invitation: the list row's facts, with its own status words (accepted, declined, revoked). */
+export const invitationDetailResponseSchema =
+  invitationListItemResponseSchema.extend({
+    displayStatus: z.enum(INVITATION_DISPLAY_STATUS_OPTIONS),
+  });
+
 export const invitationListMapper = {
+  toItemResponse,
   toResponse(page: InvitationListPage) {
     return {
       items: page.items.map(toItemResponse),

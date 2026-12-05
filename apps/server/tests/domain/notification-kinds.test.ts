@@ -17,6 +17,7 @@ describe('notification kinds', () => {
       'event_cancelled',
       'event_changed',
       'ministry_invitation',
+      'ministry_leader_level_changed',
       'ministry_removed',
       'schedule_published',
       'schedule_updated',
@@ -232,6 +233,68 @@ describe('Removed from a Ministry kind', () => {
     const { actorName: _actor, ...withoutActor } = stored;
     expect(() =>
       notificationKindDataSchemas.ministry_removed.parse(withoutActor),
+    ).toThrow();
+  });
+});
+
+describe('Leader level changed kind', () => {
+  const identity = { churchLogoUrl: null, churchAccent: '#112233' };
+  const ids = {
+    membershipId: '55555555-5555-4555-8555-555555555555',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+  };
+
+  it('enqueues identifiers and the new level only, never display facts', () => {
+    for (const ministryAccessLevel of ['leader', 'volunteer'] as const) {
+      expect(
+        notificationRequestDataSchemas.ministry_leader_level_changed.parse({
+          ...ids,
+          ministryAccessLevel,
+          ministryName: 'Louvor',
+          ...identity,
+        }),
+      ).toEqual({ ...ids, ministryAccessLevel, ...identity });
+    }
+    expect(() =>
+      notificationRequestDataSchemas.ministry_leader_level_changed.parse({
+        ...ids,
+        ministryAccessLevel: 'admin',
+        ...identity,
+      }),
+    ).toThrow();
+    expect(() =>
+      notificationRequestDataSchemas.ministry_leader_level_changed.parse({
+        ...ids,
+        ministryAccessLevel: 'leader',
+      }),
+    ).toThrow();
+  });
+
+  it('stores the Ministry name resolved at delivery next to the new level', () => {
+    const stored = {
+      ...ids,
+      ministryAccessLevel: 'leader',
+      ministryName: 'Louvor',
+    };
+    expect(
+      notificationKindDataSchemas.ministry_leader_level_changed.parse(stored),
+    ).toEqual(stored);
+    expect(
+      notificationDeliveryFactsSchemas.ministry_leader_level_changed.parse({
+        ...stored,
+        churchName: 'Igreja',
+        actionUrl: 'https://app.church.test/app',
+      }),
+    ).toEqual({
+      ...stored,
+      churchName: 'Igreja',
+      actionUrl: 'https://app.church.test/app',
+    });
+    const { ministryName: _name, ...withoutName } = stored;
+    expect(() =>
+      notificationKindDataSchemas.ministry_leader_level_changed.parse(
+        withoutName,
+      ),
     ).toThrow();
   });
 });

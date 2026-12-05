@@ -3,6 +3,7 @@ import type {
   InvitationEmailDelivery,
   InvitationListFilters,
   InvitationListKind,
+  InvitationListRow,
   InvitationListScope,
   InvitationListStatus,
 } from '../../domain/entities/invitation-list-item';
@@ -23,18 +24,29 @@ export interface OffersPageInput {
   ministryIds?: string[];
   wantsMinistryRows: boolean;
   wantsChurchRows: boolean;
+  /** Narrows the query to one offer, in any status, for the single-invitation read. */
+  id?: string;
 }
 
 export interface OrderKeyInput {
   status: SQL;
   expiresAt: SQL;
-  /** The recorded decline or revoke stamp, NULL when none was recorded. */
+  /** The recorded close stamp, NULL when none was recorded. */
   closedAt: SQL;
 }
 
 export interface DeliveryFacts {
   latest: Map<string, InvitationEmailDelivery>;
   lastSent: Map<string, Date>;
+  /** The latest sent email when it was not the offer's first email. */
+  lastResent: Map<string, Date>;
+}
+
+export interface DecorateInput {
+  churchId: string;
+  isAdmin: boolean;
+  now: Date;
+  rows: QueriedRow[];
 }
 
 export interface DeliveryLookupInput {
@@ -80,6 +92,12 @@ export interface ClosureFacts {
   actorId?: string;
   reason?: string;
 }
+
+/** A row as the offers query returns it, before roles, deliveries and closure are read. */
+export type QueriedRow = Omit<
+  InvitationListRow,
+  'roles' | 'displayStatus' | 'closure' | 'emailDelivery' | 'lastSentAt'
+> & { closureFacts: ClosureFacts };
 
 export interface RolesByInvitationInput {
   ids: string[];

@@ -2,12 +2,19 @@ import { nowAsDate } from '@church/time';
 import type { MinistryId } from '../domain/branded-ids';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
+  ActionableRow,
   DbInvitationListManagerDependencies,
+  GetInvitationRequest,
   IInvitationListManager,
   ListInvitationsRequest,
+  WithActions,
+  WithActionsInput,
 } from '../domain/contracts/application/invitation-list-manager';
 import type { InvitationListRepository } from '../domain/contracts/infrastructure/invitation-list.repository';
-import type { InvitationListPage } from '../domain/entities/invitation-list-item';
+import type {
+  InvitationDetail,
+  InvitationListPage,
+} from '../domain/entities/invitation-list-item';
 
 export class DbInvitationListManager implements IInvitationListManager {
   private readonly invitationListRepository: InvitationListRepository;
@@ -41,12 +48,54 @@ export class DbInvitationListManager implements IInvitationListManager {
       limit: limit ?? this.defaultPageSize,
       now: nowAsDate(),
     });
+    return {
+      ...page,
+      items: await this.withActions({
+        churchId,
+        userId,
+        actor,
+        rows: page.items,
+      }),
+    };
+  }
+
+  async get({
+    churchId,
+    userId,
+    actor,
+    scope,
+    kind,
+    id,
+  }: GetInvitationRequest): Promise<InvitationDetail | undefined> {
+    const row = await this.invitationListRepository.get({
+      churchId,
+      scope,
+      kind,
+      id,
+      now: nowAsDate(),
+    });
+    if (!row) return undefined;
+    const [item] = await this.withActions({
+      churchId,
+      userId,
+      actor,
+      rows: [row],
+    });
+    return item;
+  }
+
+  /** The caller's own action facts on each row, from one authority read. */
+  private async withActions<R extends ActionableRow>({
+    churchId,
+    userId,
+    actor,
+    rows,
+  }: WithActionsInput<R>): Promise<WithActions<R>[]> {
     // Church rows carry no Ministry, so only an admin may manage them.
-    const invitations = page.items.map(
-      ({ kind, ministryId, ministryAccessLevel }) =>
-        kind === 'ministry'
-          ? { ministryId: ministryId as MinistryId, ministryAccessLevel }
-          : {},
+    const invitations = rows.map(({ kind, ministryId, ministryAccessLevel }) =>
+      kind === 'ministry'
+        ? { ministryId: ministryId as MinistryId, ministryAccessLevel }
+        : {},
     );
     const manageable = await this.authorityManager.canManageInvitations({
       churchId,
@@ -54,17 +103,13 @@ export class DbInvitationListManager implements IInvitationListManager {
       actor,
       invitations,
     });
-    return {
-      ...page,
-      items: page.items.map(({ parentPending, ...row }, index) => {
-        const actionable =
-          row.status === 'pending' && manageable[index] === true;
-        return {
-          ...row,
-          canResend: actionable && parentPending,
-          canRevoke: actionable,
-        };
-      }),
-    };
+    return rows.map(({ parentPending, ...row }, index) => {
+      const actionable = row.status === 'pending' && manageable[index] === true;
+      return {
+        ...row,
+        canResend: actionable && parentPending,
+        canRevoke: actionable,
+      };
+    });
   }
 }

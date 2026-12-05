@@ -1475,3 +1475,233 @@ describe('GET /api/v1/invitations — filters and history', () => {
     expect(rows[0]?.roles.map((r) => r.name)).toEqual(['Drums', 'Singer']);
   });
 });
+
+describe('GET /api/v1/invitations/:kind/:id — one invitation', () => {
+  const T = (iso: string) => new Date(iso);
+  let paired: string;
+  let kidsOffer: string;
+
+  async function read(kind: string, id: string) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/invitations/${kind}/${id}`,
+    });
+    return { res, body: res.json() };
+  }
+
+  beforeEach(async () => {
+    await churchOffer({
+      id: 'ci-admin',
+      email: 'pair@inv.test',
+      role: 'admin',
+      createdAt: T('2026-10-30T10:00:00.000Z'),
+    });
+    paired = await ministryOffer({
+      ministryId: fx.worshipId,
+      level: 'leader',
+      churchInvitationId: 'ci-admin',
+      roleIds: [fx.singerId, fx.drumsId],
+      createdAt: T('2026-10-30T10:00:00.000Z'),
+    });
+    kidsOffer = await ministryOffer({
+      ministryId: fx.kidsId,
+      inviteeUserId: fx.userIds.member,
+    });
+  });
+
+  it('shows an admin every fact of an open offer, the Church access level included', async () => {
+    await outbox({
+      kind: 'invitation.church-bootstrap',
+      payload: { churchInvitationId: 'ci-admin' },
+      status: 'sent',
+      sentAt: T('2026-10-30T10:01:00.000Z'),
+      createdAt: T('2026-10-30T10:00:01.000Z'),
+    });
+    signIn('admin');
+    const { res, body } = await read('ministry', paired);
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({
+      kind: 'ministry',
+      id: paired,
+      churchInvitationId: 'ci-admin',
+      ministryId: fx.worshipId,
+      ministryName: 'Worship',
+      email: 'pair@inv.test',
+      churchAccessLevel: 'admin',
+      ministryAccessLevel: 'leader',
+      roles: [
+        { id: fx.drumsId, name: 'Drums' },
+        { id: fx.singerId, name: 'Singer' },
+      ],
+      invitedBy: { id: fx.userIds.worshipLeader, name: 'worshipLeader' },
+      createdAt: '2026-10-30T10:00:00.000Z',
+      expiresAt: FUTURE.toISOString(),
+      status: 'pending',
+      displayStatus: 'pending',
+      emailDelivery: { state: 'sent', sentAt: '2026-10-30T10:01:00.000Z' },
+      lastSentAt: '2026-10-30T10:01:00.000Z',
+      canResend: true,
+      canRevoke: true,
+    });
+    const church = await read('church', 'ci-admin');
+    expect(church.res.statusCode).toBe(200);
+    expect(church.body).toMatchObject({
+      kind: 'church',
+      id: 'ci-admin',
+      email: 'pair@inv.test',
+      churchAccessLevel: 'admin',
+      displayStatus: 'pending',
+      canResend: true,
+      canRevoke: true,
+    });
+  });
+
+  it('shows a leader none of the Church-wide facts', async () => {
+    signIn('worshipLeader');
+    const { res, body } = await read('ministry', paired);
+    expect(res.statusCode).toBe(200);
+    expect(body.email).toBe('pair@inv.test');
+    expect(body).not.toHaveProperty('churchAccessLevel');
+    expect(body).not.toHaveProperty('churchInvitationId');
+    // A leader-level offer is beyond a leader's management.
+    expect(body).toMatchObject({ canResend: false, canRevoke: false });
+  });
+
+  it('gives out-of-scope, other-Church and missing invitations the same 404', async () => {
+    const foreign = await buildMinistry({
+      db,
+      churchId: CHURCH_B,
+      name: 'Foreign',
+    });
+    await churchOffer({
+      id: 'ci-foreign',
+      email: 'b@inv.test',
+      role: 'admin',
+      churchId: CHURCH_B,
+    });
+    const foreignOffer = await ministryOffer({
+      ministryId: foreign.id,
+      churchId: CHURCH_B,
+      churchInvitationId: 'ci-foreign',
+    });
+
+    signIn('worshipLeader');
+    const leaderMisses = [
+      await read('ministry', kidsOffer),
+      await read('church', 'ci-admin'),
+      await read('ministry', randomUUID()),
+      await read('ministry', 'not-a-uuid'),
+    ];
+    signIn('admin');
+    const adminMisses = [
+      await read('ministry', foreignOffer),
+      await read('church', 'ci-foreign'),
+      await read('church', 'ci-missing'),
+      await read('ministry', randomUUID()),
+    ];
+    const [first, ...rest] = [...leaderMisses, ...adminMisses];
+    expect(first?.res.statusCode).toBe(404);
+    for (const miss of rest) {
+      expect(miss.res.statusCode).toBe(404);
+      expect(miss.body).toEqual(first?.body);
+    }
+    expect((await read('people', 'x')).res.statusCode).toBe(422);
+  });
+
+  it('answers 403 to a Volunteer', async () => {
+    signIn('volunteer');
+    expect((await read('ministry', paired)).res.statusCode).toBe(403);
+  });
+
+  it('reports closure facts only when recorded, read-only', async () => {
+    const revoked = await ministryOffer({
+      ministryId: fx.worshipId,
+      inviteeUserId: fx.userIds.member,
+      status: 'canceled',
+      canceledAt: T('2026-10-20T00:00:00.000Z'),
+      canceledById: fx.userIds.admin,
+      cancelReason: 'manual',
+    });
+    await churchOffer({
+      id: 'ci-old',
+      email: 'old@inv.test',
+      role: 'admin',
+      status: 'rejected',
+    });
+    signIn('admin');
+
+    const open = (await read('ministry', paired)).body;
+    expect(open).not.toHaveProperty('closure');
+    const closed = (await read('ministry', revoked)).body;
+    expect(closed).toMatchObject({
+      displayStatus: 'revoked',
+      closure: {
+        actor: { id: fx.userIds.admin, name: 'admin' },
+        at: '2026-10-20T00:00:00.000Z',
+        reason: 'manual',
+      },
+      canResend: false,
+      canRevoke: false,
+    });
+    const legacy = (await read('church', 'ci-old')).body;
+    expect(legacy.displayStatus).toBe('declined');
+    expect(legacy.closure).toEqual({});
+  });
+
+  it('reads an accepted invitation back read-only, with who accepted and when', async () => {
+    await churchOffer({
+      id: 'ci-done',
+      email: 'done@inv.test',
+      role: 'admin',
+      status: 'accepted',
+      acceptedAt: T('2026-10-05T00:00:00.000Z'),
+      acceptedById: fx.userIds.member,
+    });
+    signIn('admin');
+    const { res, body } = await read('church', 'ci-done');
+    expect(res.statusCode).toBe(200);
+    expect(body).toMatchObject({
+      displayStatus: 'accepted',
+      closure: {
+        actor: { id: fx.userIds.member, name: 'member' },
+        at: '2026-10-05T00:00:00.000Z',
+      },
+      canResend: false,
+      canRevoke: false,
+    });
+  });
+
+  it('shows the last resend only once a resend was actually sent', async () => {
+    const send = async (minute: number, status: OutboxInput['status']) =>
+      outbox({
+        kind: 'invitation.chained',
+        payload: { ministryInvitationId: kidsOffer },
+        status,
+        sentAt:
+          status === 'sent'
+            ? new Date(Date.UTC(2026, 10, 1, 11, minute))
+            : undefined,
+        createdAt: new Date(Date.UTC(2026, 10, 1, 11, minute)),
+      });
+    signIn('admin');
+    expect((await read('ministry', kidsOffer)).body).not.toHaveProperty(
+      'lastResentAt',
+    );
+
+    await send(1, 'sent');
+    const once = (await read('ministry', kidsOffer)).body;
+    expect(once.lastSentAt).toBe('2026-11-01T11:01:00.000Z');
+    expect(once).not.toHaveProperty('lastResentAt');
+
+    await send(2, 'failed');
+    expect((await read('ministry', kidsOffer)).body).not.toHaveProperty(
+      'lastResentAt',
+    );
+
+    await send(3, 'sent');
+    await send(4, 'failed');
+    expect((await read('ministry', kidsOffer)).body.lastResentAt).toBe(
+      '2026-11-01T11:03:00.000Z',
+    );
+  });
+});

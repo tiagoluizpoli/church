@@ -37,3 +37,4 @@ export { DbUsualSetupManager } from './db-usual-setup-manager';
 export { DbVolunteerManager } from './db-volunteer-manager';
 export { DbVolunteerTransferManager } from './db-volunteer-transfer-manager';
 export { InvitationVerificationCodeManager } from './invitation-verification-code-manager';
+export { UndoWindows } from './undo-windows';

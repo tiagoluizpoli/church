@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetInvitation200,
   ListInvitations200,
   ListInvitationsParams,
   MintAdminInvitation200,
@@ -29,6 +30,19 @@ const listInvitations = (
       return apiClient<ListInvitations200>(
       {url: `/api/v1/invitations/`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * Read one offer of the Active Church by its row identity `(kind, id)`, in any status, accepted included. It carries the list row's facts: Roles, inviter, when it was created and expires, the email delivery state, the last email actually sent, the last resend actually sent (absent if never resent), the display status, the closure facts that were recorded (actor, time, reason; for an accepted offer, who accepted and when), and the caller's `canResend`/`canRevoke`. The scope matches the list: a ChurchAdmin reads every Ministry offer and admin Church grant with the Church access level; a Ministry leader reads only Ministry offers in the Ministries they lead, never the Church-wide level. A missing, other-Church or out-of-scope offer is the same 404.
+ * @summary Read one invitation
+ */
+const getInvitation = (
+    kind: 'church' | 'ministry',
+    id: string,
+ ) => {
+      return apiClient<GetInvitation200>(
+      {url: `/api/v1/invitations/${kind}/${id}`, method: 'GET'
     },
       );
     }
@@ -70,8 +84,9 @@ const revokeChurchInvitation = (
     },
       );
     }
-  return {listInvitations,mintAdminInvitation,resendChurchInvitation,revokeChurchInvitation}};
+  return {listInvitations,getInvitation,mintAdminInvitation,resendChurchInvitation,revokeChurchInvitation}};
 export type ListInvitationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['listInvitations']>>>
+export type GetInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['getInvitation']>>>
 export type MintAdminInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['mintAdminInvitation']>>>
 export type ResendChurchInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['resendChurchInvitation']>>>
 export type RevokeChurchInvitationResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getInvitations>['revokeChurchInvitation']>>>

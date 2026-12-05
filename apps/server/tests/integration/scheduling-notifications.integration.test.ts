@@ -3767,3 +3767,122 @@ describe('ministry_removed through the outbox', () => {
     );
   });
 });
+
+describe('ministry_leader_level_changed through the outbox', () => {
+  const membershipId = '55555555-5555-4555-8555-555555555555';
+
+  function enqueueLevelChanged(ministryAccessLevel: 'leader' | 'volunteer') {
+    return unitOfWork.run((tx) =>
+      notifications.enqueue({
+        tx,
+        kind: 'ministry_leader_level_changed',
+        to: [
+          {
+            userId: UserId.from(ids.adminUserId),
+            churchId: ChurchId.from(ids.churchId),
+          },
+        ],
+        data: { membershipId, ministryId: ids.ministryId, ministryAccessLevel },
+      }),
+    );
+  }
+
+  it('names the Ministry at delivery for a new leader: one pt-BR email and one bell row, opening Início', async () => {
+    const pt = { locale: 'pt-BR' } as const;
+    await enqueueLevelChanged('leader');
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.delivered).toHaveLength(1);
+    const email = emailSender.delivered[0];
+    const text = email?.request.text ?? '';
+    expect(email?.request.subject).toBe(
+      m.notification_ministry_leader_level_leader_title(
+        { ministryName: 'Scheduling Ministry A' },
+        pt,
+      ),
+    );
+    expect(text).toContain(
+      m.notification_ministry_leader_level_leader_body({}, pt),
+    );
+    expect(text).toContain(
+      `${m.notification_ministry_leader_level_changed_action({}, pt)}: https://app.test/app`,
+    );
+    const inbox = await schedulingTestDb.select().from(notification);
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({
+      userId: ids.adminUserId,
+      kind: 'ministry_leader_level_changed',
+      data: {
+        membershipId,
+        ministryId: ids.ministryId,
+        ministryName: 'Scheduling Ministry A',
+        ministryAccessLevel: 'leader',
+      },
+    });
+  });
+
+  it('tells a leader made volunteer in their own words, by email and bell', async () => {
+    const pt = { locale: 'pt-BR' } as const;
+    await enqueueLevelChanged('volunteer');
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    const email = emailSender.delivered[0];
+    expect(email?.request.subject).toBe(
+      m.notification_ministry_leader_level_volunteer_title(
+        { ministryName: 'Scheduling Ministry A' },
+        pt,
+      ),
+    );
+    expect(email?.request.text ?? '').toContain(
+      m.notification_ministry_leader_level_volunteer_body({}, pt),
+    );
+    const [row] = await schedulingTestDb.select().from(notification);
+    expect(row).toMatchObject({
+      kind: 'ministry_leader_level_changed',
+      data: { ministryAccessLevel: 'volunteer' },
+    });
+  });
+
+  it('skips both channels, not fails, when the Ministry is gone', async () => {
+    await unitOfWork.run((tx) =>
+      notifications.enqueue({
+        tx,
+        kind: 'ministry_leader_level_changed',
+        to: [
+          {
+            userId: UserId.from(ids.adminUserId),
+            churchId: ChurchId.from(ids.churchId),
+          },
+        ],
+        data: {
+          membershipId,
+          ministryId: '00000000-0000-4000-8000-000000000000',
+          ministryAccessLevel: 'leader',
+        },
+      }),
+    );
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.sent).toHaveLength(0);
+    expect(await schedulingTestDb.select().from(notification)).toHaveLength(0);
+    expect(await outboxRows()).toSatisfy(
+      (rows: { status: string; channelOutcomes: unknown }[]) =>
+        rows.length === 1 &&
+        rows.every(
+          (row) =>
+            row.status === 'sent' &&
+            JSON.stringify(row.channelOutcomes) ===
+              JSON.stringify({ email: 'skipped', inbox: 'skipped' }),
+        ),
+    );
+  });
+});

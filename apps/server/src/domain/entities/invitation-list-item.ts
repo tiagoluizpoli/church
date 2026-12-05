@@ -44,6 +44,17 @@ export const INVITATION_LIST_STATUS_OPTIONS = [
 export type InvitationListStatus =
   (typeof INVITATION_LIST_STATUS_OPTIONS)[number];
 
+/** One invitation's own status words: unlike the list, it reads accepted offers and tells declines from revocations. */
+export const INVITATION_DISPLAY_STATUS_OPTIONS = [
+  'pending',
+  'expired',
+  'accepted',
+  'declined',
+  'revoked',
+] as const;
+export type InvitationDisplayStatus =
+  (typeof INVITATION_DISPLAY_STATUS_OPTIONS)[number];
+
 /** Which grant a row carries: a Church-wide admin grant, or a Ministry leader/Volunteer offer. */
 export const INVITATION_INVITED_AS_OPTIONS = [
   'admin',
@@ -98,6 +109,8 @@ export interface InvitationListItem {
   emailDelivery: InvitationEmailDelivery;
   /** The latest email attempt actually sent for this offer, even if a later one failed; absent when unknown. */
   lastSentAt?: Date;
+  /** That latest sent email, when it was a resend rather than the first email; absent if never resent. */
+  lastResentAt?: Date;
   /** The caller may resend this stored-pending offer (expired included) within their authority. */
   canResend: boolean;
   /** The caller may revoke this stored-pending offer (expired included) within their authority. */
@@ -113,6 +126,20 @@ export interface InvitationListRow
 
 /** Offers per lifecycle word in the caller's scope, unfiltered and cursor-independent. */
 export type InvitationListCounts = Record<InvitationListStatus, number>;
+
+/** One invitation as read by `(kind, id)`, in any status, before the caller's action facts. */
+export interface InvitationDetailRow
+  extends Omit<InvitationListRow, 'displayStatus'> {
+  displayStatus: InvitationDisplayStatus;
+}
+
+/** A list row or one invitation, each with its own status words. */
+export type InvitationWithStatus<
+  S extends InvitationDisplayStatus | InvitationListStatus,
+> = Omit<InvitationListItem, 'displayStatus'> & { displayStatus: S };
+
+/** One invitation with the caller's action facts. */
+export type InvitationDetail = InvitationWithStatus<InvitationDisplayStatus>;
 
 export interface InvitationListRowsPage {
   items: InvitationListRow[];

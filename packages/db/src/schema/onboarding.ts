@@ -246,6 +246,10 @@ export const outboxMessage = pgTable(
     channelOutcomes: jsonb('channel_outcomes'),
     /** When the drainer last claimed the row; a stale `processing` row is reclaimed. */
     claimedAt: timestamp('claimed_at', { withTimezone: true, mode: 'date' }),
+    /** Groups the held rows of one undoable action (UI: Desfazer): due at its
+     * window's end, and removed while still pending when it is undone. Null
+     * on every row that is not held. */
+    undoKey: uuid('undo_key'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .defaultNow()
       .notNull(),
@@ -258,6 +262,11 @@ export const outboxMessage = pgTable(
     index('outbox_message_pending_due_idx')
       .on(table.scheduledFor)
       .where(sql`${table.status} = 'pending'`),
+    // Held rows only: an undo locks its key's rows whatever their status,
+    // since one that already left pending refuses the undo.
+    index('outbox_message_undo_key_idx')
+      .on(table.undoKey)
+      .where(sql`${table.undoKey} IS NOT NULL`),
     index('outbox_message_invitation_subject_idx').on(
       table.churchId,
       outboxInvitationSubject(table.payload),

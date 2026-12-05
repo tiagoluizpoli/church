@@ -19,6 +19,7 @@ import type {
   FailTerminallyInput,
   IOutboxDrainer,
   LoadDeliveryFactsInput,
+  LoadMinistryLeaderLevelChangedFactsInput,
   LoadMinistryRemovedFactsInput,
   LoadPendingInvitationFactsInput,
   LoadTransferDigestFactsInput,
@@ -56,6 +57,7 @@ import type { VolunteerTransferRepository } from '../domain/contracts/infrastruc
 import { EmailSendError } from '../domain/errors/email-send-error';
 import {
   type MinistryInvitationDeliveryFacts,
+  type MinistryLeaderLevelChangedDeliveryFacts,
   type MinistryRemovedDeliveryFacts,
   type NotificationDeliveryData,
   type NotificationRequest,
@@ -476,6 +478,38 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         return this.loadTransferDigestFacts({ churchId, to, request });
       case 'ministry_removed':
         return this.loadMinistryRemovedFacts({ churchId, data: request.data });
+      case 'ministry_leader_level_changed':
+        return this.loadMinistryLeaderLevelChangedFacts({
+          churchId,
+          data: request.data,
+        });
+    }
+  }
+
+  /** The Ministry named now; `null` when it is gone. */
+  private async loadMinistryLeaderLevelChangedFacts({
+    churchId,
+    data,
+  }: LoadMinistryLeaderLevelChangedFactsInput): Promise<MinistryLeaderLevelChangedDeliveryFacts | null> {
+    try {
+      const [church, ministry] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+      ]);
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        ministryAccessLevel: data.ministryAccessLevel,
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
     }
   }
 

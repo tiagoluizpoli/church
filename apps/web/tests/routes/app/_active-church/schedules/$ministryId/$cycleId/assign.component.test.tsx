@@ -2491,6 +2491,10 @@ describe('Assign board route: swap request tags and balloon', () => {
         const { user, tag, opened } = await openSheet();
 
         expect(tag).toHaveClass('min-h-11');
+        // 14px text in the sheet, the small print included.
+        expect(
+          within(opened).getByText(m.swap_board_mark_hint({ name: 'Ana' })),
+        ).toHaveClass('text-sm');
         expect(within(opened).getByText('Ana Souza')).toBeVisible();
         expect(screen.queryByTestId('swap-request-outcome-balloon')).toBeNull();
         for (const name of [

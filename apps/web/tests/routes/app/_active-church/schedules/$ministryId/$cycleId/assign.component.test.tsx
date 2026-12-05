@@ -2052,9 +2052,9 @@ describe('Assign board route: swap request tags and balloon', () => {
         await within(picker).findByRole('button', { name: /Carla Dias/ }),
       );
     };
-    async function startCovering() {
+    async function startCovering(board = boardWithCarla(['ana'])) {
       listWith(anaRequest);
-      getCycleBuilderData.mockResolvedValue(boardWithCarla(['ana']));
+      getCycleBuilderData.mockResolvedValue(board);
       coverSwapRequest.mockResolvedValue(WINDOW);
       undoSwapRequest.mockResolvedValue(null);
       const user = userEvent.setup();
@@ -2260,6 +2260,169 @@ describe('Assign board route: swap request tags and balloon', () => {
       expect(await screen.findByTestId('cycle-open-spot')).toHaveTextContent(
         m.swap_board_open_spot(),
       );
+    });
+
+    describe('the rail ranks who takes the spot', () => {
+      /** Carla free and ideal, Dani said she can't, Edu is double-booked elsewhere. */
+      const rankedBoard = () => {
+        const board = boardWithCarla(['ana']);
+        const [shift] = board.events[0]?.eventTimeBlocks[0]?.shifts ?? [];
+        const eligible = (shift as { eligibleVolunteers: object[] })
+          .eligibleVolunteers;
+        const base = eligible[0];
+        eligible.push(
+          {
+            ...base,
+            volunteerId: 'dani',
+            volunteerName: 'Dani Reis',
+            answerState: 'unavailable',
+          },
+          {
+            ...base,
+            volunteerId: 'edu',
+            volunteerName: 'Edu Prado',
+            conflict: {
+              assignmentId: 'elsewhere',
+              ministryName: 'Worship',
+              eventTitle: 'Service',
+              startTime: swapRequest.startsAt,
+              endTime: swapRequest.endsAt,
+            },
+          },
+        );
+        return board;
+      };
+      const rail = () => screen.getByTestId('volunteer-pool');
+      const coverFromRail = () => startCovering(rankedBoard());
+
+      it('Trocar turns the rail into "Quem entra no lugar de X?" with the spot, best first and focused', async () => {
+        await coverFromRail();
+
+        expect(
+          await within(rail()).findByRole('heading', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBeVisible();
+        expect(
+          within(rail()).getByText(
+            m.swap_board_spot({
+              sector: anaRequest.sectorName,
+              role: anaRequest.roleName,
+              event: anaRequest.eventTitle,
+            }),
+          ),
+        ).toBeVisible();
+        expect(
+          within(rail()).getByRole('button', {
+            name: m.swap_board_rail_back(),
+          }),
+        ).toBeVisible();
+        const picks = within(rail()).getAllByTestId('volunteer-pick-me');
+        // Best first; Edu, double-booked, cannot be chosen at all.
+        expect(picks.map((pick) => pick.getAttribute('aria-label'))).toEqual([
+          m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+          m.builder_ui_pick_me_person_explanation({
+            name: 'Dani Reis',
+            explanation: m.builder_unavailable_confirmation_required(),
+          }),
+        ]);
+        expect(picks[0]).toHaveTextContent(m.builder_ui_pick_me());
+        expect(
+          within(rail()).getByTestId('volunteer-ideal-badge'),
+        ).toBeVisible();
+        expect(
+          within(rail()).queryByTestId('volunteer-select-shift'),
+        ).toBeNull();
+        await waitFor(() => expect(picks[0]).toHaveFocus());
+      });
+
+      it('Escolher leads to the same confirm and cover as the cell picker', async () => {
+        const user = await coverFromRail();
+        await user.click(
+          await within(rail()).findByRole('button', {
+            name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+          }),
+        );
+
+        const dialog = await coverDialog();
+        await user.click(
+          within(dialog).getByRole('button', {
+            name: m.swap_board_cover_confirm(),
+          }),
+        );
+        await waitFor(() =>
+          expect(coverSwapRequest).toHaveBeenCalledExactlyOnceWith(
+            'ministry-1',
+            'request-ana',
+            {
+              replacementVolunteerId: 'carla',
+              reply: undefined,
+              placedMessage: undefined,
+            },
+          ),
+        );
+        expect(toastSuccess).toHaveBeenCalledWith(
+          m.swap_board_covered_toast({ name: 'Ana', replacement: 'Carla' }),
+          expect.anything(),
+        );
+      });
+
+      it('warns before choosing someone who marked the Shift unavailable', async () => {
+        const user = await coverFromRail();
+        await user.click(
+          await within(rail()).findByRole('button', {
+            name: m.builder_ui_pick_me_person_explanation({
+              name: 'Dani Reis',
+              explanation: m.builder_unavailable_confirmation_required(),
+            }),
+          }),
+        );
+
+        const warning = await screen.findByRole('dialog', {
+          name: new RegExp(m.builder_unavailable_confirm_title()),
+        });
+        await user.click(
+          within(warning).getByRole('button', {
+            name: m.builder_unavailable_confirm_action(),
+          }),
+        );
+        const dialog = await coverDialog();
+        expect(
+          within(dialog).getByText(
+            m.swap_board_cover_notice_both({
+              name: 'Ana',
+              replacement: 'Dani',
+            }),
+          ),
+        ).toBeVisible();
+      });
+
+      it('Voltar ao pedido and Esc from the list return to the request', async () => {
+        const user = await coverFromRail();
+        await user.click(
+          await within(rail()).findByRole('button', {
+            name: m.swap_board_rail_back(),
+          }),
+        );
+        expect(await balloon()).toBeVisible();
+        expect(
+          within(rail()).queryByRole('heading', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBeNull();
+
+        await user.click(
+          within(await balloon()).getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        );
+        const best = await within(rail()).findByRole('button', {
+          name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+        });
+        await waitFor(() => expect(best).toHaveFocus());
+        await user.keyboard('{Escape}');
+        expect(await balloon()).toBeVisible();
+      });
     });
 
     it('Esc while covering returns to the request', async () => {

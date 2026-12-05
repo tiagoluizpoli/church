@@ -346,7 +346,7 @@ export function CycleBuilderCell({
           {' · '}
           <a
             className="underline underline-offset-2"
-            href="/app/invitations"
+            href="/app/people/invitations"
             target="_blank"
             rel="noopener noreferrer"
           >

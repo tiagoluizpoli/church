@@ -48,6 +48,7 @@ import {
   type InvitationFilters,
   useInvitationList,
 } from '@/features/invitations/invitation-queries';
+import { PeopleTabs } from '@/features/people/components/people-tabs';
 import type {
   ListInvitations200ItemsItem,
   ListInvitations200Options,
@@ -714,8 +715,8 @@ export function InvitationListPage({
   return (
     <WorkspacePage>
       <WorkspaceIntroPanel
-        title={m.nav_invitations()}
-        description={m.invitations_description()}
+        title={m.nav_people()}
+        description={m.people_description()}
         autoFocusTitle
         aside={
           counts ? (
@@ -730,15 +731,11 @@ export function InvitationListPage({
                 label={m.invitations_stat_expired()}
                 value={counts.expired}
               />
-              <HeaderStatChip
-                testId="invitations-accepted-chip"
-                label={m.invitations_stat_accepted()}
-                value={counts.accepted}
-              />
             </div>
           ) : undefined
         }
       />
+      <PeopleTabs pendingInvitations={counts?.pending} />
       <FilterBar filters={filters} options={options} onChange={change} />
       <div
         className={

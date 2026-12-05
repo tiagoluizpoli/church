@@ -23,6 +23,9 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { useInvitationList } from '@/features/invitations/invitation-queries';
+import { PeopleTabs } from '@/features/people/components/people-tabs';
 import {
   PEOPLE_SEARCH_MAX_LENGTH,
   type PeopleFilters,
@@ -277,6 +280,8 @@ export function PeopleDirectoryPage({
   onFiltersChange,
 }: PeopleDirectoryPageProps) {
   const query = usePeopleList({ filters });
+  // Default filters share the Convites tab's cache; the pending count is scope-wide either way.
+  const invitations = useInvitationList({ filters: {} });
   // A refused refetch keeps React Query's previous pages; drop them so refused rows and options are not shown.
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
@@ -330,11 +335,17 @@ export function PeopleDirectoryPage({
           ) : undefined
         }
       />
+      <PeopleTabs
+        pendingInvitations={invitations.data?.pages[0]?.counts.pending}
+      />
       <FilterBar
         filters={filters}
         options={options}
         onChange={onFiltersChange}
       />
+      <div className="flex justify-end">
+        <InviteDialog />
+      </div>
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

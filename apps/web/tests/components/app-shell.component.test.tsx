@@ -157,7 +157,7 @@ function asPersona({
 const HOME = m.nav_home();
 const SERVING = [m.nav_my_schedule(), m.nav_availability()];
 const SCHEDULES = [m.nav_schedules()];
-const CHURCH_LEADER = [m.nav_ministries(), m.nav_people(), m.nav_invitations()];
+const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
 const CHURCH_ADMIN = [...CHURCH_LEADER, m.nav_church_settings()];
 const ADMIN_SCHEDULING = [
   m.nav_schedules(),
@@ -314,6 +314,21 @@ describe('AppShell flat nav per persona (F7)', () => {
 
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
     expect(current(await findDrawerNav())).toEqual([m.nav_cycles()]);
+  });
+
+  it('has no Convites entry and keeps Pessoas active on its Convites tab', () => {
+    asPersona({ isChurchAdmin: true });
+    mockPathname = '/app/people/invitations';
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    expect(
+      within(sidebar).queryByRole('link', { name: m.nav_invitations() }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(sidebar).getByRole('link', { name: m.nav_people() }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks Home active on /', () => {

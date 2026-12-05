@@ -234,7 +234,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
                         {m.nav_people()}
                       </Link>
                       <Link
-                        to="/app/invitations"
+                        to="/app/people/invitations"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="underline underline-offset-4"

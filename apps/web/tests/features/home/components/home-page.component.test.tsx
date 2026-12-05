@@ -348,10 +348,10 @@ describe('HomePage', () => {
     ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
     expect(
       screen.getByRole('link', { name: /Convites pendentes 4/ }),
-    ).toHaveAttribute('href', '/app/invitations?status=pending');
+    ).toHaveAttribute('href', '/app/people/invitations?status=pending');
     expect(
       screen.getByRole('link', { name: /Convites vencidos 2/ }),
-    ).toHaveAttribute('href', '/app/invitations?status=expired');
+    ).toHaveAttribute('href', '/app/people/invitations?status=expired');
     expect(
       screen.getByRole('link', { name: /Ministérios para revisar 3/ }),
     ).toHaveAttribute('href', '/app/ministries?status=review');

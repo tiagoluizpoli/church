@@ -27,7 +27,6 @@ export interface ScheduleAssignmentSnapshot {
   roleName: string;
   sectorId: SectorId;
   sectorName: string;
-  swapRequestCovered?: boolean;
 }
 
 export interface ToAssignmentSnapshotInput {

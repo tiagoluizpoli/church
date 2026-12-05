@@ -473,7 +473,6 @@ export function buildManagers({
       ministryRepository,
       notifications,
       participationRepository: ministryParticipationRepository,
-      swapRequestRepo: swapRequestRepository,
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,

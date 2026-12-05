@@ -1265,7 +1265,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
       }),
     );
 
-    // A covered Swap request on the told Assignment tags the removal.
+    // A covered Swap request on the told Assignment no longer tags the removal.
     await schedulingTestDb.insert(swapRequest).values({
       churchId: ids.churchId,
       assignmentId: lateAssignment.id,
@@ -1289,7 +1289,6 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
             expect.objectContaining({
               kind: 'removed',
               assignment: expect.objectContaining({
-                swapRequestCovered: true,
                 sectorName: 'Side',
               }),
             }),
@@ -1297,6 +1296,9 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
         }),
       }),
     );
+    expect(
+      JSON.stringify((await outboxRows()).map((row) => row.payload)),
+    ).not.toContain('swapRequestCovered');
 
     // Covered before an earlier send: a later unrelated change is not tagged again.
     setTestClock({ instant: '2026-12-26T09:00:02.000Z' as Instant });

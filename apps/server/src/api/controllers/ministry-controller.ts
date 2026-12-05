@@ -292,7 +292,7 @@ export class MinistryController implements FastifyController {
           params: ministryParamsSchema,
           summary: 'Mint a Ministry Invitation',
           description:
-            'Create a Ministry Invitation granting a Ministry Access Level and Roles to an emailed recipient.',
+            'Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. Paired-only: it always rides on a Church Invitation to the same address (an existing pending one is reused). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead.',
           body: mintMinistryInvitationBodySchema,
           response: {
             201: ministryInvitationResponseSchema,

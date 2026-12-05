@@ -14129,8 +14129,12 @@ paths:
       summary: Mint a Ministry Invitation
       tags:
         - ministries
-      description: Create a Ministry Invitation granting a Ministry Access Level and
-        Roles to an emailed recipient.
+      description: "Create a Ministry Invitation granting a Ministry Access Level and
+        Roles to someone outside the Church. Paired-only: it always rides on a
+        Church Invitation to the same address (an existing pending one is
+        reused). An address that already belongs to a Church Member of this
+        Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the
+        Ministry instead."
       requestBody:
         required: true
         content:
@@ -14263,6 +14267,7 @@ paths:
                       - ACTIVE_CHURCH_SELECTION_REQUIRED
                       - PENDING_MINISTRY_INVITATION_EXISTS
                       - INVITEE_ALREADY_MINISTRY_MEMBER
+                      - ADD_CHURCH_MEMBER_INSTEAD
                   message:
                     type: string
                   existingInvitation:

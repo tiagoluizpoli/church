@@ -108,6 +108,10 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_invitee_already_ministry_member,
   },
+  ADD_CHURCH_MEMBER_INSTEAD: {
+    status: 409,
+    message: m.error_add_church_member_instead,
+  },
   PENDING_MINISTRY_INVITATION_EXISTS: {
     status: 409,
     message: m.error_pending_ministry_invitation_exists,

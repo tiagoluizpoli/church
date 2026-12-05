@@ -1227,6 +1227,31 @@ describe('Invitations revoke', () => {
       'Revogado por Caio em 03/11/2026 10:00 · Revogado: Ministério arquivado',
     );
   });
+
+  it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
+    listInvitations.mockResolvedValue(
+      page([
+        row({
+          id: 'rollout',
+          status: 'canceled',
+          displayStatus: 'revoked',
+          closure: {
+            at: '2026-12-05T10:00:00Z',
+            reason: 'replaced-by-direct-add',
+          },
+        }),
+      ]),
+    );
+
+    renderInvitations();
+
+    const [rollout] = await rows();
+    await expandCard(rollout);
+    expect(rollout).toHaveTextContent(
+      'Revogado em 05/12/2026 10:00 · Revogado: substituído por adição direta',
+    );
+    expect(rollout).not.toHaveTextContent('replaced-by-direct-add');
+  });
 });
 
 describe('Convites tab under Pessoas', () => {

@@ -158,7 +158,7 @@ const HOME = m.nav_home();
 const SERVING = [m.nav_my_schedule(), m.nav_availability()];
 const SCHEDULES = [m.nav_schedules()];
 const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
-const CHURCH_ADMIN = [...CHURCH_LEADER, m.nav_church_settings()];
+const CHURCH_ADMIN = [...CHURCH_LEADER, m.nav_church_identity()];
 const ADMIN_SCHEDULING = [
   m.nav_schedules(),
   m.nav_cycles(),
@@ -252,6 +252,36 @@ describe('AppShell flat nav per persona (F7)', () => {
     renderShell();
 
     expect(navLabels(screen.getByTestId('sidebar'))).toEqual([HOME]);
+  });
+
+  it('links Identidade da igreja to /app/church-identity with the church icon', () => {
+    asPersona({ isChurchAdmin: true });
+
+    renderShell();
+
+    expect(m.nav_church_identity({}, { locale: 'pt-BR' })).toBe(
+      'Identidade da igreja',
+    );
+    expect(m.nav_church_identity({}, { locale: 'en' })).toBe('Church identity');
+    const entry = within(screen.getByTestId('sidebar')).getByRole('link', {
+      name: m.nav_church_identity(),
+    });
+    expect(entry).toHaveAttribute('href', '/app/church-identity');
+    expect(entry.querySelector('svg.lucide-church')).not.toBeNull();
+    expect(entry.querySelector('svg.lucide-settings')).toBeNull();
+  });
+
+  it('reads Início › Identidade da igreja on the Church Identity page', () => {
+    asPersona({ isChurchAdmin: true });
+    mockPathname = '/app/church-identity';
+
+    renderShell();
+
+    const breadcrumbs = screen.getByTestId('breadcrumbs');
+    expect(within(breadcrumbs).getByText(HOME)).toBeVisible();
+    expect(
+      within(breadcrumbs).getByText(m.nav_church_identity()),
+    ).toBeVisible();
   });
 
   it('renders the supplied notification bell slot', () => {

@@ -21,7 +21,6 @@
   "apps/web/src/features/church-settings/components/accent-picker.tsx": 2,
   "apps/web/src/features/church-settings/components/address-section.tsx": 19,
   "apps/web/src/features/church-settings/components/church-preview.tsx": 6,
-  "apps/web/src/features/church-settings/components/church-settings-page.tsx": 9,
   "apps/web/src/features/church-settings/components/contacts-section.tsx": 3,
   "apps/web/src/features/church-settings/components/legal-section.tsx": 2,
   "apps/web/src/features/church-settings/components/social-section.tsx": 9,

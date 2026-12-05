@@ -18,7 +18,9 @@ import type {
   SchedulePublishedEmail,
   ScheduleUpdatedEmail,
   SwapRequestAnsweredEmail,
+  SwapRequestCoveredEmail,
   SwapRequestEmail,
+  SwapRequestPlacedEmail,
   TransferDigestEmail,
   VerificationCodeEmail,
 } from '@/domain/contracts/infrastructure/email-sender';
@@ -107,6 +109,16 @@ export interface EventCancelledContentInput {
 
 export interface SwapRequestAnsweredContentInput {
   payload: SwapRequestAnsweredEmail;
+  locale: EmailLocale;
+}
+
+export interface SwapRequestCoveredContentInput {
+  payload: SwapRequestCoveredEmail;
+  locale: EmailLocale;
+}
+
+export interface SwapRequestPlacedContentInput {
+  payload: SwapRequestPlacedEmail;
   locale: EmailLocale;
 }
 

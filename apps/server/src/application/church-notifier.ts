@@ -23,7 +23,9 @@ import {
   schedulePublishedNotificationDataSchema,
   scheduleUpdatedNotificationDataSchema,
   swapRequestAnsweredNotificationDataSchema,
+  swapRequestCoveredNotificationDataSchema,
   swapRequestNotificationDataSchema,
+  swapRequestPlacedNotificationDataSchema,
 } from '../domain/notification-kinds';
 import { recipientLocale } from '../domain/services/notifications/recipient-locale';
 import { registerSink } from './notifier';
@@ -205,6 +207,35 @@ export function registerChurchSinks({
         actionUrl: data.actionUrl,
       }),
       // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      swap_request_covered: ({ data, address }) => ({
+        kind: 'swap-request.covered',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        ministryName: data.ministryName,
+        leaderName: data.leaderName,
+        churchTimezone: data.churchTimezone,
+        shift: data.shift,
+        message: data.message,
+        actionUrl: data.actionUrl,
+      }),
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      swap_request_placed: ({ data, address }) => ({
+        kind: 'swap-request.placed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        ministryName: data.ministryName,
+        churchTimezone: data.churchTimezone,
+        shift: data.shift,
+        message: data.message,
+        actionUrl: data.actionUrl,
+      }),
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
       event_changed: ({ data, address }) => ({
         kind: 'event.changed',
         to: address.email,
@@ -313,6 +344,16 @@ export function registerChurchSinks({
       swap_request_answered: ({ data }) => ({
         kind: 'swap_request_answered',
         data: swapRequestAnsweredNotificationDataSchema.parse(data),
+      }),
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      swap_request_covered: ({ data }) => ({
+        kind: 'swap_request_covered',
+        data: swapRequestCoveredNotificationDataSchema.parse(data),
+      }),
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      swap_request_placed: ({ data }) => ({
+        kind: 'swap_request_placed',
+        data: swapRequestPlacedNotificationDataSchema.parse(data),
       }),
       // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
       event_changed: ({ data }) => ({

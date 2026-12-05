@@ -262,6 +262,30 @@ describe('Invitation page', () => {
     ).toBeNull();
   });
 
+  it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        status: 'canceled',
+        displayStatus: 'revoked',
+        closure: {
+          at: '2026-12-05T10:00:00Z',
+          reason: 'replaced-by-direct-add',
+        },
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    expect(fact(m.invitations_fact_closure())).toHaveTextContent(
+      'Revogado em 05/12/2026 10:00 · Revogado: substituído por adição direta',
+    );
+    expect(fact(m.invitations_fact_closure())).not.toHaveTextContent(
+      'replaced-by-direct-add',
+    );
+  });
+
   it('reads an accepted invitation back with who accepted and when', async () => {
     getInvitation.mockResolvedValue(
       invitation({

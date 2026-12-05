@@ -57,6 +57,10 @@ export function ChangeMinistryAccessDialog({
     (serverNeedsRole || card.roles.every((role) => role.archived));
   const selfDemotion = !promoting && isSelf;
   const label = promoting ? m.people_make_leader() : m.people_make_volunteer();
+  const levels = {
+    volunteer: m.ministry_access_level_volunteer(),
+    leader: m.ministry_access_level_leader(),
+  };
 
   const start = () => {
     setSelected(card.roles.map((role) => role.id));
@@ -151,6 +155,13 @@ export function ChangeMinistryAccessDialog({
                     : m.people_make_volunteer_description(names)}
               </DialogDescription>
             </DialogHeader>
+            <p className="font-medium text-sm">
+              {m.people_access_level_change(
+                promoting
+                  ? { from: levels.volunteer, to: levels.leader }
+                  : { from: levels.leader, to: levels.volunteer },
+              )}
+            </p>
             {needsRoles ? (
               <>
                 <p className="text-sm">

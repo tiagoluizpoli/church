@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { DatePickerField } from '@/components/date-picker-field';
 import { MobileDrawer } from '@/components/mobile-drawer';
 import {
   PrototypeSwitcher,
@@ -27,7 +28,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Popover,
@@ -341,7 +341,7 @@ function useExpanded() {
 
 const ANY = '__any';
 const FIELD = 'flex flex-col gap-1.5';
-const TRIGGER = 'min-h-11 w-full md:min-h-9 md:w-48';
+const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 const NO_FILTERS: ProtoFilters = { unreadOnly: false };
 
 const activeCount = (filters: ProtoFilters) =>
@@ -412,29 +412,35 @@ function MinistrySelect({ filters, onChange }: ProtoFiltersProps) {
 function PeriodFields({ filters, onChange }: ProtoFiltersProps) {
   return (
     <fieldset className={FIELD}>
-      <legend className="mb-1.5 text-xs leading-none">Período</legend>
+      <legend id="proto-filter-period" className="mb-1.5 text-xs leading-none">
+        Período
+      </legend>
       <div className="flex items-center gap-2">
-        <Input
-          aria-label="De"
-          type="date"
-          value={filters.from ?? ''}
-          max={filters.to}
-          onChange={(e) =>
-            onChange({ ...filters, from: e.target.value || undefined })
-          }
-          className="min-h-11 flex-1 md:min-h-9 md:w-36 md:flex-none"
-        />
+        <div className="min-w-0 flex-1 md:w-40 md:flex-none">
+          <DatePickerField
+            id="proto-filter-from"
+            aria-labelledby="proto-filter-period"
+            placeholder="De"
+            value={filters.from ?? ''}
+            maxDate={filters.to}
+            onChange={(from) =>
+              onChange({ ...filters, from: from || undefined })
+            }
+            onClear={() => onChange({ ...filters, from: undefined })}
+          />
+        </div>
         <span className="text-muted-foreground text-sm">até</span>
-        <Input
-          aria-label="Até"
-          type="date"
-          value={filters.to ?? ''}
-          min={filters.from}
-          onChange={(e) =>
-            onChange({ ...filters, to: e.target.value || undefined })
-          }
-          className="min-h-11 flex-1 md:min-h-9 md:w-36 md:flex-none"
-        />
+        <div className="min-w-0 flex-1 md:w-40 md:flex-none">
+          <DatePickerField
+            id="proto-filter-to"
+            aria-labelledby="proto-filter-period"
+            placeholder="Até"
+            value={filters.to ?? ''}
+            minDate={filters.from}
+            onChange={(to) => onChange({ ...filters, to: to || undefined })}
+            onClear={() => onChange({ ...filters, to: undefined })}
+          />
+        </div>
       </div>
     </fieldset>
   );

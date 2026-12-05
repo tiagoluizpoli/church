@@ -67,7 +67,10 @@ import {
   buildParticipationModules,
   type ParticipationModules,
 } from '@/tests/test-support/participation-modules';
-import { createSwapRequestCoverNoticesFake } from '@/tests/test-support/swap-request-cover-notices';
+import {
+  createSchedulePublishedNoticesFake,
+  createSwapRequestCoverNoticesFake,
+} from '@/tests/test-support/swap-request-cover-notices';
 
 function createParticipationModules(): ParticipationModules {
   const unitOfWork = new DrizzleUnitOfWork({ db: schedulingTestDb });
@@ -138,6 +141,7 @@ function createAssignmentManager(input?: {
       },
     }),
     swapRequestCoverNotices: createSwapRequestCoverNoticesFake(),
+    schedulePublishedNotices: createSchedulePublishedNoticesFake(),
     unitOfWork,
   });
 }

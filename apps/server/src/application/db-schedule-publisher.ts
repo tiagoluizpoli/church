@@ -2,10 +2,10 @@ import { NotFoundError } from '@church/core';
 import { compareCalendarDays, now, today } from '@church/time';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
+import type { ISchedulePublishedNotices } from '../domain/contracts/application/schedule-published-notices';
 import type {
   DbSchedulePublisherDependencies,
   ISchedulePublisher,
-  NotifySchedulePublishedInput,
   PublishCandidate,
   PublishCycleInput,
   PublishCycleParticipationOutcome,
@@ -47,6 +47,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly scheduleChangeReader: IScheduleChangeReader;
+  private readonly publishedNotices: ISchedulePublishedNotices;
 
   constructor({
     churchRepository,
@@ -58,6 +59,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
     unitOfWork,
     volunteerRepository,
     scheduleChangeReader,
+    publishedNotices,
   }: DbSchedulePublisherDependencies) {
     this.churchRepository = churchRepository;
     this.cycleRepository = cycleRepository;
@@ -68,6 +70,7 @@ export class DbSchedulePublisher implements ISchedulePublisher {
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.scheduleChangeReader = scheduleChangeReader;
+    this.publishedNotices = publishedNotices;
   }
 
   async publishCycle(input: PublishCycleInput): Promise<PublishCycleView> {
@@ -191,9 +194,11 @@ export class DbSchedulePublisher implements ISchedulePublisher {
         });
       }
 
-      await this.notifySchedulePublished({
-        input,
-        candidates: [...publishable, ...alreadyPublished],
+      await this.publishedNotices.send({
+        schedule: input,
+        participations: [...publishable, ...alreadyPublished].map(
+          ({ participation }) => participation,
+        ),
         events: eventGroups,
         tx,
       });
@@ -311,75 +316,5 @@ export class DbSchedulePublisher implements ISchedulePublisher {
       }
       return { notifiedCount: changed.length };
     });
-  }
-
-  private async notifySchedulePublished({
-    input,
-    candidates,
-    events,
-    tx,
-  }: NotifySchedulePublishedInput): Promise<void> {
-    const [church, ministry, cycle] = await Promise.all([
-      this.churchRepository.getById({ id: input.churchId, tx }),
-      this.ministryRepository.getById({
-        churchId: input.churchId,
-        id: input.ministryId,
-        tx,
-      }),
-      this.cycleRepository.getById({
-        churchId: input.churchId,
-        cycleId: input.cycleId,
-        tx,
-      }),
-    ]);
-    const byVolunteer =
-      await this.scheduleChangeReader.collectScheduleAssignments({
-        input,
-        participations: candidates.map(({ participation }) => participation),
-        events,
-        tx,
-      });
-    const volunteers = await this.volunteerRepository.listByIds({
-      churchId: input.churchId,
-      ids: [...byVolunteer.keys()],
-      tx,
-    });
-    if (volunteers.length !== byVolunteer.size) {
-      throw new NotFoundError('An assigned Volunteer could not be found');
-    }
-    for (const volunteer of volunteers) {
-      const assignments = byVolunteer.get(volunteer.id);
-      if (!assignments) continue;
-      await this.participationRepository.saveScheduleLastTold({
-        churchId: input.churchId,
-        ministryId: input.ministryId,
-        cycleId: input.cycleId,
-        volunteerId: volunteer.id,
-        assignments,
-        tx,
-      });
-      await this.notifications.enqueue({
-        tx,
-        kind: 'schedule_published',
-        to: [{ userId: volunteer.userId, churchId: input.churchId }],
-        data: {
-          cycleId: cycle.id,
-          cycleName: cycle.name,
-          ministryId: ministry.id,
-          ministryName: ministry.name,
-          churchName: church.name,
-          churchTimezone: church.timezone,
-          shifts: assignments.map(
-            ({ eventTitle, startsAt, endsAt, roleName, sectorName }) => ({
-              eventTitle,
-              startsAt,
-              endsAt,
-              roleName,
-              sectorName,
-            }),
-          ),
-        },
-      });
-    }
   }
 }

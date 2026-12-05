@@ -15,6 +15,7 @@ import type {
   MoveParticipationAssignmentInput,
   ReassignParticipationAssignmentInput,
 } from '../domain/contracts/application/assignment-manager';
+import type { ISchedulePublishedNotices } from '../domain/contracts/application/schedule-published-notices';
 import type { ISwapRequestCoverNotices } from '../domain/contracts/application/swap-request-cover-notices';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
@@ -35,6 +36,7 @@ export class DbAssignmentManager implements IAssignmentManager {
   private readonly lifecycle: IAssignmentLifecycle;
   private readonly factsReader: IAssignmentFactsReader;
   private readonly coverNotices: ISwapRequestCoverNotices;
+  private readonly publishedNotices: ISchedulePublishedNotices;
 
   constructor({
     assignmentRepo,
@@ -45,6 +47,7 @@ export class DbAssignmentManager implements IAssignmentManager {
     assignmentLifecycle,
     assignmentFactsReader,
     swapRequestCoverNotices,
+    schedulePublishedNotices,
     unitOfWork,
   }: DbAssignmentManagerDependencies) {
     this.assignmentRepo = assignmentRepo;
@@ -56,6 +59,7 @@ export class DbAssignmentManager implements IAssignmentManager {
     this.lifecycle = assignmentLifecycle;
     this.factsReader = assignmentFactsReader;
     this.coverNotices = swapRequestCoverNotices;
+    this.publishedNotices = schedulePublishedNotices;
   }
 
   async getAssignment(input: GetAssignmentInput): Promise<Assignment> {
@@ -88,11 +92,18 @@ export class DbAssignmentManager implements IAssignmentManager {
         participationId,
         tx,
       });
-      return this.createParticipationAssignmentInTransaction({
+      const created = await this.createParticipationAssignmentInTransaction({
         input,
         tx,
         participation,
       });
+      await this.publishedNotices.sendFirstAssignment({
+        churchId: input.churchId,
+        participation,
+        volunteerId: input.volunteerId,
+        tx,
+      });
+      return created;
     });
   }
 
@@ -186,12 +197,20 @@ export class DbAssignmentManager implements IAssignmentManager {
           actorId: input.actorId,
           tx,
         });
+        // A cover tells the new person through its own Notification instead.
         if (cover)
           await this.coverNotices.send({
             churchId: input.churchId,
             cover,
             actorId: input.actorId,
             after: nextAssignmentResult.assignment,
+            tx,
+          });
+        else
+          await this.publishedNotices.sendFirstAssignment({
+            churchId: input.churchId,
+            participation,
+            volunteerId: input.volunteerId,
             tx,
           });
 

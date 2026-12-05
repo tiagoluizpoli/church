@@ -16,6 +16,7 @@ import type {
   IAssignmentFactsReader,
   IAssignmentLifecycle,
 } from './assignment-lifecycle';
+import type { ISchedulePublishedNotices } from './schedule-published-notices';
 import type { ISwapRequestCoverNotices } from './swap-request-cover-notices';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
@@ -104,5 +105,7 @@ export interface DbAssignmentManagerDependencies {
   assignmentFactsReader: IAssignmentFactsReader;
   /** Tells people at once when a board edit covers an open Swap request. */
   swapRequestCoverNotices: ISwapRequestCoverNotices;
+  /** Tells a Volunteer never told about a published Schedule of their first Assignment. */
+  schedulePublishedNotices: ISchedulePublishedNotices;
   unitOfWork: UnitOfWork;
 }

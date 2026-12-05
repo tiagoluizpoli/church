@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { ScheduleBaseline } from '@/application/schedule-baseline';
 import { SwapRequestCoverNotices } from '@/application/swap-request-cover-notices';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { ISchedulePublishedNotices } from '@/domain/contracts/application/schedule-published-notices';
 import type { ISwapRequestCoverNotices } from '@/domain/contracts/application/swap-request-cover-notices';
 import type { DbSwapRequestManagerDependencies } from '@/domain/contracts/application/swap-request-manager';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -75,4 +76,16 @@ export function createSwapRequestCoverNoticesFake() {
   fake.findOpen.mockResolvedValue(null);
   fake.send.mockResolvedValue(undefined);
   return fake satisfies ISwapRequestCoverNotices;
+}
+
+/** For manager suites on fakes, which never publish: there is never a first late Assignment. */
+export function createSchedulePublishedNoticesFake() {
+  const fake = {
+    send: vi.fn<ISchedulePublishedNotices['send']>(),
+    sendFirstAssignment:
+      vi.fn<ISchedulePublishedNotices['sendFirstAssignment']>(),
+  };
+  fake.send.mockResolvedValue(undefined);
+  fake.sendFirstAssignment.mockResolvedValue(undefined);
+  return fake satisfies ISchedulePublishedNotices;
 }

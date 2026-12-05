@@ -55,3 +55,8 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
+
+/* On a phone the drawer's header has no bottom gap: keep the first field off the description. */
+.add-member-phone {
+  padding-top: 0.75rem;
+}

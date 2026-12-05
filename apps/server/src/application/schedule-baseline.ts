@@ -1,4 +1,5 @@
 import type {
+  FindToldInput,
   IScheduleBaseline,
   RecordToldChangeInput,
   ScheduleBaselineDependencies,
@@ -9,7 +10,10 @@ import type { EventRepository } from '../domain/contracts/infrastructure/event.r
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import { toAssignmentSnapshot } from '../domain/schedule-last-told';
+import {
+  type ScheduleAssignmentSnapshot,
+  toAssignmentSnapshot,
+} from '../domain/schedule-last-told';
 
 /**
  * The last-told baseline's writes outside a send: a change someone was told
@@ -107,5 +111,17 @@ export class ScheduleBaseline implements IScheduleBaseline {
       assignments: told ? [...kept, told] : kept,
       tx,
     });
+  }
+
+  async findTold({
+    volunteerId,
+    assignmentId,
+    ...schedule
+  }: FindToldInput): Promise<ScheduleAssignmentSnapshot | undefined> {
+    const rows =
+      await this.participationRepository.listScheduleLastTold(schedule);
+    return rows
+      .find((row) => row.volunteerId === volunteerId)
+      ?.assignments.find((told) => told.assignmentId === assignmentId);
   }
 }

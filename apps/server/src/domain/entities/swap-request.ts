@@ -3,14 +3,20 @@ import { compareInstants, type Instant, now } from '@church/time';
 import type {
   AssignmentId,
   ChurchId,
+  MinistryParticipationId,
+  RoleId,
+  ShiftId,
+  ShiftRequirementId,
   SwapRequestId,
   UserId,
+  VolunteerId,
 } from '../branded-ids';
 import {
   SwapRequestNoteTooLongError,
   SwapRequestNotOpenError,
   SwapRequestReasonTooShortError,
 } from '../errors/swap-request';
+import type { ScheduleAssignmentSnapshot } from '../schedule-last-told';
 import type { UndoWindow } from '@/domain/contracts/application/undo-window';
 
 export const SWAP_REQUEST_STATUS_OPTIONS = [
@@ -40,6 +46,26 @@ export function isSwapRequestExpired({
   );
 }
 
+/** The requester's Assignment as a cover removed it, to restore under its own id. */
+export interface CoveredAssignment {
+  participationId: MinistryParticipationId;
+  shiftId: ShiftId;
+  roleId: RoleId;
+  shiftRequirementId: ShiftRequirementId;
+  volunteerId: VolunteerId;
+  assignedAt: Instant;
+  assignedBy?: UserId;
+}
+
+/** What undoing a cover puts back. */
+export interface SwapRequestCoverRestore {
+  assignment: CoveredAssignment;
+  /** The replacement's Assignment, when the cover put someone in. */
+  replacementAssignmentId?: AssignmentId;
+  /** The requester's last-told entry for the Assignment, when they had been told it. */
+  told?: ScheduleAssignmentSnapshot;
+}
+
 export interface SwapRequestProps {
   churchId: ChurchId;
   assignmentId: AssignmentId;
@@ -55,6 +81,12 @@ export interface SwapRequestProps {
   lookingSince?: Instant;
   /** The undo window of the close that ended it, until that close is undone. */
   undoWindow?: UndoWindow;
+  /** A cover's message to the person who took the spot. */
+  placedMessage?: string;
+  /** Who took the spot, when a cover put someone in. */
+  replacementVolunteerId?: VolunteerId;
+  /** What undoing its cover puts back, until that cover is undone. */
+  coverRestore?: SwapRequestCoverRestore;
 }
 
 export interface SwapRequestInput {
@@ -178,5 +210,17 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
 
   get undoWindow(): UndoWindow | undefined {
     return this._props.undoWindow;
+  }
+
+  get placedMessage(): string | undefined {
+    return this._props.placedMessage;
+  }
+
+  get replacementVolunteerId(): VolunteerId | undefined {
+    return this._props.replacementVolunteerId;
+  }
+
+  get coverRestore(): SwapRequestCoverRestore | undefined {
+    return this._props.coverRestore;
   }
 }

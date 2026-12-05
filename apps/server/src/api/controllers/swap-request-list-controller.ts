@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UndoKey } from '../../domain/branded-ids';
+import { UndoKey, VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
@@ -15,6 +15,8 @@ import {
 } from '../dtos/error-response.dto';
 import { ministryIdSchema, swapRequestIdSchema } from '../dtos/id.dto';
 import {
+  coverSwapRequestBodySchema,
+  coverSwapRequestConflictSchema,
   keepSwapRequestBodySchema,
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
@@ -144,14 +146,60 @@ export class SwapRequestListController implements FastifyController {
     );
 
     app.post(
+      '/:ministryId/swap-requests/:swapRequestId/cover',
+      {
+        schema: {
+          tags: ['swap-requests'],
+          operationId: 'coverSwapRequest',
+          summary:
+            'Cover a Swap request: replace the Volunteer or leave the spot open',
+          description:
+            'In one transaction: replaces the requester on the Assignment with `replacementVolunteerId`, or removes them and leaves the spot open when it is absent, under the board’s rules (a Ministry member with the Role, not double-booked, Shift not started); closes the request as covered with the messages and who took the spot; and tells the requester (and the new person) once its undo window ends, leaving the change out of the next schedule updated. Answers that window. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 SWAP_REQUEST_NOT_OPEN when the request is closed (another resolver won) or its Shift has started; 409 HARD_CONSTRAINT_VIOLATION when the replacement breaks a board rule.',
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
+          body: coverSwapRequestBodySchema,
+          response: {
+            200: undoWindowResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: coverSwapRequestConflictSchema,
+          },
+        },
+      },
+      async (request) => {
+        const { ministryId, swapRequestId } = request.params;
+        const { replacementVolunteerId, reply, placedMessage } = request.body;
+        const { churchId, userId } = request;
+        await assertManagedMinistry({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        return this.swapRequestManager.cover({
+          churchId,
+          userId,
+          ministryId,
+          swapRequestId,
+          replacementVolunteerId: replacementVolunteerId
+            ? VolunteerId.from(replacementVolunteerId)
+            : undefined,
+          reply,
+          placedMessage,
+        });
+      },
+    );
+
+    app.post(
       '/:ministryId/swap-requests/:swapRequestId/undo',
       {
         schema: {
           tags: ['swap-requests'],
           operationId: 'undoSwapRequest',
-          summary: 'Undo the caller’s keep of a Swap request',
+          summary: 'Undo the caller’s keep or cover of a Swap request',
           description:
-            'Within the undo window a keep answered, reopens the request as it was (reason, raise time and mark kept; outcome and reply cleared) and cancels its held answer, so the Volunteer is never told. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since. A refusal changes nothing.',
+            'Within the undo window a keep or cover answered, reopens the request as it was (reason, raise time and mark kept; outcome and messages cleared) and cancels its held Notifications, so nobody is ever told. Undoing a cover also restores the requester’s Assignment under its original id, removes the replacement’s and reverts both people’s last-told baseline, under the board’s rules. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since, or, for a cover, when the spot or either person’s Shifts changed so the board’s rules no longer allow the restore. A refusal changes nothing.',
           params: z.object({
             ministryId: ministryIdSchema,
             swapRequestId: swapRequestIdSchema,

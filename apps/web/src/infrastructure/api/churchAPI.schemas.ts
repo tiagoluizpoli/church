@@ -15282,6 +15282,66 @@ export type KeepSwapRequest503 = {
   message: string;
 };
 
+export type CoverSwapRequestBody = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  replacementVolunteerId?: string;
+  reply?: string;
+  placedMessage?: string;
+};
+
+export type CoverSwapRequest200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  undoKey: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  endsAt: string;
+};
+
+export type CoverSwapRequest401 = {
+  error: string;
+  message: string;
+};
+
+export type CoverSwapRequest403 = {
+  error: string;
+  message: string;
+};
+
+export type CoverSwapRequest404 = {
+  error: string;
+  message: string;
+};
+
+export type CoverSwapRequest409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  reason?: 'NOT_QUALIFIED' | 'DUPLICATE_ASSIGNMENT';
+};
+
+export type CoverSwapRequest422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type CoverSwapRequest503Error = typeof CoverSwapRequest503Error[keyof typeof CoverSwapRequest503Error];
+
+
+export const CoverSwapRequest503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type CoverSwapRequest503 = {
+  error: CoverSwapRequest503Error;
+  message: string;
+};
+
 export type UndoSwapRequestBody = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   undoKey: string;

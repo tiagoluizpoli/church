@@ -610,6 +610,13 @@
       "when": 1796482770933,
       "tag": "0086_ministry-membership-undo-window",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796489239363,
+      "tag": "0087_swap_request_cover",
+      "breakpoints": true
     }
   ]
 }

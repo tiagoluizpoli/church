@@ -36183,20 +36183,219 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+  /api/v1/ministries/{ministryId}/swap-requests/{swapRequestId}/cover:
+    post:
+      operationId: coverSwapRequest
+      summary: "Cover a Swap request: replace the Volunteer or leave the spot open"
+      tags:
+        - swap-requests
+      description: "In one transaction: replaces the requester on the Assignment with
+        `replacementVolunteerId`, or removes them and leaves the spot open when
+        it is absent, under the board’s rules (a Ministry member with the Role,
+        not double-booked, Shift not started); closes the request as covered
+        with the messages and who took the spot; and tells the requester (and
+        the new person) once its undo window ends, leaving the change out of the
+        next schedule updated. Answers that window. Only the Ministry’s leaders
+        and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409
+        SWAP_REQUEST_NOT_OPEN when the request is closed (another resolver won)
+        or its Shift has started; 409 HARD_CONSTRAINT_VIOLATION when the
+        replacement breaks a board rule."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                replacementVolunteerId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                reply:
+                  type: string
+                placedMessage:
+                  type: string
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: ministryId
+          required: true
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: swapRequestId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  undoKey:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  endsAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                required:
+                  - undoKey
+                  - endsAt
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                      reason:
+                        type: string
+                        enum:
+                          - NOT_QUALIFIED
+                          - DUPLICATE_ASSIGNMENT
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/ministries/{ministryId}/swap-requests/{swapRequestId}/undo:
     post:
       operationId: undoSwapRequest
-      summary: Undo the caller’s keep of a Swap request
+      summary: Undo the caller’s keep or cover of a Swap request
       tags:
         - swap-requests
-      description: Within the undo window a keep answered, reopens the request as it
-        was (reason, raise time and mark kept; outcome and reply cleared) and
-        cancels its held answer, so the Volunteer is never told. Only the person
-        who kept it (403 otherwise). Only the Ministry’s leaders and
-        ChurchAdmins may call it; anyone else, or an unknown request, gets 404.
-        409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s
-        key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or
-        asked about again since. A refusal changes nothing.
+      description: Within the undo window a keep or cover answered, reopens the
+        request as it was (reason, raise time and mark kept; outcome and
+        messages cleared) and cancels its held Notifications, so nobody is ever
+        told. Undoing a cover also restores the requester’s Assignment under its
+        original id, removes the replacement’s and reverts both people’s
+        last-told baseline, under the board’s rules. Only the person who kept it
+        (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call
+        it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED
+        once the window has ended or for another window’s key; 409
+        SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked
+        about again since, or, for a cover, when the spot or either person’s
+        Shifts changed so the board’s rules no longer allow the restore. A
+        refusal changes nothing.
       requestBody:
         required: true
         content:

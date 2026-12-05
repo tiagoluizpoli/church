@@ -9,7 +9,14 @@ export interface CloseOpenWhereInput {
   match: SQL;
   values: Pick<
     typeof swapRequest.$inferInsert,
-    'status' | 'closedBy' | 'reply' | 'undoKey' | 'undoEndsAt'
+    | 'status'
+    | 'closedBy'
+    | 'reply'
+    | 'undoKey'
+    | 'undoEndsAt'
+    | 'placedMessage'
+    | 'replacementVolunteerId'
+    | 'coverRestore'
   >;
   tx?: TransactionContext;
 }

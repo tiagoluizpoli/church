@@ -16,7 +16,9 @@ import {
   ilike,
   inArray,
   isNull,
+  ne,
   not,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -254,12 +256,55 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         .map((r) => ({ id: r.id, name: r.name, archived: !!r.archivedAt })),
     }));
 
+    // The person's active Ministries anywhere in the Church, not just the visible cards.
+    const held = client
+      .select({ id: ministryMembership.ministryId })
+      .from(ministryMembership)
+      .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+      .where(
+        and(
+          eq(volunteer.userId, row.userId),
+          eq(volunteer.churchId, churchId),
+          isNull(volunteer.leftAt),
+          eq(ministryMembership.status, 'active'),
+          isNull(ministryMembership.leftAt),
+        ),
+      );
+    const addableMinistries = await client
+      .select({ id: ministry.id, name: ministry.name })
+      .from(ministry)
+      .where(
+        and(
+          eq(ministry.churchId, churchId),
+          isNull(ministry.deletedAt),
+          notInArray(ministry.id, held),
+          ...(scope.kind === 'ministries'
+            ? [inArray(ministry.id, scope.ministryIds)]
+            : []),
+        ),
+      )
+      .orderBy(asc(ministry.name), asc(ministry.id));
+    // list-order: existence check, one row at most; order unused
+    const [elsewhere] = await client
+      .select({ one: sql`1` })
+      .from(volunteer)
+      .where(
+        and(
+          eq(volunteer.userId, row.userId),
+          ne(volunteer.churchId, churchId),
+          isNull(volunteer.leftAt),
+        ),
+      )
+      .limit(1);
+
     const detail = {
       id: row.id,
       userId: UserId.from(row.userId),
       name: row.name,
       email: row.email,
       ministries,
+      addableMinistries,
+      volunteersInAnotherChurch: Boolean(elsewhere),
     };
     if (scope.kind !== 'church') return detail;
     const isAdmin = row.role === 'admin';

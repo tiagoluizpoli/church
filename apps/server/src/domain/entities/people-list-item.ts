@@ -88,6 +88,10 @@ export interface PersonDetail {
   name: string;
   email: string;
   ministries: PersonDetailMinistry[];
+  /** Active Ministries in the caller's scope the person holds no active membership in, by name then id. */
+  addableMinistries: { id: string; name: string }[];
+  /** An active Volunteer profile in another Church; that Church is never named. */
+  volunteersInAnotherChurch: boolean;
   /** Admin scope only; omitted for leaders. */
   churchAccess?: PersonChurchAccess;
 }

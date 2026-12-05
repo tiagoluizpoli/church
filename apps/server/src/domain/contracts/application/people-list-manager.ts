@@ -31,7 +31,6 @@ export interface GetPersonRequest {
 export interface PersonDetailResult {
   person: PersonDetailView;
   canChangeChurchAccess: boolean;
-  canInviteToMinistry: boolean;
 }
 
 export interface IPeopleListManager {

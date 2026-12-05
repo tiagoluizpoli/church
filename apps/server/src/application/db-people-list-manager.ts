@@ -56,7 +56,6 @@ export class DbPeopleListManager implements IPeopleListManager {
         }),
       },
       canChangeChurchAccess: request.scope.kind === 'church',
-      canInviteToMinistry: true,
     };
   }
 

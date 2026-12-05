@@ -91,9 +91,12 @@ export const personDetailResponseSchema = z.object({
       canChangeMinistryAccess: z.boolean(),
     }),
   ),
+  /** Active Ministries the caller may add this person to (scope-limited), by name then id. */
+  addableMinistries: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Active Volunteer profile in another Church, which is never named; only they can transfer. */
+  volunteersInAnotherChurch: z.boolean(),
   /** Presentation hints; false grants nothing and true is never trusted back. */
   canChangeChurchAccess: z.boolean(),
-  canInviteToMinistry: z.boolean(),
   /** ChurchAdmin only; absent for Ministry leaders. */
   churchAccess: z
     .object({

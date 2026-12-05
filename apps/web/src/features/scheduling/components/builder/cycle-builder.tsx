@@ -554,6 +554,8 @@ export function CycleBuilder({
                 asked={asked}
                 readOnly={answersReadOnly}
                 compact={compact}
+                // After publishing Remind reaches who can still fill an open spot.
+                remindable={!pastCycle}
               />
             }
             meters={

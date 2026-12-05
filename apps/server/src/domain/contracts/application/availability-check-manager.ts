@@ -12,6 +12,7 @@ import type {
 import type { IChurchNotifications } from './church-notifications';
 import type {
   ActiveMinistryMembership,
+  AskRecordRow,
   AvailabilityCheckRepository,
   ScheduleScopeInput,
   ServedShiftRow,
@@ -157,6 +158,14 @@ export interface EnsureCycleAskableInput {
 
 export interface LockAskingOrRefuseInput extends LockAskingScheduleInput {
   transition: string;
+  /** Lets an asked, published Schedule through instead of refusing it. */
+  allowPublished?: boolean;
+}
+
+export interface LockedSchedule {
+  askRecord: AskRecordRow;
+  /** The asked Schedule is published (only with `allowPublished`). */
+  published: boolean;
 }
 
 export interface OpenChecksInput extends ScheduleScopeInput {

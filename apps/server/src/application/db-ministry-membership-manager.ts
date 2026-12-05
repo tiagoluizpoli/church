@@ -198,11 +198,32 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         ),
       });
       if (undoWindow) {
+        // What's open is resolved now, under the Schedule locks, not at delivery.
+        const openChecks = schedules.flatMap(
+          ({ cycleId, cycleName, created, reopened }) =>
+            [...created, ...reopened].map(({ checkId }) => ({
+              cycleId,
+              cycleName,
+              checkId,
+            })),
+        );
+        const publishedSchedules =
+          await this.availabilityOpener.listPublishedSchedules({
+            churchId,
+            ministryId: target.ministryId,
+            tx,
+          });
         await this.notifications.enqueue({
           tx,
           kind: 'ministry_added',
           to: [{ userId: target.subjectUserId, churchId }],
-          data: { membershipId, ministryId: target.ministryId, actorId },
+          data: {
+            membershipId,
+            ministryId: target.ministryId,
+            actorId,
+            ...(openChecks.length > 0 && { openChecks }),
+            ...(publishedSchedules.length > 0 && { publishedSchedules }),
+          },
           hold: undoWindow,
         });
       }

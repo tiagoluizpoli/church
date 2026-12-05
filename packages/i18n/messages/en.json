@@ -303,6 +303,8 @@
   "notification_ministry_added_body_leader": "{actorName} added you as Ministry leader.",
   "notification_ministry_added_body_volunteer": "{actorName} added you as a volunteer.",
   "notification_ministry_added_action": "Go to Home",
+  "notification_ministry_added_open_check": "Answer your availability for {cycleName}",
+  "notification_ministry_added_published_schedule": "The {cycleName} schedule is already published",
   "notification_kind_ministry_removed": "Removed from a Ministry",
   "notification_ministry_removed_title": "You are no longer part of {ministryName}",
   "notification_ministry_removed_body": "{actorName} removed you from the Ministry.",

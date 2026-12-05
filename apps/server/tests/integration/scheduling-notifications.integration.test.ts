@@ -4085,9 +4085,14 @@ describe('ministry_added through the outbox', () => {
   interface EnqueueAddedInput {
     actorId?: string;
     membership?: string;
+    /** What the add found open, as it enqueues it. */
+    open?: {
+      openChecks?: { cycleId: string; cycleName: string; checkId: string }[];
+      publishedSchedules?: { cycleId: string; cycleName: string }[];
+    };
   }
 
-  function enqueueAdded({ actorId, membership }: EnqueueAddedInput = {}) {
+  function enqueueAdded({ actorId, membership, open }: EnqueueAddedInput = {}) {
     return unitOfWork.run((tx) =>
       notifications.enqueue({
         tx,
@@ -4102,10 +4107,70 @@ describe('ministry_added through the outbox', () => {
           membershipId: membership ?? membershipId,
           ministryId: ids.ministryId,
           actorId: actorId ?? ids.adminUserId,
+          ...open,
         },
       }),
     );
   }
+
+  const openLine = (text: string) =>
+    text.includes('Responda sua disponibilidade') ||
+    text.includes('já está publicada');
+
+  it('lists each open check and published Schedule, one line each, in the pt-BR email and the bell row', async () => {
+    const march = {
+      cycleId: '66666666-6666-4666-8666-666666666601',
+      cycleName: 'Março',
+      checkId: '66666666-6666-4666-8666-666666666602',
+    };
+    const april = {
+      cycleId: '66666666-6666-4666-8666-666666666603',
+      cycleName: 'Abril',
+    };
+    await enqueueAdded({
+      open: { openChecks: [march], publishedSchedules: [april] },
+    });
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    const text = emailSender.delivered[0]?.request.text ?? '';
+    expect(text).toContain('Responda sua disponibilidade para Março');
+    expect(text).toContain('A escala de Abril já está publicada');
+    const [row] = await schedulingTestDb.select().from(notification);
+    expect(row?.data).toMatchObject({
+      openChecks: [march],
+      publishedSchedules: [april],
+    });
+  });
+
+  it('lists nothing open for empty lists or a row stored before them', async () => {
+    await enqueueAdded({ open: { openChecks: [], publishedSchedules: [] } });
+    await enqueueAdded();
+    const emailSender = new CaptureEmailSender({ appName: 'Church' });
+
+    const result = await buildDrainer(emailSender).drainOnce({ limit: 10 });
+
+    expect(result.failed).toBe(0);
+    expect(emailSender.delivered).toHaveLength(2);
+    for (const email of emailSender.delivered) {
+      expect(openLine(email.request.text ?? '')).toBe(false);
+    }
+    const rows = await schedulingTestDb.select().from(notification);
+    expect(rows).toHaveLength(2);
+    expect(
+      rows.map((row) => {
+        const data = row.data as Record<string, unknown>;
+        return [data.openChecks ?? null, data.publishedSchedules ?? null];
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        [[], []],
+        [null, null],
+      ]),
+    );
+  });
 
   /** Makes the seeded membership a volunteer holding Vocal and Violão. */
   async function makeVolunteerWithRoles() {

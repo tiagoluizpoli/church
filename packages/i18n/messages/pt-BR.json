@@ -303,6 +303,8 @@
   "notification_ministry_added_body_leader": "{actorName} adicionou você como líder do ministério.",
   "notification_ministry_added_body_volunteer": "{actorName} adicionou você como voluntário.",
   "notification_ministry_added_action": "Ir para o início",
+  "notification_ministry_added_open_check": "Responda sua disponibilidade para {cycleName}",
+  "notification_ministry_added_published_schedule": "A escala de {cycleName} já está publicada",
   "notification_kind_ministry_removed": "Saída de ministério",
   "notification_ministry_removed_title": "Você não faz mais parte de {ministryName}",
   "notification_ministry_removed_body": "{actorName} removeu você do ministério.",

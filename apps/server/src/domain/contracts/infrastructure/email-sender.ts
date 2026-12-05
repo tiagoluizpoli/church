@@ -362,6 +362,10 @@ export interface MinistryAddedEmail {
   ministryAccessLevel: MinistryAccessLevel;
   /** By name; named only at `volunteer` level. */
   roleNames: string[];
+  /** Checks the add opened, one line each; empty when none. */
+  openChecks: { cycleName: string }[];
+  /** Published Schedules of unended Cycles, one line each; empty when none. */
+  publishedSchedules: { cycleName: string }[];
   /** Início. */
   actionUrl: string;
 }

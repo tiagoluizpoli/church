@@ -250,6 +250,8 @@ export function registerChurchSinks({
         actorName: data.actorName,
         ministryAccessLevel: data.ministryAccessLevel,
         roleNames: data.roleNames,
+        openChecks: data.openChecks ?? [],
+        publishedSchedules: data.publishedSchedules ?? [],
         actionUrl: data.actionUrl,
       }),
       // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

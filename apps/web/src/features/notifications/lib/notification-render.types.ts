@@ -24,6 +24,11 @@ export interface RenderedNotification {
   actionLabel?: string;
 }
 
+export type MinistryAddedData = Extract<
+  GetNotifications200ItemsItem,
+  { kind: 'ministry_added' }
+>['data'];
+
 export type MinistryInvitationData = Extract<
   GetNotifications200ItemsItem,
   { kind: 'ministry_invitation' }

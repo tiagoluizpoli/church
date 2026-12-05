@@ -73,6 +73,11 @@ export const addMinistryMemberResponseSchema = z.object({
   ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
   /** Ordered by name then id. */
   roles: z.array(memberRoleSchema),
+  notificationPending: z
+    .boolean()
+    .describe(
+      'Whether the person added gets a Notification: false when the caller added themselves.',
+    ),
 });
 
 export const ministryCandidatesQuerystringSchema = z.object({

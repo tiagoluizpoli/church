@@ -16,6 +16,7 @@ describe('notification kinds', () => {
       'cycle_ready_to_prepare',
       'event_cancelled',
       'event_changed',
+      'ministry_added',
       'ministry_invitation',
       'ministry_leader_level_changed',
       'ministry_removed',
@@ -296,6 +297,73 @@ describe('Leader level changed kind', () => {
         withoutName,
       ),
     ).toThrow();
+  });
+});
+
+describe('Added to a Ministry kind', () => {
+  const identity = { churchLogoUrl: null, churchAccent: '#112233' };
+  const ids = {
+    membershipId: '55555555-5555-4555-8555-555555555555',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+  };
+  const actorId = 'user-ada';
+
+  it('enqueues identifiers only, never display facts', () => {
+    expect(
+      notificationRequestDataSchemas.ministry_added.parse({
+        ...ids,
+        actorId,
+        ministryName: 'Louvor',
+        actorName: 'Ada',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Vocal'],
+        ...identity,
+      }),
+    ).toEqual({ ...ids, actorId, ...identity });
+    expect(() =>
+      notificationRequestDataSchemas.ministry_added.parse({ ...ids, actorId }),
+    ).toThrow();
+    expect(() =>
+      notificationRequestDataSchemas.ministry_added.parse({
+        ...ids,
+        ...identity,
+      }),
+    ).toThrow();
+  });
+
+  it('stores the Ministry, the adder, the level and the Role names resolved at delivery', () => {
+    const stored = {
+      ...ids,
+      ministryName: 'Louvor',
+      actorName: 'Ada',
+      ministryAccessLevel: 'volunteer',
+      roleNames: ['Vocal', 'Violão'],
+    };
+    expect(notificationKindDataSchemas.ministry_added.parse(stored)).toEqual(
+      stored,
+    );
+    expect(
+      notificationDeliveryFactsSchemas.ministry_added.parse({
+        ...stored,
+        churchName: 'Igreja',
+        actionUrl: 'https://app.church.test/app',
+      }),
+    ).toEqual({
+      ...stored,
+      churchName: 'Igreja',
+      actionUrl: 'https://app.church.test/app',
+    });
+    for (const missing of [
+      'actorName',
+      'ministryName',
+      'ministryAccessLevel',
+      'roleNames',
+    ] as const) {
+      const { [missing]: _gone, ...partial } = stored;
+      expect(() =>
+        notificationKindDataSchemas.ministry_added.parse(partial),
+      ).toThrow();
+    }
   });
 });
 

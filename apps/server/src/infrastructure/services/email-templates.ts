@@ -30,6 +30,7 @@ import type {
   EventMoveImpactLineInput,
   InvitationContentInput,
   MemberNotificationContentInput,
+  MinistryAddedContentInput,
   MinistryLeaderLevelChangedContentInput,
   MinistryOfferContentInput,
   MinistryOfferLinesInput,
@@ -166,6 +167,13 @@ export function prepareEmail({
         locale,
         from: sender(payload.churchName),
         content: ministryRemovedContent({ payload, locale }),
+      });
+    case 'ministry.added':
+      return layoutEmail({
+        payload,
+        locale,
+        from: sender(payload.churchName),
+        content: ministryAddedContent({ payload, locale }),
       });
     case 'ministry.leader-level-changed':
       return layoutEmail({
@@ -789,6 +797,50 @@ function swapRequestPlacedContent({
       : [shiftLine],
     action: {
       label: m.notification_swap_request_placed_action({}, options),
+      url: payload.actionUrl,
+    },
+    footer: m.email_footer_membership(
+      { churchName: payload.churchName },
+      options,
+    ),
+  };
+}
+
+/** Added to a Ministry on the bell's catalog keys: who added them, as leader or with which Roles, Início. */
+function ministryAddedContent({
+  payload,
+  locale,
+}: MinistryAddedContentInput): EmailContent {
+  const options = { locale };
+  const firstName = payload.recipientFirstName.trim();
+  const title = m.notification_ministry_added_title(
+    { ministryName: payload.ministryName },
+    options,
+  );
+  const { actorName, roleNames } = payload;
+  const addedLine =
+    payload.ministryAccessLevel === 'leader'
+      ? m.notification_ministry_added_body_leader({ actorName }, options)
+      : roleNames.length > 0
+        ? m.notification_ministry_added_body_roles(
+            {
+              actorName,
+              roleNames: new Intl.ListFormat(locale, {
+                type: 'conjunction',
+              }).format(roleNames),
+            },
+            options,
+          )
+        : m.notification_ministry_added_body_volunteer({ actorName }, options);
+  return {
+    subject: title,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: title,
+    facts: [addedLine],
+    action: {
+      label: m.notification_ministry_added_action({}, options),
       url: payload.actionUrl,
     },
     footer: m.email_footer_membership(

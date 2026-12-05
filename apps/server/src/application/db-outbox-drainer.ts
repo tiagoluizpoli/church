@@ -19,6 +19,7 @@ import type {
   FailTerminallyInput,
   IOutboxDrainer,
   LoadDeliveryFactsInput,
+  LoadMinistryAddedFactsInput,
   LoadMinistryLeaderLevelChangedFactsInput,
   LoadMinistryRemovedFactsInput,
   LoadPendingInvitationFactsInput,
@@ -46,6 +47,7 @@ import type {
 import type { ErrorReporter } from '../domain/contracts/infrastructure/error-reporter';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type {
   ChannelOutcomes,
   OutboxRepository,
@@ -56,6 +58,7 @@ import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
 import { EmailSendError } from '../domain/errors/email-send-error';
 import {
+  type MinistryAddedDeliveryFacts,
   type MinistryInvitationDeliveryFacts,
   type MinistryLeaderLevelChangedDeliveryFacts,
   type MinistryRemovedDeliveryFacts,
@@ -86,6 +89,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private readonly churchRepository: ChurchRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly roleRepository: RoleRepository;
+  private readonly membershipRepository: MinistryMembershipRepository;
   private readonly volunteerTransferRepository: VolunteerTransferRepository;
   private readonly emailSender: EmailSender;
   private readonly notifier: ChurchNotifier;
@@ -104,6 +108,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     churchRepository,
     ministryRepository,
     roleRepository,
+    membershipRepository,
     volunteerTransferRepository,
     emailSender,
     notifier,
@@ -121,6 +126,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     this.churchRepository = churchRepository;
     this.ministryRepository = ministryRepository;
     this.roleRepository = roleRepository;
+    this.membershipRepository = membershipRepository;
     this.volunteerTransferRepository = volunteerTransferRepository;
     this.emailSender = emailSender;
     this.notifier = notifier;
@@ -476,6 +482,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       case 'transfer_ministry_digest':
       case 'transfer_leaderless_ministry':
         return this.loadTransferDigestFacts({ churchId, to, request });
+      case 'ministry_added':
+        return this.loadMinistryAddedFacts({ churchId, data: request.data });
       case 'ministry_removed':
         return this.loadMinistryRemovedFacts({ churchId, data: request.data });
       case 'ministry_leader_level_changed':
@@ -504,6 +512,46 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         ministryId: ministry.id,
         ministryName: ministry.name,
         ministryAccessLevel: data.ministryAccessLevel,
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The Ministry, the adder and the membership's level and Roles, read now;
+   * `null` when any is gone, so nothing is ever invented.
+   */
+  private async loadMinistryAddedFacts({
+    churchId,
+    data,
+  }: LoadMinistryAddedFactsInput): Promise<MinistryAddedDeliveryFacts | null> {
+    try {
+      const [church, ministry, actorName, standing] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+        this.churchRepository.findUserName({
+          userId: UserId.from(data.actorId),
+        }),
+        this.membershipRepository.findStanding({
+          churchId,
+          membershipId: data.membershipId,
+        }),
+      ]);
+      if (actorName === null || !standing) return null;
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        actorName,
+        ministryAccessLevel: standing.ministryAccessLevel,
+        roleNames: standing.roleNames,
         churchName: church.name,
         actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
       };

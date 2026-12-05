@@ -64,6 +64,7 @@ function createDrainer(): DbOutboxDrainer {
     churchRepository: churchRepository as never,
     ministryRepository: ministryRepository as never,
     roleRepository: roleRepository as never,
+    membershipRepository: {} as never,
     volunteerTransferRepository: volunteerTransferRepository as never,
     emailSender: emailSender as never,
     notifier: { send: vi.fn() },

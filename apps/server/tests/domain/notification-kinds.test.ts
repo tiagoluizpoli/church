@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
   type ChurchScopedRequestSchemas,
   NOTIFICATION_KIND_OPTIONS,
+  notificationDeliveryFactsSchemas,
+  notificationKindDataSchemas,
   notificationRequestDataSchemas,
 } from '@/domain/notification-kinds';
 
@@ -19,6 +21,8 @@ describe('notification kinds', () => {
       'schedule_updated',
       'swap_request',
       'swap_request_answered',
+      'swap_request_covered',
+      'swap_request_placed',
     ]);
     for (const dropped of [
       'assignment_added',
@@ -73,6 +77,96 @@ describe('notification kinds', () => {
         ministryIds: ['Worship'],
       }),
     ).toThrow();
+  });
+});
+
+describe('Swap request cover kinds', () => {
+  const identity = { churchLogoUrl: null, churchAccent: '#112233' };
+  const shift = {
+    eventTitle: 'Culto',
+    roleName: 'Violão',
+    sectorName: 'Palco',
+    startsAt: '2026-12-13T13:30:00.000Z',
+    endsAt: '2026-12-13T15:00:00.000Z',
+  };
+  const covered = {
+    swapRequestId: '33333333-3333-4333-8333-333333333333',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+    ministryName: 'Louvor',
+    leaderName: 'Lídia',
+    churchTimezone: 'America/Sao_Paulo',
+    shift,
+  };
+  const placed = {
+    assignmentId: '44444444-4444-4444-8444-444444444444',
+    ministryId: '22222222-2222-4222-8222-222222222222',
+    ministryName: 'Louvor',
+    churchTimezone: 'America/Sao_Paulo',
+    shift,
+  };
+
+  it('freezes the covered requester facts, with the leader message optional', () => {
+    expect(
+      notificationRequestDataSchemas.swap_request_covered.parse({
+        ...covered,
+        churchName: 'Igreja',
+        ...identity,
+      }),
+    ).toEqual({ ...covered, churchName: 'Igreja', ...identity });
+    expect(
+      notificationKindDataSchemas.swap_request_covered.parse({
+        ...covered,
+        message: 'Obrigada por avisar',
+      }),
+    ).toEqual({ ...covered, message: 'Obrigada por avisar' });
+    // The Church identity is stamped on every enqueue.
+    expect(() =>
+      notificationRequestDataSchemas.swap_request_covered.parse({
+        ...covered,
+        churchName: 'Igreja',
+      }),
+    ).toThrow();
+    const { leaderName: _leader, ...withoutLeader } = covered;
+    expect(() =>
+      notificationKindDataSchemas.swap_request_covered.parse(withoutLeader),
+    ).toThrow();
+  });
+
+  it('freezes the newly placed facts and never carries who was replaced', () => {
+    expect(
+      notificationRequestDataSchemas.swap_request_placed.parse({
+        ...placed,
+        message: 'Bem-vinda',
+        churchName: 'Igreja',
+        ...identity,
+      }),
+    ).toEqual({
+      ...placed,
+      message: 'Bem-vinda',
+      churchName: 'Igreja',
+      ...identity,
+    });
+    const leaked = {
+      ...placed,
+      volunteerName: 'Fábio',
+      requesterName: 'Fábio',
+      replacedVolunteerName: 'Fábio',
+      leaderName: 'Lídia',
+    };
+    expect(
+      notificationKindDataSchemas.swap_request_placed.parse(leaked),
+    ).toEqual(placed);
+    expect(
+      notificationDeliveryFactsSchemas.swap_request_placed.parse({
+        ...leaked,
+        churchName: 'Igreja',
+        actionUrl: 'https://app.church.test/app/my-schedule/x',
+      }),
+    ).toEqual({
+      ...placed,
+      churchName: 'Igreja',
+      actionUrl: 'https://app.church.test/app/my-schedule/x',
+    });
   });
 });
 

@@ -51,8 +51,6 @@
   "apps/web/src/features/notifications/components/notifications-inbox-section.tsx": 7,
   "apps/web/src/features/notifications/hooks/use-notification-inbox.ts": 8,
   "apps/web/src/features/notifications/lib/notification-cache.ts": 3,
-  "apps/web/src/features/notifications/lib/notification-navigation.ts": 3,
-  "apps/web/src/features/notifications/lib/notification-render.ts": 12,
   "apps/web/src/features/people/authority-refresh.ts": 2,
   "apps/web/src/features/people/components/church-access-control.tsx": 2,
   "apps/web/src/features/people/components/member-detail-page.tsx": 2,

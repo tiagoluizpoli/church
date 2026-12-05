@@ -430,6 +430,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       case 'schedule_published':
       case 'schedule_updated':
       case 'event_cancelled':
+      case 'swap_request_covered':
         return {
           ...request.data,
           actionUrl: webLink({
@@ -458,6 +459,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         };
       }
       case 'swap_request_answered':
+      case 'swap_request_placed':
         return {
           ...request.data,
           actionUrl: webLink({

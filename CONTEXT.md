@@ -18,9 +18,9 @@ _Avoid_: Account, Person (for the login), member
 The root tenant representing a distinct congregation or local church body.
 _Avoid_: Organization, tenant, customer
 
-**Church Settings** (pt-BR: Configurações da igreja):
-The information a ChurchAdmin keeps about their Church, chiefly the identity it presents wherever it appears, in the app and in every communication: its name, Church Slug, logo, website, accent colour, Church Contacts, Social Links and Church Legal Profile. Only a ChurchAdmin may view or change it. The Church Timezone is not part of it.
-_Avoid_: Church profile, organization settings, church config
+**Church Identity** (pt-BR: Identidade da igreja):
+The identity a ChurchAdmin keeps for their Church, which it presents wherever it appears, in the app and in every communication: its name, Church Slug, logo, website, accent colour, Church Contacts, Social Links and Church Legal Profile. Only a ChurchAdmin may view or change it. The Church Timezone is not part of it.
+_Avoid_: Church Settings, Configurações da igreja, Church profile, organization settings, church config
 
 **Church Slug** (pt-BR: Link da igreja):
 The Church's short, unique handle used only in its web addresses. It is first derived from the name, and a ChurchAdmin may change it afterwards; renaming the Church never changes it. A slug a Church has given up stays reserved to that Church for good, so an old link can never lead to another Church. Words the platform keeps for its own pages (such as `app`, `login` or `invitations`) can never be a Church Slug. Lasting references such as printed codes use the Church itself, never its slug.

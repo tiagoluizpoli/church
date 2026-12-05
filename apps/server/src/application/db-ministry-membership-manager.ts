@@ -218,6 +218,22 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         changedAt: changedAtDate,
         tx,
       });
+      // Only a real level change by someone else is told; Roles alone tell no one.
+      if (
+        accessLevel !== target.ministryAccessLevel &&
+        target.subjectUserId !== actorId
+      ) {
+        await this.notifications.enqueue({
+          tx,
+          kind: 'ministry_leader_level_changed',
+          to: [{ userId: target.subjectUserId, churchId }],
+          data: {
+            membershipId,
+            ministryId: target.ministryId,
+            ministryAccessLevel: accessLevel,
+          },
+        });
+      }
       const roles = await this.membershipRepository.listRoles({
         churchId,
         membershipId,

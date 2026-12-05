@@ -28,6 +28,8 @@ describe('deployment compose', () => {
     'TRACE_SAMPLE_RATE',
     'SENTRY_DSN',
     'ERROR_REPORTING_ENABLED',
+    // #1440: the undo window's length, set per environment in Dokploy.
+    'UNDO_WINDOW_SECONDS',
   ])('passes the optional %s through to the server', (name) => {
     expect(compose.services.server?.environment?.[name]).toBe(`\${${name}:-}`);
   });

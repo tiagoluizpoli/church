@@ -1,5 +1,5 @@
 {
-  "id": "b0f4f2a7-0991-4b09-adca-81f55e738b68",
+  "id": "7080e65e-42bc-433c-af44-1bf2f29ff1e2",
   "prevId": "5adc4879-a104-4406-bd3c-f49ba60abfe8",
   "version": "7",
   "dialect": "postgresql",
@@ -3909,6 +3909,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "undo_key": {
+          "name": "undo_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3937,6 +3943,22 @@
           ],
           "isUnique": false,
           "where": "\"outbox_message\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "outbox_message_undo_key_idx": {
+          "name": "outbox_message_undo_key_idx",
+          "columns": [
+            {
+              "expression": "undo_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"outbox_message\".\"undo_key\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6576,18 +6598,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "looking_by": {
-          "name": "looking_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "looking_since": {
-          "name": "looking_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -6656,19 +6666,6 @@
           "tableTo": "user",
           "columnsFrom": [
             "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "swap_request_looking_by_user_id_fk": {
-          "name": "swap_request_looking_by_user_id_fk",
-          "tableFrom": "swap_request",
-          "tableTo": "user",
-          "columnsFrom": [
-            "looking_by"
           ],
           "columnsTo": [
             "id"

@@ -53,6 +53,7 @@ import { Route as AppActiveChurchMinistriesMinistryIdUsualSetupIndexRouteImport 
 import { Route as AppActiveChurchPlanningAdminCyclesCycleIdIndexRouteImport } from './routes/app/_active-church/_planning-admin/cycles/$cycleId/index'
 import { Route as AppActiveChurchSchedulesMinistryIdCycleIdAssignRouteImport } from './routes/app/_active-church/schedules/$ministryId/$cycleId/assign'
 import { Route as AppActiveChurchSchedulesMinistryIdCycleIdPrepareRouteImport } from './routes/app/_active-church/schedules/$ministryId/$cycleId/_prepare'
+import { Route as AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRouteImport } from './routes/app/_active-church/people/invitations_.$invitationKind.$invitationId'
 import { Route as AppActiveChurchMinistriesMinistryIdUsualSetupBlockIdRouteImport } from './routes/app/_active-church/ministries/$ministryId/usual-setup/$blockId'
 import { Route as AppActiveChurchSchedulesMinistryIdCycleIdPrepareIndexRouteImport } from './routes/app/_active-church/schedules/$ministryId/$cycleId/_prepare/index'
 import { Route as AppActiveChurchPlanningAdminCyclesCycleIdEventsNewRouteImport } from './routes/app/_active-church/_planning-admin/cycles/$cycleId/events/new'
@@ -310,6 +311,12 @@ const AppActiveChurchSchedulesMinistryIdCycleIdPrepareRoute =
     path: '/$ministryId/$cycleId',
     getParentRoute: () => AppActiveChurchSchedulesRoute,
   } as any)
+const AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute =
+  AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRouteImport.update({
+    id: '/people/invitations_/$invitationKind/$invitationId',
+    path: '/people/invitations/$invitationKind/$invitationId',
+    getParentRoute: () => AppActiveChurchRoute,
+  } as any)
 const AppActiveChurchMinistriesMinistryIdUsualSetupBlockIdRoute =
   AppActiveChurchMinistriesMinistryIdUsualSetupBlockIdRouteImport.update({
     id: '/usual-setup/$blockId',
@@ -384,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/app/cycles/': typeof AppActiveChurchPlanningAdminCyclesIndexRoute
   '/app/ministries/$ministryId/': typeof AppActiveChurchMinistriesMinistryIdIndexRoute
   '/app/ministries/$ministryId/usual-setup/$blockId': typeof AppActiveChurchMinistriesMinistryIdUsualSetupBlockIdRoute
+  '/app/people/invitations/$invitationKind/$invitationId': typeof AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute
   '/app/schedules/$ministryId/$cycleId': typeof AppActiveChurchSchedulesMinistryIdCycleIdPrepareRouteWithChildren
   '/app/schedules/$ministryId/$cycleId/assign': typeof AppActiveChurchSchedulesMinistryIdCycleIdAssignRoute
   '/app/cycles/$cycleId/': typeof AppActiveChurchPlanningAdminCyclesCycleIdIndexRoute
@@ -430,6 +438,7 @@ export interface FileRoutesByTo {
   '/app/cycles': typeof AppActiveChurchPlanningAdminCyclesIndexRoute
   '/app/ministries/$ministryId': typeof AppActiveChurchMinistriesMinistryIdIndexRoute
   '/app/ministries/$ministryId/usual-setup/$blockId': typeof AppActiveChurchMinistriesMinistryIdUsualSetupBlockIdRoute
+  '/app/people/invitations/$invitationKind/$invitationId': typeof AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute
   '/app/schedules/$ministryId/$cycleId/assign': typeof AppActiveChurchSchedulesMinistryIdCycleIdAssignRoute
   '/app/cycles/$cycleId': typeof AppActiveChurchPlanningAdminCyclesCycleIdIndexRoute
   '/app/ministries/$ministryId/usual-setup': typeof AppActiveChurchMinistriesMinistryIdUsualSetupIndexRoute
@@ -481,6 +490,7 @@ export interface FileRoutesById {
   '/app/_active-church/_planning-admin/cycles/': typeof AppActiveChurchPlanningAdminCyclesIndexRoute
   '/app/_active-church/ministries/$ministryId/': typeof AppActiveChurchMinistriesMinistryIdIndexRoute
   '/app/_active-church/ministries/$ministryId/usual-setup/$blockId': typeof AppActiveChurchMinistriesMinistryIdUsualSetupBlockIdRoute
+  '/app/_active-church/people/invitations_/$invitationKind/$invitationId': typeof AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute
   '/app/_active-church/schedules/$ministryId/$cycleId/_prepare': typeof AppActiveChurchSchedulesMinistryIdCycleIdPrepareRouteWithChildren
   '/app/_active-church/schedules/$ministryId/$cycleId/assign': typeof AppActiveChurchSchedulesMinistryIdCycleIdAssignRoute
   '/app/_active-church/_planning-admin/cycles/$cycleId/': typeof AppActiveChurchPlanningAdminCyclesCycleIdIndexRoute
@@ -532,6 +542,7 @@ export interface FileRouteTypes {
     | '/app/cycles/'
     | '/app/ministries/$ministryId/'
     | '/app/ministries/$ministryId/usual-setup/$blockId'
+    | '/app/people/invitations/$invitationKind/$invitationId'
     | '/app/schedules/$ministryId/$cycleId'
     | '/app/schedules/$ministryId/$cycleId/assign'
     | '/app/cycles/$cycleId/'
@@ -578,6 +589,7 @@ export interface FileRouteTypes {
     | '/app/cycles'
     | '/app/ministries/$ministryId'
     | '/app/ministries/$ministryId/usual-setup/$blockId'
+    | '/app/people/invitations/$invitationKind/$invitationId'
     | '/app/schedules/$ministryId/$cycleId/assign'
     | '/app/cycles/$cycleId'
     | '/app/ministries/$ministryId/usual-setup'
@@ -628,6 +640,7 @@ export interface FileRouteTypes {
     | '/app/_active-church/_planning-admin/cycles/'
     | '/app/_active-church/ministries/$ministryId/'
     | '/app/_active-church/ministries/$ministryId/usual-setup/$blockId'
+    | '/app/_active-church/people/invitations_/$invitationKind/$invitationId'
     | '/app/_active-church/schedules/$ministryId/$cycleId/_prepare'
     | '/app/_active-church/schedules/$ministryId/$cycleId/assign'
     | '/app/_active-church/_planning-admin/cycles/$cycleId/'
@@ -958,6 +971,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppActiveChurchSchedulesMinistryIdCycleIdPrepareRouteImport
       parentRoute: typeof AppActiveChurchSchedulesRoute
     }
+    '/app/_active-church/people/invitations_/$invitationKind/$invitationId': {
+      id: '/app/_active-church/people/invitations_/$invitationKind/$invitationId'
+      path: '/people/invitations/$invitationKind/$invitationId'
+      fullPath: '/app/people/invitations/$invitationKind/$invitationId'
+      preLoaderRoute: typeof AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRouteImport
+      parentRoute: typeof AppActiveChurchRoute
+    }
     '/app/_active-church/ministries/$ministryId/usual-setup/$blockId': {
       id: '/app/_active-church/ministries/$ministryId/usual-setup/$blockId'
       path: '/usual-setup/$blockId'
@@ -1132,6 +1152,7 @@ interface AppActiveChurchRouteChildren {
   AppActiveChurchMyScheduleIndexRoute: typeof AppActiveChurchMyScheduleIndexRoute
   AppActiveChurchPeopleIndexRoute: typeof AppActiveChurchPeopleIndexRoute
   AppActiveChurchMyScheduleMinistryIdCycleIdRoute: typeof AppActiveChurchMyScheduleMinistryIdCycleIdRoute
+  AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute: typeof AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute
 }
 
 const AppActiveChurchRouteChildren: AppActiveChurchRouteChildren = {
@@ -1156,6 +1177,8 @@ const AppActiveChurchRouteChildren: AppActiveChurchRouteChildren = {
   AppActiveChurchPeopleIndexRoute: AppActiveChurchPeopleIndexRoute,
   AppActiveChurchMyScheduleMinistryIdCycleIdRoute:
     AppActiveChurchMyScheduleMinistryIdCycleIdRoute,
+  AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute:
+    AppActiveChurchPeopleInvitationsInvitationKindInvitationIdRoute,
 }
 
 const AppActiveChurchRouteWithChildren = AppActiveChurchRoute._addFileChildren(

@@ -150,6 +150,10 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
         roles: [worship.roles.usher.name],
         pickMinistry: false,
       });
+      const volunteerOffer = await findListedInvitation({
+        request: leaderPage.request,
+        email: journey.volunteerEmail,
+      });
       // The Volunteer joins from the link their own captured T1 carries.
       const volunteerPath = await fetchEmailedJoiningPath({
         request: page.request,
@@ -174,32 +178,28 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       });
       expect(options.map((option) => option.id)).toEqual([worship.id]);
 
-      // The leader's history now shows the Volunteer's accepted offer and Role.
+      // Accepted offers are people now: the leader's Convites no longer lists it.
       await leaderPage.goto('/app/people/invitations');
-      await leaderPage
-        .getByRole('combobox', { name: m.invitations_filter_status({}, PT) })
-        .click();
-      await leaderPage
-        .getByRole('option', { name: m.invitations_status_accepted({}, PT) })
-        .click();
-      const row = leaderPage.getByRole('row').filter({
-        hasText: journey.volunteerEmail,
-      });
-      await expect(row).toContainText(m.invitations_status_accepted({}, PT));
-      // The Role sits in the row's expandable details.
-      await row
-        .getByRole('button', {
-          name: m.invitations_expand_label(
-            { email: journey.volunteerEmail },
-            PT,
-          ),
-        })
-        .click();
       await expect(
-        leaderPage.getByRole('grid', {
-          name: m.invitations_list_label({}, PT),
+        leaderPage.getByText(m.invitations_empty({}, PT)),
+      ).toBeVisible();
+      await expect(leaderPage.getByText(journey.volunteerEmail)).toHaveCount(0);
+      // A stored link still opens the accepted invitation read-only, with its Role.
+      await leaderPage.goto(
+        `/app/people/invitations/ministry/${volunteerOffer.id}`,
+      );
+      const facts = leaderPage.getByRole('region', {
+        name: m.invitation_page_facts_label({}, PT),
+      });
+      await expect(facts).toContainText(worship.roles.usher.name);
+      await expect(
+        leaderPage.getByText(m.invitations_status_accepted({}, PT), {
+          exact: true,
         }),
-      ).toContainText(worship.roles.usher.name);
+      ).toBeVisible();
+      await expect(
+        leaderPage.getByRole('button', { name: m.invitations_revoke({}, PT) }),
+      ).toHaveCount(0);
     } finally {
       await leaderContext.close();
       await volunteerContext.close();

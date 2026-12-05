@@ -35,6 +35,7 @@ import type {
   ISetupProgressManager,
   ISwapRequestListManager,
   ISwapRequestManager,
+  IUndoWindows,
   IUsualSetupManager,
   IVolunteerManager,
   IVolunteerTransferManager,
@@ -173,6 +174,9 @@ export interface CompositionRootDependencies {
   redemptionManager: IRedemptionManager;
   volunteerTransferManager: IVolunteerTransferManager;
   outboxDrainer: IOutboxDrainer;
+  /** The shared undo window (UI: Desfazer) every undoable action holds its
+   * Notifications under and its undo endpoint cancels. */
+  undoWindows: IUndoWindows;
   prepareManager: IPrepareManager;
   usualSetupManager: IUsualSetupManager;
   scheduleBuilderReader: IScheduleBuilderReader;

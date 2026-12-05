@@ -1,8 +1,11 @@
 import type { AuthorityActor } from '../../authority/types';
 import type { ChurchId, UserId } from '../../branded-ids';
 import type {
+  InvitationDetail,
   InvitationListFilters,
+  InvitationListKind,
   InvitationListPage,
+  InvitationListRow,
   InvitationListScope,
 } from '../../entities/invitation-list-item';
 import type { IAuthorityManager } from './authority-manager';
@@ -21,8 +24,19 @@ export interface ListInvitationsRequest {
   limit?: number;
 }
 
+export interface GetInvitationRequest
+  extends Pick<
+    ListInvitationsRequest,
+    'churchId' | 'userId' | 'actor' | 'scope'
+  > {
+  kind: InvitationListKind;
+  id: string;
+}
+
 export interface IInvitationListManager {
   list(input: ListInvitationsRequest): Promise<InvitationListPage>;
+  /** Undefined when missing, other-Church or outside the scope, so none can be told apart. */
+  get(input: GetInvitationRequest): Promise<InvitationDetail | undefined>;
 }
 
 export interface DbInvitationListManagerDependencies {
@@ -31,3 +45,19 @@ export interface DbInvitationListManagerDependencies {
   /** Page size when the caller names none (validated central config). */
   defaultPageSize: number;
 }
+
+/** What deciding a row's actions reads from it. */
+export type ActionableRow = Pick<
+  InvitationListRow,
+  'kind' | 'ministryId' | 'ministryAccessLevel' | 'status' | 'parentPending'
+>;
+
+export interface WithActionsInput<R extends ActionableRow>
+  extends Pick<ListInvitationsRequest, 'churchId' | 'userId' | 'actor'> {
+  rows: R[];
+}
+
+export type WithActions<R extends ActionableRow> = Omit<R, 'parentPending'> & {
+  canResend: boolean;
+  canRevoke: boolean;
+};

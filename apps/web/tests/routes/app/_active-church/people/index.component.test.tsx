@@ -100,7 +100,7 @@ beforeEach(() => {
   listInvitations.mockResolvedValue({
     items: [],
     options: { ministries: [], invitedAs: [] },
-    counts: { pending: 4, expired: 6, accepted: 0, declined: 0, revoked: 0 },
+    counts: { pending: 4, expired: 6, closed: 0 },
   });
 });
 
@@ -319,38 +319,93 @@ describe('People directory', () => {
     );
   });
 
-  it('round-trips the without-Ministry filter through the URL and the select', async () => {
+  it('round-trips the one Ministry select in its three forms through the URL', async () => {
     const user = userEvent.setup();
     listPeople.mockResolvedValue(page([person({})]));
 
-    renderPeople('/app/people?withoutMinistry=true&access=owner');
+    const { router } = renderPeople('/app/people?ministryId=none');
 
     await rows();
-    expect(listPeople).toHaveBeenCalledWith({ withoutMinistry: 'true' });
+    expect(listPeople).toHaveBeenCalledWith({ ministryId: 'none' });
+    const filters = screen.getByRole('form', {
+      name: m.people_filters_label(),
+    });
     expect(
-      screen.getByLabelText(m.people_filter_membership()),
-    ).toHaveTextContent(m.people_stat_without_ministry());
+      within(filters)
+        .getAllByRole('combobox')
+        .map((select) => select.id),
+    ).toEqual(['people-filter-ministry', 'people-filter-access']);
+    const ministry = () => screen.getByLabelText(m.people_filter_ministry());
+    expect(ministry()).toHaveTextContent('Sem ministério');
 
-    await user.click(screen.getByLabelText(m.people_filter_membership()));
+    await user.click(ministry());
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual(['Todos os ministérios', 'Sem ministério', 'Kids', 'Worship']);
+    await user.click(screen.getByRole('option', { name: 'Kids' }));
+    await waitFor(() =>
+      expect(listPeople).toHaveBeenLastCalledWith({ ministryId: KIDS_ID }),
+    );
+    expect(router.state.location.search).toEqual({ ministryId: KIDS_ID });
+    expect(ministry()).toHaveTextContent('Kids');
+
+    await user.click(ministry());
     await user.click(
-      await screen.findByRole('option', { name: m.invitations_filter_any() }),
+      await screen.findByRole('option', { name: 'Todos os ministérios' }),
     );
     await waitFor(() => expect(listPeople).toHaveBeenLastCalledWith({}));
+    expect(router.state.location.search).toEqual({});
+    expect(ministry()).toHaveTextContent('Todos os ministérios');
 
-    await user.click(screen.getByLabelText(m.people_filter_membership()));
+    await user.click(ministry());
     await user.click(
-      await screen.findByRole('option', {
-        name: m.people_stat_without_ministry(),
-      }),
+      await screen.findByRole('option', { name: 'Sem ministério' }),
     );
     await waitFor(() =>
-      expect(listPeople).toHaveBeenLastCalledWith({ withoutMinistry: 'true' }),
+      expect(listPeople).toHaveBeenLastCalledWith({ ministryId: 'none' }),
+    );
+    expect(router.state.location.search).toEqual({ ministryId: 'none' });
+  });
+
+  it('never offers a Ministry leader Sem ministério', async () => {
+    const user = userEvent.setup();
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ ledMinistries: 2 }),
+    );
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+    await rows();
+    await user.click(screen.getByLabelText(m.people_filter_ministry()));
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual(['Todos os ministérios', 'Kids', 'Worship']);
+  });
+
+  it('ignores a stale withoutMinistry param and loads unfiltered', async () => {
+    listPeople.mockResolvedValue(page([person({})]));
+
+    const { router } = renderPeople('/app/people?withoutMinistry=true');
+
+    await rows();
+    expect(listPeople).toHaveBeenCalledWith({});
+    expect(listPeople).not.toHaveBeenCalledWith(
+      expect.objectContaining({ withoutMinistry: expect.anything() }),
+    );
+    expect(screen.getByLabelText(m.people_filter_ministry())).toHaveTextContent(
+      'Todos os ministérios',
+    );
+    await userEvent
+      .setup()
+      .type(screen.getByLabelText(m.people_filter_search()), 'ana');
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ search: 'ana' }),
     );
   });
 
-  it('drops a malformed without-Ministry value', async () => {
+  it('drops a malformed Ministry value', async () => {
     listPeople.mockResolvedValue(page([person({})]));
-    renderPeople('/app/people?withoutMinistry=maybe');
+    renderPeople('/app/people?ministryId=None');
     await rows();
     expect(listPeople).toHaveBeenCalledWith({});
   });

@@ -281,7 +281,7 @@ describe('HomePage', () => {
     ).toBeVisible();
     expect(
       screen.getByRole('link', { name: m.home_priority_see_people() }),
-    ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+    ).toHaveAttribute('href', '/app/people?ministryId=none');
   });
 
   it("shows a leader's biggest gap in Priority with its share filled, and each Cycle's facts in the chart", async () => {
@@ -345,7 +345,7 @@ describe('HomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: /Pessoas sem ministério 3/ }),
-    ).toHaveAttribute('href', '/app/people?withoutMinistry=true');
+    ).toHaveAttribute('href', '/app/people?ministryId=none');
     expect(
       screen.getByRole('link', { name: /Convites pendentes 4/ }),
     ).toHaveAttribute('href', '/app/people/invitations?status=pending');
@@ -376,7 +376,7 @@ describe('HomePage', () => {
     vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
       items: [],
       options: { ministries: [], invitedAs: [] },
-      counts: { pending: 4, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+      counts: { pending: 4, expired: 0, closed: 0 },
     });
     vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
       ministries: [],
@@ -431,7 +431,7 @@ describe('HomePage', () => {
     vi.mocked(invitationsApi.listInvitations).mockResolvedValueOnce({
       items: [],
       options: { ministries: [], invitedAs: [] },
-      counts: { pending: 0, expired: 0, accepted: 0, declined: 0, revoked: 0 },
+      counts: { pending: 0, expired: 0, closed: 0 },
     });
     vi.mocked(adminApi.listMinistryDirectory).mockResolvedValueOnce({
       ministries: [],

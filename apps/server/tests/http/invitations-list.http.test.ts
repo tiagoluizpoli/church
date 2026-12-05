@@ -628,11 +628,11 @@ describe('GET /api/v1/invitations — row actions', () => {
   it('never offers resend on history', async () => {
     await ministryOffer({
       ministryId: fx.worshipId,
-      status: 'accepted',
+      status: 'rejected',
       inviteeUserId: fx.userIds.multiLeader,
     });
     signIn('admin');
-    const { items } = await list('?status=accepted');
+    const { items } = await list('?status=closed');
     expect(items.map((i) => i.canResend)).toEqual([false]);
     expect(items.map((i) => i.canRevoke)).toEqual([false]);
   });
@@ -1117,80 +1117,104 @@ describe('GET /api/v1/invitations — filters and history', () => {
     });
   });
 
-  it('defaults to Pending with expired badged and Expired holding only the exact-boundary offer', async () => {
+  it('defaults to Pending and Expired and never lists an accepted offer', async () => {
     signIn('admin');
-    const pending = (await list()).items;
-    expect(pending.map((r) => r.displayStatus).sort()).toEqual([
-      'expired',
-      'pending',
-      'pending',
+    const open = (await list()).items;
+    expect(open.map((r) => [r.email, r.displayStatus])).toEqual([
+      ['fresh@inv.test', 'pending'],
+      ['late@inv.test', 'expired'],
+      ['member@inv.test', 'pending'],
+    ]);
+    const pending = (await list('?status=pending')).items;
+    expect(pending.map((r) => r.email)).toEqual([
+      'fresh@inv.test',
+      'member@inv.test',
     ]);
     const expired = (await list('?status=expired')).items;
     expect(expired.map((r) => r.email)).toEqual(['late@inv.test']);
     expect(expired[0]?.status).toBe('pending');
+    const every = (await list('?status=pending,expired,closed')).items;
+    expect(every.some((r) => r.status === 'accepted')).toBe(false);
+    expect(every).toHaveLength(8);
   });
 
-  it('maps accepted, declined and revoked onto the storage words', async () => {
+  it('lists declined and revoked offers as Closed', async () => {
     signIn('admin');
-    const accepted = (await list('?status=accepted')).items;
-    expect(accepted.map((r) => [r.kind, r.displayStatus, r.status])).toEqual([
-      ['church', 'accepted', 'accepted'],
-      ['ministry', 'accepted', 'accepted'],
+    const closed = (await list('?status=closed')).items;
+    expect(
+      closed.map((r) => [r.kind, r.email, r.status, r.displayStatus]),
+    ).toEqual([
+      ['church', 'gone@inv.test', 'canceled', 'closed'],
+      ['church', 'old@inv.test', 'rejected', 'closed'],
+      ['church', 'no@inv.test', 'rejected', 'closed'],
+      ['ministry', 'member@inv.test', 'canceled', 'closed'],
+      ['ministry', 'volunteer@inv.test', 'rejected', 'closed'],
     ]);
-    const declined = (await list('?status=declined')).items;
-    expect(declined.map((r) => r.displayStatus)).toEqual([
-      'declined',
-      'declined',
-      'declined',
+  });
+
+  it('combines several statuses in one filter', async () => {
+    signIn('admin');
+    const emails = async (query: string) =>
+      (await list(query)).items.map((r) => r.email);
+    expect(await emails('?status=expired,closed')).toEqual([
+      'late@inv.test',
+      'gone@inv.test',
+      'old@inv.test',
+      'no@inv.test',
+      'member@inv.test',
+      'volunteer@inv.test',
     ]);
-    expect(declined.every((r) => r.status === 'rejected')).toBe(true);
-    const revoked = (await list('?status=revoked')).items;
-    expect(revoked.map((r) => [r.kind, r.displayStatus, r.status])).toEqual([
-      ['church', 'revoked', 'canceled'],
-      ['ministry', 'revoked', 'canceled'],
-    ]);
+    expect(await emails('?status=pending,closed')).toHaveLength(7);
+    expect(await emails('?status=closed,pending,closed')).toHaveLength(7);
+    expect(await emails('?status=pending,expired')).toEqual(await emails(''));
+  });
+
+  it.each([
+    'accepted',
+    'declined',
+    'revoked',
+    'any',
+    'pending,accepted',
+    '',
+    'pending,',
+  ])('refuses the status filter %j', async (status) => {
+    signIn('admin');
+    const { res } = await list(`?status=${status}`);
+    expect(res.statusCode).toBe(422);
   });
 
   it('combines status, Ministry, invited-as and case-insensitive email before paging', async () => {
     signIn('admin');
     expect(
-      (
-        await list(
-          `?status=accepted&ministryId=${fx.worshipId}&invitedAs=leader`,
-        )
-      ).items,
-    ).toHaveLength(1);
+      (await list(`?status=closed&ministryId=${fx.kidsId}&invitedAs=volunteer`))
+        .items,
+    ).toHaveLength(2);
     expect(
-      (
-        await list(
-          `?status=accepted&ministryId=${fx.worshipId}&invitedAs=volunteer`,
-        )
-      ).items,
+      (await list(`?status=closed&ministryId=${fx.kidsId}&invitedAs=leader`))
+        .items,
     ).toHaveLength(0);
     expect(
-      (await list('?status=accepted&invitedAs=admin')).items.map(
-        (r) => r.email,
-      ),
-    ).toEqual(['Done@Inv.test']);
-    expect((await list('?status=accepted&email=DONE@')).items).toHaveLength(1);
+      (await list('?status=closed&invitedAs=admin')).items.map((r) => r.email),
+    ).toEqual(['gone@inv.test', 'old@inv.test', 'no@inv.test']);
+    expect((await list('?status=closed&email=GONE@')).items).toHaveLength(1);
     // Ministry rows match the addressed user's email; wildcards are literal.
     expect(
-      (await list('?status=accepted&email=volunteer%40inv')).items,
+      (await list('?status=closed&email=volunteer%40inv')).items,
     ).toHaveLength(1);
-    expect((await list('?status=accepted&email=%25')).items).toHaveLength(0);
+    expect((await list('?status=closed&email=%25')).items).toHaveLength(0);
     // A Ministry filter excludes standalone Church grants.
     expect(
-      (await list(`?status=accepted&ministryId=${fx.worshipId}`)).items.every(
+      (await list(`?status=closed&ministryId=${fx.kidsId}`)).items.every(
         (r) => r.kind === 'ministry',
       ),
     ).toBe(true);
     // Filtering before the limit: the next page is of the filtered set only.
-    const first = await list('?status=declined&limit=2');
-    expect(first.items).toHaveLength(2);
+    const first = await list('?status=closed&limit=3');
+    expect(first.items).toHaveLength(3);
     const second = await list(
-      `?status=declined&limit=2&cursor=${first.body.nextCursor}`,
+      `?status=closed&limit=3&cursor=${first.body.nextCursor}`,
     );
-    expect(second.items).toHaveLength(1);
+    expect(second.items).toHaveLength(2);
     expect(second.body.nextCursor).toBeUndefined();
   });
 
@@ -1211,59 +1235,48 @@ describe('GET /api/v1/invitations — filters and history', () => {
       ['a%5Cb', 'a\\b@lit.test'],
     ] as const) {
       expect(
-        (await list(`?status=any&email=${email}`)).items.map((r) => r.email),
+        (await list(`?email=${email}`)).items.map((r) => r.email),
         email,
       ).toEqual([expected]);
     }
   });
 
-  it('lists every status with status=any across pages without repeats', async () => {
+  it('lists all three states across pages without repeats', async () => {
     signIn('admin');
-    const first = await list('?status=any&limit=4');
-    const second = await list(
-      `?status=any&limit=4&cursor=${first.body.nextCursor}`,
-    );
-    const third = await list(
-      `?status=any&limit=4&cursor=${second.body.nextCursor}`,
-    );
+    const all = '?status=pending,expired,closed&limit=3';
+    const first = await list(all);
+    const second = await list(`${all}&cursor=${first.body.nextCursor}`);
+    const third = await list(`${all}&cursor=${second.body.nextCursor}`);
     const items = [...first.items, ...second.items, ...third.items];
-    expect(items).toHaveLength(10);
+    expect(items).toHaveLength(8);
     expect(third.body.nextCursor).toBeUndefined();
     expect(new Set(items.map((r) => r.displayStatus))).toEqual(
-      new Set(['pending', 'expired', 'accepted', 'declined', 'revoked']),
+      new Set(['pending', 'expired', 'closed']),
     );
-    expect(new Set(items.map((r) => `${r.kind}:${r.id}`)).size).toBe(10);
+    expect(new Set(items.map((r) => `${r.kind}:${r.id}`)).size).toBe(8);
   });
 
   it('counts every status in the whole admin scope, ignoring filters and the cursor', async () => {
     signIn('admin');
-    const expected = {
-      pending: 2,
-      expired: 1,
-      accepted: 2,
-      declined: 3,
-      revoked: 2,
-    };
+    const expected = { pending: 2, expired: 1, closed: 5 };
     expect((await list()).body.counts).toEqual(expected);
     const filtered = await list(
-      `?status=declined&ministryId=${fx.kidsId}&email=nobody`,
+      `?status=closed&ministryId=${fx.kidsId}&email=nobody`,
     );
     expect(filtered.body.counts).toEqual(expected);
-    const first = await list('?status=any&limit=2');
+    const first = await list('?status=closed&limit=2');
     expect(
-      (await list(`?status=any&limit=2&cursor=${first.body.nextCursor}`)).body
-        .counts,
+      (await list(`?status=closed&limit=2&cursor=${first.body.nextCursor}`))
+        .body.counts,
     ).toEqual(expected);
   });
 
   it('counts only the offers a leader can see', async () => {
     signIn('worshipLeader');
-    expect((await list('?status=declined')).body.counts).toEqual({
+    expect((await list('?status=closed')).body.counts).toEqual({
       pending: 1,
       expired: 0,
-      accepted: 1,
-      declined: 0,
-      revoked: 0,
+      closed: 0,
     });
   });
 
@@ -1280,7 +1293,7 @@ describe('GET /api/v1/invitations — filters and history', () => {
     ).toEqual(['Kids', 'Worship']);
 
     signIn('worshipLeader');
-    const leader = (await list('?status=accepted')).body;
+    const leader = (await list('?status=pending,expired,closed')).body;
     expect(leader.options.invitedAs).toEqual(['leader', 'volunteer']);
     expect(
       leader.options.ministries.map((m: { name: string }) => m.name),
@@ -1290,7 +1303,7 @@ describe('GET /api/v1/invitations — filters and history', () => {
         (r: Row) => r.kind === 'ministry' && r.ministryId === fx.worshipId,
       ),
     ).toBe(true);
-    expect((await list('?status=accepted&invitedAs=admin')).items).toEqual([]);
+    expect((await list('?invitedAs=admin')).items).toEqual([]);
     const foreign = await buildMinistry({
       db,
       churchId: CHURCH_B,
@@ -1309,33 +1322,28 @@ describe('GET /api/v1/invitations — filters and history', () => {
   });
 
   it('reports only recorded closure facts and leaves old history explicitly unknown', async () => {
-    const [ministryAccepted] = (
+    const [ministryDeclined] = (
       await db
         .select()
         .from(ministryInvitation)
-        .where(eq(ministryInvitation.status, 'accepted'))
+        .where(eq(ministryInvitation.status, 'rejected'))
     ).map((r) => r.id);
     await db.insert(identityAudit).values({
       churchId: CHURCH_A,
-      ministryInvitationId: ministryAccepted as string,
+      ministryInvitationId: ministryDeclined as string,
       actorId: fx.userIds.volunteer,
-      action: 'ministry_acceptance',
+      action: 'decline',
       correlationId: 'c1',
-      timestamp: T('2026-10-02T01:00:00.000Z'),
+      timestamp: T('2026-10-03T01:00:00.000Z'),
     });
     signIn('admin');
-    const accepted = (await list('?status=accepted')).items;
-    const church = accepted.find((r) => r.kind === 'church');
-    expect(church?.closure).toMatchObject({
-      actor: { id: fx.userIds.member, name: 'member' },
-    });
-    expect(church?.closure?.at).toBeDefined();
-    const ministryRow = accepted.find((r) => r.kind === 'ministry');
+    const closed = (await list('?status=closed')).items;
+    const ministryRow = closed.find((r) => r.id === ministryDeclined);
     expect(ministryRow?.closure?.actor?.name).toBe('volunteer');
     // The audit time wins over the row stamp.
-    expect(ministryRow?.closure?.at).toBe('2026-10-02T01:00:00.000Z');
+    expect(ministryRow?.closure?.at).toBe('2026-10-03T01:00:00.000Z');
 
-    const declined = (await list('?status=declined')).items;
+    const declined = closed.filter((r) => r.status === 'rejected');
     const publicDecline = declined.find((r) => r.email === 'no@inv.test');
     expect(publicDecline?.closure?.actor).toBeUndefined();
     expect(publicDecline?.closure?.at).toBe('2026-10-06T00:00:00.000Z');
@@ -1343,7 +1351,7 @@ describe('GET /api/v1/invitations — filters and history', () => {
     expect(legacy?.closure?.actor).toBeUndefined();
     expect(legacy?.closure?.at).toBeUndefined();
 
-    const revoked = (await list('?status=revoked')).items;
+    const revoked = closed.filter((r) => r.status === 'canceled');
     for (const row of revoked) expect(row.closure?.actor).toBeUndefined();
     expect(revoked.find((r) => r.kind === 'ministry')?.closure?.at).toBe(
       '2026-10-04T00:00:00.000Z',
@@ -1394,7 +1402,7 @@ describe('GET /api/v1/invitations — filters and history', () => {
       .where(eq(ministry.id, archived.id));
     signIn('admin');
 
-    const revoked = (await list('?status=revoked')).items;
+    const revoked = (await list('?status=closed')).items;
     const closure = (kind: string, email: string) =>
       revoked.find((r) => r.kind === kind && r.email === email);
 
@@ -1422,8 +1430,8 @@ describe('GET /api/v1/invitations — filters and history', () => {
       ministryId: fx.worshipId,
       inviteeUserId: fx.userIds.worshipLeader,
       roleIds: [fx.singerId, fx.drumsId],
-      status: 'accepted',
-      acceptedAt: T('2026-10-02T00:00:00.000Z'),
+      status: 'rejected',
+      declinedAt: T('2026-10-02T00:00:00.000Z'),
     });
     for (const at of ['2026-11-01T11:00:00.000Z', '2026-11-01T12:00:00.000Z']) {
       await outbox({
@@ -1435,10 +1443,240 @@ describe('GET /api/v1/invitations — filters and history', () => {
       });
     }
     signIn('admin');
-    const rows = (await list('?status=accepted')).items.filter(
+    const rows = (await list('?status=closed')).items.filter(
       (r) => r.id === id,
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.roles.map((r) => r.name)).toEqual(['Drums', 'Singer']);
+  });
+});
+
+describe('GET /api/v1/invitations/:kind/:id — one invitation', () => {
+  const T = (iso: string) => new Date(iso);
+  let paired: string;
+  let kidsOffer: string;
+
+  async function read(kind: string, id: string) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/invitations/${kind}/${id}`,
+    });
+    return { res, body: res.json() };
+  }
+
+  beforeEach(async () => {
+    await churchOffer({
+      id: 'ci-admin',
+      email: 'pair@inv.test',
+      role: 'admin',
+      createdAt: T('2026-10-30T10:00:00.000Z'),
+    });
+    paired = await ministryOffer({
+      ministryId: fx.worshipId,
+      level: 'leader',
+      churchInvitationId: 'ci-admin',
+      roleIds: [fx.singerId, fx.drumsId],
+      createdAt: T('2026-10-30T10:00:00.000Z'),
+    });
+    kidsOffer = await ministryOffer({
+      ministryId: fx.kidsId,
+      inviteeUserId: fx.userIds.member,
+    });
+  });
+
+  it('shows an admin every fact of an open offer, the Church access level included', async () => {
+    await outbox({
+      kind: 'invitation.church-bootstrap',
+      payload: { churchInvitationId: 'ci-admin' },
+      status: 'sent',
+      sentAt: T('2026-10-30T10:01:00.000Z'),
+      createdAt: T('2026-10-30T10:00:01.000Z'),
+    });
+    signIn('admin');
+    const { res, body } = await read('ministry', paired);
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({
+      kind: 'ministry',
+      id: paired,
+      churchInvitationId: 'ci-admin',
+      ministryId: fx.worshipId,
+      ministryName: 'Worship',
+      email: 'pair@inv.test',
+      churchAccessLevel: 'admin',
+      ministryAccessLevel: 'leader',
+      roles: [
+        { id: fx.drumsId, name: 'Drums' },
+        { id: fx.singerId, name: 'Singer' },
+      ],
+      invitedBy: { id: fx.userIds.worshipLeader, name: 'worshipLeader' },
+      createdAt: '2026-10-30T10:00:00.000Z',
+      expiresAt: FUTURE.toISOString(),
+      status: 'pending',
+      displayStatus: 'pending',
+      emailDelivery: { state: 'sent', sentAt: '2026-10-30T10:01:00.000Z' },
+      lastSentAt: '2026-10-30T10:01:00.000Z',
+      canResend: true,
+      canRevoke: true,
+    });
+    const church = await read('church', 'ci-admin');
+    expect(church.res.statusCode).toBe(200);
+    expect(church.body).toMatchObject({
+      kind: 'church',
+      id: 'ci-admin',
+      email: 'pair@inv.test',
+      churchAccessLevel: 'admin',
+      displayStatus: 'pending',
+      canResend: true,
+      canRevoke: true,
+    });
+  });
+
+  it('shows a leader none of the Church-wide facts', async () => {
+    signIn('worshipLeader');
+    const { res, body } = await read('ministry', paired);
+    expect(res.statusCode).toBe(200);
+    expect(body.email).toBe('pair@inv.test');
+    expect(body).not.toHaveProperty('churchAccessLevel');
+    expect(body).not.toHaveProperty('churchInvitationId');
+    // A leader-level offer is beyond a leader's management.
+    expect(body).toMatchObject({ canResend: false, canRevoke: false });
+  });
+
+  it('gives out-of-scope, other-Church and missing invitations the same 404', async () => {
+    const foreign = await buildMinistry({
+      db,
+      churchId: CHURCH_B,
+      name: 'Foreign',
+    });
+    await churchOffer({
+      id: 'ci-foreign',
+      email: 'b@inv.test',
+      role: 'admin',
+      churchId: CHURCH_B,
+    });
+    const foreignOffer = await ministryOffer({
+      ministryId: foreign.id,
+      churchId: CHURCH_B,
+      churchInvitationId: 'ci-foreign',
+    });
+
+    signIn('worshipLeader');
+    const leaderMisses = [
+      await read('ministry', kidsOffer),
+      await read('church', 'ci-admin'),
+      await read('ministry', randomUUID()),
+      await read('ministry', 'not-a-uuid'),
+    ];
+    signIn('admin');
+    const adminMisses = [
+      await read('ministry', foreignOffer),
+      await read('church', 'ci-foreign'),
+      await read('church', 'ci-missing'),
+      await read('ministry', randomUUID()),
+    ];
+    const [first, ...rest] = [...leaderMisses, ...adminMisses];
+    expect(first?.res.statusCode).toBe(404);
+    for (const miss of rest) {
+      expect(miss.res.statusCode).toBe(404);
+      expect(miss.body).toEqual(first?.body);
+    }
+    expect((await read('people', 'x')).res.statusCode).toBe(422);
+  });
+
+  it('answers 403 to a Volunteer', async () => {
+    signIn('volunteer');
+    expect((await read('ministry', paired)).res.statusCode).toBe(403);
+  });
+
+  it('reports closure facts only when recorded, read-only', async () => {
+    const revoked = await ministryOffer({
+      ministryId: fx.worshipId,
+      inviteeUserId: fx.userIds.member,
+      status: 'canceled',
+      canceledAt: T('2026-10-20T00:00:00.000Z'),
+      canceledById: fx.userIds.admin,
+      cancelReason: 'manual',
+    });
+    await churchOffer({
+      id: 'ci-old',
+      email: 'old@inv.test',
+      role: 'admin',
+      status: 'rejected',
+    });
+    signIn('admin');
+
+    const open = (await read('ministry', paired)).body;
+    expect(open).not.toHaveProperty('closure');
+    const closed = (await read('ministry', revoked)).body;
+    expect(closed).toMatchObject({
+      displayStatus: 'revoked',
+      closure: {
+        actor: { id: fx.userIds.admin, name: 'admin' },
+        at: '2026-10-20T00:00:00.000Z',
+        reason: 'manual',
+      },
+      canResend: false,
+      canRevoke: false,
+    });
+    const legacy = (await read('church', 'ci-old')).body;
+    expect(legacy.displayStatus).toBe('declined');
+    expect(legacy.closure).toEqual({});
+  });
+
+  it('reads an accepted invitation back read-only, with who accepted and when', async () => {
+    await churchOffer({
+      id: 'ci-done',
+      email: 'done@inv.test',
+      role: 'admin',
+      status: 'accepted',
+      acceptedAt: T('2026-10-05T00:00:00.000Z'),
+      acceptedById: fx.userIds.member,
+    });
+    signIn('admin');
+    const { res, body } = await read('church', 'ci-done');
+    expect(res.statusCode).toBe(200);
+    expect(body).toMatchObject({
+      displayStatus: 'accepted',
+      closure: {
+        actor: { id: fx.userIds.member, name: 'member' },
+        at: '2026-10-05T00:00:00.000Z',
+      },
+      canResend: false,
+      canRevoke: false,
+    });
+  });
+
+  it('shows the last resend only once a resend was actually sent', async () => {
+    const send = async (minute: number, status: OutboxInput['status']) =>
+      outbox({
+        kind: 'invitation.chained',
+        payload: { ministryInvitationId: kidsOffer },
+        status,
+        sentAt:
+          status === 'sent'
+            ? new Date(Date.UTC(2026, 10, 1, 11, minute))
+            : undefined,
+        createdAt: new Date(Date.UTC(2026, 10, 1, 11, minute)),
+      });
+    signIn('admin');
+    expect((await read('ministry', kidsOffer)).body).not.toHaveProperty(
+      'lastResentAt',
+    );
+
+    await send(1, 'sent');
+    const once = (await read('ministry', kidsOffer)).body;
+    expect(once.lastSentAt).toBe('2026-11-01T11:01:00.000Z');
+    expect(once).not.toHaveProperty('lastResentAt');
+
+    await send(2, 'failed');
+    expect((await read('ministry', kidsOffer)).body).not.toHaveProperty(
+      'lastResentAt',
+    );
+
+    await send(3, 'sent');
+    await send(4, 'failed');
+    expect((await read('ministry', kidsOffer)).body.lastResentAt).toBe(
+      '2026-11-01T11:03:00.000Z',
+    );
   });
 });

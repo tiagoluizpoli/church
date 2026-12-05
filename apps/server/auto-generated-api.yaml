@@ -25365,6 +25365,54 @@ paths:
                             - data
                             - createdAt
                           additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ministry_leader_level_changed
+                            data:
+                              type: object
+                              properties:
+                                membershipId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryName:
+                                  type: string
+                                ministryAccessLevel:
+                                  type: string
+                                  enum:
+                                    - leader
+                                    - volunteer
+                              required:
+                                - membershipId
+                                - ministryId
+                                - ministryName
+                                - ministryAccessLevel
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - data
+                            - createdAt
+                          additionalProperties: false
                   nextCursor:
                     type: string
                   unreadCount:
@@ -25754,27 +25802,23 @@ paths:
       summary: List invitations
       tags:
         - invitations
-      description: "List the Active Church's offers, newest created first. Pending
-        (the default) includes expired offers badged; Expired is pending past
-        its expiry; Accepted, Declined and Revoked are history with the closure
-        facts that were recorded. `status=any` lists every status. Status,
+      description: "List the Active Church's invitations still on the way in, newest
+        created first. `status` takes one or more comma-separated words:
+        `pending` (not yet expired), `expired` (pending past its expiry) and
+        `closed` (declined or revoked); it defaults to `pending,expired`.
+        Accepted invitations are never listed, and any other word is a
+        validation error. Each row's `displayStatus` is one of those three
+        words; closed rows carry the closure facts that were recorded. Status,
         Ministry, invited-as and email filters combine before pagination.
-        `counts` covers the caller's whole scope per status (pending excludes
-        expired): it ignores the filters and the cursor, so every page repeats
-        the same values. A ChurchAdmin sees every Ministry offer and admin
-        Church grant; a Ministry leader sees only Ministry offers in the
-        Ministries they lead."
+        `counts` gives `pending`, `expired` and `closed` for the caller's whole
+        scope: it ignores the filters and the cursor, so every page repeats the
+        same values. A ChurchAdmin sees every Ministry offer and admin Church
+        grant; a Ministry leader sees only Ministry offers in the Ministries
+        they lead."
       parameters:
         - schema:
-            default: pending
+            default: pending,expired
             type: string
-            enum:
-              - pending
-              - accepted
-              - declined
-              - revoked
-              - expired
-              - any
           in: query
           name: status
           required: false
@@ -25893,10 +25937,8 @@ paths:
                           type: string
                           enum:
                             - pending
-                            - accepted
-                            - declined
-                            - revoked
                             - expired
+                            - closed
                         closure:
                           type: object
                           properties:
@@ -25940,6 +25982,10 @@ paths:
                           type: string
                           format: date-time
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        lastResentAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                         canResend:
                           type: boolean
                         canRevoke:
@@ -25972,24 +26018,14 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
-                      accepted:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      declined:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      revoked:
+                      closed:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
                     required:
                       - pending
                       - expired
-                      - accepted
-                      - declined
-                      - revoked
+                      - closed
                     additionalProperties: false
                   options:
                     type: object
@@ -26023,6 +26059,305 @@ paths:
                   - items
                   - counts
                   - options
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/invitations/{kind}/{id}:
+    get:
+      operationId: getInvitation
+      summary: Read one invitation
+      tags:
+        - invitations
+      description: "Read one offer of the Active Church by its row identity `(kind,
+        id)`, in any status, accepted included. It carries the list row's facts:
+        Roles, inviter, when it was created and expires, the email delivery
+        state, the last email actually sent, the last resend actually sent
+        (absent if never resent), the display status, the closure facts that
+        were recorded (actor, time, reason; for an accepted offer, who accepted
+        and when), and the caller's `canResend`/`canRevoke`. The scope matches
+        the list: a ChurchAdmin reads every Ministry offer and admin Church
+        grant with the Church access level; a Ministry leader reads only
+        Ministry offers in the Ministries they lead, never the Church-wide
+        level. A missing, other-Church or out-of-scope offer is the same 404."
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - church
+              - ministry
+          in: path
+          name: kind
+          required: true
+        - schema:
+            type: string
+            minLength: 1
+          in: path
+          name: id
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - church
+                      - ministry
+                  id:
+                    type: string
+                  churchInvitationId:
+                    type: string
+                  ministryId:
+                    type: string
+                  ministryName:
+                    type: string
+                  email:
+                    type: string
+                  churchAccessLevel:
+                    type: string
+                    enum:
+                      - admin
+                  ministryAccessLevel:
+                    type: string
+                    enum:
+                      - leader
+                      - volunteer
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                      required:
+                        - id
+                        - name
+                      additionalProperties: false
+                  invitedBy:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                    required:
+                      - id
+                      - name
+                    additionalProperties: false
+                  createdAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  status:
+                    type: string
+                    enum:
+                      - pending
+                      - accepted
+                      - rejected
+                      - canceled
+                  displayStatus:
+                    type: string
+                    enum:
+                      - pending
+                      - expired
+                      - accepted
+                      - declined
+                      - revoked
+                  closure:
+                    type: object
+                    properties:
+                      actor:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      at:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      reason:
+                        type: string
+                    additionalProperties: false
+                  emailDelivery:
+                    type: object
+                    properties:
+                      state:
+                        type: string
+                        enum:
+                          - pending
+                          - sent
+                          - failed
+                          - unavailable
+                      sentAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - state
+                    additionalProperties: false
+                  lastSentAt:
+                    nullable: true
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  lastResentAt:
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  canResend:
+                    type: boolean
+                  canRevoke:
+                    type: boolean
+                required:
+                  - kind
+                  - id
+                  - email
+                  - roles
+                  - invitedBy
+                  - createdAt
+                  - expiresAt
+                  - status
+                  - displayStatus
+                  - emailDelivery
+                  - lastSentAt
+                  - canResend
+                  - canRevoke
                 additionalProperties: false
         "401":
           description: Default Response
@@ -27899,15 +28234,18 @@ paths:
         sees every member, including those in no Ministry; a Ministry leader
         sees only members of Ministries they lead, with only those Ministries
         shown. Search (trimmed, case-insensitive literal name/email substring),
-        Ministry, Access and `withoutMinistry` filters combine before
-        pagination; `withoutMinistry=true` keeps exactly the members
-        `counts.withoutMinistry` counts, so combined with `ministryId` or a
-        leader/volunteer `access` it matches nobody. `counts` covers the
-        caller's whole scope: it ignores the filters and the cursor, so every
-        page repeats the same values. `leaders`/`volunteers` count members with
-        an active membership at that level in a visible Ministry (one person can
-        be both); `withoutMinistry` counts members with none, so it is always 0
-        for a leader."
+        Ministry and Access filters combine before pagination. `ministryId`
+        takes either one Ministry id from `options.ministries` (any other
+        Ministry is refused as not found) or the reserved value `none`, which
+        keeps exactly the members `counts.withoutMinistry` counts: those with no
+        active membership in a visible Ministry, so with a leader/volunteer
+        `access` it matches nobody and for a leader it is always empty. Unknown
+        query keys, including the removed `withoutMinistry` flag, are refused as
+        validation errors. `counts` covers the caller's whole scope: it ignores
+        the filters and the cursor, so every page repeats the same values.
+        `leaders`/`volunteers` count members with an active membership at that
+        level in a visible Ministry (one person can be both); `withoutMinistry`
+        counts members with none, so it is always 0 for a leader."
       parameters:
         - schema:
             type: string
@@ -27917,9 +28255,13 @@ paths:
           name: search
           required: false
         - schema:
-            type: string
-            format: uuid
-            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            anyOf:
+              - type: string
+                enum:
+                  - none
+              - type: string
+                format: uuid
+                pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
           in: query
           name: ministryId
           required: false
@@ -27931,11 +28273,6 @@ paths:
               - volunteer
           in: query
           name: access
-          required: false
-        - schema:
-            type: string
-          in: query
-          name: withoutMinistry
           required: false
         - schema:
             type: string
@@ -32153,6 +32490,54 @@ paths:
                                 - ministryId
                                 - ministryName
                                 - actorName
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - ministry_leader_level_changed
+                            data:
+                              type: object
+                              properties:
+                                membershipId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                ministryName:
+                                  type: string
+                                ministryAccessLevel:
+                                  type: string
+                                  enum:
+                                    - leader
+                                    - volunteer
+                              required:
+                                - membershipId
+                                - ministryId
+                                - ministryName
+                                - ministryAccessLevel
                               additionalProperties: false
                             createdAt:
                               type: string

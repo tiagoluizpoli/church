@@ -8,12 +8,8 @@ import type {
   ShiftId,
   VolunteerId,
 } from '../../branded-ids';
-import type { Assignment } from '../../entities/assignment';
 import type { Event, EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
-import type { Role } from '../../entities/role';
-import type { Shift } from '../../entities/shift';
-import type { ShiftRequirement } from '../../entities/shift-requirement';
 import type { ScheduleChange } from '../../schedule-changes';
 import type { ScheduleAssignmentSnapshot } from '../../schedule-last-told';
 import type { GetCycleBuilderDataInput } from './schedule-builder-reader';
@@ -117,14 +113,6 @@ export interface ParticipationAssignmentSnapshot {
 }
 
 /** The rows one active Assignment's snapshot is built from. */
-export interface ToAssignmentSnapshotInput {
-  assignment: Assignment;
-  event: Event;
-  shift: Shift | undefined;
-  requirement: ShiftRequirement | undefined;
-  role: Role;
-}
-
 export interface CompareLiveScheduleAssignmentsInput {
   cancelledEventIds: ReadonlySet<EventId>;
   /** Shifts of cancelled time blocks. */

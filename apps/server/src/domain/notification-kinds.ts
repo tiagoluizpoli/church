@@ -91,15 +91,11 @@ export const scheduleUpdatedChangeSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('removed'),
-    assignment: schedulePublishedShiftSchema.extend({
-      swapRequestCovered: z.boolean().optional(),
-    }),
+    assignment: schedulePublishedShiftSchema,
   }),
   z.object({
     kind: z.literal('moved'),
-    before: schedulePublishedShiftSchema.extend({
-      swapRequestCovered: z.boolean().optional(),
-    }),
+    before: schedulePublishedShiftSchema,
     after: schedulePublishedShiftSchema,
   }),
 ]);

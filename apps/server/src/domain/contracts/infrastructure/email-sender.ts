@@ -199,13 +199,11 @@ export interface SchedulePublishedEmail {
 export type ScheduleUpdatedEmailChange =
   | {
       kind: 'added' | 'removed';
-      assignment: SchedulePublishedEmailShift & {
-        swapRequestCovered?: boolean;
-      };
+      assignment: SchedulePublishedEmailShift;
     }
   | {
       kind: 'moved';
-      before: SchedulePublishedEmailShift & { swapRequestCovered?: boolean };
+      before: SchedulePublishedEmailShift;
       after: SchedulePublishedEmailShift;
     };
 

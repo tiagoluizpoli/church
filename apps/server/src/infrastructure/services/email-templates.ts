@@ -282,21 +282,12 @@ function memberNotificationContent({
       });
     const list = payload.changes.map((change) => {
       if (change.kind === 'moved') {
-        const before =
-          format(change.before) +
-          (change.before.swapRequestCovered
-            ? m.notification_schedule_updated_covered({}, options)
-            : '');
         return m.notification_schedule_updated_moved(
-          { before, after: format(change.after) },
+          { before: format(change.before), after: format(change.after) },
           options,
         );
       }
-      const shift =
-        format(change.assignment) +
-        (change.kind === 'removed' && change.assignment.swapRequestCovered
-          ? m.notification_schedule_updated_covered({}, options)
-          : '');
+      const shift = format(change.assignment);
       return change.kind === 'added'
         ? m.notification_schedule_updated_added({ shift }, options)
         : m.notification_schedule_updated_removed({ shift }, options);

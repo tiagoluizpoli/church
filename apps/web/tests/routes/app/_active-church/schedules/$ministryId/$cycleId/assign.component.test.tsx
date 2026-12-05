@@ -9,6 +9,7 @@ import { formatInstantOf } from '@/shared/utils/church-time';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
+import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getCycleBuilderData = vi.fn();
@@ -1868,8 +1869,11 @@ describe('Assign board route: swap request tags and balloon', () => {
     openBoard();
 
     await user.click(await tagOf('Ana Souza'));
+    const opened = await balloon();
+    // The balloon's initial focus lands a frame later; typing before it loses keystrokes.
+    await waitForDialogFocus();
     await user.click(
-      within(await balloon()).getByRole('button', {
+      within(opened).getByRole('button', {
         name: m.swap_board_keep_action({ name: 'Ana' }),
       }),
     );

@@ -4,7 +4,6 @@ import {
   addCalendarDays,
   type CalendarDay,
   formatDayHeading,
-  formatDayLabel,
   now,
   today,
 } from '@church/time';
@@ -19,7 +18,7 @@ interface NotificationDayHeadingInput {
   timeZone: string;
 }
 
-/** "10:42" today, "Ontem, 21:10" yesterday, else "ter 1 dez, 19:00", in the Church Timezone. */
+/** "10:42" today, "Ontem, 21:10" yesterday, else "Terça, 1 de dez., 19:00", in the Church Timezone. */
 export function notificationWhen(input: ChurchInstantInput): string {
   const time = formatTimeOf(input);
   const day = dayOf(input);
@@ -28,7 +27,7 @@ export function notificationWhen(input: ChurchInstantInput): string {
   if (day === addCalendarDays({ day: current, days: -1 })) {
     return m.notification_when_yesterday({ time });
   }
-  return `${formatDayLabel({ day, locale: getLocale() })}, ${time}`;
+  return `${formatDayHeading({ day, locale: getLocale() })}, ${time}`;
 }
 
 /** A day row on the Notifications page: "Hoje", "Ontem", else "Terça, 1 de dez.". */

@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { NotificationActionTag } from '@/features/notifications/components/notification-action-tag';
+import { NotificationNamePause } from '@/features/notifications/components/notification-name-pause';
 import type { NotificationRowProps } from '@/features/notifications/components/notification-row.types';
 import { renderNotification } from '@/features/notifications/lib/notification-render';
 import { notificationWhen } from '@/features/notifications/lib/notification-when';
@@ -30,7 +31,9 @@ export function NotificationRow({ item, read, onOpen }: NotificationRowProps) {
       />
       <span className="grid min-w-0 flex-1 gap-0.5">
         {read ? null : (
-          <span className="sr-only">{`${m.notification_unread_badge()}: `}</span>
+          <>
+            <span className="sr-only">{`${m.notification_unread_badge()}:`}</span>{' '}
+          </>
         )}
         <span
           className={cn(
@@ -40,11 +43,12 @@ export function NotificationRow({ item, read, onOpen }: NotificationRowProps) {
         >
           {title}
         </span>
+        <NotificationNamePause />
         <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
           {summary}
-        </span>
+        </span>{' '}
         <span className="mt-0.5 flex items-center gap-2 text-muted-foreground text-xs tabular-nums">
-          {notificationWhen({ value: item.createdAt, timeZone })}
+          {notificationWhen({ value: item.createdAt, timeZone })}{' '}
           <NotificationActionTag action={action} />
         </span>
       </span>

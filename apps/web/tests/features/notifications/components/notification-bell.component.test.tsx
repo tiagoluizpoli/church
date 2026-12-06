@@ -154,6 +154,18 @@ describe('NotificationBell', () => {
     ).toHaveAttribute('href', '/app/notifications');
   });
 
+  it('separates the title, summary, time and tag in what the row says', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    renderBell();
+    await openBell();
+
+    expect(
+      await screen.findByRole('button', { name: /Você foi convidado/ }),
+    ).toHaveAccessibleName(
+      `${m.notification_unread_badge()}: Você foi convidado para Louvor. ${m.notification_ministry_invitation_body({ ministryName: 'Louvor' })} Ontem, 21:10 ${m.notification_action_accept()}`,
+    );
+  });
+
   it('goes straight to the target, marks the row read and closes, with no detail modal', async () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderBell();

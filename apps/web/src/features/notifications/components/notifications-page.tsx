@@ -21,6 +21,7 @@ import {
 } from '@/components/workspace-page';
 import { NotificationActionTag } from '@/features/notifications/components/notification-action-tag';
 import { NotificationFilterBar } from '@/features/notifications/components/notification-filter-bar';
+import { NotificationNamePause } from '@/features/notifications/components/notification-name-pause';
 import type {
   MarkReadFromInput,
   NotificationItemProps,
@@ -145,15 +146,6 @@ function OpenArea({
       ) : null}
       {children}
     </button>
-  );
-}
-
-/** Ends the title as a sentence for a screen reader, which reads the row as one name. */
-function Pause() {
-  return (
-    <>
-      <span className="sr-only">.</span>{' '}
-    </>
   );
 }
 
@@ -492,7 +484,7 @@ export function NotificationsPage() {
                       className="flex w-full max-w-4xl items-center gap-3"
                     >
                       <Title item={item} title={words.title} />
-                      <Pause />
+                      <NotificationNamePause />
                       <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
                         {words.summary}
                       </span>{' '}
@@ -532,7 +524,7 @@ export function NotificationsPage() {
                           className="grid flex-1 gap-1"
                         >
                           <Title item={item} title={words.title} wrap />
-                          <Pause />
+                          <NotificationNamePause />
                           <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
                             {words.summary}
                           </span>{' '}

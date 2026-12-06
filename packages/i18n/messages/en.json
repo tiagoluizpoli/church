@@ -1784,6 +1784,7 @@
   "swap_board_mark_hint_other": "{name} has been looking into it since {since}.",
   "swap_board_mark_error": "Couldn't save. Try again.",
   "swap_board_cover_action": "Replace {name}",
+  "swap_board_said_cannot": "Said they can't",
   "swap_board_cover_strip": "Pick from the list who takes {name}'s place",
   "swap_board_cover_strip_label": "Replacing {name}",
   "swap_board_cover_only_remove": "Just remove",

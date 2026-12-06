@@ -2590,6 +2590,17 @@ describe('Assign board route: swap request tags and balloon', () => {
         await waitFor(() => expect(tag).toHaveFocus());
       });
 
+      it('says "Disse que não pode" on an unavailable candidate in the sheet', async () => {
+        const { opened } = await coverInSheet();
+
+        expect(
+          await within(opened).findByText(m.swap_board_said_cannot()),
+        ).toBeVisible();
+        expect(
+          within(opened).queryByText(m.builder_state_unavailable()),
+        ).toBeNull();
+      });
+
       it('Trocar lists the ranked candidates inside the sheet, and Escolher confirms and covers', async () => {
         const { user, opened } = await coverInSheet();
 

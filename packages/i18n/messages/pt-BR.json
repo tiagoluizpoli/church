@@ -1784,6 +1784,7 @@
   "swap_board_mark_hint_other": "{name} está vendo desde {since}.",
   "swap_board_mark_error": "Não foi possível salvar. Tente de novo.",
   "swap_board_cover_action": "Trocar {name}",
+  "swap_board_said_cannot": "Disse que não pode",
   "swap_board_cover_strip": "Escolha na lista quem entra no lugar de {name}",
   "swap_board_cover_strip_label": "Trocando {name}",
   "swap_board_cover_only_remove": "Só tirar",

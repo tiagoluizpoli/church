@@ -1184,7 +1184,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
       ministryAccessLevel: 'leader',
       roles: [],
       notificationPending: false,
-      undoWindow: null,
+      undoWindow: { undoKey: UNDO_KEY, endsAt: inSeconds(10) },
     });
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);
@@ -1215,11 +1215,91 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
         roleIds: [],
       }),
     );
-    // Adding yourself tells no one, and the toast says so.
+    // Adding yourself gets the same Desfazer toast.
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
         m.ministry_add_member_added_self({ ministry: 'Worship' }),
-        { description: m.ministry_add_member_no_notice() },
+        expect.objectContaining({
+          action: expect.objectContaining({ label: m.undo_toast_action() }),
+        }),
+      ),
+    );
+  });
+
+  /** Dora, a ChurchAdmin, adds herself as leader and answers the toast the add showed. */
+  async function addSelf(endsAt: string) {
+    asAdmin();
+    addMinistryMember.mockResolvedValue({
+      memberId: 'm-self',
+      membershipId: '55555555-5555-4555-8555-555555555552',
+      ministry: { id: MINISTRY_ID, name: 'Worship' },
+      ministryAccessLevel: 'leader',
+      roles: [],
+      notificationPending: false,
+      undoWindow: { undoKey: UNDO_KEY, endsAt },
+    });
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Dora Admin/ }));
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: new RegExp(m.ministry_access_level_leader()),
+      }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Dora' }),
+      }),
+    );
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      {
+        description: ReactNode;
+        duration: number;
+        action: { label: string; onClick: () => void };
+      },
+    ];
+    return { message, options };
+  }
+
+  it('offers Desfazer after a self-add too, saying nobody gets a notice instead of when', async () => {
+    undoMinistryMemberAdd.mockResolvedValue(null);
+    const { message, options } = await addSelf(inSeconds(7));
+
+    expect(message).toBe(
+      m.ministry_add_member_added_self({ ministry: 'Worship' }),
+    );
+    expect(options.action.label).toBe(m.undo_toast_action());
+    expect(options.duration).toBeGreaterThan(6000);
+    expect(options.duration).toBeLessThanOrEqual(7000);
+    const notice = render(<>{options.description}</>);
+    // Only that line: no "recebe um aviso em N segundos" for a self-add.
+    expect(notice.container.textContent).toBe(m.undo_toast_no_notice());
+    notice.unmount();
+
+    await act(async () => options.action.onClick());
+
+    expect(undoMinistryMemberAdd).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      '55555555-5555-4555-8555-555555555552',
+      { undoKey: UNDO_KEY },
+    );
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('says plainly that a refused Desfazer of a self-add changed nothing', async () => {
+    undoMinistryMemberAdd.mockRejectedValue(
+      refusal(409, { error: 'UNDO_WINDOW_CLOSED' }),
+    );
+    const { options } = await addSelf(inSeconds(10));
+
+    await act(async () => options.action.onClick());
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(
+        m.ministry_add_member_undo_refused_self(),
       ),
     );
   });

@@ -397,7 +397,7 @@ describe('Member detail', () => {
     await waitFor(() => expect(getPerson).toHaveBeenCalled());
   });
 
-  it('keeps the no-notice toast for a self-add, with no Desfazer', async () => {
+  it('shows the Desfazer toast after a self-add too, saying nobody gets a notice', async () => {
     getPerson.mockResolvedValue(
       detail({
         churchAccess: {
@@ -414,8 +414,12 @@ describe('Member detail', () => {
       ministryAccessLevel: 'leader',
       roles: [],
       notificationPending: false,
-      undoWindow: null,
+      undoWindow: {
+        undoKey: '66666666-6666-4666-8666-666666666661',
+        endsAt: new Date(Date.now() + 7000).toISOString(),
+      },
     });
+    undoMinistryMemberAdd.mockResolvedValue(null);
     const user = userEvent.setup();
     open();
 
@@ -442,10 +446,28 @@ describe('Member detail', () => {
       }),
     );
 
-    await waitFor(() =>
-      expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
-        m.ministry_add_member_added_self({ ministry: 'Kids' }),
-      ),
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledOnce());
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      {
+        description: ReactNode;
+        action: { label: string; onClick: () => void };
+      },
+    ];
+    expect(message).toBe(
+      m.ministry_add_member_added_self({ ministry: 'Kids' }),
+    );
+    expect(options.action.label).toBe(m.undo_toast_action());
+    const notice = render(<>{options.description}</>);
+    expect(notice.container.textContent).toBe(m.undo_toast_no_notice());
+    notice.unmount();
+
+    await act(async () => options.action.onClick());
+
+    expect(undoMinistryMemberAdd).toHaveBeenCalledExactlyOnceWith(
+      'm-kids',
+      'mm-2',
+      { undoKey: '66666666-6666-4666-8666-666666666661' },
     );
   });
 

@@ -4,7 +4,6 @@ import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { Ban, Check, Search, UserPlus } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { toast } from 'sonner';
 import './add-ministry-member-dialog.css';
 import type {
   AddMemberLevel,
@@ -466,19 +465,11 @@ export function AddMinistryMemberDialog({
         roleIds,
       }),
     onSuccess: async (added, candidate) => {
-      const ministry = added.ministry.name;
-      // The server says whether anyone is told: only a self-add tells no one.
-      if (added.notificationPending) {
-        showAddedToast({
-          added,
-          name: candidate.name,
-          refresh: refreshAfterAdd,
-        });
-      } else {
-        toast.success(m.ministry_add_member_added_self({ ministry }), {
-          description: m.ministry_add_member_no_notice(),
-        });
-      }
+      showAddedToast({
+        added,
+        name: candidate.name,
+        refresh: refreshAfterAdd,
+      });
       close();
       await refreshAfterAdd();
     },

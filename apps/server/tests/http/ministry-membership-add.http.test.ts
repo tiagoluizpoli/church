@@ -538,7 +538,10 @@ describe('POST /ministries/:ministryId/members', () => {
       ministryAccessLevel: 'leader',
       roles: [],
       notificationPending: false,
-      undoWindow: null,
+      undoWindow: {
+        undoKey: expect.any(String),
+        endsAt: '2026-11-03T12:00:10.000Z',
+      },
     });
     expect(await activeMemberships('ada', f.worship)).toEqual([
       { id: res.json().membershipId, status: 'active', level: 'leader' },

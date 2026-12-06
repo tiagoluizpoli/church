@@ -6,32 +6,26 @@ import { isConflict } from '@/shared/utils/http-status';
 import { adminApi } from '@/utils/api-instances';
 
 /**
- * "X agora faz parte de Y." after adding someone else to a Ministry, with
- * Desfazer until the window the add answered ends (#1443). A self-add has no
- * window and keeps its own toast at the dialog.
+ * "X agora faz parte de Y." after an add, with Desfazer until the window the
+ * add answered ends (#1443). A self-add gets the same toast, saying nobody
+ * gets a notice instead of when, since the server tells no one.
  */
 export function showAddedToast({ added, name, refresh }: ShowAddedToastInput) {
-  const message = m.ministry_add_member_added({
-    name,
-    ministry: added.ministry.name,
-  });
-  const window = added.undoWindow;
-  if (!window) {
-    toast.success(message);
-    return;
-  }
+  const { ministry, notificationPending, undoWindow } = added;
+  const message = notificationPending
+    ? m.ministry_add_member_added({ name, ministry: ministry.name })
+    : m.ministry_add_member_added_self({ ministry: ministry.name });
+  const refused = notificationPending
+    ? m.ministry_add_member_undo_refused({ name })
+    : m.ministry_add_member_undo_refused_self();
   const undo = async () => {
     try {
-      await adminApi.undoMinistryMemberAdd(
-        added.ministry.id,
-        added.membershipId,
-        { undoKey: window.undoKey },
-      );
+      await adminApi.undoMinistryMemberAdd(ministry.id, added.membershipId, {
+        undoKey: undoWindow.undoKey,
+      });
     } catch (error) {
       toast.error(
-        isConflict(error)
-          ? m.ministry_add_member_undo_refused({ name })
-          : m.ministry_add_member_undo_failed(),
+        isConflict(error) ? refused : m.ministry_add_member_undo_failed(),
       );
     } finally {
       await refresh();
@@ -39,8 +33,8 @@ export function showAddedToast({ added, name, refresh }: ShowAddedToastInput) {
   };
   showUndoToast({
     message,
-    recipients: [name],
-    endsAt: window.endsAt,
+    recipients: notificationPending ? [name] : [],
+    endsAt: undoWindow.endsAt,
     onUndo: () => void undo(),
   });
 }

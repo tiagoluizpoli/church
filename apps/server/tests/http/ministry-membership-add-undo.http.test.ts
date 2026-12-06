@@ -402,7 +402,7 @@ describe('POST /ministries/:ministryId/members (undo window)', () => {
     });
   });
 
-  it('offers no undo window for a self-add, which tells no one', async () => {
+  it('offers the same undo window for a self-add, holding no Notification', async () => {
     const res = await add({
       as: 'ada',
       member: 'ada',
@@ -413,7 +413,10 @@ describe('POST /ministries/:ministryId/members (undo window)', () => {
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
       notificationPending: false,
-      undoWindow: null,
+      undoWindow: {
+        undoKey: expect.any(String),
+        endsAt: '2026-11-03T12:00:10.000Z',
+      },
     });
     expect(await outbox()).toEqual([]);
   });
@@ -545,31 +548,15 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     ]);
   });
 
-  it('is refused with 409 UNDO_WINDOW_CLOSED for another window’s key and for a self-add', async () => {
+  it('is refused with 409 UNDO_WINDOW_CLOSED for another window’s key', async () => {
     const { membershipId } = await added({ as: 'ada', member: 'pat' });
-    const self = await added({
-      as: 'ada',
-      member: 'ada',
-      level: 'leader',
-      roleIds: [],
-    });
     const otherKey = '99999999-9999-4999-8999-999999999999';
 
     const wrongKey = await undo({ as: 'ada', membershipId, undoKey: otherKey });
-    const selfAdd = await undo({
-      as: 'ada',
-      membershipId: self.membershipId,
-      undoKey: otherKey,
-    });
 
     expect(wrongKey.statusCode).toBe(409);
     expect(wrongKey.json().error).toBe('UNDO_WINDOW_CLOSED');
-    expect(selfAdd.statusCode).toBe(409);
-    expect(selfAdd.json().error).toBe('UNDO_WINDOW_CLOSED');
     expect(await membershipById(membershipId)).toEqual({ id: membershipId });
-    expect(await membershipById(self.membershipId)).toEqual({
-      id: self.membershipId,
-    });
   });
 
   it('refuses another actor who manages the Ministry with 403, and hides it from one who does not with 404', async () => {
@@ -718,6 +705,114 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     expect(res.json().error).toBe('UPCOMING_ASSIGNMENTS');
     expect(await membershipById(membershipId)).toEqual({ id: membershipId });
     expect(await outbox()).toHaveLength(1);
+  });
+});
+
+describe('POST /ministries/:ministryId/members/:membershipId/undo of a self-add', () => {
+  const selfAdded = () =>
+    added({ as: 'ada', member: 'ada', level: 'leader', roleIds: [f.vocals] });
+
+  it('within the window removes the membership, its Roles and the Volunteer profile the add created, and nothing is ever sent', async () => {
+    const { membershipId, undoWindow } = await selfAdded();
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await membershipById(membershipId)).toBeUndefined();
+    expect(await rolesOf(membershipId)).toEqual([]);
+    expect(await profiles('ada')).toEqual([]);
+    expect(await outbox()).toEqual([]);
+  });
+
+  it('keeps a Volunteer profile that existed before the add, with its other memberships', async () => {
+    await serves({
+      key: 'ada',
+      ministryId: f.kids,
+      level: 'volunteer',
+      roleIds: [f.teacher],
+    });
+    const before = await memberships(volunteers.get('ada') ?? '');
+    const { membershipId, undoWindow } = await selfAdded();
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await profiles('ada')).toEqual([{ id: volunteers.get('ada') }]);
+    expect(await memberships(volunteers.get('ada') ?? '')).toEqual(before);
+  });
+
+  it('keeps both the add and the undo in the identity audit', async () => {
+    const { membershipId, undoWindow } = await selfAdded();
+    setTestClock({
+      instant: addMilliseconds({
+        instant: parseInstant({ value: NOW }),
+        milliseconds: 1000,
+      }),
+    });
+
+    await undo({ as: 'ada', membershipId, undoKey: undoWindow.undoKey });
+
+    const rows = await audits();
+    expect(rows.map((row) => row.action)).toEqual([
+      'ministry_membership_added',
+      'ministry_membership_add_undone',
+    ]);
+    expect(rows[1]).toMatchObject({
+      churchId: CHURCH,
+      actorId: 'ada',
+      subjectId: 'ada',
+      correlationId: undoWindow.undoKey,
+      timestamp: new Date('2026-11-03T12:00:01.000Z'),
+      details: {
+        churchMembershipId: memberId('ada'),
+        ministryMembershipId: membershipId,
+        ministryId: f.worship,
+        removedVolunteerProfile: true,
+      },
+    });
+    expect(rows[0]?.correlationId).toBe(undoWindow.undoKey);
+  });
+
+  it('is refused with 409 UNDO_WINDOW_CLOSED once the window has ended, changing nothing', async () => {
+    const { membershipId, undoWindow } = await selfAdded();
+    setTestClock({ instant: parseInstant({ value: undoWindow.endsAt }) });
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('UNDO_WINDOW_CLOSED');
+    expect(await membershipById(membershipId)).toEqual({ id: membershipId });
+    expect(await profiles('ada')).toHaveLength(1);
+    expect(await outbox()).toEqual([]);
+    expect((await audits()).map((row) => row.action)).toEqual([
+      'ministry_membership_added',
+    ]);
+  });
+
+  it('refuses another ChurchAdmin with 403: only the one who added themselves may undo', async () => {
+    const { membershipId, undoWindow } = await selfAdded();
+
+    const res = await undo({
+      as: 'abe',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error).toBe('FORBIDDEN');
+    expect(await membershipById(membershipId)).toEqual({ id: membershipId });
   });
 });
 
@@ -891,5 +986,76 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo during an ask'
     expect(await detailsOf('ministry_membership_add_undone')).toMatchObject({
       restoredAvailabilityCheckIds: [earlier.id],
     });
+  });
+
+  it('puts back the earlier check of a ChurchAdmin who rejoined by adding themselves', async () => {
+    const { cycle, shift } = await asking();
+    // ada left Worship during this ask, after answering.
+    await serves({
+      key: 'ada',
+      ministryId: f.kids,
+      level: 'volunteer',
+      roleIds: [f.teacher],
+    });
+    const ended = await buildMinistryMembership({
+      db,
+      churchId: CHURCH,
+      volunteerId: volunteers.get('ada') ?? '',
+      ministryId: f.worship,
+      ministryAccessLevel: 'volunteer',
+      status: 'inactive',
+      leftAt: parseInstant({ value: '2026-11-02T10:00:00.000Z' }),
+      roleIds: [f.vocals],
+    });
+    const earlier = await buildAvailabilityCheck({
+      db,
+      churchId: CHURCH,
+      cycleId: cycle.id,
+      ministryMembershipId: ended.id,
+      withdrawnAt: parseInstant({ value: '2026-11-02T10:00:00.000Z' }),
+    });
+    await buildUnavailableShift({
+      db,
+      churchId: CHURCH,
+      availabilityCheckId: earlier.id,
+      shiftId: shift.id,
+    });
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'ada',
+      roleIds: [f.vocals],
+    });
+    expect(await checksOf(cycle.id)).toEqual([
+      {
+        id: earlier.id,
+        ministryMembershipId: membershipId,
+        state: 'pending',
+        withdrawnAt: null,
+      },
+    ]);
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await membershipById(membershipId)).toBeUndefined();
+    expect(await checksOf(cycle.id)).toEqual([
+      {
+        id: earlier.id,
+        ministryMembershipId: ended.id,
+        state: 'pending',
+        withdrawnAt: new Date(NOW),
+      },
+    ]);
+    const answers = await db
+      .select({ shiftId: unavailableShift.shiftId })
+      .from(unavailableShift)
+      .where(eq(unavailableShift.availabilityCheckId, earlier.id));
+    expect(answers).toEqual([{ shiftId: shift.id }]);
+    expect(await profiles('ada')).toEqual([{ id: volunteers.get('ada') }]);
+    expect(await outbox()).toEqual([]);
   });
 });

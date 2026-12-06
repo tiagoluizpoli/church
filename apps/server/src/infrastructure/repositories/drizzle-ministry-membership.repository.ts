@@ -521,14 +521,12 @@ export class DrizzleMinistryMembershipRepository
       ministryId: target.ministryId,
       volunteerId,
       ministryAccessLevel: accessLevel,
-      ...(undo && {
-        undo: {
-          undoKey: undo.undoKey,
-          undoEndsAt: toDate({ instant: undo.endsAt }),
-          undoActorId: actorId,
-          undoRemovesVolunteer: !target.volunteerId,
-        },
-      }),
+      undo: {
+        undoKey: undo.undoKey,
+        undoEndsAt: toDate({ instant: undo.endsAt }),
+        undoActorId: actorId,
+        undoRemovesVolunteer: !target.volunteerId,
+      },
     });
     await grantMinistryMembershipRoles({
       db,

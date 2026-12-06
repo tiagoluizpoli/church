@@ -144,8 +144,8 @@ export interface AddMembershipInput {
   accessLevel: MinistryAccessLevel;
   /** Active Roles of the Ministry, already share-locked. */
   roleIds: RoleId[];
-  /** An add by someone else: the window the actor may undo it in, kept on the membership. */
-  undo?: UndoWindow;
+  /** The window the actor may undo the add in (self-add included), kept on the membership. */
+  undo: UndoWindow;
   tx: TransactionContext;
 }
 
@@ -189,7 +189,7 @@ export interface AddUndo {
 
 /** The locked chain of a membership an undo targets, with the add's undo facts when it has them. */
 export interface UndoAddTarget extends MembershipTarget {
-  /** Absent for a self-add, a membership not made by a direct add, or one already undone. */
+  /** Absent for a membership not made by a direct add. */
   undo?: AddUndo;
 }
 

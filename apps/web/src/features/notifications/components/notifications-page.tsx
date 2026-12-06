@@ -459,12 +459,7 @@ export function NotificationsPage() {
                   const words = renderNotification(item.source);
                   const isExpanded = expanded.has(item.id);
                   return (
-                    <div
-                      className={cn(
-                        'surface-subtle grid gap-3 p-3',
-                        !item.isUnread && 'opacity-80',
-                      )}
-                    >
+                    <div className="surface-subtle grid gap-3 p-3">
                       <div className="flex items-start gap-3">
                         <KindChip
                           category={

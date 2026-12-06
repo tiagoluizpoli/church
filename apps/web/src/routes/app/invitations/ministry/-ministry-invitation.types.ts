@@ -18,6 +18,15 @@ interface HandledAcceptKinds {
   kind: 'full-success' | 'already-accepted' | 'church-only' | 'offer-changed';
 }
 
+interface AcceptedKind {
+  kind: 'already-accepted';
+}
+
+export type AcceptedStatus = Extract<
+  GetMinistryInvitationStatus200,
+  AcceptedKind
+>;
+
 export type AcceptFailure = Exclude<
   AcceptMinistryInvitation200,
   HandledAcceptKinds
@@ -73,4 +82,10 @@ export interface RedeemableInvitationCardProps {
   onRequestDecline: () => void;
   onCancelDecline: () => void;
   onConfirmDecline: () => void;
+}
+
+export interface AcceptedInvitationReviewProps {
+  status: AcceptedStatus;
+  isContinuing: boolean;
+  onContinue: () => void;
 }

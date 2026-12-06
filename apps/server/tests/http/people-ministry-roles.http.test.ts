@@ -15,7 +15,7 @@ import {
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseInstant, resetClock, setTestClock } from '@church/time';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import {
   afterAll,
@@ -438,7 +438,9 @@ async function heldRoles(membershipId: string) {
   return rows.map((row) => row.roleId).sort();
 }
 
-const audits = () => db.select().from(identityAudit);
+// Audits are read in the order they were written; a bare select has no order.
+const audits = () =>
+  db.select().from(identityAudit).orderBy(asc(identityAudit.timestamp));
 
 interface ServiceInput {
   key?: string;

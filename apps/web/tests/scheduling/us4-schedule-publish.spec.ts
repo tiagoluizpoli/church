@@ -374,12 +374,15 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
         name: m.notification_bell_label({}, { locale: 'pt-BR' }),
       })
       .click();
-    // Home lists the same notification; open it from the bell.
+    // Home lists the same notification; open it from the bell, straight to
+    // Minha escala, then read its full words on the Notifications page.
     await recipient
       .getByRole('dialog')
       .getByText(title, { exact: true })
       .click();
-    await expect(recipient.getByRole('dialog')).toContainText(eventTitle);
+    await expect(recipient).toHaveURL(/\/app\/my-schedule$/);
+    await recipient.goto('/app/notifications');
+    await expect(recipient.getByRole('main')).toContainText(eventTitle);
   };
   const ministryName = journey.ministries.worship.name;
   await openFromBell({
@@ -390,7 +393,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
       { locale: 'pt-BR' },
     ),
   });
-  await expect(volunteerPage.getByRole('dialog')).toContainText('Removido:');
+  await expect(volunteerPage.getByRole('main')).toContainText('Removido:');
   await openFromBell({
     recipient: otherPage,
     kind: 'schedule_published',

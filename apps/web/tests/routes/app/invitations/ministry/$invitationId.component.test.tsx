@@ -62,6 +62,17 @@ vi.mock('@/utils/api-instances', async () => ({
   },
 }));
 
+const ACCEPTED = {
+  kind: 'already-accepted' as const,
+  churchId: 'church-1',
+  acceptedAt: '2026-12-04T15:00:00.000Z',
+  churchTimeZone: 'America/Sao_Paulo',
+  inviterName: 'Paula Lima',
+  ministryName: 'Recepção',
+  ministryAccessLevel: 'volunteer' as const,
+  roleNames: ['Porta', 'Boas-vindas'],
+};
+
 const REDEEMABLE = {
   kind: 'redeemable' as const,
   invitationKind: 'ministry-only' as const,
@@ -910,11 +921,12 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeVisible();
   });
 
-  it('offers Continue to Church for an already-accepted invitation', async () => {
+  it('shows an accepted invitation read-only: when, who invited, the Ministry, level and Roles, then Continuar', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue({
-      kind: 'already-accepted',
-      churchId: 'church-1',
+      ...ACCEPTED,
+      // 23:30 on the 3rd in the Church Timezone, already the 4th in UTC.
+      acceptedAt: '2026-03-04T02:30:00.000Z',
     });
     listActiveChurchOptions.mockResolvedValue({ churches: [CHURCH_OPTION] });
     selectActiveChurch.mockResolvedValue({ churchId: 'church-1' });
@@ -925,11 +937,49 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     const user = userEvent.setup();
 
     expect(
-      await screen.findByText(m.ministry_invitation_already_accepted_title()),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.ministry_invitation_accepted_on({ date: '03/03/2026' }),
+      }),
     ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.ministry_invitation_accepted_from({
+          inviterName: 'Paula Lima',
+          ministryName: 'Recepção',
+        }),
+      ),
+    ).toBeVisible();
+    const terms = screen.getAllByRole('term').map((term) => term.textContent);
+    expect(terms).toEqual([
+      m.ministry_invitation_ministry_label(),
+      m.ministry_invitation_accepted_joins_as(),
+      m.ministry_invitation_accepted_roles_label(),
+    ]);
+    const values = screen
+      .getAllByRole('definition')
+      .map((value) => value.textContent);
+    expect(values).toEqual([
+      'Recepção',
+      m.ministry_invitation_access_volunteer(),
+      'PortaBoas-vindas',
+    ]);
+    expect(
+      within(
+        screen.getByRole('list', {
+          name: m.ministry_invitation_accepted_roles_label(),
+        }),
+      )
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Porta', 'Boas-vindas']);
+    expect(
+      screen.queryByRole('button', { name: m.ministry_invitation_accept() }),
+    ).not.toBeInTheDocument();
+
     await user.click(
       screen.getByRole('button', {
-        name: new RegExp(m.ministry_invitation_continue_home()),
+        name: m.ministry_invitation_accepted_continue(),
       }),
     );
 
@@ -941,6 +991,42 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
+  });
+
+  it('says a volunteer acceptance granted no Roles rather than leaving the field empty', async () => {
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...ACCEPTED,
+      roleNames: [],
+    });
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    expect(
+      await screen.findByText(m.ministry_invitation_accepted_roles_label()),
+    ).toBeVisible();
+    expect(screen.getByText(m.ministry_invitation_roles_none())).toBeVisible();
+  });
+
+  it('shows an invitation accepted as leader without Roles on the schedule', async () => {
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...ACCEPTED,
+      ministryAccessLevel: 'leader',
+      roleNames: [],
+    });
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    expect(
+      await screen.findByText(m.ministry_invitation_accepted_leader()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.ministry_invitation_accepted_roles_label()),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_accepted_continue(),
+      }),
+    ).toBeVisible();
   });
 
   it('shows a wrong login only the masked addressed email and a Log out that returns to the invitation', async () => {

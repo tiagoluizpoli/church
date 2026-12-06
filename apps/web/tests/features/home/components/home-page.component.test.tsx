@@ -63,6 +63,7 @@ vi.mock('@/utils/api-instances', async () => ({
   },
   notificationsApi: {
     getNotifications: vi.fn().mockResolvedValue({ items: [], unreadCount: 0 }),
+    markNotificationRead: vi.fn().mockResolvedValue({ marked: true }),
   },
   activeChurchApi: (await import('@/tests/setup/active-church'))
     .activeChurchApiMock,
@@ -82,8 +83,10 @@ vi.mock('@/utils/api-instances', async () => ({
   },
 }));
 
+const mockNavigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => mockNavigate,
   Link: ({
     children,
     to,
@@ -447,6 +450,44 @@ describe('HomePage', () => {
     expect(
       screen.queryByRole('link', { name: /Pessoas sem ministério/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it('opens an "O que mudou" row straight at its target and marks it read', async () => {
+    givenCapabilities({ hasVolunteerMembership: true });
+    const notificationId = '11111111-1111-4111-8111-111111111111';
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items: [
+        {
+          id: notificationId,
+          kind: 'event_cancelled',
+          data: {
+            cycleId: notificationId,
+            eventId: notificationId,
+            eventTitle: 'Culto',
+            start: '2026-12-06T12:00:00.000Z',
+            churchTimezone: 'America/Sao_Paulo',
+            shifts: [],
+          },
+          createdAt: '2026-12-01T12:00:00.000Z',
+        },
+      ],
+      unreadCount: 1,
+    } as Awaited<ReturnType<typeof notificationsApi.getNotifications>>);
+    const user = userEvent.setup();
+    renderHomePage();
+
+    const updates = (
+      await screen.findByRole('heading', { name: m.home_updates_title() })
+    ).closest('section');
+    if (!updates) throw new Error('Expected the "O que mudou" widget');
+    const [row] = await within(updates).findAllByRole('button');
+    if (!row) throw new Error('Expected an "O que mudou" row');
+    await user.click(row);
+
+    expect(notificationsApi.markNotificationRead).toHaveBeenCalledWith(
+      notificationId,
+    );
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/app/my-schedule' });
   });
 
   it('uses singular unread wording in the compact notification link', async () => {

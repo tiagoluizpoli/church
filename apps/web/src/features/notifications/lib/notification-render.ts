@@ -67,22 +67,16 @@ export function renderNotification(
     case 'ministry_invitation':
       return {
         ...ministryInvitationWords(item.data),
-        kindLabel: m.notification_kind_ministry_invitation(),
-        actionLabel: m.notification_ministry_invitation_action(),
       };
     case 'availability_opened':
       return {
         title: m.notification_availability_opened_title(item.data),
         body: availabilityBody({ data: item.data, isReminder: false }),
-        kindLabel: m.notification_kind_availability_opened(),
-        actionLabel: m.email_availability_action(),
       };
     case 'availability_reminder':
       return {
         title: m.notification_availability_reminder_title(item.data),
         body: availabilityBody({ data: item.data, isReminder: true }),
-        kindLabel: m.notification_kind_availability_reminder(),
-        actionLabel: m.email_availability_action(),
       };
     case 'schedule_updated': {
       const { data } = item;
@@ -112,8 +106,6 @@ export function renderNotification(
           }),
           ...lines,
         ].join('\n'),
-        kindLabel: m.notification_kind_schedule_updated(),
-        actionLabel: m.email_schedule_published_action(),
       };
     }
     case 'schedule_published': {
@@ -133,8 +125,6 @@ export function renderNotification(
           }),
           ...shifts,
         ].join('\n'),
-        kindLabel: m.notification_kind_schedule_published(),
-        actionLabel: m.email_schedule_published_action(),
       };
     }
     case 'swap_request': {
@@ -155,15 +145,11 @@ export function renderNotification(
             ? [m.notification_swap_request_note({ note: data.note })]
             : []),
         ].join('\n'),
-        kindLabel: m.notification_kind_swap_request(),
-        actionLabel: m.notification_swap_request_action(),
       };
     }
     case 'cycle_ready_to_prepare':
       return {
         ...cycleReadyToPrepareWords(item.data),
-        kindLabel: m.notification_kind_cycle_ready_to_prepare(),
-        actionLabel: m.notification_cycle_ready_to_prepare_action(),
       };
     case 'event_cancelled': {
       const { data } = item;
@@ -187,15 +173,11 @@ export function renderNotification(
             }),
           ),
         ].join('\n'),
-        kindLabel: m.notification_kind_event_cancelled(),
-        actionLabel: m.notification_event_cancelled_action(),
       };
     }
     case 'event_changed':
       return {
         ...eventChangedWords(item.data),
-        kindLabel: m.notification_kind_event_changed(),
-        actionLabel: m.notification_event_changed_action(),
       };
     case 'swap_request_answered': {
       const { data } = item;
@@ -219,8 +201,6 @@ export function renderNotification(
             : []),
           m.notification_swap_request_answered_ask_again(),
         ].join('\n'),
-        kindLabel: m.notification_kind_swap_request_answered(),
-        actionLabel: m.notification_swap_request_answered_action(),
       };
     }
     case 'swap_request_covered': {
@@ -239,8 +219,6 @@ export function renderNotification(
           }),
           ...messageLine(data.message),
         ].join('\n'),
-        kindLabel: m.notification_kind_swap_request_covered(),
-        actionLabel: m.notification_swap_request_covered_action(),
       };
     }
     case 'swap_request_placed': {
@@ -257,8 +235,6 @@ export function renderNotification(
           }),
           ...messageLine(data.message),
         ].join('\n'),
-        kindLabel: m.notification_kind_swap_request_placed(),
-        actionLabel: m.notification_swap_request_placed_action(),
       };
     }
     case 'ministry_added': {
@@ -271,8 +247,6 @@ export function renderNotification(
           ministryAddedLine(data),
           ...resolveNotificationLinks(item).map(({ label }) => label),
         ].join('\n'),
-        kindLabel: m.notification_kind_ministry_added(),
-        actionLabel: m.notification_ministry_added_action(),
       };
     }
     case 'ministry_removed': {
@@ -291,8 +265,6 @@ export function renderNotification(
               ]
             : []),
         ].join('\n'),
-        kindLabel: m.notification_kind_ministry_removed(),
-        actionLabel: m.notification_ministry_removed_action(),
       };
     }
     case 'ministry_leader_level_changed': {
@@ -306,15 +278,12 @@ export function renderNotification(
         body: leader
           ? m.notification_ministry_leader_level_leader_body()
           : m.notification_ministry_leader_level_volunteer_body(),
-        kindLabel: m.notification_kind_ministry_leader_level_changed(),
-        actionLabel: m.notification_ministry_leader_level_changed_action(),
       };
     }
     default:
       return {
         title: m.notification_unknown_title(),
         body: m.notification_unknown_body(),
-        kindLabel: m.notification_unknown_kind(),
       };
   }
 }

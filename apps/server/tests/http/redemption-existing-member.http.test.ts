@@ -4,6 +4,7 @@ import { appConfig } from '@church/app-config';
 import {
   account,
   availabilityCheck,
+  church,
   member,
   ministry,
   ministryInvitation,
@@ -352,6 +353,92 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
       });
       expect(fromKids.json().ministries).toEqual(disclosed.ministries);
       expect(fromKids.json().reviewToken).toBe(disclosed.reviewToken);
+    });
+
+    it('shows its recipient what an accepted invitation granted: when, who invited, the Ministry, level and Roles', async () => {
+      const ACCEPTED_AT = '2026-03-04T15:30:00.000Z';
+      await testDb
+        .update(church)
+        .set({ timezone: 'America/Sao_Paulo' })
+        .where(eq(church.id, fixture.churchA.id));
+      const invitation = await invitationManager.mint({
+        churchId: ChurchId.from(fixture.churchA.id),
+        ministryId: MinistryId.from(fixture.ministryOneA),
+        inviterId: UserId.from(fixture.adminA),
+        email: `${fixture.adminB}@fixture.test`,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
+      });
+      const cookie = await createSessionCookie({ userId: fixture.adminB });
+      const payload = await reviewedAcceptance({
+        invitationId: invitation.id,
+        cookie,
+      });
+      setTestClock({ instant: parseInstant({ value: ACCEPTED_AT }) });
+      try {
+        await app.inject({
+          method: 'POST',
+          url: `/api/v1/redemption/ministry/${invitation.id}/accept`,
+          headers: { cookie },
+          payload,
+        });
+      } finally {
+        resetClock();
+      }
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/redemption/ministry/${invitation.id}`,
+        headers: { cookie },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        kind: 'already-accepted',
+        churchId: fixture.churchA.id,
+        acceptedAt: ACCEPTED_AT,
+        churchTimeZone: 'America/Sao_Paulo',
+        inviterName: 'Fixture Admin A',
+        ministryName: await ministryNameOf(fixture.ministryOneA),
+        ministryAccessLevel: 'volunteer',
+        roleNames: [await roleNameOf(fixture.roleInMinistryOneA)],
+      });
+    });
+
+    it('answers a wrong account on an accepted invitation with identity-mismatch only', async () => {
+      const invitation = await invitationManager.mint({
+        churchId: ChurchId.from(fixture.churchA.id),
+        ministryId: MinistryId.from(fixture.ministryTwoA),
+        inviterId: UserId.from(fixture.adminA),
+        email: `${fixture.adminB}@fixture.test`,
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      });
+      const recipient = await createSessionCookie({ userId: fixture.adminB });
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/redemption/ministry/${invitation.id}/accept`,
+        headers: { cookie: recipient },
+        payload: await reviewedAcceptance({
+          invitationId: invitation.id,
+          cookie: recipient,
+        }),
+      });
+      const other = await createSessionCookie({
+        userId: fixture.existingChurchMemberA,
+      });
+
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/redemption/ministry/${invitation.id}`,
+        headers: { cookie: other },
+      });
+
+      expect(Object.keys(response.json()).sort()).toEqual([
+        'kind',
+        'maskedEmail',
+      ]);
+      expect(response.json().kind).toBe('identity-mismatch');
     });
   });
 

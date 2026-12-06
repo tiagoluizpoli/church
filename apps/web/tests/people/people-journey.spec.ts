@@ -194,18 +194,16 @@ test.describe('J2 — maintain People after joining', () => {
           { timeout: OUTBOX_NOTIFICATION_TIMEOUT_MS },
         )
         .toBe(1);
+      // A click goes straight to Início; the full words are on the page.
       await item.click();
-      await expect(
-        newcomerPage
-          .getByRole('dialog')
-          .getByText(
-            m.notification_ministry_added_body_roles(
-              { actorName: admin.name, roleNames: worship.roles.guitar.name },
-              PT,
-            ),
-            { exact: true },
-          ),
-      ).toBeVisible();
+      await expect(newcomerPage).toHaveURL(/\/app$/);
+      await newcomerPage.goto('/app/notifications');
+      await expect(newcomerPage.getByRole('main')).toContainText(
+        m.notification_ministry_added_body_roles(
+          { actorName: admin.name, roleNames: worship.roles.guitar.name },
+          PT,
+        ),
+      );
     } finally {
       await newcomerContext.close();
     }

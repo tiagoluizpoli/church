@@ -262,7 +262,7 @@ describe('useNotificationInbox', () => {
     expect(result.current.hasMore).toBe(false);
   });
 
-  it('opens the detail and marks it read without navigating', async () => {
+  it('marks one row read through the server, leaving the others unread', async () => {
     getNotifications.mockResolvedValue({
       items: [invitation({ id: 'a' }), invitation({ id: 'b' })],
       unreadCount: 7,
@@ -270,9 +270,8 @@ describe('useNotificationInbox', () => {
     const { result } = renderInbox();
     await waitFor(() => expect(result.current.items).toHaveLength(2));
 
-    act(() => result.current.openNotification('a'));
+    act(() => result.current.markRead('a'));
 
-    expect(result.current.selectedNotification?.id).toBe('a');
     await waitFor(() => expect(result.current.unreadCount).toBe(6));
     expect(markNotificationRead).toHaveBeenCalledWith('a');
     expect(result.current.items[0]?.isUnread).toBe(false);
@@ -295,7 +294,7 @@ describe('useNotificationInbox', () => {
     expect(result.current.items.every((item) => !item.isUnread)).toBe(true);
   });
 
-  it('opens a publication with its full translated detail in the Church Timezone', async () => {
+  it('renders a publication with its full translated detail in the Church Timezone', async () => {
     getNotifications.mockResolvedValue({
       items: [
         {
@@ -326,15 +325,11 @@ describe('useNotificationInbox', () => {
     const { result } = renderInbox();
     await waitFor(() => expect(result.current.items).toHaveLength(1));
 
-    act(() => result.current.openNotification('published-1'));
-
-    expect(result.current.selectedNotification?.title).toBe(
-      'Escala de Louvor publicada',
-    );
-    expect(result.current.selectedNotification?.body).toContain(
+    expect(result.current.items[0]?.title).toBe('Escala de Louvor publicada');
+    expect(result.current.items[0]?.body).toContain(
       'A escala de Dezembro 2026 foi publicada para Louvor.',
     );
-    expect(result.current.selectedNotification?.body).toContain(
+    expect(result.current.items[0]?.body).toContain(
       '23:30–01:00 · Vigília de Natal · Violão · Palco',
     );
   });
@@ -419,14 +414,12 @@ describe('useNotificationInbox', () => {
               language,
             );
       const markOnly = m.notification_availability_mark_only({}, language);
-      const actionLabel = m.email_availability_action({}, language);
 
       expect(result.current.items[0]).toMatchObject({
         title,
         body: [m.notification_availability_span(days, language), markOnly].join(
           '\n',
         ),
-        actionLabel,
       });
       expect(result.current.items[1]).toMatchObject({
         title,
@@ -438,13 +431,6 @@ describe('useNotificationInbox', () => {
           ),
           markOnly,
         ].join('\n'),
-        actionLabel,
-      });
-      act(() => result.current.openNotification('current-availability'));
-      expect(result.current.selectedNotification).toMatchObject({
-        title,
-        body: result.current.items[1]?.body,
-        actionLabel,
       });
     }
   });
@@ -456,8 +442,6 @@ describe('useNotificationInbox', () => {
     }));
     const { result, rerender } = renderInbox();
     await waitFor(() => expect(result.current.items).toHaveLength(1));
-    act(() => result.current.openNotification('church-1-row'));
-    expect(result.current.selectedNotification).toBeDefined();
 
     getNotifications.mockImplementation(
       () => new Promise<GetNotifications200>(() => {}),
@@ -467,13 +451,11 @@ describe('useNotificationInbox', () => {
 
     expect(result.current.items).toEqual([]);
     expect(result.current.unreadCount).toBe(0);
-    expect(result.current.selectedNotification).toBeUndefined();
 
     currentScope = { userId: 'user-2', churchId: 'church-1' };
     rerender();
 
     expect(result.current.items).toEqual([]);
-    expect(result.current.selectedNotification).toBeUndefined();
   });
 
   it('restores only the cached inbox belonging to each User and Church', async () => {

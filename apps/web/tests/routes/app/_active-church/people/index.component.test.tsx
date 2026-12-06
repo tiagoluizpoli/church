@@ -157,9 +157,16 @@ describe('People directory', () => {
 
     const [first, second] = await rows();
     expect(first).toHaveTextContent('Ana Souza');
-    expect(
-      within(first).getByRole('link', { name: 'Ver Ana Souza' }),
-    ).toHaveAttribute('href', '/app/people/mem-1');
+    const view = within(first).getByRole('link', { name: 'Ver Ana Souza' });
+    expect(view).toHaveAttribute('href', '/app/people/mem-1');
+    // The eye icon button replaces the "Ver" text button, on the phone card and the desktop row.
+    expect(view).toHaveTextContent('');
+    expect(view.closest('[data-slot="row-actions"]')).not.toBeNull();
+    const desktopView = screen
+      .getAllByRole('link', { name: 'Ver Ana Souza' })
+      .find((link) => link.closest('[role="row"]')) as HTMLElement;
+    expect(desktopView).toHaveTextContent('');
+    expect(desktopView.closest('[data-slot="row-actions"]')).not.toBeNull();
     expect(
       within(first).queryByRole('link', { name: 'Ana Souza' }),
     ).not.toBeInTheDocument();

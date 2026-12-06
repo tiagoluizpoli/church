@@ -8,9 +8,10 @@ import type {
   PersonProps,
 } from './people-directory-page.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
@@ -98,20 +99,14 @@ function personColumns(): DataTableColumn[] {
 
 function PersonAction({ person }: PersonProps) {
   return (
-    <div className="flex justify-end max-md:ml-auto md:w-full">
-      <Link
-        to="/app/people/$memberId"
-        params={{ memberId: person.id }}
-        aria-label={m.people_view_label({ name: person.name })}
-        className={buttonVariants({
-          variant: 'outline',
-          size: 'xs',
-          className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
-        })}
-      >
-        {m.people_view()}
-      </Link>
-    </div>
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={m.people_view_label({ name: person.name })}
+        render={
+          <Link to="/app/people/$memberId" params={{ memberId: person.id }} />
+        }
+      />
+    </RowActions>
   );
 }
 

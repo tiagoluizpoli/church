@@ -1,10 +1,8 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
-import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import type {
   FilterBarProps,
-  InvitationLinkProps,
   InvitationListPageProps,
   InvitationRowProps,
   RowActionProps,
@@ -16,17 +14,17 @@ import {
   useResend,
 } from './invitation-parts';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import {
+  RowActions,
+  RowActionsMenu,
+  RowViewAction,
+} from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -57,7 +55,6 @@ import {
 import type { InvitationStatus } from '@/features/invitations/invitation-status.types';
 import { PeopleTabs } from '@/features/people/components/people-tabs';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
-import { cn } from '@/lib/utils';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -86,31 +83,28 @@ function invitationRowId(item: ListInvitations200ItemsItem): string {
   return `${item.kind}:${item.id}`;
 }
 
-/** The ⋯ menu with the actions the server allows; nothing when none. */
-function RowActions({ item }: RowActionProps) {
+/** The eye that opens the invitation, then the ⋯ menu with the actions the server allows (none, no menu). */
+function InvitationActions({ item }: RowActionProps) {
   const { pending, resend } = useResend(item);
   const [revokeOpen, setRevokeOpen] = useState(false);
   const addressable = isAddressable(item);
   const canResend = item.canResend && addressable;
   const canRevoke = item.canRevoke && addressable;
-  if (!canResend && !canRevoke) return null;
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="max-md:size-11"
-              aria-label={m.invitations_actions_label({ email: item.email })}
-            />
-          }
+    <RowActions>
+      <RowViewAction
+        label={m.invitations_view_label({ email: item.email })}
+        render={
+          <Link
+            to="/app/people/invitations/$invitationKind/$invitationId"
+            params={{ invitationKind: item.kind, invitationId: item.id }}
+          />
+        }
+      />
+      {canResend || canRevoke ? (
+        <RowActionsMenu
+          label={m.invitations_actions_label({ email: item.email })}
         >
-          <MoreHorizontal />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto">
           {canResend ? (
             <DropdownMenuItem
               className="min-h-11 md:min-h-0"
@@ -130,8 +124,8 @@ function RowActions({ item }: RowActionProps) {
               {m.invitations_revoke()}
             </DropdownMenuItem>
           ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </RowActionsMenu>
+      ) : null}
       {canRevoke ? (
         <RevokeDialog
           item={item}
@@ -139,38 +133,23 @@ function RowActions({ item }: RowActionProps) {
           onOpenChange={setRevokeOpen}
         />
       ) : null}
-    </>
-  );
-}
-
-/** The email as a link to the invitation's page; `stretched` makes its whole card the target. */
-function InvitationLink({ item, stretched }: InvitationLinkProps) {
-  return (
-    <Link
-      to="/app/people/invitations/$invitationKind/$invitationId"
-      params={{ invitationKind: item.kind, invitationId: item.id }}
-      aria-label={m.invitations_open_label({ email: item.email })}
-      className={cn(
-        'min-w-0 font-medium underline-offset-2 [overflow-wrap:anywhere] hover:underline',
-        stretched && 'after:absolute after:inset-0 after:rounded-[inherit]',
-      )}
-    >
-      {item.email}
-    </Link>
+    </RowActions>
   );
 }
 
 function InvitationCard({ item, timeZone }: InvitationRowProps) {
   const date = endDate({ item });
   return (
-    <div className="surface-subtle workspace-panel relative space-y-1">
+    <div className="surface-subtle workspace-panel space-y-1">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <InvitationLink item={item} stretched />
+          <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+            {item.email}
+          </span>
           <Badge variant="outline">{statusLabel(item.displayStatus)}</Badge>
         </div>
-        <div className="relative z-10 -my-2 -mr-2">
-          <RowActions item={item} />
+        <div className="-my-2 -mr-2">
+          <InvitationActions item={item} />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -447,14 +426,19 @@ export function InvitationListPage({
                     </Badge>
                   );
                 if (column.id === 'grants') return <Grants item={item} />;
-                if (column.id === 'actions') return <RowActions item={item} />;
+                if (column.id === 'actions')
+                  return <InvitationActions item={item} />;
                 if (column.id === 'end') {
                   const date = endDate({ item });
                   return date
                     ? formatInstantOf({ value: date, timeZone: churchTimezone })
                     : null;
                 }
-                return <InvitationLink item={item} />;
+                return (
+                  <span className="font-medium [overflow-wrap:anywhere]">
+                    {item.email}
+                  </span>
+                );
               }}
               renderMobileCard={({ item }) => (
                 <InvitationCard item={item} timeZone={churchTimezone} />

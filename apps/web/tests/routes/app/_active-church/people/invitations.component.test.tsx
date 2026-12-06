@@ -274,7 +274,7 @@ describe('Invitations page', () => {
     expect(listInvitations).toHaveBeenCalledWith({});
   });
 
-  it('opens the invitation page from the whole phone card and keeps the actions in its ⋯ menu', async () => {
+  it('opens the invitation page from the eye on the phone card and keeps the actions in its ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, roles: [] })]),
     );
@@ -290,24 +290,26 @@ describe('Invitations page', () => {
     expect(
       within(card).queryByRole('button', { name: m.invitations_resend() }),
     ).not.toBeInTheDocument();
-    expect(
-      within(card).getByRole('button', {
-        name: m.invitations_actions_label({ email: 'ana@example.com' }),
-      }),
-    ).toBeInTheDocument();
-    const link = within(card).getByRole('link', {
-      name: m.invitations_open_label({ email: 'ana@example.com' }),
+    const menu = within(card).getByRole('button', {
+      name: m.invitations_actions_label({ email: 'ana@example.com' }),
     });
-    // The link stretches over the card, so the whole card is the target.
-    expect(link.className).toContain('after:inset-0');
-    await userEvent.click(link);
+    // The email is plain text: the eye is the one way in, followed by the ⋯ menu.
+    expect(within(card).getAllByRole('link')).toHaveLength(1);
+    const view = within(card).getByRole('link', {
+      name: m.invitations_view_label({ email: 'ana@example.com' }),
+    });
+    expect(view).toHaveTextContent('');
+    expect([
+      ...(view.closest('[data-slot="row-actions"]') as HTMLElement).children,
+    ]).toEqual([view, menu]);
+    await userEvent.click(view);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         '/app/people/invitations/ministry/mi-1',
       ),
     );
   });
-  it('shows one line per invitation on desktop whose email opens the invitation page', async () => {
+  it('shows one line per invitation on desktop, ending with the eye and the ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, canRevoke: true })]),
     );
@@ -341,12 +343,25 @@ describe('Invitations page', () => {
     expect(main).toHaveTextContent('20/11/2026 13:00');
     expect(main).not.toHaveTextContent('Singer');
     expect(main).not.toHaveTextContent('Pastor Paulo');
-    expect(
-      within(main).getByRole('link', {
-        name: m.invitations_open_label({ email: 'ana@example.com' }),
-      }),
-    ).toHaveAttribute('href', '/app/people/invitations/ministry/mi-1');
+    expect(within(main).getAllByRole('link')).toHaveLength(1);
+    const view = within(main).getByRole('link', {
+      name: m.invitations_view_label({ email: 'ana@example.com' }),
+    });
+    expect(view).toHaveAttribute(
+      'href',
+      '/app/people/invitations/ministry/mi-1',
+    );
     expect(within(main).getAllByRole('button')).toHaveLength(1);
+    const actions = cells.at(-1) as HTMLElement;
+    expect([
+      ...(actions.querySelector('[data-slot="row-actions"]') as HTMLElement)
+        .children,
+    ]).toEqual([
+      view,
+      within(main).getByRole('button', {
+        name: m.invitations_actions_label({ email: 'ana@example.com' }),
+      }),
+    ]);
   });
 
   it('dates open rows by their expiry and closed rows by when they closed, naming what each invites to', async () => {

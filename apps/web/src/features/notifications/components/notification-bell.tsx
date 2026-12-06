@@ -9,25 +9,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import type {
+  NotificationBellViewModel,
+  SelectNotificationBellViewModelInput,
+} from '@/features/notifications/components/notification-bell.types';
 import { NotificationsInboxSection } from '@/features/notifications/components/notifications-inbox-section';
-import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox';
 import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
 import { openNotification } from '@/features/notifications/lib/notification-navigation';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 const BELL_MAX_ITEMS = 5;
-
-export interface NotificationBellViewModel {
-  unreadCount: number;
-  recentItems: NotificationInboxItem[];
-  hasMore: boolean;
-}
-
-interface SelectNotificationBellViewModelInput {
-  items: NotificationInboxItem[];
-  unreadCount: number;
-  hasMore: boolean;
-}
 
 function selectNotificationBellViewModel({
   items,

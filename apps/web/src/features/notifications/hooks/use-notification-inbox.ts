@@ -4,10 +4,7 @@ import { now } from '@church/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOnlineState } from '../../volunteers/hooks/use-online-state';
-import type {
-  NotificationItemViewModel,
-  NotificationPageViewModel,
-} from '../components/notifications-inbox-section';
+import type { NotificationPageViewModel } from '../components/notifications-inbox-section.types';
 import {
   type CachedNotificationInbox,
   notificationQueryKey,
@@ -17,9 +14,15 @@ import {
 } from '../lib/notification-cache';
 import { renderNotification } from '../lib/notification-render';
 import type {
-  GetNotifications200,
-  GetNotifications200ItemsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+  ApplyReadInput,
+  BuildViewPagesInput,
+  ExtraPages,
+  MapNotificationItemInput,
+  MarkReadInput,
+  MarkReadVariables,
+  NotificationInboxItem,
+} from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { GetNotifications200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatDayOf, formatInstantOf } from '@/shared/utils/church-time';
@@ -29,17 +32,6 @@ import { notificationsApi } from '@/utils/api-instances';
 const { pollIntervalMs } = appConfig.notifications;
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 30 * 60 * 1000;
-
-export interface NotificationInboxItem extends NotificationItemViewModel {
-  createdAt: string;
-  /** The stored kind and frozen data; words and links are derived from it. */
-  source: GetNotifications200ItemsItem;
-}
-
-interface MapNotificationItemInput {
-  item: GetNotifications200ItemsItem;
-  timeZone: string;
-}
 
 function mapNotificationItem({
   item,
@@ -55,11 +47,6 @@ function mapNotificationItem({
     isUnread: item.readAt == null,
     source: item,
   };
-}
-
-interface BuildViewPagesInput {
-  items: NotificationInboxItem[];
-  timeZone: string;
 }
 
 /** Buckets notifications by the Church-Timezone day they were created on. */
@@ -78,21 +65,6 @@ function buildViewPages({
     dateBucketLabel,
     items,
   }));
-}
-
-/** Pages loaded after the first, valid only for the scope and first page they followed. */
-interface ExtraPages {
-  scopeKey: string;
-  /** The first page's cursor when these were loaded; a poll that moves it drops them. */
-  afterCursor: string | undefined;
-  pages: GetNotifications200ItemsItem[][];
-  nextCursor: string | undefined;
-}
-
-interface MarkReadInput {
-  items: GetNotifications200ItemsItem[];
-  ids: ReadonlySet<string> | 'all';
-  readAt: string;
 }
 
 function markItemsRead({ items, ids, readAt }: MarkReadInput) {
@@ -188,12 +160,6 @@ export function useNotificationInbox() {
     writeCachedNotificationInbox({ scope, inbox });
   }, [scope, firstPage, firstPageQuery.isPlaceholderData, activeExtra]);
 
-  interface ApplyReadInput {
-    ids: ReadonlySet<string> | 'all';
-    /** Unread rows this action turned read; the server count is whole-inbox. */
-    unreadDelta: number;
-  }
-
   const applyRead = ({ ids, unreadDelta }: ApplyReadInput) => {
     const readAt = now();
     queryClient.setQueryData<GetNotifications200>(queryKey, (current) =>
@@ -219,12 +185,6 @@ export function useNotificationInbox() {
         : current,
     );
   };
-
-  interface MarkReadVariables {
-    notificationId: string;
-    wasUnread: boolean;
-    scopeKey: string;
-  }
 
   const markRead = useMutation({
     mutationFn: ({ notificationId }: MarkReadVariables) =>

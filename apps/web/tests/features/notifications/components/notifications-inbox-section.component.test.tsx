@@ -3,11 +3,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  type NotificationItemViewModel,
-  type NotificationPageViewModel,
-  NotificationsInboxSection,
-} from '@/features/notifications/components/notifications-inbox-section';
+import { NotificationsInboxSection } from '@/features/notifications/components/notifications-inbox-section';
+import type {
+  NotificationItemViewModel,
+  NotificationPageViewModel,
+} from '@/features/notifications/components/notifications-inbox-section.types';
 import { renderWithProviders } from '@/tests/setup/render';
 
 vi.mock('@tanstack/react-router', () => ({

@@ -14,57 +14,13 @@ import { Pending } from '@/components/ui/pending';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import type {
+  NotificationsInboxCompactModeProps,
+  NotificationsInboxFullModeProps,
+  NotificationsInboxLoadState,
+  NotificationsInboxSectionProps,
+} from '@/features/notifications/components/notifications-inbox-section.types';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
-
-export interface NotificationItemViewModel {
-  id: string;
-  title: string;
-  body: string;
-  createdAtLabel: string;
-  isUnread: boolean;
-}
-
-export interface NotificationPageViewModel {
-  dateBucketLabel: string;
-  items: NotificationItemViewModel[];
-}
-
-export interface NotificationsInboxLoadState {
-  isLoading?: boolean;
-  isError?: boolean;
-  onRetry?: () => void;
-}
-
-export interface NotificationsInboxItemActions
-  extends NotificationsInboxLoadState {
-  onOpenNotification: (notificationId: string) => void;
-  onMarkRead: (notificationId: string) => void;
-  /** The notification whose mark-read call is in flight. */
-  markingReadId?: string;
-}
-
-export interface NotificationsInboxFullModeProps
-  extends NotificationsInboxItemActions {
-  variant: 'full';
-  unreadCount: number;
-  pages: NotificationPageViewModel[];
-  isLoadingMore: boolean;
-  hasMore: boolean;
-  onLoadMore: () => void;
-  onMarkAllRead: () => void;
-  isMarkingAllRead?: boolean;
-}
-
-export interface NotificationsInboxCompactModeProps
-  extends NotificationsInboxItemActions {
-  variant: 'compact';
-  items: NotificationItemViewModel[];
-  onViewAll?: () => void;
-}
-
-export type NotificationsInboxSectionProps =
-  | NotificationsInboxFullModeProps
-  | NotificationsInboxCompactModeProps;
 
 function NoNotificationsAlert({
   isLoading,

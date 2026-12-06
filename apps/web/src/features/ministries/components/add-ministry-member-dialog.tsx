@@ -6,15 +6,12 @@ import { Ban, Check, Search, UserPlus } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import './add-ministry-member-dialog.css';
 import type {
-  AddMemberLevel,
   AddMinistryMemberDialogProps,
   CandidateListProps,
   CandidateRowProps,
   InitialsProps,
-  LevelOptionsProps,
   MinistryCandidate,
   PickedCardProps,
-  RoleChipsProps,
 } from './add-ministry-member-dialog.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -32,8 +29,9 @@ import {
   ministryMembersQueryKey,
   useMinistryCandidates,
 } from '@/features/ministries/ministry-members-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { showAddedToast } from '@/features/ministries/show-added-toast';
+import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
+import type { MinistryPlaceLevel } from '@/features/people/components/ministry-place-fields.types';
 import { useMembershipChange } from '@/features/people/use-membership-change';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { AddMinistryMember409 } from '@/infrastructure/api/churchAPI.schemas';
@@ -43,22 +41,9 @@ import { adminApi } from '@/utils/api-instances';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
 const SEARCH_DEBOUNCE_MS = 300;
-const LEVELS = ['volunteer', 'leader'] as const;
 
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
-}
-
-function levelLabel(level: AddMemberLevel): string {
-  return level === 'leader'
-    ? m.ministry_access_level_leader()
-    : m.ministry_access_level_volunteer();
-}
-
-function levelHint(level: AddMemberLevel): string {
-  return level === 'leader'
-    ? m.ministry_add_member_leader_hint()
-    : m.ministry_add_member_volunteer_hint();
 }
 
 /** The server's localized refusal, else a plain retry message. */
@@ -76,131 +61,6 @@ function Initials({ name }: InitialsProps) {
         {formatVolunteerInitials({ volunteerName: name })}
       </AvatarFallback>
     </Avatar>
-  );
-}
-
-/** Level as two described options, so "Líder do ministério" never reads as a Role called "Líder". */
-export function LevelOptions({
-  value,
-  onChange,
-  isChurchAdmin,
-}: LevelOptionsProps) {
-  const id = useId();
-  if (!isChurchAdmin) {
-    return (
-      <p className="font-medium text-sm">
-        {m.ministry_add_member_as_volunteer()}
-      </p>
-    );
-  }
-  return (
-    <fieldset className="add-member-levels space-y-2">
-      <legend className="mb-2 font-medium text-sm">
-        {m.ministry_members_column_level()}
-      </legend>
-      <RadioGroup
-        value={value}
-        onValueChange={(next) => {
-          const level = LEVELS.find((option) => option === next);
-          if (level) onChange(level);
-        }}
-        className="add-member-level-options"
-      >
-        {LEVELS.map((level) => (
-          <Label
-            key={level}
-            className="add-member-level flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
-          >
-            <RadioGroupItem
-              value={level}
-              className="mt-0.5"
-              aria-labelledby={`${id}-${level}-name`}
-              aria-describedby={`${id}-${level}-hint`}
-            />
-            <span className="space-y-0.5">
-              <span id={`${id}-${level}-name`} className="block font-medium">
-                {levelLabel(level)}
-              </span>
-              <span
-                id={`${id}-${level}-hint`}
-                className="block text-muted-foreground text-xs leading-snug"
-              >
-                {levelHint(level)}
-              </span>
-            </span>
-          </Label>
-        ))}
-      </RadioGroup>
-    </fieldset>
-  );
-}
-
-/** The Ministry's active Roles as toggle chips; the hint is the disabled add's reason. */
-export function RoleChips({
-  ministryId,
-  value,
-  onChange,
-  optional,
-  hintId,
-}: RoleChipsProps) {
-  const rolesQuery = useMinistryRoles({ ministryId });
-  const roles = rolesQuery.data?.roles ?? [];
-  const toggle = (roleId: string) =>
-    onChange(
-      value.includes(roleId)
-        ? value.filter((held) => held !== roleId)
-        : [...value, roleId],
-    );
-  return (
-    <fieldset className="space-y-2">
-      <legend className="mb-2 font-medium text-sm">
-        {m.ministry_add_member_roles_legend()}
-        {optional ? (
-          <span className="font-normal text-muted-foreground">
-            {' '}
-            {m.ministry_add_member_roles_optional()}
-          </span>
-        ) : null}
-      </legend>
-      {rolesQuery.isPending ? (
-        // Chip-high, so the chips land without a jump and "no Roles" never flashes.
-        <Pending
-          label={m.invitations_invite_roles_loading()}
-          className="flex gap-2"
-        >
-          <Skeleton className="h-11 w-20 rounded-full md:h-9" />
-          <Skeleton className="h-11 w-20 rounded-full md:h-9" />
-        </Pending>
-      ) : roles.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {m.ministry_add_member_no_roles()}
-        </p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {roles.map((role) => {
-            const on = value.includes(role.id);
-            return (
-              <Button
-                key={role.id}
-                type="button"
-                variant={on ? 'default' : 'outline'}
-                aria-pressed={on}
-                onClick={() => toggle(role.id)}
-                className="min-h-11 rounded-full px-4 md:min-h-9"
-              >
-                {on ? <Check aria-hidden="true" /> : null}
-                {role.name}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-      <p id={hintId} className="text-muted-foreground text-xs">
-        {optional
-          ? m.ministry_add_member_leader_roles_optional()
-          : m.ministry_add_member_role_required()}
-      </p>
-    </fieldset>
   );
 }
 
@@ -425,7 +285,7 @@ export function AddMinistryMemberDialog({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<MinistryCandidate>();
-  const [level, setLevel] = useState<AddMemberLevel>('volunteer');
+  const [level, setLevel] = useState<MinistryPlaceLevel>('volunteer');
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [failure, setFailure] = useState<string>();
   const { refresh } = useMembershipChange({ memberId: picked?.id ?? '' });
@@ -483,31 +343,35 @@ export function AddMinistryMemberDialog({
   const ready =
     Boolean(picked) && (effectiveLevel === 'leader' || roleIds.length > 0);
   const howPanel = picked ? (
-    <div className="space-y-5">
-      <LevelOptions
-        value={level}
-        onChange={(next) => {
-          setLevel(next);
-          setFailure(undefined);
-        }}
-        isChurchAdmin={isChurchAdmin}
-      />
-      <RoleChips
-        ministryId={ministryId}
-        value={roleIds}
-        onChange={(next) => {
+    <MinistryPlaceFields
+      ministryId={ministryId}
+      level={
+        isChurchAdmin
+          ? {
+              mode: 'choose',
+              value: level,
+              onChange: (next) => {
+                setLevel(next);
+                setFailure(undefined);
+              },
+            }
+          : { mode: 'announce', value: 'volunteer' }
+      }
+      roles={{
+        value: roleIds,
+        onChange: (next) => {
           setRoleIds(next);
           setFailure(undefined);
-        }}
-        optional={effectiveLevel === 'leader'}
-        hintId={hintId}
-      />
+        },
+        hintId,
+      }}
+    >
       {failure ? (
         <Alert variant="destructive">
           <AlertDescription>{failure}</AlertDescription>
         </Alert>
       ) : null}
-    </div>
+    </MinistryPlaceFields>
   ) : (
     <div className="add-member-waiting flex h-full items-center justify-center rounded-lg border border-dashed p-6 text-center text-muted-foreground text-sm">
       {m.ministry_add_member_pick_first()}

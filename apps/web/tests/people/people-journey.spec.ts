@@ -133,7 +133,7 @@ test.describe('J2 — maintain People after joining', () => {
       dialog.getByRole('radio', { name: newcomer.name }),
     ).toBeChecked();
     await dialog
-      .getByRole('button', { name: worship.roles.guitar.name, exact: true })
+      .getByRole('checkbox', { name: worship.roles.guitar.name, exact: true })
       .click();
     await dialog
       .getByRole('button', {

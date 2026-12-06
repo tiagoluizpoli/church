@@ -1,0 +1,27 @@
+/* A person's place in a Ministry (DESIGN.md, Sheets & Overlays): loaded with the fields, out of
+   the entry stylesheet's budget. Unlayered, so it wins over the shared components' utilities. */
+
+/* The level as two described options, side by side once the column is wide enough. */
+.place-levels {
+  container-type: inline-size;
+}
+.place-level-options {
+  display: grid;
+  gap: 0.5rem;
+}
+@container (min-width: 28rem) {
+  .place-level-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.place-level:has([data-checked]),
+.place-role:has([data-checked]) {
+  border-color: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 6%, transparent);
+}
+.place-role:hover {
+  background-color: color-mix(in oklab, var(--muted) 60%, transparent);
+}
+.place-role:has([data-checked]):hover {
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+}

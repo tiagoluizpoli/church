@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import type {
   MinistryCandidatesKeyInput,
   MinistryMembersKeyInput,
+  MinistryMembersRootKeyInput,
   UseMinistryCandidatesInput,
   UseMinistryMembersInput,
 } from '@/features/ministries/ministry-members-queries.types';
@@ -12,13 +13,20 @@ import { adminApi } from '@/utils/api-instances';
 /** The server's longest accepted name or e-mail search. */
 export const MINISTRY_MEMBERS_SEARCH_MAX_LENGTH = 254;
 
+/** Every Ministry's member lists (and their add candidates) in the Active Church. */
+export function ministryMembersRootQueryKey({
+  churchId,
+}: MinistryMembersRootKeyInput) {
+  return [...MINISTRIES_QUERY_KEY, churchId, 'members'] as const;
+}
+
 /** One Ministry's members beneath the Ministries root; without filters, every filter set of that Ministry. */
 export function ministryMembersQueryKey({
   churchId,
   ministryId,
   filters,
 }: MinistryMembersKeyInput) {
-  const root = [...MINISTRIES_QUERY_KEY, churchId, 'members', ministryId];
+  const root = [...ministryMembersRootQueryKey({ churchId }), ministryId];
   return (filters ? [...root, filters] : root) as readonly unknown[];
 }
 

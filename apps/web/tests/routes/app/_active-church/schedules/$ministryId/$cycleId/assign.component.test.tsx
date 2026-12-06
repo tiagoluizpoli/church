@@ -2512,6 +2512,24 @@ describe('Assign board route: swap request tags and balloon', () => {
         ).toEqual([{ block: 'nearest' }]);
       });
 
+      it('names the list by its question while covering, so entering it says whose spot it is', async () => {
+        const user = await coverFromRail();
+
+        expect(
+          await screen.findByRole('complementary', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBe(rail());
+        await user.click(
+          within(rail()).getByRole('button', {
+            name: m.swap_board_rail_back(),
+          }),
+        );
+        await waitFor(() =>
+          expect(rail()).not.toHaveAttribute('aria-labelledby'),
+        );
+      });
+
       it('Escolher leads to the same confirm and cover as the cell picker', async () => {
         const user = await coverFromRail();
         await user.click(

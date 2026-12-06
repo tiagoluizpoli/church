@@ -6,10 +6,10 @@ import type {
   UseShownNotificationsInput,
 } from '@/features/notifications/hooks/use-unread-notifications.types';
 import {
-  type NotificationScope,
   notificationQueryKey,
   unreadNotificationQueryKey,
 } from '@/features/notifications/lib/notification-cache';
+import type { NotificationScope } from '@/features/notifications/lib/notification-cache.types';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import type {
   GetNotifications200,

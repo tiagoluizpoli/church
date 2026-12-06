@@ -1,20 +1,12 @@
-import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  CachedNotificationInbox,
+  NotificationScope,
+  WriteCachedNotificationInboxInput,
+} from '@/features/notifications/lib/notification-cache.types';
 import {
   LEGACY_STORAGE_KEYS,
   STORAGE_PREFIX,
 } from '@/shared/utils/notification-storage';
-
-/** Identifies one inbox: a different User or Church is a different cache. */
-export interface NotificationScope {
-  userId: string;
-  churchId: string;
-}
-
-export interface CachedNotificationInbox {
-  pages: GetNotifications200ItemsItem[][];
-  nextCursor?: string;
-  unreadCount: number;
-}
 
 export function notificationQueryKey({ userId, churchId }: NotificationScope) {
   return ['notifications', userId, churchId] as const;
@@ -49,11 +41,6 @@ export function readCachedNotificationInbox(
     storage()?.removeItem(storageKey(scope));
     return undefined;
   }
-}
-
-export interface WriteCachedNotificationInboxInput {
-  scope: NotificationScope;
-  inbox: CachedNotificationInbox;
 }
 
 export function writeCachedNotificationInbox({

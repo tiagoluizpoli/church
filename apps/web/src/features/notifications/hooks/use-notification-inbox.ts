@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOnlineState } from '../../volunteers/hooks/use-online-state';
 import type { NotificationPageViewModel } from '../components/notifications-inbox-section.types';
 import {
-  type CachedNotificationInbox,
   notificationQueryKey,
   readCachedNotificationInbox,
   removeLegacyNotificationCache,
@@ -24,6 +23,7 @@ import type {
   MarkReadVariables,
   NotificationInboxItem,
 } from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { CachedNotificationInbox } from '@/features/notifications/lib/notification-cache.types';
 import type { GetNotifications200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';

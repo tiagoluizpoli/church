@@ -41,7 +41,6 @@
   "apps/web/src/features/ministries/ministry-queries.ts": 8,
   "apps/web/src/features/ministries/role-queries.ts": 3,
   "apps/web/src/features/ministries/usual-setup-queries.ts": 3,
-  "apps/web/src/features/notifications/lib/notification-cache.ts": 3,
   "apps/web/src/features/people/authority-refresh.ts": 2,
   "apps/web/src/features/people/components/church-access-control.tsx": 2,
   "apps/web/src/features/people/components/upcoming-assignments-alert.tsx": 2,

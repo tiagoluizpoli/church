@@ -256,6 +256,7 @@ describe('retained scheduling Notifications', () => {
     const item: GetNotifications200ItemsItem = {
       ...base,
       kind: 'schedule_updated',
+      category: 'schedules',
       data: {
         cycleId: ID,
         cycleName: published.cycleName,
@@ -295,6 +296,7 @@ describe('retained scheduling Notifications', () => {
       const item: GetNotifications200ItemsItem = {
         ...base,
         kind,
+        category: 'availability',
         data: { ...availability, ...facts },
       };
       expect(resolveNotificationDestination(item)).toEqual({
@@ -311,6 +313,7 @@ describe('retained scheduling Notifications', () => {
     const item: GetNotifications200ItemsItem = {
       ...base,
       kind,
+      category: 'availability',
       data: { ...availability, checkId: ID },
     };
     expect(resolveNotificationDestination(item)).toEqual({

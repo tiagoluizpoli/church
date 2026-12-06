@@ -25107,6 +25107,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_invitation
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25163,6 +25171,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25176,6 +25185,14 @@ paths:
                               type: string
                               enum:
                                 - availability_opened
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25232,6 +25249,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25245,6 +25263,14 @@ paths:
                               type: string
                               enum:
                                 - availability_reminder
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25301,6 +25327,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25314,6 +25341,14 @@ paths:
                               type: string
                               enum:
                                 - schedule_published
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25377,6 +25412,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25390,6 +25426,14 @@ paths:
                               type: string
                               enum:
                                 - schedule_updated
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25558,6 +25602,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25571,6 +25616,14 @@ paths:
                               type: string
                               enum:
                                 - cycle_ready_to_prepare
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25627,6 +25680,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25640,6 +25694,14 @@ paths:
                               type: string
                               enum:
                                 - event_changed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25823,6 +25885,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25836,6 +25899,14 @@ paths:
                               type: string
                               enum:
                                 - event_cancelled
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25875,6 +25946,10 @@ paths:
                                         type: string
                                         format: date-time
                                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      ministryId:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                                       ministryName:
                                         type: string
                                     required:
@@ -25909,6 +25984,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -25922,6 +25998,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -25989,6 +26073,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -26002,6 +26087,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request_answered
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -26064,6 +26157,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -26077,6 +26171,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request_covered
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -26139,6 +26241,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -26152,6 +26255,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request_placed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -26211,6 +26322,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -26224,6 +26336,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_added
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -26302,6 +26422,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -26315,6 +26436,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_removed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -26349,6 +26478,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -26362,6 +26492,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_leader_level_changed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -26397,6 +26535,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32355,6 +32494,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_invitation
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -32411,6 +32558,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32424,6 +32572,14 @@ paths:
                               type: string
                               enum:
                                 - availability_opened
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -32480,6 +32636,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32493,6 +32650,14 @@ paths:
                               type: string
                               enum:
                                 - availability_reminder
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -32549,6 +32714,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32562,6 +32728,14 @@ paths:
                               type: string
                               enum:
                                 - schedule_published
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -32625,6 +32799,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32638,6 +32813,14 @@ paths:
                               type: string
                               enum:
                                 - schedule_updated
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -32806,6 +32989,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32819,6 +33003,14 @@ paths:
                               type: string
                               enum:
                                 - cycle_ready_to_prepare
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -32875,6 +33067,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -32888,6 +33081,14 @@ paths:
                               type: string
                               enum:
                                 - event_changed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33071,6 +33272,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33084,6 +33286,14 @@ paths:
                               type: string
                               enum:
                                 - event_cancelled
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33123,6 +33333,10 @@ paths:
                                         type: string
                                         format: date-time
                                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                      ministryId:
+                                        type: string
+                                        format: uuid
+                                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
                                       ministryName:
                                         type: string
                                     required:
@@ -33157,6 +33371,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33170,6 +33385,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33237,6 +33460,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33250,6 +33474,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request_answered
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33312,6 +33544,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33325,6 +33558,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request_covered
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33387,6 +33628,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33400,6 +33642,14 @@ paths:
                               type: string
                               enum:
                                 - swap_request_placed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33459,6 +33709,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33472,6 +33723,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_added
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33550,6 +33809,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33563,6 +33823,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_removed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33597,6 +33865,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false
@@ -33610,6 +33879,14 @@ paths:
                               type: string
                               enum:
                                 - ministry_leader_level_changed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
                             data:
                               type: object
                               properties:
@@ -33645,6 +33922,7 @@ paths:
                           required:
                             - id
                             - kind
+                            - category
                             - data
                             - createdAt
                           additionalProperties: false

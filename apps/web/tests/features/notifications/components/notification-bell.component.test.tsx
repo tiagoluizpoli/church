@@ -18,6 +18,7 @@ const INVITATION_ID = '33333333-3333-4333-8333-333333333333';
 const invitationSource: GetNotifications200ItemsItem = {
   id: 'notification-1',
   kind: 'ministry_invitation',
+  category: 'ministries',
   data: {
     ministryInvitationId: INVITATION_ID,
     ministryId: MINISTRY_ID,
@@ -212,6 +213,7 @@ describe('NotificationBell', () => {
     const source: GetNotifications200ItemsItem = {
       id: 'notification-2',
       kind: 'cycle_ready_to_prepare',
+      category: 'schedules',
       data: {
         cycleId,
         cycleName: 'Outubro',

@@ -14,58 +14,13 @@ import { Pending } from '@/components/ui/pending';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import type {
+  NotificationsInboxCompactModeProps,
+  NotificationsInboxFullModeProps,
+  NotificationsInboxLoadState,
+  NotificationsInboxSectionProps,
+} from '@/features/notifications/components/notifications-inbox-section.types';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
-
-export interface NotificationItemViewModel {
-  id: string;
-  title: string;
-  body: string;
-  type: string;
-  createdAtLabel: string;
-  isUnread: boolean;
-}
-
-export interface NotificationPageViewModel {
-  dateBucketLabel: string;
-  items: NotificationItemViewModel[];
-}
-
-export interface NotificationsInboxLoadState {
-  isLoading?: boolean;
-  isError?: boolean;
-  onRetry?: () => void;
-}
-
-export interface NotificationsInboxItemActions
-  extends NotificationsInboxLoadState {
-  onOpenNotification: (notificationId: string) => void;
-  onMarkRead: (notificationId: string) => void;
-  /** The notification whose mark-read call is in flight. */
-  markingReadId?: string;
-}
-
-export interface NotificationsInboxFullModeProps
-  extends NotificationsInboxItemActions {
-  variant: 'full';
-  unreadCount: number;
-  pages: NotificationPageViewModel[];
-  isLoadingMore: boolean;
-  hasMore: boolean;
-  onLoadMore: () => void;
-  onMarkAllRead: () => void;
-  isMarkingAllRead?: boolean;
-}
-
-export interface NotificationsInboxCompactModeProps
-  extends NotificationsInboxItemActions {
-  variant: 'compact';
-  items: NotificationItemViewModel[];
-  onViewAll?: () => void;
-}
-
-export type NotificationsInboxSectionProps =
-  | NotificationsInboxFullModeProps
-  | NotificationsInboxCompactModeProps;
 
 function NoNotificationsAlert({
   isLoading,
@@ -169,34 +124,28 @@ function FullModeInbox({
                           item.isUnread ? 'bg-muted/40' : ''
                         }`}
                       >
-                        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <div className="font-medium">{item.title}</div>
-                              {item.isUnread ? (
-                                <Badge variant="secondary">
-                                  {m.notification_unread_badge()}
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <div className="text-muted-foreground text-sm">
-                              {item.body}
-                            </div>
-                            <div className="text-muted-foreground text-sm">
-                              {item.createdAtLabel}
-                            </div>
-                          </div>
-                          <Badge variant="outline">{item.type}</Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onOpenNotification(item.id)}
-                          >
-                            {m.notification_open_notification()}
-                          </Button>
-                          {item.isUnread ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenNotification(item.id)}
+                          className="w-full space-y-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="font-medium">{item.title}</span>
+                            {item.isUnread ? (
+                              <Badge variant="secondary">
+                                {m.notification_unread_badge()}
+                              </Badge>
+                            ) : null}
+                          </span>
+                          <span className="block text-muted-foreground text-sm">
+                            {item.body}
+                          </span>
+                          <span className="block text-muted-foreground text-sm">
+                            {item.createdAtLabel}
+                          </span>
+                        </button>
+                        {item.isUnread ? (
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               type="button"
                               variant="ghost"
@@ -206,8 +155,8 @@ function FullModeInbox({
                               {markingReadId === item.id ? <Spinner /> : null}
                               {m.notification_mark_read()}
                             </Button>
-                          ) : null}
-                        </div>
+                          </div>
+                        ) : null}
                       </div>
                     ))}
                   </div>

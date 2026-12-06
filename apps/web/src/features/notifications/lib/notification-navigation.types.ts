@@ -41,7 +41,8 @@ export interface NotificationLink {
   target: NotificationNavigationTarget;
 }
 
-export interface OpenNotificationDestinationInput {
+export interface OpenNotificationInput {
   item: GetNotifications200ItemsItem;
+  markRead: (notificationId: string) => void;
   navigate: (target: NotificationNavigationTarget) => void;
 }

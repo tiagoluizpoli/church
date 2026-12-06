@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import type {
   NotificationDestination,
   NotificationLink,
-  OpenNotificationDestinationInput,
+  OpenNotificationInput,
 } from '@/features/notifications/lib/notification-navigation.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 
@@ -122,11 +122,16 @@ export function resolveNotificationLinks(
   ];
 }
 
-/** Follows a Notification to its destination, or says why it could not. */
-export function openNotificationDestination({
+/**
+ * Opens a Notification from a list (bell, Home, the Notifications page): marks
+ * it read if unread, then goes to its destination, or says why it could not.
+ */
+export function openNotification({
   item,
+  markRead,
   navigate,
-}: OpenNotificationDestinationInput): void {
+}: OpenNotificationInput): void {
+  if (item.readAt == null) markRead(item.id);
   const { target, isFallback } = resolveNotificationDestination(item);
   navigate(target);
   if (isFallback) toast.info(m.notification_open_unavailable());

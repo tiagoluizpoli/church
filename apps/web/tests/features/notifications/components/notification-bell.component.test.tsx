@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationBell } from '@/features/notifications/components/notification-bell';
-import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox';
 import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
+import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
 import { renderNotification } from '@/features/notifications/lib/notification-render';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -31,7 +31,6 @@ function invitationItem(): NotificationInboxItem {
     id: 'notification-1',
     title: 'Convite',
     body: 'Convite para Worship',
-    type: 'Convite',
     createdAt: invitationSource.createdAt,
     createdAtLabel: '01/07/2026 08:00',
     isUnread: true,
@@ -75,11 +74,8 @@ function createInboxHookResult(
     loadMore: vi.fn(),
     markAllRead: vi.fn(),
     markRead: vi.fn(),
-    openNotification: vi.fn(),
     pages: [],
     refresh: vi.fn().mockResolvedValue(undefined),
-    selectedNotification: undefined,
-    setSelectedNotificationId: vi.fn(),
     unreadCount: 0,
     ...overrides,
   } as unknown as ReturnType<typeof useNotificationInbox>;
@@ -134,13 +130,13 @@ describe('NotificationBell', () => {
     expect(screen.queryByText('Convite')).not.toBeInTheDocument();
   });
 
-  it('opens the detail sheet on selection without navigating', async () => {
+  it('goes straight to the target and marks the row read on click, with no detail modal', async () => {
     const user = userEvent.setup();
-    const openNotification = vi.fn();
+    const markRead = vi.fn();
     mockedUseNotificationInbox.mockReturnValue(
       createInboxHookResult({
         unreadCount: 1,
-        openNotification,
+        markRead,
         items: [invitationItem()],
       }),
     );
@@ -151,61 +147,15 @@ describe('NotificationBell', () => {
     );
     await user.click(screen.getByText('Convite'));
 
-    expect(openNotification).toHaveBeenCalledWith('notification-1');
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('navigates to the destination only through Open in the detail sheet', async () => {
-    const user = userEvent.setup();
-    const setSelectedNotificationId = vi.fn();
-    mockedUseNotificationInbox.mockReturnValue(
-      createInboxHookResult({
-        items: [invitationItem()],
-        selectedNotification: invitationItem(),
-        setSelectedNotificationId,
-      }),
-    );
-
-    renderWithProviders(<NotificationBell />);
-    expect(mockNavigate).not.toHaveBeenCalled();
-    await user.click(
-      screen.getByRole('button', { name: m.notification_open_context() }),
-    );
-
+    expect(markRead).toHaveBeenCalledWith('notification-1');
     expect(mockNavigate).toHaveBeenCalledWith({
       to: '/app/invitations/ministry/$invitationId',
       params: { invitationId: INVITATION_ID },
     });
-    expect(setSelectedNotificationId).toHaveBeenCalledWith(undefined);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens a Ministry invitation through its own See invitation action', async () => {
-    const user = userEvent.setup();
-    const item = {
-      ...invitationItem(),
-      actionLabel: m.notification_ministry_invitation_action(),
-    };
-    mockedUseNotificationInbox.mockReturnValue(
-      createInboxHookResult({ items: [item], selectedNotification: item }),
-    );
-
-    renderWithProviders(<NotificationBell />);
-    expect(
-      screen.queryByRole('button', { name: m.notification_open_context() }),
-    ).toBeNull();
-    await user.click(
-      screen.getByRole('button', {
-        name: m.notification_ministry_invitation_action(),
-      }),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith({
-      to: '/app/invitations/ministry/$invitationId',
-      params: { invitationId: INVITATION_ID },
-    });
-  });
-
-  it('shows N2 in the detail sheet and Prepare opens the Cycle-preserving picker for several Ministries', async () => {
+  it('opens the Cycle-preserving picker for a Cycle ready in several Ministries', async () => {
     const user = userEvent.setup();
     const cycleId = '44444444-4444-4444-8444-444444444444';
     const kidsId = '55555555-5555-4555-8555-555555555555';
@@ -231,28 +181,20 @@ describe('NotificationBell', () => {
       id: source.id,
       title: rendered.title,
       body: rendered.body,
-      type: rendered.kindLabel,
-      actionLabel: rendered.actionLabel,
       source,
     };
     mockedUseNotificationInbox.mockReturnValue(
-      createInboxHookResult({ items: [item], selectedNotification: item }),
+      createInboxHookResult({ items: [item] }),
     );
 
     renderWithProviders(<NotificationBell />);
-    const sheet = await screen.findByRole('dialog');
-    expect(sheet).toHaveTextContent(
-      m.notification_cycle_ready_to_prepare_title({ cycleName: 'Outubro' }),
-    );
-    expect(sheet).toHaveTextContent(
-      m.notification_cycle_ready_to_prepare_ministries_other({
-        ministryNames: 'Worship, Kids',
-      }),
+    await user.click(
+      screen.getByRole('button', { name: m.notification_bell_label() }),
     );
     await user.click(
-      screen.getByRole('button', {
-        name: m.notification_cycle_ready_to_prepare_action(),
-      }),
+      screen.getByText(
+        m.notification_cycle_ready_to_prepare_title({ cycleName: 'Outubro' }),
+      ),
     );
 
     expect(mockNavigate).toHaveBeenCalledWith({
@@ -268,16 +210,14 @@ describe('NotificationBell', () => {
       source: { ...invitationSource, kind: 'future_kind' },
     } as unknown as NotificationInboxItem;
     mockedUseNotificationInbox.mockReturnValue(
-      createInboxHookResult({
-        items: [unknown],
-        selectedNotification: unknown,
-      }),
+      createInboxHookResult({ items: [unknown] }),
     );
 
     renderWithProviders(<NotificationBell />);
     await user.click(
-      screen.getByRole('button', { name: m.notification_open_context() }),
+      screen.getByRole('button', { name: m.notification_bell_label() }),
     );
+    await user.click(screen.getByText('Convite'));
 
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/app/notifications' });
     expect(toast.info).toHaveBeenCalledWith(m.notification_open_unavailable());

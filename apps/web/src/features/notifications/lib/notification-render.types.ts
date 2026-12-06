@@ -19,9 +19,6 @@ export interface FormatShiftLineInput {
 export interface RenderedNotification {
   title: string;
   body: string;
-  kindLabel: string;
-  /** The detail action's words when the kind names its own. */
-  actionLabel?: string;
 }
 
 export type MinistryAddedData = Extract<

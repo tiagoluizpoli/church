@@ -2492,6 +2492,26 @@ describe('Assign board route: swap request tags and balloon', () => {
         await waitFor(() => expect(picks[0]).toHaveFocus());
       });
 
+      it('Trocar brings the list heading into view only as far as needed, and focuses its best candidate', async () => {
+        const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+        await coverFromRail();
+
+        const best = await within(rail()).findByRole('button', {
+          name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+        });
+        await waitFor(() => expect(best).toHaveFocus());
+        expect(scroll.mock.contexts).toContain(
+          within(rail()).getByTestId('swap-request-rail'),
+        );
+        expect(
+          scroll.mock.calls[
+            scroll.mock.contexts.indexOf(
+              within(rail()).getByTestId('swap-request-rail'),
+            )
+          ],
+        ).toEqual([{ block: 'nearest' }]);
+      });
+
       it('Escolher leads to the same confirm and cover as the cell picker', async () => {
         const user = await coverFromRail();
         await user.click(

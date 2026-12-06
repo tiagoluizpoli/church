@@ -284,7 +284,8 @@ export function CoveringStrip({ flow }: SwapRequestFlowProps) {
   const { request, setStep, setPick } = flow;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <p className="min-w-0 flex-1 font-medium">
+      <ArrowLeftRight className="size-4 shrink-0 text-primary" aria-hidden />
+      <p className="min-w-0 flex-1 font-semibold">
         {m.swap_board_cover_strip({ name: firstName(request.volunteerName) })}
       </p>
       <Button
@@ -316,7 +317,12 @@ function SheetCovering({ flow }: SwapRequestFlowProps) {
   const { setStep, setPick } = flow;
   return (
     <div className="space-y-3">
-      <div ref={setSheetRail} className="swap-request-sheet-rail" />
+      <div
+        ref={setSheetRail}
+        tabIndex={-1}
+        data-swap-sheet-rail
+        className="swap-request-sheet-rail outline-none"
+      />
       <Button
         type="button"
         variant="outline"

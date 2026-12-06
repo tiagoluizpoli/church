@@ -46,6 +46,7 @@ import {
   loadDevelopmentHistory,
   type SeededHistoricalCycle,
 } from './development-history';
+import { loadDevelopmentInbox } from './development-inbox';
 import { loadDevelopmentInvitations } from './development-invitations';
 import { loadDevelopmentSwapBoard } from './development-swap-board';
 
@@ -823,6 +824,18 @@ export function createDevelopmentRecipe({
         ministries: primary.ministries,
         volunteerIdByEmail: primary.volunteerIdByEmail,
         userIdByEmail,
+      });
+
+      await loadDevelopmentInbox({
+        db,
+        churchId: church.id,
+        timeZone: blueprint.primary.church.timezone,
+        anchor,
+        directory: blueprint.primary,
+        ministries: primary.ministries,
+        userIdByEmail,
+        volunteerIdByEmail: primary.volunteerIdByEmail,
+        swapBoardCycle,
       });
 
       await loadMemberInbox({

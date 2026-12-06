@@ -13,29 +13,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import type { SelfAwareMembershipDialogProps } from '@/features/people/components/membership-dialog.types';
 import { UpcomingAssignmentsAlert } from '@/features/people/components/upcoming-assignments-alert';
 import {
-  type MembershipFailure,
   readMembershipRefusal,
   useMembershipChange,
 } from '@/features/people/use-membership-change';
-import type { GetPerson200MinistriesItem } from '@/infrastructure/api/churchAPI.schemas';
+import type { MembershipFailure } from '@/features/people/use-membership-change.types';
 import { peopleApi } from '@/utils/api-instances';
 
 /** The server's bound on the remover's message. */
 const MESSAGE_MAX_LENGTH = 500;
-
-interface RemoveFromMinistryDialogProps {
-  memberId: string;
-  personName: string;
-  card: GetPerson200MinistriesItem;
-  /** The caller removing their own membership, which can shrink what they may see. */
-  isSelf: boolean;
-}
 
 /** Remove from a Ministry behind a confirmation; the server decides who may and what blocks it. */
 export function RemoveFromMinistryDialog({
@@ -43,12 +34,13 @@ export function RemoveFromMinistryDialog({
   personName,
   card,
   isSelf,
-}: RemoveFromMinistryDialogProps) {
+  open,
+  onOpenChange,
+}: SelfAwareMembershipDialogProps) {
   const { refresh, afterSelfReduction, closeIfStale } = useMembershipChange({
     memberId,
   });
-  const [open, setOpen] = useState(false);
-  const closeDialog = () => setOpen(false);
+  const closeDialog = () => onOpenChange(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<MembershipFailure | null>(null);
   const [message, setMessage] = useState('');
@@ -56,11 +48,16 @@ export function RemoveFromMinistryDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const names = { name: personName, ministry: card.ministryName };
 
-  const start = () => {
-    setFailure(null);
-    setMessage('');
-    setOpen(true);
-  };
+  const [shownOpen, setShownOpen] = useState(false);
+
+  // Each opening starts empty.
+  if (open !== shownOpen) {
+    setShownOpen(open);
+    if (open) {
+      setFailure(null);
+      setMessage('');
+    }
+  }
 
   const confirm = async () => {
     if (pending) return;
@@ -73,7 +70,7 @@ export function RemoveFromMinistryDialog({
         card.membershipId,
         note ? { message: note } : {},
       );
-      setOpen(false);
+      closeDialog();
       toast.success(m.people_removed_from_ministry_toast(names));
       await (isSelf ? afterSelfReduction() : refresh());
     } catch (error) {
@@ -92,71 +89,60 @@ export function RemoveFromMinistryDialog({
   };
 
   return (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        aria-label={m.people_remove_from_ministry_label(names)}
-        onClick={start}
-      >
-        {m.people_remove_from_ministry({ ministry: card.ministryName })}
-      </Button>
-      <AlertDialog
-        open={open}
-        onOpenChange={(next) => !pending && setOpen(next)}
-      >
-        <AlertDialogContent initialFocus={cancelRef}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {m.people_remove_from_ministry_title(names)}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {m.people_remove_from_ministry_description(names)}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogBody className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor={`remove-message-${card.membershipId}`}>
-                {m.people_remove_from_ministry_message_label()}
-              </Label>
-              <Textarea
-                id={`remove-message-${card.membershipId}`}
-                value={message}
-                maxLength={MESSAGE_MAX_LENGTH}
-                disabled={pending}
-                onChange={(event) => setMessage(event.target.value)}
-              />
-            </div>
-            {failure?.kind === 'blocked' ? (
-              <UpcomingAssignmentsAlert
-                title={m.people_remove_blocked_title({ name: personName })}
-                assignments={failure.assignments}
-              />
-            ) : null}
-            {failure?.kind === 'message' ? (
-              <Alert variant="destructive" role="alert">
-                <AlertDescription>{failure.message}</AlertDescription>
-              </Alert>
-            ) : null}
-          </AlertDialogBody>
-          <AlertDialogFooter>
-            <AlertDialogCancel ref={cancelRef} disabled={pending}>
-              {m.people_access_cancel()}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => !pending && onOpenChange(next)}
+    >
+      <AlertDialogContent initialFocus={cancelRef}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {m.people_remove_from_ministry_title(names)}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {m.people_remove_from_ministry_description(names)}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogBody className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor={`remove-message-${card.membershipId}`}>
+              {m.people_remove_from_ministry_message_label()}
+            </Label>
+            <Textarea
+              id={`remove-message-${card.membershipId}`}
+              value={message}
+              maxLength={MESSAGE_MAX_LENGTH}
               disabled={pending}
-              onClick={confirm}
-            >
-              {pending ? <Spinner /> : null}
-              {pending
-                ? m.people_remove_from_ministry_pending()
-                : m.people_remove_from_ministry_confirm()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+              onChange={(event) => setMessage(event.target.value)}
+            />
+          </div>
+          {failure?.kind === 'blocked' ? (
+            <UpcomingAssignmentsAlert
+              title={m.people_remove_blocked_title({ name: personName })}
+              assignments={failure.assignments}
+            />
+          ) : null}
+          {failure?.kind === 'message' ? (
+            <Alert variant="destructive" role="alert">
+              <AlertDescription>{failure.message}</AlertDescription>
+            </Alert>
+          ) : null}
+        </AlertDialogBody>
+        <AlertDialogFooter>
+          <AlertDialogCancel ref={cancelRef} disabled={pending}>
+            {m.people_access_cancel()}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={pending}
+            onClick={confirm}
+          >
+            {pending ? <Spinner /> : null}
+            {pending
+              ? m.people_remove_from_ministry_pending()
+              : m.people_remove_from_ministry_confirm()}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

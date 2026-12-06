@@ -5,24 +5,13 @@ import { useId, useState } from 'react';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  LevelOptions,
-  RoleChips,
-  refusalMessage,
-} from '@/features/ministries/components/add-ministry-member-dialog';
-import type { AddMemberLevel } from '@/features/ministries/components/add-ministry-member-dialog.types';
+import { refusalMessage } from '@/features/ministries/components/add-ministry-member-dialog';
 import { ministryMembersQueryKey } from '@/features/ministries/ministry-members-queries';
 import { showAddedToast } from '@/features/ministries/show-added-toast';
 import type { AddToMinistryDialogProps } from '@/features/people/components/add-to-ministry-dialog.types';
+import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
+import type { MinistryPlaceLevel } from '@/features/people/components/ministry-place-fields.types';
 import { useMembershipChange } from '@/features/people/use-membership-change';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -37,7 +26,6 @@ export function AddToMinistryDialog({
   personName,
   ministries,
 }: AddToMinistryDialogProps) {
-  const formId = useId();
   const hintId = useId();
   const { isChurchAdmin } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId;
@@ -45,7 +33,7 @@ export function AddToMinistryDialog({
   const { refresh } = useMembershipChange({ memberId });
   const [open, setOpen] = useState(false);
   const [ministryId, setMinistryId] = useState('');
-  const [level, setLevel] = useState<AddMemberLevel>('volunteer');
+  const [level, setLevel] = useState<MinistryPlaceLevel>('volunteer');
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [failure, setFailure] = useState<string>();
   const effectiveLevel = isChurchAdmin ? level : 'volunteer';
@@ -133,77 +121,47 @@ export function AddToMinistryDialog({
         }
       >
         {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
-        <div className="space-y-5 max-md:pt-3">
-          <div className="space-y-2">
-            <Label id={`${formId}-ministry`}>
-              {m.people_add_to_ministry_ministry_label()}
-            </Label>
-            <Select
-              value={ministryId || null}
-              onValueChange={(value) => {
-                if (!value || value === ministryId) return;
+        <div className="max-md:pt-3">
+          <MinistryPlaceFields
+            ministryId={ministryId}
+            ministry={{
+              options: ministries,
+              label: m.people_add_to_ministry_ministry_label(),
+              placeholder: m.people_add_to_ministry_ministry_placeholder(),
+              onChange: (value) => {
                 setMinistryId(value);
                 // Roles belong to one Ministry; never carry them over.
                 setRoleIds([]);
                 setFailure(undefined);
-              }}
-            >
-              <SelectTrigger
-                className="min-h-11 w-full md:min-h-9"
-                aria-labelledby={`${formId}-ministry`}
-              >
-                <SelectValue
-                  placeholder={m.people_add_to_ministry_ministry_placeholder()}
-                >
-                  {(value: string | null) =>
-                    ministries.find((ministry) => ministry.id === value)
-                      ?.name ?? m.people_add_to_ministry_ministry_placeholder()
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {ministries.map((ministry) => (
-                  <SelectItem key={ministry.id} value={ministry.id}>
-                    {ministry.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <LevelOptions
-            value={level}
-            onChange={(next) => {
-              setLevel(next);
-              setFailure(undefined);
+              },
             }}
-            isChurchAdmin={isChurchAdmin}
-          />
-          {ministryId ? (
-            <RoleChips
-              ministryId={ministryId}
-              value={roleIds}
-              onChange={(next) => {
+            level={
+              isChurchAdmin
+                ? {
+                    mode: 'choose',
+                    value: level,
+                    onChange: (next) => {
+                      setLevel(next);
+                      setFailure(undefined);
+                    },
+                  }
+                : { mode: 'announce', value: 'volunteer' }
+            }
+            roles={{
+              value: roleIds,
+              onChange: (next) => {
                 setRoleIds(next);
                 setFailure(undefined);
-              }}
-              optional={effectiveLevel === 'leader'}
-              hintId={hintId}
-            />
-          ) : (
-            <fieldset className="space-y-2">
-              <legend className="mb-2 font-medium text-sm">
-                {m.ministry_add_member_roles_legend()}
-              </legend>
-              <p className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
-                {m.people_add_to_ministry_pick_ministry()}
-              </p>
-            </fieldset>
-          )}
-          {failure ? (
-            <Alert variant="destructive">
-              <AlertDescription>{failure}</AlertDescription>
-            </Alert>
-          ) : null}
+              },
+              hintId,
+            }}
+          >
+            {failure ? (
+              <Alert variant="destructive">
+                <AlertDescription>{failure}</AlertDescription>
+              </Alert>
+            ) : null}
+          </MinistryPlaceFields>
         </div>
       </ResponsiveFormSurface>
     </>

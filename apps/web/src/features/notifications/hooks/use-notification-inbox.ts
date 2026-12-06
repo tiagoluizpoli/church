@@ -34,7 +34,6 @@ export interface NotificationInboxItem extends NotificationItemViewModel {
   createdAt: string;
   /** The stored kind and frozen data; words and links are derived from it. */
   source: GetNotifications200ItemsItem;
-  actionLabel?: string;
 }
 
 interface MapNotificationItemInput {
@@ -46,17 +45,15 @@ function mapNotificationItem({
   item,
   timeZone,
 }: MapNotificationItemInput): NotificationInboxItem {
-  const { title, body, kindLabel, actionLabel } = renderNotification(item);
+  const { title, body } = renderNotification(item);
   return {
     id: item.id,
     title,
     body,
-    type: kindLabel,
     createdAt: item.createdAt,
     createdAtLabel: formatInstantOf({ value: item.createdAt, timeZone }),
     isUnread: item.readAt == null,
     source: item,
-    actionLabel,
   };
 }
 
@@ -92,11 +89,6 @@ interface ExtraPages {
   nextCursor: string | undefined;
 }
 
-interface SelectedNotification {
-  scopeKey: string;
-  id: string;
-}
-
 interface MarkReadInput {
   items: GetNotifications200ItemsItem[];
   ids: ReadonlySet<string> | 'all';
@@ -113,7 +105,7 @@ function markItemsRead({ items, ids, readAt }: MarkReadInput) {
 
 /**
  * A Church Member's own inbox in the Active Church. Every cache — query key,
- * stored copy, loaded pages and the selected detail — is scoped to the
+ * stored copy and loaded pages — is scoped to the
  * signed-in User and Active Church, so switching either shows none of the
  * other's rows. Only kind and data are cached; words are rendered on every
  * pass, so a locale change rewrites the whole history.
@@ -158,7 +150,6 @@ export function useNotificationInbox() {
   const firstPage = firstPageQuery.data;
 
   const [extra, setExtra] = useState<ExtraPages | undefined>();
-  const [selected, setSelected] = useState<SelectedNotification | undefined>();
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const activeExtra =
     extra?.scopeKey === scopeKey && extra.afterCursor === firstPage?.nextCursor
@@ -169,13 +160,12 @@ export function useNotificationInbox() {
     removeLegacyNotificationCache();
   }, []);
 
-  // A scope change starts from nothing: no rows, paging or detail carry over.
+  // A scope change starts from nothing: no rows or paging carry over.
   const previousScopeKey = useRef(scopeKey);
   useEffect(() => {
     if (previousScopeKey.current === scopeKey) return;
     previousScopeKey.current = scopeKey;
     setExtra(undefined);
-    setSelected(undefined);
     setIsLoadingMore(false);
   }, [scopeKey]);
 
@@ -309,14 +299,6 @@ export function useNotificationInbox() {
     () => buildViewPages({ items, timeZone: churchTimezone }),
     [items, churchTimezone],
   );
-  const selectedNotification =
-    selected?.scopeKey === scopeKey
-      ? items.find((item) => item.id === selected.id)
-      : undefined;
-
-  const setSelectedNotificationId = (id: string | undefined) =>
-    setSelected(id === undefined ? undefined : { scopeKey, id });
-
   return {
     hasMore: nextCursor != null,
     isError: firstPageQuery.isError && items.length === 0,
@@ -336,18 +318,8 @@ export function useNotificationInbox() {
           items.find((item) => item.id === notificationId)?.isUnread ?? false,
         scopeKey,
       }),
-    /** Opens the detail sheet and marks the item read; it never navigates. */
-    openNotification: (notificationId: string) => {
-      const notification = items.find((item) => item.id === notificationId);
-      if (notification?.isUnread) {
-        markRead.mutate({ notificationId, wasUnread: true, scopeKey });
-      }
-      setSelectedNotificationId(notificationId);
-    },
     pages,
     refresh: () => firstPageQuery.refetch(),
-    selectedNotification,
-    setSelectedNotificationId,
     unreadCount,
   };
 }

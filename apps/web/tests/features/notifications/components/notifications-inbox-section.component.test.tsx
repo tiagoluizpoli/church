@@ -34,7 +34,6 @@ const notificationPagesFixture: NotificationPageViewModel[] = [
         id: 'notification-1',
         title: 'Assignment updated',
         body: 'Your assignment changed from pending to confirmed.',
-        type: 'assignment changed',
         createdAtLabel: '7/1/2026, 8:00:00 AM',
         isUnread: true,
       },
@@ -42,7 +41,6 @@ const notificationPagesFixture: NotificationPageViewModel[] = [
         id: 'notification-2',
         title: 'Availability reminder',
         body: 'Please share your availability.',
-        type: 'availability reminder',
         createdAtLabel: '7/1/2026, 7:00:00 AM',
         isUnread: false,
       },
@@ -55,7 +53,6 @@ const recentItemsFixture: NotificationItemViewModel[] = [
     id: 'notification-1',
     title: 'Assignment updated',
     body: 'Your assignment changed from pending to confirmed.',
-    type: 'assignment changed',
     createdAtLabel: '7/1/2026, 8:00:00 AM',
     isUnread: true,
   },
@@ -63,7 +60,6 @@ const recentItemsFixture: NotificationItemViewModel[] = [
     id: 'notification-2',
     title: 'Availability reminder',
     body: 'Please share your availability.',
-    type: 'availability reminder',
     createdAtLabel: '7/1/2026, 7:00:00 AM',
     isUnread: false,
   },
@@ -93,17 +89,15 @@ describe('NotificationsInboxSection (full mode — /notifications page)', () => 
     expect(screen.getByText(m.notification_unread_one())).toBeInTheDocument();
     expect(screen.getByText(m.notification_unread_badge())).toBeInTheDocument();
 
-    const [openNotificationButton] = screen.getAllByRole('button', {
-      name: m.notification_open_notification(),
-    });
+    // No kind text tag and no separate open button: the text is the click.
+    expect(screen.queryByText('assignment changed')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: /Abrir notificação|Open notification/,
+      }),
+    ).toBeNull();
 
-    expect(openNotificationButton).toBeDefined();
-
-    if (!openNotificationButton) {
-      throw new Error('Expected an open notification button');
-    }
-
-    await user.click(openNotificationButton);
+    await user.click(screen.getByText('Assignment updated'));
     await user.click(
       screen.getByRole('button', { name: m.notification_mark_read() }),
     );
@@ -143,10 +137,10 @@ describe('NotificationsInboxSection (full mode — /notifications page)', () => 
     expect(markAll.querySelector('svg.animate-spin')).not.toBeNull();
     expect(markRead).toBeDisabled();
     expect(markRead.querySelector('svg.animate-spin')).not.toBeNull();
-    for (const open of screen.getAllByRole('button', {
-      name: m.notification_open_notification(),
-    })) {
-      expect(open).toBeEnabled();
+    for (const title of ['Assignment updated', 'Availability reminder']) {
+      expect(
+        screen.getByRole('button', { name: new RegExp(title) }),
+      ).toBeEnabled();
     }
   });
 

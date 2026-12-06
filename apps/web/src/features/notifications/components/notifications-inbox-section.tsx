@@ -20,7 +20,6 @@ export interface NotificationItemViewModel {
   id: string;
   title: string;
   body: string;
-  type: string;
   createdAtLabel: string;
   isUnread: boolean;
 }
@@ -169,34 +168,28 @@ function FullModeInbox({
                           item.isUnread ? 'bg-muted/40' : ''
                         }`}
                       >
-                        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <div className="font-medium">{item.title}</div>
-                              {item.isUnread ? (
-                                <Badge variant="secondary">
-                                  {m.notification_unread_badge()}
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <div className="text-muted-foreground text-sm">
-                              {item.body}
-                            </div>
-                            <div className="text-muted-foreground text-sm">
-                              {item.createdAtLabel}
-                            </div>
-                          </div>
-                          <Badge variant="outline">{item.type}</Badge>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onOpenNotification(item.id)}
-                          >
-                            {m.notification_open_notification()}
-                          </Button>
-                          {item.isUnread ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenNotification(item.id)}
+                          className="w-full space-y-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="font-medium">{item.title}</span>
+                            {item.isUnread ? (
+                              <Badge variant="secondary">
+                                {m.notification_unread_badge()}
+                              </Badge>
+                            ) : null}
+                          </span>
+                          <span className="block text-muted-foreground text-sm">
+                            {item.body}
+                          </span>
+                          <span className="block text-muted-foreground text-sm">
+                            {item.createdAtLabel}
+                          </span>
+                        </button>
+                        {item.isUnread ? (
+                          <div className="flex flex-wrap gap-2">
                             <Button
                               type="button"
                               variant="ghost"
@@ -206,8 +199,8 @@ function FullModeInbox({
                               {markingReadId === item.id ? <Spinner /> : null}
                               {m.notification_mark_read()}
                             </Button>
-                          ) : null}
-                        </div>
+                          </div>
+                        ) : null}
                       </div>
                     ))}
                   </div>

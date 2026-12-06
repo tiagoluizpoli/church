@@ -1,8 +1,8 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatRecency, parseInstant } from '@church/time';
-import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeftRight,
   Bell,
@@ -15,7 +15,7 @@ import type { HomeSectionProps } from '@/features/home/components/home-section-p
 import { HomeWidget } from '@/features/home/components/home-widget';
 import type { KindLook } from '@/features/home/components/my-serving-section.types';
 import { notificationQueryKey } from '@/features/notifications/lib/notification-cache';
-import { resolveNotificationDestination } from '@/features/notifications/lib/notification-navigation';
+import { openNotification } from '@/features/notifications/lib/notification-navigation';
 import { renderNotification } from '@/features/notifications/lib/notification-render';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -46,13 +46,23 @@ const SHOWN = 4;
 /**
  * "O que mudou": the newest notifications in the volunteer's own words (a
  * schedule published or changed, a swap answered, an event cancelled), each
- * opening where it points. The same read as the bell, so no extra request.
+ * opening where it points and marked read on the way. The same read as the
+ * bell, so no extra request.
  */
 export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
   const { churchTimezone: timeZone } = useTimezone();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const queryKey = notificationQueryKey({ churchId, userId });
   const query = useQuery({
-    queryKey: notificationQueryKey({ churchId, userId }),
+    queryKey,
     queryFn: () => notificationsApi.getNotifications(),
+  });
+  const markRead = useMutation({
+    mutationFn: (notificationId: string) =>
+      notificationsApi.markNotificationRead(notificationId),
+    // Runs after Home is gone too: the bell's count follows the server.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
   });
   const items = (query.data?.items ?? []).slice(0, SHOWN);
   const unread = query.data?.unreadCount ?? 0;
@@ -82,14 +92,20 @@ export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
       <ul className="grid divide-y">
         {items.map((item) => {
           const { title, body } = renderNotification(item);
-          const { target } = resolveNotificationDestination(item);
           const isUnread = item.readAt == null;
           const { Icon, tone } = kindLook(item.kind);
           return (
             <li key={item.id}>
-              <Link
-                {...target}
-                className="radius-control -mx-2 flex min-h-14 gap-3 px-2 py-2.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              <button
+                type="button"
+                onClick={() =>
+                  openNotification({
+                    item,
+                    markRead: markRead.mutate,
+                    navigate: (target) => navigate(target),
+                  })
+                }
+                className="radius-control -mx-2 flex min-h-14 w-[calc(100%+1rem)] gap-3 px-2 py-2.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span
                   aria-hidden
@@ -116,7 +132,7 @@ export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
                     })}
                   </span>
                 </span>
-              </Link>
+              </button>
             </li>
           );
         })}

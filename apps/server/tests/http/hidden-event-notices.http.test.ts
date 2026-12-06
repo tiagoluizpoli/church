@@ -346,6 +346,7 @@ describe('notices about a hidden cancelled Event', () => {
       shifts: [
         {
           eventTitle: '',
+          ministryId: sunday.seed.ministryAId,
           ministryName: 'Scheduling Ministry A',
           roleName: 'Usher',
           sectorName: 'Lobby',

@@ -85,6 +85,7 @@ export class DrizzleMinistryMembersRepository
     const counts = await this.countMinistry({ churchId, ministryId });
 
     const { search, level, roleId } = filters;
+    // list-order: ends in ID_KEY, the member id (byte-wise, as the keyset compares)
     const rows = await client
       .select({
         id: churchMember.id,
@@ -125,13 +126,13 @@ export class DrizzleMinistryMembersRepository
                   ),
               )
             : undefined,
-          afterPosition({ list: 'members', cursor }),
+          afterPosition({ scope: 'members', cursor }),
         ),
       )
       .orderBy(NAME_KEY, ID_KEY)
       .limit(limit + 1);
 
-    const { page, nextCursor } = namePage({ list: 'members', rows, limit });
+    const { page, nextCursor } = namePage({ scope: 'members', rows, limit });
     const roles = await this.rolesOf({
       membershipIds: page.map((row) => row.membershipId),
     });
@@ -160,6 +161,7 @@ export class DrizzleMinistryMembersRepository
     if (!(await this.isLive({ churchId, ministryId }))) return undefined;
     const client = getClient({ db: this.db });
     const candidate = this.candidateConditions({ churchId, ministryId });
+    // list-order: ends in ID_KEY, the member id (byte-wise, as the keyset compares)
     const rows = await client
       .select({
         id: churchMember.id,
@@ -185,7 +187,7 @@ export class DrizzleMinistryMembersRepository
         and(
           ...candidate,
           nameSearch({ search }),
-          afterPosition({ list: 'candidates', cursor }),
+          afterPosition({ scope: 'candidates', cursor }),
         ),
       )
       .orderBy(NAME_KEY, ID_KEY)
@@ -197,7 +199,7 @@ export class DrizzleMinistryMembersRepository
       .limit(1);
 
     const { page, nextCursor } = namePage({
-      list: 'candidates',
+      scope: 'candidates',
       rows,
       limit,
     });
@@ -338,9 +340,9 @@ function nameSearch({ search }: NameSearchInput): SQL | undefined {
 }
 
 /** Rows after the cursor's (name, member id) position in the list. */
-function afterPosition({ list, cursor }: AfterPositionInput): SQL | undefined {
+function afterPosition({ scope, cursor }: AfterPositionInput): SQL | undefined {
   const position = cursor
-    ? decodeMinistryPersonCursor({ list, cursor })
+    ? decodeMinistryPersonCursor({ scope, cursor })
     : undefined;
   if (!position) return undefined;
   return or(
@@ -351,7 +353,7 @@ function afterPosition({ list, cursor }: AfterPositionInput): SQL | undefined {
 
 /** The page out of `limit + 1` rows, and the cursor after it when more remain. */
 function namePage<T extends NamePageRow>({
-  list,
+  scope,
   rows,
   limit,
 }: NamePageInput<T>): NamePage<T> {
@@ -359,7 +361,7 @@ function namePage<T extends NamePageRow>({
   const last = page.at(-1);
   const nextCursor =
     rows.length > limit && last
-      ? encodeMinistryPersonCursor({ list, name: last.name, id: last.id })
+      ? encodeMinistryPersonCursor({ scope, name: last.name, id: last.id })
       : undefined;
   return { page, nextCursor };
 }

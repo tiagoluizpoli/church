@@ -8,41 +8,41 @@ import { encodePeopleListCursor } from '@/domain/people-list-cursor';
 describe.each([
   ['members', 'candidates'],
   ['candidates', 'members'],
-] as const)('ministry %s cursor', (list, other) => {
+] as const)('ministry %s cursor', (scope, other) => {
   it('round-trips the name and member id, an empty name included', () => {
     const cursor = encodeMinistryPersonCursor({
-      list,
+      scope,
       name: 'Sam Same',
       id: 'm-sama',
     });
     expect(cursor).toMatch(/^[\w-]+$/);
-    expect(decodeMinistryPersonCursor({ list, cursor })).toEqual({
+    expect(decodeMinistryPersonCursor({ scope, cursor })).toEqual({
       name: 'Sam Same',
       id: 'm-sama',
     });
     expect(
       decodeMinistryPersonCursor({
-        list,
-        cursor: encodeMinistryPersonCursor({ list, name: '', id: 'm-1' }),
+        scope,
+        cursor: encodeMinistryPersonCursor({ scope, name: '', id: 'm-1' }),
       }),
     ).toEqual({ name: '', id: 'm-1' });
   });
 
   it("refuses garbage, an empty id, the other list's and the people list's cursor", () => {
     expect(
-      decodeMinistryPersonCursor({ list, cursor: 'nope!' }),
+      decodeMinistryPersonCursor({ scope, cursor: 'nope!' }),
     ).toBeUndefined();
     expect(
       decodeMinistryPersonCursor({
-        list,
-        cursor: encodeMinistryPersonCursor({ list, name: 'A', id: '' }),
+        scope,
+        cursor: encodeMinistryPersonCursor({ scope, name: 'A', id: '' }),
       }),
     ).toBeUndefined();
     expect(
       decodeMinistryPersonCursor({
-        list,
+        scope,
         cursor: encodeMinistryPersonCursor({
-          list: other,
+          scope: other,
           name: 'A',
           id: 'm-1',
         }),
@@ -50,7 +50,7 @@ describe.each([
     ).toBeUndefined();
     expect(
       decodeMinistryPersonCursor({
-        list,
+        scope,
         cursor: encodePeopleListCursor({ name: 'A', id: 'm-1' }),
       }),
     ).toBeUndefined();

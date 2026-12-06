@@ -10,30 +10,30 @@ export interface MinistryPersonCursorPosition {
 
 export interface EncodeMinistryPersonCursorInput
   extends MinistryPersonCursorPosition {
-  list: MinistryPersonList;
+  scope: MinistryPersonList;
 }
 
 /** Opaque, URL-safe `(name, member id)` position in one Ministry's members or add candidates. */
 export function encodeMinistryPersonCursor({
-  list,
+  scope,
   name,
   id,
 }: EncodeMinistryPersonCursorInput): string {
-  return encodeListCursor({ owner: `ministry-${list}`, fields: [name, id] });
+  return encodeListCursor({ owner: `ministry-${scope}`, fields: [name, id] });
 }
 
 export interface DecodeMinistryPersonCursorInput {
-  list: MinistryPersonList;
+  scope: MinistryPersonList;
   cursor: string;
 }
 
-/** Returns undefined for anything `encodeMinistryPersonCursor` could not have produced for `list`. */
+/** Returns undefined for anything `encodeMinistryPersonCursor` could not have produced for `scope`. */
 export function decodeMinistryPersonCursor({
-  list,
+  scope,
   cursor,
 }: DecodeMinistryPersonCursorInput): MinistryPersonCursorPosition | undefined {
   const fields = decodeListCursor({
-    owner: `ministry-${list}`,
+    owner: `ministry-${scope}`,
     cursor,
     size: 2,
   });

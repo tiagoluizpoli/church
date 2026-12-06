@@ -1406,7 +1406,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
   it("refuses a malformed cursor and the members list's cursor", async () => {
     for (const cursor of [
       'nope!',
-      encodeMinistryPersonCursor({ list: 'members', name: 'A', id: 'm-1' }),
+      encodeMinistryPersonCursor({ scope: 'members', name: 'A', id: 'm-1' }),
     ]) {
       const { res } = await candidates({ query: `?cursor=${cursor}` });
       expect(res.statusCode).toBe(422);

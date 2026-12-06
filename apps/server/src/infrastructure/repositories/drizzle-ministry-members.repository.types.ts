@@ -22,7 +22,7 @@ export interface NameSearchInput {
 }
 
 export interface AfterPositionInput {
-  list: MinistryPersonList;
+  scope: MinistryPersonList;
   cursor?: string;
 }
 
@@ -33,7 +33,7 @@ export interface NamePageRow {
 }
 
 export interface NamePageInput<T extends NamePageRow> {
-  list: MinistryPersonList;
+  scope: MinistryPersonList;
   /** Up to `limit + 1` rows: one more says another page exists. */
   rows: T[];
   limit: number;

@@ -18,7 +18,7 @@ export const ministryMembersQuerystringSchema = z.object({
     .string()
     .refine(
       (cursor) =>
-        decodeMinistryPersonCursor({ list: 'members', cursor }) !== undefined,
+        decodeMinistryPersonCursor({ scope: 'members', cursor }) !== undefined,
       {
         message: 'Invalid cursor',
       },
@@ -104,7 +104,7 @@ export const ministryCandidatesQuerystringSchema = z.object({
     .string()
     .refine(
       (cursor) =>
-        decodeMinistryPersonCursor({ list: 'candidates', cursor }) !==
+        decodeMinistryPersonCursor({ scope: 'candidates', cursor }) !==
         undefined,
       { message: 'Invalid cursor' },
     )

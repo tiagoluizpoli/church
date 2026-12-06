@@ -32,7 +32,7 @@ import { DbAvailabilityCheckManager } from '@/application/db-availability-check-
 import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { UndoWindows } from '@/application/undo-windows';
-import { encodeMinistryMembersCursor } from '@/domain/ministry-members-cursor';
+import { encodeMinistryPersonCursor } from '@/domain/ministry-person-cursor';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -1406,7 +1406,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
   it("refuses a malformed cursor and the members list's cursor", async () => {
     for (const cursor of [
       'nope!',
-      encodeMinistryMembersCursor({ name: 'A', id: 'm-1' }),
+      encodeMinistryPersonCursor({ list: 'members', name: 'A', id: 'm-1' }),
     ]) {
       const { res } = await candidates({ query: `?cursor=${cursor}` });
       expect(res.statusCode).toBe(422);

@@ -30,6 +30,7 @@ import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -93,6 +94,7 @@ beforeEach(async () => {
     unitOfWork,
     verificationCodeRepository,
     failureLog: { record: () => {} },
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
     churchRepository,
@@ -103,6 +105,7 @@ beforeEach(async () => {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
   });
   app = await createFastify({
     locale: testLocale,

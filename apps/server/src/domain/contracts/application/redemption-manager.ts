@@ -13,6 +13,7 @@ import type {
 } from '../../entities/public-redemption-preview';
 import type { RedemptionBundleMinistry } from '../../entities/redemption-bundle';
 import type { IInvitationVerificationCodeManager } from './invitation-verification-code-manager';
+import type { IAvailabilityOpener } from '@/domain/contracts/application/availability-opener';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { InvitationVerificationCodeRepository } from '@/domain/contracts/infrastructure/invitation-verification-code.repository';
 import type {
@@ -20,7 +21,11 @@ import type {
   MinistryInvitationContext,
   MinistryInvitationRepository,
 } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import type { RedemptionRepository } from '@/domain/contracts/infrastructure/redemption.repository';
+import type {
+  AcceptedMinistryGrant,
+  LockInvitedMinistriesInput,
+  RedemptionRepository,
+} from '@/domain/contracts/infrastructure/redemption.repository';
 import type { RedemptionFailureLog } from '@/domain/contracts/infrastructure/redemption-failure-log';
 import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
 import type { SecurityLogRepository } from '@/domain/contracts/infrastructure/security-log.repository';
@@ -165,6 +170,18 @@ export interface AlreadyAcceptedInvitationStatus {
   churchId: ChurchId;
 }
 
+/** The recipient's read-only view of what an accepted Ministry Invitation granted. */
+export interface AcceptedInvitationReview
+  extends AlreadyAcceptedInvitationStatus {
+  acceptedAt: Date;
+  /** The lens `acceptedAt` is read through. */
+  churchTimeZone: string;
+  inviterName: string;
+  ministryName: string;
+  ministryAccessLevel: 'volunteer' | 'leader';
+  roleNames: string[];
+}
+
 export interface IdentityMismatchStatus {
   kind: 'identity-mismatch';
 }
@@ -180,7 +197,7 @@ export interface UnavailableInvitationStatus {
 
 export type AuthenticatedInvitationStatus =
   | RedeemableInvitationStatus
-  | AlreadyAcceptedInvitationStatus
+  | AcceptedInvitationReview
   | MaskedIdentityMismatchStatus
   | UnavailableInvitationStatus;
 
@@ -363,8 +380,17 @@ export interface DbRedemptionManagerDependencies {
   unitOfWork: UnitOfWork;
   verificationCodeRepository: InvitationVerificationCodeRepository;
   failureLog: RedemptionFailureLog;
+  availabilityOpener: IAvailabilityOpener;
   /** Non-production only — see `getDebugVerificationCode`. */
   verificationCodeInspector?: VerificationCodeInspector;
+}
+
+export type LockInvitedSchedulesInput = LockInvitedMinistriesInput;
+
+export interface OpenGrantedChecksInput {
+  churchId: ChurchId;
+  grants: AcceptedMinistryGrant[];
+  tx: TransactionContext;
 }
 
 export interface AdmitNewPersonInput {
@@ -435,7 +461,7 @@ export interface ResolveInvitationContextInput {
 export type ResolvedInvitationContext =
   | { status: 'unavailable' }
   | { status: 'identity-mismatch'; addressedEmail: string }
-  | { status: 'already-accepted'; ministryInvitation: MinistryInvitation }
+  | { status: 'already-accepted'; context: MinistryInvitationContext }
   | { status: 'redeemable'; context: MinistryInvitationContext };
 
 export interface ResolveChurchInvitationInput {

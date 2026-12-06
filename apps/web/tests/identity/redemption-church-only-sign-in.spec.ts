@@ -26,9 +26,9 @@ test.describe('#945 — an existing member accepts a Church-only invitation sign
     const churchA = journey.churchA.church;
     const churchB = journey.churchB.church;
 
-    // Church B's admin invites Bruno Church-only (as Admin: no Ministry) from the Invitations page.
+    // Church B's admin invites Bruno Church-only (as Admin: no Ministry) from Pessoas → Convites.
     await signInPersonaPage({ page, persona: journey.churchB.personas.admin });
-    await page.goto('/app/invitations');
+    await page.goto('/app/people/invitations');
     await page
       .getByRole('button', { name: m.invitations_invite_open({}, PT) })
       .click();

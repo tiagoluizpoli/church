@@ -1,5 +1,4 @@
 import { appConfig } from '@church/app-config';
-import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -82,6 +81,7 @@ function invitation({
   return {
     id,
     kind: 'ministry_invitation',
+    category: 'ministries',
     data: {
       ministryInvitationId: `invitation-${id}`,
       ministryId: MINISTRY_ID,
@@ -106,7 +106,7 @@ function renderInbox() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return renderHook(() => useNotificationInbox(), {
+  return renderHook(() => useNotificationInbox({ filters: {} }), {
     wrapper: ({ children }: { children?: ReactNode }) => (
       <QueryClientProvider client={queryClient}>
         <CallerCapabilitiesScopeProvider
@@ -123,7 +123,7 @@ function renderInbox() {
 }
 
 describe('useNotificationInbox', () => {
-  it('labels a notification as dd/MM/yyyy HH:mm and buckets it by the Church-Timezone day, not the ambient TZ', async () => {
+  it('dates a notification by its Church-Timezone day, not the ambient TZ', async () => {
     getNotifications.mockResolvedValue({
       items: [invitation({ id: 'notification-1' })],
       unreadCount: 1,
@@ -134,11 +134,8 @@ describe('useNotificationInbox', () => {
     // 23:15 UTC on 4 Jan is 20:15 in São Paulo (UTC-3) the same day, and
     // already 4:45 the next day (5 Jan) in Kolkata (UTC+5:30).
     await waitFor(() =>
-      expect(result.current.items[0]?.createdAtLabel).toBe('04/01/2027 20:15'),
+      expect(result.current.items[0]?.day).toBe('2027-01-04'),
     );
-    expect(result.current.pages).toEqual([
-      { dateBucketLabel: '04/01/2027', items: result.current.items },
-    ]);
   });
 
   it('does not reread or rewrite storage on an unrelated render', async () => {
@@ -261,7 +258,7 @@ describe('useNotificationInbox', () => {
     expect(result.current.hasMore).toBe(false);
   });
 
-  it('opens the detail and marks it read without navigating', async () => {
+  it('marks one row read through the server, leaving the others unread', async () => {
     getNotifications.mockResolvedValue({
       items: [invitation({ id: 'a' }), invitation({ id: 'b' })],
       unreadCount: 7,
@@ -269,9 +266,8 @@ describe('useNotificationInbox', () => {
     const { result } = renderInbox();
     await waitFor(() => expect(result.current.items).toHaveLength(2));
 
-    act(() => result.current.openNotification('a'));
+    act(() => result.current.markRead('a'));
 
-    expect(result.current.selectedNotification?.id).toBe('a');
     await waitFor(() => expect(result.current.unreadCount).toBe(6));
     expect(markNotificationRead).toHaveBeenCalledWith('a');
     expect(result.current.items[0]?.isUnread).toBe(false);
@@ -294,157 +290,6 @@ describe('useNotificationInbox', () => {
     expect(result.current.items.every((item) => !item.isUnread)).toBe(true);
   });
 
-  it('opens a publication with its full translated detail in the Church Timezone', async () => {
-    getNotifications.mockResolvedValue({
-      items: [
-        {
-          id: 'published-1',
-          kind: 'schedule_published',
-          data: {
-            cycleId: MINISTRY_ID,
-            cycleName: 'Dezembro 2026',
-            ministryId: MINISTRY_ID,
-            ministryName: 'Louvor',
-            churchTimezone: 'America/Sao_Paulo',
-            shifts: [
-              {
-                eventTitle: 'Vigília de Natal',
-                roleName: 'Violão',
-                sectorName: 'Palco',
-                startsAt: '2026-12-25T02:30:00.000Z',
-                endsAt: '2026-12-25T04:00:00.000Z',
-              },
-            ],
-          },
-          createdAt: '2026-12-20T12:00:00.000Z',
-        },
-      ],
-      unreadCount: 1,
-    });
-    const { result } = renderInbox();
-    await waitFor(() => expect(result.current.items).toHaveLength(1));
-
-    act(() => result.current.openNotification('published-1'));
-
-    expect(result.current.selectedNotification?.title).toBe(
-      'Escala de Louvor publicada',
-    );
-    expect(result.current.selectedNotification?.body).toContain(
-      'A escala de Dezembro 2026 foi publicada para Louvor.',
-    );
-    expect(result.current.selectedNotification?.body).toContain(
-      '23:30–01:00 · Vigília de Natal · Violão · Palco',
-    );
-  });
-
-  it('rerenders cached history in the new locale', async () => {
-    getNotifications.mockResolvedValue({
-      items: [invitation({ id: 'a', ministryName: 'Worship' })],
-      unreadCount: 1,
-    });
-    const { result, rerender } = renderInbox();
-    await waitFor(() => expect(result.current.items).toHaveLength(1));
-    expect(result.current.items[0]?.title).toBe(
-      m.notification_ministry_invitation_title({ ministryName: 'Worship' }),
-    );
-
-    overwriteGetLocale(() => 'en');
-    rerender();
-
-    expect(result.current.items[0]?.title).toBe(
-      m.notification_ministry_invitation_title({ ministryName: 'Worship' }),
-    );
-    expect(result.current.items[0]?.title).toBe('You were invited to Worship');
-  });
-
-  it.each([
-    'availability_opened',
-    'availability_reminder',
-  ] as const)('%s keeps old and new inbox rows readable when the viewing locale changes', async (kind) => {
-    const data = {
-      cycleId: MINISTRY_ID,
-      ministryId: MINISTRY_ID,
-      ministryName: 'Louvor',
-      cycleName: 'Dezembro 2026',
-      cycleStartDate: '2026-12-01',
-      cycleEndDate: '2026-12-31',
-    };
-    getNotifications.mockResolvedValue({
-      items: [
-        {
-          id: 'legacy-availability',
-          kind,
-          data,
-          createdAt: '2026-11-01T12:00:00.000Z',
-        },
-        {
-          id: 'current-availability',
-          kind,
-          data: { ...data, shiftCount: 12, answerBy: '2026-11-20' },
-          createdAt: '2026-11-02T12:00:00.000Z',
-        },
-      ],
-      unreadCount: 2,
-    });
-    overwriteGetLocale(() => 'pt-BR');
-    const { result, rerender } = renderInbox();
-    await waitFor(() => expect(result.current.items).toHaveLength(2));
-
-    for (const locale of ['pt-BR', 'en'] as const) {
-      overwriteGetLocale(() => locale);
-      rerender();
-      const language = { locale };
-      const days = { startDate: '01/12/2026', endDate: '31/12/2026' };
-      const names = { ministryName: 'Louvor', cycleName: 'Dezembro 2026' };
-      const title =
-        kind === 'availability_opened'
-          ? m.notification_availability_opened_title(names, language)
-          : m.notification_availability_reminder_title(names, language);
-      const shifts = m.notification_availability_shifts_other(
-        { count: 12 },
-        language,
-      );
-      const countAndSpan =
-        kind === 'availability_opened'
-          ? m.notification_availability_opened_body(
-              { shifts, ...days },
-              language,
-            )
-          : m.notification_availability_reminder_body(
-              { shifts, ...days },
-              language,
-            );
-      const markOnly = m.notification_availability_mark_only({}, language);
-      const actionLabel = m.email_availability_action({}, language);
-
-      expect(result.current.items[0]).toMatchObject({
-        title,
-        body: [m.notification_availability_span(days, language), markOnly].join(
-          '\n',
-        ),
-        actionLabel,
-      });
-      expect(result.current.items[1]).toMatchObject({
-        title,
-        body: [
-          countAndSpan,
-          m.notification_availability_answer_by(
-            { deadline: '20/11/2026' },
-            language,
-          ),
-          markOnly,
-        ].join('\n'),
-        actionLabel,
-      });
-      act(() => result.current.openNotification('current-availability'));
-      expect(result.current.selectedNotification).toMatchObject({
-        title,
-        body: result.current.items[1]?.body,
-        actionLabel,
-      });
-    }
-  });
-
   it('shows none of the previous inbox after the Active Church or User changes', async () => {
     getNotifications.mockImplementation(async () => ({
       items: [invitation({ id: 'church-1-row' })],
@@ -452,8 +297,6 @@ describe('useNotificationInbox', () => {
     }));
     const { result, rerender } = renderInbox();
     await waitFor(() => expect(result.current.items).toHaveLength(1));
-    act(() => result.current.openNotification('church-1-row'));
-    expect(result.current.selectedNotification).toBeDefined();
 
     getNotifications.mockImplementation(
       () => new Promise<GetNotifications200>(() => {}),
@@ -463,13 +306,11 @@ describe('useNotificationInbox', () => {
 
     expect(result.current.items).toEqual([]);
     expect(result.current.unreadCount).toBe(0);
-    expect(result.current.selectedNotification).toBeUndefined();
 
     currentScope = { userId: 'user-2', churchId: 'church-1' };
     rerender();
 
     expect(result.current.items).toEqual([]);
-    expect(result.current.selectedNotification).toBeUndefined();
   });
 
   it('restores only the cached inbox belonging to each User and Church', async () => {

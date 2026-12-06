@@ -173,8 +173,9 @@ function authorizeInvitationResource(
 
 /**
  * Managing one Ministry Membership: an admin may do anything. A leader of
- * that Ministry edits their own Roles and volunteer-level members' Roles, and
- * ends only volunteer-level memberships; a leader never changes a Ministry
+ * that Ministry adds Church Members at volunteer level only (the same limits
+ * as issuing a Ministry Invitation), edits their own Roles and
+ * volunteer-level members' Roles, and ends only volunteer-level memberships; a leader never changes a Ministry
  * Access Level. A Ministry the actor does not lead is outside their scope,
  * while a refused target inside it is an insufficient access level.
  */
@@ -198,7 +199,9 @@ function authorizeMinistryMembershipResource(
   const permitted =
     resource.operation === 'editRoles'
       ? volunteerTarget || resource.subjectUserId === actor.userId
-      : resource.operation === 'endMembership' && volunteerTarget;
+      : (resource.operation === 'endMembership' ||
+          resource.operation === 'add') &&
+        volunteerTarget;
   return permitted ? allow() : deny({ reason: 'INSUFFICIENT_ACCESS_LEVEL' });
 }
 

@@ -2,12 +2,18 @@ import { m } from '@church/i18n/messages';
 import { useDraggable } from '@dnd-kit/core';
 import { ClockIcon, StarIcon, TriangleAlertIcon } from 'lucide-react';
 import { memo, useCallback, useRef, useState } from 'react';
-import type {
-  AvailabilityStatus,
-  VolunteerPoolItem,
-} from '../../../hooks/use-volunteer-pool';
-import type { AssignableFitTier } from '../../../utils/builder/cycle-builder-fit.utils';
+import type { AvailabilityStatus } from '../../../hooks/use-volunteer-pool';
 import { AssigneeRoleBadge } from '../assignment/assignee-role-badge';
+import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import type {
+  SquareGripIconProps,
+  StatusPresentation,
+  TruncatedLineProps,
+  UseIsTruncatedResult,
+  VolunteerCardPresentationProps,
+  VolunteerCardProps,
+  WorkloadLineProps,
+} from './volunteer-card.types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,11 +35,7 @@ import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
  * once mid-cross-fade. Hiding on close (no exit animation to wait for) leaves
  * exactly one tooltip on screen as focus moves on.
  */
-const tooltipClassName = 'data-closed:hidden';
-
-interface SquareGripIconProps {
-  className?: string;
-}
+const tooltipClassName = 'builder-rail-tooltip';
 
 /**
  * A 2×2 dot grip — squarer than lucide's 2×3 `GripVertical`, matching the
@@ -53,11 +55,6 @@ function SquareGripIcon({ className }: SquareGripIconProps) {
       <circle cx="10.5" cy="10.5" r="1.5" />
     </svg>
   );
-}
-
-interface StatusPresentation {
-  label: string;
-  tone: string;
 }
 
 /**
@@ -99,12 +96,6 @@ const statusPresentations = (): Record<
   },
 });
 
-interface UseIsTruncatedResult {
-  /** Attach to the element whose text may clip. */
-  measureRef: (element: HTMLElement | null) => void;
-  truncated: boolean;
-}
-
 /**
  * True only when the element's text is actually clipped — measured, not
  * guessed, so the roles tooltip appears for someone whose roles overflow and
@@ -131,14 +122,6 @@ function useIsTruncated(): UseIsTruncatedResult {
   }, []);
 
   return { measureRef, truncated };
-}
-
-interface TruncatedLineProps {
-  text: string;
-  /** What the tooltip shows when `text` is not the whole story. */
-  tooltip?: string;
-  className: string;
-  testId?: string;
 }
 
 /**
@@ -191,10 +174,6 @@ function TruncatedLine({
   );
 }
 
-interface WorkloadLineProps {
-  workloadCount: number;
-}
-
 /** "N this cycle" — cycle-wide, not per-event; the tooltip says so explicitly. */
 function WorkloadLine({ workloadCount }: WorkloadLineProps) {
   return (
@@ -215,30 +194,6 @@ function WorkloadLine({ workloadCount }: WorkloadLineProps) {
       </TooltipContent>
     </Tooltip>
   );
-}
-
-/**
- * What a non-`ready` pick will be asked to justify. Spoken on the button's
- * accessible name, since the icon alone says only "something is off".
- */
-interface VolunteerCardProps {
-  volunteer: VolunteerPoolItem;
-  /** The name to show when the full one would read like a neighbour's once clipped. */
-  displayName?: string;
-  dragId?: string;
-  isSelected?: boolean;
-  isIdeal?: boolean;
-  isOverlay?: boolean;
-  onSelect?: (volunteerId: string) => void;
-  /**
-   * Set while a shift×role is focused and this volunteer may be committed to
-   * it, to the tier that pick would land in. The card's action swaps from
-   * "Select shift" to "Pick me": focus-then-pick is the builder's primary assign
-   * path (B-2), so it is the filled primary button here while "Select shift"
-   * stays quiet. Unavailable candidates show a warning before confirmation.
-   */
-  assignFit?: AssignableFitTier;
-  onAssignToFocused?: (volunteerId: string) => void;
 }
 
 export function VolunteerCard(props: VolunteerCardProps) {
@@ -267,13 +222,6 @@ export function VolunteerCard(props: VolunteerCardProps) {
   );
 }
 
-interface VolunteerCardPresentationProps extends VolunteerCardProps {
-  listeners: ReturnType<typeof useDraggable>['listeners'];
-  setNodeRef: ReturnType<typeof useDraggable>['setNodeRef'];
-  setActivatorNodeRef: ReturnType<typeof useDraggable>['setActivatorNodeRef'];
-  isDragging: boolean;
-}
-
 const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
   volunteer,
   displayName,
@@ -300,7 +248,14 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
   const accessibleName = roleLabel
     ? `${volunteer.volunteerName}, ${roleLabel}`
     : volunteer.volunteerName;
-  const status = statusPresentations()[volunteer.status];
+  const { coveringAssignmentId, sheetRail } = useSwapRequestBoard();
+  // The phone sheet's cover list speaks plainly; the desktop rail keeps the builder's word.
+  const inCoverSheet = coveringAssignmentId !== undefined && !!sheetRail;
+  const presentation = statusPresentations()[volunteer.status];
+  const status =
+    inCoverSheet && volunteer.status === 'unavailable'
+      ? { ...presentation, label: m.swap_board_said_cannot() }
+      : presentation;
   const statusLine = (
     <span className={cn('shrink-0 text-xs', status.tone)}>{status.label}</span>
   );
@@ -316,8 +271,8 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
   // action (B-5). h-7 with a 16px line box also leaves exactly the 6px
   // -mb-1.5 cancels.
   const cornerActionClassName = cn(
-    '-mb-1.5 shrink-0',
-    isTouch ? '-mr-3 text-sm' : '-mr-2.5',
+    'builder-rail-corner shrink-0',
+    isTouch ? 'builder-rail-corner-touch text-sm' : '-mr-2.5',
   );
 
   return (
@@ -371,7 +326,7 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
             data-testid="volunteer-card-grip"
             className={cn(
               'cursor-grab text-muted-foreground active:cursor-grabbing',
-              isTouch ? '-m-3.5' : '-m-1.5',
+              isTouch ? 'builder-rail-grip-touch' : 'builder-rail-grip',
             )}
           >
             <SquareGripIcon className="size-4" />
@@ -399,7 +354,7 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
                 render={
                   <Badge
                     variant="secondary"
-                    className="rounded-full bg-primary/15 px-2 text-primary text-xs"
+                    className="builder-rail-count rounded-full px-2 text-primary text-xs"
                     data-testid="volunteer-ideal-badge"
                     render={<button type="button" />}
                   >

@@ -370,6 +370,7 @@ describe('Prepare participation routes', () => {
     availabilityCheckManager.listCycleCheckStatuses.mockResolvedValue({
       asked: 2,
       confirmed: 1,
+      remindable: 1,
       answerBy: parseCalendarDay({ value: '2026-08-20' }),
       remindAvailableAt: parseInstant({ value: '2026-08-04T10:00:00.000Z' }),
       counts: { pending: 1, available: 0, unavailable: 1 },
@@ -402,6 +403,7 @@ describe('Prepare participation routes', () => {
     expect(response.json()).toEqual({
       asked: 2,
       confirmed: 1,
+      remindable: 1,
       answerBy: '2026-08-20',
       remindAvailableAt: '2026-08-04T10:00:00.000Z',
       counts: { pending: 1, available: 0, unavailable: 1 },

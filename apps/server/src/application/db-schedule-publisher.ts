@@ -1,27 +1,22 @@
 import { NotFoundError } from '@church/core';
-import { compareCalendarDays, compareInstants, now, today } from '@church/time';
+import { compareCalendarDays, now, today } from '@church/time';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
+import type { ISchedulePublishedNotices } from '../domain/contracts/application/schedule-published-notices';
 import type {
   DbSchedulePublisherDependencies,
   ISchedulePublisher,
-  NotifySchedulePublishedInput,
   PublishCandidate,
   PublishCycleInput,
   PublishCycleParticipationOutcome,
   PublishCycleView,
   SendScheduleUpdatesView,
-  TagCoveredSwapRequestsInput,
 } from '../domain/contracts/application/schedule-publisher';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
-import type {
-  MinistryParticipationRepository,
-  ScheduleLastToldRow,
-} from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
-import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import { IllegalStateTransitionError } from '../domain/errors';
@@ -30,7 +25,6 @@ import {
   ScheduleAlreadyPublishedError,
   ScheduleHasNoAssignmentsError,
 } from '../domain/errors/schedule-publish';
-import type { ScheduleAssignmentSnapshot } from '../domain/schedule-last-told';
 
 function toPublishCycleOutcome(
   candidate: PublishCandidate,
@@ -50,10 +44,10 @@ export class DbSchedulePublisher implements ISchedulePublisher {
   private readonly ministryRepository: MinistryRepository;
   private readonly notifications: IChurchNotifications;
   private readonly participationRepository: MinistryParticipationRepository;
-  private readonly swapRequestRepo: SwapRequestRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly scheduleChangeReader: IScheduleChangeReader;
+  private readonly publishedNotices: ISchedulePublishedNotices;
 
   constructor({
     churchRepository,
@@ -62,10 +56,10 @@ export class DbSchedulePublisher implements ISchedulePublisher {
     ministryRepository,
     notifications,
     participationRepository,
-    swapRequestRepo,
     unitOfWork,
     volunteerRepository,
     scheduleChangeReader,
+    publishedNotices,
   }: DbSchedulePublisherDependencies) {
     this.churchRepository = churchRepository;
     this.cycleRepository = cycleRepository;
@@ -73,10 +67,10 @@ export class DbSchedulePublisher implements ISchedulePublisher {
     this.ministryRepository = ministryRepository;
     this.notifications = notifications;
     this.participationRepository = participationRepository;
-    this.swapRequestRepo = swapRequestRepo;
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.scheduleChangeReader = scheduleChangeReader;
+    this.publishedNotices = publishedNotices;
   }
 
   async publishCycle(input: PublishCycleInput): Promise<PublishCycleView> {
@@ -200,9 +194,11 @@ export class DbSchedulePublisher implements ISchedulePublisher {
         });
       }
 
-      await this.notifySchedulePublished({
-        input,
-        candidates: [...publishable, ...alreadyPublished],
+      await this.publishedNotices.send({
+        schedule: input,
+        participations: [...publishable, ...alreadyPublished].map(
+          ({ participation }) => participation,
+        ),
         events: eventGroups,
         tx,
       });
@@ -255,13 +251,8 @@ export class DbSchedulePublisher implements ISchedulePublisher {
           events,
           tx,
         });
-      const lastTold = await this.participationRepository.listScheduleLastTold({
+      const baseline = await this.participationRepository.listScheduleLastTold({
         ...input,
-        tx,
-      });
-      const baseline = await this.tagCoveredSwapRequests({
-        baseline: lastTold,
-        churchId: input.churchId,
         tx,
       });
       const changed = this.scheduleChangeReader.compareScheduleAssignments({
@@ -325,100 +316,5 @@ export class DbSchedulePublisher implements ISchedulePublisher {
       }
       return { notifiedCount: changed.length };
     });
-  }
-
-  /** A told Assignment whose latest request was covered after the last send is being changed by that cover. */
-  private async tagCoveredSwapRequests({
-    baseline,
-    churchId,
-    tx,
-  }: TagCoveredSwapRequestsInput): Promise<ScheduleLastToldRow[]> {
-    const tagRow = async (row: ScheduleLastToldRow) => {
-      const tagItem = async (item: ScheduleAssignmentSnapshot) => {
-        const latest = await this.swapRequestRepo.findLatestByAssignment({
-          churchId,
-          assignmentId: item.assignmentId,
-          tx,
-        });
-        const coveredSinceTold =
-          latest?.status === 'covered' &&
-          latest.closedAt !== undefined &&
-          compareInstants({ left: latest.closedAt, right: row.toldAt }) > 0;
-        return coveredSinceTold ? { ...item, swapRequestCovered: true } : item;
-      };
-      const assignments = await Promise.all(row.assignments.map(tagItem));
-      return { ...row, assignments };
-    };
-    return Promise.all(baseline.map(tagRow));
-  }
-
-  private async notifySchedulePublished({
-    input,
-    candidates,
-    events,
-    tx,
-  }: NotifySchedulePublishedInput): Promise<void> {
-    const [church, ministry, cycle] = await Promise.all([
-      this.churchRepository.getById({ id: input.churchId, tx }),
-      this.ministryRepository.getById({
-        churchId: input.churchId,
-        id: input.ministryId,
-        tx,
-      }),
-      this.cycleRepository.getById({
-        churchId: input.churchId,
-        cycleId: input.cycleId,
-        tx,
-      }),
-    ]);
-    const byVolunteer =
-      await this.scheduleChangeReader.collectScheduleAssignments({
-        input,
-        participations: candidates.map(({ participation }) => participation),
-        events,
-        tx,
-      });
-    const volunteers = await this.volunteerRepository.listByIds({
-      churchId: input.churchId,
-      ids: [...byVolunteer.keys()],
-      tx,
-    });
-    if (volunteers.length !== byVolunteer.size) {
-      throw new NotFoundError('An assigned Volunteer could not be found');
-    }
-    for (const volunteer of volunteers) {
-      const assignments = byVolunteer.get(volunteer.id);
-      if (!assignments) continue;
-      await this.participationRepository.saveScheduleLastTold({
-        churchId: input.churchId,
-        ministryId: input.ministryId,
-        cycleId: input.cycleId,
-        volunteerId: volunteer.id,
-        assignments,
-        tx,
-      });
-      await this.notifications.enqueue({
-        tx,
-        kind: 'schedule_published',
-        to: [{ userId: volunteer.userId, churchId: input.churchId }],
-        data: {
-          cycleId: cycle.id,
-          cycleName: cycle.name,
-          ministryId: ministry.id,
-          ministryName: ministry.name,
-          churchName: church.name,
-          churchTimezone: church.timezone,
-          shifts: assignments.map(
-            ({ eventTitle, startsAt, endsAt, roleName, sectorName }) => ({
-              eventTitle,
-              startsAt,
-              endsAt,
-              roleName,
-              sectorName,
-            }),
-          ),
-        },
-      });
-    }
   }
 }

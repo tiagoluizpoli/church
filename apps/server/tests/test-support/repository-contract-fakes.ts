@@ -78,6 +78,7 @@ export function createAssignmentAuditRepositoryFake() {
     listByChurch: vi.fn<AssignmentAuditRepository['listByChurch']>(),
     listByActor: vi.fn<AssignmentAuditRepository['listByActor']>(),
     listByEvent: vi.fn<AssignmentAuditRepository['listByEvent']>(),
+    hasEntrySince: vi.fn<AssignmentAuditRepository['hasEntrySince']>(),
   } satisfies AssignmentAuditRepository;
 }
 
@@ -110,6 +111,14 @@ export function createAvailabilityCheckRepositoryFake() {
     listMinistryLeaderVolunteerIds:
       vi.fn<AvailabilityCheckRepository['listMinistryLeaderVolunteerIds']>(),
     confirm: vi.fn<AvailabilityCheckRepository['confirm']>(),
+    listAskedCycleIds:
+      vi.fn<AvailabilityCheckRepository['listAskedCycleIds']>(),
+    listMembershipChecks:
+      vi.fn<AvailabilityCheckRepository['listMembershipChecks']>(),
+    reopenChecks: vi.fn<AvailabilityCheckRepository['reopenChecks']>(),
+    moveWithdrawnChecks:
+      vi.fn<AvailabilityCheckRepository['moveWithdrawnChecks']>(),
+    withdrawChecks: vi.fn<AvailabilityCheckRepository['withdrawChecks']>(),
   } satisfies AvailabilityCheckRepository;
 }
 
@@ -229,6 +238,8 @@ export function createMinistryParticipationRepositoryFake() {
     getById: vi.fn<MinistryParticipationRepository['getById']>(),
     lockById: vi.fn<MinistryParticipationRepository['lockById']>(),
     lockSchedule: vi.fn<MinistryParticipationRepository['lockSchedule']>(),
+    lockMinistrySchedules:
+      vi.fn<MinistryParticipationRepository['lockMinistrySchedules']>(),
     findByMinistryEvent:
       vi.fn<MinistryParticipationRepository['findByMinistryEvent']>(),
     create: vi.fn<MinistryParticipationRepository['create']>(),
@@ -255,6 +266,8 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['countCurrentSchedulesByStage']>(),
     listScheduleServingStates:
       vi.fn<MinistryParticipationRepository['listScheduleServingStates']>(),
+    listPublishedScheduleCycles:
+      vi.fn<MinistryParticipationRepository['listPublishedScheduleCycles']>(),
     countScheduleLateMarks:
       vi.fn<MinistryParticipationRepository['countScheduleLateMarks']>(),
     countScheduleOpenSwapRequests:
@@ -274,6 +287,7 @@ export function createNotificationRepositoryFake() {
   return {
     create: vi.fn<NotificationRepository['create']>(),
     list: vi.fn<NotificationRepository['list']>(),
+    listMinistryOptions: vi.fn<NotificationRepository['listMinistryOptions']>(),
     countUnread: vi.fn<NotificationRepository['countUnread']>(),
     markRead: vi.fn<NotificationRepository['markRead']>(),
     markAllRead: vi.fn<NotificationRepository['markAllRead']>(),
@@ -381,6 +395,9 @@ export function createSwapRequestRepositoryFake() {
     findLatestByAssignment: vi
       .fn<SwapRequestRepository['findLatestByAssignment']>()
       .mockResolvedValue(null),
+    findLatestKeptAt: vi
+      .fn<SwapRequestRepository['findLatestKeptAt']>()
+      .mockResolvedValue(null),
     listOpenAssignmentIds: vi
       .fn<SwapRequestRepository['listOpenAssignmentIds']>()
       .mockResolvedValue([]),
@@ -390,6 +407,10 @@ export function createSwapRequestRepositoryFake() {
       .fn<SwapRequestRepository['findById']>()
       .mockResolvedValue(null),
     closeOpenById: vi.fn<SwapRequestRepository['closeOpenById']>(),
+    reopenUndone: vi.fn<SwapRequestRepository['reopenUndone']>(),
+    setMarkIfOpen: vi.fn<SwapRequestRepository['setMarkIfOpen']>(),
+    clearOwnMarkIfOpen: vi.fn<SwapRequestRepository['clearOwnMarkIfOpen']>(),
+    findForLeader: vi.fn<SwapRequestRepository['findForLeader']>(),
   } satisfies SwapRequestRepository;
 }
 

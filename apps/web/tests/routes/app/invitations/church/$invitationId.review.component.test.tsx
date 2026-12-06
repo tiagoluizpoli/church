@@ -87,7 +87,7 @@ async function expectChurchShell({ churchName }: { churchName: string }) {
     await within(sidebar).findByRole('link', { name: m.nav_people() }),
   ).toBeVisible();
   expect(
-    within(sidebar).getByRole('link', { name: m.nav_church_settings() }),
+    within(sidebar).getByRole('link', { name: m.nav_church_identity() }),
   ).toBeVisible();
   // One bell in the mobile header, one in the desktop header.
   expect(

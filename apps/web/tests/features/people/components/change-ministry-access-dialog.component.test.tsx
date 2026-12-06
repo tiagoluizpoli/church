@@ -85,7 +85,8 @@ function detail(ministries = [card()], isSelf = false): GetPerson200 {
     name: 'Ana Souza',
     email: 'ana@example.com',
     canChangeChurchAccess: false,
-    canInviteToMinistry: false,
+    addableMinistries: [],
+    volunteersInAnotherChurch: false,
     churchAccess: { accessLevel: 'member', isLastAdmin: false, isSelf },
     ministries,
   };
@@ -432,6 +433,36 @@ describe('Make leader / Make volunteer', () => {
         undefined,
       );
     }
+  });
+
+  it('names the current and the new level when promoting', async () => {
+    getPerson.mockResolvedValue(detail([card()]));
+    const { dialog } = await openDialog('leader');
+
+    expect(
+      within(dialog).getByText('De Voluntário para Líder do ministério'),
+    ).toBeVisible();
+  });
+
+  it('names the current and the new level when demoting', async () => {
+    getPerson.mockResolvedValue(
+      demoted([{ id: 'r1', name: 'Singer', archived: false }]),
+    );
+    const { dialog } = await openDialog('volunteer');
+
+    expect(
+      within(dialog).getByText('De Líder do ministério para Voluntário'),
+    ).toBeVisible();
+  });
+
+  it('names both levels in English', async () => {
+    overwriteGetLocale(() => 'en');
+    getPerson.mockResolvedValue(detail([card()]));
+    const { dialog } = await openDialog('leader');
+
+    expect(
+      within(dialog).getByText('From Volunteer to Ministry leader'),
+    ).toBeVisible();
   });
 
   it('speaks English when the locale is English', async () => {

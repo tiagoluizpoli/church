@@ -6,11 +6,13 @@ import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader'
 import { DbSchedulePublisher } from '@/application/db-schedule-publisher';
 import { DbScheduleReadModel } from '@/application/db-schedule-read-model';
 import { DbUsualSetupManager } from '@/application/db-usual-setup-manager';
+import { SchedulePublishedNotices } from '@/application/schedule-published-notices';
 import type { IAssignmentLifecycle } from '@/domain/contracts/application/assignment-lifecycle';
 import type { IAssignmentProposalManager } from '@/domain/contracts/application/assignment-proposal-manager';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { IPrepareManager } from '@/domain/contracts/application/prepare-manager';
 import type { IScheduleBuilderReader } from '@/domain/contracts/application/schedule-builder-reader';
+import type { ISchedulePublishedNotices } from '@/domain/contracts/application/schedule-published-notices';
 import type { ISchedulePublisher } from '@/domain/contracts/application/schedule-publisher';
 import type { IScheduleReadModel } from '@/domain/contracts/application/schedule-read-model';
 import type { IUsualSetupManager } from '@/domain/contracts/application/usual-setup-manager';
@@ -71,6 +73,7 @@ export interface ParticipationModules {
   assignmentProposalManager: IAssignmentProposalManager;
   scheduleReadModel: IScheduleReadModel;
   schedulePublisher: ISchedulePublisher;
+  schedulePublishedNotices: ISchedulePublishedNotices;
 }
 
 export function buildParticipationModules(
@@ -150,6 +153,16 @@ export function buildParticipationModules(
     unitOfWork: repositories.unitOfWork,
     scheduleChangeReader,
   });
+  const schedulePublishedNotices = new SchedulePublishedNotices({
+    churchRepository: repositories.churchRepository,
+    cycleRepository: repositories.cycleRepository,
+    eventRepository: repositories.eventRepository,
+    ministryRepository: repositories.ministryRepository,
+    notifications: repositories.notifications,
+    participationRepository: repositories.participationRepository,
+    volunteerRepository: repositories.volunteerRepository,
+    scheduleChangeReader,
+  });
   const schedulePublisher = new DbSchedulePublisher({
     churchRepository: repositories.churchRepository,
     cycleRepository: repositories.cycleRepository,
@@ -157,10 +170,10 @@ export function buildParticipationModules(
     ministryRepository: repositories.ministryRepository,
     notifications: repositories.notifications,
     participationRepository: repositories.participationRepository,
-    swapRequestRepo: repositories.swapRequestRepo,
     unitOfWork: repositories.unitOfWork,
     volunteerRepository: repositories.volunteerRepository,
     scheduleChangeReader,
+    publishedNotices: schedulePublishedNotices,
   });
   return {
     prepareManager,
@@ -169,5 +182,6 @@ export function buildParticipationModules(
     assignmentProposalManager,
     scheduleReadModel,
     schedulePublisher,
+    schedulePublishedNotices,
   };
 }

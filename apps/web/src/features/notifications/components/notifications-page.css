@@ -1,0 +1,25 @@
+/* The Notifications page's table (DESIGN.md, Notifications). Loaded with the route chunk, out of the entry stylesheet's budget. */
+
+/* Day rows sit on a band that holds in both themes. */
+.notification-day-row,
+.notification-day-row:hover {
+  background: color-mix(in oklab, var(--muted) 85%, var(--foreground) 4%);
+}
+.notification-detail-row,
+.notification-detail-row:hover {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+/* The coloured change labels, in the status vocabulary: Adicionado green, Removido red, Alterado amber. */
+.notification-detail-label {
+  color: var(--muted-foreground);
+}
+.notification-detail-label[data-change="added"] {
+  color: var(--meter-success);
+}
+.notification-detail-label[data-change="removed"] {
+  color: var(--destructive);
+}
+.notification-detail-label[data-change="changed"] {
+  color: var(--meter-warning);
+}

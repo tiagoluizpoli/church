@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,9 +32,32 @@ let mockPathname = '/app/dashboard';
 let mockHref = '/app/dashboard';
 const mockNavigate = vi.fn();
 
+// Mirrors the router's own active matching: a Link on its path (or below it,
+// unless exact) gets aria-current="page" spread last, overriding the caller's.
+function isRouterActive(to: string, exact?: boolean): boolean {
+  return exact
+    ? mockPathname === to
+    : mockPathname === to || mockPathname.startsWith(`${to}/`);
+}
+
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
-    <a href={to} {...props}>
+  Link: ({
+    children,
+    to,
+    activeOptions,
+    ...props
+  }: {
+    children: ReactNode;
+    to: string;
+    activeOptions?: { exact?: boolean };
+  }) => (
+    <a
+      href={to}
+      {...props}
+      {...(isRouterActive(to, activeOptions?.exact) && {
+        'aria-current': 'page',
+      })}
+    >
       {children}
     </a>
   ),
@@ -116,6 +139,8 @@ function renderShell() {
 }
 
 beforeEach(() => {
+  // A reload keeps what the sidebar remembered; a new test is a new browser.
+  localStorage.clear();
   asChurches(CHURCH_A);
 });
 
@@ -128,6 +153,18 @@ function navLabels(landmark: HTMLElement): (string | undefined)[] {
 async function findDrawerNav(): Promise<HTMLElement> {
   const drawer = await screen.findByTestId('mobile-drawer-content');
   return within(drawer).getByRole('navigation');
+}
+
+// Opens every folded group, outer first (a folded Module hides its Gestão).
+async function unfoldAll(nav: HTMLElement): Promise<void> {
+  const user = userEvent.setup();
+  for (;;) {
+    const folded = within(nav)
+      .queryAllByRole('button')
+      .find((button) => button.getAttribute('aria-expanded') === 'false');
+    if (!folded) return;
+    await user.click(folded);
+  }
 }
 
 interface PersonaInput {
@@ -155,76 +192,140 @@ function asPersona({
 }
 
 const HOME = m.nav_home();
+const CHURCH = m.nav_group_church();
+const MODULE = m.nav_group_volunteer_scheduling();
+const MANAGEMENT = m.nav_group_management();
 const SERVING = [m.nav_my_schedule(), m.nav_availability()];
-const SCHEDULES = [m.nav_schedules()];
-const CHURCH_LEADER = [m.nav_ministries(), m.nav_people(), m.nav_invitations()];
-const CHURCH_ADMIN = [...CHURCH_LEADER, m.nav_church_settings()];
-const ADMIN_SCHEDULING = [
-  m.nav_schedules(),
-  m.nav_cycles(),
+const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
+const CHURCH_ADMIN = [m.nav_church_identity(), ...CHURCH_LEADER];
+const ADMIN_MANAGE = [
   m.nav_event_templates(),
+  m.nav_cycles(),
+  m.nav_schedules(),
 ];
-const HEADINGS = [
-  m.nav_group_serving(),
-  m.nav_group_scheduling(),
-  m.nav_group_church(),
-];
+const HEADINGS = [CHURCH, MODULE, MANAGEMENT];
 
-// h-12 = 12 * 4px = 48px against this repo's unmodified default Tailwind
-// spacing scale, at or above the 44px touch-target minimum.
+// h-12 = 12 * 4px = 48px and h-11 = 44px against this repo's unmodified
+// default Tailwind spacing scale, at or above the 44px touch-target minimum.
 const TOUCH_TARGET_HEIGHT_CLASS = /\bh-12\b/;
+const HEADING_TOUCH_TARGET_HEIGHT_CLASS = /\bh-1[12]\b/;
+
+function listName(list: HTMLElement): string | null {
+  const labelId = list.getAttribute('aria-labelledby');
+  return labelId
+    ? (document.getElementById(labelId)?.textContent?.trim() ?? null)
+    : null;
+}
+
+// Each link as assistive technology meets it: the names of the lists it sits in, then its own.
+function navOutline(landmark: HTMLElement): string[] {
+  return within(landmark)
+    .getAllByRole('link')
+    .map((link) => {
+      const lists: string[] = [];
+      for (
+        let node = link.parentElement;
+        node && node !== landmark;
+        node = node.parentElement
+      ) {
+        const name = node.tagName === 'UL' ? listName(node) : null;
+        if (name) lists.unshift(name);
+      }
+      return [...lists, link.textContent?.trim()].join(' › ');
+    });
+}
+
+function navHeadings(landmark: HTMLElement): string[] {
+  return within(landmark)
+    .queryAllByRole('list')
+    .flatMap((list) => listName(list) ?? []);
+}
+
+const under = (path: string[], labels: string[]) =>
+  labels.map((label) => [...path, label].join(' › '));
 
 const PERSONAS: {
   name: string;
   persona: PersonaInput;
-  labels: string[];
+  outline: string[];
   headings: string[];
 }[] = [
-  { name: 'plain member', persona: {}, labels: [HOME], headings: [] },
+  { name: 'plain member', persona: {}, outline: [HOME], headings: [] },
   {
     name: 'Volunteer',
     persona: { hasVolunteerMembership: true },
-    labels: [HOME, ...SERVING],
-    headings: [m.nav_group_serving()],
+    outline: [HOME, ...under([MODULE], SERVING)],
+    headings: [MODULE],
   },
   {
     name: 'leader only',
     persona: { leadsMinistries: true },
-    labels: [HOME, ...SCHEDULES, ...CHURCH_LEADER],
-    headings: [m.nav_group_scheduling(), m.nav_group_church()],
+    outline: [
+      HOME,
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([MODULE], [m.nav_schedules()]),
+    ],
+    headings: [CHURCH, MODULE],
   },
   {
     name: 'leader who serves',
     persona: { leadsMinistries: true, hasVolunteerMembership: true },
-    labels: [HOME, ...SERVING, ...SCHEDULES, ...CHURCH_LEADER],
+    outline: [
+      HOME,
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([MODULE], SERVING),
+      ...under([MODULE, MANAGEMENT], [m.nav_schedules()]),
+    ],
     headings: HEADINGS,
   },
   {
-    name: 'admin who does not serve',
+    name: 'admin only',
     persona: { isChurchAdmin: true },
-    labels: [HOME, ...ADMIN_SCHEDULING, ...CHURCH_ADMIN],
-    headings: [m.nav_group_scheduling(), m.nav_group_church()],
+    outline: [
+      HOME,
+      ...under([CHURCH], CHURCH_ADMIN),
+      ...under([MODULE], ADMIN_MANAGE),
+    ],
+    headings: [CHURCH, MODULE],
   },
   {
     name: 'admin who serves',
     persona: { isChurchAdmin: true, hasVolunteerMembership: true },
-    labels: [HOME, ...SERVING, ...ADMIN_SCHEDULING, ...CHURCH_ADMIN],
+    outline: [
+      HOME,
+      ...under([CHURCH], CHURCH_ADMIN),
+      ...under([MODULE], SERVING),
+      ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
+    ],
     headings: HEADINGS,
   },
 ];
 
-describe('AppShell flat nav per persona (F7)', () => {
+describe('AppShell Module nav per persona (#1431)', () => {
   afterEach(() => {
     vi.clearAllMocks();
     mockPathname = '/app/dashboard';
     mockHref = '/app/dashboard';
   });
 
+  it('names the new headings in pt-BR and English', () => {
+    expect(m.nav_group_church({}, { locale: 'pt-BR' })).toBe('Igreja');
+    expect(m.nav_group_church({}, { locale: 'en' })).toBe('Church');
+    expect(m.nav_group_volunteer_scheduling({}, { locale: 'pt-BR' })).toBe(
+      'Escala de voluntários',
+    );
+    expect(m.nav_group_volunteer_scheduling({}, { locale: 'en' })).toBe(
+      'Volunteer scheduling',
+    );
+    expect(m.nav_group_management({}, { locale: 'pt-BR' })).toBe('Gestão');
+    expect(m.nav_group_management({}, { locale: 'en' })).toBe('Management');
+  });
+
   it.each(
     PERSONAS,
-  )('shows the right entries and headings for $name, same in sidebar and drawer', async ({
+  )('shows the right groups and items for $name, same in sidebar and drawer', async ({
     persona,
-    labels,
+    outline,
     headings,
   }) => {
     asPersona(persona);
@@ -232,15 +333,38 @@ describe('AppShell flat nav per persona (F7)', () => {
     renderShell();
 
     const sidebar = screen.getByTestId('sidebar');
-    expect(navLabels(sidebar)).toEqual(labels);
-    for (const heading of HEADINGS) {
-      expect(within(sidebar).queryByText(heading) !== null).toBe(
-        headings.includes(heading),
-      );
+    expect(navOutline(sidebar)).toEqual(outline);
+    expect(navHeadings(sidebar)).toEqual(headings);
+    for (const heading of headings) {
+      expect(
+        within(sidebar).getByRole('list', { name: heading }),
+      ).toBeInTheDocument();
+    }
+    for (const retired of ['Servindo', 'Liderança', 'Escalação']) {
+      expect(within(sidebar).queryByText(retired)).not.toBeInTheDocument();
     }
 
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
-    expect(navLabels(await findDrawerNav())).toEqual(labels);
+    const drawer = await findDrawerNav();
+    // The drawer opens only the current page's path (#1432).
+    await unfoldAll(drawer);
+    expect(navOutline(drawer)).toEqual(outline);
+    expect(navHeadings(drawer)).toEqual(headings);
+  });
+
+  it('gives Escalas its own icon, not the Pessoas one', () => {
+    asPersona({ isChurchAdmin: true });
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    const iconOf = (name: string) =>
+      within(sidebar)
+        .getByRole('link', { name })
+        .querySelector('svg')
+        ?.getAttribute('class');
+    expect(iconOf(m.nav_schedules())).toContain('lucide-clipboard-list');
+    expect(iconOf(m.nav_schedules())).not.toEqual(iconOf(m.nav_people()));
   });
 
   it.each([
@@ -252,6 +376,36 @@ describe('AppShell flat nav per persona (F7)', () => {
     renderShell();
 
     expect(navLabels(screen.getByTestId('sidebar'))).toEqual([HOME]);
+  });
+
+  it('links Identidade da igreja to /app/church-identity with the church icon', () => {
+    asPersona({ isChurchAdmin: true });
+
+    renderShell();
+
+    expect(m.nav_church_identity({}, { locale: 'pt-BR' })).toBe(
+      'Identidade da igreja',
+    );
+    expect(m.nav_church_identity({}, { locale: 'en' })).toBe('Church identity');
+    const entry = within(screen.getByTestId('sidebar')).getByRole('link', {
+      name: m.nav_church_identity(),
+    });
+    expect(entry).toHaveAttribute('href', '/app/church-identity');
+    expect(entry.querySelector('svg.lucide-church')).not.toBeNull();
+    expect(entry.querySelector('svg.lucide-settings')).toBeNull();
+  });
+
+  it('reads Início › Identidade da igreja on the Church Identity page', () => {
+    asPersona({ isChurchAdmin: true });
+    mockPathname = '/app/church-identity';
+
+    renderShell();
+
+    const breadcrumbs = screen.getByTestId('breadcrumbs');
+    expect(within(breadcrumbs).getByText(HOME)).toBeVisible();
+    expect(
+      within(breadcrumbs).getByText(m.nav_church_identity()),
+    ).toBeVisible();
   });
 
   it('renders the supplied notification bell slot', () => {
@@ -316,6 +470,99 @@ describe('AppShell flat nav per persona (F7)', () => {
     expect(current(await findDrawerNav())).toEqual([m.nav_cycles()]);
   });
 
+  describe.each([
+    {
+      page: 'a Schedule',
+      path: '/app/schedules/ministry-1/cycle-1/assign',
+      owner: m.nav_schedules(),
+      railOwner: `${m.nav_group_management()}: ${m.nav_schedules()}`,
+    },
+    {
+      page: 'a Ministry',
+      path: '/app/ministries/ministry-1/members',
+      owner: m.nav_ministries(),
+      railOwner: m.nav_ministries(),
+    },
+    {
+      page: 'a person',
+      path: '/app/people/member-1',
+      owner: m.nav_people(),
+      railOwner: m.nav_people(),
+    },
+  ])('on $page page', ({ path, owner, railOwner }) => {
+    const current = (nav: HTMLElement) =>
+      within(nav)
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.getAttribute('aria-label') ?? link.textContent);
+
+    beforeEach(() => {
+      asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
+      mockPathname = path;
+      mockHref = path;
+    });
+
+    it('marks only its owning entry current in the sidebar, not Início', () => {
+      renderShell();
+
+      expect(current(screen.getByTestId('sidebar'))).toEqual([owner]);
+    });
+
+    it('marks only its owning entry current in the collapsed rail', async () => {
+      renderShell();
+      await userEvent.setup().click(screen.getByTestId('sidebar-toggle'));
+
+      expect(current(screen.getByTestId('sidebar'))).toEqual([railOwner]);
+    });
+
+    it('marks only its owning entry current in the drawer', async () => {
+      renderShell();
+      await userEvent
+        .setup()
+        .click(screen.getByTestId('mobile-drawer-trigger'));
+
+      expect(current(await findDrawerNav())).toEqual([owner]);
+    });
+
+    it('names the owning entry in the phone header subtitle', () => {
+      renderShell();
+
+      expect(
+        within(screen.getByTestId('mobile-top-header')).getByText(owner),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    '/app/my-schedule',
+    '/app/schedules/ministry-1/cycle-1',
+    '/app/people/invitations',
+  ])('never marks Início current on %s', (path) => {
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
+    mockPathname = path;
+
+    renderShell();
+
+    expect(
+      within(screen.getByTestId('sidebar')).getByRole('link', { name: HOME }),
+    ).not.toHaveAttribute('aria-current');
+  });
+
+  it('has no Convites entry and keeps Pessoas active on its Convites tab', () => {
+    asPersona({ isChurchAdmin: true });
+    mockPathname = '/app/people/invitations';
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    expect(
+      within(sidebar).queryByRole('link', { name: m.nav_invitations() }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(sidebar).getByRole('link', { name: m.nav_people() }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
   it('marks Home active on /', () => {
     asPersona();
     mockPathname = '/app';
@@ -344,28 +591,64 @@ describe('AppShell flat nav per persona (F7)', () => {
     asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
 
     renderShell();
-    await userEvent.setup().click(screen.getByTestId('sidebar-toggle'));
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('sidebar-toggle'));
 
     const sidebar = screen.getByTestId('sidebar');
     for (const heading of HEADINGS) {
       expect(within(sidebar).queryByText(heading)).not.toBeInTheDocument();
     }
+    expect(within(sidebar).queryAllByRole('list')).toEqual([]);
     expect(
-      within(sidebar).getByRole('link', { name: m.nav_cycles() }),
+      within(sidebar).getByRole('link', { name: m.nav_ministries() }),
     ).toBeInTheDocument();
+    expect(
+      within(sidebar).getByRole('link', { name: m.nav_my_schedule() }),
+    ).toBeInTheDocument();
+    const schedules = within(sidebar).getByRole('link', {
+      name: 'Gestão: Escalas',
+    });
+    await user.hover(schedules);
+    expect(await screen.findByText('Gestão · Escalas')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: m.nav_expand_sidebar() }),
     ).toBeInTheDocument();
   });
 
-  it('sizes drawer links at or above the 44px touch-target minimum', async () => {
+  it('keeps the plain label in the rail for a manage item with no Gestão sub-group', async () => {
     asPersona({ isChurchAdmin: true });
+
+    renderShell();
+    await userEvent.setup().click(screen.getByTestId('sidebar-toggle'));
+
+    expect(
+      within(screen.getByTestId('sidebar')).getByRole('link', {
+        name: m.nav_schedules(),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('sizes drawer links and headings at or above the 44px touch-target minimum', async () => {
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
 
     renderShell();
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
 
-    for (const link of within(await findDrawerNav()).getAllByRole('link')) {
+    const drawer = await findDrawerNav();
+    // The drawer opens only the current page's path (#1432).
+    await unfoldAll(drawer);
+    for (const link of within(drawer).getAllByRole('link')) {
       expect(link.className).toMatch(TOUCH_TARGET_HEIGHT_CLASS);
+    }
+    const headings = within(drawer)
+      .getAllByRole('list')
+      .flatMap((list) => {
+        const labelId = list.getAttribute('aria-labelledby');
+        return labelId ? [document.getElementById(labelId)] : [];
+      });
+    expect(headings).toHaveLength(HEADINGS.length);
+    for (const heading of headings) {
+      expect(heading?.className).toMatch(HEADING_TOUCH_TARGET_HEIGHT_CLASS);
     }
   });
 
@@ -495,6 +778,7 @@ describe('AppShell flat nav per persona (F7)', () => {
 
   it.each([
     ['operational', () => m.ministry_tab_structure()],
+    ['members', () => m.ministry_tab_members()],
     ['usual-setup', () => m.ministry_tab_usual_setup()],
     ['event-groups', () => m.ministry_tab_event_groups()],
     ['settings', () => m.ministry_tab_settings()],
@@ -601,6 +885,242 @@ describe('AppShell flat nav per persona (F7)', () => {
     const breadcrumbs = screen.getByTestId('breadcrumbs');
     expect(within(breadcrumbs).getByText(m.nav_cycles())).toBeVisible();
     expect(within(breadcrumbs).queryByText('cycle-1')).not.toBeInTheDocument();
+  });
+});
+
+describe('AppShell group folding (#1432)', () => {
+  const HINT = m.nav_contains_current_page();
+  const ADMIN_WHO_SERVES = {
+    isChurchAdmin: true,
+    hasVolunteerMembership: true,
+  };
+  const foldButton = (nav: HTMLElement, name: string) =>
+    within(nav).getByRole('button', { name });
+  const linkNames = (nav: HTMLElement) =>
+    within(nav)
+      .queryAllByRole('link')
+      .map((link) => link.getAttribute('aria-label') ?? link.textContent);
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    mockPathname = '/app/dashboard';
+    mockHref = '/app/dashboard';
+  });
+
+  it('names the current-page hint in pt-BR and English', () => {
+    expect(m.nav_contains_current_page({}, { locale: 'pt-BR' })).toBe(
+      '(contém a página atual)',
+    );
+    expect(m.nav_contains_current_page({}, { locale: 'en' })).toBe(
+      '(contains the current page)',
+    );
+  });
+
+  it('opens every group on a first desktop visit', () => {
+    asPersona(ADMIN_WHO_SERVES);
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    for (const heading of HEADINGS) {
+      expect(foldButton(sidebar, heading)).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    }
+  });
+
+  it.each([
+    { heading: CHURCH, items: CHURCH_ADMIN },
+    { heading: MODULE, items: [...SERVING, ...ADMIN_MANAGE] },
+    { heading: MANAGEMENT, items: ADMIN_MANAGE },
+  ])('folds and unfolds $heading with its own chevron button', async ({
+    heading,
+    items,
+  }) => {
+    asPersona(ADMIN_WHO_SERVES);
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    const button = foldButton(sidebar, heading);
+    const list = document.getElementById(
+      button.getAttribute('aria-controls') ?? '',
+    );
+    expect(list).toBe(within(sidebar).getByRole('list', { name: heading }));
+    expect(button.querySelector('svg.lucide-chevron-down')).not.toBeNull();
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    for (const item of items) {
+      expect(
+        within(sidebar).queryByRole('link', { name: item }),
+      ).not.toBeInTheDocument();
+    }
+    const outline = navOutline(sidebar);
+    expect(outline).toContain(HOME);
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(navOutline(sidebar)).toEqual(PERSONAS[5].outline);
+  });
+
+  it('remembers folded groups across a reload', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    const { unmount } = renderShell();
+    const user = userEvent.setup();
+    let sidebar = screen.getByTestId('sidebar');
+    await user.click(foldButton(sidebar, CHURCH));
+    await user.click(foldButton(sidebar, MANAGEMENT));
+
+    unmount();
+    renderShell();
+
+    sidebar = screen.getByTestId('sidebar');
+    expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(sidebar, MODULE)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(foldButton(sidebar, MANAGEMENT)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(navOutline(sidebar)).toEqual([HOME, ...under([MODULE], SERVING)]);
+  });
+
+  it('remembers the icon rail across a reload', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    const { unmount } = renderShell();
+    await userEvent.setup().click(screen.getByTestId('sidebar-toggle'));
+
+    unmount();
+    renderShell();
+
+    expect(screen.getByTestId('sidebar-toggle')).toHaveAccessibleName(
+      m.nav_expand_sidebar(),
+    );
+    expect(
+      within(screen.getByTestId('sidebar')).queryAllByRole('list'),
+    ).toEqual([]);
+  });
+
+  it('shows every visible item in the rail whatever is folded', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    await user.click(foldButton(sidebar, CHURCH));
+    await user.click(foldButton(sidebar, MODULE));
+
+    await user.click(screen.getByTestId('sidebar-toggle'));
+
+    expect(linkNames(sidebar)).toEqual([
+      HOME,
+      ...CHURCH_ADMIN,
+      ...SERVING,
+      ...ADMIN_MANAGE.map((item) => `${MANAGEMENT}: ${item}`),
+    ]);
+  });
+
+  it('hints the current page on a folded group that holds it, and only there', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    mockPathname = '/app/cycles/cycle-1';
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
+
+    await user.click(foldButton(sidebar, MANAGEMENT));
+    await user.click(foldButton(sidebar, CHURCH));
+
+    expect(foldButton(sidebar, `${MANAGEMENT} ${HINT}`)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(sidebar, MODULE)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(within(sidebar).getAllByText(HINT)).toHaveLength(1);
+
+    await user.click(foldButton(sidebar, `${MANAGEMENT} ${HINT}`));
+
+    expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
+  });
+
+  it('opens the drawer on the current page path only, ignoring the desktop memory', async () => {
+    asPersona(ADMIN_WHO_SERVES);
+    mockPathname = '/app/cycles/cycle-1';
+    renderShell();
+    const user = userEvent.setup();
+    const sidebar = screen.getByTestId('sidebar');
+    // Remembered on desktop: the Module folded, Igreja open.
+    await user.click(foldButton(sidebar, MODULE));
+
+    await user.click(screen.getByTestId('mobile-drawer-trigger'));
+    const drawer = await findDrawerNav();
+
+    expect(foldButton(drawer, CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(foldButton(drawer, MODULE)).toHaveAttribute('aria-expanded', 'true');
+    expect(foldButton(drawer, MANAGEMENT)).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(navOutline(drawer)).toEqual([
+      HOME,
+      ...under([MODULE], SERVING),
+      ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
+    ]);
+
+    // Any other group opens with one tap.
+    await user.click(foldButton(drawer, CHURCH));
+    expect(navOutline(drawer)).toEqual(PERSONAS[5].outline);
+
+    // Each opening starts again from the current path. The closing drawer
+    // still blocks pointer events in jsdom, where its animation never ends.
+    await user.click(within(drawer).getByRole('link', { name: HOME }));
+    fireEvent.click(screen.getByTestId('mobile-drawer-trigger'));
+    expect(foldButton(await findDrawerNav(), CHURCH)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('falls back to every group open when local storage is unavailable', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    });
+    try {
+      asPersona(ADMIN_WHO_SERVES);
+      renderShell();
+      const sidebar = screen.getByTestId('sidebar');
+      expect(navOutline(sidebar)).toEqual(PERSONAS[5].outline);
+
+      await userEvent.setup().click(foldButton(sidebar, CHURCH));
+
+      expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    } finally {
+      if (original) Object.defineProperty(window, 'localStorage', original);
+    }
   });
 });
 

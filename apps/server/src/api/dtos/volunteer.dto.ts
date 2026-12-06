@@ -309,6 +309,7 @@ export const assignmentDetailResponseSchema = z.object({
       openCount: z.number(),
     }),
   ),
+  leftSchedule: z.boolean(),
   swapRequest: z
     .object({
       id: z.string(),
@@ -316,6 +317,7 @@ export const assignmentDetailResponseSchema = z.object({
       note: z.string().nullable(),
       reply: z.string().nullable(),
       raisedAt: instantSchema,
+      keptAt: instantSchema.nullable(),
     })
     .nullable(),
 });

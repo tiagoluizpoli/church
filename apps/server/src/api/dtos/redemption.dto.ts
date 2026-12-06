@@ -159,7 +159,17 @@ export const authenticatedInvitationStatusResponseSchema = z.discriminatedUnion(
       /** Echo it on accept: a changed offer is refused without any grant. */
       reviewToken: z.string(),
     }),
-    z.object({ kind: z.literal('already-accepted'), churchId: z.string() }),
+    z.object({
+      kind: z.literal('already-accepted'),
+      churchId: z.string(),
+      acceptedAt: instantSchema,
+      /** The Church Timezone `acceptedAt` is shown in. */
+      churchTimeZone: z.string(),
+      inviterName: z.string(),
+      ministryName: z.string(),
+      ministryAccessLevel: z.enum(ministryAccessLevelValues),
+      roleNames: z.array(z.string()),
+    }),
     z.object({
       kind: z.literal('identity-mismatch'),
       maskedEmail: z.string(),
@@ -350,6 +360,9 @@ export const redemptionMapper = {
 
   /** The existing-member review exposes a restricted field set (spec §7.1). */
   ministryInvitationStatusToResponse(status: AuthenticatedInvitationStatus) {
+    if (status.kind === 'already-accepted') {
+      return { ...status, acceptedAt: fromDate({ date: status.acceptedAt }) };
+    }
     if (status.kind !== 'redeemable') return status;
     return {
       kind: status.kind,

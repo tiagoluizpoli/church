@@ -39,6 +39,7 @@ vi.mock('@/utils/api-instances', async () => ({
   volunteerApi,
   notificationsApi: {
     getNotifications: vi.fn().mockResolvedValue({ items: [], unreadCount: 0 }),
+    markNotificationRead: vi.fn().mockResolvedValue({ marked: true }),
   },
   setupApi: {
     getSetupProgress: vi.fn().mockResolvedValue({ hasEverSentCycle: true }),
@@ -53,8 +54,10 @@ vi.mock('@/utils/api-instances', async () => ({
     listInvitations: vi.fn().mockResolvedValue({ counts: {} }),
   },
 }));
+const mockNavigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useNavigate: () => mockNavigate,
   Link: ({
     to,
     params = {},
@@ -711,8 +714,18 @@ describe('Home serving widgets', () => {
       within(updates)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/app/notifications', '/app/my-schedule/a-9']);
+    ).toEqual(['/app/notifications']);
     expect(within(updates).getByText('1')).toBeVisible();
+    // The row opens its target through the shared open action.
+    await userEvent.click(
+      within(updates).getByRole('button', {
+        name: new RegExp(m.notification_swap_request_answered_title()),
+      }),
+    );
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: '/app/my-schedule/$assignmentId',
+      params: { assignmentId: 'a-9' },
+    });
   });
   it('shows the availability request in Priority: what is asked and the days left', async () => {
     givenServing();

@@ -16,18 +16,62 @@ export interface NavIconProps {
   className?: string;
 }
 
-export type NavGroup = 'home' | 'serving' | 'scheduling' | 'church';
-
 export interface NavEntry {
-  group: NavGroup;
   label: () => string;
   to: string;
   icon: React.ComponentType<NavIconProps>;
   isVisible: (capabilities: CallerCapabilities) => boolean;
 }
 
+/** A heading over its items. `id` is a stable English key (folding persists on it). */
+export interface NavGroupNode {
+  id: string;
+  label: () => string;
+  level: 1 | 2;
+  children: NavNode[];
+}
+
+export type NavNode = NavEntry | NavGroupNode;
+
+/** A Module: the caller's own items ("mine") and the managing items ("manage"). */
+export interface NavModule {
+  id: string;
+  label: () => string;
+  /** shortcut: always on until Module toggles (#1300) supply the real value. */
+  isOn: () => boolean;
+  mine: NavEntry[];
+  manage: NavEntry[];
+}
+
+/** One rail slot: an item (with its sub-group, if any) or a separator line. */
+export type RailSlot =
+  | { kind: 'item'; entry: NavEntry; subGroup: string | null }
+  | { kind: 'rule'; strong: boolean };
+
+export interface RailWalkInput {
+  nodes: NavNode[];
+  /** The level-2 heading the items sit under, if any. */
+  subGroup: string | null;
+}
+
 export interface IsOpaqueIdSegmentInput {
   segment: string;
+}
+
+export interface HoldsCurrentPageInput {
+  group: NavGroupNode;
+  pathname: string;
+}
+
+export interface FoldedOffPathInput {
+  nodes: NavNode[];
+  pathname: string;
+}
+
+/** Adds the group id when absent, removes it when present. */
+export interface ToggleIdInput {
+  ids: string[];
+  id: string;
 }
 
 export interface IsEntryActiveInput {
@@ -54,16 +98,36 @@ export interface GetSelectChurchDestinationInput {
   destination: string;
 }
 
+/** The desktop sidebar as it was left: folded group ids and the icon rail. */
+export interface NavMemory {
+  folded: string[];
+  collapsed: boolean;
+}
+
 export interface NavListProps {
-  groups: NavGroupModel[];
+  nodes: NavNode[];
   pathname: string;
   variant: 'sidebar' | 'collapsed' | 'drawer';
+  /** Ids of the folded groups (ignored by the rail). */
+  folded: string[];
+  onToggleGroup: (id: string) => void;
   onNavigate?: () => void;
 }
 
-export interface NavGroupModel {
-  group: NavGroup;
-  entries: NavEntry[];
+export interface NavTreeProps {
+  nodes: NavNode[];
+  pathname: string;
+  variant: 'sidebar' | 'drawer';
+  folded: string[];
+  onToggleGroup: (id: string) => void;
+  onNavigate?: () => void;
+}
+
+export interface NavItemLinkProps {
+  entry: NavEntry;
+  pathname: string;
+  variant: 'sidebar' | 'drawer';
+  onNavigate?: () => void;
 }
 
 export interface ChurchNameProps {

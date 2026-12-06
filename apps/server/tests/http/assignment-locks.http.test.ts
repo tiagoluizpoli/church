@@ -34,6 +34,7 @@ import { DbCycleManager } from '@/application/db-cycle-manager';
 import { DbMinistryManager } from '@/application/db-ministry-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
+import { UndoWindows } from '@/application/undo-windows';
 import {
   AvailabilityCheckId,
   ChurchId,
@@ -91,6 +92,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -129,6 +131,12 @@ beforeAll(async () => {
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
+    notifications,
+    undoWindows: new UndoWindows({
+      outboxRepository: new DrizzleOutboxRepository({ db }),
+      config: appConfig,
+    }),
     unitOfWork,
   });
   // Archives the Ministry while Apply races it.
@@ -315,7 +323,7 @@ async function seedLockedAssignment() {
   };
 }
 
-it('reverting a replacement and recreating a placement leaves no unsent changes', async () => {
+it('reverting a replacement leaves only the replacement told at once to update, and recreating a placement leaves no unsent changes', async () => {
   const seed = await seedLockedAssignment();
   await db
     .update(ministryParticipation)
@@ -330,8 +338,6 @@ it('reverting a replacement and recreating a placement leaves no unsent changes'
     payload: { confirmBelowFull: true },
   });
   expect(publish.statusCode).toBe(200);
-  const beforeSnapshots = await db.select().from(scheduleLastTold);
-  const beforeOutbox = await db.select().from(outboxMessage);
   const replace = async (id: string, volunteerId: string) =>
     app.inject({
       method: 'PATCH',
@@ -343,6 +349,32 @@ it('reverting a replacement and recreating a placement leaves no unsent changes'
   expect(first.statusCode).toBe(200);
   const second = await replace(first.json().id, seed.current.volunteerId);
   expect(second.statusCode).toBe(200);
+  // #1423: the replacement, never told before, was told at once by schedule
+  // published, so taking the spot back is their one unsent change.
+  const sentBefore = new Set(
+    (await db.select().from(outboxMessage)).map(({ id }) => id),
+  );
+  const update = await app.inject({
+    method: 'POST',
+    url: `${base}/send-updates${query}`,
+    headers: seed.headers,
+  });
+  expect(update.statusCode).toBe(200);
+  expect(update.json()).toEqual({ notifiedCount: 1 });
+  expect(
+    (await db.select().from(outboxMessage))
+      .filter(({ id }) => !sentBefore.has(id))
+      .map(({ payload }) => payload),
+  ).toEqual([
+    expect.objectContaining({
+      kind: 'schedule_updated',
+      data: expect.objectContaining({
+        changes: [expect.objectContaining({ kind: 'removed' })],
+      }),
+    }),
+  ]);
+  const beforeSnapshots = await db.select().from(scheduleLastTold);
+  const beforeOutbox = await db.select().from(outboxMessage);
   const assertNoChanges = async () => {
     const read = await app.inject({
       method: 'GET',

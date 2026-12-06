@@ -1,20 +1,40 @@
-import { NotFoundError } from '@church/core';
+import { DomainError, NotFoundError } from '@church/core';
 import { compareInstants, now as nowInstant } from '@church/time';
+import type {
+  IAssignmentFactsReader,
+  IAssignmentLifecycle,
+} from '../domain/contracts/application/assignment-lifecycle';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '../domain/contracts/application/church-recipients';
+import type { IScheduleBaseline } from '../domain/contracts/application/schedule-baseline';
+import type { ISwapRequestCoverNotices } from '../domain/contracts/application/swap-request-cover-notices';
 import type {
+  AnswerableSwapRequest,
   AssertClosedInMinistryInput,
   AssertOwnAssignmentInput,
+  CoverSwapRequestCommand,
   DbSwapRequestManagerDependencies,
   ISwapRequestManager,
   KeepSwapRequestCommand,
+  LoadAnswerableInput,
+  MarkSwapRequestCommand,
+  RaisedInMinistryInput,
   RaisedSwapRequest,
   RaiseSwapRequestCommand,
+  ShiftStartedInput,
+  UndoCoverInput,
+  UndoSwapRequestCommand,
   WithdrawSwapRequestCommand,
 } from '../domain/contracts/application/swap-request-manager';
+import type {
+  IUndoWindows,
+  UndoWindow,
+} from '../domain/contracts/application/undo-window';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { EventRepository } from '../domain/contracts/infrastructure/event.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
@@ -23,6 +43,7 @@ import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.r
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
+import type { Assignment } from '../domain/entities/assignment';
 import {
   isSwapRequestExpired,
   SwapRequest,
@@ -30,10 +51,13 @@ import {
 import { AssignmentAccessDeniedError } from '../domain/errors/assignment-access-denied';
 import {
   SwapRequestAlreadyOpenError,
+  SwapRequestChangedError,
   SwapRequestNotOpenError,
   SwapRequestShiftStartedError,
+  SwapRequestUndoForbiddenError,
   SwapRequestUnpublishedError,
 } from '../domain/errors/swap-request';
+import { UndoWindowClosedError } from '../domain/errors/undo-window-closed';
 
 export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly swapRequestRepo: SwapRequestRepository;
@@ -47,8 +71,16 @@ export class DbSwapRequestManager implements ISwapRequestManager {
   private readonly volunteerRepo: VolunteerRepository;
   private readonly recipients: IChurchRecipients;
   private readonly notifications: IChurchNotifications;
+  private readonly undoWindows: IUndoWindows;
+  private readonly auditRepo: AssignmentAuditRepository;
+  private readonly lifecycle: IAssignmentLifecycle;
+  private readonly factsReader: IAssignmentFactsReader;
+  private readonly coverNotices: ISwapRequestCoverNotices;
+  private readonly scheduleBaseline: IScheduleBaseline;
+  private readonly cycleRepo: CycleRepository;
   private readonly authorityManager: Pick<IAuthorityManager, 'decideAuthority'>;
   private readonly unitOfWork: UnitOfWork;
+  private readonly noteMinLength: number;
   private readonly noteMaxLength: number;
 
   constructor({
@@ -63,6 +95,13 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     volunteerRepo,
     recipients,
     notifications,
+    undoWindows,
+    auditRepo,
+    assignmentLifecycle,
+    assignmentFactsReader,
+    coverNotices,
+    scheduleBaseline,
+    cycleRepo,
     authorityManager,
     unitOfWork,
     config,
@@ -78,9 +117,17 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     this.volunteerRepo = volunteerRepo;
     this.recipients = recipients;
     this.notifications = notifications;
+    this.undoWindows = undoWindows;
+    this.auditRepo = auditRepo;
+    this.lifecycle = assignmentLifecycle;
+    this.factsReader = assignmentFactsReader;
+    this.coverNotices = coverNotices;
+    this.scheduleBaseline = scheduleBaseline;
+    this.cycleRepo = cycleRepo;
     this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
-    const { noteMaxLength } = config.swapRequest;
+    const { noteMinLength, noteMaxLength } = config.swapRequest;
+    this.noteMinLength = noteMinLength;
     this.noteMaxLength = noteMaxLength;
   }
 
@@ -113,6 +160,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       assignmentId,
       note,
       raisedBy: userId,
+      noteMinLength: this.noteMinLength,
       noteMaxLength: this.noteMaxLength,
     });
     // One transaction: the Assignment row stays locked from its validation to the
@@ -171,7 +219,19 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         tx,
       });
       if (open) throw new SwapRequestAlreadyOpenError();
-      await this.swapRequestRepo.create({ swapRequest, tx });
+      const requirement = requirements.find(
+        ({ id }) => id === assignment.shiftRequirementId,
+      );
+      if (!requirement) throw new SwapRequestUnpublishedError();
+      await this.swapRequestRepo.create({
+        swapRequest,
+        spot: {
+          shiftId,
+          roleId: assignment.roleId,
+          sectorId: requirement.sectorId,
+        },
+        tx,
+      });
       const to = await this.recipients.ministryLeadersOrAdmins({
         tx,
         churchId,
@@ -193,11 +253,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
             eventTitle: event.title,
             roleName:
               roles.find((role) => role.id === assignment.roleId)?.name ?? '',
-            sectorName:
-              requirements.find(
-                (requirement) =>
-                  requirement.id === assignment.shiftRequirementId,
-              )?.sectorName ?? '',
+            sectorName: requirement.sectorName,
             startsAt: shift.startTime,
             endsAt: shift.endTime,
           },
@@ -225,19 +281,12 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     raisedBy,
     tx,
   }: AssertClosedInMinistryInput): Promise<never> {
-    const raiser = await this.volunteerRepo.findByUserId({
+    const member = await this.raisedInMinistry({
       churchId,
-      userId: raisedBy,
+      ministryId,
+      raisedBy,
       tx,
     });
-    const member =
-      raiser &&
-      (await this.volunteerRepo.hasMembershipInMinistry({
-        churchId,
-        volunteerId: raiser.id,
-        ministryId,
-        tx,
-      }));
     // Re-read: the Assignment vanished with a committed cover close.
     const current = await this.swapRequestRepo.findById({
       churchId,
@@ -250,64 +299,42 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     throw new NotFoundError('Swap request not found');
   }
 
+  /** Proves a request's Ministry by its raiser's membership, for when its Assignment is gone. */
+  private async raisedInMinistry({
+    churchId,
+    ministryId,
+    raisedBy,
+    tx,
+  }: RaisedInMinistryInput): Promise<boolean> {
+    const raiser = await this.volunteerRepo.findByUserId({
+      churchId,
+      userId: raisedBy,
+      tx,
+    });
+    return Boolean(
+      raiser &&
+        (await this.volunteerRepo.hasMembershipInMinistry({
+          churchId,
+          volunteerId: raiser.id,
+          ministryId,
+          tx,
+        })),
+    );
+  }
+
   async keep({
     churchId,
     userId,
     ministryId,
     swapRequestId,
     reply,
-  }: KeepSwapRequestCommand): Promise<void> {
+  }: KeepSwapRequestCommand): Promise<UndoWindow> {
     const trimmed = reply?.trim() || undefined;
+    const window = this.undoWindows.start();
     await this.unitOfWork.run(async (tx) => {
-      const request = await this.swapRequestRepo.findById({
-        churchId,
-        swapRequestId,
-        tx,
-      });
-      if (!request) throw new NotFoundError('Swap request not found');
-      const assignment = await this.assignmentRepo
-        .getById({ churchId, assignmentId: request.assignmentId, tx })
-        .catch((error: unknown) => {
-          if (error instanceof NotFoundError) return null;
-          throw error;
-        });
-      // A cover removes the Assignment; its closed request still answers 409 to the Ministry's leader.
-      if (!assignment) {
-        await this.assertClosedInMinistry({
-          churchId,
-          ministryId,
-          swapRequestId,
-          raisedBy: request.raisedBy,
-          tx,
-        });
-        return;
-      }
-      const { shiftId, participationId } = assignment;
-      if (!shiftId || !participationId) {
-        throw new NotFoundError('Swap request not found');
-      }
-      const participation = await this.participationRepo.getById({
-        churchId,
-        participationId,
-        tx,
-      });
-      // Concealed: another Ministry's request reads as missing.
-      if (participation.ministryId !== ministryId) {
-        throw new NotFoundError('Swap request not found');
-      }
-      const shift = await this.shiftRepo.getById({ churchId, shiftId, tx });
-      // Derived expiry: a request still `open` once its Shift has started is not answerable.
-      const at = nowInstant();
-      if (
-        request.status !== 'open' ||
-        isSwapRequestExpired({
-          status: request.status,
-          shiftStart: shift.startTime,
-          at,
-        })
-      ) {
-        throw new SwapRequestNotOpenError();
-      }
+      const { request, assignment, participation, shift } =
+        await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
+      const participationId = participation.id;
       // Conditional on `open`: a concurrent keep or covered close that won is a refusal.
       const closed = await this.swapRequestRepo.closeOpenById({
         churchId,
@@ -315,6 +342,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         status: 'kept',
         closedBy: userId,
         reply: trimmed,
+        undo: window,
         tx,
       });
       if (!closed) throw new SwapRequestNotOpenError();
@@ -357,8 +385,477 @@ export class DbSwapRequestManager implements ISwapRequestManager {
           },
           reply: trimmed,
         },
+        hold: window,
       });
     });
+    return window;
+  }
+
+  async cover({
+    churchId,
+    userId,
+    ministryId,
+    swapRequestId,
+    replacementVolunteerId,
+    reply,
+    placedMessage,
+  }: CoverSwapRequestCommand): Promise<UndoWindow> {
+    const message = reply?.trim() || undefined;
+    const toPlaced = replacementVolunteerId
+      ? placedMessage?.trim() || undefined
+      : undefined;
+    const window = this.undoWindows.start();
+    await this.unitOfWork.run(async (tx) => {
+      // It may create an Assignment: the Church lock first, as the board's reassign.
+      await this.cycleRepo.acquireChurchLock({ churchId, tx });
+      const { assignment, participation, shift } = await this.loadAnswerable({
+        churchId,
+        ministryId,
+        swapRequestId,
+        tx,
+      });
+      const locked = await this.participationRepo.lockById({
+        churchId,
+        participationId: participation.id,
+        tx,
+      });
+      const cover = await this.coverNotices.findOpen({
+        churchId,
+        assignment,
+        tx,
+      });
+      if (!cover) throw new SwapRequestNotOpenError();
+      const told = await this.scheduleBaseline.findTold({
+        churchId,
+        ministryId,
+        cycleId: cover.spot.cycleId,
+        volunteerId: assignment.volunteerId,
+        assignmentId: assignment.id,
+        tx,
+      });
+      let replacement: Assignment | undefined;
+      if (replacementVolunteerId) {
+        const facts = await this.factsReader.forAssign({
+          churchId,
+          participation: locked,
+          shiftId: shift.id,
+          shiftRequirementId: assignment.shiftRequirementId,
+          volunteerId: replacementVolunteerId,
+          replacingId: assignment.id,
+          tx,
+        });
+        ({ assignment: replacement } = await this.lifecycle.assign({
+          churchId,
+          participation: locked,
+          volunteerId: replacementVolunteerId,
+          actorId: userId,
+          facts,
+          tx,
+        }));
+      }
+      // Conditional on `open`: a concurrent cover, keep or board edit that won is a refusal.
+      const closed = await this.swapRequestRepo.closeOpenById({
+        churchId,
+        swapRequestId,
+        status: 'covered',
+        closedBy: userId,
+        reply: message,
+        undo: window,
+        cover: {
+          placedMessage: toPlaced,
+          replacementVolunteerId,
+          restore: {
+            assignment: {
+              participationId: locked.id,
+              shiftId: shift.id,
+              roleId: assignment.roleId,
+              shiftRequirementId: assignment.shiftRequirementId,
+              volunteerId: assignment.volunteerId,
+              assignedAt: assignment.assignedAt,
+              assignedBy: assignment.assignedBy,
+            },
+            replacementAssignmentId: replacement?.id,
+            told,
+          },
+        },
+        tx,
+      });
+      if (!closed) throw new SwapRequestNotOpenError();
+      if (replacement) {
+        await this.lifecycle.replace({
+          churchId,
+          replacedId: assignment.id,
+          replacement,
+          actorId: userId,
+          tx,
+        });
+      } else {
+        await this.lifecycle.remove({
+          churchId,
+          assignmentId: assignment.id,
+          actorId: userId,
+          tx,
+        });
+      }
+      await this.coverNotices.send({
+        churchId,
+        cover,
+        actorId: userId,
+        after: replacement,
+        hold: window,
+        message,
+        placedMessage: toPlaced,
+        tx,
+      });
+    });
+    return window;
+  }
+
+  async undo({
+    churchId,
+    userId,
+    ministryId,
+    swapRequestId,
+    undoKey,
+  }: UndoSwapRequestCommand): Promise<void> {
+    await this.unitOfWork.run(async (tx) => {
+      const request = await this.swapRequestRepo.findById({
+        churchId,
+        swapRequestId,
+        tx,
+      });
+      if (!request) throw new NotFoundError('Swap request not found');
+      const { coverRestore } = request;
+      if (coverRestore) {
+        await this.undoCover({
+          churchId,
+          userId,
+          ministryId,
+          undoKey,
+          request,
+          restore: coverRestore,
+          tx,
+        });
+        return;
+      }
+      const { assignmentId, raisedBy, closedBy, closedAt, undoWindow } =
+        request;
+      const assignment = await this.assignmentRepo
+        .getById({ churchId, assignmentId, tx })
+        .catch((error: unknown) => {
+          if (error instanceof NotFoundError) return null;
+          throw error;
+        });
+      // Concealed: another Ministry's request reads as missing.
+      const participationId = assignment?.participationId;
+      const inMinistry = !assignment
+        ? await this.raisedInMinistry({ churchId, ministryId, raisedBy, tx })
+        : participationId !== undefined &&
+          (
+            await this.participationRepo.getById({
+              churchId,
+              participationId,
+              tx,
+            })
+          ).ministryId === ministryId;
+      if (!inMinistry) throw new NotFoundError('Swap request not found');
+      if (!undoWindow || undoWindow.undoKey !== undoKey || !closedAt) {
+        throw new UndoWindowClosedError();
+      }
+      if (closedBy !== userId) throw new SwapRequestUndoForbiddenError();
+      const changed =
+        !assignment ||
+        assignment.status === 'cancelled' ||
+        // A Shift that started inside the window is closed to the board, as keep and cover read it.
+        (await this.shiftStarted({
+          churchId,
+          shiftId: assignment.shiftId,
+          tx,
+        })) ||
+        (await this.swapRequestRepo.findOpenByAssignment({
+          churchId,
+          assignmentId,
+          tx,
+        })) !== null ||
+        (await this.auditRepo.hasEntrySince({
+          churchId,
+          assignmentId,
+          since: closedAt,
+          tx,
+        }));
+      if (changed) throw new SwapRequestChangedError();
+      // Conditional on the key: a concurrent undo that won is a refusal.
+      const reopened = await this.swapRequestRepo.reopenUndone({
+        churchId,
+        swapRequestId,
+        undoKey,
+        tx,
+      });
+      if (!reopened) throw new UndoWindowClosedError();
+      await this.undoWindows.cancel({ tx, window: undoWindow });
+      await this.auditRepo.create({
+        churchId,
+        input: {
+          assignmentId,
+          actorId: userId,
+          action: 'updated',
+          correlationId: undoKey,
+        },
+        tx,
+      });
+    });
+  }
+
+  /** Puts the board, the request and both baselines back as they were before the cover. */
+  private async undoCover({
+    churchId,
+    userId,
+    ministryId,
+    undoKey,
+    request,
+    restore,
+    tx,
+  }: UndoCoverInput): Promise<void> {
+    const { assignment: original, replacementAssignmentId, told } = restore;
+    // It recreates an Assignment: the same locks, in the same order, as the cover.
+    await this.cycleRepo.acquireChurchLock({ churchId, tx });
+    const participation = await this.participationRepo.lockById({
+      churchId,
+      participationId: original.participationId,
+      tx,
+    });
+    // Concealed: another Ministry's request reads as missing.
+    if (participation.ministryId !== ministryId) {
+      throw new NotFoundError('Swap request not found');
+    }
+    const { undoWindow, closedBy } = request;
+    if (!undoWindow || undoWindow.undoKey !== undoKey) {
+      throw new UndoWindowClosedError();
+    }
+    if (closedBy !== userId) throw new SwapRequestUndoForbiddenError();
+    const find = (assignmentId: Assignment['id']) =>
+      this.assignmentRepo
+        .getById({ churchId, assignmentId, tx })
+        .catch((error: unknown) => {
+          if (error instanceof NotFoundError) return null;
+          throw error;
+        });
+    const replacement = replacementAssignmentId
+      ? await find(replacementAssignmentId)
+      : null;
+    const spotKept =
+      (await find(request.assignmentId)) === null &&
+      (!replacementAssignmentId ||
+        (replacement !== null &&
+          replacement.status === 'pending' &&
+          replacement.shiftRequirementId === original.shiftRequirementId &&
+          (await this.swapRequestRepo.findOpenByAssignment({
+            churchId,
+            assignmentId: replacement.id,
+            tx,
+          })) === null));
+    if (!spotKept) throw new SwapRequestChangedError();
+    // The board's rules again: the spot's room, the requester's other Shifts, membership and Role.
+    const facts = await this.factsReader.forAssign({
+      churchId,
+      participation,
+      shiftId: original.shiftId,
+      shiftRequirementId: original.shiftRequirementId,
+      volunteerId: original.volunteerId,
+      replacingId: replacement?.id,
+      tx,
+    });
+    try {
+      this.lifecycle.admit({
+        check: 'manual',
+        eligibility: facts.eligibility,
+        notOnShift: () => new SwapRequestChangedError(),
+      });
+    } catch (error) {
+      if (error instanceof DomainError) throw new SwapRequestChangedError();
+      throw error;
+    }
+    // Conditional on the key: a concurrent undo that won is a refusal.
+    const reopened = await this.swapRequestRepo.reopenUndone({
+      churchId,
+      swapRequestId: request.id,
+      undoKey,
+      tx,
+    });
+    if (!reopened) throw new UndoWindowClosedError();
+    if (replacement) {
+      await this.auditRepo.create({
+        churchId,
+        input: {
+          assignmentId: replacement.id,
+          actorId: userId,
+          action: 'deleted',
+          correlationId: undoKey,
+        },
+        tx,
+      });
+      await this.assignmentRepo.deleteById({
+        churchId,
+        assignmentId: replacement.id,
+        tx,
+      });
+    }
+    await this.assignmentRepo.create({
+      churchId,
+      input: {
+        id: request.assignmentId,
+        participationId: original.participationId,
+        shiftId: original.shiftId,
+        volunteerId: original.volunteerId,
+        shiftRequirementId: original.shiftRequirementId,
+        status: 'pending',
+        assignedAt: original.assignedAt,
+        assignedBy: original.assignedBy,
+      },
+      tx,
+    });
+    await this.auditRepo.create({
+      churchId,
+      input: {
+        assignmentId: request.assignmentId,
+        actorId: userId,
+        action: 'created',
+        correlationId: undoKey,
+      },
+      tx,
+    });
+    const { cycleId } = await this.eventRepo.getById({
+      churchId,
+      eventId: participation.eventId,
+      tx,
+    });
+    const schedule = { churchId, ministryId, cycleId, tx };
+    if (told) {
+      await this.scheduleBaseline.recordTold({
+        ...schedule,
+        volunteerId: original.volunteerId,
+        told,
+      });
+    }
+    if (replacement) {
+      await this.scheduleBaseline.recordTold({
+        ...schedule,
+        volunteerId: replacement.volunteerId,
+        removedAssignmentId: replacement.id,
+      });
+    }
+    await this.undoWindows.cancel({ tx, window: undoWindow });
+  }
+
+  async mark({
+    churchId,
+    userId,
+    ministryId,
+    swapRequestId,
+  }: MarkSwapRequestCommand): Promise<void> {
+    await this.unitOfWork.run(async (tx) => {
+      await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
+      const marked = await this.swapRequestRepo.setMarkIfOpen({
+        churchId,
+        swapRequestId,
+        userId,
+        tx,
+      });
+      if (!marked) throw new SwapRequestNotOpenError();
+    });
+  }
+
+  async unmark({
+    churchId,
+    userId,
+    ministryId,
+    swapRequestId,
+  }: MarkSwapRequestCommand): Promise<void> {
+    await this.unitOfWork.run(async (tx) => {
+      await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
+      const open = await this.swapRequestRepo.clearOwnMarkIfOpen({
+        churchId,
+        swapRequestId,
+        userId,
+        tx,
+      });
+      if (!open) throw new SwapRequestNotOpenError();
+    });
+  }
+
+  private async shiftStarted({
+    churchId,
+    shiftId,
+    tx,
+  }: ShiftStartedInput): Promise<boolean> {
+    if (!shiftId) return false;
+    const { startTime } = await this.shiftRepo.getById({
+      churchId,
+      shiftId,
+      tx,
+    });
+    return isSwapRequestExpired({
+      status: 'open',
+      shiftStart: startTime,
+      at: nowInstant(),
+    });
+  }
+
+  /** The Ministry's request, still open and not started; 404 outside the Ministry, 409 once closed. */
+  private async loadAnswerable({
+    churchId,
+    ministryId,
+    swapRequestId,
+    tx,
+  }: LoadAnswerableInput): Promise<AnswerableSwapRequest> {
+    const request = await this.swapRequestRepo.findById({
+      churchId,
+      swapRequestId,
+      tx,
+    });
+    if (!request) throw new NotFoundError('Swap request not found');
+    const assignment = await this.assignmentRepo
+      .getById({ churchId, assignmentId: request.assignmentId, tx })
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      });
+    // A cover removes the Assignment; its closed request still answers 409 to the Ministry's leader.
+    if (!assignment) {
+      return this.assertClosedInMinistry({
+        churchId,
+        ministryId,
+        swapRequestId,
+        raisedBy: request.raisedBy,
+        tx,
+      });
+    }
+    const { shiftId, participationId } = assignment;
+    if (!shiftId || !participationId) {
+      throw new NotFoundError('Swap request not found');
+    }
+    const participation = await this.participationRepo.getById({
+      churchId,
+      participationId,
+      tx,
+    });
+    // Concealed: another Ministry's request reads as missing.
+    if (participation.ministryId !== ministryId) {
+      throw new NotFoundError('Swap request not found');
+    }
+    const shift = await this.shiftRepo.getById({ churchId, shiftId, tx });
+    // Derived expiry: a request still `open` once its Shift has started is not answerable.
+    if (
+      request.status !== 'open' ||
+      isSwapRequestExpired({
+        status: request.status,
+        shiftStart: shift.startTime,
+        at: nowInstant(),
+      })
+    ) {
+      throw new SwapRequestNotOpenError();
+    }
+    return { request, assignment, participation, shift };
   }
 
   async withdraw({

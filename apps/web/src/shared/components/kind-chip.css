@@ -1,0 +1,41 @@
+/* Kind chips: a small coloured icon per kind or card, the same tone wherever it shows (DESIGN.md).
+   Imported by the chip and by Home, never by the entry stylesheet. */
+:root {
+  --dash-chip-time: oklch(0.56 0.12 220);
+  --dash-chip-serve: oklch(0.55 0.17 290);
+  --dash-chip-agenda: oklch(0.52 0.12 258);
+  --dash-chip-notice: oklch(0.66 0.15 65);
+  --dash-chip-answer: oklch(0.6 0.18 20);
+}
+.dark {
+  --dash-chip-time: oklch(0.8 0.12 210);
+  --dash-chip-serve: oklch(0.74 0.15 290);
+  --dash-chip-agenda: oklch(0.75 0.11 255);
+  --dash-chip-notice: oklch(0.83 0.13 75);
+  --dash-chip-answer: oklch(0.75 0.15 22);
+}
+.dash-chip {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--chip) 15%, transparent);
+  color: var(--chip);
+}
+[data-tone="time"] {
+  --chip: var(--dash-chip-time);
+}
+[data-tone="serve"] {
+  --chip: var(--dash-chip-serve);
+}
+[data-tone="agenda"] {
+  --chip: var(--dash-chip-agenda);
+}
+[data-tone="notice"] {
+  --chip: var(--dash-chip-notice);
+}
+[data-tone="answer"] {
+  --chip: var(--dash-chip-answer);
+}

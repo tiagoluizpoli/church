@@ -5,23 +5,18 @@ import type {
   MinistryParticipationId,
   UserId,
 } from '../../branded-ids';
-import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
 import type { IChurchNotifications } from './church-notifications';
 import type {
   IScheduleChangeReader,
   ParticipationStaffingView,
 } from './schedule-change-reader';
+import type { ISchedulePublishedNotices } from './schedule-published-notices';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type {
-  MinistryParticipationRepository,
-  ScheduleLastToldRow,
-} from '@/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
-import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 
@@ -52,22 +47,9 @@ export interface PublishCycleView {
   gapCount?: number;
 }
 
-export interface TagCoveredSwapRequestsInput {
-  baseline: ScheduleLastToldRow[];
-  churchId: ChurchId;
-  tx: TransactionContext;
-}
-
 export interface PublishCandidate {
   participation: MinistryParticipation;
   completion: ParticipationStaffingView;
-}
-
-export interface NotifySchedulePublishedInput {
-  input: PublishCycleInput;
-  candidates: PublishCandidate[];
-  events: EventWithEventTimeBlocks[];
-  tx: TransactionContext;
 }
 
 export interface DbSchedulePublisherDependencies {
@@ -77,10 +59,10 @@ export interface DbSchedulePublisherDependencies {
   ministryRepository: MinistryRepository;
   notifications: IChurchNotifications;
   participationRepository: MinistryParticipationRepository;
-  swapRequestRepo: SwapRequestRepository;
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;
   scheduleChangeReader: IScheduleChangeReader;
+  publishedNotices: ISchedulePublishedNotices;
 }
 
 export interface ISchedulePublisher {

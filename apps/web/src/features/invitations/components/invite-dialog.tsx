@@ -3,6 +3,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { type FormEvent, useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  AccessLevel,
+  FieldErrors,
+  InviteAs,
+  InviteDialogProps,
+  NewTabLinkProps,
+  RefusalBody,
+  RefusalMessageInput,
+  RolePickerProps,
+  ToggleRoleInput,
+} from './invite-dialog.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -25,38 +36,23 @@ import { useMinistryList } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { PEOPLE_QUERY_KEY } from '@/features/people/people-queries';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { MintMinistryInvitation409ExistingInvitation } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
 import { adminApi, invitationsApi } from '@/utils/api-instances';
 
-type AccessLevel = 'leader' | 'volunteer';
-/** What an admin invites as: a Ministry Access Level, or ChurchAdmin. */
-type InviteAs = AccessLevel | 'admin';
-
 // Same shape check as the server's; the server stays authoritative.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-interface RefusalBody {
-  error?: string;
-  reason?: string;
-  existingInvitation?: MintMinistryInvitation409ExistingInvitation;
-}
 
 const REFUSAL_MESSAGES: Record<string, () => string> = {
   INVITEE_ALREADY_MINISTRY_MEMBER: m.error_invitee_already_ministry_member,
   INVITEE_ALREADY_CHURCH_MEMBER: m.error_invitee_already_church_member,
+  ADD_CHURCH_MEMBER_INSTEAD: m.error_add_church_member_instead,
   PENDING_CHURCH_INVITATION_EXISTS: m.error_pending_church_invitation_exists,
   INVALID_INVITATION_ROLE: m.error_invalid_invitation_role,
   INSUFFICIENT_INVITATION_AUTHORITY: m.error_insufficient_invitation_authority,
   MINISTRY_NOT_FOUND: m.error_ministry_not_found,
 };
-
-interface RefusalMessageInput {
-  error: unknown;
-  timeZone: string;
-}
 
 function refusalMessage({ error, timeZone }: RefusalMessageInput): string {
   const body = isAxiosError<RefusalBody>(error)
@@ -77,11 +73,6 @@ function refusalMessage({ error, timeZone }: RefusalMessageInput): string {
   return known ? known() : m.invitations_invite_failed();
 }
 
-interface NewTabLinkProps {
-  href: string;
-  label: string;
-}
-
 /** A setup shortcut that keeps the half-filled form open in this tab. */
 function NewTabLink({ href, label }: NewTabLinkProps) {
   return (
@@ -94,29 +85,6 @@ function NewTabLink({ href, label }: NewTabLinkProps) {
       {label} <span className="sr-only">{m.invitations_invite_new_tab()}</span>
     </a>
   );
-}
-
-interface ToggleRoleInput {
-  roleId: string;
-  checked: boolean;
-}
-
-interface RolePickerRole {
-  id: string;
-  name: string;
-}
-
-interface RolePickerProps {
-  ministryId: string;
-  selected: string[];
-  onChange: (roleIds: string[]) => void;
-  errorId?: string;
-  /** Archived Roles the member already holds: labelled and removable, never offered anew. */
-  heldArchived?: RolePickerRole[];
-  /** Keeps checkbox ids unique per surface. */
-  idPrefix?: string;
-  /** Select all adds the active Roles to the current choice (keeping held archived ones) instead of replacing it. */
-  selectAllKeepsSelection?: boolean;
 }
 
 /** The Ministry's active Roles; Select all picks every active Role. */
@@ -234,30 +202,17 @@ export function RolePicker({
   );
 }
 
-interface FieldErrors {
-  email?: string;
-  ministry?: string;
-  roles?: string;
-}
-
-interface InviteDialogProps {
-  /** Prefills the email on every opening. */
-  initialEmail?: string;
-  /** Ministry offers only: no Admin invitation option (People entry point). */
-  ministryOnly?: boolean;
-  onSuccess?: () => void;
-}
-
 /**
  * Invite into a Ministry, or (admins only) invite an Admin by email alone.
  * Admins choose Volunteer, leader or Admin; leaders invite Volunteers only.
  * A failed send keeps every input for a retry.
  */
 export function InviteDialog({
-  initialEmail,
-  ministryOnly = false,
+  initialMinistryId,
+  secondary = false,
   onSuccess,
 }: InviteDialogProps = {}) {
+  const ministryOnly = initialMinistryId !== undefined;
   const { isChurchAdmin } = useCallerCapabilities();
   const { churchTimezone } = useTimezone();
   const queryClient = useQueryClient();
@@ -266,7 +221,7 @@ export function InviteDialog({
   const ministries = ministriesQuery.data?.ministries ?? [];
 
   const [email, setEmail] = useState('');
-  const [ministryId, setMinistryId] = useState('');
+  const [ministryId, setMinistryId] = useState(initialMinistryId ?? '');
   const [inviteAs, setInviteAs] = useState<InviteAs>('volunteer');
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -358,13 +313,21 @@ export function InviteDialog({
     <>
       <Button
         type="button"
+        variant={secondary ? 'outline' : 'default'}
         size={isMobile ? 'touch' : 'default'}
         onClick={() => {
-          if (initialEmail !== undefined) setEmail(initialEmail);
+          if (
+            initialMinistryId !== undefined &&
+            initialMinistryId !== ministryId
+          ) {
+            setMinistryId(initialMinistryId);
+            // Roles belong to one Ministry; never carry them over.
+            setRoleIds([]);
+          }
           setOpen(true);
         }}
       >
-        {ministryOnly ? m.people_invite_open() : m.invitations_invite_open()}
+        {m.invitations_invite_open()}
       </Button>
       <ResponsiveFormSurface
         open={open}

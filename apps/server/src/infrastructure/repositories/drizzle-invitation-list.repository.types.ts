@@ -1,9 +1,11 @@
-import type { lt, SQL } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import type {
   InvitationEmailDelivery,
   InvitationListFilters,
   InvitationListKind,
+  InvitationListRow,
   InvitationListScope,
+  InvitationListStatus,
 } from '../../domain/entities/invitation-list-item';
 import type { InvitationListCursorPosition } from '../../domain/invitation-list-cursor';
 import type { AnyDrizzleDb } from './drizzle-db.types';
@@ -12,21 +14,39 @@ export interface DrizzleInvitationListRepositoryInput {
   db: AnyDrizzleDb;
 }
 
-export interface KindQueryInput {
+export interface OffersPageInput {
   churchId: string;
   limit: number;
   position?: InvitationListCursorPosition;
   filters: InvitationListFilters;
   now: Date;
+  /** A leader's Ministries; absent for an admin. */
+  ministryIds?: string[];
+  wantsMinistryRows: boolean;
+  wantsChurchRows: boolean;
+  /** Narrows the query to one offer, in any status, for the single-invitation read. */
+  id?: string;
 }
 
-export interface MinistryQueryInput extends KindQueryInput {
-  ministryIds?: string[];
+export interface OrderKeyInput {
+  status: SQL;
+  expiresAt: SQL;
+  /** The recorded close stamp, NULL when none was recorded. */
+  closedAt: SQL;
 }
 
 export interface DeliveryFacts {
   latest: Map<string, InvitationEmailDelivery>;
   lastSent: Map<string, Date>;
+  /** The latest sent email when it was not the offer's first email. */
+  lastResent: Map<string, Date>;
+}
+
+export interface DecorateInput {
+  churchId: string;
+  isAdmin: boolean;
+  now: Date;
+  rows: QueriedRow[];
 }
 
 export interface DeliveryLookupInput {
@@ -46,11 +66,16 @@ export interface CountScopeInput extends FilterOptionsInput {
   now: Date;
 }
 
-export interface TallyInput {
+export interface StateConditionsInput {
   status: SQL;
   expiresAt: SQL;
-  /** Extra condition an offer must meet to count as pending or expired. */
+  now: Date;
+  /** Extra condition an offer must meet to be pending or expired. */
   outstanding?: SQL;
+}
+
+export interface MatchesStatusInput extends StateConditionsInput {
+  statuses: InvitationListStatus[];
 }
 
 export interface ClosuresInput {
@@ -68,23 +93,11 @@ export interface ClosureFacts {
   reason?: string;
 }
 
-export interface RowOrderKey {
-  createdAt: Date;
-  kind: InvitationListKind;
-  id: string;
-}
-
-export interface IsBeforeInput {
-  a: RowOrderKey;
-  b: RowOrderKey;
-}
-
-export interface AfterCursorInput {
-  kind: InvitationListKind;
-  position?: InvitationListCursorPosition;
-  createdAt: Parameters<typeof lt>[0];
-  id: Parameters<typeof lt>[0];
-}
+/** A row as the offers query returns it, before roles, deliveries and closure are read. */
+export type QueriedRow = Omit<
+  InvitationListRow,
+  'roles' | 'displayStatus' | 'closure' | 'emailDelivery' | 'lastSentAt'
+> & { closureFacts: ClosureFacts };
 
 export interface RolesByInvitationInput {
   ids: string[];

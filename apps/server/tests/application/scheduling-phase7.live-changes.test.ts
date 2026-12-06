@@ -53,6 +53,10 @@ import {
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
+import {
+  createSchedulePublishedNoticesFake,
+  createSwapRequestCoverNoticesFake,
+} from '@/tests/test-support/swap-request-cover-notices';
 
 const churchId = ChurchId.from('church');
 const shiftId = ShiftId.from('shift');
@@ -204,6 +208,8 @@ function createHarness() {
       volunteerRepository,
       unavailableShiftRepository,
     }),
+    swapRequestCoverNotices: createSwapRequestCoverNoticesFake(),
+    schedulePublishedNotices: createSchedulePublishedNoticesFake(),
     unitOfWork,
   });
   const notifications = createChurchNotificationsSpy();

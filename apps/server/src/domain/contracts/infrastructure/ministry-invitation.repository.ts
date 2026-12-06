@@ -66,7 +66,10 @@ export interface LockMinistryInvitationInput {
 }
 
 /** Why an invitation was revoked: server-owned, never client-supplied. */
-export type InvitationRevocationReason = 'manual' | 'ministry-archived';
+export type InvitationRevocationReason =
+  | 'manual'
+  | 'ministry-archived'
+  | 'replaced-by-direct-add';
 
 /** Who revoked, at one operation Instant, and why; copied onto every row the operation cancels. */
 export interface InvitationRevocation {
@@ -251,8 +254,13 @@ export interface MinistryInvitationContext {
   /** The invited address — the existing User's own email, or the chained Church Invitation's. */
   email: string;
   churchName: string;
+  churchTimeZone: string;
   ministryName: string;
   roleNames: string[];
+  /** Who sent it. */
+  inviterName: string;
+  /** Null until it is accepted. */
+  acceptedAt: Date | null;
 }
 
 /** The Church Invitation entry point of a redemption bundle lookup. */

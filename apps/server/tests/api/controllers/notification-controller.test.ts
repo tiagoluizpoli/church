@@ -266,7 +266,7 @@ describe('Notification routes for a member without a Volunteer profile', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/api/v1/notifications?cursor=${cursor}&limit=5`,
+      url: `/api/v1/notifications?cursor=${cursor}&limit=5&unread=true&category=ministries&ministryId=${MINISTRY_ID}&from=2026-07-01&to=2026-07-31`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -275,6 +275,7 @@ describe('Notification routes for a member without a Volunteer profile', () => {
         {
           id: NOTIFICATION_ID,
           kind: 'ministry_invitation',
+          category: 'ministries',
           data: {
             ministryInvitationId: NOTIFICATION_ID,
             ministryId: MINISTRY_ID,
@@ -291,6 +292,11 @@ describe('Notification routes for a member without a Volunteer profile', () => {
       churchId: CHURCH_ID,
       cursor,
       limit: 5,
+      unread: true,
+      category: 'ministries',
+      ministryId: MINISTRY_ID,
+      from: '2026-07-01',
+      to: '2026-07-31',
     });
   });
 

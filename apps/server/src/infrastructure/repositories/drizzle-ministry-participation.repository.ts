@@ -27,6 +27,7 @@ import {
   exists,
   getTableColumns,
   gt,
+  gte,
   ilike,
   inArray,
   isNull,
@@ -37,6 +38,7 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
+import type { CycleId } from '../../domain/branded-ids';
 import type {
   AddInclusionInput,
   AssignmentCountInput,
@@ -54,16 +56,19 @@ import type {
   ListParticipationsByIdsInput,
   ListParticipationsByMinistriesInput,
   ListParticipationsByMinistryInput,
+  ListPublishedScheduleCyclesInput,
   ListScheduleLastToldInput,
   ListSchedulePairFactsInput,
   ListScheduleRowsInput,
   ListScheduleSummariesInput,
   ListSchedulesFactsInput,
+  LockMinistrySchedulesInput,
   LockParticipationInput,
   LockScheduleParticipationsInput,
   MinistryParticipationRepository,
   MinistryStaffingRow,
   OpenSwapRequestCountsInput,
+  PublishedScheduleCycleRow,
   PublishedScheduleParticipation,
   RemoveInclusionInput,
   RequirementStaffingScopeInput,
@@ -352,6 +357,27 @@ export class DrizzleMinistryParticipationRepository
     }
 
     return mapMinistryParticipation(row);
+  }
+
+  async lockMinistrySchedules({
+    churchId,
+    ministryId,
+    tx,
+  }: LockMinistrySchedulesInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .innerJoin(cycle, eq(cycle.id, event.cycleId))
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          eq(ministryParticipation.ministryId, ministryId),
+          ne(cycle.state, 'past'),
+        ),
+      )
+      .orderBy(asc(event.cycleId), asc(ministryParticipation.id))
+      .for('no key update', { of: ministryParticipation });
   }
 
   async lockSchedule({
@@ -1130,6 +1156,52 @@ export class DrizzleMinistryParticipationRepository
         asc(event.cycleId),
         asc(ministryParticipation.state),
       );
+  }
+
+  async listPublishedScheduleCycles({
+    churchId,
+    ministryId,
+    from,
+    tx,
+  }: ListPublishedScheduleCyclesInput): Promise<PublishedScheduleCycleRow[]> {
+    // Serving rows as in listScheduleServingStates; the furthest-behind state
+    // wins (deriveScheduleStage), so a Schedule is published when all are.
+    const rows = await getClient({ db: this.db, tx })
+      .select({ cycleId: cycle.id, cycleName: cycle.name })
+      .from(cycle)
+      .innerJoin(event, eq(event.cycleId, cycle.id))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.eventId, event.id),
+      )
+      .innerJoin(
+        participationEventTimeBlockInclusion,
+        eq(
+          participationEventTimeBlockInclusion.participationId,
+          ministryParticipation.id,
+        ),
+      )
+      .where(
+        and(
+          withChurchIsolation({ table: cycle, churchId }),
+          withChurchIsolation({ table: event, churchId }),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          withChurchIsolation({
+            table: participationEventTimeBlockInclusion,
+            churchId,
+          }),
+          eq(ministryParticipation.ministryId, ministryId),
+          ne(event.status, 'cancelled'),
+          gte(cycle.endDate, from),
+        ),
+      )
+      .groupBy(cycle.id)
+      .having(sql`bool_and(${ministryParticipation.state} = 'published')`)
+      .orderBy(asc(cycle.startDate), asc(cycle.id));
+    return rows.map(({ cycleId, cycleName }) => ({
+      cycleId: cycleId as CycleId,
+      cycleName,
+    }));
   }
 
   async countScheduleLateMarks({

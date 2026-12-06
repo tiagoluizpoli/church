@@ -193,6 +193,7 @@ async function drain(locale: EmailLocale = 'en') {
     churchRepository,
     ministryRepository: harness.ministryRepository,
     roleRepository: harness.roleRepository,
+    membershipRepository: harness.membershipRepository,
     volunteerTransferRepository: harness.volunteerTransferRepository,
     emailSender,
     notifier: harness.buildNotifier({ emailSender, config }),
@@ -345,6 +346,7 @@ describe('notices about a hidden cancelled Event', () => {
       shifts: [
         {
           eventTitle: '',
+          ministryId: sunday.seed.ministryAId,
           ministryName: 'Scheduling Ministry A',
           roleName: 'Usher',
           sectorName: 'Lobby',

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  ASSIGN_CHURCH_MEMBERSHIP_SCHEMA,
   ASSIGN_CHURCH_SCHEMA,
   ASSIGN_CYCLE_SCHEMA,
   ASSIGN_PERSONA_SCHEMA,
@@ -36,7 +35,6 @@ export const VOLUNTEER_TRANSFER_JOURNEY_SCHEMA = z.object({
       transferee: ASSIGN_PERSONA_SCHEMA,
     }),
   }),
-  churchAMembership: ASSIGN_CHURCH_MEMBERSHIP_SCHEMA,
   seat: z.object({
     cycle: ASSIGN_CYCLE_SCHEMA,
     event: assignEventSchema({ requirements: ['porter'] }),

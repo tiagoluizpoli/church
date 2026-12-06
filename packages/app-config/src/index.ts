@@ -62,7 +62,18 @@ export const appConfigSchema = z.object({
      */
     emailIdempotencyRetentionMs: positiveInt,
   }),
-  swapRequest: z.object({ noteMaxLength: positiveInt }),
+  swapRequest: z.object({
+    /** The reason (the request's note) needs at least this many trimmed characters. */
+    noteMinLength: positiveInt,
+    noteMaxLength: positiveInt,
+  }),
+  /**
+   * The undo window (UI: Desfazer): how long a reversible change can be taken
+   * back while the Notifications it causes wait. The server fills it from
+   * `UNDO_WINDOW_SECONDS` (Platform Operator, per environment); this value is
+   * the default when that is unset.
+   */
+  undoWindow: z.object({ lengthMs: positiveInt }),
   availability: z.object({
     /** How long a Schedule must wait between reminders. */
     reminderCooldownMs: positiveInt,
@@ -143,7 +154,8 @@ export const appConfig = appConfigSchema.parse({
     processingLeaseMs: 10 * MINUTE_MS,
     emailIdempotencyRetentionMs: DAY_MS,
   },
-  swapRequest: { noteMaxLength: 500 },
+  swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
+  undoWindow: { lengthMs: 10 * SECOND_MS },
   availability: { reminderCooldownMs: DAY_MS },
   notifications: {
     email: { enabled: true },

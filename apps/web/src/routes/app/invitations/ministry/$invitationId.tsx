@@ -4,7 +4,9 @@ import { formatRelative, parseInstant } from '@church/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,7 +14,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
-  AlreadyAcceptedNotice,
   CHURCH_ACCESS_LABELS,
   InvitationFact,
   THROTTLED_STATUS,
@@ -22,6 +23,7 @@ import {
 } from '@/features/invitations/components/invitation-review-parts';
 import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
 import type {
+  AcceptedInvitationReviewProps,
   AcceptFailureDescription,
   DescribeAcceptFailureInput,
   DescribeDeclineFailureInput,
@@ -30,8 +32,10 @@ import type {
   ReturnTargetInput,
   ReviewedMinistryGrantProps,
 } from '@/routes/app/invitations/ministry/-ministry-invitation.types';
+import { KindChip } from '@/shared/components/kind-chip';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
+import { formatDayOf } from '@/shared/utils/church-time';
 import { randomId } from '@/shared/utils/id';
 import { redemptionApi } from '@/utils/api-instances';
 
@@ -192,8 +196,9 @@ function MinistryInvitationContent({
 
   if (status.kind === 'already-accepted') {
     return (
-      <AlreadyAcceptedNotice
-        isPending={continueMutation.isPending}
+      <AcceptedInvitationReview
+        status={status}
+        isContinuing={continueMutation.isPending}
         onContinue={() =>
           continueMutation.mutate({ churchId: status.churchId })
         }
@@ -242,6 +247,94 @@ function MinistryInvitationContent({
       onCancelDecline={() => setConfirmingDecline(false)}
       onConfirmDecline={() => declineMutation.mutate()}
     />
+  );
+}
+
+/** What the recipient accepted, read-only, with Continuar into the Church. */
+function AcceptedInvitationReview({
+  status,
+  isContinuing,
+  onContinue,
+}: AcceptedInvitationReviewProps) {
+  const isLeader = status.ministryAccessLevel === 'leader';
+  const acceptedOn = formatDayOf({
+    value: status.acceptedAt,
+    timeZone: status.churchTimeZone,
+  });
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start gap-3">
+        <KindChip
+          category="ministries"
+          icon={CircleCheck}
+          className="size-11!"
+        />
+        <div className="space-y-1">
+          <h1 className="text-balance font-semibold text-2xl tracking-tight">
+            {m.ministry_invitation_accepted_on({ date: acceptedOn })}
+          </h1>
+          <p className="text-pretty text-muted-foreground">
+            {m.ministry_invitation_accepted_from({
+              inviterName: status.inviterName,
+              ministryName: status.ministryName,
+            })}
+          </p>
+        </div>
+      </div>
+      <dl className="surface-subtle grid gap-4 p-4">
+        <div className="grid gap-0.5">
+          <dt className="text-muted-foreground text-sm">
+            {m.ministry_invitation_ministry_label()}
+          </dt>
+          <dd className="font-medium">{status.ministryName}</dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-muted-foreground text-sm">
+            {m.ministry_invitation_accepted_joins_as()}
+          </dt>
+          <dd className="font-medium">
+            {isLeader
+              ? m.ministry_invitation_accepted_leader()
+              : m.ministry_invitation_access_volunteer()}
+          </dd>
+        </div>
+        {isLeader ? null : (
+          <div className="grid gap-1.5">
+            <dt className="text-muted-foreground text-sm">
+              {m.ministry_invitation_accepted_roles_label()}
+            </dt>
+            <dd>
+              {status.roleNames.length === 0 ? (
+                <span className="font-medium">
+                  {m.ministry_invitation_roles_none()}
+                </span>
+              ) : (
+                <ul
+                  aria-label={m.ministry_invitation_accepted_roles_label()}
+                  className="flex flex-wrap gap-2"
+                >
+                  {status.roleNames.map((roleName) => (
+                    <li key={roleName}>
+                      <Badge variant="outline" className="h-7 px-2.5 text-sm">
+                        {roleName}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <Button
+        className="min-h-11 w-full"
+        disabled={isContinuing}
+        onClick={onContinue}
+      >
+        {m.ministry_invitation_accepted_continue()}
+        {isContinuing ? <Spinner /> : <ArrowRight />}
+      </Button>
+    </div>
   );
 }
 

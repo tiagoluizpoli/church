@@ -162,6 +162,7 @@ export function createAdminCancelRecipe({
       churchId,
       assignmentId: assignment.id,
       status: 'open',
+      note: 'Vou viajar com a família nesse fim de semana',
       raisedBy: base.personas.volunteer.userId,
     });
     return {

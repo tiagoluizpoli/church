@@ -20,6 +20,7 @@ import {
   toDate,
 } from '@church/time';
 import { and, asc, desc, eq, gt, ne, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   type ChurchId,
   ChurchInvitationId,
@@ -91,6 +92,8 @@ import type {
 import { currentEmailDeliveryMode } from './drizzle-runtime-configuration.repository';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 import { isUniqueViolation } from './unique-violation';
+
+const inviter = alias(user, 'inviter');
 
 /** The database backstops behind the locked duplicate recheck. */
 const PENDING_HALF_CONSTRAINTS = [
@@ -520,12 +523,15 @@ export class DrizzleMinistryInvitationRepository
         churchInvitationEmail: churchInvitation.email,
         inviteeEmail: user.email,
         churchName: organization.name,
+        churchTimeZone: church.timezone,
         ministryName: ministry.name,
+        inviterName: inviter.name,
         roleId: role.id,
         roleName: role.name,
       })
       .from(ministryInvitation)
       .innerJoin(church, eq(church.id, ministryInvitation.churchId))
+      .innerJoin(inviter, eq(inviter.id, ministryInvitation.inviterId))
       .innerJoin(organization, eq(organization.id, church.id))
       .innerJoin(ministry, eq(ministry.id, ministryInvitation.ministryId))
       .leftJoin(
@@ -562,8 +568,11 @@ export class DrizzleMinistryInvitationRepository
         | undefined,
       email,
       churchName: first.churchName,
+      churchTimeZone: first.churchTimeZone,
       ministryName: first.ministryName,
       roleNames: rows.flatMap((row) => (row.roleName ? [row.roleName] : [])),
+      inviterName: first.inviterName,
+      acceptedAt: first.invitation.acceptedAt,
     };
   }
 

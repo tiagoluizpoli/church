@@ -9,22 +9,22 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Church,
+  ClipboardList,
   Clock,
   House,
   Layers,
   LayoutGrid,
   LayoutTemplate,
-  Mail,
   Menu,
   Search,
-  Settings,
   Users,
-  UsersRound,
 } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
 import {
+  type CallerCapabilities,
   isAdminOrLeader,
   useCallerCapabilities,
 } from '../shared/hooks/use-caller-capabilities';
@@ -35,18 +35,29 @@ import { CommandPalette } from './command-palette';
 import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
 import UserMenu from './user-menu';
+import './app-shell-nav.css';
+import { readNavMemory, writeNavMemory } from './app-shell-nav-memory';
 import type {
   AppShellProps,
   BreadcrumbItemModel,
   ChurchNameProps,
+  FoldedOffPathInput,
   GetSelectChurchDestinationInput,
+  HoldsCurrentPageInput,
   IsEntryActiveInput,
   IsOpaqueIdSegmentInput,
   NavEntry,
-  NavGroup,
-  NavGroupModel,
+  NavGroupNode,
+  NavItemLinkProps,
   NavListProps,
+  NavMemory,
+  NavModule,
+  NavNode,
+  NavTreeProps,
+  RailSlot,
+  RailWalkInput,
   ResolveBreadcrumbLabelInput,
+  ToggleIdInput,
 } from '@/components/app-shell.types';
 import {
   Breadcrumb,
@@ -71,95 +82,175 @@ export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
 
 const APP_HOME = '/app';
 
-// The one nav list: add or retarget an entry here. Order is render order.
-const NAV_ENTRIES: NavEntry[] = [
+const HOME_ENTRY: NavEntry = {
+  label: () => m.nav_home(),
+  to: APP_HOME,
+  icon: House,
+  isVisible: () => true,
+};
+
+// The Core: add or retarget a Church entry here. Order is render order.
+const CHURCH_ENTRIES: NavEntry[] = [
   {
-    group: 'home',
-    label: () => m.nav_home(),
-    to: APP_HOME,
-    icon: House,
-    isVisible: () => true,
-  },
-  {
-    group: 'serving',
-    label: () => m.nav_my_schedule(),
-    to: '/app/my-schedule',
-    icon: CalendarCheck,
-    isVisible: (c) => c.hasVolunteerMembership,
-  },
-  {
-    group: 'serving',
-    label: () => m.nav_availability(),
-    to: '/app/availability',
-    icon: Clock,
-    isVisible: (c) => c.hasVolunteerMembership,
-  },
-  {
-    group: 'scheduling',
-    label: () => m.nav_schedules(),
-    to: '/app/schedules',
-    icon: UsersRound,
-    isVisible: isAdminOrLeader,
-  },
-  {
-    group: 'scheduling',
-    label: () => m.nav_cycles(),
-    to: '/app/cycles',
-    icon: CalendarRange,
+    label: () => m.nav_church_identity(),
+    to: '/app/church-identity',
+    icon: Church,
     isVisible: (c) => c.isChurchAdmin,
   },
   {
-    group: 'scheduling',
-    label: () => m.nav_event_templates(),
-    to: '/app/event-templates',
-    icon: LayoutTemplate,
-    isVisible: (c) => c.isChurchAdmin,
-  },
-  {
-    group: 'church',
     label: () => m.nav_ministries(),
     to: '/app/ministries',
     icon: Layers,
     isVisible: isAdminOrLeader,
   },
   {
-    group: 'church',
     label: () => m.nav_people(),
     to: '/app/people',
     icon: Users,
     isVisible: isAdminOrLeader,
   },
+];
+
+// One per Module, in render order; manage items in the order the work happens.
+const NAV_MODULES: NavModule[] = [
   {
-    group: 'church',
-    label: () => m.nav_invitations(),
-    to: '/app/invitations',
-    icon: Mail,
-    isVisible: isAdminOrLeader,
-  },
-  {
-    group: 'church',
-    label: () => m.nav_church_settings(),
-    to: '/app/church-settings',
-    icon: Settings,
-    isVisible: (c) => c.isChurchAdmin,
+    id: 'volunteer-scheduling',
+    label: () => m.nav_group_volunteer_scheduling(),
+    isOn: () => true,
+    mine: [
+      {
+        label: () => m.nav_my_schedule(),
+        to: '/app/my-schedule',
+        icon: CalendarCheck,
+        isVisible: (c) => c.hasVolunteerMembership,
+      },
+      {
+        label: () => m.nav_availability(),
+        to: '/app/availability',
+        icon: Clock,
+        isVisible: (c) => c.hasVolunteerMembership,
+      },
+    ],
+    manage: [
+      {
+        label: () => m.nav_event_templates(),
+        to: '/app/event-templates',
+        icon: LayoutTemplate,
+        isVisible: (c) => c.isChurchAdmin,
+      },
+      {
+        label: () => m.nav_cycles(),
+        to: '/app/cycles',
+        icon: CalendarRange,
+        isVisible: (c) => c.isChurchAdmin,
+      },
+      {
+        label: () => m.nav_schedules(),
+        to: '/app/schedules',
+        icon: ClipboardList,
+        isVisible: isAdminOrLeader,
+      },
+    ],
   },
 ];
+
+// A group with no visible items is not rendered.
+function groupOf(group: NavGroupNode): NavGroupNode[] {
+  return group.children.length > 0 ? [group] : [];
+}
+
+// The one nav tree: Início, the Core, then one group per Module that is on.
+function buildNavTree(capabilities: CallerCapabilities): NavNode[] {
+  const visible = (entries: NavEntry[]) =>
+    entries.filter((entry) => entry.isVisible(capabilities));
+  return [
+    HOME_ENTRY,
+    ...groupOf({
+      id: 'church',
+      label: () => m.nav_group_church(),
+      level: 1,
+      children: visible(CHURCH_ENTRIES),
+    }),
+    ...NAV_MODULES.filter((module) => module.isOn()).flatMap((module) => {
+      const mine = visible(module.mine);
+      const manage = visible(module.manage);
+      // With one side only there is nothing to tell apart: no sub-heading.
+      const children =
+        mine.length > 0 && manage.length > 0
+          ? [
+              ...mine,
+              ...groupOf({
+                id: `${module.id}-manage`,
+                label: () => m.nav_group_management(),
+                level: 2,
+                children: manage,
+              }),
+            ]
+          : [...mine, ...manage];
+      return groupOf({
+        id: module.id,
+        label: module.label,
+        level: 1,
+        children,
+      });
+    }),
+  ];
+}
+
+const isGroupNode = (node: NavNode): node is NavGroupNode => 'children' in node;
+
+function flattenEntries(nodes: NavNode[]): NavEntry[] {
+  return nodes.flatMap((node) =>
+    isGroupNode(node) ? flattenEntries(node.children) : [node],
+  );
+}
+
+function holdsCurrentPage({ group, pathname }: HoldsCurrentPageInput): boolean {
+  return flattenEntries(group.children).some((entry) =>
+    isEntryActive({ pathname, entry }),
+  );
+}
+
+// The drawer opens only the path to the current page: every other group folded.
+function foldedOffPath({ nodes, pathname }: FoldedOffPathInput): string[] {
+  return nodes.flatMap((node) =>
+    isGroupNode(node)
+      ? [
+          ...(holdsCurrentPage({ group: node, pathname }) ? [] : [node.id]),
+          ...foldedOffPath({ nodes: node.children, pathname }),
+        ]
+      : [],
+  );
+}
+
+// The rail has no headings: a full line before a top-level group, a short one
+// before a sub-group. Never a line first, never two stacked.
+function flattenForRail(nodes: NavNode[]): RailSlot[] {
+  const slots: RailSlot[] = [];
+  const walk = ({ nodes: list, subGroup }: RailWalkInput) => {
+    for (const node of list) {
+      if (!isGroupNode(node)) {
+        slots.push({ kind: 'item', entry: node, subGroup });
+        continue;
+      }
+      const last = slots.at(-1);
+      if (last?.kind === 'rule') last.strong ||= node.level === 1;
+      else if (last) slots.push({ kind: 'rule', strong: node.level === 1 });
+      walk({
+        nodes: node.children,
+        subGroup: node.level === 2 ? node.label() : null,
+      });
+    }
+  };
+  walk({ nodes, subGroup: null });
+  return slots;
+}
 
 /** How long the page must stay without fetches before a switch's cover lifts. */
 const SETTLED_AFTER_MS = 150;
 
 const SWITCH_TRIGGER_CLASS =
   'radius-surface transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-const GROUP_ORDER: NavGroup[] = ['home', 'serving', 'scheduling', 'church'];
-
-// Home has no heading.
-const GROUP_HEADINGS: Record<NavGroup, (() => string) | null> = {
-  home: null,
-  serving: () => m.nav_group_serving(),
-  scheduling: () => m.nav_group_scheduling(),
-  church: () => m.nav_group_church(),
-};
 
 // Pages that light up an entry besides its own path.
 const EXTRA_ACTIVE_PATHS: Record<string, string[]> = {};
@@ -178,15 +269,20 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   ministries: () => m.nav_ministries(),
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),
-  'church-settings': () => m.nav_church_settings(),
+  'church-identity': () => m.nav_church_identity(),
   ministry: () => m.breadcrumb_ministry(),
   operational: () => m.ministry_tab_structure(),
+  members: () => m.ministry_tab_members(),
   sectors: () => m.ministry_tab_sectors(),
   roles: () => m.ministry_tab_roles(),
   'usual-setup': () => m.ministry_tab_usual_setup(),
   'event-groups': () => m.ministry_tab_event_groups(),
   settings: () => m.ministry_tab_settings(),
 };
+
+// The router's prefix matching would mark Início current on every child
+// route; exact keeps isEntryActive the only source of aria-current (#1424).
+const NAV_ACTIVE_OPTIONS = { exact: true };
 
 function isEntryActive({ pathname, entry }: IsEntryActiveInput): boolean {
   if (entry.to === APP_HOME && pathname === APP_HOME) {
@@ -249,108 +345,217 @@ function getSelectChurchDestination({
   return `/app/select-church?redirect=${encodeURIComponent(destination)}`;
 }
 
+function NavItemLink({
+  entry,
+  pathname,
+  variant,
+  onNavigate,
+}: NavItemLinkProps) {
+  const isActive = isEntryActive({ pathname, entry });
+  const Icon = entry.icon;
+  const label = entry.label();
+
+  if (variant === 'sidebar') {
+    return (
+      <Link
+        to={entry.to}
+        activeOptions={NAV_ACTIVE_OPTIONS}
+        aria-current={isActive ? 'page' : undefined}
+        className={`radius-surface flex items-center gap-2.5 px-2 py-1 text-sm transition-colors ${
+          isActive
+            ? 'bg-primary/11 font-semibold text-foreground'
+            : 'nav-item font-medium text-sidebar-foreground/78 hover:text-sidebar-accent-foreground'
+        }`}
+      >
+        <span
+          className={`radius-icon flex size-7 shrink-0 items-center justify-center ${
+            isActive
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-sidebar-foreground/60'
+          }`}
+        >
+          <Icon className="size-4 shrink-0" />
+        </span>
+        <span className="overflow-hidden whitespace-nowrap">{label}</span>
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      to={entry.to}
+      activeOptions={NAV_ACTIVE_OPTIONS}
+      aria-current={isActive ? 'page' : undefined}
+      onClick={onNavigate}
+      className={`radius-surface flex h-12 items-center gap-3 border px-4 py-3 font-medium text-base transition-colors ${
+        isActive
+          ? 'border-primary/15 bg-primary/11 font-semibold text-foreground'
+          : 'border-sidebar-border/55 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+      }`}
+    >
+      <span
+        className={`radius-icon flex h-9 w-9 shrink-0 items-center justify-center ${
+          isActive
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-background/80 text-muted-foreground'
+        }`}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+      </span>
+      <span>{label}</span>
+    </Link>
+  );
+}
+
+// Nested lists, each group's list labelled by its heading.
+function NavTree({
+  nodes,
+  pathname,
+  variant,
+  folded,
+  onToggleGroup,
+  onNavigate,
+}: NavTreeProps) {
+  const drawer = variant === 'drawer';
+  return nodes.map((node) => {
+    if (!isGroupNode(node)) {
+      return (
+        <li key={node.to}>
+          <NavItemLink
+            entry={node}
+            pathname={pathname}
+            variant={variant}
+            onNavigate={onNavigate}
+          />
+        </li>
+      );
+    }
+    const top = node.level === 1;
+    const headingId = `nav-${variant}-${node.id}-heading`;
+    const listId = `nav-${variant}-${node.id}-list`;
+    const isOpen = !folded.includes(node.id);
+    return (
+      <li key={node.id} className={top ? 'pt-3' : 'pt-1'}>
+        {/* The heading is its group's fold button. */}
+        <button
+          id={headingId}
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={listId}
+          onClick={() => onToggleGroup(node.id)}
+          className={`nav-fold radius-surface flex w-full items-center text-left ${
+            top
+              ? // The sidebar's only uppercase labels.
+                `nav-heading px-3 font-semibold uppercase ${drawer ? 'h-11 text-sm' : 'py-1.5 text-xs tracking-wide'}`
+              : // Sentence case, indented to the item text column.
+                `nav-subheading font-normal ${drawer ? 'h-11 text-sm' : 'py-1 text-xs'}`
+          }`}
+        >
+          <span className="truncate">{node.label()}</span>
+          {!isOpen && holdsCurrentPage({ group: node, pathname }) ? (
+            <>
+              {/* The space keeps the hint a separate word in the name. */}{' '}
+              <span aria-hidden="true" className="nav-dot" />
+              <span className="sr-only">{m.nav_contains_current_page()}</span>
+            </>
+          ) : null}
+          <ChevronDown aria-hidden="true" className="nav-chevron size-4" />
+        </button>
+        <ul
+          id={listId}
+          hidden={!isOpen}
+          aria-labelledby={headingId}
+          className={
+            top ? 'space-y-0.5 pt-0.5' : 'nav-sublist space-y-0.5 pt-0.5'
+          }
+        >
+          <NavTree
+            nodes={node.children}
+            pathname={pathname}
+            variant={variant}
+            folded={folded}
+            onToggleGroup={onToggleGroup}
+            onNavigate={onNavigate}
+          />
+        </ul>
+      </li>
+    );
+  });
+}
+
 // One render for the desktop sidebar (expanded or icon-only) and the drawer.
-function NavList({ groups, pathname, variant, onNavigate }: NavListProps) {
+function NavList({
+  nodes,
+  pathname,
+  variant,
+  folded,
+  onToggleGroup,
+  onNavigate,
+}: NavListProps) {
+  if (variant === 'collapsed') {
+    return (
+      <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-5">
+        {flattenForRail(nodes).map((slot, index) => {
+          if (slot.kind === 'rule') {
+            return (
+              <hr
+                key={`rule-${index}`}
+                className={slot.strong ? 'nav-rule-strong' : 'nav-rule'}
+              />
+            );
+          }
+          const { entry, subGroup } = slot;
+          const isActive = isEntryActive({ pathname, entry });
+          const Icon = entry.icon;
+          const label = entry.label();
+          return (
+            <Tooltip key={entry.to}>
+              <TooltipTrigger
+                render={
+                  <Link
+                    to={entry.to}
+                    activeOptions={NAV_ACTIVE_OPTIONS}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={subGroup ? `${subGroup}: ${label}` : label}
+                    className={`radius-icon mx-auto flex h-10 w-10 shrink-0 items-center justify-center transition-colors ${
+                      isActive
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                    }`}
+                  />
+                }
+              >
+                <Icon className="nav-rail-icon shrink-0" />
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {subGroup ? `${subGroup} · ${label}` : label}
+              </TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </nav>
+    );
+  }
+
   return (
     <nav
+      data-nav-variant={variant}
       className={
-        variant === 'collapsed'
-          ? 'min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-5'
-          : variant === 'sidebar'
-            ? 'min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-5'
-            : 'flex flex-col space-y-1'
+        variant === 'sidebar'
+          ? 'min-h-0 flex-1 overflow-y-auto px-3 py-5'
+          : 'flex flex-col'
       }
     >
-      {groups.map(({ group, entries }) => {
-        const heading = GROUP_HEADINGS[group];
-        return (
-          <div key={group} className="space-y-1">
-            {heading && variant !== 'collapsed' ? (
-              <p className="px-3 pt-3 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-                {heading()}
-              </p>
-            ) : null}
-            {entries.map((entry) => {
-              const isActive = isEntryActive({ pathname, entry });
-              const Icon = entry.icon;
-              const label = entry.label();
-
-              if (variant === 'collapsed') {
-                return (
-                  <Tooltip key={entry.to}>
-                    <TooltipTrigger
-                      render={
-                        <Link
-                          to={entry.to}
-                          aria-current={isActive ? 'page' : undefined}
-                          aria-label={label}
-                          className={`radius-icon mx-auto flex h-10 w-10 shrink-0 items-center justify-center transition-colors ${
-                            isActive
-                              ? 'bg-primary text-primary-foreground shadow-sm'
-                              : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-                          }`}
-                        />
-                      }
-                    >
-                      <Icon className="h-4.5 w-4.5 shrink-0" />
-                    </TooltipTrigger>
-                    <TooltipContent side="right">{label}</TooltipContent>
-                  </Tooltip>
-                );
-              }
-
-              if (variant === 'sidebar') {
-                return (
-                  <Link
-                    key={entry.to}
-                    to={entry.to}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`radius-surface flex items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-sidebar-accent ${
-                      isActive
-                        ? 'font-semibold text-primary'
-                        : 'font-medium text-sidebar-foreground/78 hover:text-sidebar-accent-foreground'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4.5 w-4.5 shrink-0 ${
-                        isActive ? 'text-primary' : 'text-sidebar-foreground/60'
-                      }`}
-                    />
-                    <span className="overflow-hidden whitespace-nowrap">
-                      {label}
-                    </span>
-                  </Link>
-                );
-              }
-
-              return (
-                <Link
-                  key={entry.to}
-                  to={entry.to}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={onNavigate}
-                  className={`radius-surface flex h-12 items-center gap-3 border px-4 py-3 font-medium text-base transition-colors ${
-                    isActive
-                      ? 'border-primary/15 bg-primary/11 font-semibold text-foreground'
-                      : 'border-sidebar-border/55 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                  }`}
-                >
-                  <span
-                    className={`radius-icon flex h-9 w-9 shrink-0 items-center justify-center ${
-                      isActive
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-background/80 text-muted-foreground'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                  </span>
-                  <span>{label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        );
-      })}
+      <ul className="space-y-0.5">
+        <NavTree
+          nodes={nodes}
+          pathname={pathname}
+          variant={variant}
+          folded={folded}
+          onToggleGroup={onToggleGroup}
+          onNavigate={onNavigate}
+        />
+      </ul>
     </nav>
   );
 }
@@ -360,23 +565,20 @@ export function AppShell({
   breadcrumbOverrides,
   notificationBell,
 }: AppShellProps) {
-  const [isCollapsed, setIsCollapsed] = React.useState(false);
+  // Read on first render, so a reload never flashes the other layout.
+  const [navMemory, setNavMemory] = React.useState(readNavMemory);
+  const isCollapsed = navMemory.collapsed;
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
+  const [drawerFolded, setDrawerFolded] = React.useState<string[]>([]);
   // Typed wide: the shipped value is a literal `false`.
   const { commandPalette: paletteEnabled } = appConfig.parked;
   const [isPaletteOpen, setIsPaletteOpen] = React.useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const capabilities = useCallerCapabilities();
-  const visibleEntries = NAV_ENTRIES.filter((entry) =>
-    entry.isVisible(capabilities),
-  );
-  const navGroups: NavGroupModel[] = GROUP_ORDER.flatMap((group) => {
-    const entries = visibleEntries.filter((entry) => entry.group === group);
-    return entries.length > 0 ? [{ group, entries }] : [];
-  });
+  const navTree = buildNavTree(capabilities);
   const mobileSubtitle =
-    visibleEntries
+    flattenEntries(navTree)
       .find((entry) => isEntryActive({ pathname: location.pathname, entry }))
       ?.label() ?? null;
   // Same query key as /select-church, so the cache is shared.
@@ -521,9 +723,22 @@ export function AppShell({
     }),
   ];
 
-  const handleToggle = React.useCallback(() => {
-    setIsCollapsed((prev) => !prev);
-  }, []);
+  const remember = (next: NavMemory) => {
+    setNavMemory(next);
+    writeNavMemory(next);
+  };
+  const handleToggle = () =>
+    remember({ ...navMemory, collapsed: !navMemory.collapsed });
+  const toggleId = ({ ids, id }: ToggleIdInput) =>
+    ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
+  const handleToggleGroup = (id: string) =>
+    remember({ ...navMemory, folded: toggleId({ ids: navMemory.folded, id }) });
+  const handleOpenDrawer = () => {
+    setDrawerFolded(
+      foldedOffPath({ nodes: navTree, pathname: location.pathname }),
+    );
+    setIsDrawerOpen(true);
+  };
 
   const handleDrawerOpenChange = React.useCallback((open: boolean) => {
     setIsDrawerOpen(open);
@@ -613,7 +828,7 @@ export function AppShell({
           <button
             type="button"
             data-testid="mobile-drawer-trigger"
-            onClick={() => setIsDrawerOpen(true)}
+            onClick={handleOpenDrawer}
             className="radius-icon flex h-11 w-11 items-center justify-center border border-sidebar-border bg-background/80 p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             aria-label={m.nav_open_menu()}
           >
@@ -719,9 +934,11 @@ export function AppShell({
         {/* Sidebar Nav */}
         <TooltipProvider delay={120}>
           <NavList
-            groups={navGroups}
+            nodes={navTree}
             pathname={location.pathname}
             variant={isCollapsed ? 'collapsed' : 'sidebar'}
+            folded={navMemory.folded}
+            onToggleGroup={handleToggleGroup}
           />
         </TooltipProvider>
       </motion.aside>
@@ -843,9 +1060,13 @@ export function AppShell({
           ) : null}
 
           <NavList
-            groups={navGroups}
+            nodes={navTree}
             pathname={location.pathname}
             variant="drawer"
+            folded={drawerFolded}
+            onToggleGroup={(id) =>
+              setDrawerFolded((ids) => toggleId({ ids, id }))
+            }
             onNavigate={() => setIsDrawerOpen(false)}
           />
 

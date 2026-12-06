@@ -18,23 +18,31 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { type CalendarDay, fromDate, parseCalendarDay } from '@church/time';
+import {
+  type CalendarDay,
+  fromDate,
+  now,
+  parseCalendarDay,
+} from '@church/time';
 import {
   and,
   asc,
   count,
   countDistinct,
+  desc,
   eq,
   exists,
   inArray,
+  isNotNull,
   isNull,
   ne,
   not,
   sql,
 } from 'drizzle-orm';
-import type { PgSelect } from 'drizzle-orm/pg-core';
+import { alias, type PgSelect } from 'drizzle-orm/pg-core';
 import type {
   AvailabilityCheckId,
+  CycleId,
   EventId,
   EventTimeBlockId,
   MinistryId,
@@ -58,18 +66,26 @@ import type {
   CreateChecksInput,
   GetCheckContextInput,
   ListActiveMembershipsInput,
+  ListAskedCycleIdsInput,
   ListCheckShiftsByChecksInput,
   ListCheckShiftsInput,
   ListChecksByCycleInput,
   ListChecksByVolunteerInput,
+  ListEligibleMembershipsInput,
+  ListMembershipChecksInput,
   ListMinistryLeaderVolunteerIdsInput,
+  MembershipCheckRow,
   MinistryLeaderRow,
+  MovedCheckRow,
+  MoveWithdrawnChecksInput,
   RelevantShiftTotalRow,
+  ReopenChecksInput,
   RoleWithoutHolderRow,
   ScheduleScopeInput,
   ServedShiftRow,
   SetAnswerByInput,
   StampRemindedInput,
+  WithdrawChecksInput,
 } from '../../domain/contracts/infrastructure/availability-check.repository';
 import { PUBLISHED_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { AvailabilityCheck } from '../../domain/entities/availability-check';
@@ -82,6 +98,7 @@ import type {
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import { getClient, withChurchIsolation } from './helpers';
 import { liveEventTimeBlock } from './live-event-time-block';
+import { shiftHasOpenSpot } from './shift-open-spot';
 
 /** A check that can still be answered: not withdrawn, on an active Ministry Membership (joined by the caller). */
 export const actionable = () =>
@@ -147,9 +164,10 @@ export class DrizzleAvailabilityCheckRepository
       .as('served_requirement');
   }
 
-  async listEligibleMemberships(
-    input: ScheduleScopeInput,
-  ): Promise<ActiveMinistryMembership[]> {
+  async listEligibleMemberships({
+    ministryMembershipIds,
+    ...input
+  }: ListEligibleMembershipsInput): Promise<ActiveMinistryMembership[]> {
     const db = getClient({ db: this.db, tx: input.tx });
     const served = this.servedRequirements(input);
     const holdsNeededRole = exists(
@@ -165,7 +183,171 @@ export class DrizzleAvailabilityCheckRepository
         ),
     );
 
-    return this.selectActiveMemberships({ ...input, filter: holdsNeededRole });
+    return this.selectActiveMemberships({
+      ...input,
+      filter: and(
+        holdsNeededRole,
+        ministryMembershipIds &&
+          inArray(ministryMembership.id, ministryMembershipIds),
+      ),
+    });
+  }
+
+  async listAskedCycleIds({
+    churchId,
+    ministryId,
+    tx,
+  }: ListAskedCycleIdsInput): Promise<CycleId[]> {
+    const rows = await getClient({ db: this.db, tx })
+      .select({ cycleId: cycle.id })
+      .from(availabilityAsk)
+      .innerJoin(cycle, eq(cycle.id, availabilityAsk.cycleId))
+      .where(
+        and(
+          withChurchIsolation({ table: availabilityAsk, churchId }),
+          eq(availabilityAsk.ministryId, ministryId),
+          eq(cycle.state, 'sent'),
+        ),
+      )
+      .orderBy(asc(cycle.id));
+    return rows.map((row) => row.cycleId as CycleId);
+  }
+
+  async listMembershipChecks({
+    churchId,
+    cycleId,
+    ministryMembershipIds,
+    tx,
+  }: ListMembershipChecksInput): Promise<MembershipCheckRow[]> {
+    if (ministryMembershipIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        checkId: availabilityCheck.id,
+        ministryMembershipId: availabilityCheck.ministryMembershipId,
+        withdrawnAt: availabilityCheck.withdrawnAt,
+      })
+      .from(availabilityCheck)
+      .where(
+        and(
+          withChurchIsolation({ table: availabilityCheck, churchId }),
+          eq(availabilityCheck.cycleId, cycleId),
+          inArray(
+            availabilityCheck.ministryMembershipId,
+            ministryMembershipIds,
+          ),
+        ),
+      )
+      .orderBy(asc(availabilityCheck.id));
+    return rows.map((row) => ({
+      checkId: row.checkId as AvailabilityCheckId,
+      ministryMembershipId: row.ministryMembershipId,
+      withdrawn: row.withdrawnAt !== null,
+    }));
+  }
+
+  async reopenChecks({
+    churchId,
+    checkIds,
+    tx,
+  }: ReopenChecksInput): Promise<AvailabilityCheckId[]> {
+    if (checkIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .update(availabilityCheck)
+      .set({ state: 'pending', confirmedAt: null, withdrawnAt: null })
+      .where(
+        and(
+          withChurchIsolation({ table: availabilityCheck, churchId }),
+          inArray(availabilityCheck.id, checkIds),
+          isNotNull(availabilityCheck.withdrawnAt),
+        ),
+      )
+      .returning({ id: availabilityCheck.id });
+    return rows.map((row) => row.id as AvailabilityCheckId);
+  }
+
+  async moveWithdrawnChecks({
+    churchId,
+    cycleId,
+    ministryMembershipIds,
+    tx,
+  }: MoveWithdrawnChecksInput): Promise<MovedCheckRow[]> {
+    if (ministryMembershipIds.length === 0) return [];
+    const db = getClient({ db: this.db, tx });
+    const target = alias(ministryMembership, 'target_membership');
+    // list-order: DISTINCT ON the target membership keeps its latest withdrawn check
+    const latest = await db
+      .selectDistinctOn([target.id], {
+        checkId: availabilityCheck.id,
+        ministryMembershipId: target.id,
+        fromMinistryMembershipId: ministryMembership.id,
+      })
+      .from(target)
+      .innerJoin(
+        ministryMembership,
+        and(
+          eq(ministryMembership.volunteerId, target.volunteerId),
+          eq(ministryMembership.ministryId, target.ministryId),
+          ne(ministryMembership.id, target.id),
+        ),
+      )
+      .innerJoin(
+        availabilityCheck,
+        and(
+          eq(availabilityCheck.ministryMembershipId, ministryMembership.id),
+          eq(availabilityCheck.cycleId, cycleId),
+          isNotNull(availabilityCheck.withdrawnAt),
+        ),
+      )
+      .where(
+        and(
+          withChurchIsolation({ table: target, churchId }),
+          inArray(target.id, ministryMembershipIds),
+        ),
+      )
+      .orderBy(
+        asc(target.id),
+        desc(availabilityCheck.withdrawnAt),
+        desc(availabilityCheck.id),
+      );
+    const moved: MovedCheckRow[] = [];
+    for (const row of latest) {
+      const [updated] = await db
+        .update(availabilityCheck)
+        .set({ ministryMembershipId: row.ministryMembershipId })
+        .where(
+          and(
+            withChurchIsolation({ table: availabilityCheck, churchId }),
+            eq(availabilityCheck.id, row.checkId),
+            isNotNull(availabilityCheck.withdrawnAt),
+          ),
+        )
+        .returning({ id: availabilityCheck.id });
+      if (updated) {
+        moved.push({ ...row, checkId: row.checkId as AvailabilityCheckId });
+      }
+    }
+    return moved;
+  }
+
+  async withdrawChecks({
+    churchId,
+    checkIds,
+    withdrawnAt,
+    tx,
+  }: WithdrawChecksInput): Promise<AvailabilityCheckId[]> {
+    if (checkIds.length === 0) return [];
+    const rows = await getClient({ db: this.db, tx })
+      .update(availabilityCheck)
+      .set({ withdrawnAt })
+      .where(
+        and(
+          withChurchIsolation({ table: availabilityCheck, churchId }),
+          inArray(availabilityCheck.id, checkIds),
+          isNull(availabilityCheck.withdrawnAt),
+        ),
+      )
+      .returning({ id: availabilityCheck.id });
+    return rows.map((row) => row.id as AvailabilityCheckId);
   }
 
   async createAskRecord({
@@ -679,6 +861,9 @@ export class DrizzleAvailabilityCheckRepository
         endTime: shift.endTime,
         label: shift.label,
         participationState: ministryParticipation.state,
+        openSpot: sql<boolean>`${shiftHasOpenSpot({ at: now() })}`.mapWith(
+          Boolean,
+        ),
         // Only a published Assignment puts the Volunteer on the schedule.
         assigned:
           sql<boolean>`(${eq(ministryParticipation.state, 'published')} and ${exists(
@@ -719,6 +904,7 @@ export class DrizzleAvailabilityCheckRepository
           inArray(availabilityCheck.id, input.checkIds),
           // Cancelled work leaves the check: no Shift of a cancelled Event or block.
           liveEventTimeBlock(),
+          input.openSpotOnly ? shiftHasOpenSpot({ at: now() }) : undefined,
           input.shifts === 'held-roles'
             ? exists(
                 db
@@ -756,6 +942,7 @@ export class DrizzleAvailabilityCheckRepository
       endTime: fromDate({ date: row.endTime }),
       label: row.label ?? undefined,
       published: row.participationState === 'published',
+      openSpot: row.openSpot,
       assigned: row.assigned,
     }));
   }

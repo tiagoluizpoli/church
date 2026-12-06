@@ -69,7 +69,7 @@ describe('AssignmentChip (T100)', () => {
         />,
       );
       expect(screen.getByTestId('assignee-role-badge')).toHaveTextContent(
-        'Leader',
+        'Ministry leader',
       );
     });
 

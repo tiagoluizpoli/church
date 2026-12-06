@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import {
   account,
   assignment,
@@ -13,19 +14,23 @@ import {
   event,
   eventTemplate,
   eventTimeBlock,
+  invitation,
   member,
   ministry,
   ministryInvitation,
+  ministryInvitationRole,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
   ministryParticipation,
   organization,
+  outboxMessage,
   participationEventTimeBlockInclusion,
   role,
   sector,
   shift,
   shiftRequirement,
+  swapRequest,
   team,
   templateTimeBlock,
   user,
@@ -48,6 +53,7 @@ import {
 } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { expectAssignmentRequirementsToAgree } from './assignment-requirement-contract';
+import { NOTIFICATION_KIND_OPTIONS } from '@/domain/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import {
   SEED_PERSONA_PASSWORD,
@@ -65,6 +71,8 @@ import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 const ANCHOR = parseCalendarDay({ value: '2026-03-15' });
+/** Kids' own scheduled seats, each asked and confirmed on the swap board. */
+const SWAP_BOARD_KIDS_SEATS = 140;
 /** One per (published Schedule, Volunteer assigned when it was published). */
 const SCHEDULE_PUBLISHED = 237;
 /** rafael.moura and joao.pereira never opened theirs. */
@@ -179,13 +187,53 @@ type NotificationRow = {
   read: string | null;
 };
 
-type InvitationNotificationRow = {
+type MembershipNoticeRow = {
+  id: string;
   email: string;
-  ministry: string;
-  status: string | null;
-  toUser: boolean | null;
-  sameMinistry: boolean | null;
-  holdsMembership: boolean;
+  type: string;
+  ministry: string | null;
+  namesMinistry: boolean | null;
+  actor: string | null;
+  level: string | null;
+  roles: string[] | null;
+  message: string | null;
+  membershipStatus: string | null;
+  ownMembership: boolean | null;
+  at: string;
+  read: string | null;
+};
+
+type InvitationOfferRow = {
+  email: string;
+  churchAccess: string | null;
+  churchStatus: string;
+  ministry: string | null;
+  level: string | null;
+  ministryStatus: string | null;
+  roles: string[] | null;
+  inviter: string;
+  sent: string;
+  expires: string;
+  sameExpiry: boolean | null;
+  stateAtAnchor: string;
+  canceled: string | null;
+  canceledBy: string | null;
+  cancelReason: string | null;
+  declined: string | null;
+  declinedBy: string | null;
+};
+
+type InvitationAddresseeRow = {
+  unpairedOpenOrClosed: number;
+  toUsers: number;
+  toMembers: number;
+};
+
+type InvitationEmailRow = {
+  email: string;
+  kind: string;
+  status: string;
+  sent: string | null;
 };
 
 type AuditRow = {
@@ -505,12 +553,12 @@ describe('development seed recipe', () => {
     );
   });
 
-  it('seats 307 Ministry Memberships in the primary Church, two the ChurchAdmin accepted', async () => {
+  it('seats 308 Ministry Memberships in the primary Church, two the ChurchAdmin was added to', async () => {
     expect(
       await activeMembershipCounts({ churchId: seeded.church.id }),
     ).toEqual([
       { ministry: 'Estacionamento', memberships: 40 },
-      { ministry: 'Intercessão', memberships: 100 },
+      { ministry: 'Intercessão', memberships: 101 },
       { ministry: 'Kids', memberships: 151 },
       { ministry: 'Projeção', memberships: 16 },
     ]);
@@ -529,6 +577,7 @@ describe('development seed recipe', () => {
       { ministry: 'Kids', role: 'Auxiliar' },
       { ministry: 'Kids', role: 'Líder' },
       { ministry: 'Projeção', role: 'Operador de Projeção' },
+      { ministry: 'Recepção', role: 'Recepcionista' },
     ]);
 
     const sectors = await testDb
@@ -553,21 +602,66 @@ describe('development seed recipe', () => {
     expect([teamRows?.value, teamMembershipRows?.value]).toEqual([0, 0]);
   });
 
-  it('gives Kids two Ministry leaders and every other Ministry a leader', async () => {
+  it('gives Kids and Intercessão two Ministry leaders, Projeção and Estacionamento one, Recepção none', async () => {
     const churchId = seeded.church.id;
-    expect(await ministryLeaderCount({ churchId, ministryName: 'Kids' })).toBe(
-      2,
-    );
-    for (const ministryName of ['Projeção', 'Intercessão', 'Estacionamento']) {
+    for (const ministryName of ['Kids', 'Intercessão']) {
+      expect(await ministryLeaderCount({ churchId, ministryName })).toBe(2);
+    }
+    for (const ministryName of ['Projeção', 'Estacionamento']) {
       expect(await ministryLeaderCount({ churchId, ministryName })).toBe(1);
     }
+    expect(
+      await ministryLeaderCount({ churchId, ministryName: 'Recepção' }),
+    ).toBe(0);
+  });
+
+  it('leaves Recepção, with its Role declared, without members for the Membros empty state', async () => {
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from ${ministryMembership} mv
+          join ${ministry} m on m.id = mv.ministry_id
+          where m.church_id = ${seeded.church.id} and m.name = 'Recepção'`,
+      }),
+    ).toBe(0);
+  });
+
+  it('shows Ministry Memberships with several Roles and one Ministry leader with none', async () => {
+    const multiRole = await queryCount({
+      query: sql`select count(*) as value from ${ministryMembership} mv
+        where mv.church_id = ${seeded.church.id} and mv.status = 'active'
+          and (select count(*) from ${ministryMembershipRole} q
+            where q.ministry_membership_id = mv.id) > 1`,
+    });
+    expect(multiRole).toBeGreaterThanOrEqual(2);
+
+    const roleLess = await testDb.execute<{
+      email: string;
+      ministry: string;
+      level: string;
+    }>(sql`
+      select u.email, m.name as ministry, mv.ministry_access_level::text as level
+      from ${ministryMembership} mv
+      join ${ministry} m on m.id = mv.ministry_id
+      join ${volunteer} v on v.id = mv.volunteer_id
+      join ${user} u on u.id = v.user_id
+      where mv.status = 'active' and not exists (select 1 from ${ministryMembershipRole} q
+        where q.ministry_membership_id = mv.id)
+      order by u.email`);
+    expect(roleLess.rows).toEqual([
+      {
+        email: 'sergio.lacerda@igreja-semente.test',
+        ministry: 'Intercessão',
+        level: 'leader',
+      },
+    ]);
   });
 
   it("qualifies every Ministry Membership only for its own Ministry's Roles and Sectors", async () => {
     expect(
       await queryCount({
         query: sql`select count(*) as value from ${ministryMembership} mv
-          where not exists (select 1 from ${ministryMembershipRole} q where q.ministry_membership_id = mv.id)`,
+          where mv.ministry_access_level = 'volunteer'
+            and not exists (select 1 from ${ministryMembershipRole} q where q.ministry_membership_id = mv.id)`,
       }),
     ).toBe(0);
     expect(
@@ -661,6 +755,32 @@ describe('development seed recipe', () => {
     expect(
       await activeMembershipCounts({ churchId: seeded.secondChurch.id }),
     ).toEqual([{ ministry: 'Kids', memberships: 4 }]);
+  });
+
+  it('keeps an Igreja Semente Church Member who volunteers only in Igreja Colheita', async () => {
+    const elsewhere = await testDb.execute<{
+      email: string;
+      memberHere: boolean;
+      volunteerHere: boolean;
+      volunteersElsewhere: boolean;
+    }>(sql`
+      select u.email,
+        exists (select 1 from ${member} cm where cm.user_id = u.id
+          and cm.organization_id = ${seeded.church.id}) as "memberHere",
+        exists (select 1 from ${volunteer} v where v.user_id = u.id
+          and v.church_id = ${seeded.church.id}) as "volunteerHere",
+        exists (select 1 from ${volunteer} v where v.user_id = u.id
+          and v.church_id = ${seeded.secondChurch.id} and v.status = 'active'
+          and v.left_at is null) as "volunteersElsewhere"
+      from ${user} u where u.email = 'vitoria.ribeiro@igreja-colheita.test'`);
+    expect(elsewhere.rows).toEqual([
+      {
+        email: 'vitoria.ribeiro@igreja-colheita.test',
+        memberHere: true,
+        volunteerHere: false,
+        volunteersElsewhere: true,
+      },
+    ]);
   });
 
   it('keeps every Church-scoped row inside its own Church', async () => {
@@ -891,7 +1011,7 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it('materializes only the previous complete month as one sent Cycle', async () => {
+  it("materializes the previous complete month and Kids' next month as sent Cycles, none in the anchor's", async () => {
     const cycles = await testDb
       .select({
         churchId: cycle.churchId,
@@ -899,7 +1019,8 @@ describe('development seed recipe', () => {
         endDate: cycle.endDate,
         state: cycle.state,
       })
-      .from(cycle);
+      .from(cycle)
+      .orderBy(cycle.startDate);
 
     expect(
       cycles.map((cycle) => ({
@@ -912,6 +1033,12 @@ describe('development seed recipe', () => {
         churchId: seeded.church.id,
         startDate: '2026-02-01',
         endDate: '2026-02-28',
+        state: 'sent',
+      },
+      {
+        churchId: seeded.church.id,
+        startDate: '2026-04-01',
+        endDate: '2026-04-30',
         state: 'sent',
       },
     ]);
@@ -927,6 +1054,7 @@ describe('development seed recipe', () => {
         fromTemplate: sql<boolean>`${event.sourceTemplateId} is not null`,
       })
       .from(event)
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .orderBy(event.start);
 
     const sunday = ({ day }: SundayInput) => ({
@@ -980,7 +1108,9 @@ describe('development seed recipe', () => {
         total: count(),
         fromBlocks: sql<number>`count(${eventTimeBlock.sourceTemplateTimeBlockId})::int`,
       })
-      .from(eventTimeBlock);
+      .from(eventTimeBlock)
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id));
     // Four Sundays of three blocks (the 1st the Santa Ceia's), four Wednesdays,
     // the 15th and the manual Encontro Teens.
     expect(eventTimeBlocks).toEqual({ total: 18, fromBlocks: 17 });
@@ -1003,6 +1133,8 @@ describe('development seed recipe', () => {
           ministryParticipation.id,
         ),
       )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .groupBy(ministry.name, ministryParticipation.state)
       .orderBy(ministry.name);
     expect(participations).toEqual([
@@ -1048,7 +1180,9 @@ describe('development seed recipe', () => {
         wholeEventTimeBlock: sql<number>`count(*) filter (where ${shift.startTime} = ${eventTimeBlock.startTime} and ${shift.endTime} = ${eventTimeBlock.endTime})::int`,
       })
       .from(shift)
-      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId));
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id));
     expect(shifts).toEqual({ total: 61, wholeEventTimeBlock: 61 });
   });
 
@@ -1070,6 +1204,8 @@ describe('development seed recipe', () => {
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
       .innerJoin(role, eq(role.id, shiftRequirement.roleId))
       .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .groupBy(
         ministry.name,
         role.name,
@@ -1158,12 +1294,24 @@ describe('development seed recipe', () => {
       .select({
         required: sql<number>`sum(${shiftRequirement.peopleNeeded})::int`,
       })
-      .from(shiftRequirement);
+      .from(shiftRequirement)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, shiftRequirement.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id));
     expect(totals?.required).toBe(365);
 
     const statuses = await testDb
       .select({ status: assignment.status, value: count() })
       .from(assignment)
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(eq(event.cycleId, seeded.historicalCycle.id))
       .groupBy(assignment.status)
       .orderBy(assignment.status);
     expect(statuses).toEqual([{ status: 'pending', value: 364 }]);
@@ -1181,6 +1329,8 @@ describe('development seed recipe', () => {
       join ${ministryParticipation} p on p.id = sr.participation_id
       join ${ministry} m on m.id = p.ministry_id
       join ${role} r on r.id = sr.role_id
+      join ${event} e on e.id = p.event_id
+      where e.cycle_id = ${seeded.historicalCycle.id}
       group by m.name, r.name, sh.start_time, sr.id`);
     expect(result.rows.filter((row) => row.assigned !== row.required)).toEqual([
       {
@@ -1234,7 +1384,8 @@ describe('development seed recipe', () => {
         total: count(),
         confirmed: sql<number>`count(*) filter (where ${availabilityCheck.state} = 'confirmed')::int`,
       })
-      .from(availabilityCheck);
+      .from(availabilityCheck)
+      .where(eq(availabilityCheck.cycleId, seeded.historicalCycle.id));
     expect(checks).toEqual({ total: 305, confirmed: 305 });
 
     const unavailableShifts = await testDb.execute<TrailRow>(sql`
@@ -1372,12 +1523,17 @@ describe('development seed recipe', () => {
     const [created] = await testDb
       .execute<CreatedAuditRow>(sql`
       select count(*)::int as audits,
-        (select count(*)::int from ${assignment}) as assignments,
+        (select count(*)::int from ${assignment} x
+          join ${ministryParticipation} xp on xp.id = x.participation_id
+          join ${event} xe on xe.id = xp.event_id
+          where xe.cycle_id = ${seeded.historicalCycle.id}) as assignments,
         count(*) filter (where au.actor_id = a.assigned_by
           and au.timestamp = a.assigned_at)::int as matching
       from assignment_audit au
       join ${assignment} a on a.id = au.assignment_id
-      where au.action = 'created'`)
+      join ${ministryParticipation} p on p.id = a.participation_id
+      join ${event} e on e.id = p.event_id
+      where au.action = 'created' and e.cycle_id = ${seeded.historicalCycle.id}`)
       .then((result) => result.rows);
     expect(created).toEqual({ audits: 364, assignments: 364, matching: 364 });
 
@@ -1389,7 +1545,10 @@ describe('development seed recipe', () => {
       join ${assignment} a on a.id = au.assignment_id
       join ${volunteer} v on v.id = a.volunteer_id
       join ${user} subject on subject.id = v.user_id
+      join ${ministryParticipation} p on p.id = a.participation_id
+      join ${event} e on e.id = p.event_id
       where au.timestamp <> '2026-01-27T13:00:00Z'
+        and e.cycle_id = ${seeded.historicalCycle.id}
       order by au.timestamp, au.action`);
     expect(audits.rows).toEqual([
       {
@@ -1423,7 +1582,9 @@ describe('development seed recipe', () => {
     const byKind = await testDb.execute<NotificationCountRow>(sql`
       select kind as type, count(*)::int as total,
         count(*) filter (where read_at is null)::int as unread
-      from notification where kind = 'schedule_published' group by kind`);
+      from notification where kind = 'schedule_published'
+        and data->>'cycleId' = ${seeded.historicalCycle.id}
+      group by kind`);
     expect(byKind.rows).toEqual([
       {
         type: 'schedule_published',
@@ -1432,11 +1593,14 @@ describe('development seed recipe', () => {
       },
     ]);
 
-    // The dropped assignment kinds are never seeded.
+    // Every inbox kind is seeded (#1483); the dropped assignment kinds never are.
     expect(
       await queryCount({
         query: sql`select count(*) as value from notification
-          where kind not in ('schedule_published', 'ministry_invitation')`,
+          where kind not in (${sql.join(
+            NOTIFICATION_KIND_OPTIONS.map((kind) => sql`${kind}`),
+            sql`, `,
+          )})`,
       }),
     ).toBe(0);
 
@@ -1482,40 +1646,584 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it('points every ministry invitation Notification at an accepted Ministry Invitation its user holds', async () => {
-    const invitations = await testDb.execute<InvitationNotificationRow>(sql`
-      select u.email, n.data->>'ministryName' as ministry,
-        mi.status, mi.invitee_user_id = n.user_id as "toUser",
-        mi.ministry_id::text = n.data->>'ministryId' as "sameMinistry",
-        exists (select 1 from ${ministryMembership} mv
-          join ${volunteer} v on v.id = mv.volunteer_id
-          where v.user_id = n.user_id and v.church_id = mi.church_id
-            and mv.ministry_id = mi.ministry_id and mv.status = 'active'
-            and mv.left_at is null) as "holdsMembership"
+  it('tells members of direct adds, removals and a level change in their inbox', async () => {
+    const notices = await testDb.execute<MembershipNoticeRow>(sql`
+      select n.id::text as id, u.email, n.kind as type, m.name as ministry,
+        n.data->>'ministryName' = m.name as "namesMinistry",
+        n.data->>'actorName' as actor,
+        n.data->>'ministryAccessLevel' as level,
+        n.data->'roleNames' as roles,
+        n.data->>'message' as message,
+        mv.status::text as "membershipStatus",
+        v.user_id = n.user_id as "ownMembership",
+        to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as at,
+        to_char(n.read_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as read
       from notification n
       join ${user} u on u.id = n.user_id
-      left join ${ministryInvitation} mi
-        on mi.id::text = n.data->>'ministryInvitationId'
-      where n.kind = 'ministry_invitation'
-      order by u.email, ministry`);
-    expect(invitations.rows).toEqual([
+      left join ${ministry} m on m.id::text = n.data->>'ministryId'
+      left join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+        and mv.ministry_id = m.id
+      left join ${volunteer} v on v.id = mv.volunteer_id
+      where n.kind in ('ministry_added', 'ministry_removed', 'ministry_leader_level_changed')
+      order by u.email, n.created_at desc`);
+    const helena = {
+      email: 'helena.duarte@igreja-semente.test',
+      type: 'ministry_added',
+      namesMinistry: true,
+      level: 'volunteer',
+      message: null,
+      membershipStatus: 'active',
+      ownMembership: true,
+    };
+    expect(notices.rows).toEqual([
       {
-        email: 'helena.duarte@igreja-semente.test',
-        ministry: 'Kids',
-        status: 'accepted',
-        toUser: true,
-        sameMinistry: true,
-        holdsMembership: true,
+        ...helena,
+        id: 'e682ecd8-5aa5-8581-89bc-216ee150ad24',
+        ministry: 'Projeção',
+        actor: 'Ana Almeida',
+        roles: ['Operador de Projeção'],
+        at: '2026-03-14T15:00Z',
+        read: null,
       },
       {
-        email: 'helena.duarte@igreja-semente.test',
-        ministry: 'Projeção',
-        status: 'accepted',
-        toUser: true,
-        sameMinistry: true,
-        holdsMembership: true,
+        ...helena,
+        id: '1ee82564-dfca-8e2d-84ed-70a561b2d5fe',
+        ministry: 'Kids',
+        actor: 'Natália Viana',
+        roles: ['Auxiliar'],
+        at: '2026-03-13T15:00Z',
+        read: '2026-03-14T15:00Z',
+      },
+      {
+        id: 'b5402984-d1b8-8e6c-baf6-2093e82ab252',
+        email: 'natalia.viana@igreja-semente.test',
+        type: 'ministry_leader_level_changed',
+        ministry: 'Kids',
+        namesMinistry: true,
+        actor: null,
+        level: 'leader',
+        roles: null,
+        message: null,
+        membershipStatus: 'active',
+        ownMembership: true,
+        at: '2026-03-12T15:00Z',
+        read: null,
+      },
+      // The inbox persona's second Ministry: added, then removed (#1483).
+      {
+        id: '11e399bc-c701-8ee2-b635-5aa67ea7a2d5',
+        email: 'natalia.viana@igreja-semente.test',
+        type: 'ministry_removed',
+        ministry: 'Estacionamento',
+        namesMinistry: true,
+        actor: 'Fábio Viana',
+        level: null,
+        roles: null,
+        message: 'Obrigado pela ajuda! O Kids precisa mais de você agora.',
+        membershipStatus: 'inactive',
+        ownMembership: true,
+        at: '2026-03-10T19:00Z',
+        read: null,
+      },
+      {
+        id: 'a868b3c9-9b39-8af7-9fba-256961039185',
+        email: 'natalia.viana@igreja-semente.test',
+        type: 'ministry_added',
+        ministry: 'Estacionamento',
+        namesMinistry: true,
+        actor: 'Fábio Viana',
+        level: 'volunteer',
+        roles: ['Orientador de Estacionamento'],
+        message: null,
+        membershipStatus: 'inactive',
+        ownMembership: true,
+        at: '2026-03-03T13:00Z',
+        read: '2026-03-04T10:30Z',
+      },
+      {
+        id: 'bb3f922c-4693-87e4-a9e9-7a33b5c7ed43',
+        email: 'rafael.moura@igreja-semente.test',
+        type: 'ministry_removed',
+        ministry: 'Estacionamento',
+        namesMinistry: true,
+        actor: 'Fábio Viana',
+        level: null,
+        roles: null,
+        message:
+          'Obrigado por servir no estacionamento! Agora o Kids precisa mais de você.',
+        membershipStatus: 'inactive',
+        ownMembership: true,
+        at: '2026-03-11T15:00Z',
+        read: null,
       },
     ]);
+
+    // The ChurchAdmin joined directly: no Ministry Invitation, and none to an
+    // existing member anywhere, is left.
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from ${ministryInvitation} mi
+          where mi.church_invitation_id is null`,
+      }),
+    ).toBe(0);
+    // The one Ministry Invitation notice is the inbox persona's, over the
+    // accepted pair she joined the Church through (#1483).
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from notification n
+          join ${user} u on u.id = n.user_id
+          where n.kind = 'ministry_invitation'`,
+      }),
+    ).toBe(1);
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from notification n
+          join ${user} u on u.id = n.user_id
+          join ${ministryInvitation} mi on mi.id::text = n.data->>'ministryInvitationId'
+          join ${invitation} ci on ci.id = mi.church_invitation_id
+          where n.kind = 'ministry_invitation' and mi.status = 'accepted'
+            and ci.status = 'accepted' and ci.email = u.email
+            and u.email = 'natalia.viana@igreja-semente.test'`,
+      }),
+    ).toBe(1);
+  });
+
+  it('seeds Igreja Semente invitations in every state Convites shows', async () => {
+    // At the anchor's noon in America/Sao_Paulo, the reseed's own "now".
+    const anchorNoon = '2026-03-15T15:00:00Z';
+    const offers = await testDb.execute<InvitationOfferRow>(sql`
+      select ci.email, ci.role as "churchAccess", ci.status as "churchStatus",
+        m.name as ministry, mi.ministry_access_level::text as level,
+        mi.status::text as "ministryStatus",
+        (select array_agg(r.name order by r.name) from ${ministryInvitationRole} mir
+          join ${role} r on r.id = mir.role_id
+          where mir.ministry_invitation_id = mi.id) as roles,
+        inviter.email as inviter,
+        to_char(ci.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as sent,
+        to_char(ci.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as expires,
+        mi.expires_at = ci.expires_at as "sameExpiry",
+        case
+          when coalesce(mi.status::text, ci.status) in ('canceled', 'rejected') then 'closed'
+          when ci.expires_at <= ${anchorNoon}::timestamptz then 'expired'
+          else 'pending'
+        end as "stateAtAnchor",
+        to_char(coalesce(mi.canceled_at, ci.canceled_at) at time zone 'UTC',
+          'YYYY-MM-DD"T"HH24:MI"Z"') as canceled,
+        canceler.email as "canceledBy",
+        coalesce(mi.cancel_reason, ci.cancel_reason)::text as "cancelReason",
+        to_char(coalesce(mi.declined_at, ci.declined_at) at time zone 'UTC',
+          'YYYY-MM-DD"T"HH24:MI"Z"') as declined,
+        ci.declined_by_id as "declinedBy"
+      from ${invitation} ci
+      left join ${ministryInvitation} mi on mi.church_invitation_id = ci.id
+      left join ${ministry} m on m.id = mi.ministry_id
+      join ${user} inviter on inviter.id = coalesce(mi.inviter_id, ci.inviter_id)
+      left join ${user} canceler
+        on canceler.id = coalesce(mi.canceled_by_id, ci.canceled_by_id)
+      where ci.organization_id = ${seeded.church.id} and ci.status <> 'accepted'
+      order by ci.expires_at, ci.email`);
+
+    const open = {
+      canceled: null,
+      canceledBy: null,
+      cancelReason: null,
+      declined: null,
+      declinedBy: null,
+    };
+    expect(offers.rows).toEqual([
+      {
+        email: 'fabio.lima@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'pending',
+        ministry: 'Estacionamento',
+        level: 'volunteer',
+        ministryStatus: 'pending',
+        roles: ['Orientador de Estacionamento'],
+        inviter: 'fabio.viana@igreja-semente.test',
+        sent: '2026-03-05T15:00Z',
+        expires: '2026-03-12T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'expired',
+        ...open,
+      },
+      {
+        email: 'otavio.reis@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'rejected',
+        ministry: 'Kids',
+        level: 'volunteer',
+        ministryStatus: 'rejected',
+        roles: ['Auxiliar'],
+        inviter: 'natalia.viana@igreja-semente.test',
+        sent: '2026-03-07T15:00Z',
+        expires: '2026-03-14T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'closed',
+        ...open,
+        declined: '2026-03-11T15:00Z',
+      },
+      {
+        email: 'bruna.campos@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'pending',
+        ministry: 'Kids',
+        level: 'volunteer',
+        ministryStatus: 'pending',
+        roles: ['Auxiliar'],
+        inviter: 'natalia.viana@igreja-semente.test',
+        sent: '2026-03-09T15:00Z',
+        expires: '2026-03-16T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'pending',
+        ...open,
+      },
+      {
+        email: 'larissa.prado@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'canceled',
+        ministry: 'Intercessão',
+        level: 'volunteer',
+        ministryStatus: 'canceled',
+        roles: ['Intercessor'],
+        inviter: 'helena.duarte@igreja-semente.test',
+        sent: '2026-03-10T15:00Z',
+        expires: '2026-03-17T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'closed',
+        ...open,
+        canceled: '2026-03-14T15:00Z',
+        canceledBy: 'helena.duarte@igreja-semente.test',
+        cancelReason: 'manual',
+      },
+      {
+        email: 'diego.nunes@convidados.test',
+        churchAccess: 'member',
+        churchStatus: 'pending',
+        ministry: 'Projeção',
+        level: 'leader',
+        ministryStatus: 'pending',
+        roles: ['Operador de Projeção'],
+        inviter: 'helena.duarte@igreja-semente.test',
+        sent: '2026-03-13T15:00Z',
+        expires: '2026-03-20T15:00Z',
+        sameExpiry: true,
+        stateAtAnchor: 'pending',
+        ...open,
+      },
+      {
+        email: 'renata.alves@convidados.test',
+        churchAccess: 'admin',
+        churchStatus: 'pending',
+        ministry: null,
+        level: null,
+        ministryStatus: null,
+        roles: null,
+        inviter: 'helena.duarte@igreja-semente.test',
+        sent: '2026-03-14T15:00Z',
+        expires: '2026-03-21T15:00Z',
+        sameExpiry: null,
+        stateAtAnchor: 'pending',
+        ...open,
+      },
+    ]);
+  });
+
+  it('pairs every unaccepted Ministry Invitation and addresses none to a User or Church Member', async () => {
+    const [addressees] = (
+      await testDb.execute<InvitationAddresseeRow>(sql`
+        select
+          (select count(*)::int from ${ministryInvitation} mi
+            where mi.status <> 'accepted' and mi.church_invitation_id is null)
+            as "unpairedOpenOrClosed",
+          (select count(*)::int from ${invitation} ci
+            join ${user} u on u.email = lower(ci.email)
+            where ci.status <> 'accepted') as "toUsers",
+          (select count(*)::int from ${invitation} ci
+            join ${user} u on u.email = lower(ci.email)
+            join ${member} cm on cm.user_id = u.id
+              and cm.organization_id = ci.organization_id
+            where ci.status <> 'accepted') as "toMembers"`)
+    ).rows;
+    expect(addressees).toEqual({
+      unpairedOpenOrClosed: 0,
+      toUsers: 0,
+      toMembers: 0,
+    });
+  });
+
+  it('records the sent invitation email behind each seeded offer', async () => {
+    const emails = await testDb.execute<InvitationEmailRow>(sql`
+      select ci.email, o.kind::text as kind, o.status::text as status,
+        to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI"Z"') as sent
+      from ${invitation} ci
+      join ${outboxMessage} o on o.church_id = ci.organization_id
+        and coalesce(o.payload->>'ministryInvitationId',
+          o.payload->>'churchInvitationId') = coalesce(
+            (select mi.id::text from ${ministryInvitation} mi
+              where mi.church_invitation_id = ci.id), ci.id)
+      where ci.organization_id = ${seeded.church.id} and ci.status <> 'accepted'
+      order by ci.email`);
+    expect(emails.rows).toEqual([
+      {
+        email: 'bruna.campos@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-09T15:01Z',
+      },
+      {
+        email: 'diego.nunes@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-13T15:01Z',
+      },
+      {
+        email: 'fabio.lima@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-05T15:01Z',
+      },
+      {
+        email: 'larissa.prado@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-10T15:01Z',
+      },
+      {
+        email: 'otavio.reis@convidados.test',
+        kind: 'invitation.chained',
+        status: 'sent',
+        sent: '2026-03-07T15:01Z',
+      },
+      {
+        email: 'renata.alves@convidados.test',
+        kind: 'invitation.church-bootstrap',
+        status: 'sent',
+        sent: '2026-03-14T15:01Z',
+      },
+    ]);
+  });
+
+  it("publishes only Kids' Schedule for the month after the anchor's, staffed and told", async () => {
+    const rows = await testDb.execute<{
+      ministry: string;
+      state: string;
+      participations: number;
+      assigned: number;
+      untold: number;
+    }>(sql`
+      select m.name as ministry, p.state,
+        count(distinct p.id)::int as participations,
+        count(distinct a.id)::int as assigned,
+        count(distinct a.id) filter (where not exists (
+          select 1 from schedule_last_told t, jsonb_array_elements(t.assignments) line
+          where t.volunteer_id = a.volunteer_id and t.cycle_id = c.id
+            and line->>'assignmentId' = a.id::text))::int as untold
+      from ${cycle} c
+      join ${event} e on e.cycle_id = c.id
+      join ${ministryParticipation} p on p.event_id = e.id
+      join ${ministry} m on m.id = p.ministry_id
+      left join ${assignment} a on a.participation_id = p.id
+      where c.start_date = '2026-04-01' and c.end_date = '2026-04-30' and c.state = 'sent'
+      group by m.name, p.state`);
+    expect(rows.rows).toEqual([
+      {
+        ministry: 'Kids',
+        state: 'published',
+        participations: expect.any(Number),
+        assigned: expect.any(Number),
+        untold: 0,
+      },
+    ]);
+    expect(rows.rows[0]?.participations).toBeGreaterThan(0);
+    expect(rows.rows[0]?.assigned).toBeGreaterThan(0);
+  });
+
+  /** The Kids board's Swap requests, oldest raise first. */
+  async function kidsSwapRequests() {
+    const rows = await testDb.execute<{
+      id: string;
+      status: string;
+      note: string;
+      assignmentId: string;
+      assignmentExists: boolean;
+      requester: string;
+      looker: string | null;
+      closer: string | null;
+      replacement: string | null;
+      replacementServes: boolean;
+      raisedAt: string;
+      closedAt: string | null;
+    }>(sql`
+      select sr.id, sr.status, sr.note, sr.assignment_id as "assignmentId",
+        exists (select 1 from ${assignment} a where a.id = sr.assignment_id) as "assignmentExists",
+        raiser.email as requester, looker.email as looker, closer.email as closer,
+        ru.email as replacement,
+        exists (select 1 from ${assignment} a where a.shift_id = sr.shift_id
+          and a.volunteer_id = sr.replacement_volunteer_id and a.role_id = sr.role_id) as "replacementServes",
+        sr.raised_at::text as "raisedAt", sr.closed_at::text as "closedAt"
+      from ${swapRequest} sr
+      join ${shift} s on s.id = sr.shift_id
+      join ${ministryParticipation} p on p.id = s.participation_id
+      join ${ministry} m on m.id = p.ministry_id
+      join ${event} e on e.id = p.event_id
+      join ${cycle} c on c.id = e.cycle_id
+      join ${user} raiser on raiser.id = sr.raised_by
+      left join ${user} looker on looker.id = sr.looking_by
+      left join ${user} closer on closer.id = sr.closed_by
+      left join ${volunteer} rv on rv.id = sr.replacement_volunteer_id
+      left join ${user} ru on ru.id = rv.user_id
+      where m.name = 'Kids' and c.start_date = '2026-04-01'
+      order by sr.raised_at, sr.id`);
+    return rows.rows;
+  }
+
+  it('holds three open Swap requests on the Kids board with real reasons: one marked by the other Kids leader, one after a kept request', async () => {
+    const requests = await kidsSwapRequests();
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from ${swapRequest}`,
+      }),
+    ).toBe(requests.length);
+    const open = requests.filter((request) => request.status === 'open');
+    expect(open).toHaveLength(3);
+    for (const request of requests) {
+      expect(request.note.trim().length).toBeGreaterThanOrEqual(
+        appConfig.swapRequest.noteMinLength,
+      );
+    }
+    for (const request of open) {
+      expect(request.assignmentExists).toBe(true);
+    }
+    expect(open.map((request) => request.looker)).toEqual(
+      expect.arrayContaining(['otavio.guimaraes@igreja-semente.test', null]),
+    );
+    expect(open.filter((request) => request.looker !== null)).toHaveLength(1);
+
+    const kept = requests.filter((request) => request.status === 'kept');
+    expect(kept).toHaveLength(1);
+    const [earlier] = kept;
+    const again = open.find(
+      (request) => request.assignmentId === earlier?.assignmentId,
+    );
+    expect(again).toMatchObject({
+      looker: null,
+      requester: earlier?.requester,
+    });
+    expect(earlier?.closer).toBe('natalia.viana@igreja-semente.test');
+    expect(Date.parse(String(earlier?.closedAt))).toBeLessThan(
+      Date.parse(String(again?.raisedAt)),
+    );
+    // Three different people asked, so the three open ones are three spots.
+    expect(new Set(open.map((request) => request.assignmentId)).size).toBe(3);
+  });
+
+  it('covers one request with a replacement, for the read-only outcome', async () => {
+    const covered = (await kidsSwapRequests()).filter(
+      (request) => request.status === 'covered',
+    );
+    expect(covered).toHaveLength(1);
+    expect(covered[0]).toMatchObject({
+      assignmentExists: false,
+      closer: 'natalia.viana@igreja-semente.test',
+      replacementServes: true,
+    });
+    expect(covered[0]?.replacement).not.toBe(covered[0]?.requester);
+  });
+
+  it('alerts both Kids leaders of each request, pointing at real requests, and tells the kept and covered people', async () => {
+    const requests = await kidsSwapRequests();
+    const alerts = await testDb.execute<{
+      email: string;
+      requestId: string;
+      known: boolean;
+      read: boolean;
+    }>(sql`
+      select u.email, n.data->>'swapRequestId' as "requestId",
+        exists (select 1 from ${swapRequest} sr
+          join ${shift} s on s.id = sr.shift_id
+          join ${ministryParticipation} p on p.id = s.participation_id
+          join ${event} e on e.id = p.event_id
+          where sr.id::text = n.data->>'swapRequestId'
+            and p.ministry_id::text = n.data->>'ministryId'
+            and e.cycle_id::text = n.data->>'cycleId'
+            and sr.note = n.data->>'note') as known,
+        n.read_at is not null as read
+      from notification n join ${user} u on u.id = n.user_id
+      where n.kind = 'swap_request'
+      order by u.email, n.created_at`);
+    const leaders = [
+      'natalia.viana@igreja-semente.test',
+      'otavio.guimaraes@igreja-semente.test',
+    ];
+    expect(alerts.rows).toEqual(
+      leaders.flatMap((email) =>
+        requests.map((request) => ({
+          email,
+          requestId: request.id,
+          known: true,
+          read: request.status !== 'open',
+        })),
+      ),
+    );
+
+    const told = await testDb.execute<{ email: string; kind: string }>(sql`
+      select u.email, n.kind from notification n join ${user} u on u.id = n.user_id
+      where n.kind in ('swap_request_answered', 'swap_request_covered', 'swap_request_placed')
+      order by n.kind, u.email`);
+    const keptRequest = requests.find((request) => request.status === 'kept');
+    const coveredRequest = requests.find(
+      (request) => request.status === 'covered',
+    );
+    // The inbox persona holds one of each too, over her own Shifts (#1483).
+    const inboxPersona = 'natalia.viana@igreja-semente.test';
+    const byEmail = (
+      left: { email?: string | null },
+      right: { email?: string | null },
+    ): number => String(left.email).localeCompare(String(right.email));
+    expect(told.rows).toEqual([
+      ...[
+        { email: keptRequest?.requester, kind: 'swap_request_answered' },
+        { email: inboxPersona, kind: 'swap_request_answered' },
+      ].sort(byEmail),
+      ...[
+        { email: coveredRequest?.requester, kind: 'swap_request_covered' },
+        { email: inboxPersona, kind: 'swap_request_covered' },
+      ].sort(byEmail),
+      ...[
+        { email: coveredRequest?.replacement, kind: 'swap_request_placed' },
+        { email: inboxPersona, kind: 'swap_request_placed' },
+      ].sort(byEmail),
+    ]);
+  });
+
+  it("gives every live availability check of a Cycle not yet ended a needed Role, Kids' swap board its seats only", async () => {
+    // Nothing in this graph is still asking: the swap board is published.
+    const checks = await testDb.execute<{
+      email: string;
+      live: boolean;
+      needed: boolean;
+    }>(sql`
+      select u.email, ch.withdrawn_at is null as live,
+        exists (select 1 from ${ministryMembershipRole} r
+          join ${shiftRequirement} sr on sr.role_id = r.role_id
+          join ${ministryParticipation} p on p.id = sr.participation_id
+          join ${event} e on e.id = p.event_id
+          where r.ministry_membership_id = mv.id and p.ministry_id = mv.ministry_id
+            and e.cycle_id = ch.cycle_id and mv.status = 'active') as needed
+      from ${availabilityCheck} ch
+      join ${cycle} c on c.id = ch.cycle_id
+      join ${ministryMembership} mv on mv.id = ch.ministry_membership_id
+      join ${volunteer} v on v.id = mv.volunteer_id
+      join ${user} u on u.id = v.user_id
+      where c.end_date >= ${ANCHOR}
+      order by u.email`);
+    expect(checks.rows).toHaveLength(SWAP_BOARD_KIDS_SEATS);
+    expect(checks.rows.filter((row) => !row.live || !row.needed)).toEqual([]);
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from availability_ask`,
+      }),
+    ).toBe(0);
   });
 
   it('passes its own verification', async () => {
@@ -1605,7 +2313,7 @@ describe('development seed recipe', () => {
       problem: 'Cycle',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`insert into ${cycle} (church_id, name, start_date, end_date)
-          values (${seeded.church.id}, 'Março 2026', '2026-03-01', '2026-04-01')`);
+          values (${seeded.church.id}, 'Março 2026', '2026-03-01', '2026-03-31')`);
       },
     },
     {
@@ -1613,7 +2321,8 @@ describe('development seed recipe', () => {
       problem: 'Event',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`update ${event} set status = 'scheduled'
-          where id = (select id from ${event} order by id limit 1)`);
+          where id = (select id from ${event}
+            where cycle_id = ${seeded.historicalCycle.id} order by id limit 1)`);
       },
     },
     {
@@ -1621,7 +2330,8 @@ describe('development seed recipe', () => {
       problem: 'MinistryParticipation',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`update ${ministryParticipation} set state = 'assigning'
-          where id = (select id from ${ministryParticipation} order by id limit 1)`);
+          where id = (select p.id from ${ministryParticipation} p join ${event} e on e.id = p.event_id
+            where e.cycle_id = ${seeded.historicalCycle.id} order by p.id limit 1)`);
       },
     },
     {
@@ -1689,7 +2399,52 @@ describe('development seed recipe', () => {
       problem: 'notification',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`delete from notification
-          where id = (select id from notification where kind = 'schedule_published' order by id limit 1)`);
+          where id = (select id from notification where kind = 'schedule_published'
+            and data->>'cycleId' = ${seeded.historicalCycle.id} order by id limit 1)`);
+      },
+    },
+    {
+      label: 'the marked Swap request loses its "looking into it" mark',
+      problem: 'looking into it',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(
+          sql`update ${swapRequest} set looking_by = null, looking_since = null`,
+        );
+      },
+    },
+    {
+      label: 'the covered Swap request loses its replacement',
+      problem: 'replacement serves the spot',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update ${swapRequest} set replacement_volunteer_id = null
+          where status = 'covered'`);
+      },
+    },
+    {
+      label: 'a Swap request alert points at no request',
+      problem: 'swap_request alerts naming',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update notification
+          set data = jsonb_set(data, '{swapRequestId}', to_jsonb(gen_random_uuid()::text))
+          where id = (select id from notification where kind = 'swap_request' order by id limit 1)`);
+      },
+    },
+    {
+      label: 'the removal notice loses its message',
+      problem: 'ministry_removed',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update notification set data = data - 'message'
+          where kind = 'ministry_removed'`);
+      },
+    },
+    {
+      label: 'an existing member holds a Ministry Invitation',
+      problem: 'existing-member',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`update ${ministryInvitation} set church_invitation_id = null,
+            invitee_user_id = (select id from ${user}
+              where email = 'rafael.moura@igreja-semente.test')
+          where id = (select id from ${ministryInvitation} order by id limit 1)`);
       },
     },
     {
@@ -1704,6 +2459,34 @@ describe('development seed recipe', () => {
             join ${volunteer} v on v.id = mv.volunteer_id
             join ${user} usr on usr.id = v.user_id
             where usr.email = 'bruno.dias@igreja-semente.test' order by u.id limit 1)`);
+      },
+    },
+    {
+      label:
+        'an eligible member of an asking Schedule has no live availability check',
+      problem: 'without a live availability check',
+      break: async ({ tx }: SeedTransactionInput) => {
+        // Kids' swap board, back to assigning and asked, with one check withdrawn.
+        await tx.execute(sql`update ${ministryParticipation} p set state = 'assigning'
+          from ${event} e, ${ministry} m
+          where e.id = p.event_id and m.id = p.ministry_id and m.name = 'Kids'
+            and e.cycle_id = ${seeded.swapBoardCycle.id}`);
+        await tx.execute(sql`insert into availability_ask (church_id, ministry_id, cycle_id, asked_at)
+          select church_id, id, ${seeded.swapBoardCycle.id}, now() from ${ministry}
+          where name = 'Kids' and church_id = ${seeded.church.id}`);
+        await tx.execute(sql`update ${availabilityCheck} set withdrawn_at = now()
+          where id = (select id from ${availabilityCheck}
+            where cycle_id = ${seeded.swapBoardCycle.id} order by id limit 1)`);
+      },
+    },
+    {
+      label:
+        'a live availability check sits on a membership with no needed Role',
+      problem: 'without a needed Role for their Schedule',
+      break: async ({ tx }: SeedTransactionInput) => {
+        await tx.execute(sql`delete from ${ministryMembershipRole}
+          where ministry_membership_id = (select ministry_membership_id from ${availabilityCheck}
+            where cycle_id = ${seeded.swapBoardCycle.id} order by id limit 1)`);
       },
     },
   ])('refuses the graph when $label', async ({

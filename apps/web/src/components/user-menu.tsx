@@ -15,19 +15,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { authClient } from '@/lib/auth-client';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
-
-interface GetInitialsInput {
-  name: string;
-}
-
-function getInitials({ name }: GetInitialsInput): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const initials = [parts[0], parts[parts.length - 1]]
-    .filter(Boolean)
-    .map((part) => part?.[0])
-    .join('');
-  return initials.toUpperCase() || '?';
-}
+import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
 export default function UserMenu() {
   const { data: session, isPending } = authClient.useSession();
@@ -62,7 +50,7 @@ export default function UserMenu() {
       >
         <Avatar className="size-9 rounded-md after:rounded-md">
           <AvatarFallback className="rounded-md bg-primary/12 font-medium text-primary">
-            {getInitials({ name: session.user.name })}
+            {formatVolunteerInitials({ volunteerName: session.user.name })}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>

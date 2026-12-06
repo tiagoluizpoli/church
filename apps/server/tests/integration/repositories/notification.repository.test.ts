@@ -219,11 +219,19 @@ describe('DrizzleNotificationRepository', () => {
     const sourceOutboxId = randomUUID();
     const payload = invitation({ ministryId: seed.ministryAId, name: 'Once' });
 
-    const created = await repo.create({ ...owner, payload, sourceOutboxId });
+    const ministryIds = [seed.ministryAId];
+
+    const created = await repo.create({
+      ...owner,
+      payload,
+      ministryIds,
+      sourceOutboxId,
+    });
     await repo.markRead({ ...owner, notificationId: created.id });
     const replay = await repo.create({
       ...owner,
       payload: invitation({ ministryId: seed.ministryAId, name: 'Renamed' }),
+      ministryIds,
       sourceOutboxId,
     });
 

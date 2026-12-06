@@ -179,10 +179,16 @@ async function cloneDatabase(
     [database],
   );
   await dropDatabase({ admin, database });
+  const create = () =>
+    admin.query(`create database "${database}" template "${templateDatabase}"`);
   try {
-    await admin.query(
-      `create database "${database}" template "${templateDatabase}"`,
-    );
+    // CREATE DATABASE waits 5 seconds for other sessions to leave; a server
+    // background worker (a TimescaleDB scheduler) can stay on a new template
+    // that long, so it gets one more wait before the template counts as in use.
+    await create().catch((error: unknown) => {
+      if ((error as PostgresError).code !== OBJECT_IN_USE) throw error;
+      return create();
+    });
   } catch (error) {
     // PostgreSQL refuses to copy a template that has other sessions connected.
     if ((error as PostgresError).code === OBJECT_IN_USE) {

@@ -1,13 +1,36 @@
+import type { CalendarDay } from '@church/time';
 import type { NotificationId } from '../../branded-ids';
 import type {
   NotificationOwner,
   NotificationPage,
 } from '../../entities/notification';
+import type { NotificationCategory } from '../../notification-kinds';
 import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
 
-export interface ListMemberNotificationsInput extends NotificationOwner {
+/** Narrows the list; each filter left out keeps every row. */
+export interface NotificationListFilters {
+  /** Only rows with no read Instant. */
+  unread?: boolean;
+  /** Only the kinds filed under this category. */
+  category?: NotificationCategory;
+  /** Only rows naming this Ministry, among others or alone. */
+  ministryId?: string;
+  /** Church-local calendar days, inclusive, matched against when the row was created. */
+  from?: CalendarDay;
+  to?: CalendarDay;
+}
+
+export interface ListMemberNotificationsInput
+  extends NotificationOwner,
+    NotificationListFilters {
   cursor?: string;
   limit?: number;
+}
+
+/** A Ministry the Ministry filter offers, by its current name. */
+export interface NotificationMinistryOption {
+  id: string;
+  name: string;
 }
 
 export interface MemberNotificationPage extends NotificationPage {
@@ -21,7 +44,12 @@ export interface MarkMemberNotificationReadInput extends NotificationOwner {
 
 /** A member's own inbox. The owner always comes from the session, never the request. */
 export interface INotificationManager {
+  /** Filters narrow the items only; `unreadCount` stays the whole inbox. */
   list(input: ListMemberNotificationsInput): Promise<MemberNotificationPage>;
+  /** The Ministries the owner's rows name, by current name then id. */
+  listMinistryOptions(
+    input: NotificationOwner,
+  ): Promise<NotificationMinistryOption[]>;
   /** Throws NotFoundError for a missing, foreign-User or foreign-Church Notification alike. */
   markRead(input: MarkMemberNotificationReadInput): Promise<void>;
   markAllRead(input: NotificationOwner): Promise<void>;

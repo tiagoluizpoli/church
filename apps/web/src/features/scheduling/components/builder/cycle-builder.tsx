@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
   DownloadIcon,
@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { toast } from 'sonner';
+import './cycle-builder.css';
 import { CYCLE_BUILDER_QUERY_KEY } from '../../hooks/use-cycle-builder';
 import type { CycleBuilderData } from '../../hooks/use-cycle-builder.types';
 import {
@@ -37,6 +38,7 @@ import {
   type ProposalSelection,
 } from './assignment-proposal-preview';
 import { AuditLogPanel } from './audit-log-panel';
+import type { CycleBuilderCellSelectInput } from './board/cycle-builder-cell.types';
 import { CycleBuilderMatrix } from './board/cycle-builder-matrix';
 import { RecentlyAddedProvider } from './board/recently-added-context';
 import {
@@ -44,13 +46,22 @@ import {
   CycleBuilderAnswersMeter,
 } from './cycle-builder-answers';
 import { CycleBuilderHeader } from './cycle-builder-header';
-import { CycleBuilderWorkBar, EscalaMeter } from './cycle-builder-work-bar';
+import { CycleBuilderWorkBar, StaffingMeter } from './cycle-builder-work-bar';
 import type { WorkBarAction } from './cycle-builder-work-bar.types';
-import { SwapRequestBoardProvider } from './swap-request/swap-request-context';
 import {
-  type LeaderSwapRequest,
+  SwapRequestNextButton,
   SwapRequestSheet,
-} from './swap-request/swap-request-sheet';
+} from './swap-request/swap-request-balloon';
+import type { LeaderSwapRequest } from './swap-request/swap-request-balloon.types';
+import {
+  SwapRequestBoardProvider,
+  useSwapRequestCoverState,
+} from './swap-request/swap-request-context';
+import type {
+  CoveredInput,
+  CoverPick,
+} from './swap-request/swap-request-flow.types';
+import { SwapRequestOutcomeSheet } from './swap-request/swap-request-outcome';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -290,34 +301,173 @@ export function CycleBuilder({
   const removedVolunteerName =
     removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer();
 
-  const [coverAssignmentId, setCoverAssignmentId] = useState<string>();
-  const openRequestByAssignment = useMemo(() => {
-    const entries = swapRequests
-      .filter(({ status }) => status === 'open')
-      .map(({ assignmentId, id }): [string, string] => [assignmentId, id]);
-    return new Map(entries);
-  }, [swapRequests]);
+  // Requests an action found no longer open, until the list is read again.
+  const [staleSwapRequestIds, setStaleSwapRequestIds] = useState<
+    ReadonlySet<string>
+  >(new Set());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh list is the server's word again
+  useEffect(
+    () =>
+      setStaleSwapRequestIds((current) => (current.size ? new Set() : current)),
+    [swapRequests],
+  );
+  const onStale = useCallback(
+    (id: string) =>
+      setStaleSwapRequestIds((current) => new Set(current).add(id)),
+    [],
+  );
+  // Server order throughout: the header's count, Ver próximo and the tags.
+  const openSwapRequests = useMemo(
+    () => swapRequests.filter(({ id }) => !staleSwapRequestIds.has(id)),
+    [swapRequests, staleSwapRequestIds],
+  );
+  const openRequestByAssignment = useMemo(
+    () =>
+      new Map(
+        openSwapRequests.map((request): [string, LeaderSwapRequest] => [
+          request.assignmentId,
+          request,
+        ]),
+      ),
+    [openSwapRequests],
+  );
   const onOpenSwapRequest = useCallback(
     (id: string) => onSelectSwapRequest?.(id),
     [onSelectSwapRequest],
   );
-  const onCoverHandled = useCallback(() => setCoverAssignmentId(undefined), []);
+  const onCloseSwapRequest = useCallback(
+    () => onSelectSwapRequest?.(undefined),
+    [onSelectSwapRequest],
+  );
+  const selectedSwapRequest = openSwapRequests.find(
+    ({ id }) => id === selectedSwapRequestId,
+  );
+  // A selected request that is no longer open (an alert for a resolved one, or a 409) shows its outcome.
+  const outcomeId = selectedSwapRequest ? undefined : selectedSwapRequestId;
+  const outcomeQuery = useQuery({
+    queryKey: ['ministry-swap-request', ministryId, outcomeId],
+    queryFn: () => adminApi.getMinistrySwapRequest(ministryId, outcomeId ?? ''),
+    enabled: Boolean(outcomeId),
+    retry: false,
+  });
+  const outcome = outcomeId ? outcomeQuery.data : undefined;
+  const outcomeMissing = Boolean(outcomeId) && outcomeQuery.isError;
+  useEffect(() => {
+    if (!outcomeMissing) return;
+    toast.error(m.swap_board_not_found());
+    onSelectSwapRequest?.(undefined);
+  }, [outcomeMissing, onSelectSwapRequest]);
+  // The cell of the spot it was raised on, when that spot is on the board.
+  const outcomeAnchor = outcome
+    ? data.events
+        .flatMap(({ eventTimeBlocks }) => eventTimeBlocks)
+        .flatMap(({ shifts }) => shifts)
+        .filter(({ shiftId }) => shiftId === outcome.shiftId)
+        .flatMap(({ requirements }) => requirements)
+        .find(
+          ({ roleId, sectorId }) =>
+            roleId === outcome.roleId && sectorId === outcome.sectorId,
+        )?.id
+    : undefined;
+  const cover = useSwapRequestCoverState(selectedSwapRequestId);
+  const coveringAssignmentId =
+    cover.step === 'covering' ? selectedSwapRequest?.assignmentId : undefined;
+  const { setCovered } = cover;
+  const [sheetRail, setSheetRail] = useState<HTMLElement | null>(null);
+  // Assignments whose request tag is on screen; a filtered-out one opens in the sheet.
+  const [anchoredIds, setAnchoredIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const onAnchor = useCallback((assignmentId: string) => {
+    setAnchoredIds((current) => new Set(current).add(assignmentId));
+    return () =>
+      setAnchoredIds((current) => {
+        const next = new Set(current);
+        next.delete(assignmentId);
+        return next;
+      });
+  }, []);
+  const onCovered = useCallback(
+    ({ request, volunteerId }: CoveredInput) => {
+      const shiftRequirementId = data.assignments.find(
+        ({ id }) => id === request.assignmentId,
+      )?.shiftRequirementId;
+      if (shiftRequirementId)
+        setCovered({
+          shiftRequirementId,
+          spot: { requestId: request.id, volunteerId },
+        });
+    },
+    [data.assignments, setCovered],
+  );
+  const outcomeOnBoard =
+    outcomeAnchor !== undefined && anchoredIds.has(outcomeAnchor);
   const swapRequestContext = useMemo(
     () => ({
+      ...cover,
+      ministryId,
       openRequestByAssignment,
+      selectedSwapRequestId,
+      coveringAssignmentId,
       onOpenSwapRequest,
-      coverAssignmentId,
-      onCoverHandled,
+      onCloseSwapRequest,
+      onCovered,
+      onStale,
+      outcome,
+      outcomeAnchor,
+      outcomeOnBoard,
+      sheetRail,
+      setSheetRail,
+      onAnchor,
     }),
     [
+      cover,
+      ministryId,
       openRequestByAssignment,
+      selectedSwapRequestId,
+      coveringAssignmentId,
       onOpenSwapRequest,
-      coverAssignmentId,
-      onCoverHandled,
+      onCloseSwapRequest,
+      onCovered,
+      onStale,
+      outcome,
+      outcomeAnchor,
+      outcomeOnBoard,
+      sheetRail,
+      onAnchor,
     ],
   );
-  const selectedSwapRequest = swapRequests.find(
-    ({ id }) => id === selectedSwapRequestId,
+  // While covering, the covered chip's own picker chooses who takes the spot.
+  const [unavailablePick, setUnavailablePick] = useState<
+    (CoverPick & { label?: string }) | null
+  >(null);
+  const choosePick = (pick: CoverPick) => {
+    cover.setPick(pick);
+    cover.setStep('confirm');
+  };
+  const onSelectAssignment = (input: CycleBuilderCellSelectInput) => {
+    if (!coveringAssignmentId || input.assignmentId !== coveringAssignmentId)
+      return actions.handleSelectAssignment(input);
+    const covered = data.assignments.find(
+      ({ id }) => id === coveringAssignmentId,
+    );
+    if (covered?.volunteerId === input.volunteerId) return;
+    const eligible = data.events
+      .flatMap(({ eventTimeBlocks }) => eventTimeBlocks)
+      .flatMap(({ shifts }) => shifts)
+      .flatMap(({ eligibleVolunteers }) => eligibleVolunteers)
+      .find(({ volunteerId }) => volunteerId === input.volunteerId);
+    const pick = {
+      volunteerId: input.volunteerId,
+      volunteerName:
+        input.volunteerName ?? eligible?.volunteerName ?? input.volunteerId,
+    };
+    if (input.unavailable)
+      setUnavailablePick({ ...pick, label: input.eventTimeBlockLabel });
+    else choosePick(pick);
+  };
+  const selectedOnBoard = Boolean(
+    selectedSwapRequest && anchoredIds.has(selectedSwapRequest.assignmentId),
   );
 
   // The action row's Schedule actions, in row order; one primary at its end.
@@ -326,9 +476,6 @@ export function CycleBuilder({
   const unsentCount = data.affectedVolunteerCount ?? 0;
   // Enviar atualizações never shows on a past Cycle.
   const sendableCount = pastCycle ? 0 : unsentCount;
-  const openSwapRequestCount = swapRequests.filter(
-    ({ status }) => status === 'open',
-  ).length;
   const sendUpdatesButton =
     sendableCount > 0 ? (
       <Button
@@ -399,7 +546,12 @@ export function CycleBuilder({
             cycleEndDate={cycleEndDate}
             counts={counts}
             stage={stage}
-            openSwapRequestCount={openSwapRequestCount}
+            swapRequestAction={
+              <SwapRequestNextButton
+                openRequests={openSwapRequests}
+                compact={compact}
+              />
+            }
             unsentCount={unsentCount}
             pastCycle={pastCycle}
             syncedAt={syncedAt}
@@ -415,6 +567,8 @@ export function CycleBuilder({
                 asked={asked}
                 readOnly={answersReadOnly}
                 compact={compact}
+                // After publishing Remind reaches who can still fill an open spot.
+                remindable={!pastCycle}
               />
             }
             meters={
@@ -425,7 +579,7 @@ export function CycleBuilder({
                   asked={asked}
                   readOnly={answersReadOnly}
                 />
-                <EscalaMeter staffing={staffing} />
+                <StaffingMeter staffing={staffing} />
               </>
             }
             actions={scheduleActions}
@@ -447,7 +601,7 @@ export function CycleBuilder({
                 current === volunteerId ? undefined : volunteerId,
               )
             }
-            onSelectAssignment={actions.handleSelectAssignment}
+            onSelectAssignment={onSelectAssignment}
             onMoveAssignment={actions.handleMove}
             onRemoveAssignment={setPendingRemovalId}
             failedWrites={actions.boardFailedWrites}
@@ -534,18 +688,30 @@ export function CycleBuilder({
             onConfirm={actions.confirmUnavailable}
           />
 
-          {selectedSwapRequest ? (
-            <SwapRequestSheet
-              ministryId={ministryId}
-              request={selectedSwapRequest}
-              onCover={() => {
-                // Cover only leads to the board actions; the Assignment change closes the request.
-                setCoverAssignmentId(selectedSwapRequest.assignmentId);
-                onSelectSwapRequest?.(undefined);
-              }}
-              onOpenChange={(open) => !open && onSelectSwapRequest?.(undefined)}
-            />
-          ) : null}
+          <UnavailableConfirmDialog
+            open={unavailablePick !== null}
+            onOpenChange={(open) => !open && setUnavailablePick(null)}
+            volunteerName={unavailablePick?.volunteerName ?? ''}
+            eventTimeBlockLabel={
+              unavailablePick?.label ?? m.builder_ui_this_shift()
+            }
+            isPending={false}
+            onConfirm={() => {
+              const confirmed = unavailablePick;
+              setUnavailablePick(null);
+              if (confirmed)
+                choosePick({
+                  volunteerId: confirmed.volunteerId,
+                  volunteerName: confirmed.volunteerName,
+                });
+            }}
+          />
+
+          <SwapRequestSheet
+            request={selectedSwapRequest}
+            onBoard={selectedOnBoard}
+          />
+          <SwapRequestOutcomeSheet />
         </WorkspacePage>
       </RecentlyAddedProvider>
     </SwapRequestBoardProvider>

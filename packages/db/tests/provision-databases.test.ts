@@ -32,6 +32,8 @@ const WORKER_DATABASE = integrationWorkerDatabaseName({
   workerId: 99,
 });
 const LOCK_WAIT_MS = 300;
+const POLL_INTERVAL_MS = 50;
+const POLL_TIMEOUT_MS = 30_000;
 const POOL_CLOSE_RACE_DATABASE_COUNT = 10;
 const POOL_CLOSE_RACE_ITERATIONS = 10;
 const POOL_CLOSE_RACE_DATABASES = Array.from(
@@ -70,6 +72,38 @@ function databaseUrlFor(input: DatabaseInput): string {
   url.pathname = `/${input.database}`;
   url.search = '';
   return url.toString();
+}
+
+interface UntilInput<T> {
+  read: () => Promise<T | undefined>;
+}
+
+/** Polls until `read` answers, so a test waits on server state, never on a guessed delay. */
+async function until<T>({ read }: UntilInput<T>): Promise<T> {
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  for (;;) {
+    const value = await read();
+    if (value !== undefined) return value;
+    if (Date.now() > deadline)
+      throw new Error('Timed out waiting on the server');
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+}
+
+interface ObserverInput {
+  observer: pg.Client;
+}
+
+/** When the running CREATE DATABASE of the worker clone started, if one runs. */
+async function workerCreateStart({
+  observer,
+}: ObserverInput): Promise<string | undefined> {
+  const { rows } = await observer.query<{ started: string }>(
+    `select query_start::text as started from pg_stat_activity
+     where state = 'active' and query like $1`,
+    [`create database "${WORKER_DATABASE}"%`],
+  );
+  return rows[0]?.started;
 }
 
 const scratchUrls = SCRATCH_DATABASES.map((database) =>
@@ -386,6 +420,55 @@ describe('provisionDatabases', () => {
       expect(await databaseExists({ database: WORKER_DATABASE })).toBe(true);
     } finally {
       await holder.end();
+    }
+  });
+
+  it('outwaits a session that leaves the template after PostgreSQL stops waiting', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    const occupant = new pg.Client({
+      connectionString: databaseUrlFor({ database: INT_DATABASE }),
+    });
+    await occupant.connect();
+    const observer = new pg.Client({
+      connectionString: databaseUrlFor({ database: 'postgres' }),
+    });
+    await observer.connect();
+    try {
+      // Only the occupant on the template: a new database's TimescaleDB scheduler has left.
+      await until({
+        read: async () => {
+          const { rows } = await observer.query<{ sessions: number }>(
+            'select count(*)::int as sessions from pg_stat_activity where datname = $1',
+            [INT_DATABASE],
+          );
+          return rows[0]?.sessions === 1 ? true : undefined;
+        },
+      });
+
+      const cloning = cloneDatabasesFromTemplate({
+        templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+        databaseNames: [WORKER_DATABASE],
+      });
+      // The occupant leaves only once PostgreSQL gave up on the first attempt and the retry runs.
+      const first = await until({
+        read: () => workerCreateStart({ observer }),
+      });
+      await until({
+        read: async () => {
+          const started = await workerCreateStart({ observer });
+          return started && started !== first ? started : undefined;
+        },
+      });
+      await occupant.end();
+
+      await expect(cloning).resolves.toEqual([
+        { database: WORKER_DATABASE, replaced: false },
+      ]);
+      expect(await databaseExists({ database: WORKER_DATABASE })).toBe(true);
+    } finally {
+      await observer.end();
     }
   });
 

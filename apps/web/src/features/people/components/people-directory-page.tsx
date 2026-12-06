@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import type {
+  FilterBarProps,
+  PeopleDirectoryPageProps,
+  PersonProps,
+} from './people-directory-page.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -23,33 +28,29 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { InviteDialog } from '@/features/invitations/components/invite-dialog';
+import { useInvitationList } from '@/features/invitations/invitation-queries';
+import { PeopleTabs } from '@/features/people/components/people-tabs';
 import {
+  NO_MINISTRY,
   PEOPLE_SEARCH_MAX_LENGTH,
-  type PeopleFilters,
   usePeopleList,
 } from '@/features/people/people-queries';
-import type {
-  ListPeople200ItemsItem,
-  ListPeople200Options,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { PeopleFilters } from '@/features/people/people-queries.types';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 const ANY = 'any';
 const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
-const WITHOUT_MINISTRY = 'without-ministry';
 const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
 
 function accessLabel(value: string): string {
   if (value === 'admin') return m.join_church_access_admin();
   return value === 'leader'
-    ? m.ministry_invitation_access_leader()
-    : m.ministry_invitation_access_volunteer();
-}
-
-interface PersonProps {
-  person: ListPeople200ItemsItem;
+    ? m.ministry_access_level_leader()
+    : m.ministry_access_level_volunteer();
 }
 
 function PersonMinistries({ person }: PersonProps) {
@@ -112,12 +113,6 @@ function PersonName({ person }: PersonProps) {
   );
 }
 
-interface FilterBarProps {
-  filters: PeopleFilters;
-  options?: ListPeople200Options;
-  onChange: (filters: PeopleFilters) => void;
-}
-
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
   const committed = filters.search ?? '';
   const [search, setSearch] = useState(committed);
@@ -152,7 +147,14 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
     );
     return () => clearTimeout(timer.current);
   }, [trimmed, committed]);
-  const showMinistry = (options?.ministries.length ?? 0) > 0;
+  // Only a ChurchAdmin can see someone in no Ministry: a leader's scope never holds one.
+  const { isChurchAdmin } = useCallerCapabilities();
+  const showMinistry = isChurchAdmin || (options?.ministries.length ?? 0) > 0;
+  const ministryLabel =
+    filters.ministryId === NO_MINISTRY
+      ? m.people_stat_without_ministry()
+      : (options?.ministries.find((x) => x.id === filters.ministryId)?.name ??
+        m.people_filter_all_ministries());
   return (
     <form
       aria-label={m.people_filters_label()}
@@ -188,13 +190,17 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
             }
           >
             <SelectTrigger id="people-filter-ministry" className={TRIGGER}>
-              <SelectValue>
-                {options?.ministries.find((x) => x.id === filters.ministryId)
-                  ?.name ?? m.invitations_filter_any()}
-              </SelectValue>
+              <SelectValue>{ministryLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ANY}>{m.invitations_filter_any()}</SelectItem>
+              <SelectItem value={ANY}>
+                {m.people_filter_all_ministries()}
+              </SelectItem>
+              {isChurchAdmin ? (
+                <SelectItem value={NO_MINISTRY}>
+                  {m.people_stat_without_ministry()}
+                </SelectItem>
+              ) : null}
               {options?.ministries.map((ministry) => (
                 <SelectItem key={ministry.id} value={ministry.id}>
                   {ministry.name}
@@ -233,42 +239,8 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           </SelectContent>
         </Select>
       </div>
-      <div className={FIELD}>
-        <Label htmlFor="people-filter-membership">
-          {m.people_filter_membership()}
-        </Label>
-        <Select
-          value={filters.withoutMinistry ? WITHOUT_MINISTRY : ANY}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              withoutMinistry: value === WITHOUT_MINISTRY || undefined,
-            })
-          }
-        >
-          <SelectTrigger id="people-filter-membership" className={TRIGGER}>
-            <SelectValue>
-              {filters.withoutMinistry
-                ? m.people_stat_without_ministry()
-                : m.invitations_filter_any()}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>{m.invitations_filter_any()}</SelectItem>
-            <SelectItem value={WITHOUT_MINISTRY}>
-              {m.people_stat_without_ministry()}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
     </form>
   );
-}
-
-interface PeopleDirectoryPageProps {
-  /** The route's search params; the page never keeps its own copy. */
-  filters: PeopleFilters;
-  onFiltersChange: (filters: PeopleFilters) => void;
 }
 
 /** The Active Church's members within the caller's authority, filterable and paged by name. */
@@ -277,6 +249,8 @@ export function PeopleDirectoryPage({
   onFiltersChange,
 }: PeopleDirectoryPageProps) {
   const query = usePeopleList({ filters });
+  // Default filters share the Convites tab's cache; the pending count is scope-wide either way.
+  const invitations = useInvitationList({ filters: {} });
   // A refused refetch keeps React Query's previous pages; drop them so refused rows and options are not shown.
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
@@ -284,10 +258,7 @@ export function PeopleDirectoryPage({
   const options = data?.pages[0]?.options;
   const counts = data?.pages[0]?.counts;
   const isFiltered = Boolean(
-    filters.search ||
-      filters.ministryId ||
-      filters.access ||
-      filters.withoutMinistry,
+    filters.search || filters.ministryId || filters.access,
   );
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;
@@ -330,11 +301,17 @@ export function PeopleDirectoryPage({
           ) : undefined
         }
       />
+      <PeopleTabs
+        pendingInvitations={invitations.data?.pages[0]?.counts.pending}
+      />
       <FilterBar
         filters={filters}
         options={options}
         onChange={onFiltersChange}
       />
+      <div className="flex justify-end">
+        <InviteDialog />
+      </div>
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

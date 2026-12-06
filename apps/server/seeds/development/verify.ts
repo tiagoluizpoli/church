@@ -1,14 +1,22 @@
+import { appConfig } from '@church/app-config';
 import {
   account,
+  assignment,
   church,
+  event,
   member,
   ministry,
+  ministryInvitation,
   ministryMembership,
   ministryMembershipRole,
   ministryMembershipTeam,
+  ministryParticipation,
+  notification,
   organization,
   role,
   sector,
+  shift,
+  swapRequest,
   team,
   user,
   volunteer,
@@ -23,8 +31,9 @@ import type {
 import type { SeededChurchSummary, SeedWriter } from '../recipe';
 import {
   type DevelopmentRecipeResult,
-  memberInboxInvitations,
+  memberInboxDirectAdds,
 } from '../recipes/development';
+import { availabilityCheckProblems } from './verify-availability';
 import { historyProblems } from './verify-history';
 
 export interface VerifyDevelopmentGraphInput {
@@ -74,12 +83,17 @@ function expectMinistry({
     if (seat.ministryLeader) expectation.leaders += size;
     expectation.qualifications += seat.roles.length * size;
   }
-  // The primary ChurchAdmin joined through the invitations behind their inbox.
   if (blueprint === DEVELOPMENT_BLUEPRINT.primary) {
-    for (const invitation of memberInboxInvitations({ blueprint })) {
-      if (invitation.ministry.name !== ministryBlueprint.name) continue;
+    // The primary ChurchAdmin was added directly, behind their inbox.
+    for (const directAdd of memberInboxDirectAdds({ blueprint })) {
+      if (directAdd.ministry.name !== ministryBlueprint.name) continue;
       expectation.memberships += 1;
-      expectation.qualifications += invitation.roleNames.length;
+      expectation.qualifications += directAdd.roleNames.length;
+    }
+    const { roleLessLeader } = DEVELOPMENT_BLUEPRINT.ministryStates;
+    if (roleLessLeader.ministry.name === ministryBlueprint.name) {
+      expectation.memberships += 1;
+      expectation.leaders += 1;
     }
   }
   return expectation;
@@ -161,6 +175,8 @@ async function ministryProblems({
     .where(
       and(
         eq(ministryMembership.ministryId, ministryId),
+        eq(ministryMembership.status, 'active'),
+        isNull(ministryMembership.leftAt),
         eq(role.ministryId, ministryId),
       ),
     );
@@ -225,7 +241,14 @@ async function churchProblems({
     .where(eq(ministry.churchId, seededChurch.id));
   const ministryIdByName = new Map(ministries.map((row) => [row.name, row.id]));
 
-  for (const ministryBlueprint of blueprint.ministries) {
+  const declaredMinistries =
+    blueprint === DEVELOPMENT_BLUEPRINT.primary
+      ? [
+          ...blueprint.ministries,
+          DEVELOPMENT_BLUEPRINT.ministryStates.emptyMinistry,
+        ]
+      : blueprint.ministries;
+  for (const ministryBlueprint of declaredMinistries) {
     const ministryLabel = `${ministryBlueprint.name} in ${label}`;
     const ministryId = ministryIdByName.get(ministryBlueprint.name);
     if (!ministryId) {
@@ -275,6 +298,7 @@ function expectedPeople(): number {
       }
     }
   }
+  emails.add(DEVELOPMENT_BLUEPRINT.ministryStates.roleLessLeader.person.email);
   return emails.size;
 }
 
@@ -285,7 +309,7 @@ function expectedCrossMinistryVolunteers(): number {
     ),
   );
   const primary = DEVELOPMENT_BLUEPRINT.primary;
-  if (memberInboxInvitations({ blueprint: primary }).length > 1) {
+  if (memberInboxDirectAdds({ blueprint: primary }).length > 1) {
     emails.add(primary.churchAdmin.email);
   }
   return emails.size;
@@ -376,8 +400,9 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
     db,
     query: sql`select (
         (select count(*) from ${ministryMembership} mv
-          where not exists (select 1 from ${ministryMembershipRole} q
-            where q.ministry_membership_id = mv.id))
+          where mv.ministry_access_level = 'volunteer'
+            and not exists (select 1 from ${ministryMembershipRole} q
+              where q.ministry_membership_id = mv.id))
       + (select count(*) from ${ministryMembershipRole} q
           join ${ministryMembership} mv on mv.id = q.ministry_membership_id
           join ${role} r on r.id = q.role_id
@@ -386,7 +411,7 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
   });
   if (misqualified > 0) {
     problems.push(
-      `${misqualified} Ministry Memberships lack Role qualifications or hold another Ministry's Role`,
+      `${misqualified} volunteer Ministry Memberships lack Role qualifications or hold another Ministry's Role`,
     );
   }
 
@@ -421,6 +446,163 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
 }
 
 /**
+ * The member inbox's membership notices: the ChurchAdmin's direct adds, two
+ * removals with a message and one level change, each over a membership of the
+ * recipient's own; and no existing-member Ministry Invitation left behind.
+ */
+async function membershipNoticeProblems({ db }: DbInput): Promise<string[]> {
+  const checks = {
+    "ministry_added notices over the recipient's active membership": {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+          join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
+          where n.kind = 'ministry_added' and mv.status = 'active'`,
+      }),
+      expected: memberInboxDirectAdds({
+        blueprint: DEVELOPMENT_BLUEPRINT.primary,
+      }).length,
+    },
+    'ministry_removed notices with a message over an ended membership': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+          join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
+          where n.kind = 'ministry_removed' and mv.status = 'inactive'
+            and mv.left_at is not null and n.data->>'message' <> ''`,
+      }),
+      // Rafael's from Estacionamento, and the inbox persona's (#1483).
+      expected: 2,
+    },
+    "ministry_leader_level_changed notices at the membership's level": {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
+          join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
+          where n.kind = 'ministry_leader_level_changed' and mv.status = 'active'
+            and mv.ministry_access_level::text = n.data->>'ministryAccessLevel'`,
+      }),
+      expected: 1,
+    },
+    'existing-member Ministry Invitations': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${ministryInvitation}
+          where ${ministryInvitation.churchInvitationId} is null`,
+      }),
+      expected: 0,
+    },
+  };
+  const problems: string[] = [];
+  for (const [label, { actual, expected }] of Object.entries(checks)) {
+    if (actual !== expected) {
+      problems.push(`${actual} ${label}, expected ${expected}`);
+    }
+  }
+  return problems;
+}
+
+interface SwapBoardProblemsInput extends DbInput {
+  swapBoardCycleId: string;
+}
+
+/**
+ * The Kids Swap request board (#1420): three open requests with real reasons,
+ * one marked "looking into it", one raised again after a kept one, one
+ * covered whose replacement serves the spot, and both Kids leaders alerted
+ * of each request with an alert naming it.
+ */
+async function swapBoardProblems({
+  db,
+  swapBoardCycleId,
+}: SwapBoardProblemsInput): Promise<string[]> {
+  const onBoard = sql`(select sr.* from ${swapRequest} sr
+    join ${shift} s on s.id = sr.shift_id
+    join ${ministryParticipation} p on p.id = s.participation_id
+    join ${ministry} m on m.id = p.ministry_id
+    join ${event} e on e.id = p.event_id
+    where m.name = 'Kids' and e.cycle_id = ${swapBoardCycleId})`;
+  const minLength = appConfig.swapRequest.noteMinLength;
+  const checks = {
+    'open Kids Swap requests with a real reason on a live Assignment': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} sr
+          where sr.status = 'open' and char_length(trim(sr.note)) >= ${minLength}
+            and exists (select 1 from ${assignment} a where a.id = sr.assignment_id)`,
+      }),
+      expected: 3,
+    },
+    'open Kids Swap requests marked "looking into it"': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} sr
+          where sr.status = 'open' and sr.looking_by is not null
+            and sr.looking_since is not null`,
+      }),
+      expected: 1,
+    },
+    'kept Kids Swap requests raised again on the same Assignment': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} kept
+          join ${swapRequest} again on again.assignment_id = kept.assignment_id
+          where kept.status = 'kept' and again.status = 'open'
+            and again.raised_at > kept.closed_at`,
+      }),
+      expected: 1,
+    },
+    'covered Kids Swap requests whose replacement serves the spot': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${onBoard} sr
+          where sr.status = 'covered'
+            and not exists (select 1 from ${assignment} a where a.id = sr.assignment_id)
+            and exists (select 1 from ${assignment} a where a.shift_id = sr.shift_id
+              and a.volunteer_id = sr.replacement_volunteer_id and a.role_id = sr.role_id)`,
+      }),
+      expected: 1,
+    },
+    'swap_request alerts naming a request of their Ministry and Cycle': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} n
+          join ${onBoard} sr on sr.id::text = n.data->>'swapRequestId'
+          join ${shift} s on s.id = sr.shift_id
+          join ${ministryParticipation} p on p.id = s.participation_id
+          join ${event} e on e.id = p.event_id
+          where n.kind = 'swap_request' and p.ministry_id::text = n.data->>'ministryId'
+            and e.cycle_id::text = n.data->>'cycleId'`,
+      }),
+      expected: await countOf({
+        db,
+        query: sql`select 2 * count(*) as value from ${onBoard} sr`,
+      }),
+    },
+    'swap_request alerts': {
+      actual: await countOf({
+        db,
+        query: sql`select count(*) as value from ${notification} where kind = 'swap_request'`,
+      }),
+      expected: await countOf({
+        db,
+        query: sql`select 2 * count(*) as value from ${swapRequest}`,
+      }),
+    },
+  };
+  const problems: string[] = [];
+  for (const [label, { actual, expected }] of Object.entries(checks)) {
+    if (actual !== expected) {
+      problems.push(`${actual} ${label}, expected ${expected}`);
+    }
+  }
+  return problems;
+}
+
+/**
  * Reads the committed graph back against the blueprint and refuses it when a
  * critical invariant is missing, so the command never reports success for a
  * graph a developer cannot rely on.
@@ -441,11 +623,17 @@ export async function verifyDevelopmentGraph({
       blueprint: DEVELOPMENT_BLUEPRINT.second,
     })),
     ...(await graphWideProblems({ db })),
+    ...(await membershipNoticeProblems({ db })),
+    ...(await swapBoardProblems({
+      db,
+      swapBoardCycleId: seeded.swapBoardCycle.id,
+    })),
     ...(await historyProblems({
       db,
       seeded,
       blueprint: DEVELOPMENT_BLUEPRINT,
     })),
+    ...(await availabilityCheckProblems({ db, anchor: seeded.anchor })),
   ];
 
   if (problems.length > 0) {

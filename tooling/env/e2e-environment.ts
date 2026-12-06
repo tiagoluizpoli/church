@@ -81,6 +81,10 @@ export interface E2eProcessEnvInput {
   urlSet: E2eUrlSet;
 }
 
+/** The e2e server's undo window: long enough to click "Desfazer", short
+ * enough that a journey waits little for the held Notifications. */
+export const E2E_UNDO_WINDOW_SECONDS = '3';
+
 export function serverProcessEnv(input: E2eProcessEnvInput): E2eProcessEnv {
   return {
     CHURCH_EXEC_PURPOSE: E2E_PURPOSE,
@@ -89,6 +93,8 @@ export function serverProcessEnv(input: E2eProcessEnvInput): E2eProcessEnv {
     BETTER_AUTH_URL: input.urlSet.serverUrl,
     // Specs read verification codes from the capture sender, not a mailbox.
     DEV_EMAIL_SENDER: 'capture',
+    // A short undo window, so journeys see held Notifications arrive.
+    UNDO_WINDOW_SECONDS: E2E_UNDO_WINDOW_SECONDS,
   };
 }
 

@@ -26,7 +26,7 @@ describe('UnavailableConfirmDialog (T104)', () => {
         />,
       );
       expect(screen.getByTestId('assignee-role-badge')).toHaveTextContent(
-        m.ministry_invitation_access_leader(),
+        m.ministry_access_level_leader(),
       );
       expect(screen.getByRole('heading')).toHaveTextContent(
         m.builder_unavailable_confirm_title(),
@@ -80,7 +80,7 @@ describe('UnavailableConfirmDialog (T104)', () => {
       />,
     );
     expect(screen.getByTestId('assignee-role-badge')).toHaveTextContent(
-      'Leader',
+      'Ministry leader',
     );
   });
 

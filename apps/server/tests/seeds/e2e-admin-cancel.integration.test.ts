@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import { assignment, ministryParticipation, swapRequest } from '@church/db';
 import { type CalendarDay, parseCalendarDay } from '@church/time';
 import { eq } from 'drizzle-orm';
@@ -43,6 +44,10 @@ describe('admin-cancel E2E journey recipe', () => {
       assignmentId: journey.assignmentId,
       status: 'open',
     });
+    // A reason the raise itself would accept.
+    expect(open?.note?.trim().length).toBeGreaterThanOrEqual(
+      appConfig.swapRequest.noteMinLength,
+    );
     expect(
       new Set([
         journey.personas.admin.userId,

@@ -1646,6 +1646,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
           churchTimezone: church.timezone,
           shifts: rows.map((row) => ({
             eventTitle: event.title,
+            ministryId: row.ministryId,
             ministryName: row.ministryName,
             roleName: row.roleName,
             sectorName: row.sectorName,

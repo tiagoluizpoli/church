@@ -1,4 +1,9 @@
-import { event, eventTimeBlock, scheduleLastTold } from '@church/db';
+import {
+  availabilityAsk,
+  event,
+  eventTimeBlock,
+  scheduleLastTold,
+} from '@church/db';
 import {
   addCalendarDays,
   addCalendarMonths,
@@ -32,6 +37,7 @@ import type {
   HistoryBlueprint,
   ServicePost,
 } from '../blueprints/history';
+import type { RoleLessLeaderBlueprint } from '../blueprints/ministry-states';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildNotification } from '../builders/notification';
 import {
@@ -104,7 +110,7 @@ export interface LoadDevelopmentHistoryInput {
   userIdByEmail: Map<string, string>;
 }
 
-interface PlannedRequirement {
+export interface PlannedRequirement {
   id: string;
   roleName: string;
   sectorName: string;
@@ -113,7 +119,7 @@ interface PlannedRequirement {
   required: number;
 }
 
-interface PlannedShift {
+export interface PlannedShift {
   id: string;
   participationId: string;
   ministryId: string;
@@ -175,7 +181,7 @@ interface DayTimeInput {
   timeZone: string;
 }
 
-function instantAt({ day, time, timeZone }: DayTimeInput): Instant {
+export function instantAt({ day, time, timeZone }: DayTimeInput): Instant {
   return toInstant({ day, time: parseTimeOfDay({ value: time }), timeZone });
 }
 
@@ -187,7 +193,7 @@ interface PlanEventsInput {
 }
 
 /** Every Event the cycle holds, in the order a calendar shows them. */
-function planEvents({
+export function planEvents({
   window,
   timeZone,
   gatherings,
@@ -310,7 +316,7 @@ interface MaterializeEventInput {
  * per block, one published MinistryParticipation per serving Ministry with a
  * whole-event-time-block Shift for each event time block it serves, and that Shift's requirements.
  */
-async function materializeEvent({
+export async function materializeEvent({
   db,
   churchId,
   cycleId,
@@ -520,7 +526,7 @@ function overlaps({ left, right }: OverlapsInput): boolean {
   );
 }
 
-interface PlacementTarget {
+export interface PlacementTarget {
   shift: PlannedShift;
   requirement: PlannedRequirement;
 }
@@ -531,7 +537,7 @@ interface PlacementTarget {
  */
 type AssignmentOutcome = Extract<AssignmentStatus, 'pending'> | 'reassigned';
 
-interface AssignmentWrite {
+export interface AssignmentWrite {
   target: PlacementTarget;
   email: string;
   outcome: AssignmentOutcome;
@@ -569,7 +575,7 @@ interface StaffingLedgerInput {
  * history never holds an unqualified, double-booked, unavailable or
  * over-filled Assignment.
  */
-class StaffingLedger {
+export class StaffingLedger {
   private readonly busy = new Map<string, TimeRange[]>();
   /** Unavailable shifts are per Shift, as the product's UNAVAILABLE check reads them. */
   private readonly unavailableShiftIds = new Map<string, Set<string>>();
@@ -766,7 +772,7 @@ interface CycleNameInput {
   startDate: CalendarDay;
 }
 
-function cycleNameOf({ startDate }: CycleNameInput): string {
+export function cycleNameOf({ startDate }: CycleNameInput): string {
   const month = MONTH_NAMES[Number(startDate.slice(5, 7)) - 1];
   return `${month} ${startDate.slice(0, 4)}`;
 }
@@ -874,7 +880,7 @@ interface AskAvailabilityRoundInput {
  * Availability was requested for every Ministry Membership and every check
  * answered; only the blueprint's people left unavailable shifts.
  */
-async function askAvailabilityRound({
+export async function askAvailabilityRound({
   db,
   churchId,
   cycle,
@@ -1089,7 +1095,7 @@ interface StaffByRotationInput {
  * people take turns, skipping whoever the ledger refuses, and leaving open
  * only the declared shortfalls.
  */
-function staffByRotation({
+export function staffByRotation({
   ledger,
   shifts,
   history,
@@ -1262,22 +1268,110 @@ export async function loadDevelopmentHistory({
   });
   staffByRotation({ ledger, shifts, history, assignedAt });
 
-  const assignmentIdOf = ({ target, email }: AssignmentWrite): string =>
-    deriveSeedId({
-      kind: 'assignment',
-      parentIds: [
-        target.shift.id,
-        requireKnown({ ids: volunteerIdByEmail, key: email }),
-      ],
+  await writeStaffedSchedule({
+    db,
+    churchId,
+    timeZone,
+    cycle,
+    ledger,
+    volunteerIdByEmail,
+    userIdByEmail,
+    publishedAt,
+    readAt: ({ email }) =>
+      history.unreadNotificationEmails.includes(email)
+        ? undefined
+        : readAfter({ instant: publishedAt }),
+    told: {
+      writes: ledger.writes.filter(
+        (write) =>
+          compareInstants({ left: write.assignedAt, right: publishedAt }) <= 0,
+      ),
+      at: parseInstant({ value: `${cycle.startDate}T00:00:00.000Z` }),
+    },
+  });
+  for (const audit of trail.audits) {
+    const assignmentId = assignmentIdOf({
+      write: audit.assignment,
+      volunteerIdByEmail,
     });
+    await buildAssignmentAudit({
+      db,
+      churchId,
+      assignmentId,
+      actorId: requireKnown({ ids: userIdByEmail, key: audit.actorEmail }),
+      id: deriveSeedId({
+        kind: 'assignment-audit',
+        parentIds: [assignmentId, audit.action],
+      }),
+      action: audit.action,
+      reason: audit.reason,
+      occurredAt: audit.occurredAt,
+    });
+  }
+
+  return cycle;
+}
+
+interface AssignmentIdOfInput {
+  write: AssignmentWrite;
+  volunteerIdByEmail: Map<string, string>;
+}
+
+export function assignmentIdOf({
+  write,
+  volunteerIdByEmail,
+}: AssignmentIdOfInput): string {
+  return deriveSeedId({
+    kind: 'assignment',
+    parentIds: [
+      write.target.shift.id,
+      requireKnown({ ids: volunteerIdByEmail, key: write.email }),
+    ],
+  });
+}
+
+interface WriteStaffedScheduleInput {
+  db: SeedWriter;
+  churchId: string;
+  timeZone: string;
+  cycle: SeededHistoricalCycle;
+  ledger: StaffingLedger;
+  volunteerIdByEmail: Map<string, string>;
+  userIdByEmail: Map<string, string>;
+  /** Writes assigned by then were told by the whole-Schedule publish. */
+  publishedAt: Instant;
+  /** When the recipient opened their publish notice; `undefined` leaves it unread. */
+  readAt: (input: EmailInput) => Instant | undefined;
+  /** The Assignments each Volunteer's frozen baseline holds, and when it was written. */
+  told: { writes: readonly AssignmentWrite[]; at: Instant };
+}
+
+/**
+ * A staffed Schedule as the product leaves it: every Assignment with its
+ * `created` audit by the leader who made it (a reassigned-away row was
+ * deleted, audit and all), each Volunteer's frozen baseline, and the
+ * whole-Schedule publish notice of everyone assigned by then.
+ */
+export async function writeStaffedSchedule({
+  db,
+  churchId,
+  timeZone,
+  cycle,
+  ledger,
+  volunteerIdByEmail,
+  userIdByEmail,
+  publishedAt,
+  readAt,
+  told,
+}: WriteStaffedScheduleInput): Promise<void> {
+  const idOf = (write: AssignmentWrite): string =>
+    assignmentIdOf({ write, volunteerIdByEmail });
   const userIdOf = ({ email }: EmailInput): string =>
     requireKnown({ ids: userIdByEmail, key: email });
 
-  // Every Assignment with its `created` audit by the
-  // leader who made it. A reassigned-away row was deleted, audit and all.
   for (const write of ledger.writes) {
     if (write.outcome === 'reassigned') continue;
-    const assignmentId = assignmentIdOf(write);
+    const assignmentId = idOf(write);
     await buildAssignment({
       db,
       churchId,
@@ -1306,43 +1400,20 @@ export async function loadDevelopmentHistory({
       occurredAt: write.assignedAt,
     });
   }
-  for (const audit of trail.audits) {
-    const assignmentId = assignmentIdOf(audit.assignment);
-    await buildAssignmentAudit({
-      db,
-      churchId,
-      assignmentId,
-      actorId: userIdOf({ email: audit.actorEmail }),
-      id: deriveSeedId({
-        kind: 'assignment-audit',
-        parentIds: [assignmentId, audit.action],
-      }),
-      action: audit.action,
-      reason: audit.reason,
-      occurredAt: audit.occurredAt,
-    });
-  }
 
-  // Freeze the Assignments each Volunteer was told at whole-Schedule publish.
-  const recipients = new Map<string, AssignmentWrite[]>();
-  for (const write of ledger.writes) {
-    if (compareInstants({ left: write.assignedAt, right: publishedAt }) > 0)
-      continue;
-    const key = `${write.target.shift.ministryId}|${write.email}`;
-    const own = recipients.get(key) ?? [];
-    own.push(write);
-    recipients.set(key, own);
-  }
-  const unread = new Set(history.unreadNotificationEmails);
-  for (const writes of recipients.values()) {
-    const [first] = writes;
-    if (!first) continue;
-    const { email } = first;
-    const { shift } = first.target;
-    const userId = requireKnown({ ids: userIdByEmail, key: email });
-    const volunteerId = requireKnown({ ids: volunteerIdByEmail, key: email });
-    const assignments = writes.map((write) => ({
-      assignmentId: assignmentIdOf(write),
+  const byRecipient = (
+    writes: readonly AssignmentWrite[],
+  ): AssignmentWrite[][] => {
+    const groups = new Map<string, AssignmentWrite[]>();
+    for (const write of writes) {
+      const key = `${write.target.shift.ministryId}|${write.email}`;
+      groups.set(key, [...(groups.get(key) ?? []), write]);
+    }
+    return [...groups.values()];
+  };
+  const linesOf = (writes: readonly AssignmentWrite[]) =>
+    writes.map((write) => ({
+      assignmentId: idOf(write),
       shiftId: write.target.shift.id,
       eventId: write.target.shift.eventId,
       eventTitle: write.target.shift.eventTitle,
@@ -1355,16 +1426,30 @@ export async function loadDevelopmentHistory({
       sectorId: write.target.requirement.sectorId,
       sectorName: write.target.requirement.sectorName,
     }));
+
+  for (const writes of byRecipient(told.writes)) {
+    const [first] = writes;
+    if (!first) continue;
     await db.insert(scheduleLastTold).values({
       churchId,
-      ministryId: shift.ministryId,
+      ministryId: first.target.shift.ministryId,
       cycleId: cycle.id,
-      volunteerId,
-      assignments,
-      toldAt: toDate({
-        instant: parseInstant({ value: `${cycle.startDate}T00:00:00.000Z` }),
-      }),
+      volunteerId: requireKnown({ ids: volunteerIdByEmail, key: first.email }),
+      assignments: linesOf(writes),
+      toldAt: toDate({ instant: told.at }),
     });
+  }
+
+  const published = ledger.writes.filter(
+    (write) =>
+      compareInstants({ left: write.assignedAt, right: publishedAt }) <= 0,
+  );
+  for (const writes of byRecipient(published)) {
+    const [first] = writes;
+    if (!first) continue;
+    const { email } = first;
+    const { shift } = first.target;
+    const userId = userIdOf({ email });
     await buildNotification({
       db,
       userId,
@@ -1385,7 +1470,7 @@ export async function loadDevelopmentHistory({
           ministryId: shift.ministryId,
           ministryName: shift.ministryName,
           churchTimezone: timeZone,
-          shifts: assignments.map(
+          shifts: linesOf(writes).map(
             ({ eventTitle, startsAt, endsAt, roleName, sectorName }) => ({
               eventTitle,
               startsAt,
@@ -1397,13 +1482,9 @@ export async function loadDevelopmentHistory({
         },
       },
       createdAt: publishedAt,
-      readAt: unread.has(email)
-        ? undefined
-        : readAfter({ instant: publishedAt }),
+      readAt: readAt({ email }),
     });
   }
-
-  return cycle;
 }
 
 interface InstantInput {
@@ -1424,7 +1505,12 @@ interface ShiftMomentInput {
 }
 
 export interface LoadDevelopmentUpcomingCycleInput
-  extends Omit<LoadDevelopmentHistoryInput, 'history'> {}
+  extends Omit<LoadDevelopmentHistoryInput, 'history'> {
+  /** Ministry leaders seated outside the schedules, e.g. one with no Role. */
+  leadersOutsideSchedules: readonly RoleLessLeaderBlueprint[];
+  /** Ministries a leader added the ChurchAdmin to before the Ask. */
+  churchAdminMinistryNames: readonly string[];
+}
 
 /**
  * Two months after the anchor's: a sent Cycle (with the leaders'
@@ -1443,6 +1529,8 @@ export async function loadDevelopmentUpcomingCycle({
   ministries,
   volunteerIdByEmail,
   userIdByEmail,
+  leadersOutsideSchedules,
+  churchAdminMinistryNames,
 }: LoadDevelopmentUpcomingCycleInput): Promise<SeededHistoricalCycle> {
   const startDate = addCalendarMonths({ day: anchor, months: 2 });
   const cycle: SeededHistoricalCycle = {
@@ -1487,6 +1575,11 @@ export async function loadDevelopmentUpcomingCycle({
     );
   }
   await markPublicEventChanges({ db, churchId, cycleId: cycle.id });
+  const confirmedAt = instantAt({
+    day: addCalendarDays({ day: anchor, days: -1 }),
+    time: '20:00',
+    timeZone,
+  });
   await askAvailabilityRound({
     db,
     churchId,
@@ -1508,18 +1601,48 @@ export async function loadDevelopmentUpcomingCycle({
         directory.ministries.map((ministry) => [ministry.name, ministry]),
       ),
     }),
-    confirmedAt: instantAt({
-      day: addCalendarDays({ day: anchor, days: -1 }),
-      time: '20:00',
-      timeZone,
-    }),
+    confirmedAt,
   });
+  await askChurchAdminDirectAdds({
+    db,
+    churchId,
+    cycleId: cycle.id,
+    adminUserId: requireKnown({
+      ids: userIdByEmail,
+      key: directory.churchAdmin.email,
+    }),
+    ministryIds: churchAdminMinistryNames.map(
+      (name) => requireMinistry({ ministries, name }).ministryId,
+    ),
+    confirmedAt,
+  });
+  // Ask's record per serving Schedule, so the opener and Remind see it asking.
+  for (const name of ministryOrder) {
+    const { ministryId } = requireMinistry({ ministries, name });
+    await db.insert(availabilityAsk).values({
+      id: deriveSeedId({
+        kind: 'availability-ask',
+        parentIds: [cycle.id, ministryId],
+      }),
+      churchId,
+      ministryId,
+      cycleId: cycle.id,
+      askedAt: toDate({
+        instant: instantAt({
+          day: addCalendarDays({ day: anchor, days: -1 }),
+          time: '14:00',
+          timeZone,
+        }),
+      }),
+    });
+  }
   await notifyCycleReadyToPrepare({
     db,
     churchId,
     cycle,
     eventCount: plannedEvents.length,
     directory,
+    leadersOutsideSchedules,
     ministries,
     userIdByEmail,
     sentAt: instantAt({
@@ -1534,6 +1657,50 @@ export async function loadDevelopmentUpcomingCycle({
     }),
   });
   return cycle;
+}
+
+interface AskChurchAdminDirectAddsInput {
+  db: SeedWriter;
+  churchId: string;
+  cycleId: string;
+  adminUserId: string;
+  ministryIds: readonly string[];
+  confirmedAt: Instant;
+}
+
+/**
+ * The ChurchAdmin's direct-add memberships, seated outside the blueprint's
+ * schedules, were asked and confirmed with everyone else (ADR-0020).
+ */
+async function askChurchAdminDirectAdds({
+  db,
+  churchId,
+  cycleId,
+  adminUserId,
+  ministryIds,
+  confirmedAt,
+}: AskChurchAdminDirectAddsInput): Promise<void> {
+  const volunteerId = deriveSeedId({
+    kind: 'volunteer',
+    parentIds: [churchId, adminUserId],
+  });
+  for (const ministryId of ministryIds) {
+    const membershipId = deriveSeedId({
+      kind: 'ministry-membership',
+      parentIds: [ministryId, volunteerId],
+    });
+    await buildConfirmedAvailabilityCheck({
+      db,
+      churchId,
+      cycleId,
+      ministryMembershipId: membershipId,
+      id: deriveSeedId({
+        kind: 'availability-check',
+        parentIds: [cycleId, membershipId],
+      }),
+      confirmedAt,
+    });
+  }
 }
 
 interface MarkPublicEventChangesInput {
@@ -1623,12 +1790,18 @@ interface LedMinistry {
   name: string;
 }
 
+interface LeadInput {
+  email: string;
+  ministryName: string;
+}
+
 interface NotifyCycleReadyToPrepareInput {
   db: SeedWriter;
   churchId: string;
   cycle: SeededHistoricalCycle;
   eventCount: number;
   directory: ChurchDirectoryBlueprint;
+  leadersOutsideSchedules: readonly RoleLessLeaderBlueprint[];
   ministries: Map<string, SeededMinistryStructure>;
   userIdByEmail: Map<string, string>;
   sentAt: Instant;
@@ -1645,25 +1818,29 @@ async function notifyCycleReadyToPrepare({
   cycle,
   eventCount,
   directory,
+  leadersOutsideSchedules,
   ministries,
   userIdByEmail,
   sentAt,
   readAt,
 }: NotifyCycleReadyToPrepareInput): Promise<void> {
   const ledByEmail = new Map<string, LedMinistry[]>();
+  const lead = ({ email, ministryName }: LeadInput): void => {
+    const { ministryId } = requireMinistry({ ministries, name: ministryName });
+    const led = ledByEmail.get(email) ?? [];
+    led.push({ id: ministryId, name: ministryName });
+    ledByEmail.set(email, led);
+  };
   for (const ministryBlueprint of directory.ministries) {
-    const { ministryId } = requireMinistry({
-      ministries,
-      name: ministryBlueprint.name,
-    });
     for (const group of ministryBlueprint.schedule) {
       if (!group.seat.ministryLeader) continue;
       for (const { email } of group.people) {
-        const led = ledByEmail.get(email) ?? [];
-        led.push({ id: ministryId, name: ministryBlueprint.name });
-        ledByEmail.set(email, led);
+        lead({ email, ministryName: ministryBlueprint.name });
       }
     }
+  }
+  for (const { person, ministry } of leadersOutsideSchedules) {
+    lead({ email: person.email, ministryName: ministry.name });
   }
   for (const [email, led] of ledByEmail) {
     const userId = requireKnown({ ids: userIdByEmail, key: email });

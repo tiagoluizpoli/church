@@ -9,12 +9,13 @@ import {
   user,
   volunteer,
 } from '@church/db';
-import { fromDate, nowAsDate } from '@church/time';
-import { aliasedTable, and, desc, eq } from 'drizzle-orm';
+import { fromDate, nowAsDate, toDate } from '@church/time';
+import { aliasedTable, and, desc, eq, gt } from 'drizzle-orm';
 import type {
   AssignmentAuditLogEntry,
   AssignmentAuditRepository,
   CreateAssignmentAuditRepositoryInput,
+  HasAuditEntrySinceInput,
   ListAuditByActorInput,
   ListAuditByChurchInput,
   ListAuditByCycleInput,
@@ -55,6 +56,26 @@ export class DrizzleAssignmentAuditRepository
       .returning();
     if (!row) throw new Error('AssignmentAudit insert failed');
     return mapAssignmentAudit(row);
+  }
+
+  async hasEntrySince({
+    churchId,
+    assignmentId,
+    since,
+    tx,
+  }: HasAuditEntrySinceInput): Promise<boolean> {
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ id: assignmentAudit.id })
+      .from(assignmentAudit)
+      .where(
+        and(
+          withChurchIsolation({ table: assignmentAudit, churchId }),
+          eq(assignmentAudit.assignmentId, assignmentId),
+          gt(assignmentAudit.timestamp, toDate({ instant: since })),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
   }
 
   async listByCycle(input: ListAuditByCycleInput): Promise<AssignmentAudit[]> {

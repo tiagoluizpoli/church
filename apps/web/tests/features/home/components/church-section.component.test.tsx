@@ -196,7 +196,7 @@ describe('ChurchSection setup checklist', () => {
     const targets = [
       [m.home_setup_ministry(), '/app/ministries'],
       [m.home_setup_sectors_roles(), '/app/ministries'],
-      [m.home_setup_leader(), '/app/invitations'],
+      [m.home_setup_leader(), '/app/people/invitations'],
       [m.home_setup_template(), '/app/event-templates'],
       [m.home_setup_cycle(), '/app/cycles'],
     ];

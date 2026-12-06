@@ -424,6 +424,7 @@ export const answersQuerystringSchema = z.object({
 export const answersResponseSchema = z.object({
   asked: z.number(),
   confirmed: z.number(),
+  remindable: z.number().int(),
   answerBy: calendarDaySchema.nullable(),
   remindAvailableAt: instantSchema.nullable(),
   counts: z.object({

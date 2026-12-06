@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { notification } from '@church/db';
 import { type Instant, toDate } from '@church/time';
-import type { NotificationPayload } from '../../src/domain/notification-kinds';
+import {
+  type NotificationPayload,
+  notificationMinistryIds,
+} from '../../src/domain/notification-kinds';
 import type { SeedWriter } from '../recipe';
 import { requireInsertedRow } from './require-inserted-row';
 
@@ -21,7 +24,11 @@ export interface BuildNotificationInput {
   readAt?: Instant;
 }
 
-/** Direct state by purpose (ADR 0006): a member's inbox Notification as the inbox sink leaves it; unread unless `readAt` is given. */
+/**
+ * Direct state by purpose (ADR 0006): a member's inbox Notification as the
+ * inbox sink leaves it, naming the Ministries its data names; unread unless
+ * `readAt` is given.
+ */
 export async function buildNotification({
   db,
   userId,
@@ -41,6 +48,7 @@ export async function buildNotification({
         churchId,
         kind: payload.kind,
         data: payload.data,
+        ministryIds: notificationMinistryIds({ payload }),
         sourceOutboxId: sourceOutboxId ?? randomUUID(),
         createdAt: toDate({ instant: createdAt }),
         readAt: readAt === undefined ? undefined : toDate({ instant: readAt }),

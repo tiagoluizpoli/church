@@ -4,6 +4,7 @@
   "mail": "English: email, mail sender",
   "media": "English: CSS @media, media query",
   "meta": "English: import.meta, <meta> tags",
+  "resolver": "English: a resolver (scope resolver, target resolver)",
   "site": "English: website, fetch site",
   "todo": "English: the starter todo schema"
 }

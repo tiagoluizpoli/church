@@ -470,7 +470,7 @@ describe('GET /redemption/ministry/:invitationId', () => {
     });
   });
 
-  it('offers Continue to Church for an already-accepted invitation', async () => {
+  it('shows what an already-accepted invitation granted, with the Church to continue into', async () => {
     mockGetSession.mockResolvedValueOnce({
       user: { id: USER_ID },
       session: { activeOrganizationId: null },
@@ -480,6 +480,12 @@ describe('GET /redemption/ministry/:invitationId', () => {
     ).mockResolvedValue({
       kind: 'already-accepted',
       churchId: ChurchId.from('33333333-3333-4333-8333-333333333333'),
+      acceptedAt: new Date('2026-03-04T15:30:00.000Z'),
+      churchTimeZone: 'America/Sao_Paulo',
+      inviterName: 'Ana',
+      ministryName: 'Louvor',
+      ministryAccessLevel: 'volunteer',
+      roleNames: ['Vocal'],
     });
 
     const response = await app.inject({
@@ -492,6 +498,12 @@ describe('GET /redemption/ministry/:invitationId', () => {
     expect(response.json()).toEqual({
       kind: 'already-accepted',
       churchId: '33333333-3333-4333-8333-333333333333',
+      acceptedAt: '2026-03-04T15:30:00.000Z',
+      churchTimeZone: 'America/Sao_Paulo',
+      inviterName: 'Ana',
+      ministryName: 'Louvor',
+      ministryAccessLevel: 'volunteer',
+      roleNames: ['Vocal'],
     });
   });
 });

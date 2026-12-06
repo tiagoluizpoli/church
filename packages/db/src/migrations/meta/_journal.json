@@ -554,6 +554,83 @@
       "when": 1795846604932,
       "tag": "0078_event_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1796462619429,
+      "tag": "0079_invitation-revocation-reason-replaced-by-direct-add",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796462629995,
+      "tag": "0080_revoke-unpaired-ministry-invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796469003681,
+      "tag": "0081_outbox_undo_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796473701629,
+      "tag": "0082_sad_ken_ellis",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796476213857,
+      "tag": "0083_identity-audit-ministry-membership-added",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796480485287,
+      "tag": "0084_swap_request_undo_window",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796482757258,
+      "tag": "0085_identity-audit-ministry-membership-add-undone",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796482770933,
+      "tag": "0086_ministry-membership-undo-window",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796489239363,
+      "tag": "0087_swap_request_cover",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796490883458,
+      "tag": "0088_swap_request_spot",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796516574161,
+      "tag": "0089_notification_ministry_ids",
+      "breakpoints": true
     }
   ]
 }

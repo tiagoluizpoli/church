@@ -7,6 +7,11 @@ export interface ScheduleScope {
 
 export interface AvailabilityStatusSectionProps extends ScheduleScope {
   readOnly?: boolean;
+  /**
+   * Remind may still go out (not a past Cycle). A read-only (published)
+   * Schedule keeps it while someone has not confirmed. Defaults to `!readOnly`.
+   */
+  remindable?: boolean;
   /** In its sheet the roster is the content: always shown, without its toggle. */
   rosterAlwaysOpen?: boolean;
 }

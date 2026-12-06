@@ -24,7 +24,7 @@ export interface JourneyMapping {
 // of silently losing coverage.
 export const CRITICAL_SMOKE_SPEC_PATHS: string[] = [
   'tests/identity/redemption-new-user.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/active-church-switching.spec.ts',
   'tests/scheduling/smoke.spec.ts',
   'tests/scheduling/us3-volunteer-availability.spec.ts',
@@ -53,7 +53,7 @@ const BOOT_SHELL_SPEC_PATH = 'tests/identity/sign-in-boot-shell.spec.ts';
 
 const REDEMPTION_SPEC_PATHS = [
   'tests/identity/redemption-new-user.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/redemption-church-only-sign-in.spec.ts',
 ];
 
@@ -67,10 +67,10 @@ const INVITATION_JOURNEY_SPEC_PATHS = [
 // the Church access change it consumes from People A.
 const PEOPLE_JOURNEY_SPEC_PATHS = ['tests/people/people-journey.spec.ts'];
 
-// #1017 (#996): Church Settings, the logo upload through object storage and
+// #1017 (#996, #1430): Church Identity, the logo upload through object storage and
 // the settings save, reloaded; a Member is kept off the screen.
-const CHURCH_SETTINGS_JOURNEY_SPEC_PATHS = [
-  'tests/church-settings/church-settings-journey.spec.ts',
+const CHURCH_IDENTITY_JOURNEY_SPEC_PATHS = [
+  'tests/church-identity/church-identity-journey.spec.ts',
 ];
 
 // #1045 (#1001): the Public Church Profile read signed out: Programme, a moved
@@ -178,7 +178,7 @@ const JOURNEY_RECIPE_SPEC_PATHS = [
   'tests/identity/cross-tenant-invitation-isolation.spec.ts',
   'tests/identity/first-admin-onboarding.spec.ts',
   'tests/identity/invitation-journey.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/redemption-church-only-sign-in.spec.ts',
   'tests/identity/redemption-new-user.spec.ts',
   // Signs in as the shared personas global setup loads from a recipe.
@@ -186,7 +186,7 @@ const JOURNEY_RECIPE_SPEC_PATHS = [
   'tests/identity/volunteer-transfer-journey.spec.ts',
   ...PEOPLE_JOURNEY_SPEC_PATHS,
   ...MINISTRIES_JOURNEY_SPEC_PATHS,
-  ...CHURCH_SETTINGS_JOURNEY_SPEC_PATHS,
+  ...CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
   ...PUBLIC_CHURCH_PROFILE_SPEC_PATHS,
   'tests/scheduling/a11y-builder.spec.ts',
   'tests/scheduling/a11y-planning-nav.spec.ts',
@@ -353,7 +353,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   ...[
     'apps/web/src/features/church-settings/',
-    'apps/web/src/routes/app/_active-church/church-settings',
+    'apps/web/src/routes/app/_active-church/church-identity',
     'apps/server/src/api/controllers/church-settings-controller.ts',
     'apps/server/src/api/dtos/church-settings.dto.ts',
     'apps/server/src/application/db-church-settings-manager.ts',
@@ -363,7 +363,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/server/src/infrastructure/storage/',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
-    specPaths: CHURCH_SETTINGS_JOURNEY_SPEC_PATHS,
+    specPaths: CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
   })),
   ...[
     'apps/web/src/features/public-church/',
@@ -393,7 +393,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: [
-      ...CHURCH_SETTINGS_JOURNEY_SPEC_PATHS,
+      ...CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
       ...PUBLIC_CHURCH_PROFILE_SPEC_PATHS,
     ],
   })),
@@ -516,14 +516,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       ...SCHEDULE_LIST_SPEC_PATHS,
     ],
   },
-  // J4 (#667): the Invitations page (list and Invite dialog) and the list
+  // J4 (#667): Pessoas → Convites (list and Invite dialog) and the list
   // controller the invited leader and Volunteer journey drives.
   {
     sourcePathPrefix: 'apps/web/src/features/invitations/',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/web/src/routes/app/_active-church/invitations/',
+    sourcePathPrefix:
+      'apps/web/src/routes/app/_active-church/people/invitations',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {

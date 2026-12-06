@@ -76,11 +76,18 @@ export interface TransferDigest {
   recipientUserIds: UserId[];
 }
 
+export interface TransferGrantedMembership {
+  ministryId: MinistryId;
+  ministryMembershipId: string;
+}
+
 export type ExecuteVolunteerTransferOutcome =
   | {
       kind: 'transferred';
       result: VolunteerTransferResult;
       digests: TransferDigest[];
+      /** The destination Ministry Membership the transfer granted. */
+      grantedMembership: TransferGrantedMembership;
     }
   | { kind: 'already-transferred'; result: VolunteerTransferResult }
   | { kind: 'terminal-failure'; reason: 'INVITATION_UNAVAILABLE' };

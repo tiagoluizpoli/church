@@ -1,3 +1,4 @@
+import '@/shared/components/kind-chip.css';
 import './home-dash.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
@@ -100,16 +101,16 @@ function PlainWelcome({ churchId }: PlainWelcomeProps) {
   );
 }
 
-/** Home's sections, in the sidebar's order and with its names, so each block says whose work it is. */
+/** Home's own sections, order and names, so each block says whose work it is. */
 const ROLE_LOOK: Record<HomeRole, RoleLook> = {
   serving: {
     Icon: HandHeart,
-    title: m.nav_group_serving,
+    title: m.home_role_serving_title,
     hint: () => m.home_role_serving_hint(),
   },
   scheduling: {
     Icon: CalendarRange,
-    title: m.nav_group_scheduling,
+    title: m.home_role_scheduling_title,
     hint: (churchWide) =>
       churchWide
         ? m.home_role_scheduling_hint_admin()
@@ -117,7 +118,7 @@ const ROLE_LOOK: Record<HomeRole, RoleLook> = {
   },
   church: {
     Icon: Church,
-    title: m.nav_group_church,
+    title: m.home_role_church_title,
     hint: () => m.home_role_church_hint(),
   },
 };
@@ -187,9 +188,9 @@ function useClearStaleLeadershipScope(capacities: HomeCapacities | null) {
 
 /**
  * Home (`/app`): the common entry. Widgets mount by additive capacity and are
- * grouped into the caller's roles (Servindo, Liderança, Igreja, as in the
- * sidebar), each section titled when the caller holds more than one, so an
- * admin who serves can tell their own shifts from the Church's work. The
+ * grouped into the caller's roles (Servindo, Liderança, Igreja, Home's own
+ * order and names), each section titled when the caller holds more than one,
+ * so an admin who serves can tell their own shifts from the Church's work. The
  * Priority shows in the section it belongs to. A plain Church Member sees a
  * neutral welcome only after the capability read succeeded.
  */

@@ -5,6 +5,7 @@ import type {
   VolunteerId,
 } from '../../branded-ids';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
+import type { IAvailabilityOpener } from '@/domain/contracts/application/availability-opener';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
 import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
@@ -91,6 +92,7 @@ export interface DbVolunteerTransferManagerDependencies {
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
+  availabilityOpener: IAvailabilityOpener;
 }
 
 export type ResolvedTransferContext =

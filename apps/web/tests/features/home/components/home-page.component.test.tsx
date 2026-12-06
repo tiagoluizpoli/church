@@ -460,6 +460,7 @@ describe('HomePage', () => {
         {
           id: notificationId,
           kind: 'event_cancelled',
+          category: 'events',
           data: {
             cycleId: notificationId,
             eventId: notificationId,

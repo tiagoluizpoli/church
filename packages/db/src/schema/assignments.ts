@@ -59,6 +59,7 @@ export const assignment = pgTable(
       table.volunteerId,
     ),
     index('assignment_shift_requirement_idx').on(table.shiftRequirementId),
+    index('assignment_participation_idx').on(table.participationId),
     // Partial: a volunteer may hold only one ACTIVE assignment per Shift.
     // Cancelled rows are excluded so a volunteer can be re-assigned
     // (or substituted in) after the same Shift was cancelled for them.
@@ -94,6 +95,7 @@ export const unavailableShift = pgTable(
       table.availabilityCheckId,
       table.shiftId,
     ),
+    index('unavailable_shift_shift_idx').on(table.shiftId),
   ],
 );
 

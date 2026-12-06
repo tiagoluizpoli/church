@@ -1,5 +1,6 @@
 import {
   date,
+  index,
   pgTable,
   timestamp,
   uniqueIndex,
@@ -80,5 +81,7 @@ export const availabilityCheck = pgTable(
       table.cycleId,
       table.ministryMembershipId,
     ),
+    // A membership's checks across Cycles (#1487 P12).
+    index('availability_check_membership_idx').on(table.ministryMembershipId),
   ],
 );

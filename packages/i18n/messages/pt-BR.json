@@ -678,6 +678,7 @@
   "ministry_members_column_roles": "Funções",
   "ministry_members_column_level": "Entra como",
   "ministry_members_you": "você",
+  "ministry_members_more_roles": "+{count}",
   "ministry_members_no_roles": "Sem função",
   "ministry_members_empty": "Ninguém neste ministério ainda.",
   "ministry_members_empty_filtered": "Ninguém deste ministério com esses filtros.",

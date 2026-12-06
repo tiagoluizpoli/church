@@ -5,6 +5,11 @@ export interface MinistryMemberProps {
   member: ListMinistryMembers200ItemsItem;
 }
 
+export interface MinistryMemberRolesProps extends MinistryMemberProps {
+  /** Desktop row: the first Roles, then "+N" for the rest, on one line. */
+  oneLine?: boolean;
+}
+
 export interface MinistryMembersRole {
   id: string;
   name: string;

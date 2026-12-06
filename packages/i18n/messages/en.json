@@ -678,6 +678,7 @@
   "ministry_members_column_roles": "Roles",
   "ministry_members_column_level": "Joins as",
   "ministry_members_you": "you",
+  "ministry_members_more_roles": "+{count}",
   "ministry_members_no_roles": "No role",
   "ministry_members_empty": "No one in this Ministry yet.",
   "ministry_members_empty_filtered": "No one in this Ministry matches these filters.",

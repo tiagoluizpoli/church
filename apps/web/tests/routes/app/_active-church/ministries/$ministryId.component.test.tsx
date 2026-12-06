@@ -723,6 +723,37 @@ describe('/app/ministries/$ministryId/members', () => {
     expect(router.state.location.search).toEqual({ search: 'ana' });
   });
 
+  it('keeps a desktop row on one line: two Role badges, then +N naming the rest', async () => {
+    asAdmin();
+    listMinistryMembers.mockResolvedValue(
+      membersPage({
+        items: [
+          member({
+            id: 'm-ana',
+            name: 'Ana Souza',
+            roles: [
+              { id: 'r-1', name: 'Baixo', archived: false },
+              { id: 'r-2', name: 'Vocal', archived: false },
+              { id: 'r-3', name: 'Guitarra', archived: false },
+              { id: 'r-4', name: 'Teclado', archived: true },
+            ],
+          }),
+        ],
+      }),
+    );
+    renderWorkspace('/members');
+
+    const table = await membersTable();
+    const [row] = within(table).getAllByRole('row').slice(1) as [HTMLElement];
+    expect(within(row).getByText('Baixo')).toBeVisible();
+    expect(within(row).getByText('Vocal')).toBeVisible();
+    expect(within(row).getByText('+2')).toBeVisible();
+    expect(
+      within(row).getByText(`Guitarra, Teclado · ${m.people_role_archived()}`),
+    ).toHaveClass('sr-only');
+    expect(within(row).queryByText('Guitarra')).toBeNull();
+  });
+
   it('sends the level and Role filters to the server, offering the active Roles', async () => {
     asAdmin();
     listMinistryRoles.mockResolvedValue({

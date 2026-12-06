@@ -248,6 +248,7 @@ function createRepos(): Repos {
     listScheduleRows: vi.fn(),
     countCurrentSchedulesByStage: vi.fn(),
     listScheduleServingStates: vi.fn(),
+    listPublishedScheduleCycles: vi.fn(),
     countScheduleLateMarks: vi.fn(),
     countScheduleOpenSwapRequests: vi.fn(),
     countScheduleGaps: vi.fn(),

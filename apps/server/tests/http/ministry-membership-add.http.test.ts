@@ -1002,6 +1002,48 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
     });
   });
 
+  it('names every published Schedule earliest Cycle first, and none still partly assigning', async () => {
+    const may = await publishedSchedule('Maio', '2027-05-01', '2027-05-30');
+    const april = await publishedSchedule('Abril', '2027-04-01', '2027-04-25');
+    const june = await publishedSchedule('Junho', '2027-06-01', '2027-06-27');
+    const lateEvent = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: june.id,
+      title: 'Culto Junho 2',
+      start: parseInstant({ value: '2027-06-13T09:00:00.000Z' }),
+      end: parseInstant({ value: '2027-06-13T11:00:00.000Z' }),
+      status: 'scheduled',
+    });
+    const lateBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: lateEvent.id,
+      start: parseInstant({ value: '2027-06-13T09:00:00.000Z' }),
+      end: parseInstant({ value: '2027-06-13T11:00:00.000Z' }),
+    });
+    await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      eventId: lateEvent.id,
+      state: 'assigning',
+      eventTimeBlockIds: [lateBlock.id],
+    });
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
+      publishedSchedules: [
+        { cycleId: april.id, cycleName: 'Abril' },
+        { cycleId: may.id, cycleName: 'Maio' },
+      ],
+    });
+  });
+
   it('opens the check of a ChurchAdmin who adds themselves, telling no one', async () => {
     const { cycle } = await schedule();
 

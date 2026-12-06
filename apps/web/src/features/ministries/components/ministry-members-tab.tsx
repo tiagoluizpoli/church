@@ -1,18 +1,19 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { AddMinistryMemberDialog } from './add-ministry-member-dialog';
+import { MinistryMemberActions } from './ministry-member-actions';
 import type {
   MinistryMemberProps,
   MinistryMemberRolesProps,
+  MinistryMemberRowProps,
   MinistryMembersFilterBarProps,
   MinistryMembersTabProps,
 } from './ministry-members-tab.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
@@ -116,40 +117,28 @@ function MemberRoles({ member, oneLine = false }: MinistryMemberRolesProps) {
   );
 }
 
-function MemberAction({ member }: MinistryMemberProps) {
+function MemberCard({ ministryId, member }: MinistryMemberRowProps) {
   return (
-    <Link
-      to="/app/people/$memberId"
-      params={{ memberId: member.id }}
-      aria-label={m.people_view_label({ name: member.name })}
-      className={buttonVariants({ variant: 'outline', size: 'xs' })}
-    >
-      {m.people_view()}
-    </Link>
-  );
-}
-
-function MemberCard({ member }: MinistryMemberProps) {
-  return (
-    <Link
-      to="/app/people/$memberId"
-      params={{ memberId: member.id }}
-      className="surface-subtle workspace-panel flex min-h-11 items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <div className="min-w-0 flex-1 space-y-2">
+    <div className="surface-subtle workspace-panel flex min-h-11 items-start gap-2">
+      {/* The card body opens the person; the actions sit beside it, never inside the link. */}
+      <Link
+        to="/app/people/$memberId"
+        params={{ memberId: member.id }}
+        className="min-w-0 flex-1 space-y-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <MemberName member={member} />
         <p className="break-all text-muted-foreground text-sm">
           {member.email}
         </p>
         <p className="text-sm">{levelLabel(member.ministryAccessLevel)}</p>
         <MemberRoles member={member} />
-      </div>
-      {/* The whole card opens the person; the chevron says so. */}
-      <ChevronRight
-        aria-hidden="true"
-        className="size-5 shrink-0 text-muted-foreground"
+      </Link>
+      <MinistryMemberActions
+        ministryId={ministryId}
+        member={member}
+        view={false}
       />
-    </Link>
+    </div>
   );
 }
 
@@ -395,10 +384,17 @@ export function MinistryMembersTab({
                     </span>
                   );
                 if (column.id === 'actions')
-                  return <MemberAction member={item} />;
+                  return (
+                    <MinistryMemberActions
+                      ministryId={ministryId}
+                      member={item}
+                    />
+                  );
                 return null;
               }}
-              renderMobileCard={({ item }) => <MemberCard member={item} />}
+              renderMobileCard={({ item }) => (
+                <MemberCard ministryId={ministryId} member={item} />
+              )}
             />
             {query.isFetchNextPageError ? (
               <Alert variant="destructive">

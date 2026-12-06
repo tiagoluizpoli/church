@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { AddMinistryMemberDialog } from './add-ministry-member-dialog';
 import type {
   MinistryMemberProps,
@@ -35,9 +35,9 @@ import {
 import { useMinistry } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { cn } from '@/lib/utils';
+import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 
 const ANY = 'any';
-const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
@@ -158,38 +158,14 @@ function FilterBar({
   roles,
   onChange,
 }: MinistryMembersFilterBarProps) {
-  const committed = filters.search ?? '';
-  const [search, setSearch] = useState(committed);
-  const [syncedSearch, setSyncedSearch] = useState(committed);
-  // A URL change from outside (clear filters, back/forward) replaces the typed text; our own commit keeps it as typed.
-  if (committed !== syncedSearch) {
-    setSyncedSearch(committed);
-    if (committed !== search.trim()) setSearch(committed);
-  }
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // The latest filters and handler, so a pending debounce never applies stale ones.
-  const latest = useRef({ filters, onChange });
-  latest.current = { filters, onChange };
-  const trimmed = search.trim();
-  const commitSearch = () => {
-    clearTimeout(timer.current);
-    latest.current.onChange({
-      ...latest.current.filters,
-      search: trimmed || undefined,
-    });
-  };
-  useEffect(() => {
-    if (trimmed === committed) return;
-    timer.current = setTimeout(
-      () =>
-        latest.current.onChange({
-          ...latest.current.filters,
-          search: trimmed || undefined,
-        }),
-      SEARCH_DEBOUNCE_MS,
-    );
-    return () => clearTimeout(timer.current);
-  }, [trimmed, committed]);
+  const {
+    search,
+    setSearch,
+    commitNow: commitSearch,
+  } = useDebouncedSearch({
+    committed: filters.search ?? '',
+    onCommit: ({ search }) => onChange({ ...filters, search }),
+  });
   return (
     <form
       aria-label={m.ministry_members_filters_label()}

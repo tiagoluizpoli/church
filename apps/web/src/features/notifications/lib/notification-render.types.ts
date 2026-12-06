@@ -20,7 +20,8 @@ export interface FormatShiftLineInput {
 export type NotificationDetailLabel = 'added' | 'removed' | 'changed';
 
 export interface NotificationDetailLine {
-  label?: NotificationDetailLabel;
+  /** Which coloured label the line carries: what happened to it. */
+  change?: NotificationDetailLabel;
   text: string;
 }
 

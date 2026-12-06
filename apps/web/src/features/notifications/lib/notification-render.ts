@@ -116,11 +116,11 @@ function notificationWords(
       const details = data.changes.map((change): NotificationDetailLine => {
         if (change.kind === 'moved') {
           return {
-            label: 'changed',
+            change: 'changed',
             text: `${format(change.before)} → ${format(change.after)}`,
           };
         }
-        return { label: change.kind, text: format(change.assignment) };
+        return { change: change.kind, text: format(change.assignment) };
       });
       return {
         title: m.notification_schedule_updated_title({
@@ -180,7 +180,7 @@ function notificationWords(
         title: eventCancelledTitle({ ...data, timeZone: data.churchTimezone }),
         summary: m.notification_event_cancelled_body(),
         details: data.shifts.map((shift) => ({
-          label: 'removed' as const,
+          change: 'removed' as const,
           text: formatShiftLine({
             // Hidden: the Volunteer's own Ministry and Role, nothing of the Event.
             shift: data.hidden
@@ -472,7 +472,7 @@ function eventChangedWords(data: EventChangedData): NotificationWords {
       summary: when,
       details: change.impacts.map(
         ({ ministryName, volunteerCount: count }) => ({
-          label: 'removed' as const,
+          change: 'removed' as const,
           text: pluralMessage({
             count,
             one: () =>
@@ -512,7 +512,7 @@ function eventChangedWords(data: EventChangedData): NotificationWords {
           }),
       }),
       details: change.impacts.map((impact) => ({
-        label: 'changed' as const,
+        change: 'changed' as const,
         text: eventMoveImpactLine(impact),
       })),
     };
@@ -525,7 +525,7 @@ function eventChangedWords(data: EventChangedData): NotificationWords {
     summary: m.notification_event_changed_add_body({ adminName, when }),
     details: [
       {
-        label: 'added',
+        change: 'added',
         text: pluralMessage({
           count: ministries.length,
           one: () => m.notification_event_changed_ministries_one(ministryList),

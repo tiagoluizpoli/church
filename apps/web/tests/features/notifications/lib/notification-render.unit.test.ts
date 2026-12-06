@@ -288,9 +288,9 @@ describe('retained scheduling Notifications', () => {
     );
     // Added, removed and moved land on the three labels; no covered tag.
     expect(rendered.details).toEqual([
-      { label: 'added', text: vigil },
-      { label: 'removed', text: service },
-      { label: 'changed', text: `${service} → ${vigil}` },
+      { change: 'added', text: vigil },
+      { change: 'removed', text: service },
+      { change: 'changed', text: `${service} → ${vigil}` },
     ]);
     expect(resolveNotificationDestination(item).target).toEqual({
       to: '/app/my-schedule',
@@ -446,7 +446,7 @@ describe('Event changed Notification (N10 add)', () => {
     expect(summary).toContain('Ana adicionou em');
     expect(summary).toContain('19:00–21:00');
     expect(details).toEqual([
-      { label: 'added', text: 'Seu ministério: Louvor' },
+      { change: 'added', text: 'Seu ministério: Louvor' },
     ]);
   });
 
@@ -532,10 +532,10 @@ describe('Event changed Notification (N10 add)', () => {
     expect(summary).toContain('1 dos seus voluntários foi afetado');
     expect(details).toEqual([
       {
-        label: 'changed',
+        change: 'changed',
         text: `Louvor: 1 voluntário afetado · ${m.prepare_answers_coverage_note({}, { locale: 'pt-BR' })}`,
       },
-      { label: 'changed', text: 'Recepção: 0 voluntários afetados' },
+      { change: 'changed', text: 'Recepção: 0 voluntários afetados' },
     ]);
   });
 });
@@ -565,11 +565,11 @@ describe('Event cancelled Notifications (N9 and N10 cancel)', () => {
     expect(summary).toBe('Por isso você não serve mais em:');
     expect(details).toEqual([
       {
-        label: 'removed',
+        change: 'removed',
         text: 'qui 24 dez · 23:30–01:00 · Vigília de Natal · Violão · Palco',
       },
       {
-        label: 'removed',
+        change: 'removed',
         text: 'sáb 26 dez · 09:00–10:00 · Culto · Voz · Coro',
       },
     ]);
@@ -621,11 +621,11 @@ describe('Event cancelled Notifications (N9 and N10 cancel)', () => {
     expect(summary).toContain('19:00–21:00');
     expect(details).toEqual([
       {
-        label: 'removed',
+        change: 'removed',
         text: 'Louvor: Ana cancelou. 1 dos seus voluntários foi avisado.',
       },
       {
-        label: 'removed',
+        change: 'removed',
         text: 'Recepção: Ana cancelou. 0 dos seus voluntários foram avisados.',
       },
     ]);
@@ -897,7 +897,7 @@ describe('Notices about a hidden Event', () => {
     overwriteGetLocale(() => 'en');
 
     expect(renderNotification(n9({})).details).toEqual([
-      { label: 'removed', text: 'Thu 24 Dec · 23:30–01:00 · Som · Violão' },
+      { change: 'removed', text: 'Thu 24 Dec · 23:30–01:00 · Som · Violão' },
     ]);
   });
 

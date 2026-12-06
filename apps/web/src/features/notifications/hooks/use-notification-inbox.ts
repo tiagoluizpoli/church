@@ -48,8 +48,8 @@ function mapNotificationItem({
   // shortcut: the page shows the words as one text until #1480 rebuilds it.
   const body = [
     summary,
-    ...details.map(({ label, text }) =>
-      label ? `${DETAIL_LABEL[label]()}: ${text}` : text,
+    ...details.map(({ change, text }) =>
+      change ? `${DETAIL_LABEL[change]()}: ${text}` : text,
     ),
     ...(message ? [message] : []),
   ].join('\n');

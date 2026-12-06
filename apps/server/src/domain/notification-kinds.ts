@@ -461,6 +461,19 @@ export function notificationCategoryOf({
   return notificationKindCategories[kind];
 }
 
+export interface NotificationKindsInInput {
+  category: NotificationCategory;
+}
+
+/** The kinds a category files, for filtering the inbox by it. */
+export function notificationKindsIn({
+  category,
+}: NotificationKindsInInput): NotificationKind[] {
+  return (Object.keys(notificationKindCategories) as NotificationKind[]).filter(
+    (kind) => notificationKindCategories[kind] === category,
+  );
+}
+
 /** A kind's frozen data, handed to its Ministry id reader. */
 export interface NotificationDataInput<K extends NotificationKind> {
   data: NotificationDataOf<K>;

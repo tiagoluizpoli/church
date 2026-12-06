@@ -1,4 +1,4 @@
-import { fromDate, instantSchema } from '@church/time';
+import { calendarDaySchema, fromDate, instantSchema } from '@church/time';
 import { z } from 'zod';
 import type { MemberNotificationPage } from '../../domain/contracts/application/notification-manager';
 import type { Notification } from '../../domain/entities/notification';
@@ -21,7 +21,7 @@ import {
   swapRequestNotificationDataSchema,
   swapRequestPlacedNotificationDataSchema,
 } from '../../domain/notification-kinds';
-import { idSchema, notificationIdSchema } from './id.dto';
+import { idSchema, ministryIdSchema, notificationIdSchema } from './id.dto';
 
 /** The inbox group a kind is filed under, derived from it when read. */
 const notificationCategorySchema = z.enum(NOTIFICATION_CATEGORY_OPTIONS);
@@ -166,6 +166,16 @@ export const memberNotificationsQuerystringSchema = z.object({
       message: 'Invalid cursor',
     })
     .optional(),
+  unread: z.stringbool().optional(),
+  category: notificationCategorySchema.optional(),
+  ministryId: ministryIdSchema.optional(),
+  /** Church-local calendar days, inclusive. */
+  from: calendarDaySchema.optional(),
+  to: calendarDaySchema.optional(),
+});
+
+export const notificationMinistryOptionsResponseSchema = z.object({
+  items: z.array(z.object({ id: idSchema, name: z.string() })),
 });
 
 export const memberNotificationParamsSchema = z.object({

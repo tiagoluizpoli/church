@@ -27,10 +27,8 @@ import type {
   FilterBarProps,
   SchedulesListPageProps,
 } from '@/features/scheduling/components/prepare/schedules-list-page.types';
-import {
-  type ScheduleFilters,
-  useScheduleList,
-} from '@/features/scheduling/hooks/use-schedule';
+import { useScheduleList } from '@/features/scheduling/hooks/use-schedule';
+import type { ScheduleFilters } from '@/features/scheduling/hooks/use-schedule.types';
 import {
   type ListSchedules200SchedulesItem,
   ListSchedulesPeriod,

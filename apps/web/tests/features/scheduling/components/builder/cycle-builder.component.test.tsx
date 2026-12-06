@@ -2148,3 +2148,50 @@ describe('Swap requests on the board', () => {
     });
   });
 });
+
+describe('Board stability', () => {
+  it("keeps a chip's picker open when the refetch brings its reassigned spot under a new id", async () => {
+    const data = boardData({});
+    const { rerender } = renderWithProviders(
+      <CycleBuilder
+        data={data}
+        selectedDates={[]}
+        onSelectedDatesChange={vi.fn()}
+        cycleId="cycle-1"
+        ministryId="ministry-1"
+        cycleStartDate="2026-08-01"
+        cycleEndDate="2026-08-31"
+        createAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+        deleteAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+        reassignAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+        moveAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+      />,
+    );
+    await userEvent.click(screen.getByTestId('assignment-chip'));
+    expect(await screen.findByTestId('assignment-picker')).toBeVisible();
+
+    // A reassign replaces the Assignment: the server's row for the same spot has a new id.
+    const replaced = { ...existingAssignment, id: 'assignment-2' };
+    const refetched = structuredClone(data);
+    refetched.assignments = [replaced];
+    refetched.events[0].eventTimeBlocks[0].shifts[0].assignments = [replaced];
+    rerender(
+      <CycleBuilder
+        data={refetched}
+        selectedDates={[]}
+        onSelectedDatesChange={vi.fn()}
+        cycleId="cycle-1"
+        ministryId="ministry-1"
+        cycleStartDate="2026-08-01"
+        cycleEndDate="2026-08-31"
+        createAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+        deleteAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+        reassignAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+        moveAssignment={{ isPending: false, mutateAsync: vi.fn() }}
+      />,
+    );
+
+    expect(screen.getByTestId('cycle-assignment-assignment-2')).toBeVisible();
+    expect(screen.getByTestId('assignment-picker')).toBeVisible();
+  });
+});

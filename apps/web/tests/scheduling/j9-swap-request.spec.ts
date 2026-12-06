@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { expect, type Page, test } from '@playwright/test';
+import { E2E_UNDO_WINDOW_SECONDS } from '../../../../tooling/env/e2e-environment';
 import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
 import {
   assignBuilderPath,
@@ -11,6 +12,12 @@ import { loadSwapRequestJourney } from '@/tests/fixtures/journeys/swap-request';
 
 const SERVER_URL = requiredE2eUrl({ variable: 'VITE_SERVER_URL' });
 const locale = { locale: 'pt-BR' } as const;
+/** The server's default outbox poll (OUTBOX_POLL_INTERVAL_MS), unset for e2e. */
+const OUTBOX_POLL_MS = 5_000;
+const SLACK_MS = 4_000;
+/** A held Notification is due at the window's end and sent on the next drain. */
+const HELD_NOTIFICATION_TIMEOUT_MS =
+  Number(E2E_UNDO_WINDOW_SECONDS) * 1_000 + OUTBOX_POLL_MS + SLACK_MS;
 
 interface OpenNotificationInput {
   page: Page;
@@ -35,7 +42,7 @@ async function openBellNotification({
         const body = await response.json();
         return body.items.some((item: { kind: string }) => item.kind === kind);
       },
-      { timeout: 20_000 },
+      { timeout: HELD_NOTIFICATION_TIMEOUT_MS },
     )
     .toBe(true);
   await page.reload();

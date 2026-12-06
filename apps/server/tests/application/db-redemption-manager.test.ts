@@ -211,6 +211,7 @@ function createHarness({
         open: vi.fn().mockResolvedValue({ schedules: [] }),
         lockAskingSchedule: vi.fn(),
         lockMinistrySchedules: vi.fn().mockResolvedValue(undefined),
+        listPublishedSchedules: vi.fn().mockResolvedValue([]),
       },
     }),
     recordChurchOnlyPartialAcceptance,

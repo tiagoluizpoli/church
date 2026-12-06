@@ -903,6 +903,105 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
     expect(enqueuedKinds()).toEqual(['ministry_added']);
   });
 
+  /** The one `ministry_added` enqueued, its data as stored. */
+  const addedData = () =>
+    notifications.enqueue.mock.calls.find(
+      ([call]) => call.kind === 'ministry_added',
+    )?.[0].data;
+
+  /** A Worship Schedule of its own Cycle, published, with no Shift. */
+  async function publishedSchedule(name: string, from: string, to: string) {
+    const cycle = await buildCycle({
+      db,
+      churchId: CHURCH_A,
+      name,
+      startDate: from as never,
+      endDate: to as never,
+      state: 'sent',
+    });
+    const event = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: cycle.id,
+      title: `Culto ${name}`,
+      start: parseInstant({ value: `${from}T09:00:00.000Z` }),
+      end: parseInstant({ value: `${from}T11:00:00.000Z` }),
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: event.id,
+      start: parseInstant({ value: `${from}T09:00:00.000Z` }),
+      end: parseInstant({ value: `${from}T11:00:00.000Z` }),
+    });
+    await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      eventId: event.id,
+      state: 'published',
+      eventTimeBlockIds: [block.id],
+    });
+    return cycle;
+  }
+
+  it('names the check the add opened in the added Notification', async () => {
+    const { cycle } = await schedule();
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    const [check] = await checksOf(res.json().membershipId);
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
+      openChecks: [
+        { cycleId: cycle.id, cycleName: 'Março', checkId: check?.id },
+      ],
+    });
+  });
+
+  it('names a published Schedule of a Cycle not ended, and none of an ended one', async () => {
+    const { cycle, participation } = await schedule();
+    await db
+      .update(ministryParticipation)
+      .set({ state: 'published' })
+      .where(eq(ministryParticipation.id, participation.id));
+    await publishedSchedule('Outubro', '2026-10-01', '2026-10-25');
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
+      publishedSchedules: [{ cycleId: cycle.id, cycleName: 'Março' }],
+    });
+  });
+
+  it('names both an open check and a published Schedule, earliest Cycle first', async () => {
+    const { cycle: march } = await schedule();
+    const november = await publishedSchedule(
+      'Novembro',
+      '2026-11-01',
+      '2026-11-29',
+    );
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    const [check] = await checksOf(res.json().membershipId);
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
+      openChecks: [
+        { cycleId: march.id, cycleName: 'Março', checkId: check?.id },
+      ],
+      publishedSchedules: [{ cycleId: november.id, cycleName: 'Novembro' }],
+    });
+  });
+
   it('opens the check of a ChurchAdmin who adds themselves, telling no one', async () => {
     const { cycle } = await schedule();
 
@@ -986,6 +1085,11 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       shiftCount: 1,
     });
     expect(enqueuedKinds()).toEqual(['ministry_added']);
+    expect(addedData()).toMatchObject({
+      openChecks: [
+        { cycleId: cycle.id, cycleName: 'Março', checkId: earlier.id },
+      ],
+    });
   });
 
   describe('when a Publish or an Ask overlaps', () => {

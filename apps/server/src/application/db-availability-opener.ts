@@ -1,13 +1,22 @@
-import { now, toDate, today } from '@church/time';
+import {
+  compareCalendarDays,
+  now,
+  parseTimeOfDay,
+  toDate,
+  today,
+  toInstant,
+} from '@church/time';
 import type {
   AskingScheduleLock,
   DbAvailabilityOpenerDependencies,
   IAvailabilityOpener,
+  ListPublishedSchedulesInput,
   LockAskingScheduleInput,
   LockMinistrySchedulesForOpenerInput,
   OpenAvailabilityInput,
   OpenAvailabilityResult,
   OpenedCheck,
+  PublishedScheduleCycle,
   ScheduleOpening,
   SettleScheduleInput,
 } from '../domain/contracts/application/availability-opener';
@@ -16,6 +25,7 @@ import type { ChurchRepository } from '../domain/contracts/infrastructure/church
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { scheduleAskingRefusal } from '../domain/services/scheduling/schedule-asking';
 
 export class DbAvailabilityOpener implements IAvailabilityOpener {
@@ -65,7 +75,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     const schedules: ScheduleOpening[] = [];
     // In Cycle id order, the one lock order every caller keeps.
     for (const askedCycleId of cycleIds) {
-      const { refusal } = await this.lockAskingSchedule({
+      const { refusal, cycleName } = await this.lockAskingSchedule({
         churchId,
         ministryId,
         cycleId: askedCycleId,
@@ -80,6 +90,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
           churchId,
           ministryId,
           cycleId: askedCycleId,
+          cycleName,
           ministryMembershipIds: membershipIds,
           path,
           asking: !refusal,
@@ -123,7 +134,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
       servingStates: servingRows.map(({ state }) => state),
       asked: askRecord !== null,
     });
-    return { refusal, askRecord };
+    return { cycleName: cycle.name, refusal, askRecord };
   }
 
   async lockMinistrySchedules({
@@ -144,11 +155,61 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     });
   }
 
+  async listPublishedSchedules({
+    churchId,
+    ministryId,
+    tx,
+  }: ListPublishedSchedulesInput): Promise<PublishedScheduleCycle[]> {
+    const { timezone: timeZone } = await this.churchRepository.getById({
+      id: churchId,
+      tx,
+    });
+    const churchToday = today({ instant: now(), timeZone });
+    // Every Cycle whose last day is today or later, at the Church's today.
+    const cycles = await this.cycleRepository.list({
+      churchId,
+      from: toDate({
+        instant: toInstant({
+          day: churchToday,
+          time: parseTimeOfDay({ value: '00:00' }),
+          timeZone: 'UTC',
+        }),
+      }),
+      tx,
+    });
+    if (cycles.length === 0) return [];
+    const servingRows =
+      await this.participationRepository.listScheduleServingStates({
+        churchId,
+        ministryIds: [ministryId],
+        cycleIds: cycles.map(({ id }) => id),
+        tx,
+      });
+    return cycles
+      .filter(
+        ({ id }) =>
+          deriveScheduleStage({
+            servingStates: servingRows
+              .filter((row) => row.cycleId === id)
+              .map(({ state }) => state),
+          }) === 'published',
+      )
+      .sort(
+        (left, right) =>
+          compareCalendarDays({
+            left: left.startDate,
+            right: right.startDate,
+          }) || left.id.localeCompare(right.id),
+      )
+      .map(({ id, name }) => ({ cycleId: id, cycleName: name }));
+  }
+
   /** Brings one Schedule's checks in line with eligibility. */
   private async settleSchedule({
     churchId,
     ministryId,
     cycleId,
+    cycleName,
     ministryMembershipIds,
     path,
     asking,
@@ -237,6 +298,7 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
 
     return {
       cycleId,
+      cycleName,
       created: created.map<OpenedCheck>((check) => ({
         checkId: check.id,
         ministryMembershipId: check.ministryMembershipId,

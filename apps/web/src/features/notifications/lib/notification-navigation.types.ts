@@ -5,6 +5,10 @@ export type NotificationNavigationTarget =
   | { to: '/app' }
   | { to: '/app/my-schedule' }
   | { to: '/app/my-schedule/$assignmentId'; params: { assignmentId: string } }
+  | {
+      to: '/app/my-schedule/$ministryId/$cycleId';
+      params: { ministryId: string; cycleId: string };
+    }
   | { to: '/app/availability' }
   | { to: '/app/availability/$checkId'; params: { checkId: string } }
   | {
@@ -29,6 +33,12 @@ export interface NotificationDestination {
   target: NotificationNavigationTarget;
   /** The notification had no destination this build can resolve. */
   isFallback: boolean;
+}
+
+/** One line of a Notification that opens a place of its own. */
+export interface NotificationLink {
+  label: string;
+  target: NotificationNavigationTarget;
 }
 
 export interface OpenNotificationDestinationInput {

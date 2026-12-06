@@ -364,6 +364,7 @@ describe('availability opener', () => {
       expect.arrayContaining([
         {
           cycleId: september,
+          cycleName: 'September 2026',
           created: [await createdCheck(memberships.lena, september)],
           reopened: [
             { checkId: RUI_CHECK, ministryMembershipId: memberships.rui },
@@ -374,6 +375,7 @@ describe('availability opener', () => {
         },
         {
           cycleId: october,
+          cycleName: 'October 2026',
           created: byMembership([
             await createdCheck(memberships.ana, october),
             await createdCheck(memberships.lena, october),
@@ -472,12 +474,14 @@ describe('availability opener', () => {
       expect.arrayContaining([
         {
           cycleId: september,
+          cycleName: 'September 2026',
           created: [await createdCheck(memberships.lena, september)],
           reopened: [],
           withdrawn: [],
         },
         {
           cycleId: october,
+          cycleName: 'October 2026',
           created: byMembership([
             await createdCheck(memberships.ana, october),
             await createdCheck(memberships.lena, october),
@@ -512,6 +516,7 @@ describe('availability opener', () => {
     expect(result.schedules).toEqual([
       {
         cycleId: september,
+        cycleName: 'September 2026',
         created: [await createdCheck(memberships.lena, september)],
         reopened: [],
         withdrawn: [],

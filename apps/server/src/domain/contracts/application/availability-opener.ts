@@ -53,6 +53,7 @@ export interface OpenedCheck {
 /** What the opener did in one still-asking Schedule; each list in no set order. */
 export interface ScheduleOpening {
   cycleId: CycleId;
+  cycleName: string;
   created: OpenedCheck[];
   /** Withdrawn checks back to not confirmed yet, their answers kept. */
   reopened: OpenedCheck[];
@@ -77,6 +78,7 @@ export interface LockAskingScheduleInput {
 }
 
 export interface AskingScheduleLock {
+  cycleName: string;
   /** Why the Schedule is not asking; null while it is. */
   refusal: ScheduleAskRefusal | null;
   /** The Schedule's ask record; null until it is asked. */
@@ -89,10 +91,23 @@ export interface LockMinistrySchedulesForOpenerInput {
   tx: TransactionContext;
 }
 
+export interface ListPublishedSchedulesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
+/** A Schedule of the Ministry at the published stage, in a Cycle not ended. */
+export interface PublishedScheduleCycle {
+  cycleId: CycleId;
+  cycleName: string;
+}
+
 export interface SettleScheduleInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   cycleId: CycleId;
+  cycleName: string;
   ministryMembershipIds: string[];
   path: AvailabilityOpenerPath;
   /** False on a published Schedule: only `settle`'s withdrawal applies. */
@@ -145,6 +160,14 @@ export interface IAvailabilityOpener {
   lockMinistrySchedules(
     input: LockMinistrySchedulesForOpenerInput,
   ): Promise<void>;
+  /**
+   * The Ministry's Schedules at the published stage whose Cycle has not
+   * ended in the Church Timezone, earliest Cycle first. Read under the
+   * Schedule locks `lockMinistrySchedules` took, it agrees with `open`.
+   */
+  listPublishedSchedules(
+    input: ListPublishedSchedulesInput,
+  ): Promise<PublishedScheduleCycle[]>;
 }
 
 export interface DbAvailabilityOpenerDependencies {

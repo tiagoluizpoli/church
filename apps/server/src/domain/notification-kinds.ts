@@ -162,19 +162,44 @@ export const swapRequestPlacedNotificationDataSchema = z.object({
   message: z.string().optional(),
 });
 
+/** An availability check an add opened or reopened for the recipient. */
+const ministryAddedOpenCheckSchema = z.object({
+  cycleId: z.uuid(),
+  cycleName: z.string(),
+  checkId: z.uuid(),
+});
+
+/** A published Schedule of the Ministry in a Cycle that had not ended. */
+const ministryAddedPublishedScheduleSchema = z.object({
+  cycleId: z.uuid(),
+  cycleName: z.string(),
+});
+
+/**
+ * What was open for the recipient in the Ministry when the add committed.
+ * Optional: rows stored before them render no open lines.
+ */
+const ministryAddedOpenSchema = z.object({
+  openChecks: z.array(ministryAddedOpenCheckSchema).optional(),
+  publishedSchedules: z.array(ministryAddedPublishedScheduleSchema).optional(),
+});
+
 /**
  * A ChurchAdmin or leader added the recipient to a Ministry. Every display
  * fact is resolved at delivery and frozen there: the Ministry and adder
  * names, and the membership's level and Role names (by name), as they stand.
+ * The open lists are resolved when the add commits and carried as enqueued.
  */
-export const ministryAddedNotificationDataSchema = z.object({
-  membershipId: z.uuid(),
-  ministryId: z.uuid(),
-  ministryName: z.string(),
-  actorName: z.string(),
-  ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
-  roleNames: z.array(z.string()),
-});
+export const ministryAddedNotificationDataSchema = z
+  .object({
+    membershipId: z.uuid(),
+    ministryId: z.uuid(),
+    ministryName: z.string(),
+    actorName: z.string(),
+    ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
+    roleNames: z.array(z.string()),
+  })
+  .extend(ministryAddedOpenSchema.shape);
 
 /**
  * A ChurchAdmin or leader ended the recipient's Ministry Membership. The
@@ -437,12 +462,14 @@ const notificationEnqueueDataSchemas = {
     churchName: z.string(),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
-  ministry_added: z.object({
-    membershipId: z.uuid(),
-    ministryId: z.uuid(),
-    /** The adder's User id; never the recipient. */
-    actorId: z.string().min(1),
-  }),
+  ministry_added: z
+    .object({
+      membershipId: z.uuid(),
+      ministryId: z.uuid(),
+      /** The adder's User id; never the recipient. */
+      actorId: z.string().min(1),
+    })
+    .extend(ministryAddedOpenSchema.shape),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: z.object({
     membershipId: z.uuid(),

@@ -839,6 +839,7 @@ function ministryAddedContent({
       : m.email_greeting_transactional({}, options),
     heading: title,
     facts: [addedLine],
+    ...ministryAddedOpenList({ payload, locale }),
     action: {
       label: m.notification_ministry_added_action({}, options),
       url: payload.actionUrl,
@@ -848,6 +849,23 @@ function ministryAddedContent({
       options,
     ),
   };
+}
+
+/** One line per open check and published Schedule; nothing when none is open. */
+function ministryAddedOpenList({
+  payload,
+  locale,
+}: MinistryAddedContentInput): Pick<EmailContent, 'list'> {
+  const options = { locale };
+  const list = [
+    ...payload.openChecks.map(({ cycleName }) =>
+      m.notification_ministry_added_open_check({ cycleName }, options),
+    ),
+    ...payload.publishedSchedules.map(({ cycleName }) =>
+      m.notification_ministry_added_published_schedule({ cycleName }, options),
+    ),
+  ];
+  return list.length > 0 ? { list } : {};
 }
 
 /** Removed from a Ministry on the bell's catalog keys: who removed them, the message, Início. */

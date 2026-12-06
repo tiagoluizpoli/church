@@ -552,6 +552,11 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         actorName,
         ministryAccessLevel: standing.ministryAccessLevel,
         roleNames: standing.roleNames,
+        // Resolved when the add committed; absent on rows stored before them.
+        ...(data.openChecks && { openChecks: data.openChecks }),
+        ...(data.publishedSchedules && {
+          publishedSchedules: data.publishedSchedules,
+        }),
         churchName: church.name,
         actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
       };

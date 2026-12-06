@@ -21,6 +21,7 @@ import {
 } from '@/components/workspace-page';
 import type {
   ActionTagProps,
+  MarkReadFromInput,
   NotificationItemProps,
   NotificationLoadStateProps,
   NotificationOpenAreaProps,
@@ -28,6 +29,7 @@ import type {
   NotificationTableRow,
   NotificationTableRowsInput,
   NotificationTitleProps,
+  PendingReadFocus,
 } from '@/features/notifications/components/notifications-page.types';
 import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
 import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
@@ -310,7 +312,7 @@ export function NotificationsPage() {
     });
   };
   // "Marcar como lida" leaves once the row is read: focus moves to the row's open action.
-  const readFocus = useRef<{ id: string; row: Element } | undefined>(undefined);
+  const readFocus = useRef<PendingReadFocus | undefined>(undefined);
   useEffect(() => {
     const pending = readFocus.current;
     if (!pending) return;
@@ -325,7 +327,7 @@ export function NotificationsPage() {
     );
     return () => clearTimeout(timer);
   }, [inbox.items]);
-  const markRead = (item: NotificationInboxItem, button: HTMLElement) => {
+  const markRead = ({ item, button }: MarkReadFromInput) => {
     const row = button.closest('[role="row"], [role="listitem"]');
     if (row && button === document.activeElement) {
       readFocus.current = { id: item.id, row };
@@ -338,7 +340,7 @@ export function NotificationsPage() {
       expanded={expanded.has(item.id)}
       isMarkingRead={inbox.markingReadId === item.id}
       onToggle={() => toggle(item)}
-      onMarkRead={(button) => markRead(item, button)}
+      onMarkRead={(button) => markRead({ item, button })}
     />
   );
 

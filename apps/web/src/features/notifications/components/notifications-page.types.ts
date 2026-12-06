@@ -48,3 +48,15 @@ export interface NotificationLoadStateProps {
   isError: boolean;
   onRetry: () => void;
 }
+
+export interface MarkReadFromInput {
+  item: NotificationInboxItem;
+  /** The "Marcar como lida" button pressed; focus leaves it once the row is read. */
+  button: HTMLElement;
+}
+
+/** A row whose open action takes focus once the server has marked it read. */
+export interface PendingReadFocus {
+  id: string;
+  row: Element;
+}

@@ -22,6 +22,7 @@ function optionLabel(option: MinistrySelectOption): string {
   return option.label;
 }
 
+// named-parameters-ignore: Base UI's isItemEqualToValue(itemValue, value) signature
 function sameOption(
   option: MinistrySelectOption,
   value: MinistrySelectOption,
@@ -45,7 +46,7 @@ export function MinistrySelect({
   disabled,
   className,
 }: MinistrySelectProps) {
-  const groups: MinistrySelectGroup[] = [
+  const all: MinistrySelectGroup[] = [
     { value: 'broad', items: [...broadOptions] },
     {
       value: 'ministries',
@@ -54,12 +55,29 @@ export function MinistrySelect({
         label: ministry.name,
       })),
     },
-  ].filter((group) => group.items.length > 0);
+  ];
+  const groups = all.filter((group) => group.items.length > 0);
   const selected =
     groups
       .flatMap((group) => group.items)
       .find((option) => option.value === value) ?? null;
   const labelled = groups.length > 1;
+  // named-parameters-ignore: Base UI's ComboboxList children(item, index) signature
+  const renderGroup = (group: MinistrySelectGroup, index: number) => (
+    <ComboboxGroup key={group.value} items={group.items}>
+      {index > 0 ? <ComboboxSeparator /> : null}
+      {labelled && group.value === 'ministries' ? (
+        <ComboboxLabel>{m.ministry_select_group()}</ComboboxLabel>
+      ) : null}
+      <ComboboxCollection>
+        {(option: MinistrySelectOption) => (
+          <ComboboxItem key={option.value} value={option}>
+            {option.label}
+          </ComboboxItem>
+        )}
+      </ComboboxCollection>
+    </ComboboxGroup>
+  );
 
   return (
     <Combobox<MinistrySelectOption>
@@ -86,23 +104,7 @@ export function MinistrySelect({
           placeholder={m.ministry_select_search()}
         />
         <ComboboxEmpty>{m.ministry_select_empty()}</ComboboxEmpty>
-        <ComboboxList>
-          {(group: MinistrySelectGroup, index: number) => (
-            <ComboboxGroup key={group.value} items={group.items}>
-              {index > 0 ? <ComboboxSeparator /> : null}
-              {labelled && group.value === 'ministries' ? (
-                <ComboboxLabel>{m.ministry_select_group()}</ComboboxLabel>
-              ) : null}
-              <ComboboxCollection>
-                {(option: MinistrySelectOption) => (
-                  <ComboboxItem key={option.value} value={option}>
-                    {option.label}
-                  </ComboboxItem>
-                )}
-              </ComboboxCollection>
-            </ComboboxGroup>
-          )}
-        </ComboboxList>
+        <ComboboxList>{renderGroup}</ComboboxList>
       </ComboboxContent>
     </Combobox>
   );

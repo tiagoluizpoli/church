@@ -1,3 +1,4 @@
+import '@/shared/components/kind-chip.css';
 import './home-dash.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';

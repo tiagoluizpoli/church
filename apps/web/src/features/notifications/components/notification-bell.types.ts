@@ -1,13 +1,11 @@
-import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { ShownNotification } from '@/features/notifications/hooks/use-unread-notifications.types';
 
-export interface NotificationBellViewModel {
-  unreadCount: number;
-  recentItems: NotificationInboxItem[];
-  hasMore: boolean;
-}
-
-export interface SelectNotificationBellViewModelInput {
-  items: NotificationInboxItem[];
-  unreadCount: number;
-  hasMore: boolean;
+export interface BellListProps {
+  rows: ShownNotification[];
+  isPending: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  onOpen: (row: ShownNotification) => void;
+  /** Closes the bell when a link inside it is followed. */
+  onLeave: () => void;
 }

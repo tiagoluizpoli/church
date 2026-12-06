@@ -12,7 +12,6 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
-import '@/features/invitations/components/accepted-invitation.css';
 import {
   Alert,
   CHURCH_ACCESS_LABELS,
@@ -33,6 +32,7 @@ import type {
   ReturnTargetInput,
   ReviewedMinistryGrantProps,
 } from '@/routes/app/invitations/ministry/-ministry-invitation.types';
+import { KindChip } from '@/shared/components/kind-chip';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { formatDayOf } from '@/shared/utils/church-time';
@@ -264,9 +264,11 @@ function AcceptedInvitationReview({
   return (
     <div className="space-y-5">
       <div className="flex items-start gap-3">
-        <span aria-hidden className="accepted-invitation-chip">
-          <CircleCheck className="size-5" />
-        </span>
+        <KindChip
+          category="ministries"
+          icon={CircleCheck}
+          className="size-11!"
+        />
         <div className="space-y-1">
           <h1 className="text-balance font-semibold text-2xl tracking-tight">
             {m.ministry_invitation_accepted_on({ date: acceptedOn })}

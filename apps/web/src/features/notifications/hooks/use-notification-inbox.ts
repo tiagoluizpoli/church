@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { now } from '@church/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,7 @@ import {
   notificationQueryKey,
   readCachedNotificationInbox,
   removeLegacyNotificationCache,
+  unreadNotificationQueryKey,
   writeCachedNotificationInbox,
 } from '../lib/notification-cache';
 import { renderNotification } from '../lib/notification-render';
@@ -30,6 +32,11 @@ import { toastRequestError } from '@/shared/utils/toast-request-error';
 import { notificationsApi } from '@/utils/api-instances';
 
 const { pollIntervalMs } = appConfig.notifications;
+const DETAIL_LABEL = {
+  added: m.notification_detail_added,
+  removed: m.notification_detail_removed,
+  changed: m.notification_detail_changed,
+};
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 30 * 60 * 1000;
 
@@ -37,7 +44,15 @@ function mapNotificationItem({
   item,
   timeZone,
 }: MapNotificationItemInput): NotificationInboxItem {
-  const { title, body } = renderNotification(item);
+  const { title, summary, details, message } = renderNotification(item);
+  // shortcut: the page shows the words as one text until #1480 rebuilds it.
+  const body = [
+    summary,
+    ...details.map(({ label, text }) =>
+      label ? `${DETAIL_LABEL[label]()}: ${text}` : text,
+    ),
+    ...(message ? [message] : []),
+  ].join('\n');
   return {
     id: item.id,
     title,
@@ -186,6 +201,17 @@ export function useNotificationInbox() {
     );
   };
 
+  // The bell's and Home's unread rows and the dashboard follow the server.
+  const refreshAfterRead = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['volunteer-dashboard'] }),
+      scope
+        ? queryClient.invalidateQueries({
+            queryKey: unreadNotificationQueryKey(scope),
+          })
+        : undefined,
+    ]);
+
   const markRead = useMutation({
     mutationFn: ({ notificationId }: MarkReadVariables) =>
       notificationsApi.markNotificationRead(notificationId),
@@ -199,9 +225,7 @@ export function useNotificationInbox() {
         ids: new Set([notificationId]),
         unreadDelta: wasUnread ? 1 : 0,
       });
-      await queryClient.invalidateQueries({
-        queryKey: ['volunteer-dashboard'],
-      });
+      await refreshAfterRead();
     },
     onError: (error) => {
       toastRequestError({ error });
@@ -214,9 +238,7 @@ export function useNotificationInbox() {
     onSuccess: async (_result, markedIn) => {
       if (markedIn !== previousScopeKey.current) return;
       applyRead({ ids: 'all', unreadDelta: 0 });
-      await queryClient.invalidateQueries({
-        queryKey: ['volunteer-dashboard'],
-      });
+      await refreshAfterRead();
     },
     onError: (error) => {
       toastRequestError({ error });

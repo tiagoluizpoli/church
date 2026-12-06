@@ -76,7 +76,6 @@ describe('retained scheduling Notifications', () => {
         kind,
         data: { ...availability, ...facts },
       } as GetNotifications200ItemsItem);
-    const lines = (...parts: string[]) => parts.join('\n');
     const markOnly = () => m.notification_availability_mark_only({}, language);
     const shifts = () =>
       m.notification_availability_shifts_other({ count: 12 }, language);
@@ -100,24 +99,28 @@ describe('retained scheduling Notifications', () => {
       expect(rendered.title).toBe(
         m.notification_availability_opened_title(names, language),
       );
-      expect(rendered.body).toBe(lines(openedBody(), markOnly()));
+      expect(rendered).toMatchObject({
+        summary: openedBody(),
+        details: [{ text: markOnly() }],
+        action: m.notification_action_answer({}, language),
+      });
     });
 
     it('opened: always says Answer by, even past the Deadline', () => {
       overwriteGetLocale(() => locale);
-      const { body } = render('availability_opened', {
+      const rendered = render('availability_opened', {
         shiftCount: 12,
         answerBy,
         deadlinePassed: true,
       });
 
-      expect(body).toBe(
-        lines(
-          openedBody(),
-          m.notification_availability_answer_by(deadline, language),
-          markOnly(),
-        ),
-      );
+      expect(rendered).toMatchObject({
+        summary: openedBody(),
+        details: [
+          { text: m.notification_availability_answer_by(deadline, language) },
+          { text: markOnly() },
+        ],
+      });
     });
 
     it('reminder: words the Deadline before and after it passed', () => {
@@ -128,40 +131,41 @@ describe('retained scheduling Notifications', () => {
         m.notification_availability_reminder_title(names, language),
       );
       expect(
-        render('availability_reminder', { ...facts, deadlinePassed: false })
-          .body,
-      ).toBe(
-        lines(
-          reminderBody(),
-          m.notification_availability_answer_by(deadline, language),
-          markOnly(),
-        ),
-      );
+        render('availability_reminder', { ...facts, deadlinePassed: false }),
+      ).toMatchObject({
+        summary: reminderBody(),
+        details: [
+          { text: m.notification_availability_answer_by(deadline, language) },
+          { text: markOnly() },
+        ],
+        action: m.notification_action_answer({}, language),
+      });
       expect(
-        render('availability_reminder', { ...facts, deadlinePassed: true })
-          .body,
-      ).toBe(
-        lines(
-          reminderBody(),
-          m.notification_availability_deadline_passed(deadline, language),
-          markOnly(),
-        ),
-      );
+        render('availability_reminder', { ...facts, deadlinePassed: true }),
+      ).toMatchObject({
+        summary: reminderBody(),
+        details: [
+          {
+            text: m.notification_availability_deadline_passed(
+              deadline,
+              language,
+            ),
+          },
+          { text: markOnly() },
+        ],
+      });
     });
 
     it('words one Shift in the singular', () => {
       overwriteGetLocale(() => locale);
 
-      expect(render('availability_opened', { shiftCount: 1 }).body).toBe(
-        lines(
-          m.notification_availability_opened_body(
-            {
-              shifts: m.notification_availability_shifts_one({}, language),
-              ...days,
-            },
-            language,
-          ),
-          markOnly(),
+      expect(render('availability_opened', { shiftCount: 1 }).summary).toBe(
+        m.notification_availability_opened_body(
+          {
+            shifts: m.notification_availability_shifts_one({}, language),
+            ...days,
+          },
+          language,
         ),
       );
     });
@@ -172,12 +176,12 @@ describe('retained scheduling Notifications', () => {
     ])('%s history frozen before the count and Deadline stays readable', (kind) => {
       overwriteGetLocale(() => locale);
       const rendered = render(kind, {});
-      const { body } = rendered;
 
-      expect(body).toBe(
-        lines(m.notification_availability_span(days, language), markOnly()),
-      );
-      expect(body).not.toContain('undefined');
+      expect(rendered).toMatchObject({
+        summary: m.notification_availability_span(days, language),
+        details: [{ text: markOnly() }],
+      });
+      expect(JSON.stringify(rendered)).not.toContain('undefined');
     });
   });
 
@@ -193,7 +197,11 @@ describe('retained scheduling Notifications', () => {
     expect(renderNotification(opened)).toMatchObject({
       title:
         'O ministério Louvor precisa da sua disponibilidade · Dezembro 2026',
-      body: 'De 01/12/2026 a 31/12/2026.\nMarque só os turnos em que não pode servir e confirme.',
+      summary: 'De 01/12/2026 a 31/12/2026.',
+      details: [
+        { text: 'Marque só os turnos em que não pode servir e confirme.' },
+      ],
+      action: 'Responder',
     });
     expect(renderNotification(reminder).title).toBe(
       'Lembrete: confirme sua disponibilidade · Louvor · Dezembro 2026',
@@ -213,22 +221,23 @@ describe('retained scheduling Notifications', () => {
         options,
       ),
     );
-    expect(rendered.body).toContain(
+    expect(rendered.summary).toBe(
       m.notification_schedule_published_body(
         { cycleName: 'Dezembro 2026', ministryName: 'Louvor' },
         options,
       ),
     );
-    expect(rendered.body).toContain(
-      locale === 'en' ? 'Thu 24 Dec' : 'qui 24 dez',
-    );
-    expect(rendered.body).toContain(
-      locale === 'en' ? 'Sat 26 Dec' : 'sáb 26 dez',
-    );
-    expect(rendered.body).toContain(
-      '23:30–01:00 · Vigília de Natal · Violão · Palco',
-    );
-    expect(rendered.body).toContain('09:00–10:00 · Culto · Voz · Coro');
+    const [thu, sat] =
+      locale === 'en'
+        ? ['Thu 24 Dec', 'Sat 26 Dec']
+        : ['qui 24 dez', 'sáb 26 dez'];
+    // Published lists its Shifts unlabelled.
+    expect(rendered.details).toEqual([
+      { text: `${thu} · 23:30–01:00 · Vigília de Natal · Violão · Palco` },
+      { text: `${sat} · 09:00–10:00 · Culto · Voz · Coro` },
+    ]);
+    expect(rendered.message).toBeUndefined();
+    expect(rendered.action).toBeUndefined();
   });
 
   it.each([
@@ -265,11 +274,24 @@ describe('retained scheduling Notifications', () => {
         options,
       ),
     );
-    expect(rendered.body).not.toContain(
-      locale === 'en' ? '(covered)' : '(coberto)',
+    const [thu, sat] =
+      locale === 'en'
+        ? ['Thu 24 Dec', 'Sat 26 Dec']
+        : ['qui 24 dez', 'sáb 26 dez'];
+    const vigil = `${thu} · 23:30–01:00 · Vigília de Natal · Violão · Palco`;
+    const service = `${sat} · 09:00–10:00 · Culto · Voz · Coro`;
+    expect(rendered.summary).toBe(
+      m.notification_schedule_updated_body(
+        { cycleName: 'Dezembro 2026', ministryName: 'Louvor' },
+        options,
+      ),
     );
-    expect(rendered.body).toContain('23:30–01:00 · Vigília de Natal');
-    expect(rendered.body).toContain('09:00–10:00 · Culto');
+    // Added, removed and moved land on the three labels; no covered tag.
+    expect(rendered.details).toEqual([
+      { label: 'added', text: vigil },
+      { label: 'removed', text: service },
+      { label: 'changed', text: `${service} → ${vigil}` },
+    ]);
     expect(resolveNotificationDestination(item).target).toEqual({
       to: '/app/my-schedule',
     });
@@ -339,19 +361,23 @@ describe('Cycle ready to prepare Notification (N2)', () => {
       ),
     ).toEqual({
       title: 'Hora de preparar Dezembro 2026',
-      body: 'Dezembro 2026 (01/12/2026 – 31/12/2026) foi enviado com 3 eventos para preparar.\nSeus ministérios: Louvor, Kids',
+      summary:
+        'Dezembro 2026 (01/12/2026 – 31/12/2026) foi enviado com 3 eventos para preparar.',
+      details: [{ text: 'Seus ministérios: Louvor, Kids' }],
+      action: 'Preparar',
     });
   });
 
   it('uses the singular for one Event and one Ministry', () => {
     overwriteGetLocale(() => 'en');
-    const { body } = renderNotification(
+    const { summary, details } = renderNotification(
       ready([{ id: MINISTRY_A, name: 'Louvor' }], 1),
     );
 
-    expect(body).toBe(
-      'Dezembro 2026 (01/12/2026 – 31/12/2026) was sent with 1 Event to prepare.\nYour Ministry: Louvor',
+    expect(summary).toBe(
+      'Dezembro 2026 (01/12/2026 – 31/12/2026) was sent with 1 Event to prepare.',
     );
+    expect(details).toEqual([{ text: 'Your Ministry: Louvor' }]);
   });
 
   it("opens a single Ministry's Schedule for the Cycle", () => {
@@ -412,14 +438,16 @@ describe('Event changed Notification (N10 add)', () => {
 
   it('renders the pt-BR title, admin, Church-Timezone time and Ministries', () => {
     overwriteGetLocale(() => 'pt-BR');
-    const { title, body } = renderNotification(
+    const { title, summary, details } = renderNotification(
       added([{ id: MINISTRY_A, name: 'Louvor' }]),
     );
 
     expect(title).toBe('Novo evento em Outubro: Vigília');
-    expect(body).toContain('Ana adicionou em');
-    expect(body).toContain('19:00–21:00');
-    expect(body).toContain('Seu ministério: Louvor');
+    expect(summary).toContain('Ana adicionou em');
+    expect(summary).toContain('19:00–21:00');
+    expect(details).toEqual([
+      { label: 'added', text: 'Seu ministério: Louvor' },
+    ]);
   });
 
   it('renders the English anchor title', () => {
@@ -497,16 +525,18 @@ describe('Event changed Notification (N10 add)', () => {
       },
     } as GetNotifications200ItemsItem;
 
-    const { title, body } = renderNotification(moved);
+    const { title, summary, details } = renderNotification(moved);
 
     expect(title).toMatch(/^Alterado: Vigília → .*19:00–21:00$/);
-    expect(body).toContain('Ana alterou o horário, que era');
-    expect(body).toContain('1 dos seus voluntários foi afetado');
-    expect(body).toContain(
-      `Louvor: 1 voluntário afetado · ${m.prepare_answers_coverage_note({}, { locale: 'pt-BR' })}`,
-    );
-    expect(body).toContain('Recepção: 0 voluntários afetados');
-    expect(body).not.toContain('Recepção: 0 voluntários afetados ·');
+    expect(summary).toContain('Ana alterou o horário, que era');
+    expect(summary).toContain('1 dos seus voluntários foi afetado');
+    expect(details).toEqual([
+      {
+        label: 'changed',
+        text: `Louvor: 1 voluntário afetado · ${m.prepare_answers_coverage_note({}, { locale: 'pt-BR' })}`,
+      },
+      { label: 'changed', text: 'Recepção: 0 voluntários afetados' },
+    ]);
   });
 });
 
@@ -528,14 +558,20 @@ describe('Event cancelled Notifications (N9 and N10 cancel)', () => {
 
   it('renders N9 in pt-BR with the Church-Timezone day and every Shift line, opening My schedule', () => {
     overwriteGetLocale(() => 'pt-BR');
-    const { title, body } = renderNotification(cancelled);
+    const { title, summary, details } = renderNotification(cancelled);
 
     // 02:30Z on the 25th is 23:30 on the 24th in São Paulo.
     expect(title).toBe('Cancelado: Vigília de Natal · qui 24 dez');
-    expect(body.split('\n')).toEqual([
-      'Por isso você não serve mais em:',
-      'qui 24 dez · 23:30–01:00 · Vigília de Natal · Violão · Palco',
-      'sáb 26 dez · 09:00–10:00 · Culto · Voz · Coro',
+    expect(summary).toBe('Por isso você não serve mais em:');
+    expect(details).toEqual([
+      {
+        label: 'removed',
+        text: 'qui 24 dez · 23:30–01:00 · Vigília de Natal · Violão · Palco',
+      },
+      {
+        label: 'removed',
+        text: 'sáb 26 dez · 09:00–10:00 · Culto · Voz · Coro',
+      },
     ]);
     expect(resolveNotificationDestination(cancelled)).toEqual({
       target: { to: '/app/my-schedule' },
@@ -579,16 +615,20 @@ describe('Event cancelled Notifications (N9 and N10 cancel)', () => {
       },
     } as GetNotifications200ItemsItem;
 
-    const { title, body } = renderNotification(changed);
+    const { title, summary, details } = renderNotification(changed);
 
     expect(title).toBe('Cancelado: Vigília · qua 14 out');
-    expect(body).toContain('19:00–21:00');
-    expect(body).toContain(
-      'Louvor: Ana cancelou. 1 dos seus voluntários foi avisado.',
-    );
-    expect(body).toContain(
-      'Recepção: Ana cancelou. 0 dos seus voluntários foram avisados.',
-    );
+    expect(summary).toContain('19:00–21:00');
+    expect(details).toEqual([
+      {
+        label: 'removed',
+        text: 'Louvor: Ana cancelou. 1 dos seus voluntários foi avisado.',
+      },
+      {
+        label: 'removed',
+        text: 'Recepção: Ana cancelou. 0 dos seus voluntários foram avisados.',
+      },
+    ]);
     expect(resolveNotificationDestination(changed)).toMatchObject({
       target: { to: '/app/schedules' },
     });
@@ -626,11 +666,17 @@ describe('Ministry invitation Notification (N1)', () => {
 
     expect(renderNotification(offer)).toEqual({
       title: m.email_invitation_serve_title(names, pt),
-      body: [
-        m.email_invitation_serve_body_inviter(names, pt),
-        m.email_invitation_roles({ roles: 'Violão, Voz' }, pt),
-        m.email_invitation_expires({ expiresAt: '08/11/2026 23:00' }, pt),
-      ].join('\n'),
+      summary: m.email_invitation_serve_body_inviter(names, pt),
+      details: [
+        { text: m.email_invitation_roles({ roles: 'Violão, Voz' }, pt) },
+        {
+          text: m.email_invitation_expires(
+            { expiresAt: '08/11/2026 23:00' },
+            pt,
+          ),
+        },
+      ],
+      action: 'Aceitar',
     });
   });
 
@@ -644,12 +690,14 @@ describe('Ministry invitation Notification (N1)', () => {
     const rendered = renderNotification(leader);
 
     expect(rendered.title).toBe(m.email_invitation_lead_title(names, pt));
-    expect(rendered.body).toBe(
-      [
-        m.email_invitation_lead_body_inviter(names, pt),
-        m.email_invitation_expires({ expiresAt: '08/11/2026 23:00' }, pt),
-      ].join('\n'),
+    expect(rendered.summary).toBe(
+      m.email_invitation_lead_body_inviter(names, pt),
     );
+    expect(rendered.details).toEqual([
+      {
+        text: m.email_invitation_expires({ expiresAt: '08/11/2026 23:00' }, pt),
+      },
+    ]);
   });
 
   it('keeps an inbox row stored before the offer facts readable and openable, inventing nothing', () => {
@@ -660,10 +708,12 @@ describe('Ministry invitation Notification (N1)', () => {
         { ministryName: 'Louvor' },
         pt,
       ),
-      body: m.notification_ministry_invitation_body(
+      summary: m.notification_ministry_invitation_body(
         { ministryName: 'Louvor' },
         pt,
       ),
+      details: [],
+      action: 'Aceitar',
     });
     expect(resolveNotificationDestination(legacy)).toEqual({
       target: {
@@ -713,7 +763,7 @@ describe('Swap request Notification (N7)', () => {
     expect(words.title).toBe(
       m.notification_swap_request_title({ volunteerName: 'Maria Souza' }, pt),
     );
-    expect(words.body).toContain(
+    expect(words.summary).toBe(
       m.notification_swap_request_body(
         {
           ministryName: 'Recepção',
@@ -722,9 +772,10 @@ describe('Swap request Notification (N7)', () => {
         pt,
       ),
     );
-    expect(words.body).toContain(
+    expect(words.message).toBe(
       m.notification_swap_request_note({ note: 'João cobre' }, pt),
     );
+    expect(words.action).toBe('Resolver');
     expect(resolveNotificationDestination(swap)).toEqual({
       target: {
         to: '/app/schedules/$ministryId/$cycleId/assign',
@@ -765,7 +816,10 @@ describe('Swap request answered Notification (N8)', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Seu pedido de troca foi respondido',
-      body: 'Lídia manteve você em:\ndom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nResposta: Fica com a gente\nVocê pode pedir de novo pelo turno.',
+      summary:
+        'Lídia manteve você em: dom 13 dez · 10:30–12:00 · Culto · Violão · Palco',
+      details: [{ text: 'Você pode pedir de novo pelo turno.' }],
+      message: 'Resposta: Fica com a gente',
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: {
@@ -778,7 +832,7 @@ describe('Swap request answered Notification (N8)', () => {
 
   it('omits the reply line when there is none', () => {
     overwriteGetLocale(() => 'en');
-    expect(renderNotification(answered()).body).not.toContain('Reply:');
+    expect(renderNotification(answered()).message).toBeUndefined();
   });
 });
 
@@ -842,9 +896,9 @@ describe('Notices about a hidden Event', () => {
   it('lists the Volunteer own Ministry and Role on each N9 line', () => {
     overwriteGetLocale(() => 'en');
 
-    expect(renderNotification(n9({})).body.split('\n')[1]).toBe(
-      'Thu 24 Dec · 23:30–01:00 · Som · Violão',
-    );
+    expect(renderNotification(n9({})).details).toEqual([
+      { label: 'removed', text: 'Thu 24 Dec · 23:30–01:00 · Som · Violão' },
+    ]);
   });
 
   it('calls the Event by its weekday in an older add notice', () => {
@@ -898,7 +952,10 @@ describe('Swap request cover notices', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Seu pedido de troca foi atendido',
-      body: 'Lídia tirou você de: dom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nMensagem: Obrigada por avisar',
+      summary:
+        'Lídia tirou você de: dom 13 dez · 10:30–12:00 · Culto · Violão · Palco',
+      details: [],
+      message: 'Mensagem: Obrigada por avisar',
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: { to: '/app/my-schedule' },
@@ -910,7 +967,9 @@ describe('Swap request cover notices', () => {
     overwriteGetLocale(() => 'en');
     expect(renderNotification(covered())).toEqual({
       title: 'Your swap request was covered',
-      body: 'Lídia took you off: Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      summary:
+        'Lídia took you off: Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      details: [],
     });
   });
 
@@ -920,7 +979,9 @@ describe('Swap request cover notices', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Você foi escalado · Louvor',
-      body: 'dom 13 dez · 10:30–12:00 · Culto · Violão · Palco\nMensagem: Bem-vinda',
+      summary: 'dom 13 dez · 10:30–12:00 · Culto · Violão · Palco',
+      details: [],
+      message: 'Mensagem: Bem-vinda',
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: {
@@ -935,7 +996,8 @@ describe('Swap request cover notices', () => {
     overwriteGetLocale(() => 'en');
     expect(renderNotification(placed())).toEqual({
       title: 'You were scheduled · Louvor',
-      body: 'Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      summary: 'Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
+      details: [],
     });
   });
 });
@@ -960,7 +1022,9 @@ describe('removed from a Ministry', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Você não faz mais parte de Louvor',
-      body: 'Ada Lima removeu você do ministério.\nMensagem: Obrigado por tudo',
+      summary: 'Ada Lima removeu você do ministério.',
+      details: [],
+      message: 'Mensagem: Obrigado por tudo',
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: { to: '/app' },
@@ -973,7 +1037,8 @@ describe('removed from a Ministry', () => {
 
     expect(renderNotification(removed())).toEqual({
       title: 'You are no longer part of Louvor',
-      body: 'Ada Lima removed you from the Ministry.',
+      summary: 'Ada Lima removed you from the Ministry.',
+      details: [],
     });
   });
 });
@@ -997,7 +1062,8 @@ describe('leader level changed in a Ministry', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Agora você é líder de Louvor',
-      body: 'Você agora cuida das escalas e das pessoas deste ministério.',
+      summary: 'Você agora cuida das escalas e das pessoas deste ministério.',
+      details: [],
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: { to: '/app' },
@@ -1011,7 +1077,8 @@ describe('leader level changed in a Ministry', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Você agora é voluntário em Louvor',
-      body: 'Você continua servindo, mas não cuida mais do ministério.',
+      summary: 'Você continua servindo, mas não cuida mais do ministério.',
+      details: [],
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: { to: '/app' },
@@ -1024,11 +1091,13 @@ describe('leader level changed in a Ministry', () => {
 
     expect(renderNotification(levelChanged('leader'))).toEqual({
       title: 'You are now a leader of Louvor',
-      body: 'You now look after the schedules and people of this Ministry.',
+      summary: 'You now look after the schedules and people of this Ministry.',
+      details: [],
     });
     expect(renderNotification(levelChanged('volunteer'))).toEqual({
       title: 'You are now a volunteer in Louvor',
-      body: 'You still serve, but you no longer look after the Ministry.',
+      summary: 'You still serve, but you no longer look after the Ministry.',
+      details: [],
     });
   });
 });
@@ -1057,7 +1126,8 @@ describe('added to a Ministry', () => {
 
     expect(renderNotification(item)).toEqual({
       title: 'Você agora faz parte de Louvor',
-      body: 'Ada Lima adicionou você como Violão e Vocal.',
+      summary: 'Ada Lima adicionou você como Violão e Vocal.',
+      details: [],
     });
     expect(resolveNotificationDestination(item)).toEqual({
       target: { to: '/app' },
@@ -1070,7 +1140,7 @@ describe('added to a Ministry', () => {
 
     expect(renderNotification(added('leader', ['Vocal']))).toMatchObject({
       title: 'Você agora faz parte de Louvor',
-      body: 'Ada Lima adicionou você como líder do ministério.',
+      summary: 'Ada Lima adicionou você como líder do ministério.',
     });
   });
 
@@ -1081,10 +1151,11 @@ describe('added to a Ministry', () => {
       renderNotification(added('volunteer', ['Guitar', 'Vocals'])),
     ).toEqual({
       title: 'You are now part of Louvor',
-      body: 'Ada Lima added you as Guitar and Vocals.',
+      summary: 'Ada Lima added you as Guitar and Vocals.',
+      details: [],
     });
     expect(renderNotification(added('leader', []))).toMatchObject({
-      body: 'Ada Lima added you as Ministry leader.',
+      summary: 'Ada Lima added you as Ministry leader.',
     });
   });
 
@@ -1104,13 +1175,13 @@ describe('added to a Ministry', () => {
       publishedSchedules: [{ cycleId: APRIL, cycleName: 'Abril' }],
     });
 
-    expect(renderNotification(item).body).toBe(
-      [
-        'Ada Lima adicionou você como Vocal.',
-        'Responda sua disponibilidade para Março',
-        'A escala de Abril já está publicada',
-      ].join('\n'),
-    );
+    expect(renderNotification(item)).toMatchObject({
+      summary: 'Ada Lima adicionou você como Vocal.',
+      details: [
+        { text: 'Responda sua disponibilidade para Março' },
+        { text: 'A escala de Abril já está publicada' },
+      ],
+    });
     expect(resolveNotificationLinks(item)).toEqual([
       {
         label: 'Responda sua disponibilidade para Março',
@@ -1152,9 +1223,10 @@ describe('added to a Ministry', () => {
     const old = added('volunteer', ['Vocal']);
 
     for (const item of [empty, old]) {
-      expect(renderNotification(item).body).toBe(
-        'Ada Lima adicionou você como Vocal.',
-      );
+      expect(renderNotification(item)).toMatchObject({
+        summary: 'Ada Lima adicionou você como Vocal.',
+        details: [],
+      });
       expect(resolveNotificationLinks(item)).toEqual([]);
     }
   });
@@ -1163,7 +1235,59 @@ describe('added to a Ministry', () => {
     overwriteGetLocale(() => 'en');
 
     expect(renderNotification(added('volunteer', []))).toMatchObject({
-      body: 'Ada Lima added you as a volunteer.',
+      summary: 'Ada Lima added you as a volunteer.',
+    });
+  });
+});
+
+describe('verb tags and a kind this build does not know', () => {
+  const pt = { locale: 'pt-BR' } as const;
+
+  it('tags only the four kinds that need the person, with a fixed verb', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const tagOf = (kind: string, data: object) =>
+      renderNotification({
+        ...base,
+        kind,
+        data,
+      } as GetNotifications200ItemsItem).action;
+    const ready = {
+      cycleId: ID,
+      cycleName: 'Dezembro 2026',
+      cycleStartDate: '2026-12-01',
+      cycleEndDate: '2026-12-31',
+      eventCount: 1,
+      ministries: [],
+    };
+    const invitation = { ministryInvitationId: ID, ministryName: 'Louvor' };
+
+    expect(tagOf('cycle_ready_to_prepare', ready)).toBe(
+      m.notification_action_prepare({}, pt),
+    );
+    expect(tagOf('availability_opened', availability)).toBe('Responder');
+    expect(tagOf('availability_reminder', availability)).toBe('Responder');
+    expect(tagOf('ministry_invitation', invitation)).toBe('Aceitar');
+    expect(tagOf('schedule_published', published)).toBeUndefined();
+    overwriteGetLocale(() => 'en');
+    expect(tagOf('availability_opened', availability)).toBe('Answer');
+    expect(tagOf('cycle_ready_to_prepare', ready)).toBe('Prepare');
+    expect(tagOf('ministry_invitation', invitation)).toBe('Accept');
+  });
+
+  it('keeps an unknown kind readable, untagged and marked unknown', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const later = {
+      ...base,
+      kind: 'from_a_later_build',
+      category: 'schedules',
+      data: {},
+    } as unknown as GetNotifications200ItemsItem;
+
+    expect(renderNotification(later)).toEqual({
+      title: m.notification_unknown_title({}, pt),
+      summary: m.notification_unknown_body({}, pt),
+      details: [],
+      unknownKind: true,
     });
   });
 });

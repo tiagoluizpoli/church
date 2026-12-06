@@ -16,9 +16,29 @@ export interface FormatShiftLineInput {
   locale: ReturnType<typeof getLocale>;
 }
 
-export interface RenderedNotification {
+/** Which of the three coloured labels a detail line carries, if any. */
+export type NotificationDetailLabel = 'added' | 'removed' | 'changed';
+
+export interface NotificationDetailLine {
+  label?: NotificationDetailLabel;
+  text: string;
+}
+
+export interface NotificationWords {
   title: string;
-  body: string;
+  /** One line under the title; the bell and Home clamp it to two. */
+  summary: string;
+  /** The full text, one line per Shift or change. */
+  details: NotificationDetailLine[];
+  /** A reason or message someone wrote, as its own line. */
+  message?: string;
+  /** Set only for a kind this build does not know. */
+  unknownKind?: true;
+}
+
+export interface RenderedNotification extends NotificationWords {
+  /** The fixed verb for a kind that needs the person; never says it is done. */
+  action?: string;
 }
 
 export type MinistryAddedData = Extract<

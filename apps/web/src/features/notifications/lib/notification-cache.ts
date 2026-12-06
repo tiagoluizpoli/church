@@ -20,6 +20,11 @@ export function notificationQueryKey({ userId, churchId }: NotificationScope) {
   return ['notifications', userId, churchId] as const;
 }
 
+/** Only the unread rows, for the bell and Home; under the inbox key, so invalidating one refreshes both. */
+export function unreadNotificationQueryKey(scope: NotificationScope) {
+  return [...notificationQueryKey(scope), 'unread'] as const;
+}
+
 function storageKey({ userId, churchId }: NotificationScope): string {
   return `${STORAGE_PREFIX}:${userId}:${churchId}`;
 }

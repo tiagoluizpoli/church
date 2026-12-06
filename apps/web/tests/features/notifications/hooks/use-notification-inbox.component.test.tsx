@@ -106,7 +106,7 @@ function renderInbox() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return renderHook(() => useNotificationInbox(), {
+  return renderHook(() => useNotificationInbox({ filters: {} }), {
     wrapper: ({ children }: { children?: ReactNode }) => (
       <QueryClientProvider client={queryClient}>
         <CallerCapabilitiesScopeProvider

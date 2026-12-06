@@ -1,6 +1,7 @@
 import type { CalendarDay } from '@church/time';
 import type { ReactNode } from 'react';
 import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
 
 /** One line of the page's table: a day heading, a Notification, or its expanded detail. */
 export type NotificationTableRow =
@@ -47,6 +48,13 @@ export interface NotificationLoadStateProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  /** Set while filters are on: the empty state says so and offers to clear them. */
+  onClearFilters?: () => void;
+}
+
+export interface NotificationsPageProps {
+  filters: NotificationFilters;
+  onFiltersChange: (filters: NotificationFilters) => void;
 }
 
 export interface MarkReadFromInput {

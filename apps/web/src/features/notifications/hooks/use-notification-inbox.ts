@@ -12,14 +12,25 @@ import {
 } from '../lib/notification-cache';
 import type {
   ApplyReadInput,
+  CompareRowsInput,
   ExtraPages,
+  KeptRows,
   MapNotificationItemInput,
   MarkReadInput,
   MarkReadVariables,
+  MergeKeptInput,
   NotificationInboxItem,
+  UseNotificationInboxInput,
 } from '@/features/notifications/hooks/use-notification-inbox.types';
 import type { CachedNotificationInbox } from '@/features/notifications/lib/notification-cache.types';
-import type { GetNotifications200 } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  isNotificationFiltered,
+  notificationFilterParams,
+} from '@/features/notifications/lib/notification-filters';
+import type {
+  GetNotifications200,
+  GetNotifications200ItemsItem,
+} from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf } from '@/shared/utils/church-time';
@@ -50,6 +61,24 @@ function markItemsRead({ items, ids, readAt }: MarkReadInput) {
   );
 }
 
+/** Server order: newest first, then the higher id. */
+function newestFirst({ left, right }: CompareRowsInput): number {
+  if (left.createdAt !== right.createdAt)
+    return left.createdAt < right.createdAt ? 1 : -1;
+  return left.id < right.id ? 1 : -1;
+}
+
+/** Rows read here under "Só não lidas" stay where they were, though the server no longer lists them. */
+function mergeKept({ items, kept }: MergeKeptInput) {
+  const listed = new Set(items.map(({ id }) => id));
+  const missing = kept.filter(({ id }) => !listed.has(id));
+  return missing.length === 0
+    ? items
+    : [...items, ...missing].sort((left, right) =>
+        newestFirst({ left, right }),
+      );
+}
+
 /**
  * A Church Member's own inbox in the Active Church. Every cache — query key,
  * stored copy and loaded pages — is scoped to the
@@ -57,8 +86,12 @@ function markItemsRead({ items, ids, readAt }: MarkReadInput) {
  * other's rows. Only kind and data are cached; the page renders the words,
  * so a locale change rewrites the whole history. Rows keep the server's
  * order: newest first.
+ *
+ * Filters go to the server as query params, never applied here; only the
+ * unfiltered inbox is stored offline. Under "Só não lidas", a row read on
+ * the page stays until the filters change or the page reloads.
  */
-export function useNotificationInbox() {
+export function useNotificationInbox({ filters }: UseNotificationInboxInput) {
   const { churchTimezone } = useTimezone();
   const isOnline = useOnlineState();
   const queryClient = useQueryClient();
@@ -69,18 +102,29 @@ export function useNotificationInbox() {
     () => (userId && churchId ? { userId, churchId } : undefined),
     [userId, churchId],
   );
-  const scopeKey = scope ? `${scope.userId}:${scope.churchId}` : '';
-  const queryKey = scope
+  const isFiltered = isNotificationFiltered(filters);
+  const filterKey = JSON.stringify(filters, Object.keys(filters).sort());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the filters' content.
+  const params = useMemo(() => notificationFilterParams(filters), [filterKey]);
+  const scopeKey = scope
+    ? `${scope.userId}:${scope.churchId}:${filterKey}`
+    : '';
+  const inboxKey = scope
     ? notificationQueryKey(scope)
     : (['notifications'] as const);
+  const queryKey = isFiltered ? [...inboxKey, 'filtered', params] : inboxKey;
   const cached = useMemo(
-    () => (scope ? readCachedNotificationInbox(scope) : undefined),
-    [scope],
+    () =>
+      scope && !isFiltered ? readCachedNotificationInbox(scope) : undefined,
+    [scope, isFiltered],
   );
 
   const firstPageQuery = useQuery({
     queryKey,
-    queryFn: () => notificationsApi.getNotifications(),
+    queryFn: () =>
+      isFiltered
+        ? notificationsApi.getNotifications(params)
+        : notificationsApi.getNotifications(),
     // The page shows its own error and retry.
     meta: { showsOwnError: true },
     enabled: scope !== undefined,
@@ -100,6 +144,7 @@ export function useNotificationInbox() {
   const firstPage = firstPageQuery.data;
 
   const [extra, setExtra] = useState<ExtraPages | undefined>();
+  const [kept, setKept] = useState<KeptRows | undefined>();
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const activeExtra =
     extra?.scopeKey === scopeKey && extra.afterCursor === firstPage?.nextCursor
@@ -110,18 +155,38 @@ export function useNotificationInbox() {
     removeLegacyNotificationCache();
   }, []);
 
-  // A scope change starts from nothing: no rows or paging carry over.
+  // A scope or filter change starts from nothing: no rows or paging carry over.
   const previousScopeKey = useRef(scopeKey);
   useEffect(() => {
     if (previousScopeKey.current === scopeKey) return;
     previousScopeKey.current = scopeKey;
     setExtra(undefined);
     setIsLoadingMore(false);
+    setKept(undefined);
   }, [scopeKey]);
+  const keptItems = kept?.scopeKey === scopeKey ? kept.items : undefined;
+  const keep = (rows: GetNotifications200ItemsItem[]) => {
+    if (!filters.unread || rows.length === 0) return;
+    const readAt = now();
+    setKept((current) => ({
+      scopeKey,
+      items: [
+        ...(current?.scopeKey === scopeKey ? current.items : []),
+        ...rows.map((row) => ({ ...row, readAt: row.readAt ?? readAt })),
+      ],
+    }));
+  };
 
-  const sourceItems = useMemo(
+  const listedItems = useMemo(
     () => [...(firstPage?.items ?? []), ...(activeExtra?.pages.flat() ?? [])],
     [firstPage?.items, activeExtra?.pages],
+  );
+  const sourceItems = useMemo(
+    () =>
+      keptItems
+        ? mergeKept({ items: listedItems, kept: keptItems })
+        : listedItems,
+    [listedItems, keptItems],
   );
   const nextCursor = activeExtra
     ? activeExtra.nextCursor
@@ -129,14 +194,21 @@ export function useNotificationInbox() {
   const unreadCount = firstPage?.unreadCount ?? 0;
 
   useEffect(() => {
-    if (!scope || !firstPage || firstPageQuery.isPlaceholderData) return;
+    if (!scope || isFiltered || !firstPage || firstPageQuery.isPlaceholderData)
+      return;
     const inbox: CachedNotificationInbox = {
       pages: [firstPage.items, ...(activeExtra?.pages ?? [])],
       nextCursor: activeExtra ? activeExtra.nextCursor : firstPage.nextCursor,
       unreadCount: firstPage.unreadCount,
     };
     writeCachedNotificationInbox({ scope, inbox });
-  }, [scope, firstPage, firstPageQuery.isPlaceholderData, activeExtra]);
+  }, [
+    scope,
+    isFiltered,
+    firstPage,
+    firstPageQuery.isPlaceholderData,
+    activeExtra,
+  ]);
 
   const applyRead = ({ ids, unreadDelta }: ApplyReadInput) => {
     const readAt = now();
@@ -164,10 +236,17 @@ export function useNotificationInbox() {
     );
   };
 
-  // The bell's and Home's unread rows and the dashboard follow the server.
+  // The bell's and Home's unread rows and the dashboard follow the server;
+  // the inbox's other filtered views refetch when next shown.
   const refreshAfterRead = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['volunteer-dashboard'] }),
+      scope
+        ? queryClient.invalidateQueries({
+            queryKey: notificationQueryKey(scope),
+            refetchType: 'none',
+          })
+        : undefined,
       scope
         ? queryClient.invalidateQueries({
             queryKey: unreadNotificationQueryKey(scope),
@@ -184,6 +263,7 @@ export function useNotificationInbox() {
     ) => {
       // The inbox changed owner while this was in flight: nothing here to update.
       if (markedIn !== previousScopeKey.current) return;
+      keep(sourceItems.filter(({ id }) => id === notificationId));
       applyRead({
         ids: new Set([notificationId]),
         unreadDelta: wasUnread ? 1 : 0,
@@ -200,6 +280,7 @@ export function useNotificationInbox() {
       notificationsApi.markAllNotificationsRead(),
     onSuccess: async (_result, markedIn) => {
       if (markedIn !== previousScopeKey.current) return;
+      keep(sourceItems.filter(({ readAt }) => readAt == null));
       applyRead({ ids: 'all', unreadDelta: 0 });
       await refreshAfterRead();
     },
@@ -214,6 +295,7 @@ export function useNotificationInbox() {
     setIsLoadingMore(true);
     try {
       const page = await notificationsApi.getNotifications({
+        ...params,
         cursor: nextCursor,
       });
       setExtra((current) => {

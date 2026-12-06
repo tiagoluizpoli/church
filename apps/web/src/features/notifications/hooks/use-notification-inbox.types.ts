@@ -1,5 +1,11 @@
 import type { CalendarDay } from '@church/time';
+import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
+
+export interface UseNotificationInboxInput {
+  /** Sent to the server as the list's query params. */
+  filters: NotificationFilters;
+}
 
 export interface NotificationInboxItem {
   id: string;
@@ -40,4 +46,20 @@ export interface MarkReadVariables {
   notificationId: string;
   wasUnread: boolean;
   scopeKey: string;
+}
+
+/** Rows read on the page under "Só não lidas", for the scope and filters they were read under. */
+export interface KeptRows {
+  scopeKey: string;
+  items: GetNotifications200ItemsItem[];
+}
+
+export interface MergeKeptInput {
+  items: GetNotifications200ItemsItem[];
+  kept: GetNotifications200ItemsItem[];
+}
+
+export interface CompareRowsInput {
+  left: GetNotifications200ItemsItem;
+  right: GetNotifications200ItemsItem;
 }

@@ -3066,6 +3066,10 @@ describe('Roles changed while a Schedule asks for availability', () => {
       roleIds: [f.keys],
     });
     expect(await liveCheckOf('val')).toEqual([]);
+    // A later edit, so the two audits sort by when they were written.
+    setTestClock({
+      instant: parseInstant({ value: '2026-11-03T12:01:00.000Z' }),
+    });
 
     const res = await editRoles({
       as: 'ada',
@@ -3116,9 +3120,11 @@ describe('Roles changed while a Schedule asks for availability', () => {
     expect(await checkRow(valCheck?.id ?? '')).toMatchObject({
       withdrawnAt: new Date(NOW),
     });
-    expect((await auditDetails())[1]).toMatchObject({
-      withdrawnAvailabilityCheckIds: [valCheck?.id],
-    });
+    // Both edits share the clock's instant: find val's audit by its subject.
+    const valAudits = (await audits()).filter((row) => row.subjectId === 'val');
+    expect(valAudits.map((row) => row.details)).toMatchObject([
+      { withdrawnAvailabilityCheckIds: [valCheck?.id] },
+    ]);
     expect(enqueued()).toEqual([]);
   });
 

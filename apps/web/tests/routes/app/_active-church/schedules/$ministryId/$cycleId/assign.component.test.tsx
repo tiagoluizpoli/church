@@ -3238,4 +3238,21 @@ describe('Assign board route: rendering and reads', () => {
       ),
     ).toEqual(new Set(['requirement-1']));
   });
+
+  it('reads the Schedule summary once when the board opens', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [] }),
+    );
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    // Publicar and Exportar read the summary the route already holds.
+    expect(
+      await screen.findByRole('button', { name: m.builder_ui_publish() }),
+    ).toBeVisible();
+    await screen.findByRole('button', { name: m.export_open() });
+    expect(getSchedule).toHaveBeenCalledTimes(1);
+  });
 });

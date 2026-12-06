@@ -43,6 +43,8 @@ interface UseScheduleInput {
   ministryId: string | undefined;
   cycleId: string | undefined;
   enabled?: boolean;
+  /** False for a reader mounted under one that already keeps the summary fresh. */
+  refetchOnMount?: boolean;
 }
 
 /** One Schedule of a Sent or Past Cycle; 404 when it is outside the caller's Ministries. */
@@ -50,10 +52,12 @@ export function useSchedule({
   ministryId,
   cycleId,
   enabled = true,
+  refetchOnMount = true,
 }: UseScheduleInput) {
   return useQuery({
     queryKey: [...SCHEDULES_QUERY_KEY, 'one', ministryId, cycleId],
     queryFn: () => adminApi.getSchedule(ministryId ?? '', cycleId ?? ''),
     enabled: enabled && ministryId !== undefined && cycleId !== undefined,
+    refetchOnMount,
   });
 }

@@ -561,10 +561,7 @@ export class DbRedemptionManager implements IRedemptionManager {
       return { status: 'identity-mismatch', addressedEmail: context.email };
     }
     if (context.ministryInvitation.status === 'accepted') {
-      return {
-        status: 'already-accepted',
-        ministryInvitation: context.ministryInvitation,
-      };
+      return { status: 'already-accepted', context };
     }
     return { status: 'redeemable', context };
   }
@@ -587,9 +584,17 @@ export class DbRedemptionManager implements IRedemptionManager {
       };
     }
     if (resolved.status === 'already-accepted') {
+      const { ministryInvitation, acceptedAt } = resolved.context;
       return {
         kind: 'already-accepted',
-        churchId: resolved.ministryInvitation.churchId,
+        churchId: ministryInvitation.churchId,
+        // Rows accepted before accepted_at was recorded fall back to their last update.
+        acceptedAt: acceptedAt ?? ministryInvitation.updatedAt,
+        churchTimeZone: resolved.context.churchTimeZone,
+        inviterName: resolved.context.inviterName,
+        ministryName: resolved.context.ministryName,
+        ministryAccessLevel: ministryInvitation.ministryAccessLevel,
+        roleNames: resolved.context.roleNames,
       };
     }
     const { ministryInvitation } = resolved.context;
@@ -636,7 +641,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     if (resolved.status === 'already-accepted') {
       return {
         kind: 'already-accepted',
-        churchId: resolved.ministryInvitation.churchId,
+        churchId: resolved.context.ministryInvitation.churchId,
       };
     }
     const { ministryInvitation } = resolved.context;

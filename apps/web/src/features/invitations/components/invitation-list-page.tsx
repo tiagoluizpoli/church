@@ -58,6 +58,7 @@ import type { InvitationStatus } from '@/features/invitations/invitation-status.
 import { PeopleTabs } from '@/features/people/components/people-tabs';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
+import { MinistrySelect } from '@/shared/components/ministry-select';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
@@ -256,33 +257,21 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           <Label htmlFor="invitations-filter-ministry">
             {m.invitations_filter_ministry()}
           </Label>
-          <Select
+          <MinistrySelect
+            id="invitations-filter-ministry"
+            className="min-h-11 w-full md:min-h-0 md:w-48"
+            ministries={options?.ministries ?? []}
+            broadOptions={[
+              { value: ANY, label: m.people_filter_all_ministries() },
+            ]}
             value={filters.ministryId ?? ANY}
             onValueChange={(value) =>
               onChange({
                 ...filters,
-                ministryId: value === ANY ? undefined : (value ?? undefined),
+                ministryId: value === ANY ? undefined : value,
               })
             }
-          >
-            <SelectTrigger
-              id="invitations-filter-ministry"
-              className="min-h-11 w-full md:min-h-0 md:w-48"
-            >
-              <SelectValue>
-                {options?.ministries.find((x) => x.id === filters.ministryId)
-                  ?.name ?? m.invitations_filter_any()}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>{m.invitations_filter_any()}</SelectItem>
-              {options?.ministries.map((ministry) => (
-                <SelectItem key={ministry.id} value={ministry.id}>
-                  {ministry.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
       ) : null}
       <div className="flex flex-col gap-1">

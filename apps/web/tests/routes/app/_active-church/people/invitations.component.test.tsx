@@ -753,6 +753,45 @@ describe('Invitations filters and history', () => {
     }
   });
 
+  it('searches the Ministry filter among the loaded Ministries, Todos os ministérios set apart', async () => {
+    listInvitations.mockResolvedValue(page([row({})]));
+    const user = userEvent.setup();
+
+    const { router } = renderInvitations();
+    await rows();
+    const ministry = screen.getByRole('combobox', {
+      name: m.invitations_filter_ministry(),
+    });
+    expect(ministry).toHaveTextContent('Todos os ministérios');
+    await user.click(ministry);
+    const listbox = await screen.findByRole('listbox');
+    const texts = (scope: HTMLElement) =>
+      within(scope)
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    const [broad, ministries] = within(listbox).getAllByRole('group');
+    expect(texts(broad)).toEqual(['Todos os ministérios']);
+    expect(texts(ministries)).toEqual(['Kids', 'Worship']);
+    expect(within(listbox).getAllByRole('separator')).toHaveLength(1);
+
+    await user.type(
+      screen.getByRole('combobox', { name: m.ministry_select_search() }),
+      'WOR',
+    );
+    await waitFor(() => expect(texts(listbox)).toEqual(['Worship']));
+    await user.click(screen.getByRole('option', { name: 'Worship' }));
+
+    await vi.waitFor(() =>
+      expect(listInvitations).toHaveBeenLastCalledWith({
+        ministryId: '11111111-1111-4111-8111-111111111111',
+      }),
+    );
+    expect(router.state.location.search).toEqual({
+      ministryId: '11111111-1111-4111-8111-111111111111',
+    });
+    expect(listInvitations).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the Ministry picker to a leader of two Ministries only, with just leader and volunteer grants', async () => {
     signInAs(callerCapabilitiesFixture({ ledMinistries: 1 }));
     listInvitations.mockResolvedValue(

@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type {
+  BroadMinistryOptionsInput,
   FilterBarProps,
   PeopleDirectoryPageProps,
   PersonProps,
@@ -37,6 +38,8 @@ import {
   usePeopleList,
 } from '@/features/people/people-queries';
 import type { PeopleFilters } from '@/features/people/people-queries.types';
+import { MinistrySelect } from '@/shared/components/ministry-select';
+import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 const ANY = 'any';
@@ -45,6 +48,16 @@ const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
+
+/** "Todos os ministérios", and for a ChurchAdmin "Sem ministério": a leader's scope never holds someone in no Ministry. */
+function broadMinistryOptions({
+  isChurchAdmin,
+}: BroadMinistryOptionsInput): MinistrySelectOption[] {
+  const all = { value: ANY, label: m.people_filter_all_ministries() };
+  return isChurchAdmin
+    ? [all, { value: NO_MINISTRY, label: m.people_stat_without_ministry() }]
+    : [all];
+}
 
 function accessLabel(value: string): string {
   if (value === 'admin') return m.join_church_access_admin();
@@ -150,11 +163,7 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   // Only a ChurchAdmin can see someone in no Ministry: a leader's scope never holds one.
   const { isChurchAdmin } = useCallerCapabilities();
   const showMinistry = isChurchAdmin || (options?.ministries.length ?? 0) > 0;
-  const ministryLabel =
-    filters.ministryId === NO_MINISTRY
-      ? m.people_stat_without_ministry()
-      : (options?.ministries.find((x) => x.id === filters.ministryId)?.name ??
-        m.people_filter_all_ministries());
+  const broadOptions = broadMinistryOptions({ isChurchAdmin });
   return (
     <form
       aria-label={m.people_filters_label()}
@@ -180,34 +189,19 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           <Label htmlFor="people-filter-ministry">
             {m.people_filter_ministry()}
           </Label>
-          <Select
+          <MinistrySelect
+            id="people-filter-ministry"
+            className={TRIGGER}
+            ministries={options?.ministries ?? []}
+            broadOptions={broadOptions}
             value={filters.ministryId ?? ANY}
             onValueChange={(value) =>
               onChange({
                 ...filters,
-                ministryId: value === ANY ? undefined : (value ?? undefined),
+                ministryId: value === ANY ? undefined : value,
               })
             }
-          >
-            <SelectTrigger id="people-filter-ministry" className={TRIGGER}>
-              <SelectValue>{ministryLabel}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>
-                {m.people_filter_all_ministries()}
-              </SelectItem>
-              {isChurchAdmin ? (
-                <SelectItem value={NO_MINISTRY}>
-                  {m.people_stat_without_ministry()}
-                </SelectItem>
-              ) : null}
-              {options?.ministries.map((ministry) => (
-                <SelectItem key={ministry.id} value={ministry.id}>
-                  {ministry.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
       ) : null}
       <div className={FIELD}>

@@ -367,6 +367,50 @@ describe('People directory', () => {
     expect(router.state.location.search).toEqual({ ministryId: 'none' });
   });
 
+  it('searches the Ministry filter among the loaded Ministries, the two broad choices set apart', async () => {
+    const user = userEvent.setup();
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+    await rows();
+    await user.click(
+      screen.getByRole('combobox', { name: m.people_filter_ministry() }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    const texts = (scope: HTMLElement) =>
+      within(scope)
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    const [broad, ministries] = within(listbox).getAllByRole('group');
+    expect(texts(broad)).toEqual(['Todos os ministérios', 'Sem ministério']);
+    expect(texts(ministries)).toEqual(['Kids', 'Worship']);
+    expect(within(listbox).getAllByRole('separator')).toHaveLength(1);
+
+    const search = screen.getByRole('combobox', {
+      name: m.ministry_select_search(),
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await user.type(search, 'wor');
+    await waitFor(() => expect(texts(listbox)).toEqual(['Worship']));
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(
+      await screen.findByText(m.ministry_select_empty()),
+    ).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'kid');
+    await user.click(await screen.findByRole('option', { name: 'Kids' }));
+
+    await waitFor(() =>
+      expect(listPeople).toHaveBeenLastCalledWith({ ministryId: KIDS_ID }),
+    );
+    // The typed text filters the loaded options only; it never reaches the server.
+    expect(listPeople).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByRole('combobox', { name: m.people_filter_ministry() }),
+    ).toHaveTextContent('Kids');
+  });
+
   it('never offers a Ministry leader Sem ministério', async () => {
     const user = userEvent.setup();
     getCallerCapabilities.mockResolvedValue(

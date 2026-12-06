@@ -993,6 +993,20 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     });
   });
 
+  it('says a volunteer acceptance granted no Roles rather than leaving the field empty', async () => {
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...ACCEPTED,
+      roleNames: [],
+    });
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    expect(
+      await screen.findByText(m.ministry_invitation_accepted_roles_label()),
+    ).toBeVisible();
+    expect(screen.getByText(m.ministry_invitation_roles_none())).toBeVisible();
+  });
+
   it('shows an invitation accepted as leader without Roles on the schedule', async () => {
     getMinistryInvitationStatus.mockResolvedValue({
       ...ACCEPTED,

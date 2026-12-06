@@ -302,18 +302,24 @@ function AcceptedInvitationReview({
               {m.ministry_invitation_accepted_roles_label()}
             </dt>
             <dd>
-              <ul
-                aria-label={m.ministry_invitation_accepted_roles_label()}
-                className="flex flex-wrap gap-2"
-              >
-                {status.roleNames.map((roleName) => (
-                  <li key={roleName}>
-                    <Badge variant="outline" className="h-7 px-2.5 text-sm">
-                      {roleName}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
+              {status.roleNames.length === 0 ? (
+                <span className="font-medium">
+                  {m.ministry_invitation_roles_none()}
+                </span>
+              ) : (
+                <ul
+                  aria-label={m.ministry_invitation_accepted_roles_label()}
+                  className="flex flex-wrap gap-2"
+                >
+                  {status.roleNames.map((roleName) => (
+                    <li key={roleName}>
+                      <Badge variant="outline" className="h-7 px-2.5 text-sm">
+                        {roleName}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </dd>
           </div>
         )}

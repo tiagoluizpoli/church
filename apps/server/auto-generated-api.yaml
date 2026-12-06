@@ -20550,6 +20550,10 @@ paths:
                     type: number
                   confirmed:
                     type: number
+                  remindable:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
                   answerBy:
                     nullable: true
                     type: string
@@ -20615,6 +20619,7 @@ paths:
                 required:
                   - asked
                   - confirmed
+                  - remindable
                   - answerBy
                   - remindAvailableAt
                   - counts

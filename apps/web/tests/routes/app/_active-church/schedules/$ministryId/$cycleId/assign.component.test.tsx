@@ -629,6 +629,8 @@ it('preserves the current board destination when the session expires after switc
 interface AnswersReadInput {
   asked: number;
   confirmed?: number;
+  /** Who Remind would reach; every not-confirmed person unless set. */
+  remindable?: number;
   answerBy?: string | null;
   remindAvailableAt?: string | null;
 }
@@ -637,6 +639,7 @@ interface AnswersReadInput {
 function answersRead({
   asked,
   confirmed = asked,
+  remindable = asked - confirmed,
   answerBy = null,
   remindAvailableAt = null,
 }: AnswersReadInput) {
@@ -650,6 +653,7 @@ function answersRead({
   return {
     asked,
     confirmed,
+    remindable,
     answerBy,
     remindAvailableAt,
     counts: {
@@ -1312,6 +1316,24 @@ describe('Assign board route: answers', () => {
     expect(
       within(sheet).queryByRole('button', { name: m.answers_edit_deadline() }),
     ).toBeNull();
+  });
+
+  it('drops Lembrar from a published Schedule when nobody not confirmed has an open spot', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+    );
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1, remindable: 0 }),
+    );
+    const { bar } = await openAnswersRow();
+
+    expect(
+      await within(bar).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    ).toBeVisible();
+    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
   });
 
   it('offers no reminder on a published Schedule of a past Cycle', async () => {

@@ -140,10 +140,9 @@ function AvailabilityStatusSectionView({
     remindAvailableAt: data?.remindAvailableAt,
   });
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
-  // Published: Lembrar stays while someone has not confirmed.
+  // Published: Lembrar stays while someone it would reach exists (server count).
   const showRemind =
-    remindable &&
-    (!readOnly || (data !== undefined && data.asked > data.confirmed));
+    remindable && (!readOnly || (data !== undefined && data.remindable > 0));
   const overdue =
     data !== undefined &&
     answersProgress({ answers: data, churchDay }).deadlinePassed;
@@ -291,7 +290,7 @@ function AvailabilityStatusSectionView({
                 {showRemind ? (
                   <AnswersRemindButton
                     remind={remind}
-                    count={data.asked - data.confirmed}
+                    count={data.remindable}
                   />
                 ) : null}
               </div>

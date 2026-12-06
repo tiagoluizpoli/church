@@ -21,6 +21,7 @@ vi.mock('@/utils/api-instances', () => ({ adminApi: api }));
 const ANSWERS: GetCycleAvailabilityStatus200 = {
   asked: 3,
   confirmed: 2,
+  remindable: 1,
   answerBy: null,
   remindAvailableAt: null,
   counts: { pending: 1, available: 1, unavailable: 1 },
@@ -114,6 +115,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
       api.getCycleAvailabilityStatus.mockResolvedValue({
         ...ANSWERS,
         confirmed: 3,
+        remindable: 0,
       });
       throw new AxiosError('refused', '409', undefined, undefined, {
         status: 409,
@@ -187,6 +189,7 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     api.getCycleAvailabilityStatus.mockResolvedValue({
       ...ANSWERS,
       asked: 2 + count,
+      remindable: count,
     });
     renderWithProviders(
       <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
@@ -487,7 +490,47 @@ it('drops Remind from a read-only Schedule once everyone has confirmed', async (
   api.getCycleAvailabilityStatus.mockResolvedValue({
     ...ANSWERS,
     confirmed: 3,
+    remindable: 0,
     counts: { pending: 0, available: 2, unavailable: 1 },
+  });
+  renderWithProviders(
+    <AvailabilityStatusSection
+      cycleId="cycle"
+      ministryId="ministry"
+      readOnly
+      remindable
+    />,
+  );
+  expect(
+    await screen.findByRole('progressbar', { name: m.answers_title() }),
+  ).toBeVisible();
+  expect(screen.queryByTestId('answers-remind')).not.toBeInTheDocument();
+});
+
+it('counts on a read-only Schedule only the people Remind would reach', async () => {
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    ...ANSWERS,
+    confirmed: 1,
+    remindable: 1,
+    counts: { pending: 2, available: 0, unavailable: 1 },
+  });
+  renderWithProviders(
+    <AvailabilityStatusSection
+      cycleId="cycle"
+      ministryId="ministry"
+      readOnly
+      remindable
+    />,
+  );
+  expect(
+    await screen.findByRole('button', { name: m.answers_remind({ count: 1 }) }),
+  ).toBeVisible();
+});
+
+it('drops Remind from a read-only Schedule when nobody not confirmed has an open spot', async () => {
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    ...ANSWERS,
+    remindable: 0,
   });
   renderWithProviders(
     <AvailabilityStatusSection

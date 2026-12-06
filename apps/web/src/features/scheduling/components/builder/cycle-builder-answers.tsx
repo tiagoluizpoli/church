@@ -193,7 +193,7 @@ export function CycleBuilderAnswersActions({
   remindable,
 }: CycleBuilderAnswersActionsProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const { data, nobodyAsked, pendingCount } = useAnswersView({
+  const { data, nobodyAsked } = useAnswersView({
     cycleId,
     ministryId,
     asked,
@@ -217,10 +217,10 @@ export function CycleBuilderAnswersActions({
           <UsersIcon />
           {m.answers_view_roster()}
         </Button>
-        {remindable && pendingCount > 0 ? (
+        {remindable && data.remindable > 0 ? (
           <AnswersRemindButton
             remind={remind}
-            count={pendingCount}
+            count={data.remindable}
             size={size}
             // Short at every width: the full label pushes Publicar onto a second line at 1440.
             short

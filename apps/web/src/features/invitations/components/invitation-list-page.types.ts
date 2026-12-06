@@ -13,10 +13,6 @@ export interface RowActionProps {
   item: ListInvitations200ItemsItem;
 }
 
-export interface InvitationLinkProps extends RowActionProps {
-  stretched?: boolean;
-}
-
 export interface FilterBarProps {
   filters: InvitationFilters;
   options?: ListInvitations200Options;

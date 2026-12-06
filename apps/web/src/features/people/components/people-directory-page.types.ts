@@ -19,3 +19,7 @@ export interface PeopleDirectoryPageProps {
   filters: PeopleFilters;
   onFiltersChange: (filters: PeopleFilters) => void;
 }
+
+export interface BroadMinistryOptionsInput {
+  isChurchAdmin: boolean;
+}

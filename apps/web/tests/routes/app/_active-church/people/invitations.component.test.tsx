@@ -274,7 +274,7 @@ describe('Invitations page', () => {
     expect(listInvitations).toHaveBeenCalledWith({});
   });
 
-  it('opens the invitation page from the whole phone card and keeps the actions in its ⋯ menu', async () => {
+  it('opens the invitation page from the eye on the phone card and keeps the actions in its ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, roles: [] })]),
     );
@@ -290,24 +290,26 @@ describe('Invitations page', () => {
     expect(
       within(card).queryByRole('button', { name: m.invitations_resend() }),
     ).not.toBeInTheDocument();
-    expect(
-      within(card).getByRole('button', {
-        name: m.invitations_actions_label({ email: 'ana@example.com' }),
-      }),
-    ).toBeInTheDocument();
-    const link = within(card).getByRole('link', {
-      name: m.invitations_open_label({ email: 'ana@example.com' }),
+    const menu = within(card).getByRole('button', {
+      name: m.invitations_actions_label({ email: 'ana@example.com' }),
     });
-    // The link stretches over the card, so the whole card is the target.
-    expect(link.className).toContain('after:inset-0');
-    await userEvent.click(link);
+    // The email is plain text: the eye is the one way in, followed by the ⋯ menu.
+    expect(within(card).getAllByRole('link')).toHaveLength(1);
+    const view = within(card).getByRole('link', {
+      name: m.invitations_view_label({ email: 'ana@example.com' }),
+    });
+    expect(view).toHaveTextContent('');
+    expect([
+      ...(view.closest('[data-slot="row-actions"]') as HTMLElement).children,
+    ]).toEqual([view, menu]);
+    await userEvent.click(view);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         '/app/people/invitations/ministry/mi-1',
       ),
     );
   });
-  it('shows one line per invitation on desktop whose email opens the invitation page', async () => {
+  it('shows one line per invitation on desktop, ending with the eye and the ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, canRevoke: true })]),
     );
@@ -341,12 +343,25 @@ describe('Invitations page', () => {
     expect(main).toHaveTextContent('20/11/2026 13:00');
     expect(main).not.toHaveTextContent('Singer');
     expect(main).not.toHaveTextContent('Pastor Paulo');
-    expect(
-      within(main).getByRole('link', {
-        name: m.invitations_open_label({ email: 'ana@example.com' }),
-      }),
-    ).toHaveAttribute('href', '/app/people/invitations/ministry/mi-1');
+    expect(within(main).getAllByRole('link')).toHaveLength(1);
+    const view = within(main).getByRole('link', {
+      name: m.invitations_view_label({ email: 'ana@example.com' }),
+    });
+    expect(view).toHaveAttribute(
+      'href',
+      '/app/people/invitations/ministry/mi-1',
+    );
     expect(within(main).getAllByRole('button')).toHaveLength(1);
+    const actions = cells.at(-1) as HTMLElement;
+    expect([
+      ...(actions.querySelector('[data-slot="row-actions"]') as HTMLElement)
+        .children,
+    ]).toEqual([
+      view,
+      within(main).getByRole('button', {
+        name: m.invitations_actions_label({ email: 'ana@example.com' }),
+      }),
+    ]);
   });
 
   it('dates open rows by their expiry and closed rows by when they closed, naming what each invites to', async () => {
@@ -647,13 +662,15 @@ describe('Invitations filters and history', () => {
   it.each([
     ['empty', false],
     ['listing', true],
-  ])('pins Convidar pessoa right, as on Membros, when %s', async (_state, listing) => {
+  ])('keeps Convidar pessoa on the filters toolbar, as on Membros, when %s', async (_state, listing) => {
     listInvitations.mockResolvedValue(page(listing ? [row({})] : []));
     renderInvitations();
     const invite = await screen.findByRole('button', {
       name: m.invitations_invite_open(),
     });
-    expect(invite.parentElement).toHaveClass('ms-auto');
+    expect(invite.closest('[data-slot="filter-toolbar"]')).toContainElement(
+      screen.getByRole('form', { name: m.invitations_filters_label() }),
+    );
   });
 
   it('treats a status choice with no match as a filtered-empty result', async () => {
@@ -751,6 +768,70 @@ describe('Invitations filters and history', () => {
     for (const call of listInvitations.mock.calls.slice(1)) {
       expect(call[0]).not.toHaveProperty('cursor');
     }
+  });
+
+  it('opens every filter below its trigger, Situação included', async () => {
+    listInvitations.mockResolvedValue(page([row({})]));
+    const user = userEvent.setup();
+
+    renderInvitations();
+    await rows();
+    for (const label of [
+      m.invitations_filter_status(),
+      m.invitations_filter_ministry(),
+      m.invitations_filter_invited_as(),
+    ]) {
+      await user.click(screen.getByRole('combobox', { name: label }));
+      const listbox = await screen.findByRole('listbox');
+      // jsdom never aligns the chosen item over the trigger (a browser does, on a mouse open), so the popup's own
+      // flag is the observable: false means it opens below the trigger in every browser.
+      const popup = listbox.closest('[data-side]') as HTMLElement;
+      expect(popup).toHaveAttribute('data-side', 'bottom');
+      expect(popup).not.toHaveAttribute('data-align-trigger', 'true');
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+      );
+    }
+  });
+
+  it('searches the Ministry filter among the loaded Ministries, Todos os ministérios set apart', async () => {
+    listInvitations.mockResolvedValue(page([row({})]));
+    const user = userEvent.setup();
+
+    const { router } = renderInvitations();
+    await rows();
+    const ministry = screen.getByRole('combobox', {
+      name: m.invitations_filter_ministry(),
+    });
+    expect(ministry).toHaveTextContent('Todos os ministérios');
+    await user.click(ministry);
+    const listbox = await screen.findByRole('listbox');
+    const texts = (scope: HTMLElement) =>
+      within(scope)
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    const [broad, ministries] = within(listbox).getAllByRole('group');
+    expect(texts(broad)).toEqual(['Todos os ministérios']);
+    expect(texts(ministries)).toEqual(['Kids', 'Worship']);
+    expect(within(listbox).getAllByRole('separator')).toHaveLength(1);
+
+    await user.type(
+      screen.getByRole('combobox', { name: m.ministry_select_search() }),
+      'WOR',
+    );
+    await waitFor(() => expect(texts(listbox)).toEqual(['Worship']));
+    await user.click(screen.getByRole('option', { name: 'Worship' }));
+
+    await vi.waitFor(() =>
+      expect(listInvitations).toHaveBeenLastCalledWith({
+        ministryId: '11111111-1111-4111-8111-111111111111',
+      }),
+    );
+    expect(router.state.location.search).toEqual({
+      ministryId: '11111111-1111-4111-8111-111111111111',
+    });
+    expect(listInvitations).toHaveBeenCalledTimes(2);
   });
 
   it('shows the Ministry picker to a leader of two Ministries only, with just leader and volunteer grants', async () => {
@@ -1183,6 +1264,31 @@ describe('Convites tab under Pessoas', () => {
     });
     expect(invitations).toHaveAttribute('href', '/app/people/invitations');
     expect(invitations).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('puts the filters and Convidar pessoa on one toolbar, the action after the filters', async () => {
+    listInvitations.mockResolvedValue(page([]));
+
+    renderInvitations();
+    expect(await screen.findByText(m.invitations_empty())).toBeVisible();
+
+    const filters = screen.getByRole('form', {
+      name: m.invitations_filters_label(),
+    });
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    const toolbar = filters.closest('[data-slot="filter-toolbar"]');
+    expect(toolbar).toContainElement(invite);
+    expect(filters).not.toContainElement(invite);
+    expect(
+      filters.compareDocumentPosition(invite) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The empty line reads below the toolbar, never between the filters and the action.
+    expect(toolbar).not.toContainElement(
+      screen.getByText(m.invitations_empty()),
+    );
   });
 
   it('titles the intro Pessoas with Pendentes and Expirados chips and keeps Convidar pessoa in the body', async () => {

@@ -1,0 +1,45 @@
+/* The list toolbar (DESIGN.md, Lists & Tables): filters on the left, the page action on the right. Loaded with the
+ * routes that use it, out of the entry stylesheet's budget. */
+.filter-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* A phone gets two columns: the search spans both, the selects pair up below it. */
+.filter-toolbar__filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.filter-toolbar__search {
+  grid-column: 1 / -1;
+}
+
+.filter-toolbar__action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* From md the action holds the right column and the filters wrap in the left one, so the action never drops below
+ * them. A search of a fixed, readable width leaves room for the selects on one line on a desktop. */
+@media (min-width: 48rem) {
+  .filter-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 1.5rem;
+  }
+
+  .filter-toolbar__filters {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .filter-toolbar__search {
+    flex: 0 1 16rem;
+    min-width: 12rem;
+  }
+}

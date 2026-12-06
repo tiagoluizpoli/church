@@ -170,6 +170,15 @@ export const ministryMembership = pgTable(
       table.volunteerId,
       table.status,
     ),
+    // A Volunteer's or a Ministry's memberships, read without the Church (#1487 P12).
+    index('ministry_membership_volunteer_status_idx').on(
+      table.volunteerId,
+      table.status,
+    ),
+    index('ministry_membership_ministry_status_idx').on(
+      table.ministryId,
+      table.status,
+    ),
   ],
 );
 

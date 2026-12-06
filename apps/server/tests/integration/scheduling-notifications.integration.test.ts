@@ -24,7 +24,7 @@ import {
   resetClock,
   setTestClock,
 } from '@church/time';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
 import { ChurchRecipients } from '@/application/church-recipients';
@@ -292,11 +292,17 @@ interface EventChangedRow {
 }
 
 async function outboxRows() {
-  return schedulingTestDb
-    .select()
-    .from(outboxMessage)
-    .where(eq(outboxMessage.churchId, ids.churchId))
-    .orderBy(asc(outboxMessage.createdAt));
+  return (
+    schedulingTestDb
+      .select()
+      .from(outboxMessage)
+      .where(eq(outboxMessage.churchId, ids.churchId))
+      // Rows written in one transaction share createdAt; the Notification kind breaks the tie.
+      .orderBy(
+        asc(outboxMessage.createdAt),
+        asc(sql`${outboxMessage.payload}->>'kind'`),
+      )
+  );
 }
 
 /** The planning manager wired to the real repositories and the outbox. */

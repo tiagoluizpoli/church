@@ -1,31 +1,22 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
-import { Eye, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import type {
   MinistryMemberActionsProps,
   OpenMembershipAction,
 } from './ministry-member-actions.types';
-import { Button, buttonVariants } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  RowActions,
+  RowActionsMenu,
+  RowViewAction,
+} from '@/components/row-actions';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { ChangeMinistryAccessDialog } from '@/features/people/components/change-ministry-access-dialog';
 import { EditRolesDialog } from '@/features/people/components/edit-roles-dialog';
 import type { MinistryCardAction } from '@/features/people/components/ministry-card.types';
 import { RemoveFromMinistryDialog } from '@/features/people/components/remove-from-ministry-dialog';
 import { usePerson } from '@/features/people/people-queries';
-
-const ICON_BUTTON = 'max-md:size-11';
 
 /**
  * The row's actions, last and right-aligned (DESIGN.md, row actions): the eye
@@ -69,86 +60,61 @@ export function MinistryMemberActions({
   });
 
   return (
-    <div className="flex items-center justify-end gap-1">
+    <RowActions>
       {view ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Link
-                to="/app/people/$memberId"
-                params={{ memberId: member.id }}
-                aria-label={m.people_view_label({ name: member.name })}
-                className={buttonVariants({
-                  variant: 'ghost',
-                  size: 'icon',
-                  className: ICON_BUTTON,
-                })}
-              />
-            }
-          >
-            <Eye aria-hidden="true" />
-          </TooltipTrigger>
-          <TooltipContent>{m.people_view()}</TooltipContent>
-        </Tooltip>
-      ) : null}
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuTrigger
+        <RowViewAction
+          label={m.people_view_label({ name: member.name })}
           render={
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className={ICON_BUTTON}
-              aria-label={m.ministry_members_actions_label({
-                name: member.name,
-              })}
-            />
+            <Link to="/app/people/$memberId" params={{ memberId: member.id }} />
           }
-        >
-          <MoreHorizontal aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-48">
-          {person.isPending ? (
-            <p
-              role="status"
-              className="flex items-center gap-2 px-2 py-1.5 text-muted-foreground text-sm"
-            >
-              <Spinner />
-              {m.ministry_members_actions_loading()}
-            </p>
-          ) : person.isError ? (
-            <>
-              <p className="px-2 py-1.5 text-muted-foreground text-sm">
-                {m.ministry_members_actions_failed()}
-              </p>
-              <DropdownMenuItem
-                className="min-h-11 md:min-h-0"
-                closeOnClick={false}
-                onClick={() => person.refetch()}
-              >
-                {m.common_retry()}
-              </DropdownMenuItem>
-            </>
-          ) : allowed.length === 0 ? (
+        />
+      ) : null}
+      <RowActionsMenu
+        label={m.ministry_members_actions_label({ name: member.name })}
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        className="min-w-48"
+      >
+        {person.isPending ? (
+          <p
+            role="status"
+            className="flex items-center gap-2 px-2 py-1.5 text-muted-foreground text-sm"
+          >
+            <Spinner />
+            {m.ministry_members_actions_loading()}
+          </p>
+        ) : person.isError ? (
+          <>
             <p className="px-2 py-1.5 text-muted-foreground text-sm">
-              {m.ministry_members_actions_none()}
+              {m.ministry_members_actions_failed()}
             </p>
-          ) : (
-            allowed.map((action) => (
-              <DropdownMenuItem
-                key={action}
-                className="min-h-11 md:min-h-0"
-                variant={action === 'remove' ? 'destructive' : 'default'}
-                onClick={() => {
-                  if (card) setOpened({ action, card, open: true });
-                }}
-              >
-                {itemLabel(action)}
-              </DropdownMenuItem>
-            ))
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-0"
+              closeOnClick={false}
+              onClick={() => person.refetch()}
+            >
+              {m.common_retry()}
+            </DropdownMenuItem>
+          </>
+        ) : allowed.length === 0 ? (
+          <p className="px-2 py-1.5 text-muted-foreground text-sm">
+            {m.ministry_members_actions_none()}
+          </p>
+        ) : (
+          allowed.map((action) => (
+            <DropdownMenuItem
+              key={action}
+              className="min-h-11 md:min-h-0"
+              variant={action === 'remove' ? 'destructive' : 'default'}
+              onClick={() => {
+                if (card) setOpened({ action, card, open: true });
+              }}
+            >
+              {itemLabel(action)}
+            </DropdownMenuItem>
+          ))
+        )}
+      </RowActionsMenu>
       {opened ? (
         <>
           <EditRolesDialog
@@ -173,6 +139,6 @@ export function MinistryMemberActions({
           />
         </>
       ) : null}
-    </div>
+    </RowActions>
   );
 }

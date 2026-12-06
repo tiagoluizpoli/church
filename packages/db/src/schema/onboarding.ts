@@ -262,6 +262,10 @@ export const outboxMessage = pgTable(
     index('outbox_message_pending_due_idx')
       .on(table.scheduledFor)
       .where(sql`${table.status} = 'pending'`),
+    // The drain's stale-claim branch; the pending index cannot serve its OR (#1487 P12).
+    index('outbox_message_processing_claimed_idx')
+      .on(table.claimedAt)
+      .where(sql`${table.status} = 'processing'`),
     // Held rows only: an undo locks its key's rows whatever their status,
     // since one that already left pending refuses the undo.
     index('outbox_message_undo_key_idx')

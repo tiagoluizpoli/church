@@ -7,13 +7,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
@@ -24,6 +17,7 @@ import type {
   RoleFieldProps,
 } from '@/features/people/components/ministry-place-fields.types';
 import { cn } from '@/lib/utils';
+import { MinistrySelect } from '@/shared/components/ministry-select';
 
 const LEVELS = ['volunteer', 'leader'] as const;
 
@@ -44,33 +38,18 @@ function MinistryField({ ministryId, ministry }: MinistryFieldProps) {
   return (
     <div className="space-y-2">
       <Label id={`${id}-label`}>{ministry.label}</Label>
-      <Select
-        value={ministryId || null}
+      <MinistrySelect
+        className="min-h-11 w-full md:min-h-9"
+        aria-labelledby={`${id}-label`}
+        aria-invalid={ministry.error ? true : undefined}
+        aria-describedby={ministry.error ? `${id}-error` : undefined}
+        ministries={ministry.options}
+        value={ministryId || undefined}
+        placeholder={ministry.placeholder}
         onValueChange={(value) => {
-          if (value && value !== ministryId) ministry.onChange(value);
+          if (value !== ministryId) ministry.onChange(value);
         }}
-      >
-        <SelectTrigger
-          className="min-h-11 w-full md:min-h-9"
-          aria-labelledby={`${id}-label`}
-          aria-invalid={ministry.error ? true : undefined}
-          aria-describedby={ministry.error ? `${id}-error` : undefined}
-        >
-          <SelectValue placeholder={ministry.placeholder}>
-            {(value: string | null) =>
-              ministry.options.find((option) => option.id === value)?.name ??
-              ministry.placeholder
-            }
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {ministry.options.map((option) => (
-            <SelectItem key={option.id} value={option.id}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       {ministry.error ? (
         <p id={`${id}-error`} className="text-destructive text-xs">
           {ministry.error}

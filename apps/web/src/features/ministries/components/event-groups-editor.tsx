@@ -482,7 +482,7 @@ function GroupCard({
         </SelectTrigger>
         {/* Below the trigger: lined up on the last pick, which the list just
             dropped, the menu would open off screen. */}
-        <SelectContent alignItemWithTrigger={false}>
+        <SelectContent>
           {choices.map((template) => {
             const owner = ownerOf(template.id);
             return (

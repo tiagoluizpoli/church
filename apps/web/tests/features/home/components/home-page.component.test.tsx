@@ -123,8 +123,10 @@ const churchSection = () =>
 const leadershipSection = () =>
   screen.queryByRole('heading', { name: m.home_attention_schedules() });
 // Every serving caller gets "O que mudou"; Próxima escala only appears when one exists.
+// "O que mudou" is the serving section's mark: one line while nothing is unread.
 const servingSection = () =>
-  screen.queryByRole('heading', { name: m.home_updates_title() });
+  screen.queryByRole('heading', { name: m.home_updates_title() }) ??
+  screen.queryByRole('link', { name: m.home_updates_see_notifications() });
 
 function givenCapabilities(
   input: Parameters<typeof callerCapabilitiesFixture>[0],
@@ -217,9 +219,12 @@ describe('HomePage', () => {
     givenCapabilities(input);
     renderHomePage();
 
-    // A serving caller's notifications live in "O que mudou"; everyone else keeps the line.
+    // A serving caller's notifications live in "O que mudou" (one line when
+    // nothing is unread); everyone else keeps the link.
     if (serving)
-      await screen.findByRole('heading', { name: m.home_updates_title() });
+      await screen.findByRole('link', {
+        name: m.home_updates_see_notifications(),
+      });
     else
       await screen.findByRole('link', { name: /Notificações · 0 não lidas/ });
     expect(Boolean(churchSection())).toBe(church);
@@ -249,7 +254,7 @@ describe('HomePage', () => {
       m.home_upcoming_assignments(),
       m.home_serving_title(),
       m.home_pending_checks(),
-      m.home_updates_title(),
+      // Nothing unread: "O que mudou" is one line, with no heading.
       m.home_attention_schedules(),
       m.home_cycle_band(),
       m.home_trend_coverage(),
@@ -481,14 +486,84 @@ describe('HomePage', () => {
       await screen.findByRole('heading', { name: m.home_updates_title() })
     ).closest('section');
     if (!updates) throw new Error('Expected the "O que mudou" widget');
-    const [row] = await within(updates).findAllByRole('button');
-    if (!row) throw new Error('Expected an "O que mudou" row');
+    const row = await within(updates).findByRole('button', {
+      name: /^Não lida:\s*Cancelado: Culto/,
+    });
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items: [],
+      unreadCount: 0,
+    });
     await user.click(row);
 
     expect(notificationsApi.markNotificationRead).toHaveBeenCalledWith(
       notificationId,
     );
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/app/my-schedule' });
+    // Read while on Home: it stays, dimmed, until Home is left or reloaded.
+    const kept = await within(updates).findByRole('button', {
+      name: /^Cancelado: Culto/,
+    });
+    expect(kept).toHaveClass('opacity-60');
+    expect(
+      screen.queryByText(m.home_updates_nothing_new(), { exact: false }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lists the newest four unread in "O que mudou" and counts the rest', async () => {
+    givenCapabilities({ hasVolunteerMembership: true });
+    const items = [1, 2, 3, 4, 5, 6].map((n) => ({
+      id: `11111111-1111-4111-8111-11111111111${n}`,
+      kind: 'schedule_published' as const,
+      category: 'schedules' as const,
+      data: {
+        cycleId: DEFAULT_CHURCH_ID,
+        cycleName: 'Dezembro',
+        ministryId: DEFAULT_CHURCH_ID,
+        ministryName: `Ministério ${n}`,
+        churchTimezone: 'America/Sao_Paulo',
+        shifts: [],
+      },
+      createdAt: `2026-12-0${7 - n}T12:00:00.000Z`,
+    }));
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items,
+      unreadCount: 6,
+    });
+    renderHomePage();
+
+    const updates = (
+      await screen.findByRole('heading', { name: m.home_updates_title() })
+    ).closest('section');
+    if (!updates) throw new Error('Expected the "O que mudou" widget');
+    expect(notificationsApi.getNotifications).toHaveBeenCalledWith(
+      expect.objectContaining({ unread: 'true' }),
+    );
+    const rows = await within(updates).findAllByRole('button');
+    expect(
+      rows.map((row) => row.textContent?.match(/Ministério \d/)?.[0]),
+    ).toEqual(['Ministério 1', 'Ministério 2', 'Ministério 3', 'Ministério 4']);
+    expect(within(updates).getByText('e mais 2 não lidas')).toBeVisible();
+    expect(within(updates).getByText('6')).toBeVisible();
+    expect(
+      within(updates).getByRole('link', { name: m.home_updates_see_all() }),
+    ).toHaveAttribute('href', '/app/notifications');
+  });
+
+  it('collapses "O que mudou" to one line when nothing is unread', async () => {
+    givenCapabilities({ hasVolunteerMembership: true });
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items: [],
+      unreadCount: 0,
+    });
+    renderHomePage();
+
+    const line = await screen.findByText('Nada novo', { exact: false });
+    expect(
+      within(line).getByRole('link', { name: 'Ver notificações' }),
+    ).toHaveAttribute('href', '/app/notifications');
+    expect(
+      screen.queryByRole('heading', { name: m.home_updates_title() }),
+    ).not.toBeInTheDocument();
   });
 
   it('uses singular unread wording in the compact notification link', async () => {

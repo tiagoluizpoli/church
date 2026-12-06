@@ -400,7 +400,7 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
       async () => {
         const inboxResponse = leaderPage.waitForResponse(
           (response) =>
-            response.url().endsWith('/api/v1/notifications') &&
+            new URL(response.url()).pathname === '/api/v1/notifications' &&
             response.request().method() === 'GET',
         );
         await leaderPage.reload();

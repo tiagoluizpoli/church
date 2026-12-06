@@ -1,73 +1,128 @@
 import { m } from '@church/i18n/messages';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { MobileDrawer } from '@/components/mobile-drawer';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AllReadLine } from '@/features/notifications/components/all-read-line';
 import type {
-  NotificationBellViewModel,
-  SelectNotificationBellViewModelInput,
+  BellListProps,
+  UnreadBadgeProps,
 } from '@/features/notifications/components/notification-bell.types';
-import { NotificationsInboxSection } from '@/features/notifications/components/notifications-inbox-section';
-import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
+import { NotificationRow } from '@/features/notifications/components/notification-row';
+import {
+  useShownNotifications,
+  useUnreadNotifications,
+} from '@/features/notifications/hooks/use-unread-notifications';
+import type { ShownNotification } from '@/features/notifications/hooks/use-unread-notifications.types';
 import { openNotification } from '@/features/notifications/lib/notification-navigation';
+import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 
-const BELL_MAX_ITEMS = 5;
-
-function selectNotificationBellViewModel({
-  items,
-  unreadCount,
-  hasMore,
-}: SelectNotificationBellViewModelInput): NotificationBellViewModel {
-  const unreadFirst = [...items].sort((a, b) =>
-    a.isUnread === b.isUnread ? 0 : a.isUnread ? -1 : 1,
+function BellList({
+  rows,
+  isPending,
+  isError,
+  onRetry,
+  onOpen,
+  onLeave,
+}: BellListProps) {
+  if (rows.length === 0) {
+    if (isPending) return <Skeleton className="h-16 w-full" />;
+    if (isError) {
+      return (
+        <div className="grid justify-items-center gap-2 py-2 text-sm">
+          <p>{m.notification_load_error()}</p>
+          <Button type="button" variant="outline" onClick={onRetry}>
+            {m.notification_retry()}
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <AllReadLine
+        text={m.notification_bell_all_read()}
+        linkText={m.home_updates_see_all()}
+        onLeave={onLeave}
+      />
+    );
+  }
+  return (
+    <div className="grid">
+      <ul className="grid max-h-[min(32rem,65vh)] overflow-y-auto overscroll-contain">
+        {rows.map((row) => (
+          <li key={row.item.id}>
+            <NotificationRow {...row} onOpen={() => onOpen(row)} />
+          </li>
+        ))}
+      </ul>
+      <Link
+        to="/app/notifications"
+        onClick={onLeave}
+        className="flex min-h-11 items-center justify-center border-t font-medium text-primary text-sm hover:underline"
+      >
+        {m.home_updates_see_all()}
+      </Link>
+    </div>
   );
-
-  return {
-    unreadCount,
-    recentItems: unreadFirst.slice(0, BELL_MAX_ITEMS),
-    hasMore,
-  };
 }
 
+function UnreadBadge({ count }: UnreadBadgeProps) {
+  if (count === 0) return null;
+  return (
+    <Badge className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center px-1 text-xs tabular-nums">
+      {count}
+    </Badge>
+  );
+}
+
+/**
+ * The bell: unread Notifications only. What it shows is fixed when it opens;
+ * a row read meanwhile stays, dimmed, until it closes.
+ */
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const navigate = useNavigate();
-  const inbox = useNotificationInbox();
-  const bellViewModel = selectNotificationBellViewModel({
-    items: inbox.items,
-    unreadCount: inbox.unreadCount,
-    hasMore: inbox.hasMore,
-  });
-
-  const handleOpenNotification = (notificationId: string) => {
-    const notification = inbox.items.find(({ id }) => id === notificationId);
-    if (!notification) return;
-    setOpen(false);
+  const callerScope = useCallerCapabilitiesScope();
+  const userId = callerScope?.userId;
+  const scope =
+    userId && callerScope
+      ? { userId, churchId: callerScope.churchId }
+      : undefined;
+  const unread = useUnreadNotifications(scope);
+  const rows = useShownNotifications({ items: unread.items, active: open });
+  const close = () => setOpen(false);
+  const openRow = ({ item }: ShownNotification) => {
+    close();
     openNotification({
-      item: notification.source,
-      markRead: inbox.markRead,
+      item,
+      markRead: unread.markRead,
       navigate: (target) => navigate(target),
     });
   };
-
-  const inboxContent = (
-    <NotificationsInboxSection
-      variant="compact"
-      items={bellViewModel.recentItems}
-      isLoading={inbox.isLoading}
-      isError={inbox.isError}
-      onRetry={inbox.refresh}
-      onOpenNotification={handleOpenNotification}
-      onMarkRead={inbox.markRead}
-      onViewAll={() => setOpen(false)}
+  const label =
+    unread.unreadCount > 0
+      ? m.notification_bell_label_unread({
+          unread: notificationUnreadLabel(unread.unreadCount),
+        })
+      : m.notification_bell_label();
+  const list = (
+    <BellList
+      rows={rows}
+      isPending={unread.isPending}
+      isError={unread.isError}
+      onRetry={unread.refetch}
+      onOpen={openRow}
+      onLeave={close}
     />
   );
 
@@ -76,16 +131,12 @@ export function NotificationBell() {
       <>
         <button
           type="button"
-          aria-label={m.notification_bell_label()}
+          aria-label={label}
           onClick={() => setOpen(true)}
           className="radius-icon relative flex h-11 w-11 items-center justify-center border border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         >
           <Bell className="h-5 w-5" />
-          {bellViewModel.unreadCount > 0 ? (
-            <Badge className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px]">
-              {bellViewModel.unreadCount}
-            </Badge>
-          ) : null}
+          <UnreadBadge count={unread.unreadCount} />
         </button>
         <MobileDrawer
           open={open}
@@ -93,7 +144,7 @@ export function NotificationBell() {
           title={m.notification_bell_label()}
           description={m.notification_bell_description()}
         >
-          {inboxContent}
+          {list}
         </MobileDrawer>
       </>
     );
@@ -102,18 +153,17 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        aria-label={m.notification_bell_label()}
+        aria-label={label}
         className="radius-icon relative flex h-8 w-8 items-center justify-center border border-border text-muted-foreground hover:bg-accent hover:text-accent-foreground"
       >
         <Bell className="h-4 w-4" />
-        {bellViewModel.unreadCount > 0 ? (
-          <Badge className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1 text-[10px]">
-            {bellViewModel.unreadCount}
-          </Badge>
-        ) : null}
+        <UnreadBadge count={unread.unreadCount} />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        {inboxContent}
+      <PopoverContent align="end" className="w-96 gap-0 p-2">
+        <p className="px-2 pt-1 pb-2 font-semibold">
+          {m.notification_bell_label()}
+        </p>
+        {list}
       </PopoverContent>
     </Popover>
   );

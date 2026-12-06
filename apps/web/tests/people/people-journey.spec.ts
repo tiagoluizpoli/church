@@ -183,7 +183,7 @@ test.describe('J2 — maintain People after joining', () => {
           async () => {
             const inbox = newcomerPage.waitForResponse(
               (response) =>
-                response.url().endsWith('/api/v1/notifications') &&
+                new URL(response.url()).pathname === '/api/v1/notifications' &&
                 response.request().method() === 'GET',
             );
             await newcomerPage.reload();

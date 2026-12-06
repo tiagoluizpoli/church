@@ -91,6 +91,8 @@ export interface CheckStatusRow {
 export interface CycleCheckStatuses {
   asked: number;
   confirmed: number;
+  /** Who Remind would reach now: every not-confirmed check while asking; once published, only those with an open-spot Shift. */
+  remindable: number;
   answerBy: CalendarDay | null;
   /** When Remind is next allowed; `null` while it is allowed now. */
   remindAvailableAt: Instant | null;

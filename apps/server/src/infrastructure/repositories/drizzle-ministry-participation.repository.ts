@@ -27,6 +27,7 @@ import {
   exists,
   getTableColumns,
   gt,
+  gte,
   ilike,
   inArray,
   isNull,
@@ -37,6 +38,7 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
+import type { CycleId } from '../../domain/branded-ids';
 import type {
   AddInclusionInput,
   AssignmentCountInput,
@@ -54,6 +56,7 @@ import type {
   ListParticipationsByIdsInput,
   ListParticipationsByMinistriesInput,
   ListParticipationsByMinistryInput,
+  ListPublishedScheduleCyclesInput,
   ListScheduleLastToldInput,
   ListSchedulePairFactsInput,
   ListScheduleRowsInput,
@@ -65,6 +68,7 @@ import type {
   MinistryParticipationRepository,
   MinistryStaffingRow,
   OpenSwapRequestCountsInput,
+  PublishedScheduleCycleRow,
   PublishedScheduleParticipation,
   RemoveInclusionInput,
   RequirementStaffingScopeInput,
@@ -1152,6 +1156,52 @@ export class DrizzleMinistryParticipationRepository
         asc(event.cycleId),
         asc(ministryParticipation.state),
       );
+  }
+
+  async listPublishedScheduleCycles({
+    churchId,
+    ministryId,
+    from,
+    tx,
+  }: ListPublishedScheduleCyclesInput): Promise<PublishedScheduleCycleRow[]> {
+    // Serving rows as in listScheduleServingStates; the furthest-behind state
+    // wins (deriveScheduleStage), so a Schedule is published when all are.
+    const rows = await getClient({ db: this.db, tx })
+      .select({ cycleId: cycle.id, cycleName: cycle.name })
+      .from(cycle)
+      .innerJoin(event, eq(event.cycleId, cycle.id))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.eventId, event.id),
+      )
+      .innerJoin(
+        participationEventTimeBlockInclusion,
+        eq(
+          participationEventTimeBlockInclusion.participationId,
+          ministryParticipation.id,
+        ),
+      )
+      .where(
+        and(
+          withChurchIsolation({ table: cycle, churchId }),
+          withChurchIsolation({ table: event, churchId }),
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          withChurchIsolation({
+            table: participationEventTimeBlockInclusion,
+            churchId,
+          }),
+          eq(ministryParticipation.ministryId, ministryId),
+          ne(event.status, 'cancelled'),
+          gte(cycle.endDate, from),
+        ),
+      )
+      .groupBy(cycle.id)
+      .having(sql`bool_and(${ministryParticipation.state} = 'published')`)
+      .orderBy(asc(cycle.startDate), asc(cycle.id));
+    return rows.map(({ cycleId, cycleName }) => ({
+      cycleId: cycleId as CycleId,
+      cycleName,
+    }));
   }
 
   async countScheduleLateMarks({

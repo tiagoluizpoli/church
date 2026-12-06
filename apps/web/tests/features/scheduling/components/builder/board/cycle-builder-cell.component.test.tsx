@@ -602,7 +602,7 @@ describe('CycleBuilderCell', () => {
       renderCell({ assignments: [leaderAssignment] });
 
       expect(screen.getByTestId('assignee-role-badge')).toHaveTextContent(
-        'Leader',
+        'Ministry leader',
       );
     });
 

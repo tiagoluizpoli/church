@@ -154,6 +154,18 @@ describe('NotificationBell', () => {
     ).toHaveAttribute('href', '/app/notifications');
   });
 
+  it('separates the title, summary, time and tag in what the row says', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    renderBell();
+    await openBell();
+
+    expect(
+      await screen.findByRole('button', { name: /Você foi convidado/ }),
+    ).toHaveAccessibleName(
+      `${m.notification_unread_badge()}: Você foi convidado para Louvor. ${m.notification_ministry_invitation_body({ ministryName: 'Louvor' })} Ontem, 21:10 ${m.notification_action_accept()}`,
+    );
+  });
+
   it('goes straight to the target, marks the row read and closes, with no detail modal', async () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderBell();
@@ -203,6 +215,40 @@ describe('NotificationBell', () => {
       await screen.findByRole('button', { name: /^Não lida:\s*Escala/ }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Você foi convidado/)).not.toBeInTheDocument();
+  });
+
+  it('puts a row polled in from past the 50-row cap in the server order, not on top', async () => {
+    // 51 unread, one minute apart: row 51 is the newest, row 1 the oldest.
+    const rows = Array.from({ length: 51 }, (_, index) => {
+      const n = String(index + 1).padStart(2, '0');
+      return {
+        ...published,
+        id: `notification-${n}`,
+        data: { ...published.data, ministryName: `Ministério ${n}` },
+        createdAt: new Date(
+          Date.parse('2026-12-02T10:00:00.000Z') + index * 60_000,
+        ).toISOString(),
+      };
+    }).reverse();
+    getNotifications.mockResolvedValue(page(rows.slice(0, 50), 51));
+    const { queryClient } = renderBell();
+    await openBell();
+    await screen.findByRole('button', { name: /Ministério 51/ });
+
+    // Row 51 read elsewhere: the next poll reaches down to row 1.
+    getNotifications.mockResolvedValue(page(rows.slice(1), 50));
+    await queryClient.refetchQueries({ queryKey: ['notifications'] });
+
+    await screen.findByRole('button', { name: /Ministério 01/ });
+    const order = screen
+      .getAllByRole('button', { name: /Ministério \d\d/ })
+      .map((row) => row.getAttribute('aria-label') ?? row.textContent ?? '')
+      .map((name) => name.match(/Ministério (\d\d)/)?.[1]);
+    expect(order).toEqual(
+      Array.from({ length: 51 }, (_, index) =>
+        String(51 - index).padStart(2, '0'),
+      ),
+    );
   });
 
   it('says everything is read, with a way to every Notification', async () => {

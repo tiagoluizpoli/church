@@ -6,13 +6,18 @@ import type {
   SwapRequestId,
   UserId,
 } from '../../branded-ids';
-import type { SwapRequestStatus } from '../../entities/swap-request';
+import type {
+  LeaderSwapRequestStatus,
+  SwapRequestStatus,
+} from '../../entities/swap-request';
 import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
 
 export interface ListLeaderSwapRequestsCommand {
   churchId: ChurchId;
   ministryId: MinistryId;
   cycleId?: CycleId;
+  /** Only requests reported in this status; both when absent. */
+  status?: LeaderSwapRequestStatus;
   /** The caller, so the mark can say whether it is theirs. */
   userId: UserId;
 }

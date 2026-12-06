@@ -1,5 +1,6 @@
 import { instantSchema } from '@church/time';
 import { z } from 'zod';
+import { LEADER_SWAP_REQUEST_STATUS_OPTIONS } from '../../domain/entities/swap-request';
 import { errorResponseSchema } from './error-response.dto';
 import { cycleIdSchema, idSchema } from './id.dto';
 
@@ -42,6 +43,8 @@ export const swapRequestResponseSchema = z.object({
 
 export const leaderSwapRequestsQuerySchema = z.object({
   cycleId: cycleIdSchema.optional(),
+  /** Only requests reported in this status; both when absent. */
+  status: z.enum(LEADER_SWAP_REQUEST_STATUS_OPTIONS).optional(),
 });
 
 export const leaderSwapRequestsResponseSchema = z.object({

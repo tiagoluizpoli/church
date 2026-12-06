@@ -102,7 +102,16 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     churchId,
     ministryId,
     cycleId,
+    status,
   }: ListLeaderSwapRequestsInput): Promise<LeaderSwapRequestRow[]> {
+    const at = nowAsDate();
+    // As isSwapRequestExpired: a stored-open request whose Shift started reads as expired.
+    const statusFilter =
+      status === 'open'
+        ? and(eq(swapRequest.status, 'open'), gt(shift.startTime, at))
+        : status === 'expired'
+          ? or(eq(swapRequest.status, 'expired'), lte(shift.startTime, at))
+          : undefined;
     const rows = await this.db
       .select({
         request: swapRequest,
@@ -144,8 +153,9 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
           eq(ministryParticipation.ministryId, ministryId),
           cycleId ? eq(event.cycleId, cycleId) : undefined,
           inArray(swapRequest.status, ['open', 'expired']),
+          statusFilter,
           // A request stays listed (as expired) only until its Shift ends.
-          gt(shift.endTime, nowAsDate()),
+          gt(shift.endTime, at),
         ),
       )
       .orderBy(

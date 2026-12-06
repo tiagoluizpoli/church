@@ -38,11 +38,6 @@ export interface NotificationTitleProps extends NotificationItemProps {
   wrap?: boolean;
 }
 
-export interface ActionTagProps {
-  /** The verb for a kind that needs the person; nothing for the rest. */
-  action?: string;
-}
-
 export interface NotificationLoadStateProps {
   isLoading: boolean;
   isError: boolean;

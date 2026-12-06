@@ -723,6 +723,37 @@ describe('/app/ministries/$ministryId/members', () => {
     expect(router.state.location.search).toEqual({ search: 'ana' });
   });
 
+  it('keeps a desktop row on one line: two Role badges, then +N naming the rest', async () => {
+    asAdmin();
+    listMinistryMembers.mockResolvedValue(
+      membersPage({
+        items: [
+          member({
+            id: 'm-ana',
+            name: 'Ana Souza',
+            roles: [
+              { id: 'r-1', name: 'Baixo', archived: false },
+              { id: 'r-2', name: 'Vocal', archived: false },
+              { id: 'r-3', name: 'Guitarra', archived: false },
+              { id: 'r-4', name: 'Teclado', archived: true },
+            ],
+          }),
+        ],
+      }),
+    );
+    renderWorkspace('/members');
+
+    const table = await membersTable();
+    const [row] = within(table).getAllByRole('row').slice(1) as [HTMLElement];
+    expect(within(row).getByText('Baixo')).toBeVisible();
+    expect(within(row).getByText('Vocal')).toBeVisible();
+    expect(within(row).getByText('+2')).toBeVisible();
+    expect(
+      within(row).getByText(`Guitarra, Teclado · ${m.people_role_archived()}`),
+    ).toHaveClass('sr-only');
+    expect(within(row).queryByText('Guitarra')).toBeNull();
+  });
+
   it('sends the level and Role filters to the server, offering the active Roles', async () => {
     asAdmin();
     listMinistryRoles.mockResolvedValue({
@@ -805,7 +836,7 @@ describe('/app/ministries/$ministryId/members', () => {
 
     expect(await screen.findByText(m.ministry_members_empty())).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: m.invitations_clear_filters() }),
+      screen.queryByRole('button', { name: m.common_clear_filters() }),
     ).toBeNull();
   });
 
@@ -822,7 +853,7 @@ describe('/app/ministries/$ministryId/members', () => {
       await screen.findByText(m.ministry_members_empty_filtered()),
     ).toBeVisible();
     await user.click(
-      screen.getByRole('button', { name: m.invitations_clear_filters() }),
+      screen.getByRole('button', { name: m.common_clear_filters() }),
     );
     await membersTable();
     expect(lastQuery()).toEqual([MINISTRY_ID, {}]);
@@ -844,14 +875,14 @@ describe('/app/ministries/$ministryId/members', () => {
     await membersTable();
 
     await user.click(
-      screen.getByRole('button', { name: m.invitations_load_more() }),
+      screen.getByRole('button', { name: m.common_load_more() }),
     );
     expect(
       await within(await membersTable()).findByText('Zoe Reis'),
     ).toBeVisible();
     expect(lastQuery()).toEqual([MINISTRY_ID, { cursor: 'next-1' }]);
     expect(
-      screen.queryByRole('button', { name: m.invitations_load_more() }),
+      screen.queryByRole('button', { name: m.common_load_more() }),
     ).toBeNull();
   });
 
@@ -869,6 +900,21 @@ describe('/app/ministries/$ministryId/members', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/app/people/m-ana'),
     );
+  });
+
+  it('keeps one primary action: Adicionar pessoa filled, Convidar pessoa outlined', async () => {
+    asAdmin();
+    renderWorkspace('/members');
+    await membersTable();
+
+    expect(
+      screen.getByRole('button', { name: m.ministry_add_member_open() }),
+    ).toHaveClass('bg-primary');
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(invite).not.toHaveClass('bg-primary');
+    expect(invite).toHaveClass('border-border');
   });
 
   it('offers Convidar pessoa in the tab body, opening the invite dialog with this Ministry chosen', async () => {
@@ -1242,6 +1288,37 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
         name: m.ministry_add_member_invite_link(),
       }),
     ).toHaveAttribute('href', '/app/people');
+  });
+
+  it('keeps the picked person listed, and picked, when a search leaves them out', async () => {
+    asAdmin();
+    listMinistryAddCandidates.mockImplementation(
+      async (_id: string, params: Record<string, string>) =>
+        params.search
+          ? candidatesPage({ items: [CANDIDATES[2]] })
+          : candidatesPage(),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+
+    await user.type(
+      within(dialog).getByRole('searchbox', {
+        name: m.ministry_add_member_who(),
+      }),
+      'dora',
+    );
+    await waitFor(() =>
+      expect(listMinistryAddCandidates).toHaveBeenLastCalledWith(MINISTRY_ID, {
+        search: 'dora',
+      }),
+    );
+    const filtered = await candidateList(dialog);
+    await within(filtered).findByRole('radio', { name: /Dora Admin/ });
+    expect(within(filtered).getAllByRole('radio')).toHaveLength(2);
+    expect(
+      within(filtered).getByRole('radio', { name: /Carla Dias/ }),
+    ).toBeChecked();
   });
 
   it('says the whole Church is already in the Ministry', async () => {

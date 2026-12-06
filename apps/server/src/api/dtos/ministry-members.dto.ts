@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { MINISTRY_ACCESS_LEVEL_OPTIONS } from '../../domain/entities/ministry-membership';
-import { decodeMinistryCandidatesCursor } from '../../domain/ministry-candidates-cursor';
-import { decodeMinistryMembersCursor } from '../../domain/ministry-members-cursor';
+import { decodeMinistryPersonCursor } from '../../domain/ministry-person-cursor';
 import { idSchema, ministryParamsSchema, roleIdSchema } from './id.dto';
 import { undoWindowResponseSchema } from './undo-window.dto';
 
@@ -17,9 +16,13 @@ export const ministryMembersQuerystringSchema = z.object({
   roleId: roleIdSchema.optional(),
   cursor: z
     .string()
-    .refine((cursor) => decodeMinistryMembersCursor({ cursor }) !== undefined, {
-      message: 'Invalid cursor',
-    })
+    .refine(
+      (cursor) =>
+        decodeMinistryPersonCursor({ scope: 'members', cursor }) !== undefined,
+      {
+        message: 'Invalid cursor',
+      },
+    )
     .optional(),
 });
 
@@ -100,7 +103,9 @@ export const ministryCandidatesQuerystringSchema = z.object({
   cursor: z
     .string()
     .refine(
-      (cursor) => decodeMinistryCandidatesCursor({ cursor }) !== undefined,
+      (cursor) =>
+        decodeMinistryPersonCursor({ scope: 'candidates', cursor }) !==
+        undefined,
       { message: 'Invalid cursor' },
     )
     .optional(),

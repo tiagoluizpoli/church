@@ -12,7 +12,6 @@ import {
 } from '../lib/notification-cache';
 import type {
   ApplyReadInput,
-  CompareRowsInput,
   ExtraPages,
   KeptRows,
   MapNotificationItemInput,
@@ -27,6 +26,7 @@ import {
   isNotificationFiltered,
   notificationFilterParams,
 } from '@/features/notifications/lib/notification-filters';
+import { newestFirst } from '@/features/notifications/lib/notification-order';
 import type {
   GetNotifications200,
   GetNotifications200ItemsItem,
@@ -59,13 +59,6 @@ function markItemsRead({ items, ids, readAt }: MarkReadInput) {
       ? { ...item, readAt }
       : item,
   );
-}
-
-/** Server order: newest first, then the higher id. */
-function newestFirst({ left, right }: CompareRowsInput): number {
-  if (left.createdAt !== right.createdAt)
-    return left.createdAt < right.createdAt ? 1 : -1;
-  return left.id < right.id ? 1 : -1;
 }
 
 /** Rows read here under "Só não lidas" stay where they were, though the server no longer lists them. */
@@ -103,9 +96,13 @@ export function useNotificationInbox({ filters }: UseNotificationInboxInput) {
     [userId, churchId],
   );
   const isFiltered = isNotificationFiltered(filters);
-  const filterKey = JSON.stringify(filters, Object.keys(filters).sort());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the filters' content.
-  const params = useMemo(() => notificationFilterParams(filters), [filterKey]);
+  const { unread, category, ministryId, from, to } = filters;
+  // Memoised on the fields: a fresh filters object with the same values keeps the params.
+  const params = useMemo(
+    () => notificationFilterParams({ unread, category, ministryId, from, to }),
+    [unread, category, ministryId, from, to],
+  );
+  const filterKey = JSON.stringify(params);
   const scopeKey = scope
     ? `${scope.userId}:${scope.churchId}:${filterKey}`
     : '';

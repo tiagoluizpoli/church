@@ -282,6 +282,37 @@ describe('Leader swap request read', () => {
     }
   });
 
+  it('filters by status: open leaves out started and stored-expired requests, expired keeps only those', async () => {
+    const { churchId, ministryId, maria, joao, ana, requestOn } =
+      await seedGraph();
+    const upcoming = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    const started = await requestOn({
+      volunteerId: joao.volunteer.id,
+      startOffsetHours: -1,
+    });
+    const stored = await requestOn({
+      volunteerId: joao.volunteer.id,
+      startOffsetHours: 30,
+      status: 'expired',
+    });
+    signInAs({ userId: ana.volunteer.userId, churchId });
+
+    const idsOf = async (query: string) => {
+      const response = await list({ ministryId, query });
+      expect(response.statusCode).toBe(200);
+      return response
+        .json()
+        .schedules.flatMap((schedule: { requests: { id: string }[] }) =>
+          schedule.requests.map(({ id }) => id),
+        );
+    };
+    expect(await idsOf('?status=open')).toEqual([upcoming.id]);
+    expect(await idsOf('?status=expired')).toEqual([started.id, stored.id]);
+  });
+
   it('filters by Schedule (cycleId)', async () => {
     const { churchId, ministryId, maria, ana, requestOn } = await seedGraph();
     await requestOn({ volunteerId: maria.volunteer.id, startOffsetHours: 24 });

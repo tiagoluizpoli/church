@@ -19,6 +19,7 @@ import type {
 } from './add-ministry-member-dialog.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +41,7 @@ import type { AddMinistryMember409 } from '@/infrastructure/api/churchAPI.schema
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
+import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const LEVELS = ['volunteer', 'leader'] as const;
@@ -69,19 +71,12 @@ export function refusalMessage(error: unknown): string {
 }
 
 function Initials({ name }: InitialsProps) {
-  const letters = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
   return (
-    <span
-      aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-medium text-muted-foreground text-xs"
-    >
-      {letters}
-    </span>
+    <Avatar aria-hidden="true" className="size-9">
+      <AvatarFallback className="font-medium text-xs">
+        {formatVolunteerInitials({ volunteerName: name })}
+      </AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -276,7 +271,12 @@ function CandidateList({
     return () => clearTimeout(timer);
   }, [trimmed, search, onSearch]);
   const query = useMinistryCandidates({ ministryId, search, enabled: true });
-  const candidates = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const found = query.data?.pages.flatMap((page) => page.items) ?? [];
+  // A search that leaves out the picked person keeps them on top, still picked.
+  const candidates =
+    picked && !found.some(({ id }) => id === picked.id)
+      ? [picked, ...found]
+      : found;
   const hasCandidates = query.data?.pages[0]?.hasCandidates ?? true;
   const loading = query.isLoading || query.isPlaceholderData;
 

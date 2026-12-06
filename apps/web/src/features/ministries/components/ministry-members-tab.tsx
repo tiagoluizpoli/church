@@ -1,10 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { AddMinistryMemberDialog } from './add-ministry-member-dialog';
 import type {
   MinistryMemberProps,
+  MinistryMemberRolesProps,
   MinistryMembersFilterBarProps,
   MinistryMembersTabProps,
 } from './ministry-members-tab.types';
@@ -33,13 +34,15 @@ import {
 } from '@/features/ministries/ministry-members-queries';
 import { useMinistry } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
+import { cn } from '@/lib/utils';
+import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 
 const ANY = 'any';
-const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 const LEVELS = ['volunteer', 'leader'] as const;
+const ONE_LINE_ROLES = 2;
 
 function levelLabel(level: string): string {
   return level === 'leader'
@@ -49,7 +52,7 @@ function levelLabel(level: string): string {
 
 function memberColumns(): DataTableColumn[] {
   return [
-    { id: 'name', name: m.people_column_name(), isRowHeader: true },
+    { id: 'name', name: m.common_column_name(), isRowHeader: true },
     { id: 'roles', name: m.ministry_members_column_roles() },
     { id: 'level', name: m.ministry_members_column_level() },
     { id: 'actions', name: m.people_column_actions() },
@@ -67,7 +70,13 @@ function MemberName({ member }: MinistryMemberProps) {
   );
 }
 
-function MemberRoles({ member }: MinistryMemberProps) {
+function roleLabel(role: MinistryMemberProps['member']['roles'][number]) {
+  return role.archived
+    ? `${role.name} · ${m.people_role_archived()}`
+    : role.name;
+}
+
+function MemberRoles({ member, oneLine = false }: MinistryMemberRolesProps) {
   if (member.roles.length === 0) {
     return (
       <span className="text-muted-foreground text-sm">
@@ -75,19 +84,34 @@ function MemberRoles({ member }: MinistryMemberProps) {
       </span>
     );
   }
+  const shown = oneLine ? member.roles.slice(0, ONE_LINE_ROLES) : member.roles;
+  const rest = member.roles.slice(shown.length);
   return (
-    <span className="flex flex-wrap gap-1.5">
-      {member.roles.map((role) => (
+    <span
+      className={
+        oneLine ? 'flex min-w-0 items-center gap-1.5' : 'flex flex-wrap gap-1.5'
+      }
+    >
+      {shown.map((role) => (
         <Badge
           key={role.id}
           variant="outline"
-          className={role.archived ? 'text-muted-foreground' : undefined}
+          className={cn(
+            oneLine && 'min-w-0 truncate',
+            role.archived && 'text-muted-foreground',
+          )}
         >
-          {role.archived
-            ? `${role.name} · ${m.people_role_archived()}`
-            : role.name}
+          {roleLabel(role)}
         </Badge>
       ))}
+      {rest.length > 0 ? (
+        <Badge variant="secondary" className="shrink-0">
+          <span aria-hidden="true">
+            {m.ministry_members_more_roles({ count: rest.length })}
+          </span>
+          <span className="sr-only">{rest.map(roleLabel).join(', ')}</span>
+        </Badge>
+      ) : null}
     </span>
   );
 }
@@ -134,38 +158,14 @@ function FilterBar({
   roles,
   onChange,
 }: MinistryMembersFilterBarProps) {
-  const committed = filters.search ?? '';
-  const [search, setSearch] = useState(committed);
-  const [syncedSearch, setSyncedSearch] = useState(committed);
-  // A URL change from outside (clear filters, back/forward) replaces the typed text; our own commit keeps it as typed.
-  if (committed !== syncedSearch) {
-    setSyncedSearch(committed);
-    if (committed !== search.trim()) setSearch(committed);
-  }
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // The latest filters and handler, so a pending debounce never applies stale ones.
-  const latest = useRef({ filters, onChange });
-  latest.current = { filters, onChange };
-  const trimmed = search.trim();
-  const commitSearch = () => {
-    clearTimeout(timer.current);
-    latest.current.onChange({
-      ...latest.current.filters,
-      search: trimmed || undefined,
-    });
-  };
-  useEffect(() => {
-    if (trimmed === committed) return;
-    timer.current = setTimeout(
-      () =>
-        latest.current.onChange({
-          ...latest.current.filters,
-          search: trimmed || undefined,
-        }),
-      SEARCH_DEBOUNCE_MS,
-    );
-    return () => clearTimeout(timer.current);
-  }, [trimmed, committed]);
+  const {
+    search,
+    setSearch,
+    commitNow: commitSearch,
+  } = useDebouncedSearch({
+    committed: filters.search ?? '',
+    onCommit: ({ search }) => onChange({ ...filters, search }),
+  });
   return (
     <form
       aria-label={m.ministry_members_filters_label()}
@@ -369,7 +369,7 @@ export function MinistryMembersTab({
               className="min-h-11 md:min-h-0"
               onClick={() => onFiltersChange({})}
             >
-              {m.invitations_clear_filters()}
+              {m.common_clear_filters()}
             </Button>
           ) : null}
         </div>
@@ -386,7 +386,8 @@ export function MinistryMembersTab({
               mobileListTestId="ministry-members-mobile-list"
               renderCell={({ item, column }) => {
                 if (column.id === 'name') return <MemberName member={item} />;
-                if (column.id === 'roles') return <MemberRoles member={item} />;
+                if (column.id === 'roles')
+                  return <MemberRoles member={item} oneLine />;
                 if (column.id === 'level')
                   return (
                     <span className="whitespace-nowrap text-sm">
@@ -424,8 +425,8 @@ export function MinistryMembersTab({
               >
                 {query.isFetchingNextPage ? <Spinner /> : null}
                 {query.isFetchingNextPage
-                  ? m.invitations_loading_more()
-                  : m.invitations_load_more()}
+                  ? m.common_loading_more()
+                  : m.common_load_more()}
               </Button>
             ) : null}
           </CardContent>

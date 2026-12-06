@@ -104,6 +104,8 @@ export interface ListCheckShiftsInput {
 export interface ListCheckShiftsByChecksInput {
   /** Omitted: `any-role`. */
   shifts?: CheckShiftSelection;
+  /** Only Shifts with an open spot (`CheckShiftRow.openSpot`). */
+  openSpotOnly?: boolean;
   churchId: ChurchId;
   checkIds: AvailabilityCheckId[];
   tx?: TransactionContext;

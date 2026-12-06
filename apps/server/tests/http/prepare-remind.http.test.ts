@@ -327,6 +327,15 @@ function remind({ cycleId, ministryId }: ScheduleKey) {
   });
 }
 
+async function remindableOf({ cycleId, ministryId }: ScheduleKey) {
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}`,
+  });
+  expect(response.statusCode).toBe(200);
+  return response.json().remindable;
+}
+
 function listChecks() {
   return db.select().from(availabilityCheck);
 }
@@ -635,6 +644,18 @@ describe('POST /prepare/cycles/:cycleId/remind-availability', () => {
     expect(await listQueued()).toEqual([]);
   });
 
+  it('counts every not-confirmed check as remindable while asking', async () => {
+    const { churchId, ministryId, cycleId } = await seedAsked();
+    const roleless = await seedServingPerson({ churchId, ministryId });
+    await db.insert(availabilityCheck).values({
+      churchId,
+      cycleId,
+      ministryMembershipId: roleless.membershipId,
+    });
+
+    expect(await remindableOf({ cycleId, ministryId })).toBe(2);
+  });
+
   describe('cooldown', () => {
     it('refuses an early call with the next-available Instant, then opens exactly at it', async () => {
       const { churchId, ministryId, cycleId, teacher, holder } =
@@ -753,6 +774,39 @@ describe('POST /prepare/cycles/:cycleId/remind-availability', () => {
       ]);
       expect(await listChecks()).toEqual(checksBefore);
       expect(await lastRemindedAt()).toEqual(new Date(REMINDED_AT));
+    });
+
+    it('counts as remindable only the not-confirmed checks with an open-spot Shift', async () => {
+      const { ministryId, cycleId } = await seedPublished();
+
+      expect(await remindableOf({ cycleId, ministryId })).toBe(1);
+    });
+
+    it('counts nobody as remindable once every open spot is filled', async () => {
+      const {
+        churchId,
+        ministryId,
+        cycleId,
+        teacher,
+        graph,
+        shift,
+        requirement,
+      } = await seedPublished();
+      const filler = await seedServingPerson({
+        churchId,
+        ministryId,
+        roleIds: [teacher.id],
+      });
+      await fill({
+        churchId,
+        participationId: graph.participation.id,
+        shiftId: shift.id,
+        requirementId: requirement.id,
+        roleId: teacher.id,
+        volunteerId: filler.volunteerId,
+      });
+
+      expect(await remindableOf({ cycleId, ministryId })).toBe(0);
     });
 
     it('answers like nobody to remind once every open spot is filled', async () => {

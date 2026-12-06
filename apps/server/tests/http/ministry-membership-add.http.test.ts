@@ -32,7 +32,7 @@ import { DbAvailabilityCheckManager } from '@/application/db-availability-check-
 import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
 import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
 import { UndoWindows } from '@/application/undo-windows';
-import { encodeMinistryMembersCursor } from '@/domain/ministry-members-cursor';
+import { encodeMinistryPersonCursor } from '@/domain/ministry-person-cursor';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
@@ -1002,6 +1002,48 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
     });
   });
 
+  it('names every published Schedule earliest Cycle first, and none still partly assigning', async () => {
+    const may = await publishedSchedule('Maio', '2027-05-01', '2027-05-30');
+    const april = await publishedSchedule('Abril', '2027-04-01', '2027-04-25');
+    const june = await publishedSchedule('Junho', '2027-06-01', '2027-06-27');
+    const lateEvent = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: june.id,
+      title: 'Culto Junho 2',
+      start: parseInstant({ value: '2027-06-13T09:00:00.000Z' }),
+      end: parseInstant({ value: '2027-06-13T11:00:00.000Z' }),
+      status: 'scheduled',
+    });
+    const lateBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: lateEvent.id,
+      start: parseInstant({ value: '2027-06-13T09:00:00.000Z' }),
+      end: parseInstant({ value: '2027-06-13T11:00:00.000Z' }),
+    });
+    await buildMinistryParticipation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: f.worship,
+      eventId: lateEvent.id,
+      state: 'assigning',
+      eventTimeBlockIds: [lateBlock.id],
+    });
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
+      publishedSchedules: [
+        { cycleId: april.id, cycleName: 'Abril' },
+        { cycleId: may.id, cycleName: 'Maio' },
+      ],
+    });
+  });
+
   it('opens the check of a ChurchAdmin who adds themselves, telling no one', async () => {
     const { cycle } = await schedule();
 
@@ -1364,7 +1406,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
   it("refuses a malformed cursor and the members list's cursor", async () => {
     for (const cursor of [
       'nope!',
-      encodeMinistryMembersCursor({ name: 'A', id: 'm-1' }),
+      encodeMinistryPersonCursor({ scope: 'members', name: 'A', id: 'm-1' }),
     ]) {
       const { res } = await candidates({ query: `?cursor=${cursor}` });
       expect(res.statusCode).toBe(422);

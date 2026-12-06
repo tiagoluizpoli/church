@@ -302,6 +302,7 @@ describe('Assign board route', () => {
     expect(screen.getByText('Grace Hopper')).toBeVisible();
     expect(listMinistrySwapRequests).toHaveBeenCalledWith('ministry-1', {
       cycleId: 'cycle-1',
+      status: 'open',
     });
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
@@ -629,6 +630,8 @@ it('preserves the current board destination when the session expires after switc
 interface AnswersReadInput {
   asked: number;
   confirmed?: number;
+  /** Who Remind would reach; every not-confirmed person unless set. */
+  remindable?: number;
   answerBy?: string | null;
   remindAvailableAt?: string | null;
 }
@@ -637,6 +640,7 @@ interface AnswersReadInput {
 function answersRead({
   asked,
   confirmed = asked,
+  remindable = asked - confirmed,
   answerBy = null,
   remindAvailableAt = null,
 }: AnswersReadInput) {
@@ -650,6 +654,7 @@ function answersRead({
   return {
     asked,
     confirmed,
+    remindable,
     answerBy,
     remindAvailableAt,
     counts: {
@@ -1314,6 +1319,24 @@ describe('Assign board route: answers', () => {
     ).toBeNull();
   });
 
+  it('drops Lembrar from a published Schedule when nobody not confirmed has an open spot', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
+    );
+    getCycleAvailabilityStatus.mockResolvedValue(
+      answersRead({ asked: 3, confirmed: 1, remindable: 0 }),
+    );
+    const { bar } = await openAnswersRow();
+
+    expect(
+      await within(bar).findByRole('button', {
+        name: m.answers_view_roster(),
+      }),
+    ).toBeVisible();
+    expect(within(bar).queryByTestId('answers-remind')).toBeNull();
+  });
+
   it('offers no reminder on a published Schedule of a past Cycle', async () => {
     getSchedule.mockResolvedValue({
       ...SCHEDULE,
@@ -1761,7 +1784,6 @@ describe('Assign board route: header badges', () => {
           requests: [
             swapRequest,
             { ...swapRequest, id: 'request-2', assignmentId: 'assignment-2' },
-            { ...swapRequest, id: 'request-3', status: 'resolved' },
           ],
         },
       ],
@@ -1830,6 +1852,68 @@ describe('Assign board route: swap request tags and balloon', () => {
     keepSwapRequest.mockResolvedValue(null);
     markSwapRequest.mockResolvedValue(null);
     unmarkSwapRequest.mockResolvedValue(null);
+  });
+
+  it('keeps focus in the balloon: Manter moves it to the message, Voltar back to Manter', async () => {
+    listWith(anaRequest);
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await tagOf('Ana Souza'));
+    const opened = await balloon();
+    await waitForDialogFocus();
+    await user.click(
+      within(opened).getByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Ana' }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: m.swap_board_keep_title({ name: 'Ana' }),
+    });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByLabelText(
+          m.swap_board_message_label({ name: 'Ana' }),
+        ),
+      ).toHaveFocus(),
+    );
+
+    await user.click(
+      within(dialog).getByRole('button', { name: m.swap_board_back() }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: m.swap_board_keep_action({ name: 'Ana' }),
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('opens a deep-linked request in the sheet when the day filter hides its spot', async () => {
+    listWith(anaRequest);
+    const board = publishableBoard({
+      assignedVolunteerIds: ['ana'],
+      state: 'published',
+    });
+    const [onAnaDay] = board.events;
+    const later = '2030-08-09T09:00:00.000Z';
+    board.events.push({
+      ...onAnaDay,
+      event: { ...onAnaDay.event, id: 'event-2', start: later, end: later },
+      eventTimeBlocks: [],
+    });
+    getCycleBuilderData.mockResolvedValue(board);
+    renderRoute({
+      initialPath:
+        '/app/schedules/ministry-1/cycle-1/assign?days=2030-08-09&swapRequest=request-ana',
+      churchTimezone: 'UTC',
+    });
+
+    const sheet = await screen.findByRole('dialog', {
+      name: m.swap_board_title(),
+    });
+    expect(within(sheet).getByText('Ana Souza')).toBeVisible();
   });
 
   it('steps through the open requests in server order from Ver próximo, with the server count', async () => {
@@ -2209,6 +2293,22 @@ describe('Assign board route: swap request tags and balloon', () => {
       ).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('returns focus to Trocar when the strip goes back to the request', async () => {
+      const user = await startCovering();
+      const strip = await screen.findByTestId('swap-request-strip');
+
+      await user.click(
+        within(strip).getByRole('button', { name: m.swap_board_back() }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        ).toHaveFocus(),
+      );
+    });
+
     it('confirms a pick from the cell picker, keeping both messages across steps, then Desfazer reopens the request', async () => {
       const user = await startCovering();
       await pickCarla(user);
@@ -2568,6 +2668,17 @@ describe('Assign board route: swap request tags and balloon', () => {
         await waitFor(() => expect(tag).toHaveFocus());
       });
 
+      it('says "Disse que não pode" on an unavailable candidate in the sheet', async () => {
+        const { opened } = await coverInSheet();
+
+        expect(
+          await within(opened).findByText(m.swap_board_said_cannot()),
+        ).toBeVisible();
+        expect(
+          within(opened).queryByText(m.builder_state_unavailable()),
+        ).toBeNull();
+      });
+
       it('Trocar lists the ranked candidates inside the sheet, and Escolher confirms and covers', async () => {
         const { user, opened } = await coverInSheet();
 
@@ -2785,6 +2896,33 @@ describe('Assign board route: swap request tags and balloon', () => {
       ])
         expect(within(within_).queryByRole('button', { name })).toBeNull();
     };
+
+    it('shows a resolved request in the sheet when the day filter hides its spot', async () => {
+      listWith(biaRequest);
+      getMinistrySwapRequest.mockResolvedValue(outcome);
+      const board = publishableBoard({
+        assignedVolunteerIds: ['ana', 'bia'],
+        state: 'published',
+      });
+      const [onSpotDay] = board.events;
+      const later = '2030-08-09T09:00:00.000Z';
+      board.events.push({
+        ...onSpotDay,
+        event: { ...onSpotDay.event, id: 'event-2', start: later, end: later },
+        eventTimeBlocks: [],
+      });
+      getCycleBuilderData.mockResolvedValue(board);
+      renderRoute({
+        initialPath:
+          '/app/schedules/ministry-1/cycle-1/assign?days=2030-08-09&swapRequest=request-ana',
+        churchTimezone: 'UTC',
+      });
+
+      const shown = await outcomeOf();
+      expect(screen.getByTestId('swap-request-outcome-sheet')).toContainElement(
+        shown,
+      );
+    });
 
     it('shows a resolved request from the alert deep link read-only, anchored on its spot', async () => {
       listWith(biaRequest);

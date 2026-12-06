@@ -1939,7 +1939,8 @@ describe('Swap requests on the board', () => {
     ).toBe('request-1');
     rerender(renderTree(requests));
     expect(swapContextConsumer).toHaveBeenCalledTimes(count);
-    rerender(renderTree([{ ...request, status: 'expired' }]));
+    // The request left the server's open list.
+    rerender(renderTree([]));
     expect(swapContextConsumer).toHaveBeenCalledTimes(count + 1);
     expect(
       swapContextConsumer.mock.lastCall?.[0].openRequestByAssignment.has(
@@ -1961,15 +1962,6 @@ describe('Swap requests on the board', () => {
     await userEvent.click(tag);
 
     expect(onSelectSwapRequest).toHaveBeenCalledWith('request-1');
-  });
-
-  it('shows no tag for an expired request', () => {
-    renderBuilder({
-      data,
-      swapRequests: [{ ...request, status: 'expired' }],
-    });
-
-    expect(screen.queryByTestId('swap-request-tag')).not.toBeInTheDocument();
   });
 
   it('says who is looking on the tag and in its accessible name', () => {

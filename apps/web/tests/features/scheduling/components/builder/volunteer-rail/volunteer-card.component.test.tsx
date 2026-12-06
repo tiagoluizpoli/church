@@ -67,7 +67,7 @@ describe('VolunteerCard (T048)', () => {
 
     const badges = screen.getAllByTestId('assignee-role-badge');
     expect(badges).toHaveLength(1);
-    expect(badges[0]).toHaveTextContent('Leader');
+    expect(badges[0]).toHaveTextContent('Ministry leader');
   });
 
   it('renders no role badge for a plain volunteer', () => {
@@ -125,7 +125,7 @@ describe('VolunteerCard (T048)', () => {
 
     const actions = screen.getAllByTestId('volunteer-select-shift');
     expect(actions[0]).toHaveAccessibleName(
-      'Select shift for Local Leader, Leader',
+      'Select shift for Local Leader, Ministry leader',
     );
     expect(actions[1]).toHaveAccessibleName('Select shift for Local Volunteer');
   });

@@ -34,21 +34,26 @@ import type {
 } from '../../domain/entities/ministry-member';
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import {
-  decodeMinistryCandidatesCursor,
-  encodeMinistryCandidatesCursor,
-} from '../../domain/ministry-candidates-cursor';
-import {
-  decodeMinistryMembersCursor,
-  encodeMinistryMembersCursor,
-} from '../../domain/ministry-members-cursor';
+  decodeMinistryPersonCursor,
+  encodeMinistryPersonCursor,
+} from '../../domain/ministry-person-cursor';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   ActiveMembershipInput,
+  AfterPositionInput,
   CandidateConditionsInput,
   DrizzleMinistryMembersRepositoryInput,
+  NamePage,
+  NamePageInput,
+  NamePageRow,
+  NameSearchInput,
   RolesOfInput,
 } from './drizzle-ministry-members.repository.types';
 import { containsPattern, getClient } from './helpers';
+
+// Both lists page by (name, member id), compared byte-wise.
+const NAME_KEY = sql`${user.name} COLLATE "C"`;
+const ID_KEY = sql`${churchMember.id} COLLATE "C"`;
 
 const NO_MEMBERS: MinistryMembersCounts = {
   total: 0,
@@ -80,11 +85,7 @@ export class DrizzleMinistryMembersRepository
     const counts = await this.countMinistry({ churchId, ministryId });
 
     const { search, level, roleId } = filters;
-    const position = cursor
-      ? decodeMinistryMembersCursor({ cursor })
-      : undefined;
-    const name = sql`${user.name} COLLATE "C"`;
-    const id = sql`${churchMember.id} COLLATE "C"`;
+    // list-order: ends in ID_KEY, the member id (byte-wise, as the keyset compares)
     const rows = await client
       .select({
         id: churchMember.id,
@@ -107,12 +108,7 @@ export class DrizzleMinistryMembersRepository
       .where(
         and(
           ...active,
-          search
-            ? or(
-                ilike(user.name, containsPattern({ value: search })),
-                ilike(user.email, containsPattern({ value: search })),
-              )
-            : undefined,
+          nameSearch({ search }),
           level ? eq(ministryMembership.ministryAccessLevel, level) : undefined,
           roleId
             ? exists(
@@ -130,21 +126,16 @@ export class DrizzleMinistryMembersRepository
                   ),
               )
             : undefined,
-          position &&
-            or(
-              sql`${name} > ${position.name}`,
-              and(sql`${name} = ${position.name}`, sql`${id} > ${position.id}`),
-            ),
+          afterPosition({ scope: 'members', cursor }),
         ),
       )
-      .orderBy(name, id)
+      .orderBy(NAME_KEY, ID_KEY)
       .limit(limit + 1);
 
-    const page = rows.slice(0, limit);
+    const { page, nextCursor } = namePage({ scope: 'members', rows, limit });
     const roles = await this.rolesOf({
       membershipIds: page.map((row) => row.membershipId),
     });
-    const last = page.at(-1);
     return {
       items: page.map((row) => ({
         id: row.id,
@@ -154,10 +145,7 @@ export class DrizzleMinistryMembersRepository
         ministryAccessLevel: row.ministryAccessLevel,
         roles: roles.get(row.membershipId) ?? [],
       })),
-      nextCursor:
-        rows.length > limit && last
-          ? encodeMinistryMembersCursor({ name: last.name, id: last.id })
-          : undefined,
+      nextCursor,
       counts,
     };
   }
@@ -173,11 +161,7 @@ export class DrizzleMinistryMembersRepository
     if (!(await this.isLive({ churchId, ministryId }))) return undefined;
     const client = getClient({ db: this.db });
     const candidate = this.candidateConditions({ churchId, ministryId });
-    const position = cursor
-      ? decodeMinistryCandidatesCursor({ cursor })
-      : undefined;
-    const name = sql`${user.name} COLLATE "C"`;
-    const id = sql`${churchMember.id} COLLATE "C"`;
+    // list-order: ends in ID_KEY, the member id (byte-wise, as the keyset compares)
     const rows = await client
       .select({
         id: churchMember.id,
@@ -202,20 +186,11 @@ export class DrizzleMinistryMembersRepository
       .where(
         and(
           ...candidate,
-          search
-            ? or(
-                ilike(user.name, containsPattern({ value: search })),
-                ilike(user.email, containsPattern({ value: search })),
-              )
-            : undefined,
-          position &&
-            or(
-              sql`${name} > ${position.name}`,
-              and(sql`${name} = ${position.name}`, sql`${id} > ${position.id}`),
-            ),
+          nameSearch({ search }),
+          afterPosition({ scope: 'candidates', cursor }),
         ),
       )
-      .orderBy(name, id)
+      .orderBy(NAME_KEY, ID_KEY)
       .limit(limit + 1);
     const [any] = await client
       .select({ id: churchMember.id })
@@ -223,17 +198,17 @@ export class DrizzleMinistryMembersRepository
       .where(and(...candidate))
       .limit(1);
 
-    const page = rows.slice(0, limit);
-    const last = page.at(-1);
+    const { page, nextCursor } = namePage({
+      scope: 'candidates',
+      rows,
+      limit,
+    });
     return {
       items: page.map(({ userId, ...row }) => ({
         ...row,
         isSelf: userId === callerId,
       })),
-      nextCursor:
-        rows.length > limit && last
-          ? encodeMinistryCandidatesCursor({ name: last.name, id: last.id })
-          : undefined,
+      nextCursor,
       hasCandidates: !!any,
     };
   }
@@ -355,4 +330,38 @@ function activeMembership({
     eq(volunteer.churchId, churchId),
     isNull(volunteer.leftAt),
   ];
+}
+
+/** Name or email containing the search, case ignored. */
+function nameSearch({ search }: NameSearchInput): SQL | undefined {
+  if (!search) return undefined;
+  const pattern = containsPattern({ value: search });
+  return or(ilike(user.name, pattern), ilike(user.email, pattern));
+}
+
+/** Rows after the cursor's (name, member id) position in the list. */
+function afterPosition({ scope, cursor }: AfterPositionInput): SQL | undefined {
+  const position = cursor
+    ? decodeMinistryPersonCursor({ scope, cursor })
+    : undefined;
+  if (!position) return undefined;
+  return or(
+    sql`${NAME_KEY} > ${position.name}`,
+    and(sql`${NAME_KEY} = ${position.name}`, sql`${ID_KEY} > ${position.id}`),
+  );
+}
+
+/** The page out of `limit + 1` rows, and the cursor after it when more remain. */
+function namePage<T extends NamePageRow>({
+  scope,
+  rows,
+  limit,
+}: NamePageInput<T>): NamePage<T> {
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  const nextCursor =
+    rows.length > limit && last
+      ? encodeMinistryPersonCursor({ scope, name: last.name, id: last.id })
+      : undefined;
+  return { page, nextCursor };
 }

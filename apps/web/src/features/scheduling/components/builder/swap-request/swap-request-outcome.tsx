@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { X } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { SWAP_BALLOON_QUERY } from './swap-request-balloon';
 import type {
   SwapRequestOutcome,
@@ -78,9 +78,16 @@ function OutcomeBody({ outcome }: SwapRequestOutcomeProps) {
 export function SwapRequestOutcomeAnchor({
   shiftRequirementId,
 }: SwapRequestOutcomeAnchorProps) {
-  const { outcome, outcomeAnchor, onCloseSwapRequest } = useSwapRequestBoard();
+  const { outcome, outcomeAnchor, onCloseSwapRequest, onAnchor } =
+    useSwapRequestBoard();
   const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const anchors = Boolean(outcome) && outcomeAnchor === shiftRequirementId;
+  // A filter can hide the cell: the board then shows the outcome in the sheet.
+  useEffect(
+    () => (anchors ? onAnchor(shiftRequirementId) : undefined),
+    [anchors, shiftRequirementId, onAnchor],
+  );
   if (!outcome || !isDesktop || outcomeAnchor !== shiftRequirementId)
     return null;
   return (
@@ -124,9 +131,9 @@ export function SwapRequestOutcomeAnchor({
 
 /** Below the breakpoint, or when the spot is not on the board: the house dialog or sheet. */
 export function SwapRequestOutcomeSheet() {
-  const { outcome, outcomeAnchor, onCloseSwapRequest } = useSwapRequestBoard();
+  const { outcome, outcomeOnBoard, onCloseSwapRequest } = useSwapRequestBoard();
   const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
-  if (!outcome || (isDesktop && outcomeAnchor)) return null;
+  if (!outcome || (isDesktop && outcomeOnBoard)) return null;
   return (
     <ResponsiveFormSurface
       open

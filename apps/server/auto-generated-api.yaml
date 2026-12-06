@@ -20550,6 +20550,10 @@ paths:
                     type: number
                   confirmed:
                     type: number
+                  remindable:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
                   answerBy:
                     nullable: true
                     type: string
@@ -20615,6 +20619,7 @@ paths:
                 required:
                   - asked
                   - confirmed
+                  - remindable
                   - answerBy
                   - remindAvailableAt
                   - counts
@@ -36323,6 +36328,14 @@ paths:
             pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
           in: query
           name: cycleId
+          required: false
+        - schema:
+            type: string
+            enum:
+              - open
+              - expired
+          in: query
+          name: status
           required: false
         - schema:
             type: string

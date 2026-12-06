@@ -1,7 +1,7 @@
 import './notifications-page.css';
 import { m } from '@church/i18n/messages';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
+import { CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,9 +19,10 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { NotificationActionTag } from '@/features/notifications/components/notification-action-tag';
 import { NotificationFilterBar } from '@/features/notifications/components/notification-filter-bar';
+import { NotificationNamePause } from '@/features/notifications/components/notification-name-pause';
 import type {
-  ActionTagProps,
   MarkReadFromInput,
   NotificationItemProps,
   NotificationLoadStateProps,
@@ -79,17 +80,6 @@ function tableRows({
 function hasDetail(item: NotificationInboxItem): boolean {
   const { details, message } = renderNotification(item.source);
   return details.length > 0 || message != null;
-}
-
-/** The verb for a kind that needs the person: a tag inside the row's click, not a button. */
-function ActionTag({ action }: ActionTagProps) {
-  if (!action) return null;
-  return (
-    <span className="radius-control inline-flex h-6 shrink-0 items-center gap-1 bg-primary/10 px-2 font-semibold text-primary text-xs">
-      {action}
-      <ArrowRight aria-hidden className="size-3" />
-    </span>
-  );
 }
 
 /** The full text, one line per Shift or change, never cut short, then any message. */
@@ -156,15 +146,6 @@ function OpenArea({
       ) : null}
       {children}
     </button>
-  );
-}
-
-/** Ends the title as a sentence for a screen reader, which reads the row as one name. */
-function Pause() {
-  return (
-    <>
-      <span className="sr-only">.</span>{' '}
-    </>
   );
 }
 
@@ -503,11 +484,11 @@ export function NotificationsPage() {
                       className="flex w-full max-w-4xl items-center gap-3"
                     >
                       <Title item={item} title={words.title} />
-                      <Pause />
+                      <NotificationNamePause />
                       <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
                         {words.summary}
                       </span>{' '}
-                      <ActionTag action={words.action} />
+                      <NotificationActionTag action={words.action} />
                     </OpenArea>
                   );
                 }}
@@ -543,7 +524,7 @@ export function NotificationsPage() {
                           className="grid flex-1 gap-1"
                         >
                           <Title item={item} title={words.title} wrap />
-                          <Pause />
+                          <NotificationNamePause />
                           <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
                             {words.summary}
                           </span>{' '}
@@ -552,7 +533,7 @@ export function NotificationsPage() {
                               value: item.source.createdAt,
                               timeZone,
                             })}{' '}
-                            <ActionTag action={words.action} />
+                            <NotificationActionTag action={words.action} />
                           </span>
                         </OpenArea>
                       </div>

@@ -1,11 +1,4 @@
-import {
-  compareCalendarDays,
-  now,
-  parseTimeOfDay,
-  toDate,
-  today,
-  toInstant,
-} from '@church/time';
+import { now, parseTimeOfDay, toDate, today, toInstant } from '@church/time';
 import type {
   AskingScheduleLock,
   DbAvailabilityOpenerDependencies,
@@ -25,7 +18,6 @@ import type { ChurchRepository } from '../domain/contracts/infrastructure/church
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { scheduleAskingRefusal } from '../domain/services/scheduling/schedule-asking';
 
 export class DbAvailabilityOpener implements IAvailabilityOpener {
@@ -166,42 +158,19 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     });
     const churchToday = today({ instant: now(), timeZone });
     // Every Cycle whose last day is today or later, at the Church's today.
-    const cycles = await this.cycleRepository.list({
-      churchId,
-      from: toDate({
-        instant: toInstant({
-          day: churchToday,
-          time: parseTimeOfDay({ value: '00:00' }),
-          timeZone: 'UTC',
-        }),
+    const from = toDate({
+      instant: toInstant({
+        day: churchToday,
+        time: parseTimeOfDay({ value: '00:00' }),
+        timeZone: 'UTC',
       }),
+    });
+    return this.participationRepository.listPublishedScheduleCycles({
+      churchId,
+      ministryId,
+      from,
       tx,
     });
-    if (cycles.length === 0) return [];
-    const servingRows =
-      await this.participationRepository.listScheduleServingStates({
-        churchId,
-        ministryIds: [ministryId],
-        cycleIds: cycles.map(({ id }) => id),
-        tx,
-      });
-    return cycles
-      .filter(
-        ({ id }) =>
-          deriveScheduleStage({
-            servingStates: servingRows
-              .filter((row) => row.cycleId === id)
-              .map(({ state }) => state),
-          }) === 'published',
-      )
-      .sort(
-        (left, right) =>
-          compareCalendarDays({
-            left: left.startDate,
-            right: right.startDate,
-          }) || left.id.localeCompare(right.id),
-      )
-      .map(({ id, name }) => ({ cycleId: id, cycleName: name }));
   }
 
   /** Brings one Schedule's checks in line with eligibility. */

@@ -1,6 +1,5 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
-import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import type {
   Fact,
@@ -32,6 +31,7 @@ import {
 import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
+import { isNotFound } from '@/shared/utils/http-status';
 
 const STATUS_LABELS = {
   pending: () => m.invitations_status_pending(),
@@ -270,7 +270,7 @@ export function InvitationDetailPage({ kind, id }: InvitationDetailPageProps) {
     );
   }
   if (query.isError) {
-    if (isAxiosError(query.error) && query.error.response?.status === 404) {
+    if (isNotFound(query.error)) {
       return <NotFound />;
     }
     return (

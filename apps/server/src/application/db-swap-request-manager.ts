@@ -22,6 +22,7 @@ import type {
   RaisedInMinistryInput,
   RaisedSwapRequest,
   RaiseSwapRequestCommand,
+  ShiftStartedInput,
   UndoCoverInput,
   UndoSwapRequestCommand,
   WithdrawSwapRequestCommand,
@@ -565,6 +566,12 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       const changed =
         !assignment ||
         assignment.status === 'cancelled' ||
+        // A Shift that started inside the window is closed to the board, as keep and cover read it.
+        (await this.shiftStarted({
+          churchId,
+          shiftId: assignment.shiftId,
+          tx,
+        })) ||
         (await this.swapRequestRepo.findOpenByAssignment({
           churchId,
           assignmentId,
@@ -773,6 +780,24 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         tx,
       });
       if (!open) throw new SwapRequestNotOpenError();
+    });
+  }
+
+  private async shiftStarted({
+    churchId,
+    shiftId,
+    tx,
+  }: ShiftStartedInput): Promise<boolean> {
+    if (!shiftId) return false;
+    const { startTime } = await this.shiftRepo.getById({
+      churchId,
+      shiftId,
+      tx,
+    });
+    return isSwapRequestExpired({
+      status: 'open',
+      shiftStart: startTime,
+      at: nowInstant(),
     });
   }
 

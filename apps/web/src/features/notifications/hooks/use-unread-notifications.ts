@@ -10,6 +10,7 @@ import {
   unreadNotificationQueryKey,
 } from '@/features/notifications/lib/notification-cache';
 import type { NotificationScope } from '@/features/notifications/lib/notification-cache.types';
+import { newestFirst } from '@/features/notifications/lib/notification-order';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import type {
   GetNotifications200,
@@ -95,8 +96,11 @@ export function useShownNotifications({
   } else {
     const shownIds = new Set(shown.map(({ id }) => id));
     const arrived = items.filter(({ id }) => !shownIds.has(id));
-    // Arrivals are newer than everything shown, in the server's order.
-    if (arrived.length > 0) next = [...arrived, ...shown];
+    // Past the 50-row cap an arrival can be older than shown rows: merge, don't prepend.
+    if (arrived.length > 0)
+      next = [...arrived, ...shown].sort((left, right) =>
+        newestFirst({ left, right }),
+      );
   }
   if (next !== shown) setShown(next);
   const unreadIds = new Set(items.map(({ id }) => id));

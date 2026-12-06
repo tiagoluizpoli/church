@@ -21,11 +21,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
-import {
-  isConflict,
-  isHardConstraint,
-  isStaleRequest,
-} from '@/features/volunteers/lib/http-status';
 import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/shared/components/undo-toast';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -33,6 +28,11 @@ import {
   formatInstantOf,
   formatInstantRangeOf,
 } from '@/shared/utils/church-time';
+import {
+  isConflict,
+  isHardConstraint,
+  isStaleRequest,
+} from '@/shared/utils/http-status';
 import { adminApi } from '@/utils/api-instances';
 
 export const firstName = (name: string) => name.split(' ')[0] ?? name;
@@ -512,12 +512,21 @@ export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => setStep('keep')}>
+        <Button
+          type="button"
+          variant="outline"
+          data-swap-step="keep"
+          onClick={() => setStep('keep')}
+        >
           <UserRoundCheck />
           {m.swap_board_keep_action({ name: first })}
         </Button>
         {anchored ? (
-          <Button type="button" onClick={() => setStep('covering')}>
+          <Button
+            type="button"
+            data-swap-step="covering"
+            onClick={() => setStep('covering')}
+          >
             <ArrowLeftRight />
             {m.swap_board_cover_action({ name: first })}
           </Button>

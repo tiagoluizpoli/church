@@ -4,6 +4,7 @@ import { ClockIcon, StarIcon, TriangleAlertIcon } from 'lucide-react';
 import { memo, useCallback, useRef, useState } from 'react';
 import type { AvailabilityStatus } from '../../../hooks/use-volunteer-pool';
 import { AssigneeRoleBadge } from '../assignment/assignee-role-badge';
+import { useSwapRequestBoard } from '../swap-request/swap-request-context';
 import type {
   SquareGripIconProps,
   StatusPresentation,
@@ -247,7 +248,14 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
   const accessibleName = roleLabel
     ? `${volunteer.volunteerName}, ${roleLabel}`
     : volunteer.volunteerName;
-  const status = statusPresentations()[volunteer.status];
+  const { coveringAssignmentId, sheetRail } = useSwapRequestBoard();
+  // The phone sheet's cover list speaks plainly; the desktop rail keeps the builder's word.
+  const inCoverSheet = coveringAssignmentId !== undefined && !!sheetRail;
+  const presentation = statusPresentations()[volunteer.status];
+  const status =
+    inCoverSheet && volunteer.status === 'unavailable'
+      ? { ...presentation, label: m.swap_board_said_cannot() }
+      : presentation;
   const statusLine = (
     <span className={cn('shrink-0 text-xs', status.tone)}>{status.label}</span>
   );

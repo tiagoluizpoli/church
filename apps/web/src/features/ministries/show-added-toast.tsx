@@ -1,11 +1,9 @@
 import { m } from '@church/i18n/messages';
-import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import type { ShowAddedToastInput } from '@/features/ministries/show-added-toast.types';
 import { showUndoToast } from '@/shared/components/undo-toast';
+import { isConflict } from '@/shared/utils/http-status';
 import { adminApi } from '@/utils/api-instances';
-
-const HTTP_CONFLICT = 409;
 
 /**
  * "X agora faz parte de Y." after adding someone else to a Ministry, with
@@ -31,7 +29,7 @@ export function showAddedToast({ added, name, refresh }: ShowAddedToastInput) {
       );
     } catch (error) {
       toast.error(
-        isAxiosError(error) && error.response?.status === HTTP_CONFLICT
+        isConflict(error)
           ? m.ministry_add_member_undo_refused({ name })
           : m.ministry_add_member_undo_failed(),
       );

@@ -266,6 +266,8 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['countCurrentSchedulesByStage']>(),
     listScheduleServingStates:
       vi.fn<MinistryParticipationRepository['listScheduleServingStates']>(),
+    listPublishedScheduleCycles:
+      vi.fn<MinistryParticipationRepository['listPublishedScheduleCycles']>(),
     countScheduleLateMarks:
       vi.fn<MinistryParticipationRepository['countScheduleLateMarks']>(),
     countScheduleOpenSwapRequests:

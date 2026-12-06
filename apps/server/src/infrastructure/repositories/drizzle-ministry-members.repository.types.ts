@@ -1,3 +1,5 @@
+import type { ChurchId, MinistryId } from '../../domain/branded-ids';
+import type { MinistryPersonList } from '../../domain/ministry-person-cursor';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 
 export interface DrizzleMinistryMembersRepositoryInput {
@@ -5,8 +7,8 @@ export interface DrizzleMinistryMembersRepositoryInput {
 }
 
 export interface ActiveMembershipInput {
-  churchId: string;
-  ministryId: string;
+  churchId: ChurchId;
+  ministryId: MinistryId;
 }
 
 export interface RolesOfInput {
@@ -14,3 +16,30 @@ export interface RolesOfInput {
 }
 
 export type CandidateConditionsInput = ActiveMembershipInput;
+
+export interface NameSearchInput {
+  search?: string;
+}
+
+export interface AfterPositionInput {
+  scope: MinistryPersonList;
+  cursor?: string;
+}
+
+/** A row of a list paged by (name, member id). */
+export interface NamePageRow {
+  name: string;
+  id: string;
+}
+
+export interface NamePageInput<T extends NamePageRow> {
+  scope: MinistryPersonList;
+  /** Up to `limit + 1` rows: one more says another page exists. */
+  rows: T[];
+  limit: number;
+}
+
+export interface NamePage<T extends NamePageRow> {
+  page: T[];
+  nextCursor?: string;
+}

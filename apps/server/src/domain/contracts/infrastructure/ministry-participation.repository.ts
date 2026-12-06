@@ -222,6 +222,20 @@ export interface ListSchedulePairFactsInput {
 }
 
 /** One distinct MinistryParticipation state serving a block of a Schedule. */
+export interface ListPublishedScheduleCyclesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  /** Only Cycles whose last day is on or after this day. */
+  from: Date;
+  tx?: TransactionContext;
+}
+
+/** A Cycle whose Schedule of the Ministry is published. */
+export interface PublishedScheduleCycleRow {
+  cycleId: CycleId;
+  cycleName: string;
+}
+
 export interface ScheduleServingStateRow {
   ministryId: string;
   cycleId: string;
@@ -397,6 +411,10 @@ export interface MinistryParticipationRepository {
   listScheduleServingStates(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleServingStateRow[]>;
+  /** Cycles where every serving MinistryParticipation of the Ministry is published, earliest Cycle first, then id. */
+  listPublishedScheduleCycles(
+    input: ListPublishedScheduleCyclesInput,
+  ): Promise<PublishedScheduleCycleRow[]>;
   countScheduleLateMarks(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleCountRow[]>;

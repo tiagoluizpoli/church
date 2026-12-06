@@ -85,7 +85,7 @@ export class SwapRequestListController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        const { cycleId } = request.query;
+        const { cycleId, status } = request.query;
         const { churchId, userId } = request;
         // Concealed: no 403 first, so a caller cannot tell a foreign Ministry from a missing one.
         await assertManagedMinistry({
@@ -98,6 +98,7 @@ export class SwapRequestListController implements FastifyController {
             churchId,
             ministryId,
             cycleId,
+            status,
             userId,
           }),
         );

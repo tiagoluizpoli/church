@@ -149,6 +149,5 @@
   "apps/web/src/shared/utils/recurrence-phrase.ts": 9,
   "apps/web/src/shared/utils/span-description.ts": 3,
   "apps/web/src/shared/utils/toast-request-error.ts": 2,
-  "apps/web/src/utils/api.ts": 2,
-  "apps/web/src/utils/format-assignee-role-label.ts": 4
+  "apps/web/src/utils/api.ts": 2
 }

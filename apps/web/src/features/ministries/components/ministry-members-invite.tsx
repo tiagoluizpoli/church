@@ -11,7 +11,7 @@ export function MinistryMembersInvite({
   // Pinned right, so it never jumps while the counts load.
   return (
     <div className="ms-auto">
-      <InviteDialog initialMinistryId={ministryId} />
+      <InviteDialog initialMinistryId={ministryId} secondary />
     </div>
   );
 }

@@ -15264,7 +15264,16 @@ export type WithdrawSwapRequest503 = {
 export type ListMinistrySwapRequestsParams = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   cycleId?: string;
+  status?: ListMinistrySwapRequestsStatus;
 };
+
+export type ListMinistrySwapRequestsStatus = typeof ListMinistrySwapRequestsStatus[keyof typeof ListMinistrySwapRequestsStatus];
+
+
+export const ListMinistrySwapRequestsStatus = {
+  open: 'open',
+  expired: 'expired',
+} as const;
 
 export type ListMinistrySwapRequests200SchedulesItemRequestsItemStatus = typeof ListMinistrySwapRequests200SchedulesItemRequestsItemStatus[keyof typeof ListMinistrySwapRequests200SchedulesItemRequestsItemStatus];
 

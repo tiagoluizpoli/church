@@ -36,6 +36,11 @@ export interface IsSwapRequestExpiredInput {
   at: Instant;
 }
 
+export const LEADER_SWAP_REQUEST_STATUS_OPTIONS = ['open', 'expired'] as const;
+/** A listed request's reported status; a started `open` one reads as expired. */
+export type LeaderSwapRequestStatus =
+  (typeof LEADER_SWAP_REQUEST_STATUS_OPTIONS)[number];
+
 /** Expiry is derived, never stored: a request still `open` once its Shift has started reads as expired. */
 export function isSwapRequestExpired({
   status,

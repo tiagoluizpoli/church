@@ -14,6 +14,7 @@ import type {
 } from '../../branded-ids';
 import type {
   ClosedSwapRequestStatus,
+  LeaderSwapRequestStatus,
   SwapRequest,
   SwapRequestCoverRestore,
   SwapRequestStatus,
@@ -82,6 +83,8 @@ export interface ListLeaderSwapRequestsInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   cycleId?: CycleId;
+  /** Only requests reported in this status; both when absent. */
+  status?: LeaderSwapRequestStatus;
 }
 
 export interface SetSwapRequestMarkInput extends FindSwapRequestByIdInput {

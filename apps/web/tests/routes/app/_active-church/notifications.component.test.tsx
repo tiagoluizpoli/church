@@ -12,6 +12,7 @@ import {
   callerCapabilitiesFixture,
 } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderRoute } from '@/tests/setup/render-route';
 import { notificationsApi } from '@/utils/api-instances';
 
@@ -32,6 +33,7 @@ vi.mock('@/utils/api-instances', async () => ({
     .callerCapabilitiesApiMock,
   notificationsApi: {
     getNotifications: vi.fn(),
+    getNotificationMinistryOptions: vi.fn(),
     markNotificationRead: vi.fn(),
     markAllNotificationsRead: vi.fn(),
   },
@@ -50,6 +52,9 @@ vi.mock('@/components/ui/sonner', () => ({
 }));
 
 const getNotifications = vi.mocked(notificationsApi.getNotifications);
+const getNotificationMinistryOptions = vi.mocked(
+  notificationsApi.getNotificationMinistryOptions,
+);
 const markNotificationRead = vi.mocked(notificationsApi.markNotificationRead);
 const markAllNotificationsRead = vi.mocked(
   notificationsApi.markAllNotificationsRead,
@@ -142,9 +147,11 @@ const page = (
   ...extra,
 });
 
-function renderPage() {
+const LOUVOR_ID = '55555555-5555-4555-8555-555555555555';
+
+function renderPage(search = '') {
   return renderRoute({
-    initialPath: '/app/notifications',
+    initialPath: `/app/notifications${search}`,
     churchTimezone: TIME_ZONE,
   });
 }
@@ -170,6 +177,9 @@ describe('Notifications page', () => {
     );
     markNotificationRead.mockResolvedValue({ marked: true });
     markAllNotificationsRead.mockResolvedValue({ marked: true });
+    getNotificationMinistryOptions.mockResolvedValue({
+      items: [{ id: LOUVOR_ID, name: 'Louvor' }],
+    });
     window.localStorage.clear();
   });
 
@@ -439,5 +449,348 @@ describe('Notifications page', () => {
     ).toHaveAccessibleName(
       `${m.notification_unread_badge()}: Você foi convidado para Recepção. ${m.notification_ministry_invitation_body({ ministryName: 'Recepção' })} ${m.notification_action_accept()}`,
     );
+  });
+
+  describe('filters', () => {
+    it('reads the filters from the address into the request', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      renderPage(
+        `?unread=true&category=schedules&ministryId=${LOUVOR_ID}&from=2026-12-01&to=2026-12-03`,
+      );
+
+      await desktopRow('Escala de Louvor atualizada');
+      expect(getNotifications).toHaveBeenCalledWith({
+        unread: 'true',
+        category: 'schedules',
+        ministryId: LOUVOR_ID,
+        from: '2026-12-01',
+        to: '2026-12-03',
+      });
+      expect(
+        screen.getByRole('switch', { name: m.notification_filter_unread() }),
+      ).toBeChecked();
+    });
+
+    it('drops malformed values in the address instead of failing', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      renderPage('?unread=maybe&category=news&ministryId=nope&from=2026-13-40');
+
+      await desktopRow('Escala de Louvor atualizada');
+      expect(getNotifications).toHaveBeenCalledWith();
+    });
+
+    it('puts a chosen filter in the address and in the request', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      const { router } = renderPage();
+
+      await desktopRow('Escala de Louvor atualizada');
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', {
+          name: m.notification_category_swaps(),
+        }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'swaps',
+        }),
+      );
+      expect(router.state.location.search).toEqual({ category: 'swaps' });
+
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_ministry(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Louvor' }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'swaps',
+          ministryId: LOUVOR_ID,
+        }),
+      );
+
+      await userEvent.click(
+        screen.getByRole('switch', { name: m.notification_filter_unread() }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'swaps',
+          ministryId: LOUVOR_ID,
+          unread: 'true',
+        }),
+      );
+      expect(router.state.location.search).toEqual({
+        category: 'swaps',
+        ministryId: LOUVOR_ID,
+        unread: true,
+      });
+
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: m.notification_filters_clear_all(),
+        }),
+      );
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(
+        screen.queryByRole('button', {
+          name: m.notification_filters_clear_all(),
+        }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('offers no "Limpar filtros" while nothing is filtered', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      renderPage();
+
+      await desktopRow('Escala de Louvor atualizada');
+      expect(
+        screen.queryByRole('button', {
+          name: m.notification_filters_clear_all(),
+        }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('pages "Carregar mais" under the current filters', async () => {
+      getNotifications
+        .mockResolvedValueOnce(page([updated], { nextCursor: 'older' }))
+        .mockResolvedValueOnce(page([added]));
+      renderPage('?category=schedules');
+
+      await desktopRow('Escala de Louvor atualizada');
+      await userEvent.click(
+        screen.getByRole('button', { name: m.notification_load_more() }),
+      );
+
+      expect(getNotifications).toHaveBeenLastCalledWith({
+        category: 'schedules',
+        cursor: 'older',
+      });
+    });
+
+    it("can't pick an Até before De, nor a De after Até", async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      const { router } = renderPage();
+
+      await desktopRow('Escala de Louvor atualizada');
+      await pickCalendarDate({
+        user: userEvent.setup(),
+        trigger: screen.getByRole('button', {
+          name: `${m.notification_filter_period()} ${m.notification_filter_from()} ${m.notification_filter_from()}`,
+        }),
+        date: '2026-12-02',
+      });
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ from: '2026-12-02' }),
+      );
+      expect(getNotifications).toHaveBeenLastCalledWith({ from: '2026-12-02' });
+
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: `${m.notification_filter_period()} ${m.notification_filter_to()} ${m.notification_filter_to()}`,
+        }),
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: /terça-feira, 1 de dezembro de 2026$/,
+        }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', {
+          name: /quarta-feira, 2 de dezembro de 2026$/,
+        }),
+      ).toBeEnabled();
+    });
+
+    it('drops an Até before De from the address', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      renderPage('?from=2026-12-03&to=2026-12-01');
+
+      await desktopRow('Escala de Louvor atualizada');
+      expect(getNotifications).toHaveBeenCalledWith({ from: '2026-12-03' });
+    });
+
+    it('keeps a row read under "Só não lidas", dimmed, until the filters change', async () => {
+      getNotifications.mockResolvedValue(page([updated, invitation]));
+      const { queryClient } = renderPage('?unread=true');
+
+      await userEvent.click(
+        within(await desktopRow('Escala de Louvor atualizada')).getByRole(
+          'button',
+          { name: m.notification_mark_read() },
+        ),
+      );
+      expect(markNotificationRead).toHaveBeenCalledWith('updated');
+
+      // The next poll no longer lists it: the server only sends unread rows.
+      getNotifications.mockResolvedValue(page([invitation]));
+      await queryClient.refetchQueries({ queryKey: ['notifications'] });
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({ unread: 'true' }),
+      );
+      const kept = await desktopRow('Escala de Louvor atualizada');
+      expect(kept).toHaveClass('opacity-60');
+      expect(
+        within(kept).queryByRole('button', {
+          name: m.notification_mark_read(),
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        await desktopRow('Você foi convidado para Recepção'),
+      ).not.toHaveClass('opacity-60');
+
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', {
+          name: m.notification_category_ministries(),
+        }),
+      );
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', {
+          name: m.notification_filter_all(),
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          within(
+            screen.getByRole('grid', { name: m.notification_inbox_title() }),
+          ).queryByText('Escala de Louvor atualizada'),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it('says when nothing matches the filters, and clears them', async () => {
+      getNotifications.mockImplementation(async (params) =>
+        params ? page([]) : page([updated]),
+      );
+      const { router } = renderPage('?category=events');
+
+      expect(
+        await screen.findByText(m.notification_empty_filtered()),
+      ).toBeVisible();
+      expect(
+        screen.queryByText(m.notification_empty_title()),
+      ).not.toBeInTheDocument();
+      const clears = screen.getAllByRole('button', {
+        name: m.notification_filters_clear_all(),
+      });
+      await userEvent.click(clears[clears.length - 1] as HTMLElement);
+
+      await waitFor(() => expect(router.state.location.search).toEqual({}));
+      expect(await desktopRow('Escala de Louvor atualizada')).toBeVisible();
+    });
+
+    it('stores only the unfiltered inbox for offline use', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      renderPage('?category=schedules');
+
+      await desktopRow('Escala de Louvor atualizada');
+      expect(
+        Object.keys(window.localStorage).filter((key) =>
+          window.localStorage.getItem(key)?.includes('Louvor'),
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe('filters on a phone', () => {
+    beforeEach(() => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: false,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList,
+      );
+    });
+
+    it('keeps "Só não lidas" in view and the rest behind "Filtros" with a count', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      const { router } = renderPage(
+        '?unread=true&category=schedules&from=2026-12-01&to=2026-12-03',
+      );
+
+      expect(
+        await screen.findByRole('switch', {
+          name: m.notification_filter_unread(),
+        }),
+      ).toBeChecked();
+      expect(
+        screen.queryByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      ).not.toBeInTheDocument();
+      // Tipo and Período: Só não lidas is out in view, not behind the button.
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: `${m.notification_filters_open()}, ${m.notification_filters_active_other({ count: 2 })}`,
+        }),
+      );
+
+      const drawer = await screen.findByRole('dialog', {
+        name: m.notification_filters_open(),
+      });
+      await userEvent.click(
+        within(drawer).getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', {
+          name: m.notification_category_events(),
+        }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          unread: 'true',
+          category: 'events',
+          from: '2026-12-01',
+          to: '2026-12-03',
+        }),
+      );
+
+      await userEvent.click(
+        within(drawer).getByRole('button', {
+          name: m.notification_filters_clear(),
+        }),
+      );
+      await waitFor(() =>
+        expect(router.state.location.search).toEqual({ unread: true }),
+      );
+      await userEvent.click(
+        within(drawer).getByRole('button', {
+          name: m.notification_filters_done(),
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: m.notification_filters_open() }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(
+        screen.getByRole('button', { name: m.notification_filters_open() }),
+      ).toBeVisible();
+    });
   });
 });

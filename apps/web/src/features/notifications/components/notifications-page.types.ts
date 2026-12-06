@@ -47,6 +47,8 @@ export interface NotificationLoadStateProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  /** Set while filters are on: the empty state says so and offers to clear them. */
+  onClearFilters?: () => void;
 }
 
 export interface MarkReadFromInput {

@@ -1,8 +1,8 @@
 import './notifications-page.css';
 import { m } from '@church/i18n/messages';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,6 +19,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { NotificationFilterBar } from '@/features/notifications/components/notification-filter-bar';
 import type {
   ActionTagProps,
   MarkReadFromInput,
@@ -33,6 +34,8 @@ import type {
 } from '@/features/notifications/components/notifications-page.types';
 import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
 import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
+import { isNotificationFiltered } from '@/features/notifications/lib/notification-filters';
+import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
 import {
   openNotification,
   resolveNotificationLinks,
@@ -45,6 +48,8 @@ import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
+
+const route = getRouteApi('/app/_active-church/notifications');
 
 const DETAIL_LABEL: Record<NotificationDetailLabel, () => string> = {
   added: m.notification_detail_added,
@@ -239,6 +244,7 @@ function LoadState({
   isLoading,
   isError,
   onRetry,
+  onClearFilters,
 }: NotificationLoadStateProps) {
   if (isLoading) {
     return (
@@ -266,6 +272,23 @@ function LoadState({
       </Alert>
     );
   }
+  if (onClearFilters) {
+    return (
+      <div className="grid justify-items-center gap-3 py-6" role="status">
+        <p className="text-muted-foreground">
+          {m.notification_empty_filtered()}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 md:min-h-9"
+          onClick={onClearFilters}
+        >
+          {m.notification_filters_clear_all()}
+        </Button>
+      </div>
+    );
+  }
   return (
     <Alert>
       <AlertTitle>{m.notification_empty_title()}</AlertTitle>
@@ -288,12 +311,38 @@ const COLUMNS: () => DataTableColumn[] = () => [
 /**
  * The signed-in Church Member's Notifications, a table grouped by day in the
  * server's order. A row opens its target; the chevron reads it in place.
- * Opening or expanding a row marks it read.
+ * Opening or expanding a row marks it read. The filters are the address's,
+ * sent to the server.
  */
 export function NotificationsPage() {
+  // Only the known filters: the router keeps unknown keys in the search.
+  // Only the set filters: the router keeps the address's other keys.
+  const filters = route.useSearch({
+    select: ({
+      unread,
+      category,
+      ministryId,
+      from,
+      to,
+    }): NotificationFilters => ({
+      ...(unread && { unread }),
+      ...(category && { category }),
+      ...(ministryId && { ministryId }),
+      ...(from && { from }),
+      ...(to && { to }),
+    }),
+  });
+  const navigateSearch = route.useNavigate();
+  const onFiltersChange = useCallback(
+    (next: NotificationFilters) =>
+      navigateSearch({ search: next, replace: true }),
+    [navigateSearch],
+  );
   const navigate = useNavigate();
   const { churchTimezone: timeZone } = useTimezone();
-  const inbox = useNotificationInbox();
+  const inbox = useNotificationInbox({ filters });
+  // Under "Só não lidas", a row read here stays until the filters change: dimmed.
+  const dimRead = filters.unread === true;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const rows = tableRows({ items: inbox.items, expanded });
 
@@ -351,6 +400,7 @@ export function NotificationsPage() {
         description={m.notification_inbox_description()}
         autoFocusTitle
       />
+      <NotificationFilterBar filters={filters} onChange={onFiltersChange} />
       <Card className="surface-panel">
         <CardContent className="grid gap-2">
           {inbox.items.length === 0 ? (
@@ -358,6 +408,11 @@ export function NotificationsPage() {
               isLoading={inbox.isLoading}
               isError={inbox.isError}
               onRetry={inbox.refresh}
+              onClearFilters={
+                isNotificationFiltered(filters)
+                  ? () => onFiltersChange({})
+                  : undefined
+              }
             />
           ) : (
             <>
@@ -386,14 +441,21 @@ export function NotificationsPage() {
                 mobileListTestId="notifications-mobile-list"
                 rowId={({ item: row }) => row.id}
                 // Rows are fresh objects each render, and these are what cells read besides them.
-                dependencies={[expanded, inbox.markingReadId, inbox.items]}
+                dependencies={[
+                  expanded,
+                  inbox.markingReadId,
+                  inbox.items,
+                  dimRead,
+                ]}
                 rowSpansColumns={({ item: row }) => row.type !== 'item'}
                 rowClassName={({ item: row }) =>
                   row.type === 'day'
                     ? 'notification-day-row'
                     : row.type === 'detail'
                       ? 'notification-detail-row'
-                      : undefined
+                      : dimRead && !row.item.isUnread
+                        ? 'opacity-60'
+                        : undefined
                 }
                 renderCell={({ item: row, column }) => {
                   if (row.type === 'day') {
@@ -461,7 +523,12 @@ export function NotificationsPage() {
                   const words = renderNotification(item.source);
                   const isExpanded = expanded.has(item.id);
                   return (
-                    <div className="surface-subtle grid gap-3 p-3">
+                    <div
+                      className={cn(
+                        'surface-subtle grid gap-3 p-3',
+                        dimRead && !item.isUnread && 'opacity-60',
+                      )}
+                    >
                       <div className="flex items-start gap-3">
                         <KindChip
                           category={

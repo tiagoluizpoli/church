@@ -1,4 +1,4 @@
-/* The sidebar's group headings, Gestão guide line and rail lines (DESIGN.md, Navigation). Loaded with
+/* The sidebar's group headings, Gerenciar guide line and rail lines (DESIGN.md, Navigation). Loaded with
    the app shell's route chunk, out of the entry stylesheet's budget. Unlayered: no utility on these
    elements sets the same properties. */
 .nav-heading {

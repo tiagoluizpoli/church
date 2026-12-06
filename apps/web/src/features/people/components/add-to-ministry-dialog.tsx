@@ -2,7 +2,6 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useId, useState } from 'react';
-import { toast } from 'sonner';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -36,7 +35,6 @@ import { adminApi } from '@/utils/api-instances';
 export function AddToMinistryDialog({
   memberId,
   personName,
-  isSelf,
   ministries,
 }: AddToMinistryDialogProps) {
   const formId = useId();
@@ -76,17 +74,11 @@ export function AddToMinistryDialog({
         roleIds,
       }),
     onSuccess: async (added, target) => {
-      if (isSelf) {
-        toast.success(
-          m.ministry_add_member_added_self({ ministry: added.ministry.name }),
-        );
-      } else {
-        showAddedToast({
-          added,
-          name: personName,
-          refresh: () => refreshAfterAdd(target),
-        });
-      }
+      showAddedToast({
+        added,
+        name: personName,
+        refresh: () => refreshAfterAdd(target),
+      });
       close();
       await refreshAfterAdd(target);
     },

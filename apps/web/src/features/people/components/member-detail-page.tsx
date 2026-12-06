@@ -62,7 +62,6 @@ export function MemberDetail({ person }: MemberDetailProps) {
             <AddToMinistryDialog
               memberId={person.id}
               personName={person.name}
-              isSelf={churchAccess?.isSelf ?? false}
               ministries={person.addableMinistries}
             />
           )}

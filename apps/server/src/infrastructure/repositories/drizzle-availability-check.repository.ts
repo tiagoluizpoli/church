@@ -904,6 +904,7 @@ export class DrizzleAvailabilityCheckRepository
           inArray(availabilityCheck.id, input.checkIds),
           // Cancelled work leaves the check: no Shift of a cancelled Event or block.
           liveEventTimeBlock(),
+          input.openSpotOnly ? shiftHasOpenSpot({ at: now() }) : undefined,
           input.shifts === 'held-roles'
             ? exists(
                 db

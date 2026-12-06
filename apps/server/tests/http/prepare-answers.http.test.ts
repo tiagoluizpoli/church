@@ -513,6 +513,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
     expect(header).toEqual({
       asked: 3,
       confirmed: 2,
+      remindable: 1,
       answerBy: '2026-08-20',
       remindAvailableAt: null,
       counts: { pending: 1, available: 1, unavailable: 1 },
@@ -629,6 +630,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
     expect(response.json()).toEqual({
       asked: 0,
       confirmed: 0,
+      remindable: 0,
       answerBy: null,
       remindAvailableAt: null,
       counts: { pending: 0, available: 0, unavailable: 0 },

@@ -48,6 +48,7 @@ import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.r
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
+import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { IllegalStateTransitionError } from '../domain/errors';
 import {
   AskBlockedFlaggedShiftsError,
@@ -397,11 +398,10 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
       await this.availabilityCheckRepository.listCheckShiftsByChecks({
         ...input,
         shifts: 'held-roles',
+        openSpotOnly: true,
       });
     return new Set(
-      shifts
-        .filter(({ openSpot }) => openSpot)
-        .map(({ availabilityCheckId }) => availabilityCheckId),
+      shifts.map(({ availabilityCheckId }) => availabilityCheckId),
     );
   }
 
@@ -505,14 +505,25 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
       throw new NotFoundError(`Ministry not found: ${ministryId}`);
     await this.cycleRepository.getById({ churchId, cycleId });
 
-    const [memberships, markCounts, shiftTotals, answerBy, askRecord] =
-      await Promise.all([
-        this.availabilityCheckRepository.listActiveMemberships(input),
-        this.availabilityCheckRepository.listCheckMarkCounts(input),
-        this.availabilityCheckRepository.listRelevantShiftTotals(input),
-        this.availabilityCheckRepository.findAnswerBy(input),
-        this.availabilityCheckRepository.findAskRecord(input),
-      ]);
+    const [
+      memberships,
+      markCounts,
+      shiftTotals,
+      answerBy,
+      askRecord,
+      servingRows,
+    ] = await Promise.all([
+      this.availabilityCheckRepository.listActiveMemberships(input),
+      this.availabilityCheckRepository.listCheckMarkCounts(input),
+      this.availabilityCheckRepository.listRelevantShiftTotals(input),
+      this.availabilityCheckRepository.findAnswerBy(input),
+      this.availabilityCheckRepository.findAskRecord(input),
+      this.participationRepository.listScheduleServingStates({
+        churchId,
+        ministryIds: [ministryId],
+        cycleIds: [cycleId],
+      }),
+    ]);
     const checks = await this.availabilityCheckRepository.listByCycle({
       churchId,
       cycleId,
@@ -548,6 +559,19 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
       },
     );
 
+    const pendingCheckIds = checks.flatMap(({ id, state }) =>
+      state === 'pending' ? [id] : [],
+    );
+    const published =
+      deriveScheduleStage({
+        servingStates: servingRows.map(({ state }) => state),
+      }) === 'published';
+    // The same reach as remindSchedule.
+    const remindable = published
+      ? (await this.checksWithOpenSpot({ churchId, checkIds: pendingCheckIds }))
+          .size
+      : pendingCheckIds.length;
+
     const counts: Record<AnswerStatus, number> = {
       pending: 0,
       available: 0,
@@ -565,6 +589,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     return {
       asked: statuses.length,
       confirmed: counts.available + counts.unavailable,
+      remindable,
       answerBy,
       remindAvailableAt: this.remindAvailableAt({
         lastRemindedAt: askRecord?.lastRemindedAt ?? null,

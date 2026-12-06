@@ -2,7 +2,7 @@ import './notifications-page.css';
 import { m } from '@church/i18n/messages';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -136,6 +136,7 @@ function OpenArea({
     <button
       type="button"
       onClick={onOpen}
+      data-notification-open
       className={cn(
         'group/open radius-control min-h-11 min-w-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
@@ -206,7 +207,7 @@ function RowButtons({
                 className={ROW_BUTTON}
                 disabled={isMarkingRead}
                 aria-label={m.notification_mark_read()}
-                onClick={onMarkRead}
+                onClick={(event) => onMarkRead(event.currentTarget)}
               >
                 {isMarkingRead ? <Spinner /> : <MailOpen className="size-5" />}
               </Button>
@@ -297,13 +298,36 @@ export function NotificationsPage() {
       return next;
     });
   };
+  // "Marcar como lida" leaves once the row is read: focus moves to the row's open action.
+  const readFocus = useRef<{ id: string; row: Element } | undefined>(undefined);
+  useEffect(() => {
+    const pending = readFocus.current;
+    if (!pending) return;
+    if (inbox.items.find(({ id }) => id === pending.id)?.isUnread !== false)
+      return;
+    readFocus.current = undefined;
+    // After the grid's own focus repair, which would land on a neighbouring row.
+    const timer = setTimeout(() =>
+      pending.row
+        .querySelector<HTMLElement>('[data-notification-open]')
+        ?.focus(),
+    );
+    return () => clearTimeout(timer);
+  }, [inbox.items]);
+  const markRead = (item: NotificationInboxItem, button: HTMLElement) => {
+    const row = button.closest('[role="row"], [role="listitem"]');
+    if (row && button === document.activeElement) {
+      readFocus.current = { id: item.id, row };
+    }
+    inbox.markRead(item.id);
+  };
   const buttons = (item: NotificationInboxItem) => (
     <RowButtons
       item={item}
       expanded={expanded.has(item.id)}
       isMarkingRead={inbox.markingReadId === item.id}
       onToggle={() => toggle(item)}
-      onMarkRead={() => inbox.markRead(item.id)}
+      onMarkRead={(button) => markRead(item, button)}
     />
   );
 
@@ -348,13 +372,8 @@ export function NotificationsPage() {
                 mobileItems={rows.filter((row) => row.type !== 'detail')}
                 mobileListTestId="notifications-mobile-list"
                 rowId={({ item: row }) => row.id}
-                // react-aria re-renders a cached row only when its key changes.
-                rowKey={({ item: row }) =>
-                  row.type === 'day'
-                    ? row.id
-                    : `${row.id}:${row.item.isUnread}:${expanded.has(row.item.id)}:${inbox.markingReadId === row.item.id}`
-                }
-                dependencies={[expanded, inbox.markingReadId]}
+                // Rows are fresh objects each render, and these are what cells read besides them.
+                dependencies={[expanded, inbox.markingReadId, inbox.items]}
                 rowSpansColumns={({ item: row }) => row.type !== 'item'}
                 rowClassName={({ item: row }) =>
                   row.type === 'day'

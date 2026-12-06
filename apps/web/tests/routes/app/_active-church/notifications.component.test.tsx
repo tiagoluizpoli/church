@@ -395,4 +395,37 @@ describe('Notifications page', () => {
       }),
     ).not.toBeInTheDocument();
   });
+
+  it('keeps keyboard focus on the chevron when it expands a row', async () => {
+    getNotifications.mockResolvedValue(page([updated]));
+    renderPage();
+
+    const chevron = within(
+      await desktopRow('Escala de Louvor atualizada'),
+    ).getByRole('button', { name: m.notification_details_expand() });
+    await userEvent.click(chevron);
+
+    await waitFor(() =>
+      expect(document.activeElement).toHaveAccessibleName(
+        m.notification_details_collapse(),
+      ),
+    );
+    expect(markNotificationRead).toHaveBeenCalledWith('updated');
+  });
+
+  it('moves focus to the row\'s open action once "Marcar como lida" goes away', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    renderPage();
+
+    const markRead = within(
+      await desktopRow('Você foi convidado para Recepção'),
+    ).getByRole('button', { name: m.notification_mark_read() });
+    await userEvent.click(markRead);
+
+    await waitFor(() =>
+      expect(document.activeElement).toHaveAccessibleName(
+        /Você foi convidado para Recepção/,
+      ),
+    );
+  });
 });

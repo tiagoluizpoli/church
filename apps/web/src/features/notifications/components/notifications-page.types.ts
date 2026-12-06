@@ -22,7 +22,8 @@ export interface NotificationRowButtonsProps extends NotificationItemProps {
   expanded: boolean;
   isMarkingRead: boolean;
   onToggle: () => void;
-  onMarkRead: () => void;
+  /** Gets the clicked button, so focus can move once it goes away. */
+  onMarkRead: (button: HTMLElement) => void;
 }
 
 export interface NotificationOpenAreaProps extends NotificationItemProps {

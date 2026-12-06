@@ -662,13 +662,15 @@ describe('Invitations filters and history', () => {
   it.each([
     ['empty', false],
     ['listing', true],
-  ])('pins Convidar pessoa right, as on Membros, when %s', async (_state, listing) => {
+  ])('keeps Convidar pessoa on the filters toolbar, as on Membros, when %s', async (_state, listing) => {
     listInvitations.mockResolvedValue(page(listing ? [row({})] : []));
     renderInvitations();
     const invite = await screen.findByRole('button', {
       name: m.invitations_invite_open(),
     });
-    expect(invite.parentElement).toHaveClass('ms-auto');
+    expect(invite.closest('[data-slot="filter-toolbar"]')).toContainElement(
+      screen.getByRole('form', { name: m.invitations_filters_label() }),
+    );
   });
 
   it('treats a status choice with no match as a filtered-empty result', async () => {
@@ -1262,6 +1264,31 @@ describe('Convites tab under Pessoas', () => {
     });
     expect(invitations).toHaveAttribute('href', '/app/people/invitations');
     expect(invitations).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('puts the filters and Convidar pessoa on one toolbar, the action after the filters', async () => {
+    listInvitations.mockResolvedValue(page([]));
+
+    renderInvitations();
+    expect(await screen.findByText(m.invitations_empty())).toBeVisible();
+
+    const filters = screen.getByRole('form', {
+      name: m.invitations_filters_label(),
+    });
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    const toolbar = filters.closest('[data-slot="filter-toolbar"]');
+    expect(toolbar).toContainElement(invite);
+    expect(filters).not.toContainElement(invite);
+    expect(
+      filters.compareDocumentPosition(invite) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The empty line reads below the toolbar, never between the filters and the action.
+    expect(toolbar).not.toContainElement(
+      screen.getByText(m.invitations_empty()),
+    );
   });
 
   it('titles the intro Pessoas with Pendentes and Expirados chips and keeps Convidar pessoa in the body', async () => {

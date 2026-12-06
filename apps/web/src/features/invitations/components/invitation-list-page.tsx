@@ -13,6 +13,11 @@ import {
   RevokeDialog,
   useResend,
 } from './invitation-parts';
+import {
+  FILTER_TOOLBAR_FILTERS,
+  FILTER_TOOLBAR_SEARCH,
+  FilterToolbar,
+} from '@/components/filter-toolbar';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import {
   RowActions,
@@ -184,13 +189,13 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   return (
     <form
       aria-label={m.invitations_filters_label()}
-      className="flex flex-col gap-3 md:flex-row md:items-end"
+      className={FILTER_TOOLBAR_FILTERS}
       onSubmit={(event) => {
         event.preventDefault();
         commitNow();
       }}
     >
-      <div className="flex min-w-48 flex-1 flex-col gap-1">
+      <div className={`flex flex-col gap-1 ${FILTER_TOOLBAR_SEARCH}`}>
         <Label htmlFor="invitations-filter-email">
           {m.invitations_filter_email()}
         </Label>
@@ -342,18 +347,14 @@ export function InvitationListPage({
         }
       />
       <PeopleTabs pendingInvitations={counts?.pending} />
-      <FilterBar filters={filters} options={options} onChange={change} />
-      <div className="flex flex-wrap items-center gap-2">
-        {query.isSuccess && !loading && !isFiltered && items.length === 0 ? (
-          <p role="status" className="text-muted-foreground">
-            {m.invitations_empty()}
-          </p>
-        ) : null}
-        {/* Pinned right, as on Membros, with or without the empty line. */}
-        <div className="ms-auto">
-          <InviteDialog />
-        </div>
-      </div>
+      <FilterToolbar action={<InviteDialog />}>
+        <FilterBar filters={filters} options={options} onChange={change} />
+      </FilterToolbar>
+      {query.isSuccess && !loading && !isFiltered && items.length === 0 ? (
+        <p role="status" className="text-muted-foreground">
+          {m.invitations_empty()}
+        </p>
+      ) : null}
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

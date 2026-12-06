@@ -7,6 +7,11 @@ import type {
   PeopleDirectoryPageProps,
   PersonProps,
 } from './people-directory-page.types';
+import {
+  FILTER_TOOLBAR_FILTERS,
+  FILTER_TOOLBAR_SEARCH,
+  FilterToolbar,
+} from '@/components/filter-toolbar';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -162,13 +167,13 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   return (
     <form
       aria-label={m.people_filters_label()}
-      className="flex flex-col gap-3 md:flex-row md:items-end"
+      className={FILTER_TOOLBAR_FILTERS}
       onSubmit={(event) => {
         event.preventDefault();
         commitSearch();
       }}
     >
-      <div className={`${FIELD} min-w-48 flex-1`}>
+      <div className={`${FIELD} ${FILTER_TOOLBAR_SEARCH}`}>
         <Label htmlFor="people-filter-search">{m.people_filter_search()}</Label>
         <Input
           id="people-filter-search"
@@ -293,14 +298,13 @@ export function PeopleDirectoryPage({
       <PeopleTabs
         pendingInvitations={invitations.data?.pages[0]?.counts.pending}
       />
-      <FilterBar
-        filters={filters}
-        options={options}
-        onChange={onFiltersChange}
-      />
-      <div className="flex justify-end">
-        <InviteDialog />
-      </div>
+      <FilterToolbar action={<InviteDialog />}>
+        <FilterBar
+          filters={filters}
+          options={options}
+          onChange={onFiltersChange}
+        />
+      </FilterToolbar>
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

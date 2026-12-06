@@ -571,6 +571,27 @@ describe('Membros tab under Pessoas', () => {
     expect(intro).not.toContainElement(invite);
   });
 
+  it('puts the filters and Convidar pessoa on one toolbar, the action after the filters', async () => {
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+    await rows();
+
+    const filters = screen.getByRole('form', {
+      name: m.people_filters_label(),
+    });
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    const toolbar = filters.closest('[data-slot="filter-toolbar"]');
+    expect(toolbar).toContainElement(invite);
+    expect(filters).not.toContainElement(invite);
+    expect(
+      filters.compareDocumentPosition(invite) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('gives a Volunteer no-access without reading invitations', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ hasVolunteerMembership: true }),

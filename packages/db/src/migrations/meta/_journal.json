@@ -624,6 +624,13 @@
       "when": 1796490883458,
       "tag": "0088_swap_request_spot",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796516574161,
+      "tag": "0089_notification_ministry_ids",
+      "breakpoints": true
     }
   ]
 }

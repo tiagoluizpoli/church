@@ -9,6 +9,8 @@ import type { TransactionContext } from './transaction-context';
 
 export interface CreateNotificationInput extends NotificationOwner {
   payload: NotificationPayload;
+  /** The Ministries the payload names, each once; empty when none. */
+  ministryIds: string[];
   sourceOutboxId: string;
   createdAt?: Date;
   tx?: TransactionContext;

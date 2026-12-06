@@ -492,6 +492,7 @@ describe('scheduling Notifications through enqueue and the drainer', () => {
     expect(inbox[0]).toMatchObject({
       kind: 'availability_opened',
       churchId: ids.churchId,
+      ministryIds: [ids.ministryId],
       data: {
         cycleId,
         ministryId: ids.ministryId,

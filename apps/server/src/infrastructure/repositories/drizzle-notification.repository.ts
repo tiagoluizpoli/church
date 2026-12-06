@@ -1,10 +1,19 @@
-import { event, eventTimeBlock, notification } from '@church/db';
+import {
+  church,
+  event,
+  eventTimeBlock,
+  ministry,
+  notification,
+} from '@church/db';
 import { nowAsDate } from '@church/time';
 import {
   and,
+  arrayContains,
+  asc,
   count,
   desc,
   eq,
+  exists,
   inArray,
   isNull,
   lt,
@@ -14,6 +23,7 @@ import {
 import type {
   CountUnreadNotificationsInput,
   CreateNotificationInput,
+  ListNotificationMinistryOptionsInput,
   ListNotificationsInput,
   MarkAllNotificationsReadInput,
   MarkNotificationReadInput,
@@ -28,7 +38,10 @@ import {
   decodeNotificationCursor,
   encodeNotificationCursor,
 } from '../../domain/notification-cursor';
-import { schedulePublishedNotificationDataSchema } from '../../domain/notification-kinds';
+import {
+  notificationKindsIn,
+  schedulePublishedNotificationDataSchema,
+} from '../../domain/notification-kinds';
 import {
   noticeScope,
   wordedForHiddenChoice,
@@ -36,10 +49,16 @@ import {
 import { mapNotification } from '../mappers/notification.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
+  ChurchMidnightInput,
   DrizzleNotificationRepositoryInput,
   WithHiddenChoiceInput,
 } from './drizzle-notification.repository.types';
 import { getClient } from './helpers';
+
+/** Midnight opening a calendar day in the Church's own timezone. */
+function churchMidnight({ day, churchId }: ChurchMidnightInput) {
+  return sql`(${day}::date::timestamp at time zone (select ${church.timezone} from ${church} where ${church.id} = ${churchId}))`;
+}
 
 function ownedBy({ userId, churchId }: NotificationOwner) {
   return and(
@@ -96,6 +115,11 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     churchId,
     cursor,
     limit,
+    unread,
+    category,
+    ministryId,
+    from,
+    to,
     tx,
   }: ListNotificationsInput): Promise<NotificationPage> {
     const position = cursor ? decodeNotificationCursor({ cursor }) : undefined;
@@ -107,6 +131,19 @@ export class DrizzleNotificationRepository implements NotificationRepository {
       .where(
         and(
           ownedBy({ userId, churchId }),
+          unread ? isNull(notification.readAt) : undefined,
+          category
+            ? inArray(notification.kind, notificationKindsIn({ category }))
+            : undefined,
+          ministryId
+            ? arrayContains(notification.ministryIds, [ministryId])
+            : undefined,
+          from
+            ? sql`${notification.createdAt} >= ${churchMidnight({ day: from, churchId })}`
+            : undefined,
+          to
+            ? sql`${notification.createdAt} < ${churchMidnight({ day: sql`(${to}::date + 1)`, churchId })}`
+            : undefined,
           position
             ? or(
                 lt(notification.createdAt, position.createdAt),
@@ -145,6 +182,34 @@ export class DrizzleNotificationRepository implements NotificationRepository {
             })
           : undefined,
     };
+  }
+
+  async listMinistryOptions({
+    userId,
+    churchId,
+    tx,
+  }: ListNotificationMinistryOptionsInput) {
+    const client = getClient({ db: this.db, tx });
+    return client
+      .select({ id: ministry.id, name: ministry.name })
+      .from(ministry)
+      .where(
+        and(
+          eq(ministry.churchId, churchId),
+          exists(
+            client
+              .select({ id: notification.id })
+              .from(notification)
+              .where(
+                and(
+                  ownedBy({ userId, churchId }),
+                  sql`${notification.ministryIds} @> array[${ministry.id}]`,
+                ),
+              ),
+          ),
+        ),
+      )
+      .orderBy(asc(ministry.name), asc(ministry.id));
   }
 
   /**

@@ -285,6 +285,7 @@ export function createNotificationRepositoryFake() {
   return {
     create: vi.fn<NotificationRepository['create']>(),
     list: vi.fn<NotificationRepository['list']>(),
+    listMinistryOptions: vi.fn<NotificationRepository['listMinistryOptions']>(),
     countUnread: vi.fn<NotificationRepository['countUnread']>(),
     markRead: vi.fn<NotificationRepository['markRead']>(),
     markAllRead: vi.fn<NotificationRepository['markAllRead']>(),

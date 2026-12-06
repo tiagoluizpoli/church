@@ -10834,12 +10834,31 @@ export type GetCallerCapabilities503 = {
 
 export type GetNotificationsParams = {
   cursor?: string;
+  unread?: string;
+  category?: GetNotificationsCategory;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  ministryId?: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  from?: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  to?: string;
   /**
    * @minimum 1
    * @maximum 50
    */
   limit?: number;
 };
+
+export type GetNotificationsCategory = typeof GetNotificationsCategory[keyof typeof GetNotificationsCategory];
+
+
+export const GetNotificationsCategory = {
+  schedules: 'schedules',
+  availability: 'availability',
+  swaps: 'swaps',
+  ministries: 'ministries',
+  events: 'events',
+} as const;
 
 export type GetNotifications200ItemsItem = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
@@ -11391,6 +11410,51 @@ export const GetNotifications503Error = {
 
 export type GetNotifications503 = {
   error: GetNotifications503Error;
+  message: string;
+};
+
+export type GetNotificationMinistryOptions200ItemsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  name: string;
+};
+
+export type GetNotificationMinistryOptions200 = {
+  items: GetNotificationMinistryOptions200ItemsItem[];
+};
+
+export type GetNotificationMinistryOptions401 = {
+  error: string;
+  message: string;
+};
+
+export type GetNotificationMinistryOptions403 = {
+  error: string;
+  message: string;
+};
+
+export type GetNotificationMinistryOptions409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type GetNotificationMinistryOptions422 = {
+  error: string;
+  message: string;
+};
+
+export type GetNotificationMinistryOptions503Error = typeof GetNotificationMinistryOptions503Error[keyof typeof GetNotificationMinistryOptions503Error];
+
+
+export const GetNotificationMinistryOptions503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetNotificationMinistryOptions503 = {
+  error: GetNotificationMinistryOptions503Error;
   message: string;
 };
 

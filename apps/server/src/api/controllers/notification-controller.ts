@@ -15,6 +15,7 @@ import {
   memberNotificationMapper,
   memberNotificationParamsSchema,
   memberNotificationsQuerystringSchema,
+  notificationMinistryOptionsResponseSchema,
 } from '../dtos/member-notification.dto';
 import { withPageLimit } from '../dtos/page-limit.dto';
 import { RefusalError } from '../utils/refusal-error';
@@ -87,23 +88,48 @@ export class NotificationController implements FastifyController {
           operationId: 'getNotifications',
           summary: "List the caller's Notifications",
           description:
-            "List the caller's own Notifications in the Active Church, newest first, with the unread count of the whole inbox.",
+            "List the caller's own Notifications in the Active Church, newest first, with the unread count of the whole inbox. Optional filters narrow the items, never the count: `unread`, `category`, `ministryId` (rows naming that Ministry, among others or alone) and `from`/`to` (inclusive Church-local days the row was created on; `from` after `to` is a 422).",
           querystring: withPageLimit({
             querystring: memberNotificationsQuerystringSchema,
             maxPageSize: this.maxPageSize,
+          }).refine(({ from, to }) => !from || !to || from <= to, {
+            message: '`from` must not be after `to`',
+            path: ['to'],
           }),
           response: { 200: memberNotificationListResponseSchema, ...refusals },
         },
       },
       async (request, reply) => {
-        const { cursor, limit } = request.query;
         const page = await this.notificationManager.list({
+          ...request.query,
           userId: request.userId,
           churchId: request.churchId,
-          cursor,
-          limit,
         });
         return reply.send(memberNotificationMapper.listToResponse(page));
+      },
+    );
+
+    app.get(
+      '/notifications/ministries',
+      {
+        schema: {
+          tags: ['notifications'],
+          operationId: 'getNotificationMinistryOptions',
+          summary: "List the Ministries the caller's Notifications name",
+          description:
+            "The Ministry filter's options: the Ministries the caller's own Notifications in the Active Church name, by current name then id.",
+          response: {
+            200: notificationMinistryOptionsResponseSchema,
+            ...refusals,
+          },
+        },
+      },
+      async (request, reply) => {
+        const items = await this.notificationManager.listMinistryOptions({
+          userId: request.userId,
+          churchId: request.churchId,
+        });
+        return reply.send({ items });
       },
     );
 

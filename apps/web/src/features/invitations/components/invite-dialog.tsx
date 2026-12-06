@@ -209,6 +209,7 @@ export function RolePicker({
  */
 export function InviteDialog({
   initialMinistryId,
+  secondary = false,
   onSuccess,
 }: InviteDialogProps = {}) {
   const ministryOnly = initialMinistryId !== undefined;
@@ -312,6 +313,7 @@ export function InviteDialog({
     <>
       <Button
         type="button"
+        variant={secondary ? 'outline' : 'default'}
         size={isMobile ? 'touch' : 'default'}
         onClick={() => {
           if (

@@ -902,6 +902,21 @@ describe('/app/ministries/$ministryId/members', () => {
     );
   });
 
+  it('keeps one primary action: Adicionar pessoa filled, Convidar pessoa outlined', async () => {
+    asAdmin();
+    renderWorkspace('/members');
+    await membersTable();
+
+    expect(
+      screen.getByRole('button', { name: m.ministry_add_member_open() }),
+    ).toHaveClass('bg-primary');
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(invite).not.toHaveClass('bg-primary');
+    expect(invite).toHaveClass('border-border');
+  });
+
   it('offers Convidar pessoa in the tab body, opening the invite dialog with this Ministry chosen', async () => {
     asLeader();
     listMinistries.mockResolvedValue({

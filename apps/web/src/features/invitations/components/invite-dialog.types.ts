@@ -56,5 +56,7 @@ export interface InviteDialogProps {
    * implies Ministry offers only: an Admin invitation would drop it.
    */
   initialMinistryId?: string;
+  /** An outlined trigger, where another action on the page is the primary one. */
+  secondary?: boolean;
   onSuccess?: () => void;
 }

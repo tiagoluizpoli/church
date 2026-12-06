@@ -28,6 +28,7 @@ import {
   weekdayIndex,
 } from '@church/time';
 import { sql } from 'drizzle-orm';
+import { NOTIFICATION_KIND_OPTIONS } from '../../src/domain/notification-kinds';
 import { recurrenceNamesDay } from '../../src/domain/recurrence';
 import type { DevelopmentBlueprint } from '../blueprints/development';
 import type { ChurchDirectoryBlueprint } from '../blueprints/directory/types';
@@ -697,13 +698,15 @@ async function notificationProblems({
       }),
       expected: 0,
     },
-    'notifications of any other kind': {
+    // Every inbox kind is seeded (#1483); a dropped kind never is.
+    'notifications of a kind the inbox no longer has': {
       actual: await countOf({
         db,
         query: sql`select count(*) as value from ${notification}
-          where kind not in ('schedule_published', 'ministry_added',
-            'ministry_removed', 'ministry_leader_level_changed', 'swap_request',
-            'swap_request_answered', 'swap_request_covered', 'swap_request_placed')`,
+          where kind not in (${sql.join(
+            NOTIFICATION_KIND_OPTIONS.map((kind) => sql`${kind}`),
+            sql`, `,
+          )})`,
       }),
       expected: 0,
     },

@@ -155,7 +155,7 @@ async function findDrawerNav(): Promise<HTMLElement> {
   return within(drawer).getByRole('navigation');
 }
 
-// Opens every folded group, outer first (a folded Module hides its Gestão).
+// Opens every folded group, outer first (a folded Module hides its Gerenciar).
 async function unfoldAll(nav: HTMLElement): Promise<void> {
   const user = userEvent.setup();
   for (;;) {
@@ -317,8 +317,8 @@ describe('AppShell Module nav per persona (#1431)', () => {
     expect(m.nav_group_volunteer_scheduling({}, { locale: 'en' })).toBe(
       'Volunteer scheduling',
     );
-    expect(m.nav_group_management({}, { locale: 'pt-BR' })).toBe('Gestão');
-    expect(m.nav_group_management({}, { locale: 'en' })).toBe('Management');
+    expect(m.nav_group_management({}, { locale: 'pt-BR' })).toBe('Gerenciar');
+    expect(m.nav_group_management({}, { locale: 'en' })).toBe('Manage');
   });
 
   it.each(
@@ -606,16 +606,16 @@ describe('AppShell Module nav per persona (#1431)', () => {
       within(sidebar).getByRole('link', { name: m.nav_my_schedule() }),
     ).toBeInTheDocument();
     const schedules = within(sidebar).getByRole('link', {
-      name: 'Gestão: Escalas',
+      name: 'Gerenciar: Escalas',
     });
     await user.hover(schedules);
-    expect(await screen.findByText('Gestão · Escalas')).toBeInTheDocument();
+    expect(await screen.findByText('Gerenciar · Escalas')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: m.nav_expand_sidebar() }),
     ).toBeInTheDocument();
   });
 
-  it('keeps the plain label in the rail for a manage item with no Gestão sub-group', async () => {
+  it('keeps the plain label in the rail for a manage item with no Gerenciar sub-group', async () => {
     asPersona({ isChurchAdmin: true });
 
     renderShell();

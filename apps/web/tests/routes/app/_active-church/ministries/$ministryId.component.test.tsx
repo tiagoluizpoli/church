@@ -836,7 +836,7 @@ describe('/app/ministries/$ministryId/members', () => {
 
     expect(await screen.findByText(m.ministry_members_empty())).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: m.invitations_clear_filters() }),
+      screen.queryByRole('button', { name: m.common_clear_filters() }),
     ).toBeNull();
   });
 
@@ -853,7 +853,7 @@ describe('/app/ministries/$ministryId/members', () => {
       await screen.findByText(m.ministry_members_empty_filtered()),
     ).toBeVisible();
     await user.click(
-      screen.getByRole('button', { name: m.invitations_clear_filters() }),
+      screen.getByRole('button', { name: m.common_clear_filters() }),
     );
     await membersTable();
     expect(lastQuery()).toEqual([MINISTRY_ID, {}]);
@@ -875,14 +875,14 @@ describe('/app/ministries/$ministryId/members', () => {
     await membersTable();
 
     await user.click(
-      screen.getByRole('button', { name: m.invitations_load_more() }),
+      screen.getByRole('button', { name: m.common_load_more() }),
     );
     expect(
       await within(await membersTable()).findByText('Zoe Reis'),
     ).toBeVisible();
     expect(lastQuery()).toEqual([MINISTRY_ID, { cursor: 'next-1' }]);
     expect(
-      screen.queryByRole('button', { name: m.invitations_load_more() }),
+      screen.queryByRole('button', { name: m.common_load_more() }),
     ).toBeNull();
   });
 

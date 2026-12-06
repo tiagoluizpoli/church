@@ -52,7 +52,7 @@ function levelLabel(level: string): string {
 
 function memberColumns(): DataTableColumn[] {
   return [
-    { id: 'name', name: m.people_column_name(), isRowHeader: true },
+    { id: 'name', name: m.common_column_name(), isRowHeader: true },
     { id: 'roles', name: m.ministry_members_column_roles() },
     { id: 'level', name: m.ministry_members_column_level() },
     { id: 'actions', name: m.people_column_actions() },
@@ -369,7 +369,7 @@ export function MinistryMembersTab({
               className="min-h-11 md:min-h-0"
               onClick={() => onFiltersChange({})}
             >
-              {m.invitations_clear_filters()}
+              {m.common_clear_filters()}
             </Button>
           ) : null}
         </div>
@@ -425,8 +425,8 @@ export function MinistryMembersTab({
               >
                 {query.isFetchingNextPage ? <Spinner /> : null}
                 {query.isFetchingNextPage
-                  ? m.invitations_loading_more()
-                  : m.invitations_load_more()}
+                  ? m.common_loading_more()
+                  : m.common_load_more()}
               </Button>
             ) : null}
           </CardContent>

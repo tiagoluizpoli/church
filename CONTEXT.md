@@ -67,7 +67,7 @@ The Access Role held by exactly one Church Member, which holds every permission 
 _Avoid_: Super admin, main admin, account holder
 
 **Module** (pt-BR: Módulo):
-A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it.
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way.
 _Avoid_: Feature, plan, add-on, package
 
 **Core** (pt-BR: Base):
@@ -105,6 +105,10 @@ _Avoid_: Suspension, block, cancellation
 **Module Setup** (pt-BR: Configuração do módulo):
 The steps a Church takes in the app to get a Module ready, such as Rooms and Check-in points for Kids. It is self-serve and free, never blocks using the Module, and never moves its Trial.
 _Avoid_: Module Onboarding, Implantação, installation, setup fee
+
+**Serves a Module** (pt-BR: Atua no módulo):
+A Ministry serves a Module when a ChurchAdmin says that Ministry does that Module's work, such as "this Ministry serves Kids". A Ministry may serve any number of Modules, or none, and a Module any number of Ministries. Each Module keeps the list of Ministries that serve it, and while the Module is on, the Ministry's page shows that Module's part, such as which of its Sectors are Kids Rooms. That part holds only what belongs to the Ministry's own things; everything else about the Module is set once for the Church. Volunteer Scheduling works the same way. A Module that no Ministry serves, such as a church-wide report, shows nothing on Ministry pages. A Ministry that stops serving while that Module still has work under way there is **Stopping** (pt-BR: Encerrando): nothing new starts, work under way finishes, and then it stops serving by itself unless a ChurchAdmin cancels the stop. A Ministry that stops serving keeps its part of the Module, hidden, for when it serves again.
+_Avoid_: Uses a Module, Module enabled for a Ministry, ministry module
 
 **Church Membership**:
 The Scoped Membership that grants a Person access to a Church. It carries the automatic Member Access Role (pt-BR: Membro) and may carry granted ones such as Admin (UI: Admin · pt-BR: Administrador) or Finance; it is independent of whether the Person is a Volunteer. The Owner grants and revokes any Access Role; a ChurchAdmin grants and revokes any but Finance, which only the Owner grants.

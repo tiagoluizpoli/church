@@ -405,7 +405,7 @@ export function NotificationsPage() {
                   // Lines up with the title: past the chip column and its padding.
                   if (row.type === 'detail') {
                     return (
-                      <div className="py-1.5 pl-11">
+                      <div className="py-1.5 pl-16">
                         <NotificationDetail item={item} />
                       </div>
                     );

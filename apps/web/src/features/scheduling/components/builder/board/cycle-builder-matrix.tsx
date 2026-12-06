@@ -8,7 +8,8 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { useEffect, useMemo, useState } from 'react';
+import { replaceEqualDeep } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useBoardDragScroll,
@@ -19,6 +20,7 @@ import {
   assignableFits,
   buildCellDerivedIndex,
   buildShiftAssignmentIndex,
+  type CellDerived,
 } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
   churchDayOf,
@@ -154,11 +156,20 @@ export function CycleBuilderMatrix(props: Props) {
   // the query payload changes, not on every render (a rail selection, a date
   // filter, or opening the filter Collapsible used to re-run them for every
   // visible cell for no reason).
-  const cellDerivedByKey = useMemo(
-    () =>
-      buildCellDerivedIndex({ data: props.data, index: shiftAssignmentIndex }),
-    [props.data, shiftAssignmentIndex],
-  );
+  // A cell whose candidates did not change keeps the same entry, so its
+  // memoised cell skips the render.
+  const previousCellDerived = useRef<Map<string, CellDerived>>(new Map());
+  const cellDerivedByKey = useMemo(() => {
+    const previous = previousCellDerived.current;
+    const next = buildCellDerivedIndex({
+      data: props.data,
+      index: shiftAssignmentIndex,
+    });
+    for (const [key, derived] of next)
+      next.set(key, replaceEqualDeep(previous.get(key), derived));
+    previousCellDerived.current = next;
+    return next;
+  }, [props.data, shiftAssignmentIndex]);
   const cycleStartDate = props.cycleStartDate
     ? toCycleDayKey(props.cycleStartDate)
     : (eventDates[0] ?? '');

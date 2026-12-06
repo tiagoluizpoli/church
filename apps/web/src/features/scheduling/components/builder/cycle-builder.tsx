@@ -12,6 +12,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -387,9 +388,14 @@ export function CycleBuilder({
         return next;
       });
   }, []);
+  // Read through a ref: a write must not change the swap context every cell reads.
+  const assignments = useRef(data.assignments);
+  useLayoutEffect(() => {
+    assignments.current = data.assignments;
+  });
   const onCovered = useCallback(
     ({ request, volunteerId }: CoveredInput) => {
-      const shiftRequirementId = data.assignments.find(
+      const shiftRequirementId = assignments.current.find(
         ({ id }) => id === request.assignmentId,
       )?.shiftRequirementId;
       if (shiftRequirementId)
@@ -398,7 +404,7 @@ export function CycleBuilder({
           spot: { requestId: request.id, volunteerId },
         });
     },
-    [data.assignments, setCovered],
+    [setCovered],
   );
   const outcomeOnBoard =
     outcomeAnchor !== undefined && anchoredIds.has(outcomeAnchor);

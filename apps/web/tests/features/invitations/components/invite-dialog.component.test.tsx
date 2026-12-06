@@ -367,6 +367,39 @@ describe('Invite dialog', () => {
     );
   });
 
+  it('takes focus to the first field a send refused, so a phone shows what to fix', async () => {
+    const { user, dialog } = await openInvite();
+    const email = within(dialog).getByLabelText(
+      m.invitations_invite_email_label(),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+    await waitFor(() => expect(email).toHaveFocus());
+
+    await user.type(email, 'ana@example.com');
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+    await waitFor(() => expect(ministryPicker(dialog)).toHaveFocus());
+
+    await chooseMinistry({ user, dialog, name: 'Worship' });
+    const singer = await within(dialog).findByRole('checkbox', {
+      name: 'Singer',
+    });
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+    await waitFor(() => expect(singer).toHaveFocus());
+    expect(mintMinistryInvitation).not.toHaveBeenCalled();
+  });
+
   it('explains no active Ministry, with the Create Ministry shortcut for admins only, and refreshes on return', async () => {
     offerMinistries([]);
     const { dialog } = await openInvite();
@@ -463,7 +496,8 @@ describe('Invite dialog', () => {
     ).toHaveValue('ana@example.com');
   });
 
-  it('translates an already-member refusal', async () => {
+  it('translates an already-member refusal and scrolls it into view', async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
     mintMinistryInvitation.mockRejectedValue(
       refusal(409, { error: 'INVITEE_ALREADY_MINISTRY_MEMBER', message: 'x' }),
     );
@@ -487,6 +521,14 @@ describe('Invite dialog', () => {
         m.error_invitee_already_ministry_member(),
       ),
     ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        scrollIntoView.mock.contexts.filter((element) =>
+          dialog.contains(element as Node),
+        ),
+      ).toEqual([within(dialog).getByRole('alert')]),
+    );
+    scrollIntoView.mockRestore();
   });
 
   it('tells that an existing Church Member is added, not invited', async () => {

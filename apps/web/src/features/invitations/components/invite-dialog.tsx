@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type {
   AccessLevel,
@@ -160,6 +160,29 @@ export function InviteDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
   const [pending, setPending] = useState(false);
+  // Bumped by each send the form refuses, so focus follows even a repeat refusal.
+  const [refusedSends, setRefusedSends] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The first invalid field takes focus, scrolling a phone drawer to what needs fixing.
+  useEffect(() => {
+    if (refusedSends === 0) return;
+    const invalid = formRef.current?.querySelector('[aria-invalid="true"]');
+    const target =
+      invalid instanceof HTMLFieldSetElement
+        ? // The Roles: their first chip, not "Selecionar todas".
+          invalid.querySelector<HTMLElement>('[role="checkbox"]')
+        : invalid;
+    if (target instanceof HTMLElement) target.focus();
+  }, [refusedSends]);
+
+  // A refusal lands under the fields; on a phone that can be below the fold.
+  useEffect(() => {
+    if (!formError) return;
+    formRef.current
+      ?.querySelector('[role="alert"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [formError]);
 
   const formId = useId();
   const emailId = useId();
@@ -200,7 +223,10 @@ export function InviteDialog({
     }
     setErrors(next);
     setFormError(undefined);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      setRefusedSends((count) => count + 1);
+      return;
+    }
 
     setPending(true);
     try {
@@ -298,6 +324,7 @@ export function InviteDialog({
       >
         {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
         <form
+          ref={formRef}
           id={formId}
           className="space-y-5 max-md:pt-3"
           noValidate

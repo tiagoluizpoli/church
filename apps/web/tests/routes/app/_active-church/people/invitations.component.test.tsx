@@ -644,6 +644,18 @@ describe('Invitations filters and history', () => {
     ).toHaveLength(1);
   });
 
+  it.each([
+    ['empty', false],
+    ['listing', true],
+  ])('pins Convidar pessoa right, as on Membros, when %s', async (_state, listing) => {
+    listInvitations.mockResolvedValue(page(listing ? [row({})] : []));
+    renderInvitations();
+    const invite = await screen.findByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(invite.parentElement).toHaveClass('ms-auto');
+  });
+
   it('treats a status choice with no match as a filtered-empty result', async () => {
     listInvitations.mockResolvedValue(page([]));
     renderInvitations('/app/people/invitations?status=closed');

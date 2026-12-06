@@ -375,19 +375,16 @@ export function InvitationListPage({
       />
       <PeopleTabs pendingInvitations={counts?.pending} />
       <FilterBar filters={filters} options={options} onChange={change} />
-      <div
-        className={
-          query.isSuccess && !loading && !isFiltered && items.length === 0
-            ? 'space-y-2'
-            : 'flex justify-end'
-        }
-      >
+      <div className="flex flex-wrap items-center gap-2">
         {query.isSuccess && !loading && !isFiltered && items.length === 0 ? (
           <p role="status" className="text-muted-foreground">
             {m.invitations_empty()}
           </p>
         ) : null}
-        <InviteDialog />
+        {/* Pinned right, as on Membros, with or without the empty line. */}
+        <div className="ms-auto">
+          <InviteDialog />
+        </div>
       </div>
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">

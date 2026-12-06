@@ -227,7 +227,7 @@
   "mode_toggle_dark": "Dark",
   "mode_toggle_system": "System",
   "notification_bell_label": "Notifications",
-  "notification_bell_description": "Recent updates and reminders.",
+  "notification_bell_description": "What you have not read yet.",
   "notification_inbox_title": "Notifications",
   "notification_inbox_description": "Everything your Church has told you, newest first.",
   "notification_unread_badge": "Unread",

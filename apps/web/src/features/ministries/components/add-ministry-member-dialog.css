@@ -32,24 +32,6 @@
   margin-inline: 0.5rem;
 }
 
-/* The level as two described options, side by side once the column is wide enough. */
-.add-member-levels {
-  container-type: inline-size;
-}
-.add-member-level-options {
-  display: grid;
-  gap: 0.5rem;
-}
-@container (min-width: 28rem) {
-  .add-member-level-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.add-member-level:has([data-checked]) {
-  border-color: var(--primary);
-  background-color: color-mix(in oklab, var(--primary) 5%, transparent);
-}
-
 /* The row's radio is visually hidden, so the row itself shows keyboard focus. */
 .add-member-candidate:has(:focus-visible) {
   outline: 2px solid var(--ring);

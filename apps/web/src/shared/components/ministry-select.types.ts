@@ -19,6 +19,9 @@ export interface MinistrySelectGroup {
 export interface MinistrySelectProps {
   id?: string;
   'aria-label'?: string;
+  'aria-labelledby'?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
   /** The Ministries to choose from, in the server's order; the search runs among them on the client. */
   ministries: readonly MinistrySelectMinistry[];
   /** Choices above the Ministries, each with the sentinel value its caller maps (e.g. "all", "none"). */

@@ -15,6 +15,10 @@ export interface RowViewActionProps {
 export interface RowActionsMenuProps {
   /** The accessible name of the ⋯ trigger, naming the record. */
   label: string;
-  /** `DropdownMenuItem`s. */
+  /** `DropdownMenuItem`s, or a status line while they load. */
   children: ReactNode;
+  /** Controlled open state, for a menu that loads its items only once it opens. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
 }

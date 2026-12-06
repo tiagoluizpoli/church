@@ -55,9 +55,15 @@ export function RowViewAction({ label, render }: RowViewActionProps) {
 }
 
 /** The ⋯ menu, always last; render it only when the row has an action for it. */
-export function RowActionsMenu({ label, children }: RowActionsMenuProps) {
+export function RowActionsMenu({
+  label,
+  children,
+  open,
+  onOpenChange,
+  className,
+}: RowActionsMenuProps) {
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         render={
           <Button
@@ -71,7 +77,7 @@ export function RowActionsMenu({ label, children }: RowActionsMenuProps) {
       >
         <MoreHorizontal aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
+      <DropdownMenuContent align="end" className={cn('w-auto', className)}>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

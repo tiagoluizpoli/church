@@ -22,6 +22,10 @@ const listMinistryMembers = vi.fn();
 const listMinistryAddCandidates = vi.fn();
 const addMinistryMember = vi.fn();
 const undoMinistryMemberAdd = vi.fn();
+const getPerson = vi.fn();
+const setMinistryRoles = vi.fn();
+const changeMinistryAccess = vi.fn();
+const endMinistryMembership = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
 
@@ -40,7 +44,13 @@ vi.mock('@/utils/api-instances', async () => ({
     undoMinistryMemberAdd: (...args: unknown[]) =>
       undoMinistryMemberAdd(...args),
   },
-  peopleApi: { getPerson: () => new Promise(() => undefined) },
+  peopleApi: {
+    getPerson: (...args: unknown[]) => getPerson(...args),
+    setMinistryRoles: (...args: unknown[]) => setMinistryRoles(...args),
+    changeMinistryAccess: (...args: unknown[]) => changeMinistryAccess(...args),
+    endMinistryMembership: (...args: unknown[]) =>
+      endMinistryMembership(...args),
+  },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
       getCallerCapabilities(...args),
@@ -121,6 +131,7 @@ beforeEach(() => {
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
   listMinistryMembers.mockResolvedValue(membersPage());
   listMinistryAddCandidates.mockResolvedValue(candidatesPage());
+  getPerson.mockReturnValue(new Promise(() => undefined));
 });
 
 const BASS = '44444444-4444-4444-8444-444444444441';
@@ -967,6 +978,256 @@ describe('/app/ministries/$ministryId/members', () => {
   });
 });
 
+describe('/app/ministries/$ministryId/members: row actions', () => {
+  const ROLES = [
+    { id: BASS, name: 'Baixo' },
+    { id: VOCALS, name: 'Vocal' },
+  ];
+
+  interface CardHints {
+    canEditRoles?: boolean;
+    canChangeMinistryAccess?: boolean;
+    canEndMembership?: boolean;
+  }
+
+  /** Ana's member detail as the server answers it: her Worship card with its hints. */
+  function anaDetail(hints: CardHints = {}) {
+    return {
+      id: 'm-ana',
+      name: 'Ana Souza',
+      email: 'm-ana@church.test',
+      canChangeChurchAccess: false,
+      addableMinistries: [],
+      volunteersInAnotherChurch: false,
+      ministries: [
+        {
+          membershipId: 'mm-ana-worship',
+          ministryId: MINISTRY_ID,
+          ministryName: 'Worship',
+          ministryAccessLevel: 'volunteer',
+          roles: [{ id: BASS, name: 'Baixo', archived: false }],
+          canEditRoles: true,
+          canChangeMinistryAccess: true,
+          canEndMembership: true,
+          ...hints,
+        },
+      ],
+    };
+  }
+
+  async function anaRow() {
+    const table = await screen.findByRole('grid', {
+      name: m.ministry_members_list_label({ ministry: 'Worship' }),
+    });
+    return within(table).getByRole('row', { name: /Ana Souza/ });
+  }
+
+  async function openMenu() {
+    const user = userEvent.setup();
+    renderWorkspace('/members');
+    const row = await anaRow();
+    await user.click(
+      within(row).getByRole('button', {
+        name: m.ministry_members_actions_label({ name: 'Ana Souza' }),
+      }),
+    );
+    const menu = await screen.findByRole('menu');
+    return { user, row, menu };
+  }
+
+  beforeEach(() => {
+    listMinistryRoles.mockResolvedValue({ roles: ROLES });
+    getPerson.mockResolvedValue(anaDetail());
+  });
+
+  it('ends each row with the eye link to the person, then the actions menu', async () => {
+    asAdmin();
+    renderWorkspace('/members');
+    const row = await anaRow();
+
+    const actions = within(row).getAllByRole('gridcell').at(-1) as HTMLElement;
+    const view = within(actions).getByRole('link', {
+      name: m.people_view_label({ name: 'Ana Souza' }),
+    });
+    expect(view).toHaveAttribute('href', '/app/people/m-ana');
+    const menu = within(actions).getByRole('button', {
+      name: m.ministry_members_actions_label({ name: 'Ana Souza' }),
+    });
+    expect(
+      view.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("offers what the server allows on the person's card for this Ministry", async () => {
+    asAdmin();
+    const { menu } = await openMenu();
+
+    expect(
+      (await within(menu).findAllByRole('menuitem')).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      m.people_edit_roles(),
+      m.people_make_leader(),
+      m.ministry_members_remove(),
+    ]);
+    expect(getPerson).toHaveBeenCalledWith('m-ana');
+  });
+
+  it('leaves out what the server refuses', async () => {
+    asLeader();
+    getPerson.mockResolvedValue(
+      anaDetail({ canChangeMinistryAccess: false, canEndMembership: false }),
+    );
+    const { menu } = await openMenu();
+
+    expect(
+      (await within(menu).findAllByRole('menuitem')).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([m.people_edit_roles()]);
+  });
+
+  it('says so when the server allows nothing', async () => {
+    asLeader();
+    getPerson.mockResolvedValue(
+      anaDetail({
+        canEditRoles: false,
+        canChangeMinistryAccess: false,
+        canEndMembership: false,
+      }),
+    );
+    const { menu } = await openMenu();
+
+    expect(
+      await within(menu).findByText(m.ministry_members_actions_none()),
+    ).toBeVisible();
+    expect(within(menu).queryAllByRole('menuitem')).toHaveLength(0);
+  });
+
+  it('edits Roles without leaving the Ministry, then refreshes its list', async () => {
+    asAdmin();
+    setMinistryRoles.mockResolvedValue({ changed: true });
+    const { user, menu } = await openMenu();
+
+    await user.click(
+      await within(menu).findByRole('menuitem', {
+        name: m.people_edit_roles(),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: m.people_edit_roles_title({
+        name: 'Ana Souza',
+        ministry: 'Worship',
+      }),
+    });
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Vocal' }),
+    );
+    const listReads = listMinistryMembers.mock.calls.length;
+    await user.click(
+      within(dialog).getByRole('button', { name: m.people_roles_save() }),
+    );
+
+    await waitFor(() =>
+      expect(setMinistryRoles).toHaveBeenCalledWith('m-ana', 'mm-ana-worship', {
+        roleIds: [BASS, VOCALS],
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(listMinistryMembers.mock.calls.length).toBeGreaterThan(listReads),
+    );
+    expect(window.location.pathname).not.toBe('/app/people/m-ana');
+  });
+
+  it('makes a volunteer leader from the row', async () => {
+    asAdmin();
+    changeMinistryAccess.mockResolvedValue({});
+    const { user, menu } = await openMenu();
+
+    await user.click(
+      await within(menu).findByRole('menuitem', {
+        name: m.people_make_leader(),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: m.people_make_leader_title({
+        name: 'Ana Souza',
+        ministry: 'Worship',
+      }),
+    });
+    const listReads = listMinistryMembers.mock.calls.length;
+    await user.click(
+      within(dialog).getByRole('button', { name: m.people_make_leader() }),
+    );
+
+    await waitFor(() =>
+      expect(changeMinistryAccess).toHaveBeenCalledWith(
+        'm-ana',
+        'mm-ana-worship',
+        { accessLevel: 'leader' },
+      ),
+    );
+    await waitFor(() =>
+      expect(listMinistryMembers.mock.calls.length).toBeGreaterThan(listReads),
+    );
+  });
+
+  it('removes the person from the Ministry behind the confirmation', async () => {
+    asAdmin();
+    endMinistryMembership.mockResolvedValue({});
+    const { user, menu } = await openMenu();
+
+    await user.click(
+      await within(menu).findByRole('menuitem', {
+        name: m.ministry_members_remove(),
+      }),
+    );
+    const dialog = await screen.findByRole('alertdialog', {
+      name: m.people_remove_from_ministry_title({
+        name: 'Ana Souza',
+        ministry: 'Worship',
+      }),
+    });
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.people_remove_from_ministry_confirm(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(endMinistryMembership).toHaveBeenCalledWith(
+        'm-ana',
+        'mm-ana-worship',
+        {},
+      ),
+    );
+  });
+
+  it('offers the same menu on the phone card', async () => {
+    asAdmin();
+    const user = userEvent.setup();
+    renderWorkspace('/members');
+    await anaRow();
+
+    const cards = screen.getByTestId('ministry-members-mobile-list');
+    await user.click(
+      within(cards).getAllByRole('button', {
+        name: m.ministry_members_actions_label({ name: 'Ana Souza' }),
+      })[0] as HTMLElement,
+    );
+    const menu = await screen.findByRole('menu');
+    expect(
+      await within(menu).findByRole('menuitem', {
+        name: m.people_edit_roles(),
+      }),
+    ).toBeVisible();
+  });
+});
+
 describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
   const ROLES = [
     { id: BASS, name: 'Baixo' },
@@ -1040,10 +1301,10 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
       m.ministry_add_member_role_required(),
     );
 
-    await user.click(within(dialog).getByRole('button', { name: 'Vocal' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Vocal' }));
     expect(
-      within(dialog).getByRole('button', { name: 'Vocal' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      within(dialog).getByRole('checkbox', { name: 'Vocal' }),
+    ).toBeChecked();
     listMinistryMembers.mockResolvedValue(
       membersPage({ counts: { total: 8, leaders: 2, volunteers: 6 } }),
     );
@@ -1093,7 +1354,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);
     await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Vocal' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Vocal' }));
     await user.click(
       within(dialog).getByRole('button', {
         name: m.ministry_add_member_submit_named({ name: 'Carla' }),
@@ -1426,7 +1687,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     const { user, dialog } = await openDialog();
     const list = await candidateList(dialog);
     await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Baixo' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Baixo' }));
     await user.click(
       within(dialog).getByRole('button', {
         name: m.ministry_add_member_submit_named({ name: 'Carla' }),

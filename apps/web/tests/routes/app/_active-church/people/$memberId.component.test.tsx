@@ -283,7 +283,7 @@ describe('Member detail', () => {
 
     await user.click(ministry);
     await user.click(await screen.findByRole('option', { name: 'Kids' }));
-    const singer = await within(dialog).findByRole('button', {
+    const singer = await within(dialog).findByRole('checkbox', {
       name: 'Singer',
     });
     expect(
@@ -359,7 +359,7 @@ describe('Member detail', () => {
     );
     await user.click(await screen.findByRole('option', { name: 'Kids' }));
     await user.click(
-      await within(dialog).findByRole('button', { name: 'Singer' }),
+      await within(dialog).findByRole('checkbox', { name: 'Singer' }),
     );
     await user.click(
       within(dialog).getByRole('button', {

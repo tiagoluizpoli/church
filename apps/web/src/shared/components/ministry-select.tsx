@@ -38,6 +38,9 @@ function sameOption(
 export function MinistrySelect({
   id,
   'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
   ministries,
   broadOptions = [],
   value,
@@ -93,6 +96,9 @@ export function MinistrySelect({
       <ComboboxTrigger
         id={id}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
         className={className}
         data-placeholder={selected ? undefined : ''}
       >

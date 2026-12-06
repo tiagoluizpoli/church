@@ -6,6 +6,10 @@ export type MinistryMembersFilters = Omit<
   'cursor' | 'limit'
 >;
 
+export interface MinistryMembersRootKeyInput {
+  churchId: string | undefined;
+}
+
 export interface MinistryMembersKeyInput {
   churchId: string | undefined;
   ministryId: string;

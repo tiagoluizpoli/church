@@ -9,3 +9,7 @@ export interface BellListProps {
   /** Closes the bell when a link inside it is followed. */
   onLeave: () => void;
 }
+
+export interface UnreadBadgeProps {
+  count: number;
+}

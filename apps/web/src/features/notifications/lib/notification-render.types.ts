@@ -99,3 +99,7 @@ export interface EventWhenInput {
   end: string;
   timeZone: string;
 }
+
+export interface MessageLine {
+  message?: string;
+}

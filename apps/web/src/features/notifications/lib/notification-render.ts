@@ -18,6 +18,7 @@ import type {
   EventMoveImpact,
   EventWhenInput,
   FormatShiftLineInput,
+  MessageLine,
   MinistryAddedData,
   MinistryInvitationData,
   NotificationDetailLine,
@@ -327,7 +328,7 @@ function ministryAddedLine(data: MinistryAddedData): string {
 }
 
 /** The leader's optional message to a cover's people, as its own line. */
-function messageOf(message: string | undefined): { message?: string } {
+function messageOf(message: string | undefined): MessageLine {
   return message
     ? { message: m.notification_swap_request_message({ message }) }
     : {};

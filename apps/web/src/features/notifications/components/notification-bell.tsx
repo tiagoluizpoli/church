@@ -12,7 +12,10 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AllReadLine } from '@/features/notifications/components/all-read-line';
-import type { BellListProps } from '@/features/notifications/components/notification-bell.types';
+import type {
+  BellListProps,
+  UnreadBadgeProps,
+} from '@/features/notifications/components/notification-bell.types';
 import { NotificationRow } from '@/features/notifications/components/notification-row';
 import {
   useShownNotifications,
@@ -72,7 +75,7 @@ function BellList({
   );
 }
 
-function UnreadBadge({ count }: { count: number }) {
+function UnreadBadge({ count }: UnreadBadgeProps) {
   if (count === 0) return null;
   return (
     <Badge className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center px-1 text-xs tabular-nums">

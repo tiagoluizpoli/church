@@ -4,6 +4,7 @@ import {
   formatCalendarDay,
   formatCalendarDayWithWeekday,
   formatDayAndMonth,
+  formatDayHeading,
   formatDayLabel,
   formatDayMonthShort,
   formatDaySpanShort,
@@ -501,6 +502,23 @@ describe('formatDayLabel', () => {
   it('reads like `Sun 11 Oct` in en, without padding the day', () => {
     expect(formatDayLabel({ day: day('2026-10-04'), locale: 'en' })).toBe(
       'Sun 4 Oct',
+    );
+  });
+});
+
+describe('formatDayHeading', () => {
+  it('reads like `Terça, 1 de dez.` in pt-BR, the weekday without `-feira`', () => {
+    expect(formatDayHeading({ day: day('2026-12-01'), locale: 'pt-BR' })).toBe(
+      'Terça, 1 de dez.',
+    );
+    expect(formatDayHeading({ day: day('2026-12-05'), locale: 'pt-BR' })).toBe(
+      'Sábado, 5 de dez.',
+    );
+  });
+
+  it('reads like `Tuesday, Dec 1` in en', () => {
+    expect(formatDayHeading({ day: day('2026-12-01'), locale: 'en' })).toBe(
+      'Tuesday, Dec 1',
     );
   });
 });

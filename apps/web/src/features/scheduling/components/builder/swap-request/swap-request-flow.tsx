@@ -78,7 +78,9 @@ function useSwapRequestDraft({ requestId, field }: UseSwapRequestDraftInput) {
 export function swapRequestFlowTitle({ request, step }: SwapRequestFlowState) {
   const name = firstName(request.volunteerName);
   if (step === 'keep') return m.swap_board_keep_title({ name });
-  if (step === 'confirm') return m.swap_board_cover_title({ name });
+  // Choosing who comes in and confirming are one cover: the phone sheet says so while it lists.
+  if (step === 'covering' || step === 'confirm')
+    return m.swap_board_cover_title({ name });
   return m.swap_board_title();
 }
 

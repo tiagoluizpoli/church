@@ -2678,7 +2678,11 @@ describe('Assign board route: swap request tags and balloon', () => {
             name: m.swap_board_cover_action({ name: 'Ana' }),
           }),
         );
-        return { user, opened: await sheet() };
+        // While covering, the sheet is titled as the cover it makes.
+        return {
+          user,
+          opened: await sheet(m.swap_board_cover_title({ name: 'Ana' })),
+        };
       }
 
       it('opens from a 44px tag, and focus returns to the tag when it closes', async () => {
@@ -2757,7 +2761,9 @@ describe('Assign board route: swap request tags and balloon', () => {
           }),
         );
         await user.click(
-          await within(await sheet()).findByRole('button', {
+          await within(
+            await sheet(m.swap_board_cover_title({ name: 'Ana' })),
+          ).findByRole('button', {
             name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
           }),
         );

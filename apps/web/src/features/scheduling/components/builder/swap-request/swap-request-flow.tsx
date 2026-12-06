@@ -415,7 +415,7 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
             })}
       </p>
       {request.note ? (
-        <p className="truncate text-muted-foreground" title={request.note}>
+        <p className="line-clamp-2 text-muted-foreground" title={request.note}>
           {m.swap_board_reason({ reason: request.note })}
         </p>
       ) : null}

@@ -2346,6 +2346,17 @@ describe('Assign board route: swap request tags and balloon', () => {
       );
     });
 
+    it('shows the reason on up to two lines in the confirm, where the leader decides', async () => {
+      const user = await startCovering();
+      await pickCarla(user);
+
+      const reason = within(await coverDialog()).getByText(
+        m.swap_board_reason({ reason: anaRequest.note ?? '' }),
+      );
+      expect(reason).toHaveClass('line-clamp-2');
+      expect(reason).not.toHaveClass('truncate');
+    });
+
     it('confirms a pick from the cell picker, keeping both messages across steps, then Desfazer reopens the request', async () => {
       const user = await startCovering();
       await pickCarla(user);

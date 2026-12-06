@@ -588,6 +588,23 @@ async function loadMinistryStates({
 
   await buildMinistryStructure({ context, ministry: states.emptyMinistry });
 
+  const { manyMinistries } = states;
+  for (const extra of manyMinistries.seats) {
+    await seatVolunteer({
+      context,
+      ministry: await buildMinistryStructure({
+        context,
+        ministry: extra.ministry,
+      }),
+      volunteerId: requireId({
+        ids: volunteerIdByEmail,
+        key: manyMinistries.email,
+        description: `Volunteer ${manyMinistries.email}`,
+      }),
+      seat: extra.seat,
+    });
+  }
+
   const { roleLessLeader } = states;
   const leaderUserId = await buildPersonUser({
     context,

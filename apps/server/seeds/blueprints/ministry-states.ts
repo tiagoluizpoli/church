@@ -4,6 +4,7 @@ import { KIDS } from './directory/kids';
 import {
   defineMinistry,
   type MinistryBlueprint,
+  type MinistrySeat,
   type Person,
 } from './directory/types';
 
@@ -32,6 +33,21 @@ export interface MinistryLevelChangeBlueprint {
   daysBeforeAnchor: number;
 }
 
+/** One more Ministry and the person's seat in it. */
+export interface ExtraSeatBlueprint {
+  ministry: MinistryBlueprint;
+  seat: MinistrySeat<string>;
+}
+
+/**
+ * A Volunteer who also serves in Ministries that plan no gatherings, so the
+ * person page shows five or more Ministries.
+ */
+export interface ManyMinistriesBlueprint {
+  email: string;
+  seats: readonly ExtraSeatBlueprint[];
+}
+
 /**
  * The Ministry Membership states the Membros tab and the member inbox show
  * that the schedules don't: loaded after the sent Cycle, so its trail of
@@ -43,6 +59,7 @@ export interface MinistryStatesBlueprint {
   roleLessLeader: RoleLessLeaderBlueprint;
   removal: MinistryRemovalBlueprint;
   levelChange: MinistryLevelChangeBlueprint;
+  manyMinistries: ManyMinistriesBlueprint;
 }
 
 export const IGREJA_SEMENTE_MINISTRY_STATES: MinistryStatesBlueprint = {
@@ -71,5 +88,38 @@ export const IGREJA_SEMENTE_MINISTRY_STATES: MinistryStatesBlueprint = {
     email: 'natalia.viana@igreja-semente.test',
     ministry: KIDS,
     daysBeforeAnchor: 3,
+  },
+  manyMinistries: {
+    // Carla Lopes serves in Projeção and Kids, and here in three more.
+    email: 'carla.lopes@igreja-semente.test',
+    seats: [
+      {
+        ministry: defineMinistry({
+          name: 'Louvor',
+          roles: ['Vocal', 'Violão', 'Teclado'],
+          sectors: [],
+          schedule: [],
+        }),
+        seat: { ministryLeader: true, roles: ['Vocal', 'Teclado'] },
+      },
+      {
+        ministry: defineMinistry({
+          name: 'Diaconia',
+          roles: ['Diácono', 'Ofertas'],
+          sectors: [],
+          schedule: [],
+        }),
+        seat: { roles: ['Diácono', 'Ofertas'] },
+      },
+      {
+        ministry: defineMinistry({
+          name: 'Mídia',
+          roles: ['Fotografia', 'Redes sociais', 'Transmissão'],
+          sectors: [],
+          schedule: [],
+        }),
+        seat: { roles: ['Fotografia', 'Redes sociais', 'Transmissão'] },
+      },
+    ],
   },
 };

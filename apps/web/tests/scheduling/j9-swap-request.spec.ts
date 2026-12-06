@@ -18,7 +18,7 @@ interface OpenNotificationInput {
   title: string;
 }
 
-/** Waits for the outbox-delivered bell item, then opens it from the bell. */
+/** Waits for the outbox-delivered bell item, then opens its target from the bell. */
 async function openBellNotification({
   page,
   kind,
@@ -92,16 +92,6 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
       locale,
     ),
   });
-  await page
-    .getByRole('link', {
-      name: m.notification_swap_request_action({}, locale),
-    })
-    .or(
-      page.getByRole('button', {
-        name: m.notification_swap_request_action({}, locale),
-      }),
-    )
-    .click();
   const balloon = page.getByTestId('swap-request-balloon');
   await expect(balloon).toBeVisible();
   await expect(balloon).toContainText(reason);
@@ -182,9 +172,17 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
     kind: 'swap_request_covered',
     title: m.notification_swap_request_covered_title({}, locale),
   });
-  await expect(volunteerPage.getByRole('dialog')).toContainText(
-    m.notification_swap_request_message({ message: requesterMessage }, locale),
-  );
+  await expect(volunteerPage).toHaveURL(/\/app\/my-schedule$/);
+  // The full words live on the Notifications page now that the modal is gone.
+  await volunteerPage.goto('/app/notifications');
+  await expect(
+    volunteerPage.getByText(
+      m.notification_swap_request_message(
+        { message: requesterMessage },
+        locale,
+      ),
+    ),
+  ).toBeVisible();
   // The undone Manter never reached them, though its window ended long before.
   const inbox = await volunteerPage.request.get(
     `${SERVER_URL}/api/v1/notifications`,
@@ -209,7 +207,9 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
       locale,
     ),
   });
-  const placed = replacementPage.getByRole('dialog');
+  await expect(replacementPage).toHaveURL(/\/app\/my-schedule\/[^/]+$/);
+  await replacementPage.goto('/app/notifications');
+  const placed = replacementPage.getByRole('main');
   await expect(placed).toContainText(
     m.notification_swap_request_message({ message: placedMessage }, locale),
   );

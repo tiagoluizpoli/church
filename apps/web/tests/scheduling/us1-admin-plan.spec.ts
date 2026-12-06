@@ -411,16 +411,8 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
       { timeout: OUTBOX_NOTIFICATION_TIMEOUT_MS },
     )
     .toBe(1);
+  // A click goes straight to the Schedule.
   await notificationItem.click();
-  const notificationSheet = leaderPage.getByRole('dialog');
-  await notificationSheet
-    .getByRole('button', {
-      name: m.notification_cycle_ready_to_prepare_action(
-        {},
-        { locale: 'pt-BR' },
-      ),
-    })
-    .click();
   await expect(leaderPage).toHaveURL(
     `/app/schedules/${journey.ministries.worship.id}/${cycleId}`,
   );

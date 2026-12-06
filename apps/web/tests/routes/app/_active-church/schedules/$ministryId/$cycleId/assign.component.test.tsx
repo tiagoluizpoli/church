@@ -1890,6 +1890,32 @@ describe('Assign board route: swap request tags and balloon', () => {
     );
   });
 
+  it('opens a deep-linked request in the sheet when the day filter hides its spot', async () => {
+    listWith(anaRequest);
+    const board = publishableBoard({
+      assignedVolunteerIds: ['ana'],
+      state: 'published',
+    });
+    const [onAnaDay] = board.events;
+    const later = '2030-08-09T09:00:00.000Z';
+    board.events.push({
+      ...onAnaDay,
+      event: { ...onAnaDay.event, id: 'event-2', start: later, end: later },
+      eventTimeBlocks: [],
+    });
+    getCycleBuilderData.mockResolvedValue(board);
+    renderRoute({
+      initialPath:
+        '/app/schedules/ministry-1/cycle-1/assign?days=2030-08-09&swapRequest=request-ana',
+      churchTimezone: 'UTC',
+    });
+
+    const sheet = await screen.findByRole('dialog', {
+      name: m.swap_board_title(),
+    });
+    expect(within(sheet).getByText('Ana Souza')).toBeVisible();
+  });
+
   it('steps through the open requests in server order from Ver próximo, with the server count', async () => {
     // The server puts Bia first; the board never re-sorts.
     listWith(biaRequest, anaRequest);
@@ -2870,6 +2896,33 @@ describe('Assign board route: swap request tags and balloon', () => {
       ])
         expect(within(within_).queryByRole('button', { name })).toBeNull();
     };
+
+    it('shows a resolved request in the sheet when the day filter hides its spot', async () => {
+      listWith(biaRequest);
+      getMinistrySwapRequest.mockResolvedValue(outcome);
+      const board = publishableBoard({
+        assignedVolunteerIds: ['ana', 'bia'],
+        state: 'published',
+      });
+      const [onSpotDay] = board.events;
+      const later = '2030-08-09T09:00:00.000Z';
+      board.events.push({
+        ...onSpotDay,
+        event: { ...onSpotDay.event, id: 'event-2', start: later, end: later },
+        eventTimeBlocks: [],
+      });
+      getCycleBuilderData.mockResolvedValue(board);
+      renderRoute({
+        initialPath:
+          '/app/schedules/ministry-1/cycle-1/assign?days=2030-08-09&swapRequest=request-ana',
+        churchTimezone: 'UTC',
+      });
+
+      const shown = await outcomeOf();
+      expect(screen.getByTestId('swap-request-outcome-sheet')).toContainElement(
+        shown,
+      );
+    });
 
     it('shows a resolved request from the alert deep link read-only, anchored on its spot', async () => {
       listWith(biaRequest);

@@ -155,10 +155,17 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
     onCloseSwapRequest,
     step,
     setStep,
+    onAnchor,
   } = useSwapRequestBoard();
   const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
   const tagRef = useRef<HTMLButtonElement>(null);
   const request = openRequestByAssignment.get(assignmentId);
+  const hasRequest = request !== undefined;
+  // A filter can hide the chip: the board then opens the request in the sheet.
+  useEffect(
+    () => (hasRequest ? onAnchor(assignmentId) : undefined),
+    [hasRequest, assignmentId, onAnchor],
+  );
   const isOpen = Boolean(request) && selectedSwapRequestId === request?.id;
   useEffect(() => {
     // Only as far as needed: never sideways past the cell.

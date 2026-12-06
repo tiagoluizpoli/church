@@ -374,6 +374,19 @@ export function CycleBuilder({
     cover.step === 'covering' ? selectedSwapRequest?.assignmentId : undefined;
   const { setCovered } = cover;
   const [sheetRail, setSheetRail] = useState<HTMLElement | null>(null);
+  // Assignments whose request tag is on screen; a filtered-out one opens in the sheet.
+  const [anchoredIds, setAnchoredIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const onAnchor = useCallback((assignmentId: string) => {
+    setAnchoredIds((current) => new Set(current).add(assignmentId));
+    return () =>
+      setAnchoredIds((current) => {
+        const next = new Set(current);
+        next.delete(assignmentId);
+        return next;
+      });
+  }, []);
   const onCovered = useCallback(
     ({ request, volunteerId }: CoveredInput) => {
       const shiftRequirementId = data.assignments.find(
@@ -387,6 +400,8 @@ export function CycleBuilder({
     },
     [data.assignments, setCovered],
   );
+  const outcomeOnBoard =
+    outcomeAnchor !== undefined && anchoredIds.has(outcomeAnchor);
   const swapRequestContext = useMemo(
     () => ({
       ...cover,
@@ -400,8 +415,10 @@ export function CycleBuilder({
       onStale,
       outcome,
       outcomeAnchor,
+      outcomeOnBoard,
       sheetRail,
       setSheetRail,
+      onAnchor,
     }),
     [
       cover,
@@ -415,7 +432,9 @@ export function CycleBuilder({
       onStale,
       outcome,
       outcomeAnchor,
+      outcomeOnBoard,
       sheetRail,
+      onAnchor,
     ],
   );
   // While covering, the covered chip's own picker chooses who takes the spot.
@@ -448,10 +467,7 @@ export function CycleBuilder({
     else choosePick(pick);
   };
   const selectedOnBoard = Boolean(
-    selectedSwapRequest &&
-      data.assignments.some(
-        ({ id }) => id === selectedSwapRequest.assignmentId,
-      ),
+    selectedSwapRequest && anchoredIds.has(selectedSwapRequest.assignmentId),
   );
 
   // The action row's Schedule actions, in row order; one primary at its end.

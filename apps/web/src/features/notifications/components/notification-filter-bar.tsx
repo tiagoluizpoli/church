@@ -116,10 +116,7 @@ function PeriodFields({ filters, onChange }: NotificationFilterBarProps) {
   };
   return (
     <fieldset className={FIELD}>
-      <legend
-        id={`${id}-period`}
-        className="mb-1.5 font-medium text-sm leading-none"
-      >
+      <legend id={`${id}-period`} className="mb-1.5 text-xs leading-none">
         {m.notification_filter_period()}
       </legend>
       <div className="flex items-center gap-2">

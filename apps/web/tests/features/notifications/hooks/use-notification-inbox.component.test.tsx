@@ -82,6 +82,7 @@ function invitation({
   return {
     id,
     kind: 'ministry_invitation',
+    category: 'ministries',
     data: {
       ministryInvitationId: `invitation-${id}`,
       ministryId: MINISTRY_ID,
@@ -299,6 +300,7 @@ describe('useNotificationInbox', () => {
         {
           id: 'published-1',
           kind: 'schedule_published',
+          category: 'schedules',
           data: {
             cycleId: MINISTRY_ID,
             cycleName: 'Dezembro 2026',
@@ -369,12 +371,14 @@ describe('useNotificationInbox', () => {
         {
           id: 'legacy-availability',
           kind,
+          category: 'availability',
           data,
           createdAt: '2026-11-01T12:00:00.000Z',
         },
         {
           id: 'current-availability',
           kind,
+          category: 'availability',
           data: { ...data, shiftCount: 12, answerBy: '2026-11-20' },
           createdAt: '2026-11-02T12:00:00.000Z',
         },

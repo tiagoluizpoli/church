@@ -416,6 +416,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
       shifts: [
         {
           eventTitle: 'Sunday',
+          ministryId: sunday.seed.ministryAId,
           ministryName: 'Scheduling Ministry A',
           roleName: 'Usher',
           sectorName: 'Lobby',

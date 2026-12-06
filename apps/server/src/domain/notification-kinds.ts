@@ -338,6 +338,7 @@ export const eventCancelledNotificationDataSchema = z.object({
     .array(
       schedulePublishedShiftSchema.extend({
         /** The Volunteer's own Ministry; absent on rows queued before it. */
+        ministryId: z.uuid().optional(),
         ministryName: z.string().optional(),
       }),
     )
@@ -396,6 +397,163 @@ export type NotificationPayload = {
 
 export function isNotificationKind(value: string): value is NotificationKind {
   return value in notificationKindDataSchemas;
+}
+
+/** The five groups the inbox files its kinds under, to filter and colour them. */
+export const NOTIFICATION_CATEGORY_OPTIONS = [
+  'schedules',
+  'availability',
+  'swaps',
+  'ministries',
+  'events',
+] as const;
+
+export type NotificationCategory =
+  (typeof NOTIFICATION_CATEGORY_OPTIONS)[number];
+
+/** Every inbox kind with its category: a kind left out fails type-checking. */
+export type NotificationKindCategories = Record<
+  NotificationKind,
+  NotificationCategory
+>;
+
+/** Each inbox kind's category (spec #1425); derived when read, never stored. */
+export const notificationKindCategories: NotificationKindCategories = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_published: 'schedules',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_updated: 'schedules',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: 'schedules',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: 'schedules',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  cycle_ready_to_prepare: 'schedules',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_opened: 'availability',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_reminder: 'availability',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request: 'swaps',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_answered: 'swaps',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_invitation: 'ministries',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: 'ministries',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_removed: 'ministries',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed: 'ministries',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_changed: 'events',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_cancelled: 'events',
+};
+
+export interface NotificationCategoryOfInput {
+  kind: NotificationKind;
+}
+
+export function notificationCategoryOf({
+  kind,
+}: NotificationCategoryOfInput): NotificationCategory {
+  return notificationKindCategories[kind];
+}
+
+/** A kind's frozen data, handed to its Ministry id reader. */
+export interface NotificationDataInput<K extends NotificationKind> {
+  data: NotificationDataOf<K>;
+}
+
+/**
+ * Every inbox kind with how its frozen data names Ministries: a kind left out
+ * fails type-checking. The migration that backfilled stored rows reads the
+ * same fields, so keep the two in step.
+ */
+export type NotificationMinistryIdReaders = {
+  [K in NotificationKind]: (input: NotificationDataInput<K>) => string[];
+};
+
+/** The kinds about exactly one Ministry, named by `ministryId`. */
+function oneMinistry({
+  data,
+}: NotificationDataInput<
+  | 'ministry_invitation'
+  | 'availability_opened'
+  | 'availability_reminder'
+  | 'schedule_published'
+  | 'schedule_updated'
+  | 'swap_request'
+  | 'swap_request_answered'
+  | 'swap_request_covered'
+  | 'swap_request_placed'
+  | 'ministry_added'
+  | 'ministry_removed'
+  | 'ministry_leader_level_changed'
+>): string[] {
+  return [data.ministryId];
+}
+
+/** The kinds that list the Ministries they name. */
+function listedMinistries({
+  data,
+}: NotificationDataInput<
+  'cycle_ready_to_prepare' | 'event_changed'
+>): string[] {
+  return data.ministries.map(({ id }) => id);
+}
+
+export const notificationMinistryIdReaders: NotificationMinistryIdReaders = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_invitation: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_opened: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_reminder: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_published: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_updated: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  cycle_ready_to_prepare: listedMinistries,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_answered: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_removed: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed: oneMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_changed: listedMinistries,
+  // Rows queued before Shifts carried their Ministry name none.
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_cancelled: ({ data }) =>
+    data.shifts.flatMap(({ ministryId }) => (ministryId ? [ministryId] : [])),
+};
+
+export interface NotificationMinistryIdsInput {
+  payload: NotificationPayload;
+}
+
+/**
+ * The Ministries a Notification names, each once, in the order its data names
+ * them; empty when it names none. Filled into the inbox row at first delivery.
+ */
+export function notificationMinistryIds({
+  payload,
+}: NotificationMinistryIdsInput): string[] {
+  const read = notificationMinistryIdReaders[payload.kind] as (
+    input: NotificationDataInput<NotificationKind>,
+  ) => string[];
+  return [...new Set(read({ data: payload.data }))];
 }
 
 /**

@@ -275,6 +275,7 @@ describe('Notification routes for a member without a Volunteer profile', () => {
         {
           id: NOTIFICATION_ID,
           kind: 'ministry_invitation',
+          category: 'ministries',
           data: {
             ministryInvitationId: NOTIFICATION_ID,
             ministryId: MINISTRY_ID,

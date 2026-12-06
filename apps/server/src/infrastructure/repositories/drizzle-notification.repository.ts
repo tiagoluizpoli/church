@@ -59,6 +59,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     userId,
     churchId,
     payload,
+    ministryIds,
     sourceOutboxId,
     createdAt,
     tx,
@@ -71,6 +72,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
         churchId,
         kind: payload.kind,
         data: payload.data,
+        ministryIds,
         sourceOutboxId,
         createdAt,
       })

@@ -3,10 +3,20 @@ import { z } from 'zod';
 import {
   type ChurchScopedRequestSchemas,
   NOTIFICATION_KIND_OPTIONS,
+  type NotificationKindCategories,
+  type NotificationMinistryIdReaders,
+  notificationCategoryOf,
   notificationDeliveryFactsSchemas,
+  notificationKindCategories,
   notificationKindDataSchemas,
+  notificationMinistryIdReaders,
+  notificationMinistryIds,
   notificationRequestDataSchemas,
 } from '@/domain/notification-kinds';
+import {
+  legacyEventCancelledCase,
+  notificationKindCases,
+} from '@/tests/domain/notification-kind-cases';
 
 describe('notification kinds', () => {
   it('keeps the retained scheduling kinds and N2, and none of the dropped ones', () => {
@@ -379,6 +389,52 @@ describe('Church identity on every Church-scoped kind (type-checked)', () => {
 
     expect(Object.keys(schemas)).toEqual(
       Object.keys(notificationRequestDataSchemas),
+    );
+  });
+});
+
+describe('the category and Ministries each inbox kind names', () => {
+  it.each(
+    Object.entries(notificationKindCases).map(([kind, kindCase]) => ({
+      kind,
+      ...kindCase,
+    })),
+  )('$kind is filed under $category and names $ministryIds', ({
+    payload,
+    category,
+    ministryIds,
+  }) => {
+    expect(notificationCategoryOf({ kind: payload.kind })).toBe(category);
+    expect(notificationMinistryIds({ payload })).toEqual(ministryIds);
+  });
+
+  it('names no Ministry for an Event cancelled queued before its Shifts carried one', () => {
+    expect(
+      notificationMinistryIds({ payload: legacyEventCancelledCase.payload }),
+    ).toEqual([]);
+  });
+});
+
+describe('category and Ministry ids on every inbox kind (type-checked)', () => {
+  it('refuses a kind left without a category', () => {
+    const { event_cancelled: _cancelled, ...withoutCancelled } =
+      notificationKindCategories;
+    // @ts-expect-error: every inbox kind needs its category.
+    const categories: NotificationKindCategories = withoutCancelled;
+
+    expect(Object.keys(categories)).toHaveLength(
+      NOTIFICATION_KIND_OPTIONS.length - 1,
+    );
+  });
+
+  it('refuses a kind left without a Ministry id reader', () => {
+    const { swap_request: _swapRequest, ...withoutSwapRequest } =
+      notificationMinistryIdReaders;
+    // @ts-expect-error: every inbox kind needs its Ministry id reader.
+    const readers: NotificationMinistryIdReaders = withoutSwapRequest;
+
+    expect(Object.keys(readers)).toHaveLength(
+      NOTIFICATION_KIND_OPTIONS.length - 1,
     );
   });
 });

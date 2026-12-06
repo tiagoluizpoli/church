@@ -1,15 +1,7 @@
 import { NotFoundError } from '@church/core';
-import {
-  event,
-  eventTimeBlock,
-  ministryParticipation,
-  role,
-  sector,
-  shift,
-  shiftRequirement,
-} from '@church/db';
+import { event, eventTimeBlock, ministryParticipation } from '@church/db';
 import { nowAsDate } from '@church/time';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { MinistryId } from '../../domain/branded-ids';
 import type {
   CreateEventRepositoryInput,
@@ -25,10 +17,9 @@ import type {
   EventWithEventTimeBlocks,
 } from '../../domain/entities/event';
 import { mapEvent } from '../mappers/event.mapper';
-import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
-import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzleEventRepositoryInput } from './drizzle-event.repository.types';
+import { withRequirements } from './event-time-block-requirements';
 import { getClient, isValidUuid, withChurchIsolation } from './helpers';
 
 export class DrizzleEventRepository implements EventRepository {
@@ -115,30 +106,10 @@ export class DrizzleEventRepository implements EventRepository {
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
 
-    const eventTimeBlocks = await Promise.all(
-      eventTimeBlockRows.map(async (eventTimeBlockRow) => {
-        const reqRows = await db
-          .select({ requirement: shiftRequirement, sectorName: sector.name })
-          .from(shiftRequirement)
-          .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
-          .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-          .innerJoin(role, eq(role.id, shiftRequirement.roleId))
-          .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id))
-          .orderBy(
-            asc(sql`lower(${sector.name})`),
-            asc(sql`lower(${role.name})`),
-            asc(shiftRequirement.id),
-          );
-        const requirements = reqRows.map(({ requirement, sectorName }) =>
-          mapShiftRequirement({
-            row: requirement,
-            sectorName,
-            eventTimeBlockId: eventTimeBlockRow.id,
-          }),
-        );
-        return mapEventTimeBlock({ row: eventTimeBlockRow, requirements });
-      }),
-    );
+    const eventTimeBlocks = await withRequirements({
+      db,
+      rows: eventTimeBlockRows,
+    });
 
     return { event: ev, eventTimeBlocks };
   }

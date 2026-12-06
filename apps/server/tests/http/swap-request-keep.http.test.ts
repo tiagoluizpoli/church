@@ -676,6 +676,28 @@ describe('Undo a kept swap request', () => {
     await expectStillKept(row.id);
   });
 
+  it('is refused with 409 SWAP_REQUEST_CHANGED once the Shift has started inside the window, changing nothing', async () => {
+    const { ministryId, row, window } = await keptByAna();
+    const [kept] = await db
+      .select({ shiftId: assignment.shiftId })
+      .from(assignment)
+      .where(eq(assignment.id, row.assignmentId));
+    await db
+      .update(schema.shift)
+      .set({ startTime: new Date(Date.now() - 60_000) })
+      .where(eq(schema.shift.id, kept?.shiftId as string));
+
+    const response = await undo({
+      ministryId,
+      swapRequestId: row.id,
+      undoKey: window.undoKey,
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error).toBe('SWAP_REQUEST_CHANGED');
+    await expectStillKept(row.id);
+  });
+
   it('is refused with 409 UNDO_WINDOW_CLOSED for another window’s key', async () => {
     const { ministryId, row } = await keptByAna();
 

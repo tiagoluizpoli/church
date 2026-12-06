@@ -3,6 +3,7 @@ import {
   assignmentAudit,
   ministryParticipation,
   outboxMessage,
+  shift,
   swapRequest,
 } from '@church/db';
 import { resetClock, setTestClock } from '@church/time';
@@ -537,6 +538,20 @@ describe('Undo a cover', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.json().error).toBe('UNDO_WINDOW_CLOSED');
+    await expectStillCovered(request.id);
+  });
+
+  it('is refused with 409 SWAP_REQUEST_CHANGED once the Shift has started inside the window, changing nothing', async () => {
+    const { ministryId, spot, request, window } = await coveredByAna();
+    await db
+      .update(shift)
+      .set({ startTime: new Date(Date.now() - 60_000) })
+      .where(eq(shift.id, spot.shift.id));
+
+    const response = await undo(ministryId, request.id, window.undoKey);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json().error).toBe('SWAP_REQUEST_CHANGED');
     await expectStillCovered(request.id);
   });
 

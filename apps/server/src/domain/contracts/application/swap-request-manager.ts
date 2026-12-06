@@ -4,6 +4,7 @@ import type {
   AssignmentId,
   ChurchId,
   MinistryId,
+  ShiftId,
   SwapRequestId,
   UndoKey,
   UserId,
@@ -155,6 +156,13 @@ export interface AssertClosedInMinistryInput {
   ministryId: MinistryId;
   swapRequestId: SwapRequestId;
   raisedBy: UserId;
+  tx: TransactionContext;
+}
+
+export interface ShiftStartedInput {
+  churchId: ChurchId;
+  /** An Assignment's Shift; none reads as not started. */
+  shiftId?: ShiftId;
   tx: TransactionContext;
 }
 

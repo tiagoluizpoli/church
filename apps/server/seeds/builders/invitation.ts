@@ -7,7 +7,9 @@ import { deriveSeedId } from './derived-id';
 export type SeededInvitationClosure =
   | { state: 'revoked'; at: Date; byId: string }
   /** The public, pre-login decline: a time and no actor. */
-  | { state: 'declined'; at: Date };
+  | { state: 'declined'; at: Date }
+  /** Redeemed by the invitee, who joined the Church through it. */
+  | { state: 'accepted'; at: Date; byId: string };
 
 export interface BuildChurchInvitationInput {
   db: SeedWriter;
@@ -23,7 +25,7 @@ export interface BuildChurchInvitationInput {
 
 /**
  * Direct-state builder, exceptional-fixture purpose: a Church Invitation as
- * minting, then a revoke or a public decline, leaves it. Minting needs a
+ * minting, then a revoke, a public decline or an accept, leaves it. Minting needs a
  * signed-in caller and the wall clock; the seed dates offers from its anchor.
  */
 export async function buildChurchInvitation({
@@ -54,6 +56,7 @@ const CLOSED_STATUS = {
   open: 'pending',
   revoked: 'canceled',
   declined: 'rejected',
+  accepted: 'accepted',
 } as const;
 
 interface ClosureColumnsInput {
@@ -70,13 +73,16 @@ export function closureColumns({ closure }: ClosureColumnsInput) {
     };
   }
   if (closure?.state === 'declined') return { declinedAt: closure.at };
+  if (closure?.state === 'accepted') {
+    return { acceptedAt: closure.at, acceptedById: closure.byId };
+  }
   return {};
 }
 
 /** The stored status of an offer half; expiry is read lazily, never stored. */
 export function seededInvitationStatus({
   closure,
-}: ClosureColumnsInput): 'pending' | 'canceled' | 'rejected' {
+}: ClosureColumnsInput): 'pending' | 'canceled' | 'rejected' | 'accepted' {
   return CLOSED_STATUS[closure?.state ?? 'open'];
 }
 

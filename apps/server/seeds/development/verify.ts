@@ -446,8 +446,8 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
 }
 
 /**
- * The member inbox's membership notices: the ChurchAdmin's direct adds, one
- * removal with a message and one level change, each over a membership of the
+ * The member inbox's membership notices: the ChurchAdmin's direct adds, two
+ * removals with a message and one level change, each over a membership of the
  * recipient's own; and no existing-member Ministry Invitation left behind.
  */
 async function membershipNoticeProblems({ db }: DbInput): Promise<string[]> {
@@ -473,7 +473,8 @@ async function membershipNoticeProblems({ db }: DbInput): Promise<string[]> {
           where n.kind = 'ministry_removed' and mv.status = 'inactive'
             and mv.left_at is not null and n.data->>'message' <> ''`,
       }),
-      expected: 1,
+      // Rafael's from Estacionamento, and the inbox persona's (#1483).
+      expected: 2,
     },
     "ministry_leader_level_changed notices at the membership's level": {
       actual: await countOf({

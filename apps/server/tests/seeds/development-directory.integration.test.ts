@@ -53,6 +53,7 @@ import {
 } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { expectAssignmentRequirementsToAgree } from './assignment-requirement-contract';
+import { NOTIFICATION_KIND_OPTIONS } from '@/domain/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import {
   SEED_PERSONA_PASSWORD,
@@ -1592,13 +1593,14 @@ describe('development seed recipe', () => {
       },
     ]);
 
-    // The dropped assignment kinds are never seeded.
+    // Every inbox kind is seeded (#1483); the dropped assignment kinds never are.
     expect(
       await queryCount({
         query: sql`select count(*) as value from notification
-          where kind not in ('schedule_published', 'ministry_added',
-            'ministry_removed', 'ministry_leader_level_changed', 'swap_request',
-            'swap_request_answered', 'swap_request_covered', 'swap_request_placed')`,
+          where kind not in (${sql.join(
+            NOTIFICATION_KIND_OPTIONS.map((kind) => sql`${kind}`),
+            sql`, `,
+          )})`,
       }),
     ).toBe(0);
 
@@ -1644,7 +1646,7 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it('tells members of direct adds, a removal and a level change in their inbox', async () => {
+  it('tells members of direct adds, removals and a level change in their inbox', async () => {
     const notices = await testDb.execute<MembershipNoticeRow>(sql`
       select n.id::text as id, u.email, n.kind as type, m.name as ministry,
         n.data->>'ministryName' = m.name as "namesMinistry",
@@ -1707,6 +1709,37 @@ describe('development seed recipe', () => {
         at: '2026-03-12T15:00Z',
         read: null,
       },
+      // The inbox persona's second Ministry: added, then removed (#1483).
+      {
+        id: '11e399bc-c701-8ee2-b635-5aa67ea7a2d5',
+        email: 'natalia.viana@igreja-semente.test',
+        type: 'ministry_removed',
+        ministry: 'Estacionamento',
+        namesMinistry: true,
+        actor: 'Fábio Viana',
+        level: null,
+        roles: null,
+        message: 'Obrigado pela ajuda! O Kids precisa mais de você agora.',
+        membershipStatus: 'inactive',
+        ownMembership: true,
+        at: '2026-03-10T19:00Z',
+        read: null,
+      },
+      {
+        id: 'a868b3c9-9b39-8af7-9fba-256961039185',
+        email: 'natalia.viana@igreja-semente.test',
+        type: 'ministry_added',
+        ministry: 'Estacionamento',
+        namesMinistry: true,
+        actor: 'Fábio Viana',
+        level: 'volunteer',
+        roles: ['Orientador de Estacionamento'],
+        message: null,
+        membershipStatus: 'inactive',
+        ownMembership: true,
+        at: '2026-03-03T13:00Z',
+        read: '2026-03-04T10:30Z',
+      },
       {
         id: 'bb3f922c-4693-87e4-a9e9-7a33b5c7ed43',
         email: 'rafael.moura@igreja-semente.test',
@@ -1733,12 +1766,26 @@ describe('development seed recipe', () => {
           where mi.church_invitation_id is null`,
       }),
     ).toBe(0);
+    // The one Ministry Invitation notice is the inbox persona's, over the
+    // accepted pair she joined the Church through (#1483).
     expect(
       await queryCount({
-        query: sql`select count(*) as value from notification
-          where kind = 'ministry_invitation'`,
+        query: sql`select count(*) as value from notification n
+          join ${user} u on u.id = n.user_id
+          where n.kind = 'ministry_invitation'`,
       }),
-    ).toBe(0);
+    ).toBe(1);
+    expect(
+      await queryCount({
+        query: sql`select count(*) as value from notification n
+          join ${user} u on u.id = n.user_id
+          join ${ministryInvitation} mi on mi.id::text = n.data->>'ministryInvitationId'
+          join ${invitation} ci on ci.id = mi.church_invitation_id
+          where n.kind = 'ministry_invitation' and mi.status = 'accepted'
+            and ci.status = 'accepted' and ci.email = u.email
+            and u.email = 'natalia.viana@igreja-semente.test'`,
+      }),
+    ).toBe(1);
   });
 
   it('seeds Igreja Semente invitations in every state Convites shows', async () => {
@@ -2122,15 +2169,30 @@ describe('development seed recipe', () => {
     const told = await testDb.execute<{ email: string; kind: string }>(sql`
       select u.email, n.kind from notification n join ${user} u on u.id = n.user_id
       where n.kind in ('swap_request_answered', 'swap_request_covered', 'swap_request_placed')
-      order by n.kind`);
+      order by n.kind, u.email`);
     const keptRequest = requests.find((request) => request.status === 'kept');
     const coveredRequest = requests.find(
       (request) => request.status === 'covered',
     );
+    // The inbox persona holds one of each too, over her own Shifts (#1483).
+    const inboxPersona = 'natalia.viana@igreja-semente.test';
+    const byEmail = (
+      left: { email?: string | null },
+      right: { email?: string | null },
+    ): number => String(left.email).localeCompare(String(right.email));
     expect(told.rows).toEqual([
-      { email: keptRequest?.requester, kind: 'swap_request_answered' },
-      { email: coveredRequest?.requester, kind: 'swap_request_covered' },
-      { email: coveredRequest?.replacement, kind: 'swap_request_placed' },
+      ...[
+        { email: keptRequest?.requester, kind: 'swap_request_answered' },
+        { email: inboxPersona, kind: 'swap_request_answered' },
+      ].sort(byEmail),
+      ...[
+        { email: coveredRequest?.requester, kind: 'swap_request_covered' },
+        { email: inboxPersona, kind: 'swap_request_covered' },
+      ].sort(byEmail),
+      ...[
+        { email: coveredRequest?.replacement, kind: 'swap_request_placed' },
+        { email: inboxPersona, kind: 'swap_request_placed' },
+      ].sort(byEmail),
     ]);
   });
 

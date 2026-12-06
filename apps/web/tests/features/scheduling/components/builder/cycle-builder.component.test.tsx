@@ -16,7 +16,9 @@ import {
   it,
   vi,
 } from 'vitest';
+import * as assignmentChip from '@/features/scheduling/components/builder/assignment/assignment-chip';
 import * as picker from '@/features/scheduling/components/builder/assignment/assignment-picker';
+import * as cellParts from '@/features/scheduling/components/builder/board/cycle-builder-cell-parts';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
 import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-balloon.types';
 import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
@@ -75,6 +77,19 @@ vi.mock(
     return { ...actual, SwapRequestBoardProvider: Provider };
   },
 );
+
+const droppableRenders = vi.hoisted(() => vi.fn());
+
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@dnd-kit/core')>();
+  return {
+    ...actual,
+    useDroppable: (...args: Parameters<typeof actual.useDroppable>) => {
+      droppableRenders(args[0].id);
+      return actual.useDroppable(...args);
+    },
+  };
+});
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
@@ -2193,5 +2208,53 @@ describe('Board stability', () => {
 
     expect(screen.getByTestId('cycle-assignment-assignment-2')).toBeVisible();
     expect(screen.getByTestId('assignment-picker')).toBeVisible();
+  });
+  it('re-renders only the picked cell when a chip opens its picker', async () => {
+    const data = boardData({});
+    const shift = data.events[0].eventTimeBlocks[0].shifts[0];
+    shift.requirements.push({
+      id: 'side',
+      roleId: 'role-1',
+      sectorName: 'Side',
+      peopleNeeded: 1,
+    });
+    const sideAssignment = {
+      ...existingAssignment,
+      id: 'assignment-side',
+      volunteerId: 'volunteer-2',
+      volunteerName: 'Ada Lovelace',
+      shiftRequirementId: 'side',
+    };
+    shift.assignments.push(sideAssignment);
+    data.assignments.push(sideAssignment);
+    const roleButtons = vi.spyOn(cellParts, 'RoleFocusButton');
+    const chips = vi.spyOn(assignmentChip, 'AssignmentChip');
+    renderBuilder({ data });
+    roleButtons.mockClear();
+    chips.mockClear();
+    droppableRenders.mockClear();
+
+    await userEvent.click(
+      within(
+        screen.getByTestId('cycle-requirement-requirement-role-1'),
+      ).getByTestId('assignment-chip'),
+    );
+    await screen.findByTestId('assignment-picker');
+
+    expect(
+      new Set(
+        roleButtons.mock.calls.map(([props]) => props.shiftRequirementId),
+      ),
+    ).toEqual(new Set(['requirement-role-1']));
+    expect(
+      new Set(chips.mock.calls.map(([props]) => props.volunteerName)),
+    ).toEqual(new Set(['Grace Hopper']));
+    expect(
+      droppableRenders.mock.calls.filter(([id]) =>
+        ['cycle-requirement:side', 'cycle-assignment:assignment-side'].includes(
+          id,
+        ),
+      ),
+    ).toEqual([]);
   });
 });

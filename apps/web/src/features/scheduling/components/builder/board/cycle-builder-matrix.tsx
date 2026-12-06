@@ -84,6 +84,9 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
 
 const SHIFT_CLOCK_REFRESH_INTERVAL_MS = 30_000;
+// Module-level: fresh options each render give dnd-kit new sensors, which
+// re-renders every draggable and droppable on the board.
+const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
 
 interface Props {
   data: CycleBuilderData;
@@ -116,9 +119,7 @@ export function CycleBuilderMatrix(props: Props) {
   }, []);
   const isMobile = useMediaQuery('(max-width: 767px)');
   const { churchTimezone } = useTimezone();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const boardDragScroll = useBoardDragScroll();
   const dateStripDragScroll = useDateStripDragScroll();
   const [dateMode, setDateMode] = useState<DateMode>('event_dates');

@@ -428,4 +428,16 @@ describe('Notifications page', () => {
       ),
     );
   });
+
+  it('separates the title, summary and tag in what the open action says', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    renderPage();
+
+    const row = await desktopRow('Você foi convidado para Recepção');
+    expect(
+      within(row).getByRole('button', { name: /Você foi convidado/ }),
+    ).toHaveAccessibleName(
+      `${m.notification_unread_badge()}: Você foi convidado para Recepção. ${m.notification_ministry_invitation_body({ ministryName: 'Recepção' })} ${m.notification_action_accept()}`,
+    );
+  });
 });

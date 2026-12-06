@@ -143,10 +143,21 @@ function OpenArea({
       )}
     >
       {item.isUnread ? (
-        <span className="sr-only">{`${m.notification_unread_badge()}: `}</span>
+        <>
+          <span className="sr-only">{`${m.notification_unread_badge()}:`}</span>{' '}
+        </>
       ) : null}
       {children}
     </button>
+  );
+}
+
+/** Ends the title as a sentence for a screen reader, which reads the row as one name. */
+function Pause() {
+  return (
+    <>
+      <span className="sr-only">.</span>{' '}
+    </>
   );
 }
 
@@ -428,9 +439,10 @@ export function NotificationsPage() {
                       className="flex w-full max-w-4xl items-center gap-3"
                     >
                       <Title item={item} title={words.title} />
+                      <Pause />
                       <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
                         {words.summary}
-                      </span>
+                      </span>{' '}
                       <ActionTag action={words.action} />
                     </OpenArea>
                   );
@@ -467,14 +479,15 @@ export function NotificationsPage() {
                           className="grid flex-1 gap-1"
                         >
                           <Title item={item} title={words.title} wrap />
+                          <Pause />
                           <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
                             {words.summary}
-                          </span>
+                          </span>{' '}
                           <span className="flex items-center gap-2 text-muted-foreground text-sm tabular-nums">
                             {formatTimeOf({
                               value: item.source.createdAt,
                               timeZone,
-                            })}
+                            })}{' '}
                             <ActionTag action={words.action} />
                           </span>
                         </OpenArea>

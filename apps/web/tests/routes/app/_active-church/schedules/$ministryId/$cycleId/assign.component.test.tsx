@@ -3,8 +3,17 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import {
   formatInstantOf,
   formatInstantRangeOf,
@@ -2258,7 +2267,9 @@ describe('Assign board route: swap request tags and balloon', () => {
 
       const strip = await screen.findByTestId('swap-request-strip');
       expect(
-        within(strip).getByText(m.swap_board_cover_strip({ name: 'Ana' })),
+        within(strip).getByText(
+          m.swap_board_cover_strip_beside({ name: 'Ana' }),
+        ),
       ).toBeVisible();
       expect(
         within(strip).getByRole('button', { name: m.swap_board_back() }),
@@ -2291,6 +2302,32 @@ describe('Assign board route: swap request tags and balloon', () => {
       expect(
         screen.getByTestId('cycle-requirement-focus-requirement-1'),
       ).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('points the strip to the list below the board where the rail stacks under it', async () => {
+      // Wide enough for the balloon, too narrow for the rail beside the board.
+      const media = vi.spyOn(window, 'matchMedia');
+      onTestFinished(() => media.mockRestore());
+      media.mockImplementation(
+        (query: string) =>
+          ({
+            matches: query !== XL_MEDIA_QUERY,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList,
+      );
+      await startCovering();
+
+      expect(
+        within(await screen.findByTestId('swap-request-strip')).getByText(
+          m.swap_board_cover_strip_below({ name: 'Ana' }),
+        ),
+      ).toBeVisible();
     });
 
     it('returns focus to Trocar when the strip goes back to the request', async () => {
@@ -2625,7 +2662,7 @@ describe('Assign board route: swap request tags and balloon', () => {
 
       await user.click(
         within(screen.getByTestId('swap-request-strip')).getByText(
-          m.swap_board_cover_strip({ name: 'Ana' }),
+          m.swap_board_cover_strip_beside({ name: 'Ana' }),
         ),
       );
       await user.keyboard('{Escape}');

@@ -23,6 +23,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/shared/components/undo-toast';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -284,11 +285,16 @@ function KeepStep({ flow }: SwapRequestFlowProps) {
 /** While covering: one line on the chip; the cell's picker chooses, or Só tirar leaves it open. */
 export function CoveringStrip({ flow }: SwapRequestFlowProps) {
   const { request, setStep, setPick } = flow;
+  // The rail sits beside the board from xl; narrower, it stacks under it.
+  const railBeside = useMediaQuery(XL_MEDIA_QUERY);
+  const name = firstName(request.volunteerName);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <ArrowLeftRight className="size-4 shrink-0 text-primary" aria-hidden />
       <p className="min-w-0 flex-1 font-semibold">
-        {m.swap_board_cover_strip({ name: firstName(request.volunteerName) })}
+        {railBeside
+          ? m.swap_board_cover_strip_beside({ name })
+          : m.swap_board_cover_strip_below({ name })}
       </p>
       <Button
         type="button"

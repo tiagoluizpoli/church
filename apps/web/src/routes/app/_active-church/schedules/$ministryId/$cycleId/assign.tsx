@@ -78,7 +78,11 @@ function EventBuilderRoute() {
   );
   const swapRequestList = useQuery({
     queryKey: ['ministry-swap-requests', ministryId, cycleId],
-    queryFn: () => adminApi.listMinistrySwapRequests(ministryId, { cycleId }),
+    queryFn: () =>
+      adminApi.listMinistrySwapRequests(ministryId, {
+        cycleId,
+        status: 'open',
+      }),
   });
   const swapRequests = useMemo(
     () => swapRequestList.data?.schedules.flatMap(({ requests }) => requests),

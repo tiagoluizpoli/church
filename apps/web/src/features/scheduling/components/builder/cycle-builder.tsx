@@ -318,10 +318,7 @@ export function CycleBuilder({
   );
   // Server order throughout: the header's count, Ver próximo and the tags.
   const openSwapRequests = useMemo(
-    () =>
-      swapRequests.filter(
-        ({ id, status }) => status === 'open' && !staleSwapRequestIds.has(id),
-      ),
+    () => swapRequests.filter(({ id }) => !staleSwapRequestIds.has(id)),
     [swapRequests, staleSwapRequestIds],
   );
   const openRequestByAssignment = useMemo(

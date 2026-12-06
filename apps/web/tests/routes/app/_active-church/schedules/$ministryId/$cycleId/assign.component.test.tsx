@@ -302,6 +302,7 @@ describe('Assign board route', () => {
     expect(screen.getByText('Grace Hopper')).toBeVisible();
     expect(listMinistrySwapRequests).toHaveBeenCalledWith('ministry-1', {
       cycleId: 'cycle-1',
+      status: 'open',
     });
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
@@ -1783,7 +1784,6 @@ describe('Assign board route: header badges', () => {
           requests: [
             swapRequest,
             { ...swapRequest, id: 'request-2', assignmentId: 'assignment-2' },
-            { ...swapRequest, id: 'request-3', status: 'resolved' },
           ],
         },
       ],

@@ -254,8 +254,13 @@ export interface MinistryInvitationContext {
   /** The invited address — the existing User's own email, or the chained Church Invitation's. */
   email: string;
   churchName: string;
+  churchTimeZone: string;
   ministryName: string;
   roleNames: string[];
+  /** Who sent it. */
+  inviterName: string;
+  /** Null until it is accepted. */
+  acceptedAt: Date | null;
 }
 
 /** The Church Invitation entry point of a redemption bundle lookup. */

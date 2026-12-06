@@ -1,0 +1,16 @@
+/* The accepted Ministry Invitation's check chip, on the serve tone Home's chips use (DESIGN.md). */
+.accepted-invitation-chip {
+  --chip: oklch(0.55 0.17 290);
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--chip) 15%, transparent);
+  color: var(--chip);
+}
+.dark .accepted-invitation-chip {
+  --chip: oklch(0.74 0.15 290);
+}

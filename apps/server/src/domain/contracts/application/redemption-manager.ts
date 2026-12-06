@@ -170,6 +170,18 @@ export interface AlreadyAcceptedInvitationStatus {
   churchId: ChurchId;
 }
 
+/** The recipient's read-only view of what an accepted Ministry Invitation granted. */
+export interface AcceptedInvitationReview
+  extends AlreadyAcceptedInvitationStatus {
+  acceptedAt: Date;
+  /** The lens `acceptedAt` is read through. */
+  churchTimeZone: string;
+  inviterName: string;
+  ministryName: string;
+  ministryAccessLevel: 'volunteer' | 'leader';
+  roleNames: string[];
+}
+
 export interface IdentityMismatchStatus {
   kind: 'identity-mismatch';
 }
@@ -185,7 +197,7 @@ export interface UnavailableInvitationStatus {
 
 export type AuthenticatedInvitationStatus =
   | RedeemableInvitationStatus
-  | AlreadyAcceptedInvitationStatus
+  | AcceptedInvitationReview
   | MaskedIdentityMismatchStatus
   | UnavailableInvitationStatus;
 
@@ -449,7 +461,7 @@ export interface ResolveInvitationContextInput {
 export type ResolvedInvitationContext =
   | { status: 'unavailable' }
   | { status: 'identity-mismatch'; addressedEmail: string }
-  | { status: 'already-accepted'; ministryInvitation: MinistryInvitation }
+  | { status: 'already-accepted'; context: MinistryInvitationContext }
   | { status: 'redeemable'; context: MinistryInvitationContext };
 
 export interface ResolveChurchInvitationInput {

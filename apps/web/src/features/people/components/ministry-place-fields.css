@@ -19,9 +19,11 @@
   border-color: var(--primary);
   background-color: color-mix(in oklab, var(--primary) 6%, transparent);
 }
+.place-level:hover,
 .place-role:hover {
   background-color: color-mix(in oklab, var(--muted) 60%, transparent);
 }
+.place-level:has([data-checked]):hover,
 .place-role:has([data-checked]):hover {
   background-color: color-mix(in oklab, var(--primary) 10%, transparent);
 }

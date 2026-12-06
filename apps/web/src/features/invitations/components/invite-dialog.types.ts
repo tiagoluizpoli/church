@@ -21,27 +21,11 @@ export interface NewTabLinkProps {
   label: string;
 }
 
-export interface ToggleRoleInput {
-  roleId: string;
-  checked: boolean;
-}
-
-export interface RolePickerRole {
-  id: string;
-  name: string;
-}
-
-export interface RolePickerProps {
-  ministryId: string;
-  selected: string[];
-  onChange: (roleIds: string[]) => void;
-  errorId?: string;
-  /** Archived Roles the member already holds: labelled and removable, never offered anew. */
-  heldArchived?: RolePickerRole[];
-  /** Keeps checkbox ids unique per surface. */
-  idPrefix?: string;
-  /** Select all adds the active Roles to the current choice (keeping held archived ones) instead of replacing it. */
-  selectAllKeepsSelection?: boolean;
+export interface InviteAsChoiceProps {
+  /** The ways in the caller may offer, in order. */
+  options: readonly InviteAs[];
+  value: InviteAs;
+  onChange: (value: InviteAs) => void;
 }
 
 export interface FieldErrors {

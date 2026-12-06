@@ -48,6 +48,8 @@ export interface MinistryPlaceRolesField {
   hintId?: string;
   /** Shown under the Roles and marked invalid. */
   error?: string;
+  /** Follows the "no Roles yet" line, such as a link to create them. */
+  emptyAction?: ReactNode;
 }
 
 export interface MinistryPlaceFieldsProps {

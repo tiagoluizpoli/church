@@ -162,6 +162,6 @@ describe('SuggestionList (T118)', () => {
     );
     const badges = screen.getAllByTestId('assignee-role-badge');
     expect(badges).toHaveLength(1);
-    expect(badges[0]).toHaveTextContent('Leader');
+    expect(badges[0]).toHaveTextContent('Ministry leader');
   });
 });

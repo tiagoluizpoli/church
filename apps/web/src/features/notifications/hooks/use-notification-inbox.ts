@@ -103,9 +103,13 @@ export function useNotificationInbox({ filters }: UseNotificationInboxInput) {
     [userId, churchId],
   );
   const isFiltered = isNotificationFiltered(filters);
-  const filterKey = JSON.stringify(filters, Object.keys(filters).sort());
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the filters' content.
-  const params = useMemo(() => notificationFilterParams(filters), [filterKey]);
+  const { unread, category, ministryId, from, to } = filters;
+  // Memoised on the fields: a fresh filters object with the same values keeps the params.
+  const params = useMemo(
+    () => notificationFilterParams({ unread, category, ministryId, from, to }),
+    [unread, category, ministryId, from, to],
+  );
+  const filterKey = JSON.stringify(params);
   const scopeKey = scope
     ? `${scope.userId}:${scope.churchId}:${filterKey}`
     : '';

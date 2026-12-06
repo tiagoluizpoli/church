@@ -2,8 +2,6 @@ import type { ListMinistryAddCandidates200ItemsItem } from '@/infrastructure/api
 
 export type MinistryCandidate = ListMinistryAddCandidates200ItemsItem;
 
-export type AddMemberLevel = 'volunteer' | 'leader';
-
 export interface AddMinistryMemberDialogProps {
   ministryId: string;
   ministryName: string;
@@ -11,22 +9,6 @@ export interface AddMinistryMemberDialogProps {
 
 export interface InitialsProps {
   name: string;
-}
-
-export interface LevelOptionsProps {
-  value: AddMemberLevel;
-  onChange: (level: AddMemberLevel) => void;
-  /** Only a ChurchAdmin chooses; a Ministry leader adds volunteers. */
-  isChurchAdmin: boolean;
-}
-
-export interface RoleChipsProps {
-  ministryId: string;
-  value: string[];
-  onChange: (roleIds: string[]) => void;
-  /** Roles are optional for a Ministry leader. */
-  optional: boolean;
-  hintId: string;
 }
 
 export interface CandidateListProps {

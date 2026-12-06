@@ -174,6 +174,44 @@ beforeEach(() => {
 });
 
 describe('Invite dialog', () => {
+  it('invites to the Church, describing each way in, with a Ministry only for a Volunteer or leader', async () => {
+    const { user, dialog } = await openInvite();
+
+    expect(dialog).toHaveAccessibleName('Convidar pessoa para a igreja');
+    expect(dialog).toHaveAccessibleDescription(
+      'A pessoa recebe o convite por e-mail e informa o próprio nome ao entrar. Voluntários e líderes já entram em um ministério.',
+    );
+    const joinsAs = within(dialog).getByRole('radiogroup', {
+      name: 'Entra como',
+    });
+    const choices = within(joinsAs).getAllByRole('radio');
+    expect(
+      choices.map((choice) => choice.getAttribute('aria-checked')),
+    ).toEqual(['true', 'false', 'false']);
+    expect(choices[0]).toHaveAccessibleName('Voluntário');
+    expect(choices[0]).toHaveAccessibleDescription(
+      'Serve nas escalas de um ministério, nas funções que você marcar.',
+    );
+    expect(choices[1]).toHaveAccessibleName('Líder do ministério');
+    expect(choices[1]).toHaveAccessibleDescription(
+      'Monta as escalas e cuida das pessoas de um ministério.',
+    );
+    expect(choices[2]).toHaveAccessibleName('Administrador');
+    expect(choices[2]).toHaveAccessibleDescription(
+      'Cuida de toda a igreja, sem precisar de um ministério.',
+    );
+    expect(ministryPicker(dialog)).toBeVisible();
+
+    await user.click(choices[2]);
+
+    expect(dialog).toHaveAccessibleName('Convidar pessoa para a igreja');
+    expect(
+      within(dialog).queryByRole('combobox', {
+        name: m.invitations_invite_ministry_label(),
+      }),
+    ).toBeNull();
+  });
+
   it('shows a skeleton while the Roles first load, then keeps them during a refetch', async () => {
     let release: (value: unknown) => void = () => undefined;
     listMinistryRoles.mockReturnValueOnce(
@@ -251,11 +289,10 @@ describe('Invite dialog', () => {
     offerMinistries([WORSHIP]);
     const { user, dialog } = await openInvite();
 
+    expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(
-      within(dialog).queryByRole('radio', {
-        name: m.ministry_invitation_access_leader(),
-      }),
-    ).toBeNull();
+      within(dialog).getByText(m.ministry_add_member_as_volunteer()),
+    ).toBeVisible();
     await user.type(
       within(dialog).getByLabelText(m.invitations_invite_email_label()),
       'bia@example.com',
@@ -291,7 +328,9 @@ describe('Invite dialog', () => {
     await chooseMinistry({ user, dialog, name: 'Kids' });
 
     expect(
-      await within(dialog).findByText(m.invitations_invite_no_roles()),
+      await within(dialog).findByText(m.ministry_add_member_no_roles(), {
+        exact: false,
+      }),
     ).toBeVisible();
     const rolesLink = within(dialog).getByRole('link', {
       name: new RegExp(m.invitations_invite_add_role()),
@@ -311,7 +350,7 @@ describe('Invite dialog', () => {
 
     await user.click(
       within(dialog).getByRole('radio', {
-        name: m.ministry_invitation_access_leader(),
+        name: m.invitations_invite_as_leader(),
       }),
     );
     await user.click(
@@ -494,7 +533,7 @@ describe('Invite dialog', () => {
     );
 
     expect(
-      screen.getByRole('dialog', { name: m.invitations_invite_admin_title() }),
+      screen.getByRole('dialog', { name: m.invitations_invite_title() }),
     ).toBeVisible();
     expect(
       within(dialog).queryByRole('combobox', {
@@ -638,7 +677,7 @@ describe('Invite dialog', () => {
     );
     await user.click(
       within(dialog).getByRole('radio', {
-        name: m.ministry_invitation_access_leader(),
+        name: m.invitations_invite_as_leader(),
       }),
     );
     await user.click(

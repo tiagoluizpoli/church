@@ -7,33 +7,22 @@ import type {
   AccessLevel,
   FieldErrors,
   InviteAs,
+  InviteAsChoiceProps,
   InviteDialogProps,
   NewTabLinkProps,
   RefusalBody,
   RefusalMessageInput,
-  RolePickerProps,
-  ToggleRoleInput,
 } from './invite-dialog.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Pending } from '@/components/ui/pending';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { INVITATIONS_QUERY_KEY } from '@/features/invitations/invitation-queries';
 import { useMinistryList } from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
+import { MinistryPlaceFields } from '@/features/people/components/ministry-place-fields';
 import { PEOPLE_QUERY_KEY } from '@/features/people/people-queries';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -87,124 +76,68 @@ function NewTabLink({ href, label }: NewTabLinkProps) {
   );
 }
 
-/** The Ministry's active Roles; Select all picks every active Role. */
-export function RolePicker({
-  ministryId,
-  selected,
-  onChange,
-  errorId,
-  heldArchived = [],
-  idPrefix = 'invite',
-  selectAllKeepsSelection = false,
-}: RolePickerProps) {
-  const rolesQuery = useMinistryRoles({ ministryId });
-  const roles = rolesQuery.data?.roles ?? [];
-  const legendId = useId();
+const INVITE_AS_LABELS: Record<InviteAs, () => string> = {
+  volunteer: m.invitations_invite_as_volunteer,
+  leader: m.invitations_invite_as_leader,
+  admin: m.invitations_invite_as_admin,
+};
 
-  if (rolesQuery.isLoading) {
-    return (
-      <Pending
-        label={m.invitations_invite_roles_loading()}
-        className="space-y-2"
-      >
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
-      </Pending>
-    );
-  }
-  if (rolesQuery.isError) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription className="flex items-center gap-3">
-          <span>{m.invitations_invite_options_failed()}</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => rolesQuery.refetch()}
-          >
-            {m.invitations_retry()}
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  if (roles.length === 0 && heldArchived.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm">
-        {m.invitations_invite_no_roles()}{' '}
-        <NewTabLink
-          href={`/app/ministries/${ministryId}/roles`}
-          label={m.invitations_invite_add_role()}
-        />
-      </p>
-    );
-  }
+const INVITE_AS_HINTS: Record<InviteAs, () => string> = {
+  volunteer: m.invitations_invite_as_volunteer_hint,
+  leader: m.invitations_invite_as_leader_hint,
+  admin: m.invitations_invite_as_admin_hint,
+};
 
-  const selectAll = () => {
-    const activeIds = roles.map(({ id }) => id);
-    const next = selectAllKeepsSelection
-      ? new Set([...selected, ...activeIds])
-      : activeIds;
-    onChange([...next]);
-  };
-
-  const toggle = ({ roleId, checked }: ToggleRoleInput) =>
-    onChange(
-      checked ? [...selected, roleId] : selected.filter((id) => id !== roleId),
-    );
-
+/** "Entra como": each way into the Church as a described option, like the Ministry place's level. */
+function InviteAsChoice({ options, value, onChange }: InviteAsChoiceProps) {
+  const id = useId();
   return (
-    <fieldset
-      className="space-y-2"
-      aria-labelledby={legendId}
-      aria-describedby={errorId}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id={legendId} className="font-medium text-xs">
-          {m.ministry_invitation_roles_label()}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="min-h-11 md:min-h-0"
-          onClick={selectAll}
-        >
-          {m.invitations_invite_select_all()}
-        </Button>
-      </div>
-      <ul className="grid gap-2">
-        {[...roles, ...heldArchived].map((role) => (
-          <li
-            key={role.id}
-            className="flex min-h-11 items-center gap-2 md:min-h-0"
+    <fieldset className="place-levels space-y-2">
+      <legend id={`${id}-legend`} className="mb-2 font-medium text-sm">
+        {m.invitations_invite_as_label()}
+      </legend>
+      <RadioGroup
+        value={value}
+        aria-labelledby={`${id}-legend`}
+        onValueChange={(next) => {
+          const choice = options.find((option) => option === next);
+          if (choice) onChange(choice);
+        }}
+        className="place-level-options"
+      >
+        {options.map((option) => (
+          <Label
+            key={option}
+            className="place-level flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal"
           >
-            <Checkbox
-              id={`${idPrefix}-role-${role.id}`}
-              checked={selected.includes(role.id)}
-              onCheckedChange={(checked) =>
-                toggle({ roleId: role.id, checked: checked === true })
-              }
+            <RadioGroupItem
+              value={option}
+              className="mt-0.5"
+              aria-labelledby={`${id}-${option}-name`}
+              aria-describedby={`${id}-${option}-hint`}
             />
-            <Label
-              htmlFor={`${idPrefix}-role-${role.id}`}
-              className="break-words"
-            >
-              {heldArchived.includes(role)
-                ? `${role.name} · ${m.people_role_archived()}`
-                : role.name}
-            </Label>
-          </li>
+            <span className="space-y-0.5">
+              <span id={`${id}-${option}-name`} className="block font-medium">
+                {INVITE_AS_LABELS[option]()}
+              </span>
+              <span
+                id={`${id}-${option}-hint`}
+                className="block text-muted-foreground text-xs leading-snug"
+              >
+                {INVITE_AS_HINTS[option]()}
+              </span>
+            </span>
+          </Label>
         ))}
-      </ul>
+      </RadioGroup>
     </fieldset>
   );
 }
 
 /**
- * Invite into a Ministry, or (admins only) invite an Admin by email alone.
- * Admins choose Volunteer, leader or Admin; leaders invite Volunteers only.
+ * Invite someone into the Church: as a Volunteer or leader of a Ministry, or
+ * (admins only) as an Admin by email alone. Admins choose how they join;
+ * leaders invite Volunteers only.
  * A failed send keeps every input for a retry.
  */
 export function InviteDialog({
@@ -231,8 +164,6 @@ export function InviteDialog({
   const formId = useId();
   const emailId = useId();
   const emailErrorId = useId();
-  const ministryErrorId = useId();
-  const rolesErrorId = useId();
 
   // A leader of exactly one Ministry never has to pick it.
   const onlyMinistry =
@@ -306,6 +237,11 @@ export function InviteDialog({
   };
 
   const isMobile = useMediaQuery('(max-width: 767px)');
+  const failure = formError ? (
+    <Alert variant="destructive">
+      <AlertDescription>{formError}</AlertDescription>
+    </Alert>
+  ) : null;
   const noMinistry =
     !asAdmin && ministriesQuery.isSuccess && ministries.length === 0;
 
@@ -335,16 +271,8 @@ export function InviteDialog({
           if (pending) return;
           setOpen(next);
         }}
-        title={
-          asAdmin
-            ? m.invitations_invite_admin_title()
-            : m.invitations_invite_title()
-        }
-        description={
-          asAdmin
-            ? m.invitations_invite_admin_description()
-            : m.invitations_invite_description()
-        }
+        title={m.invitations_invite_title()}
+        description={m.invitations_invite_description()}
         footer={
           <>
             <Button
@@ -391,47 +319,28 @@ export function InviteDialog({
           </div>
 
           {isChurchAdmin ? (
-            <fieldset className="space-y-2">
-              <legend className="font-medium text-xs">
-                {m.invitations_invite_as_label()}
-              </legend>
-              <RadioGroup
-                value={inviteAs}
-                onValueChange={(value) => {
-                  const next = value as InviteAs;
-                  setInviteAs(next);
-                  // An Admin offer carries no Ministry or Roles; never send stale ones.
-                  if (next === 'admin') {
-                    setMinistryId('');
-                    setRoleIds([]);
-                    setErrors((current) => ({ email: current.email }));
-                  }
-                }}
-                className="flex flex-wrap gap-4"
-              >
-                {(ministryOnly
+            <InviteAsChoice
+              options={
+                ministryOnly
                   ? (['volunteer', 'leader'] as const)
                   : (['volunteer', 'leader', 'admin'] as const)
-                ).map((value) => (
-                  <div
-                    key={value}
-                    className="flex min-h-11 items-center gap-2 md:min-h-0"
-                  >
-                    <RadioGroupItem value={value} id={`${formId}-${value}`} />
-                    <Label htmlFor={`${formId}-${value}`}>
-                      {value === 'admin'
-                        ? m.invitations_invite_as_admin()
-                        : value === 'leader'
-                          ? m.ministry_invitation_access_leader()
-                          : m.ministry_invitation_access_volunteer()}
-                    </Label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </fieldset>
+              }
+              value={inviteAs}
+              onChange={(next) => {
+                setInviteAs(next);
+                // An Admin offer carries no Ministry or Roles; never send stale ones.
+                if (next === 'admin') {
+                  setMinistryId('');
+                  setRoleIds([]);
+                  setErrors((current) => ({ email: current.email }));
+                }
+              }}
+            />
           ) : null}
 
-          {asAdmin ? null : ministriesQuery.isError ? (
+          {asAdmin ? (
+            failure
+          ) : ministriesQuery.isError ? (
             <Alert variant="destructive">
               <AlertDescription className="flex items-center gap-3">
                 <span>{m.invitations_invite_options_failed()}</span>
@@ -456,74 +365,47 @@ export function InviteDialog({
               ) : null}
             </p>
           ) : (
-            <div className="space-y-1">
-              <Label id={`${formId}-ministry`}>
-                {m.invitations_invite_ministry_label()}
-              </Label>
-              <Select
-                value={ministryId || null}
-                onValueChange={(value) => {
-                  if (!value || value === ministryId) return;
+            <MinistryPlaceFields
+              ministryId={ministryId}
+              ministry={{
+                options: ministries,
+                label: m.invitations_invite_ministry_label(),
+                placeholder: m.invitations_invite_ministry_placeholder(),
+                error: errors.ministry,
+                onChange: (value) => {
                   setMinistryId(value);
                   // Roles belong to one Ministry; never carry them over.
                   setRoleIds([]);
-                }}
-              >
-                <SelectTrigger
-                  className="w-full"
-                  aria-labelledby={`${formId}-ministry`}
-                  aria-invalid={errors.ministry ? true : undefined}
-                  aria-describedby={
-                    errors.ministry ? ministryErrorId : undefined
-                  }
-                >
-                  <SelectValue
-                    placeholder={m.invitations_invite_ministry_placeholder()}
-                  >
-                    {(value: string | null) =>
-                      ministries.find((ministry) => ministry.id === value)
-                        ?.name ?? m.invitations_invite_ministry_placeholder()
-                    }
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {ministries.map((ministry) => (
-                    <SelectItem key={ministry.id} value={ministry.id}>
-                      {ministry.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.ministry ? (
-                <p id={ministryErrorId} className="text-destructive text-xs">
-                  {errors.ministry}
-                </p>
-              ) : null}
-            </div>
-          )}
-
-          {!asAdmin && ministryId ? (
-            <RolePicker
-              ministryId={ministryId}
-              selected={roleIds}
-              onChange={(next) => {
-                setErrors((current) => ({ ...current, roles: undefined }));
-                setRoleIds(next);
+                  setErrors((current) => ({
+                    ...current,
+                    ministry: undefined,
+                    roles: undefined,
+                  }));
+                },
               }}
-              errorId={errors.roles ? rolesErrorId : undefined}
-            />
-          ) : null}
-          {errors.roles ? (
-            <p id={rolesErrorId} className="text-destructive text-xs">
-              {errors.roles}
-            </p>
-          ) : null}
-
-          {formError ? (
-            <p className="text-destructive text-xs" role="alert">
-              {formError}
-            </p>
-          ) : null}
+              level={
+                isChurchAdmin
+                  ? { mode: 'held', value: level }
+                  : { mode: 'announce', value: 'volunteer' }
+              }
+              roles={{
+                value: roleIds,
+                onChange: (next) => {
+                  setErrors((current) => ({ ...current, roles: undefined }));
+                  setRoleIds(next);
+                },
+                error: errors.roles,
+                emptyAction: (
+                  <NewTabLink
+                    href={`/app/ministries/${ministryId}/roles`}
+                    label={m.invitations_invite_add_role()}
+                  />
+                ),
+              }}
+            >
+              {failure}
+            </MinistryPlaceFields>
+          )}
         </form>
       </ResponsiveFormSurface>
     </>

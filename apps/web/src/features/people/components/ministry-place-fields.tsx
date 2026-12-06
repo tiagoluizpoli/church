@@ -186,6 +186,7 @@ function RoleField({ ministryId, roles, optional }: RoleFieldProps) {
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           {m.ministry_add_member_no_roles()}
+          {roles.emptyAction ? <> {roles.emptyAction}</> : null}
         </p>
       ) : (
         <ul className="flex flex-wrap gap-2">

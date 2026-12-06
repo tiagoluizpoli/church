@@ -49,7 +49,7 @@ async function invite({
   await dialog.getByLabel(m.invitations_invite_email_label({}, PT)).fill(email);
   if (as === 'leader') {
     await dialog
-      .getByRole('radio', { name: m.ministry_invitation_access_leader({}, PT) })
+      .getByRole('radio', { name: m.invitations_invite_as_leader({}, PT) })
       .click();
   }
   if (pickMinistry) {

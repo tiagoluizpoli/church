@@ -21,11 +21,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { CYCLE_BUILDER_QUERY_KEY } from '@/features/scheduling/hooks/use-cycle-builder';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
-import {
-  isConflict,
-  isHardConstraint,
-  isStaleRequest,
-} from '@/features/volunteers/lib/http-status';
 import { cn } from '@/lib/utils';
 import { showUndoToast } from '@/shared/components/undo-toast';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -33,6 +28,11 @@ import {
   formatInstantOf,
   formatInstantRangeOf,
 } from '@/shared/utils/church-time';
+import {
+  isConflict,
+  isHardConstraint,
+  isStaleRequest,
+} from '@/shared/utils/http-status';
 import { adminApi } from '@/utils/api-instances';
 
 export const firstName = (name: string) => name.split(' ')[0] ?? name;

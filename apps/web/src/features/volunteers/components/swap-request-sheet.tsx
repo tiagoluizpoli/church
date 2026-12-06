@@ -5,7 +5,6 @@ import { isAxiosError } from 'axios';
 import { Info } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { isStaleRequest } from '../lib/http-status';
 import type {
   RefusalBody,
   SwapRequestSheetProps,
@@ -16,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { isStaleRequest } from '@/shared/utils/http-status';
 import { volunteerApi } from '@/utils/api-instances';
 
 /** The server's localized message for a refusal, else the generic one. */

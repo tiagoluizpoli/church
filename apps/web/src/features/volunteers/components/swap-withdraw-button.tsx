@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { isConflict } from '../lib/http-status';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,6 +14,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { isConflict } from '@/shared/utils/http-status';
 import { volunteerApi } from '@/utils/api-instances';
 
 export interface SwapWithdrawButtonProps {

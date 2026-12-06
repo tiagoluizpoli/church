@@ -1854,6 +1854,42 @@ describe('Assign board route: swap request tags and balloon', () => {
     unmarkSwapRequest.mockResolvedValue(null);
   });
 
+  it('keeps focus in the balloon: Manter moves it to the message, Voltar back to Manter', async () => {
+    listWith(anaRequest);
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await tagOf('Ana Souza'));
+    const opened = await balloon();
+    await waitForDialogFocus();
+    await user.click(
+      within(opened).getByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Ana' }),
+      }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: m.swap_board_keep_title({ name: 'Ana' }),
+    });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByLabelText(
+          m.swap_board_message_label({ name: 'Ana' }),
+        ),
+      ).toHaveFocus(),
+    );
+
+    await user.click(
+      within(dialog).getByRole('button', { name: m.swap_board_back() }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: m.swap_board_keep_action({ name: 'Ana' }),
+        }),
+      ).toHaveFocus(),
+    );
+  });
+
   it('steps through the open requests in server order from Ver próximo, with the server count', async () => {
     // The server puts Bia first; the board never re-sorts.
     listWith(biaRequest, anaRequest);
@@ -2229,6 +2265,22 @@ describe('Assign board route: swap request tags and balloon', () => {
       expect(
         screen.getByTestId('cycle-requirement-focus-requirement-1'),
       ).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('returns focus to Trocar when the strip goes back to the request', async () => {
+      const user = await startCovering();
+      const strip = await screen.findByTestId('swap-request-strip');
+
+      await user.click(
+        within(strip).getByRole('button', { name: m.swap_board_back() }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', {
+            name: m.swap_board_cover_action({ name: 'Ana' }),
+          }),
+        ).toHaveFocus(),
+      );
     });
 
     it('confirms a pick from the cell picker, keeping both messages across steps, then Desfazer reopens the request', async () => {

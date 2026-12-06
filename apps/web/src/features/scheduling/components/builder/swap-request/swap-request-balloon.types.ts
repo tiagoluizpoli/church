@@ -1,5 +1,6 @@
 import type { Popover } from '@base-ui/react/popover';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, RefObject } from 'react';
+import type { SwapRequestStep } from './swap-request-flow.types';
 import type {
   GetMinistrySwapRequest200,
   ListMinistrySwapRequests200SchedulesItemRequestsItem,
@@ -65,3 +66,10 @@ export interface SwapRequestNextButtonProps {
 
 /** What base-ui passes with an open change, such as why it closed. */
 export type PopoverOpenChangeDetails = Popover.Root.ChangeEventDetails;
+
+export interface UseStepFocusInput {
+  step: SwapRequestStep;
+  bodyRef: RefObject<HTMLDivElement | null>;
+  /** The desktop balloon, whose content remounts as a new popup after covering. */
+  balloon?: boolean;
+}

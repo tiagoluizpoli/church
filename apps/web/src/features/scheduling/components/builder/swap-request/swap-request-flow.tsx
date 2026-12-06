@@ -512,12 +512,21 @@ export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => setStep('keep')}>
+        <Button
+          type="button"
+          variant="outline"
+          data-swap-step="keep"
+          onClick={() => setStep('keep')}
+        >
           <UserRoundCheck />
           {m.swap_board_keep_action({ name: first })}
         </Button>
         {anchored ? (
-          <Button type="button" onClick={() => setStep('covering')}>
+          <Button
+            type="button"
+            data-swap-step="covering"
+            onClick={() => setStep('covering')}
+          >
             <ArrowLeftRight />
             {m.swap_board_cover_action({ name: first })}
           </Button>

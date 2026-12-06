@@ -10,6 +10,7 @@ import type {
   SwapRequestSheetFlowProps,
   SwapRequestSheetProps,
   SwapRequestTagProps,
+  UseStepFocusInput,
 } from './swap-request-balloon.types';
 import { useSwapRequestBoard } from './swap-request-context';
 import {
@@ -66,8 +67,36 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
   );
 }
 
+/**
+ * A new step replaces the content under the focus: back on the request,
+ * focus returns to the button that opened the step left; any other step
+ * starts at its first control. Covering leaves focus to the cell's picker,
+ * and in the balloon the confirm popup after it is a new one base-ui focuses.
+ */
+function useStepFocus({ step, bodyRef, balloon = false }: UseStepFocusInput) {
+  const shownStep = useRef(step);
+  useEffect(() => {
+    const left = shownStep.current;
+    if (left === step) return;
+    shownStep.current = step;
+    const body = bodyRef.current;
+    if (!body || step === 'covering') return;
+    if (balloon && left === 'covering' && step !== 'request') return;
+    const opener =
+      step === 'request'
+        ? body.querySelector<HTMLElement>(`[data-swap-step="${left}"]`)
+        : null;
+    (
+      opener ??
+      body.querySelector<HTMLElement>('textarea, button:not(:disabled)')
+    )?.focus();
+  }, [step, bodyRef, balloon]);
+}
+
 function BalloonContent({ request }: SwapRequestProps) {
   const flow = useSwapRequestFlow(request);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useStepFocus({ step: flow.step, bodyRef, balloon: true });
   if (flow.step === 'covering') {
     // A strip on the chip that leaves focus free for the cell's picker: no title, no Close part.
     return (
@@ -110,7 +139,9 @@ function BalloonContent({ request }: SwapRequestProps) {
           <X />
         </PopoverClose>
       </div>
-      <SwapRequestFlow flow={flow} anchored />
+      <div ref={bodyRef}>
+        <SwapRequestFlow flow={flow} anchored />
+      </div>
     </PopoverContent>
   );
 }
@@ -175,15 +206,7 @@ function SheetFlow({ request, onBoard }: SwapRequestSheetFlowProps) {
   const { onCloseSwapRequest } = useSwapRequestBoard();
   const flow = useSwapRequestFlow(request);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const shownStep = useRef(flow.step);
-  useEffect(() => {
-    if (shownStep.current === flow.step) return;
-    shownStep.current = flow.step;
-    // A new step replaces the sheet's content under the focus: move it to the step's first control.
-    bodyRef.current
-      ?.querySelector<HTMLElement>('textarea, button:not(:disabled)')
-      ?.focus();
-  }, [flow.step]);
+  useStepFocus({ step: flow.step, bodyRef });
   return (
     <ResponsiveFormSurface
       open

@@ -2732,5 +2732,21 @@
   "undo_toast_notice_person_other": "{names} recebe um aviso em {count} segundos.",
   "undo_toast_notice_people_one": "{names} recebem um aviso em 1 segundo.",
   "undo_toast_notice_people_other": "{names} recebem um aviso em {count} segundos.",
-  "undo_toast_no_notice": "Ninguém recebe aviso."
+  "undo_toast_no_notice": "Ninguém recebe aviso.",
+  "people_p13_fact_ministries": "Ministérios",
+  "people_p13_fact_leads": "Lidera",
+  "people_p13_fact_leads_none": "Nenhum ministério",
+  "people_p13_fact_access": "Acesso",
+  "people_p13_column_ministry": "Ministério",
+  "people_p13_column_level": "Nível",
+  "people_p13_open_ministry": "Abrir ministério",
+  "people_p13_open_ministry_label": "Abrir {ministry}",
+  "people_p13_actions_label": "Ações de {name} em {ministry}",
+  "people_p13_access_help_member": "Serve nos ministérios em que está. Administradores gerenciam a igreja inteira: pessoas, ministérios e configurações.",
+  "people_p13_access_help_admin": "Gerencia a igreja inteira: pessoas, ministérios e configurações.",
+  "people_p13_settings_title": "Configurações da pessoa",
+  "people_p13_settings_placeholder": "Espaço para o que vier por pessoa: contato, avisos, preferências.",
+  "people_p13_tab_ministries": "Ministérios",
+  "people_p13_tab_access": "Acesso e configurações",
+  "people_p13_leader_first": "Líder primeiro"
 }

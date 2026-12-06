@@ -2732,5 +2732,21 @@
   "undo_toast_notice_person_other": "{names} gets a notice in {count} seconds.",
   "undo_toast_notice_people_one": "{names} get a notice in 1 second.",
   "undo_toast_notice_people_other": "{names} get a notice in {count} seconds.",
-  "undo_toast_no_notice": "Nobody gets a notice."
+  "undo_toast_no_notice": "Nobody gets a notice.",
+  "people_p13_fact_ministries": "Ministries",
+  "people_p13_fact_leads": "Leads",
+  "people_p13_fact_leads_none": "No Ministry",
+  "people_p13_fact_access": "Access",
+  "people_p13_column_ministry": "Ministry",
+  "people_p13_column_level": "Level",
+  "people_p13_open_ministry": "Open Ministry",
+  "people_p13_open_ministry_label": "Open {ministry}",
+  "people_p13_actions_label": "Actions for {name} in {ministry}",
+  "people_p13_access_help_member": "Serves in the Ministries they belong to. Admins manage the whole Church: people, Ministries and settings.",
+  "people_p13_access_help_admin": "Manages the whole Church: people, Ministries and settings.",
+  "people_p13_settings_title": "Person settings",
+  "people_p13_settings_placeholder": "Room for what comes per person: contact, notices, preferences.",
+  "people_p13_tab_ministries": "Ministries",
+  "people_p13_tab_access": "Access and settings",
+  "people_p13_leader_first": "Leader first"
 }

@@ -14,10 +14,18 @@ import type {
   MemberDetailProps,
 } from '@/features/people/components/member-detail-page.types';
 import { MinistryCard } from '@/features/people/components/ministry-card';
+import { PersonPageGrid } from '@/features/people/components/person-page-options/option-grid';
+import { PersonPageRail } from '@/features/people/components/person-page-options/option-rail';
+import { PersonPageTabs } from '@/features/people/components/person-page-options/option-tabs';
 import { usePerson } from '@/features/people/people-queries';
 
 /** The scoped member detail; Church access renders only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {
+  // P13 prototype only: `?layout=rail|tabs|grid` shows a layout option.
+  const layout = new URLSearchParams(window.location.search).get('layout');
+  if (layout === 'rail') return <PersonPageRail person={person} />;
+  if (layout === 'tabs') return <PersonPageTabs person={person} />;
+  if (layout === 'grid') return <PersonPageGrid person={person} />;
   const { churchAccess } = person;
   return (
     <WorkspacePage className="space-y-6">

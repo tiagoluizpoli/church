@@ -2079,6 +2079,23 @@ describe('Swap requests on the board', () => {
       );
     });
 
+    it('types the message without re-rendering the board', async () => {
+      renderBuilder({
+        data,
+        swapRequests: [request],
+        selectedSwapRequestId: 'request-1',
+      });
+      // The balloon opens already selected; its initial focus lands a frame later.
+      await waitForDialogFocus();
+      const message = await openKeepStep();
+      swapContextConsumer.mockClear();
+
+      await userEvent.type(message, 'Stay');
+
+      expect(message).toHaveValue('Stay');
+      expect(swapContextConsumer).not.toHaveBeenCalled();
+    });
+
     it('shows the outcome read-only when Manter answers 409 because it was resolved meanwhile', async () => {
       keepWith(() =>
         Promise.reject(

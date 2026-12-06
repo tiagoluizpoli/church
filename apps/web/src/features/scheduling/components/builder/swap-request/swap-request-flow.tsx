@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Eye, Info, UserRoundCheck } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import './swap-request.css';
 import type {
@@ -13,6 +14,7 @@ import { useSwapRequestBoard } from './swap-request-context';
 import type {
   SwapRequestFlowProps,
   SwapRequestFlowState,
+  UseSwapRequestDraftInput,
 } from './swap-request-flow.types';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -45,28 +47,32 @@ export function useStartsIn(
   return startsIn({ startTime: request.startsAt, timeZone }) ?? '';
 }
 
-const NO_DRAFTS = { reply: '', placed: '' };
-
-/** The open request's step, pick and drafts, kept on the board so the cell's picker can cover it. */
+/** The open request's step and pick, kept on the board so the cell's picker can cover it. */
 export function useSwapRequestFlow(
   request: LeaderSwapRequest,
 ): SwapRequestFlowState {
-  const { step, setStep, pick, setPick, drafts, setDraft, clearDrafts } =
-    useSwapRequestBoard();
-  const requestId = request.id;
-  const { reply, placed } = drafts.get(requestId) ?? NO_DRAFTS;
+  const { step, setStep, pick, setPick, clearDrafts } = useSwapRequestBoard();
   return {
     request,
     step,
     setStep,
     pick,
     setPick,
-    draft: reply,
-    setDraft: (next) => setDraft({ requestId, patch: { reply: next } }),
-    placedDraft: placed,
-    setPlacedDraft: (next) => setDraft({ requestId, patch: { placed: next } }),
-    clearDrafts: () => clearDrafts(requestId),
+    clearDrafts: () => clearDrafts(request.id),
   };
+}
+
+/** A message kept across steps until resolved; typing re-renders only its own step, never the board. */
+function useSwapRequestDraft({ requestId, field }: UseSwapRequestDraftInput) {
+  const { drafts, setDraft } = useSwapRequestBoard();
+  const [value, setValue] = useState(
+    () => drafts.get(requestId)?.[field] ?? '',
+  );
+  const update = (next: string) => {
+    setValue(next);
+    setDraft({ requestId, patch: { [field]: next } });
+  };
+  return [value, update] as const;
 }
 
 export function swapRequestFlowTitle({ request, step }: SwapRequestFlowState) {
@@ -202,7 +208,11 @@ function useSwapRequestUndo({ request }: SwapRequestProps) {
 
 function KeepStep({ flow }: SwapRequestFlowProps) {
   const { ministryId, onCloseSwapRequest, onStale } = useSwapRequestBoard();
-  const { request, draft, setDraft, setStep } = flow;
+  const { request, setStep } = flow;
+  const [draft, setDraft] = useSwapRequestDraft({
+    requestId: request.id,
+    field: 'reply',
+  });
   const { refresh, undo } = useSwapRequestUndo({ request });
   const first = firstName(request.volunteerName);
   const keep = useMutation({
@@ -326,17 +336,15 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
   const { ministryId, onCloseSwapRequest, onCovered, onStale } =
     useSwapRequestBoard();
   const { churchTimezone: timeZone } = useTimezone();
-  const {
-    request,
-    pick,
-    draft,
-    setDraft,
-    placedDraft,
-    setPlacedDraft,
-    setStep,
-    setPick,
-    clearDrafts,
-  } = flow;
+  const { request, pick, setStep, setPick, clearDrafts } = flow;
+  const [draft, setDraft] = useSwapRequestDraft({
+    requestId: request.id,
+    field: 'reply',
+  });
+  const [placedDraft, setPlacedDraft] = useSwapRequestDraft({
+    requestId: request.id,
+    field: 'placed',
+  });
   const { refresh, undo } = useSwapRequestUndo({ request });
   const first = firstName(request.volunteerName);
   const replacement = pick ? firstName(pick.volunteerName) : undefined;

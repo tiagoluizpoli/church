@@ -1,8 +1,8 @@
 import './notifications-page.css';
 import { m } from '@church/i18n/messages';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,7 +27,6 @@ import type {
   NotificationLoadStateProps,
   NotificationOpenAreaProps,
   NotificationRowButtonsProps,
-  NotificationsPageProps,
   NotificationTableRow,
   NotificationTableRowsInput,
   NotificationTitleProps,
@@ -36,6 +35,7 @@ import type {
 import { useNotificationInbox } from '@/features/notifications/hooks/use-notification-inbox';
 import type { NotificationInboxItem } from '@/features/notifications/hooks/use-notification-inbox.types';
 import { isNotificationFiltered } from '@/features/notifications/lib/notification-filters';
+import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
 import {
   openNotification,
   resolveNotificationLinks,
@@ -48,6 +48,8 @@ import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
+
+const route = getRouteApi('/app/_active-church/notifications');
 
 const DETAIL_LABEL: Record<NotificationDetailLabel, () => string> = {
   added: m.notification_detail_added,
@@ -312,10 +314,30 @@ const COLUMNS: () => DataTableColumn[] = () => [
  * Opening or expanding a row marks it read. The filters are the address's,
  * sent to the server.
  */
-export function NotificationsPage({
-  filters,
-  onFiltersChange,
-}: NotificationsPageProps) {
+export function NotificationsPage() {
+  // Only the known filters: the router keeps unknown keys in the search.
+  // Only the set filters: the router keeps the address's other keys.
+  const filters = route.useSearch({
+    select: ({
+      unread,
+      category,
+      ministryId,
+      from,
+      to,
+    }): NotificationFilters => ({
+      ...(unread && { unread }),
+      ...(category && { category }),
+      ...(ministryId && { ministryId }),
+      ...(from && { from }),
+      ...(to && { to }),
+    }),
+  });
+  const navigateSearch = route.useNavigate();
+  const onFiltersChange = useCallback(
+    (next: NotificationFilters) =>
+      navigateSearch({ search: next, replace: true }),
+    [navigateSearch],
+  );
   const navigate = useNavigate();
   const { churchTimezone: timeZone } = useTimezone();
   const inbox = useNotificationInbox({ filters });

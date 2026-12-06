@@ -79,7 +79,9 @@ function SelectContent({
   sideOffset = 4,
   align = 'center',
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  // Every house Select opens below its trigger. Base UI's default lays the chosen item over the trigger on a
+  // mouse open, so a list with its choice lower down (a multi-select, say) covered its own trigger.
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<

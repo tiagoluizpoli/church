@@ -753,6 +753,31 @@ describe('Invitations filters and history', () => {
     }
   });
 
+  it('opens every filter below its trigger, Situação included', async () => {
+    listInvitations.mockResolvedValue(page([row({})]));
+    const user = userEvent.setup();
+
+    renderInvitations();
+    await rows();
+    for (const label of [
+      m.invitations_filter_status(),
+      m.invitations_filter_ministry(),
+      m.invitations_filter_invited_as(),
+    ]) {
+      await user.click(screen.getByRole('combobox', { name: label }));
+      const listbox = await screen.findByRole('listbox');
+      // jsdom never aligns the chosen item over the trigger (a browser does, on a mouse open), so the popup's own
+      // flag is the observable: false means it opens below the trigger in every browser.
+      const popup = listbox.closest('[data-side]') as HTMLElement;
+      expect(popup).toHaveAttribute('data-side', 'bottom');
+      expect(popup).not.toHaveAttribute('data-align-trigger', 'true');
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+      );
+    }
+  });
+
   it('searches the Ministry filter among the loaded Ministries, Todos os ministérios set apart', async () => {
     listInvitations.mockResolvedValue(page([row({})]));
     const user = userEvent.setup();

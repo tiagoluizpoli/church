@@ -299,12 +299,12 @@ export function InviteDialog({
         {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
         <form
           id={formId}
-          className="space-y-4 max-md:pt-3"
+          className="space-y-5 max-md:pt-3"
           noValidate
           onSubmit={submit}
         >
-          <div className="space-y-1">
-            <Label htmlFor={emailId}>
+          <div className="space-y-2">
+            <Label htmlFor={emailId} className="font-medium text-sm">
               {m.invitations_invite_email_label()}
             </Label>
             <Input

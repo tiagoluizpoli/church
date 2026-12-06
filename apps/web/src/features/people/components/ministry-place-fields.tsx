@@ -37,7 +37,9 @@ function MinistryField({ ministryId, ministry }: MinistryFieldProps) {
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label id={`${id}-label`}>{ministry.label}</Label>
+      <Label id={`${id}-label`} className="font-medium text-sm">
+        {ministry.label}
+      </Label>
       <MinistrySelect
         className="min-h-11 w-full md:min-h-9"
         aria-labelledby={`${id}-label`}

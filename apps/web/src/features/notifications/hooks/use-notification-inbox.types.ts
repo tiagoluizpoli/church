@@ -1,19 +1,17 @@
-import type { NotificationItemViewModel } from '@/features/notifications/components/notifications-inbox-section.types';
+import type { CalendarDay } from '@church/time';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 
-export interface NotificationInboxItem extends NotificationItemViewModel {
-  createdAt: string;
+export interface NotificationInboxItem {
+  id: string;
+  /** The Church-Timezone day it arrived on; the page groups rows by it. */
+  day: CalendarDay;
+  isUnread: boolean;
   /** The stored kind and frozen data; words and links are derived from it. */
   source: GetNotifications200ItemsItem;
 }
 
 export interface MapNotificationItemInput {
   item: GetNotifications200ItemsItem;
-  timeZone: string;
-}
-
-export interface BuildViewPagesInput {
-  items: NotificationInboxItem[];
   timeZone: string;
 }
 

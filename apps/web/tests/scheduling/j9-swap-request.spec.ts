@@ -173,15 +173,22 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
     title: m.notification_swap_request_covered_title({}, locale),
   });
   await expect(volunteerPage).toHaveURL(/\/app\/my-schedule$/);
-  // The full words live on the Notifications page now that the modal is gone.
+  // The full words open in place on the Notifications page, under the row's chevron.
   await volunteerPage.goto('/app/notifications');
+  await volunteerPage
+    .getByRole('row')
+    .filter({ hasText: m.notification_swap_request_covered_title({}, locale) })
+    .getByRole('button', { name: m.notification_details_expand({}, locale) })
+    .click();
   await expect(
-    volunteerPage.getByText(
-      m.notification_swap_request_message(
-        { message: requesterMessage },
-        locale,
-      ),
-    ),
+    volunteerPage
+      .getByText(
+        m.notification_swap_request_message(
+          { message: requesterMessage },
+          locale,
+        ),
+      )
+      .filter({ visible: true }),
   ).toBeVisible();
   // The undone Manter never reached them, though its window ended long before.
   const inbox = await volunteerPage.request.get(
@@ -209,6 +216,16 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
   });
   await expect(replacementPage).toHaveURL(/\/app\/my-schedule\/[^/]+$/);
   await replacementPage.goto('/app/notifications');
+  await replacementPage
+    .getByRole('row')
+    .filter({
+      hasText: m.notification_swap_request_placed_title(
+        { ministryName: ministries.worship.name },
+        locale,
+      ),
+    })
+    .getByRole('button', { name: m.notification_details_expand({}, locale) })
+    .click();
   const placed = replacementPage.getByRole('main');
   await expect(placed).toContainText(
     m.notification_swap_request_message({ message: placedMessage }, locale),

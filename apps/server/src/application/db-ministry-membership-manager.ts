@@ -158,10 +158,10 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         addedRoleIds: granted,
         tx,
       });
-      // Adding yourself tells nobody and has nothing to undo. Anyone else is
-      // told once the undo window (Desfazer) ends without an undo.
+      // Every add can be undone (Desfazer) within the window. Anyone else is
+      // told once it ends without an undo; adding yourself tells nobody.
       const notificationPending = target.subjectUserId !== actorId;
-      const undoWindow = notificationPending ? this.undoWindows.start() : null;
+      const undoWindow = this.undoWindows.start();
       const added = {
         churchId,
         actorId,
@@ -172,7 +172,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
       };
       const membershipId = await this.membershipRepository.addMembership({
         ...added,
-        ...(undoWindow && { undo: undoWindow }),
+        undo: undoWindow,
       });
       // A join opens or reopens the check but never sends availability_opened.
       const { schedules } = await this.availabilityOpener.open({
@@ -186,7 +186,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         ...added,
         membershipId,
         // An undo's audit shares it, so the two rows read as one story.
-        correlationId: undoWindow?.undoKey ?? crypto.randomUUID(),
+        correlationId: undoWindow.undoKey,
         changedAt: toDate({ instant: now() }),
         // The undo puts these back on the membership they came from.
         reopenedChecks: schedules.flatMap(({ reopened }) =>
@@ -197,7 +197,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
           ),
         ),
       });
-      if (undoWindow) {
+      if (notificationPending) {
         // What's open is resolved now, under the Schedule locks, not at delivery.
         const openChecks = schedules.flatMap(
           ({ cycleId, cycleName, created, reopened }) =>
@@ -280,7 +280,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
           : { kind: 'not-found' };
       }
       const { undo } = target;
-      // A self-add, another window's key or an ended membership has nothing to undo.
+      // Another window's key, or an ended membership, has nothing to undo.
       if (
         !undo ||
         undo.window.undoKey !== undoKey ||

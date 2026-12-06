@@ -82,11 +82,9 @@ export const addMinistryMemberResponseSchema = z.object({
     .describe(
       'Whether the person added gets a Notification: false when the caller added themselves.',
     ),
-  undoWindow: undoWindowResponseSchema
-    .nullable()
-    .describe(
-      'An add by someone else: until `endsAt` the caller may undo it (Desfazer) and the Notification is held. Null for a self-add, which has nothing to undo.',
-    ),
+  undoWindow: undoWindowResponseSchema.describe(
+    'Until `endsAt` the caller may undo the add (Desfazer), a self-add included. An add by someone else holds its Notification until then.',
+  ),
 });
 
 export const undoMinistryMemberAddBodySchema = z.object({

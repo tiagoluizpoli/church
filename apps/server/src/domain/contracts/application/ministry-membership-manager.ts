@@ -111,10 +111,10 @@ export interface MinistryMembershipAdded {
   /** The person was told by a Notification: false for a self-add. */
   notificationPending: boolean;
   /**
-   * An add by someone else: until `endsAt` the actor may undo it (UI:
-   * Desfazer) and the Notification is held. Null for a self-add.
+   * Until `endsAt` the actor may undo the add (UI: Desfazer), a self-add
+   * included; an add by someone else holds its Notification until then.
    */
-  undoWindow: UndoWindow | null;
+  undoWindow: UndoWindow;
 }
 
 export type AddToMinistryOutcome =
@@ -154,12 +154,12 @@ export interface IMinistryMembershipManager {
    */
   addToMinistry(input: AddToMinistryRequest): Promise<AddToMinistryOutcome>;
   /**
-   * Takes back an add by someone else within its undo window: deletes the
-   * membership, its Roles and the Volunteer profile the add created, and
-   * cancels the held Notification, which is never sent. Only the actor who
-   * made the add (`forbidden` otherwise); an ended window, another key or a
-   * self-add throw `UndoWindowClosedError`; an upcoming Assignment that
-   * already needs the membership throws `UpcomingAssignmentsError`.
+   * Takes back an add, a self-add included, within its undo window: deletes
+   * the membership, its Roles and the Volunteer profile the add created, and
+   * cancels any held Notification, which is never sent. Only the actor who
+   * made the add (`forbidden` otherwise); an ended window or another key
+   * throws `UndoWindowClosedError`; an upcoming Assignment that already
+   * needs the membership throws `UpcomingAssignmentsError`.
    */
   undoAdd(input: UndoMinistryAddRequest): Promise<UndoMinistryAddOutcome>;
   setMinistryRoles(

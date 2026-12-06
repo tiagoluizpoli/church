@@ -15721,9 +15721,10 @@ paths:
         `ALREADY_MINISTRY_MEMBER`; someone who volunteers in another Church is
         409 `VOLUNTEERS_IN_ANOTHER_CHURCH`, without naming it. An unknown Church
         Member, or a Ministry outside the caller's reach, archived or unknown,
-        is 404. Someone else added is told by a bell and email Notification once
-        `undoWindow` ends without an undo (Desfazer), and `notificationPending`
-        says so; adding yourself tells nobody and answers no window."
+        is 404. Every add, a self-add included, answers an `undoWindow` within
+        which its actor may undo it (Desfazer). Someone else added is told by a
+        bell and email Notification once that window ends without an undo, and
+        `notificationPending` says so; adding yourself tells nobody."
       requestBody:
         required: true
         content:
@@ -15807,10 +15808,6 @@ paths:
                     description: "Whether the person added gets a Notification: false when the
                       caller added themselves."
                   undoWindow:
-                    nullable: true
-                    description: "An add by someone else: until `endsAt` the caller may undo it
-                      (Desfazer) and the Notification is held. Null for a
-                      self-add, which has nothing to undo."
                     type: object
                     properties:
                       undoKey:
@@ -15825,6 +15822,9 @@ paths:
                       - undoKey
                       - endsAt
                     additionalProperties: false
+                    description: Until `endsAt` the caller may undo the add (Desfazer), a self-add
+                      included. An add by someone else holds its Notification
+                      until then.
                 required:
                   - memberId
                   - membershipId
@@ -16171,15 +16171,15 @@ paths:
       description: "Within the undo window the add answered (Desfazer), puts the
         person back where they were: deletes the membership and its Roles, and
         the Volunteer profile when the add created it and it holds no other
-        membership, and cancels the held Notification, so the person is never
-        told. The identity audit keeps both the add and the undo. Only the
-        person who made the add (403 for anyone else who manages the Ministry).
-        409 `UNDO_WINDOW_CLOSED` once the window has ended, for another window’s
-        key, for a self-add or an ended membership; afterwards the way back is
-        the normal remove. 409 `UPCOMING_ASSIGNMENTS` while an upcoming
-        Assignment already needs the membership. An unknown or already undone
-        membership, or one outside the caller’s reach, is 404. A refusal changes
-        nothing."
+        membership, and cancels any held Notification, so the person is never
+        told. A self-add is undone the same way. The identity audit keeps both
+        the add and the undo. Only the person who made the add (403 for anyone
+        else who manages the Ministry). 409 `UNDO_WINDOW_CLOSED` once the window
+        has ended, for another window’s key or an ended membership; afterwards
+        the way back is the normal remove. 409 `UPCOMING_ASSIGNMENTS` while an
+        upcoming Assignment already needs the membership. An unknown or already
+        undone membership, or one outside the caller’s reach, is 404. A refusal
+        changes nothing."
       requestBody:
         required: true
         content:

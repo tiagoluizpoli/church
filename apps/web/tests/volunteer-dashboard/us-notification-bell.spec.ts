@@ -46,5 +46,8 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
       name: m.notification_mark_all_read({}, { locale: 'pt-BR' }),
     }),
   ).toBeVisible();
-  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  // The page renders the table and the phone cards at once, one hidden by CSS.
+  await expect(
+    page.getByText(title, { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
 });

@@ -375,13 +375,21 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
       })
       .click();
     // Home lists the same notification; open it from the bell, straight to
-    // Minha escala, then read its full words on the Notifications page.
+    // Minha escala, then read its full words expanded on the Notifications page.
     await recipient
       .getByRole('dialog')
       .getByText(title, { exact: true })
       .click();
     await expect(recipient).toHaveURL(/\/app\/my-schedule$/);
     await recipient.goto('/app/notifications');
+    // The full words open in place under the row's chevron.
+    await recipient
+      .getByRole('row')
+      .filter({ hasText: title })
+      .getByRole('button', {
+        name: m.notification_details_expand({}, { locale: 'pt-BR' }),
+      })
+      .click();
     await expect(recipient.getByRole('main')).toContainText(eventTitle);
   };
   const ministryName = journey.ministries.worship.name;
@@ -393,7 +401,10 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
       { locale: 'pt-BR' },
     ),
   });
-  await expect(volunteerPage.getByRole('main')).toContainText('Removido:');
+  // The removed Shift carries the red "Removido" label in the expanded detail.
+  await expect(volunteerPage.getByRole('main')).toContainText(
+    m.notification_detail_removed({}, { locale: 'pt-BR' }),
+  );
   await openFromBell({
     recipient: otherPage,
     kind: 'schedule_published',

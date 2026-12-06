@@ -1,11 +1,8 @@
 import { appConfig } from '@church/app-config';
-import { m } from '@church/i18n/messages';
-import { getLocale } from '@church/i18n/runtime';
 import { now } from '@church/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOnlineState } from '../../volunteers/hooks/use-online-state';
-import type { NotificationPageViewModel } from '../components/notifications-inbox-section.types';
 import {
   notificationQueryKey,
   readCachedNotificationInbox,
@@ -13,10 +10,8 @@ import {
   unreadNotificationQueryKey,
   writeCachedNotificationInbox,
 } from '../lib/notification-cache';
-import { renderNotification } from '../lib/notification-render';
 import type {
   ApplyReadInput,
-  BuildViewPagesInput,
   ExtraPages,
   MapNotificationItemInput,
   MarkReadInput,
@@ -27,59 +22,24 @@ import type { CachedNotificationInbox } from '@/features/notifications/lib/notif
 import type { GetNotifications200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import { formatDayOf, formatInstantOf } from '@/shared/utils/church-time';
+import { dayOf } from '@/shared/utils/church-time';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import { notificationsApi } from '@/utils/api-instances';
 
 const { pollIntervalMs } = appConfig.notifications;
-const DETAIL_LABEL = {
-  added: m.notification_detail_added,
-  removed: m.notification_detail_removed,
-  changed: m.notification_detail_changed,
-};
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 30 * 60 * 1000;
 
-function mapNotificationItem({
+function toInboxItem({
   item,
   timeZone,
 }: MapNotificationItemInput): NotificationInboxItem {
-  const { title, summary, details, message } = renderNotification(item);
-  // shortcut: the page shows the words as one text until #1480 rebuilds it.
-  const body = [
-    summary,
-    ...details.map(({ change, text }) =>
-      change ? `${DETAIL_LABEL[change]()}: ${text}` : text,
-    ),
-    ...(message ? [message] : []),
-  ].join('\n');
   return {
     id: item.id,
-    title,
-    body,
-    createdAt: item.createdAt,
-    createdAtLabel: formatInstantOf({ value: item.createdAt, timeZone }),
+    day: dayOf({ value: item.createdAt, timeZone }),
     isUnread: item.readAt == null,
     source: item,
   };
-}
-
-/** Buckets notifications by the Church-Timezone day they were created on. */
-function buildViewPages({
-  items,
-  timeZone,
-}: BuildViewPagesInput): NotificationPageViewModel[] {
-  const grouped = new Map<string, NotificationInboxItem[]>();
-  for (const item of items) {
-    const key = formatDayOf({ value: item.createdAt, timeZone });
-    const bucket = grouped.get(key);
-    if (bucket) bucket.push(item);
-    else grouped.set(key, [item]);
-  }
-  return Array.from(grouped, ([dateBucketLabel, items]) => ({
-    dateBucketLabel,
-    items,
-  }));
 }
 
 function markItemsRead({ items, ids, readAt }: MarkReadInput) {
@@ -94,8 +54,9 @@ function markItemsRead({ items, ids, readAt }: MarkReadInput) {
  * A Church Member's own inbox in the Active Church. Every cache — query key,
  * stored copy and loaded pages — is scoped to the
  * signed-in User and Active Church, so switching either shows none of the
- * other's rows. Only kind and data are cached; words are rendered on every
- * pass, so a locale change rewrites the whole history.
+ * other's rows. Only kind and data are cached; the page renders the words,
+ * so a locale change rewrites the whole history. Rows keep the server's
+ * order: newest first.
  */
 export function useNotificationInbox() {
   const { churchTimezone } = useTimezone();
@@ -120,6 +81,8 @@ export function useNotificationInbox() {
   const firstPageQuery = useQuery({
     queryKey,
     queryFn: () => notificationsApi.getNotifications(),
+    // The page shows its own error and retry.
+    meta: { showsOwnError: true },
     enabled: scope !== undefined,
     gcTime: GC_TIME_MS,
     placeholderData: cached?.pages[0]
@@ -269,17 +232,12 @@ export function useNotificationInbox() {
     }
   };
 
-  const locale = getLocale();
   const items = useMemo(
     () =>
       sourceItems.map((item) =>
-        mapNotificationItem({ item, timeZone: churchTimezone }),
+        toInboxItem({ item, timeZone: churchTimezone }),
       ),
-    [sourceItems, churchTimezone, locale],
-  );
-  const pages = useMemo(
-    () => buildViewPages({ items, timeZone: churchTimezone }),
-    [items, churchTimezone],
+    [sourceItems, churchTimezone],
   );
   return {
     hasMore: nextCursor != null,
@@ -300,7 +258,6 @@ export function useNotificationInbox() {
           items.find((item) => item.id === notificationId)?.isUnread ?? false,
         scopeKey,
       }),
-    pages,
     refresh: () => firstPageQuery.refetch(),
     unreadCount,
   };

@@ -271,7 +271,12 @@ function CandidateList({
     return () => clearTimeout(timer);
   }, [trimmed, search, onSearch]);
   const query = useMinistryCandidates({ ministryId, search, enabled: true });
-  const candidates = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const found = query.data?.pages.flatMap((page) => page.items) ?? [];
+  // A search that leaves out the picked person keeps them on top, still picked.
+  const candidates =
+    picked && !found.some(({ id }) => id === picked.id)
+      ? [picked, ...found]
+      : found;
   const hasCandidates = query.data?.pages[0]?.hasCandidates ?? true;
   const loading = query.isLoading || query.isPlaceholderData;
 

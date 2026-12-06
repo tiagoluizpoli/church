@@ -1290,6 +1290,37 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     ).toHaveAttribute('href', '/app/people');
   });
 
+  it('keeps the picked person listed, and picked, when a search leaves them out', async () => {
+    asAdmin();
+    listMinistryAddCandidates.mockImplementation(
+      async (_id: string, params: Record<string, string>) =>
+        params.search
+          ? candidatesPage({ items: [CANDIDATES[2]] })
+          : candidatesPage(),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+
+    await user.type(
+      within(dialog).getByRole('searchbox', {
+        name: m.ministry_add_member_who(),
+      }),
+      'dora',
+    );
+    await waitFor(() =>
+      expect(listMinistryAddCandidates).toHaveBeenLastCalledWith(MINISTRY_ID, {
+        search: 'dora',
+      }),
+    );
+    const filtered = await candidateList(dialog);
+    await within(filtered).findByRole('radio', { name: /Dora Admin/ });
+    expect(within(filtered).getAllByRole('radio')).toHaveLength(2);
+    expect(
+      within(filtered).getByRole('radio', { name: /Carla Dias/ }),
+    ).toBeChecked();
+  });
+
   it('says the whole Church is already in the Ministry', async () => {
     asAdmin();
     listMinistryAddCandidates.mockResolvedValue(

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { ArrowLeft, ArrowLeftRight } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { SwapRequestProps } from './swap-request-balloon.types';
 import { useSwapRequestBoard } from './swap-request-context';
 import { firstName } from './swap-request-flow';
@@ -15,20 +15,53 @@ export function SwapRequestRailHeading({ request }: SwapRequestProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const isTouch = useFormControlSize() === 'touch';
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useEffect(() => {
-    const rail = ref.current?.closest('aside');
+    const heading = ref.current;
+    const rail = heading?.closest('aside');
+    if (!heading || !rail) return;
+    // Only as far as needed: beside the board nothing moves; stacked below it, the heading comes up
+    // and focusing the best candidate below it brings that up too.
+    heading.scrollIntoView({ block: 'nearest' });
+    // The rail landmark is named by the question while it asks it.
+    rail.setAttribute('aria-labelledby', titleId);
     // Focus the best candidate: the rail's first Escolher, in ranking order.
-    rail?.querySelector<HTMLElement>('[data-assign-fit]')?.focus();
+    const focusBest = () => {
+      const best = rail.querySelector<HTMLElement>('[data-assign-fit]');
+      best?.focus();
+      return Boolean(best);
+    };
+    // In the phone sheet the list's rows mount a render after this heading.
+    const waiting = focusBest()
+      ? undefined
+      : new MutationObserver(() => {
+          if (focusBest()) waiting?.disconnect();
+        });
+    waiting?.observe(rail, { childList: true, subtree: true });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setStep('request');
     };
-    rail?.addEventListener('keydown', onKeyDown);
-    return () => rail?.removeEventListener('keydown', onKeyDown);
-  }, [setStep]);
+    rail.addEventListener('keydown', onKeyDown);
+    return () => {
+      waiting?.disconnect();
+      rail.removeEventListener('keydown', onKeyDown);
+      rail.removeAttribute('aria-labelledby');
+    };
+  }, [setStep, titleId]);
   return (
-    <div ref={ref} className="space-y-2" data-testid="swap-request-rail">
-      <h2 className="flex items-start gap-2 font-semibold text-base">
-        <ArrowLeftRight className="mt-1 size-4 shrink-0 text-primary" />
+    <div
+      ref={ref}
+      className="swap-request-cover-heading space-y-2"
+      data-testid="swap-request-rail"
+    >
+      <h2
+        id={titleId}
+        className="flex items-start gap-2 font-semibold text-base"
+      >
+        <ArrowLeftRight
+          className="mt-1 size-4 shrink-0 text-primary"
+          aria-hidden
+        />
         {m.swap_board_rail_title({ name: firstName(request.volunteerName) })}
       </h2>
       <div className="space-y-2">

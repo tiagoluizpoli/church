@@ -42,6 +42,11 @@ export interface SwapRequestProps {
   request: LeaderSwapRequest;
 }
 
+export interface BalloonContentProps extends SwapRequestProps {
+  /** The board the covering strip stays within, clear of the rail. */
+  board?: Element | null;
+}
+
 export type SwapRequestTagProps = ComponentProps<'button'> & SwapRequestProps;
 
 export interface SwapRequestMarkerProps {

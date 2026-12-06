@@ -3,8 +3,17 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import {
   formatInstantOf,
   formatInstantRangeOf,
@@ -2258,7 +2267,9 @@ describe('Assign board route: swap request tags and balloon', () => {
 
       const strip = await screen.findByTestId('swap-request-strip');
       expect(
-        within(strip).getByText(m.swap_board_cover_strip({ name: 'Ana' })),
+        within(strip).getByText(
+          m.swap_board_cover_strip_beside({ name: 'Ana' }),
+        ),
       ).toBeVisible();
       expect(
         within(strip).getByRole('button', { name: m.swap_board_back() }),
@@ -2293,6 +2304,32 @@ describe('Assign board route: swap request tags and balloon', () => {
       ).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('points the strip to the list below the board where the rail stacks under it', async () => {
+      // Wide enough for the balloon, too narrow for the rail beside the board.
+      const media = vi.spyOn(window, 'matchMedia');
+      onTestFinished(() => media.mockRestore());
+      media.mockImplementation(
+        (query: string) =>
+          ({
+            matches: query !== XL_MEDIA_QUERY,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList,
+      );
+      await startCovering();
+
+      expect(
+        within(await screen.findByTestId('swap-request-strip')).getByText(
+          m.swap_board_cover_strip_below({ name: 'Ana' }),
+        ),
+      ).toBeVisible();
+    });
+
     it('returns focus to Trocar when the strip goes back to the request', async () => {
       const user = await startCovering();
       const strip = await screen.findByTestId('swap-request-strip');
@@ -2307,6 +2344,17 @@ describe('Assign board route: swap request tags and balloon', () => {
           }),
         ).toHaveFocus(),
       );
+    });
+
+    it('shows the reason on up to two lines in the confirm, where the leader decides', async () => {
+      const user = await startCovering();
+      await pickCarla(user);
+
+      const reason = within(await coverDialog()).getByText(
+        m.swap_board_reason({ reason: anaRequest.note ?? '' }),
+      );
+      expect(reason).toHaveClass('line-clamp-2');
+      expect(reason).not.toHaveClass('truncate');
     });
 
     it('confirms a pick from the cell picker, keeping both messages across steps, then Desfazer reopens the request', async () => {
@@ -2492,6 +2540,44 @@ describe('Assign board route: swap request tags and balloon', () => {
         await waitFor(() => expect(picks[0]).toHaveFocus());
       });
 
+      it('Trocar brings the list heading into view only as far as needed, and focuses its best candidate', async () => {
+        const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+        await coverFromRail();
+
+        const best = await within(rail()).findByRole('button', {
+          name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
+        });
+        await waitFor(() => expect(best).toHaveFocus());
+        expect(scroll.mock.contexts).toContain(
+          within(rail()).getByTestId('swap-request-rail'),
+        );
+        expect(
+          scroll.mock.calls[
+            scroll.mock.contexts.indexOf(
+              within(rail()).getByTestId('swap-request-rail'),
+            )
+          ],
+        ).toEqual([{ block: 'nearest' }]);
+      });
+
+      it('names the list by its question while covering, so entering it says whose spot it is', async () => {
+        const user = await coverFromRail();
+
+        expect(
+          await screen.findByRole('complementary', {
+            name: m.swap_board_rail_title({ name: 'Ana' }),
+          }),
+        ).toBe(rail());
+        await user.click(
+          within(rail()).getByRole('button', {
+            name: m.swap_board_rail_back(),
+          }),
+        );
+        await waitFor(() =>
+          expect(rail()).not.toHaveAttribute('aria-labelledby'),
+        );
+      });
+
       it('Escolher leads to the same confirm and cover as the cell picker', async () => {
         const user = await coverFromRail();
         await user.click(
@@ -2587,7 +2673,7 @@ describe('Assign board route: swap request tags and balloon', () => {
 
       await user.click(
         within(screen.getByTestId('swap-request-strip')).getByText(
-          m.swap_board_cover_strip({ name: 'Ana' }),
+          m.swap_board_cover_strip_beside({ name: 'Ana' }),
         ),
       );
       await user.keyboard('{Escape}');
@@ -2640,7 +2726,11 @@ describe('Assign board route: swap request tags and balloon', () => {
             name: m.swap_board_cover_action({ name: 'Ana' }),
           }),
         );
-        return { user, opened: await sheet() };
+        // While covering, the sheet is titled as the cover it makes.
+        return {
+          user,
+          opened: await sheet(m.swap_board_cover_title({ name: 'Ana' })),
+        };
       }
 
       it('opens from a 44px tag, and focus returns to the tag when it closes', async () => {
@@ -2719,7 +2809,9 @@ describe('Assign board route: swap request tags and balloon', () => {
           }),
         );
         await user.click(
-          await within(await sheet()).findByRole('button', {
+          await within(
+            await sheet(m.swap_board_cover_title({ name: 'Ana' })),
+          ).findByRole('button', {
             name: m.builder_ui_pick_me_person({ name: 'Carla Dias' }),
           }),
         );

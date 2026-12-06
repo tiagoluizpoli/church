@@ -47,6 +47,7 @@ export interface SwapRequestCoverState {
   /** Undefined until chosen; `null` for Só tirar. */
   pick?: CoverPick | null;
   setPick: (pick: CoverPick | null | undefined) => void;
+  /** Read when a message field mounts; writing it never re-renders the board. */
   drafts: ReadonlyMap<string, SwapRequestDrafts>;
   setDraft: (input: SetDraftInput) => void;
   clearDrafts: (requestId: string) => void;
@@ -62,13 +63,13 @@ export interface SwapRequestFlowState {
   setStep: (step: SwapRequestStep) => void;
   pick?: CoverPick | null;
   setPick: (pick: CoverPick | null | undefined) => void;
-  /** The message to the requester, kept across steps. */
-  draft: string;
-  setDraft: (draft: string) => void;
-  /** The message to the person who takes the spot, kept across steps. */
-  placedDraft: string;
-  setPlacedDraft: (draft: string) => void;
   clearDrafts: () => void;
+}
+
+/** One of a request's messages: `reply` to the requester, `placed` to the person who takes the spot. */
+export interface UseSwapRequestDraftInput {
+  requestId: string;
+  field: keyof SwapRequestDrafts;
 }
 
 export interface SwapRequestFlowProps {

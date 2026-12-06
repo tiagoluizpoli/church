@@ -3,10 +3,10 @@ import { ArrowLeftRight, ChevronRight, Eye, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import './swap-request.css';
 import type {
+  BalloonContentProps,
   PopoverOpenChangeDetails,
   SwapRequestMarkerProps,
   SwapRequestNextButtonProps,
-  SwapRequestProps,
   SwapRequestSheetFlowProps,
   SwapRequestSheetProps,
   SwapRequestTagProps,
@@ -70,8 +70,11 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
 /**
  * A new step replaces the content under the focus: back on the request,
  * focus returns to the button that opened the step left; any other step
- * starts at its first control. Covering leaves focus to the cell's picker,
- * and in the balloon the confirm popup after it is a new one base-ui focuses.
+ * starts at its first control. Covering in the balloon leaves focus to the
+ * cell's picker, and the confirm popup after it is a new one base-ui focuses.
+ * Covering in the sheet holds focus on the rail's place until the rail's
+ * heading moves it to the best candidate: focus lost to the page would make
+ * the sheet take it back a frame later.
  */
 function useStepFocus({ step, bodyRef, balloon = false }: UseStepFocusInput) {
   const shownStep = useRef(step);
@@ -80,7 +83,12 @@ function useStepFocus({ step, bodyRef, balloon = false }: UseStepFocusInput) {
     if (left === step) return;
     shownStep.current = step;
     const body = bodyRef.current;
-    if (!body || step === 'covering') return;
+    if (!body) return;
+    if (step === 'covering') {
+      if (!balloon)
+        body.querySelector<HTMLElement>('[data-swap-sheet-rail]')?.focus();
+      return;
+    }
     if (balloon && left === 'covering' && step !== 'request') return;
     const opener =
       step === 'request'
@@ -93,7 +101,14 @@ function useStepFocus({ step, bodyRef, balloon = false }: UseStepFocusInput) {
   }, [step, bodyRef, balloon]);
 }
 
-function BalloonContent({ request }: SwapRequestProps) {
+/** The strip stays above its chip, never flipping onto the chip's own picker below it. */
+const STRIP_COLLISION = {
+  side: 'none',
+  align: 'shift',
+  fallbackAxisSide: 'none',
+} as const;
+
+function BalloonContent({ request, board }: BalloonContentProps) {
   const flow = useSwapRequestFlow(request);
   const bodyRef = useRef<HTMLDivElement>(null);
   useStepFocus({ step: flow.step, bodyRef, balloon: true });
@@ -104,6 +119,9 @@ function BalloonContent({ request }: SwapRequestProps) {
         // Above the chip: the chip's picker opens below it.
         side="top"
         align="start"
+        collisionAvoidance={STRIP_COLLISION}
+        // Within the board, so it never reaches over the rail's list.
+        collisionBoundary={board ?? undefined}
         initialFocus={false}
         aria-label={m.swap_board_cover_strip_label({
           name: request.volunteerName,
@@ -204,7 +222,13 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
       <PopoverTrigger
         render={<SwapRequestTag ref={tagRef} request={request} />}
       />
-      {isOpen ? <BalloonContent key={request.id} request={request} /> : null}
+      {isOpen ? (
+        <BalloonContent
+          key={request.id}
+          request={request}
+          board={tagRef.current?.closest('.builder-board-flat')}
+        />
+      ) : null}
     </Popover>
   );
 }

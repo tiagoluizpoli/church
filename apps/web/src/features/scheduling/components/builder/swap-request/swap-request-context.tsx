@@ -79,9 +79,8 @@ export function useSwapRequestCoverState(
 ): SwapRequestCoverState {
   const [step, setStep] = useState<SwapRequestStep>('request');
   const [pick, setPick] = useState<CoverPick | null>();
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, SwapRequestDrafts>>(
-    new Map(),
-  );
+  // Written on each keystroke, so it never changes the board's context: each textarea keeps its own state.
+  const [drafts] = useState(() => new Map<string, SwapRequestDrafts>());
   const [covered, setCoveredSpots] = useState<ReadonlyMap<string, CoveredSpot>>(
     new Map(),
   );
@@ -91,25 +90,21 @@ export function useSwapRequestCoverState(
     setPick(undefined);
   }, [selectedSwapRequestId]);
   const setDraft = useCallback<SwapRequestCoverState['setDraft']>(
-    ({ requestId, patch }) =>
-      setDrafts((current) =>
-        new Map(current).set(requestId, {
-          reply: '',
-          placed: '',
-          ...current.get(requestId),
-          ...patch,
-        }),
-      ),
-    [],
+    ({ requestId, patch }) => {
+      drafts.set(requestId, {
+        reply: '',
+        placed: '',
+        ...drafts.get(requestId),
+        ...patch,
+      });
+    },
+    [drafts],
   );
   const clearDrafts = useCallback(
-    (requestId: string) =>
-      setDrafts((current) => {
-        const next = new Map(current);
-        next.delete(requestId);
-        return next;
-      }),
-    [],
+    (requestId: string) => {
+      drafts.delete(requestId);
+    },
+    [drafts],
   );
   const setCovered = useCallback<SwapRequestCoverState['setCovered']>(
     ({ shiftRequirementId, spot }) =>

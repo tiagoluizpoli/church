@@ -5,12 +5,12 @@ The product is sold per Module, so every part of the code belongs to a **Module*
 ## Considered options
 
 - **A "requires" link between paid Modules** (turning on Kids turns on Scheduling). Rejected: it makes billing and the on/off check depend on a graph, and a Church would pay for a Module it never chose.
-- **Events in Core**, so that Kids can attach to them. Rejected: Events carry the whole Cycle-planning machinery. Core instead owns when the church meets (Regular Activities and the Church Programme), and Shifts reach Kids only as an enhancement.
+- **Events in Core**, so that Kids can attach to them (later reversed by ADR-0022). Rejected: Events carry the whole Cycle-planning machinery. Core instead owns when the church meets (Regular Activities and the Church Programme), and Shifts reach Kids only as an enhancement.
 - **Supporting Modules that know about churches** (as notifications does today, with scheduling kinds and a hidden-Event filter). Rejected: they could not be reused, and church rules would spread into them.
 
 ## Consequences
 
-- People and how they are organised (Volunteers, Ministries, Teams, Roles, Ministry Memberships, Sectors, Ministry Invitations, Volunteer Transfer) move to Core. Volunteer Scheduling keeps Cycles, Events, Shifts, availability, Assignments, swaps, Usual Setup, Event Groups, `defaultDirection`, export and publish.
+- People and how they are organised (Volunteers, Ministries, Teams, Roles, Ministry Memberships, Sectors, Ministry Invitations, Volunteer Transfer) move to Core. Volunteer Scheduling keeps Shifts, availability, Assignments, swaps, Usual Setup's Shift split and headcounts, Event Groups, `defaultDirection`, export and publish; Cycles, Events and EventTemplates are Core (ADR-0022).
 - A page that several Modules care about, such as Home, the Ministry page or Church Settings, belongs to Core, and each Module adds its own section. The admin configures a thing in one place, and each Module stores and validates its own settings.
 - The permission engine is a Supporting Module: a permission catalog, roles as bundles of permissions, grants within an opaque scope, and a check that denies by default. ADR-0009 still holds: the rules and facts stay with each Module, and `AuthorityService` remains the single gatekeeper.
 - Today's tangles must be removed before the boundaries can be enforced: notifications, authority, the archive and address blockers, Volunteer Transfer, the Public Church Profile, Home and the setup checklist, and the web feature imports.

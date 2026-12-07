@@ -1,5 +1,7 @@
 # Check-in is a Supporting Module, and Kids runs on template Occurrences
 
+> **Amended** by [Ministry shape in Core](https://github.com/tiagoluizpoli/church/issues/1368) (ADR 0022 on `research/billing`, *the church calendar is Core*): Occurrences are dropped. Kids runs on the Core calendar's EventTimeBlocks that a Ministry serving Kids serves; a one-off is an Event a ChurchAdmin adds to the open Cycle, never one a Kids leader opens by hand. "Lead time" below is Kids' own Prep time, kept per Ministry in Kids. EventTemplates sit in Core together with Cycles and Events.
+
 ## Status
 
 accepted ([#1354](https://github.com/tiagoluizpoli/church/issues/1354), map [#1072](https://github.com/tiagoluizpoli/church/issues/1072)); builds on ADR 0019 (Modules depend one way, on `research/billing`)

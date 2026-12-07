@@ -151,7 +151,7 @@ Somewhere people are checked in, such as a Kids Room. The Module using it decide
 _Avoid_: Room (for the shared idea), venue, location
 
 **Stay** (pt-BR: Presença):
-Someone's time at a Place, from being checked in until being checked out, during one occasion the using Module names, such as a Kids Occurrence. Each Stay says whether its person is looked after there, such as a Child, or works there, such as a team member who said they are there; a Place's maximum counts only those looked after. A working Stay is kept after it ends, so who was expected and who came can be compared later. A Stay starts only while the using Module says the Place is open.
+Someone's time at a Place, from being checked in until being checked out, during one occasion the using Module names, such as an EventTimeBlock in Kids. Each Stay says whether its person is looked after there, such as a Child, or works there, such as a team member who said they are there; a Place's maximum counts only those looked after. A working Stay is kept after it ends, so who was expected and who came can be compared later. A Stay starts only while the using Module says the Place is open.
 _Avoid_: Attendance, session, visit
 
 **Check-in point** (pt-BR: Ponto de check-in):
@@ -167,10 +167,6 @@ A Tag output that shows the tags still to be produced on a page opened at the Ch
 _Avoid_: Print preview, printer emulator (an emulator is a test tool, not this)
 
 ## Kids
-
-**Occurrence** (pt-BR: Ocorrência):
-One time block of an EventTemplate on one CalendarDay, such as "Culto manhã · 6 dez", or a one-off a Kids leader opens by hand for anything no template covers. A Ministry that serves Kids chooses which template blocks it serves, and only those open its Rooms. When Volunteer Scheduling is on, the Event made from that block decides instead: if it was moved, Kids follows it, and if it was cancelled, there is no Occurrence.
-_Avoid_: Service, session, meeting
 
 **Family** (pt-BR: Família):
 The Guardians and the Children they share. Each Child belongs to exactly one Family, and every Guardian in it may check in and manage every Child in it. A Guardian may belong to several Families, and separated parents stay Guardians of the same Family. A Guardian may leave the Family at any time, except the Guardian who made an open Check-in, who stays until its Children are checked out; a Family cannot be unlinked from a Church while a Check-in there is open. Every Guardian is told when another Guardian joins or leaves, but nobody can veto it. A Child never moves to another Family; one that must is deleted and registered again in the right Family.
@@ -201,14 +197,14 @@ A Guardian known only by name and phone, with no login, as registered at the des
 _Avoid_: Visitor account, guest user
 
 **Check-in** (pt-BR: Check-in):
-A Child's Stay in Kids at one Church, from the moment it is checked in until a volunteer releases it at check-out. A Guardian starts it by scanning a Check-in point with their own phone, or a desk volunteer starts it for a Guardian who brought the Child; it is never started before the Child is there. One scan may check in several Children of the same Family. A Child has at most one open Check-in, but once checked out it may be checked in again at once, as many times a day as needed, each time with a new Pickup code. A Check-in belongs to the Occurrence it starts in; one still open when its Ministry's Wrap-up time ends is an anomaly for the Kids leaders, never taken as picked up. A new Check-in of the same Child at that Church closes a forgotten one, recorded as never checked out.
+A Child's Stay in Kids at one Church, from the moment it is checked in until a volunteer releases it at check-out. A Guardian starts it by scanning a Check-in point with their own phone, or a desk volunteer starts it for a Guardian who brought the Child; it is never started before the Child is there. One scan may check in several Children of the same Family. A Child has at most one open Check-in, but once checked out it may be checked in again at once, as many times a day as needed, each time with a new Pickup code. A Check-in belongs to the EventTimeBlock it starts in; one still open when its Ministry's Wrap-up time ends is an anomaly for the Kids leaders, never taken as picked up. A new Check-in of the same Child at that Church closes a forgotten one, recorded as never checked out.
 _Avoid_: Attendance (for the open stay), session, drop-off
 
 
 
 
 **Room** (pt-BR: Sala):
-A Sector of a Ministry that serves Kids where Children are checked in, such as "Berçário" or "Sala sensorial"; Kids makes it a Place. Its people are the team members who said they are there for the running Occurrence; other Sectors of the same Ministry stay duties. A Room is open for check-in from its Ministry's Prep time before an Occurrence the Ministry serves until that Occurrence ends; check-in is never closed earlier. It may name an age range, which lets the app place Children there by age; a Room without one, such as a sensory room, is reached only by a move. It may also name a maximum number of Children, which only shows leaders how full the room is and never turns a Child away.
+A Sector of a Ministry that serves Kids where Children are checked in, such as "Berçário" or "Sala sensorial"; Kids makes it a Place. Its people are the team members who said they are there for the running EventTimeBlock; other Sectors of the same Ministry stay duties. A Room is open for check-in from its Ministry's Prep time before an EventTimeBlock the Ministry serves until that EventTimeBlock ends; check-in is never closed earlier. It may name an age range, which lets the app place Children there by age; a Room without one, such as a sensory room, is reached only by a move. It may also name a maximum number of Children, which only shows leaders how full the room is and never turns a Child away.
 _Avoid_: Classroom, area, check-in point
 
 **Room placement** (pt-BR: Sala fixa):
@@ -260,7 +256,7 @@ A Call number with the Child's first name that the room publishes for the big sc
 _Avoid_: Big-screen request, screen notification, projection alert
 
 **Call number** (pt-BR: Número de chamada):
-A short number given to each Check-in, counted from 1 in each Occurrence of a Church and shared by the Children it covers. It is not secret: it is printed on the Child tag and Guardian tag, shown in every Guardian's app, and shown on the big screen with the Child's first name when the room cannot reach a Guardian through a Call. It never releases a Child.
+A short number given to each Check-in, counted from 1 in each EventTimeBlock of a Church and shared by the Children it covers. It is not secret: it is printed on the Child tag and Guardian tag, shown in every Guardian's app, and shown on the big screen with the Child's first name when the room cannot reach a Guardian through a Call. It never releases a Child.
 _Avoid_: Code, pickup number, ticket number
 
 **Room list** (pt-BR: Lista da sala):
@@ -272,7 +268,7 @@ A Person who leads a Ministry that serves Kids, or any ChurchAdmin of that Churc
 _Avoid_: Kids admin, coordinator, supervisor
 
 **Kids team on duty** (pt-BR: Equipe do Kids em serviço):
-The Kids leaders and Volunteers of a Ministry that serves Kids who said they are there, at one of its Rooms or Check-in points, for the running Occurrence. Saying so is a working Stay: it ends when they leave or switch place, or when the Ministry's Wrap-up time runs out. When Volunteer Scheduling is on, an Assignment only suggests where to say so; someone assigned who has not said they are there is shown as not arrived, and that is kept. They do the desk work: checking in a Family that cannot scan, registering a visitor Family and producing tags.
+The Kids leaders and Volunteers of a Ministry that serves Kids who said they are there, at one of its Rooms or Check-in points, for the running EventTimeBlock. Saying so is a working Stay: it ends when they leave or switch place, or when the Ministry's Wrap-up time runs out. When Volunteer Scheduling is on, an Assignment only suggests where to say so; someone assigned who has not said they are there is shown as not arrived, and that is kept. They do the desk work: checking in a Family that cannot scan, registering a visitor Family and producing tags.
 _Avoid_: Desk volunteer (as a separate role), staff, on-duty volunteer (for scheduling's Assignment alone)
 
 **Kids alert** (pt-BR: Alerta do Kids):
@@ -377,11 +373,11 @@ A Ministry's subdivision of an EventTimeBlock inside its MinistryParticipation �
 _Avoid_: Sub-slot, slot, block, period
 
 **Prep time** (pt-BR: Tempo de preparo):
-How long before a gathering a Ministry starts working for it, such as Kids opening check-in or Projection setting up the pre-service slides. Each Ministry sets its own, and every Module that Ministry serves follows it.
+How long before a gathering a Ministry starts working for it, such as Kids opening check-in or Projection setting up the pre-service slides. Each Module keeps its own value in its part of each Ministry (Kids keeps one per Ministry that serves Kids), 0 minutes by default.
 _Avoid_: Lead time, buffer, opening time
 
 **Wrap-up time** (pt-BR: Tempo de encerramento):
-How long a Ministry's people keep working after a gathering ends, or after the Ministry's last Shift in it when Volunteer Scheduling is on, such as Kids checking Children out or the band putting the gear away. Each Ministry sets its own, and every Module that Ministry serves follows it. A Shift is completely done only when its wrap-up time is over. Assigning someone whose wrap-up time runs into another Assignment of theirs only warns the leader doing the assigning; it never blocks.
+How long a Ministry's people keep working after a gathering ends, or after the Ministry's last Shift in it when Volunteer Scheduling is on, such as Kids checking Children out or the band putting the gear away. Each Module keeps its own value in its part of each Ministry (Kids keeps one per Ministry that serves Kids), 0 minutes by default. A Shift is completely done only when its wrap-up time is over. Assigning someone whose wrap-up time runs into another Assignment of theirs only warns the leader doing the assigning; it never blocks.
 _Avoid_: Pickup time, buffer, overtime
 
 **ShiftRequirement** (UI: People needed · pt-BR: Pessoas necessárias):

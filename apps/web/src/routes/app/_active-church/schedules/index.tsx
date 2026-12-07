@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { z } from 'zod';
 import { CyclePreparePicker } from '@/features/scheduling/components/prepare/cycle-prepare-picker';
 import { SchedulesListPage } from '@/features/scheduling/components/prepare/schedules-list-page';
-import type { ScheduleFilters } from '@/features/scheduling/hooks/use-schedule';
+import type { ScheduleFilters } from '@/features/scheduling/hooks/use-schedule.types';
 
 /** N2's multiple-Ministry entry keeps its Cycle and the Ministries it named; the rest are list filters. */
 const schedulesSearchSchema = z.object({

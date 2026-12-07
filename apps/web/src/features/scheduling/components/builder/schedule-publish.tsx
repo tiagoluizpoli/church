@@ -41,7 +41,12 @@ export function SchedulePublish({
     setOpen(false);
     setRefusedGapCount(undefined);
   };
-  const schedule = useSchedule({ ministryId, cycleId });
+  const schedule = useSchedule({
+    ministryId,
+    cycleId,
+    // The board's route reads it first and keeps it fresh: no second read on mount.
+    refetchOnMount: false,
+  });
   const { data } = schedule;
   // The answers panel's own read: who was asked and who answered.
   const answers = useQuery({

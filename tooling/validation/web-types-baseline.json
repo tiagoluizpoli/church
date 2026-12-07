@@ -102,7 +102,6 @@
   "apps/web/src/features/scheduling/hooks/use-cycle-board-drag-scroll.ts": 2,
   "apps/web/src/features/scheduling/hooks/use-cycle-builder-actions.ts": 12,
   "apps/web/src/features/scheduling/hooks/use-cycle-builder.optimistic.ts": 10,
-  "apps/web/src/features/scheduling/hooks/use-schedule.ts": 3,
   "apps/web/src/features/scheduling/hooks/use-volunteer-pool.ts": 5,
   "apps/web/src/features/scheduling/utils/builder/assignment-proposal.utils.ts": 13,
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-assignment-index.utils.ts": 9,

@@ -12,6 +12,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest';
+import * as cellParts from '@/features/scheduling/components/builder/board/cycle-builder-cell-parts';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
 import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import {
@@ -3177,5 +3178,81 @@ describe('Assign board route: swap request tags and balloon', () => {
     ).toBeVisible();
     expect(toastError).not.toHaveBeenCalled();
     await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+});
+
+/** publishableBoard with a second Shift beside the first, each asking for one person. */
+function twoShiftBoard({ assignedVolunteerIds }: PublishableBoardInput) {
+  const board = publishableBoard({ assignedVolunteerIds });
+  const block = board.events[0].eventTimeBlocks[0];
+  block.shifts.push({
+    shift: {
+      id: 'shift-2',
+      startTime: '2030-08-02T11:00:00.000Z',
+      endTime: '2030-08-02T13:00:00.000Z',
+    },
+    requirements: [
+      {
+        id: 'requirement-2',
+        roleId: 'role-1',
+        sectorId: 'sector-1',
+        sectorName: 'Main',
+        peopleNeeded: 1,
+      },
+    ],
+    assignments: [],
+    eligibleVolunteers: [],
+  });
+  return board;
+}
+
+describe('Assign board route: rendering and reads', () => {
+  it('re-renders only the cells of the Shift a refetch changed', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      twoShiftBoard({ assignedVolunteerIds: [] }),
+    );
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    await screen.findByTestId('cycle-requirement-requirement-2');
+    const roleButtons = vi.spyOn(cellParts, 'RoleFocusButton');
+    getCycleBuilderData.mockResolvedValue(
+      twoShiftBoard({ assignedVolunteerIds: ['volunteer-1'] }),
+    );
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('cycle-assignment-assignment-volunteer-1'),
+      ).toBeVisible(),
+    );
+    focusManager.setFocused(undefined);
+
+    expect(
+      new Set(
+        roleButtons.mock.calls.map(([props]) => props.shiftRequirementId),
+      ),
+    ).toEqual(new Set(['requirement-1']));
+  });
+
+  it('reads the Schedule summary once when the board opens', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [] }),
+    );
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+
+    // Publicar and Exportar read the summary the route already holds.
+    expect(
+      await screen.findByRole('button', { name: m.builder_ui_publish() }),
+    ).toBeVisible();
+    await screen.findByRole('button', { name: m.export_open() });
+    expect(getSchedule).toHaveBeenCalledTimes(1);
   });
 });

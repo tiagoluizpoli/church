@@ -8,7 +8,8 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { useEffect, useMemo, useState } from 'react';
+import { replaceEqualDeep } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useBoardDragScroll,
@@ -19,6 +20,7 @@ import {
   assignableFits,
   buildCellDerivedIndex,
   buildShiftAssignmentIndex,
+  type CellDerived,
 } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
   churchDayOf,
@@ -84,6 +86,9 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
 
 const SHIFT_CLOCK_REFRESH_INTERVAL_MS = 30_000;
+// Module-level: fresh options each render give dnd-kit new sensors, which
+// re-renders every draggable and droppable on the board.
+const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
 
 interface Props {
   data: CycleBuilderData;
@@ -116,9 +121,7 @@ export function CycleBuilderMatrix(props: Props) {
   }, []);
   const isMobile = useMediaQuery('(max-width: 767px)');
   const { churchTimezone } = useTimezone();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const boardDragScroll = useBoardDragScroll();
   const dateStripDragScroll = useDateStripDragScroll();
   const [dateMode, setDateMode] = useState<DateMode>('event_dates');
@@ -153,11 +156,20 @@ export function CycleBuilderMatrix(props: Props) {
   // the query payload changes, not on every render (a rail selection, a date
   // filter, or opening the filter Collapsible used to re-run them for every
   // visible cell for no reason).
-  const cellDerivedByKey = useMemo(
-    () =>
-      buildCellDerivedIndex({ data: props.data, index: shiftAssignmentIndex }),
-    [props.data, shiftAssignmentIndex],
-  );
+  // A cell whose candidates did not change keeps the same entry, so its
+  // memoised cell skips the render.
+  const previousCellDerived = useRef<Map<string, CellDerived>>(new Map());
+  const cellDerivedByKey = useMemo(() => {
+    const previous = previousCellDerived.current;
+    const next = buildCellDerivedIndex({
+      data: props.data,
+      index: shiftAssignmentIndex,
+    });
+    for (const [key, derived] of next)
+      next.set(key, replaceEqualDeep(previous.get(key), derived));
+    previousCellDerived.current = next;
+    return next;
+  }, [props.data, shiftAssignmentIndex]);
   const cycleStartDate = props.cycleStartDate
     ? toCycleDayKey(props.cycleStartDate)
     : (eventDates[0] ?? '');

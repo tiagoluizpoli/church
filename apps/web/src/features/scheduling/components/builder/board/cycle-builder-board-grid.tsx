@@ -1,7 +1,18 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { CalendarDays } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type {
+  PickerVolunteer,
+  SuggestedVolunteer,
+} from '../../../utils/builder/cycle-builder-candidate.types';
 import {
   dateLabel,
   eventTimeBlocksOnDay,
@@ -17,6 +28,8 @@ import {
   isCancelledEvent,
 } from '../../../utils/scheduling-rules';
 import type {
+  BoardCellHandlers,
+  BoardCellProps,
   BoardEmptyStateProps,
   CycleBuilderBoardGridProps,
 } from './cycle-builder-board-grid.types';
@@ -62,6 +75,91 @@ function BoardEmptyState({ isFiltered, onClearFilters }: BoardEmptyStateProps) {
   );
 }
 
+const NO_SUGGESTIONS: SuggestedVolunteer[] = [];
+const NO_CANDIDATES: PickerVolunteer[] = [];
+
+/**
+ * One role cell, memoised: a focus, a picker or a write re-renders only the
+ * cells whose props changed, never the whole board.
+ */
+const BoardCell = memo(function BoardCell({
+  currentInstant,
+  shift,
+  requirement,
+  roleName,
+  eventTitle,
+  date,
+  timeZone,
+  cellDerived,
+  failedWrites,
+  selectedVolunteerId,
+  selectedVolunteerName,
+  isFocused,
+  railIsBeside,
+  handlers,
+}: BoardCellProps) {
+  const assignments = useMemo(
+    () =>
+      shift.assignments.filter(
+        (assignment) =>
+          assignment.shiftRequirementId === requirement.id &&
+          isActiveAssignment({ status: assignment.status }),
+      ),
+    [shift.assignments, requirement.id],
+  );
+  const roleLabel = `${requirement.sectorName} · ${roleName}`;
+  const eventTimeBlockLabel =
+    shift.label ??
+    `${timeLabel({ instant: shift.startTime, timeZone })} – ${timeLabel({ instant: shift.endTime, timeZone })}`;
+  const focusOnRequirement = () =>
+    handlers.onFocusRequirement({
+      key: focusKey({ shiftRequirementId: requirement.id }),
+      label: buildFocusLabel({
+        roleLabel,
+        eventTimeBlockLabel,
+        eventTitle,
+        dateText: dateLabel({ day: date, locale: getLocale() }),
+      }),
+      shiftId: shift.shiftId,
+      shiftRequirementId: requirement.id,
+      roleId: requirement.roleId,
+      roleLabel,
+      eventTimeBlockLabel,
+    });
+  return (
+    <CycleBuilderCell
+      currentInstant={currentInstant}
+      shift={shift}
+      shiftRequirementId={requirement.id}
+      roleId={requirement.roleId}
+      roleLabel={roleLabel}
+      displayRoleLabel={roleName}
+      peopleNeeded={requirement.peopleNeeded}
+      assignments={assignments}
+      pickerVolunteers={cellDerived?.candidates ?? NO_CANDIDATES}
+      suggestions={cellDerived?.recommendations.safe ?? NO_SUGGESTIONS}
+      needsResponseSuggestions={
+        cellDerived?.recommendations.needsResponse ?? NO_SUGGESTIONS
+      }
+      eventTimeBlockLabel={eventTimeBlockLabel}
+      selectedVolunteerId={selectedVolunteerId}
+      selectedVolunteerName={selectedVolunteerName}
+      isFocused={isFocused}
+      railIsBeside={railIsBeside}
+      onFocus={focusOnRequirement}
+      onToggleFocus={() =>
+        isFocused ? handlers.onClearFocus() : focusOnRequirement()
+      }
+      onSelect={handlers.onSelectAssignment}
+      onRemove={handlers.onRemoveAssignment}
+      onMove={handlers.onMoveAssignment}
+      failedWrites={failedWrites}
+      onRetryFailedWrite={handlers.onRetryFailedWrite}
+      onDismissFailedWrite={handlers.onDismissFailedWrite}
+    />
+  );
+});
+
 /**
  * The board's own scroll surface: a grid of date columns, each holding its
  * events → included time blocks → shifts → role cells. Drag-to-scroll comes from
@@ -92,6 +190,41 @@ export function CycleBuilderBoardGrid({
   dragScroll,
   blockAvailability,
 }: CycleBuilderBoardGridProps) {
+  // The board's callbacks change on each of its renders; the cells get stable
+  // ones that call the latest, so a memoised cell re-renders only for its data.
+  const latest = useRef<BoardCellHandlers>({
+    onFocusRequirement,
+    onClearFocus,
+    onSelectAssignment,
+    onRemoveAssignment,
+    onMoveAssignment,
+    onRetryFailedWrite,
+    onDismissFailedWrite,
+  });
+  useLayoutEffect(() => {
+    latest.current = {
+      onFocusRequirement,
+      onClearFocus,
+      onSelectAssignment,
+      onRemoveAssignment,
+      onMoveAssignment,
+      onRetryFailedWrite,
+      onDismissFailedWrite,
+    };
+  });
+  const handlers = useMemo<BoardCellHandlers>(
+    () => ({
+      onFocusRequirement: (focused) =>
+        latest.current.onFocusRequirement(focused),
+      onClearFocus: () => latest.current.onClearFocus(),
+      onSelectAssignment: (input) => latest.current.onSelectAssignment(input),
+      onRemoveAssignment: (id) => latest.current.onRemoveAssignment(id),
+      onMoveAssignment: (input) => latest.current.onMoveAssignment?.(input),
+      onRetryFailedWrite: (id) => latest.current.onRetryFailedWrite?.(id),
+      onDismissFailedWrite: (id) => latest.current.onDismissFailedWrite?.(id),
+    }),
+    [],
+  );
   // Read once for every cell: below xl the rail is stacked under the board.
   const railIsBeside = useMediaQuery(XL_MEDIA_QUERY);
   // Which sides still hide columns, so the fade only shows where there is more.
@@ -293,122 +426,44 @@ export function CycleBuilderBoardGrid({
                                                 sectorKey,
                                             )
                                             .map((requirement) => {
-                                              const assignments =
-                                                shift.assignments.filter(
-                                                  (assignment) =>
-                                                    assignment.shiftRequirementId ===
-                                                      requirement.id &&
-                                                    isActiveAssignment({
-                                                      status: assignment.status,
-                                                    }),
-                                                );
-                                              const roleName =
-                                                data.roles.find(
-                                                  (role) =>
-                                                    role.id ===
-                                                    requirement.roleId,
-                                                )?.name ?? m.builder_ui_role();
-                                              const roleLabel = `${requirement.sectorName} · ${roleName}`;
-                                              const requirementFocusKey =
-                                                focusKey({
-                                                  shiftRequirementId:
-                                                    requirement.id,
-                                                });
-                                              const cellDerived =
-                                                cellDerivedByKey.get(
-                                                  requirementFocusKey,
-                                                );
-                                              const suggestionGroups =
-                                                cellDerived?.recommendations ?? {
-                                                  safe: [],
-                                                  needsResponse: [],
-                                                };
-                                              const focusOnRequirement = () =>
-                                                onFocusRequirement({
-                                                  key: requirementFocusKey,
-                                                  label: buildFocusLabel({
-                                                    roleLabel,
-                                                    eventTimeBlockLabel:
-                                                      shift.label ??
-                                                      `${timeLabel({ instant: shift.startTime, timeZone })} – ${timeLabel({ instant: shift.endTime, timeZone })}`,
-                                                    eventTitle: event.title,
-                                                    dateText: dateLabel({
-                                                      day: date,
-                                                      locale: getLocale(),
-                                                    }),
-                                                  }),
-                                                  shiftId: shift.shiftId,
-                                                  shiftRequirementId:
-                                                    requirement.id,
-                                                  roleId: requirement.roleId,
-                                                  roleLabel,
-                                                  eventTimeBlockLabel:
-                                                    shift.label ??
-                                                    `${timeLabel({ instant: shift.startTime, timeZone })} – ${timeLabel({ instant: shift.endTime, timeZone })}`,
-                                                });
+                                              const key = focusKey({
+                                                shiftRequirementId:
+                                                  requirement.id,
+                                              });
                                               return (
-                                                <CycleBuilderCell
+                                                <BoardCell
+                                                  key={requirement.id}
                                                   currentInstant={
                                                     currentInstant
                                                   }
-                                                  key={requirement.id}
                                                   shift={shift}
-                                                  shiftRequirementId={
-                                                    requirement.id
+                                                  requirement={requirement}
+                                                  roleName={
+                                                    data.roles.find(
+                                                      (role) =>
+                                                        role.id ===
+                                                        requirement.roleId,
+                                                    )?.name ??
+                                                    m.builder_ui_role()
                                                   }
-                                                  roleId={requirement.roleId}
-                                                  roleLabel={roleLabel}
-                                                  displayRoleLabel={roleName}
-                                                  peopleNeeded={
-                                                    requirement.peopleNeeded
-                                                  }
-                                                  assignments={assignments}
-                                                  pickerVolunteers={
-                                                    cellDerived?.candidates ??
-                                                    []
-                                                  }
-                                                  suggestions={
-                                                    suggestionGroups.safe
-                                                  }
-                                                  needsResponseSuggestions={
-                                                    suggestionGroups.needsResponse
-                                                  }
-                                                  eventTimeBlockLabel={
-                                                    shift.label ??
-                                                    `${timeLabel({ instant: shift.startTime, timeZone })} – ${timeLabel({ instant: shift.endTime, timeZone })}`
-                                                  }
+                                                  eventTitle={event.title}
+                                                  date={date}
+                                                  timeZone={timeZone}
+                                                  cellDerived={cellDerivedByKey.get(
+                                                    key,
+                                                  )}
+                                                  failedWrites={failedWritesByCell.get(
+                                                    key,
+                                                  )}
                                                   selectedVolunteerId={
                                                     selectedVolunteerId
                                                   }
                                                   selectedVolunteerName={
                                                     selectedVolunteerName
                                                   }
-                                                  isFocused={
-                                                    focusedKey ===
-                                                    requirementFocusKey
-                                                  }
+                                                  isFocused={focusedKey === key}
                                                   railIsBeside={railIsBeside}
-                                                  onFocus={focusOnRequirement}
-                                                  onToggleFocus={() => {
-                                                    if (
-                                                      focusedKey ===
-                                                      requirementFocusKey
-                                                    )
-                                                      onClearFocus();
-                                                    else focusOnRequirement();
-                                                  }}
-                                                  onSelect={onSelectAssignment}
-                                                  onRemove={onRemoveAssignment}
-                                                  onMove={onMoveAssignment}
-                                                  failedWrites={failedWritesByCell.get(
-                                                    requirementFocusKey,
-                                                  )}
-                                                  onRetryFailedWrite={
-                                                    onRetryFailedWrite
-                                                  }
-                                                  onDismissFailedWrite={
-                                                    onDismissFailedWrite
-                                                  }
+                                                  handlers={handlers}
                                                 />
                                               );
                                             })}

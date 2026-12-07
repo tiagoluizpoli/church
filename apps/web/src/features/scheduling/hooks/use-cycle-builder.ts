@@ -1,7 +1,12 @@
 import { m } from '@church/i18n/messages';
 import { now } from '@church/time';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import {
+  replaceEqualDeep,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import { builderErrorMessage } from '../utils/builder/cycle-builder-error.utils';
 import { countCoveredPlaces } from '../utils/builder/cycle-builder-staffing.utils';
@@ -320,9 +325,16 @@ export function useCycleBuilder({
     onSettled: invalidate,
   });
 
+  // Each read and optimistic write is mapped afresh; sharing what did not
+  // change keeps its identity, so the board re-renders only the changed cells.
+  const shared = useRef<CycleBuilderData | undefined>(undefined);
   const data = useMemo(() => {
     if (!query.data) return undefined;
-    return mapCycleBuilderData(query.data);
+    shared.current = replaceEqualDeep(
+      shared.current,
+      mapCycleBuilderData(query.data),
+    );
+    return shared.current;
   }, [query.data]);
 
   return {

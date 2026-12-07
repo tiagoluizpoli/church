@@ -316,7 +316,8 @@ export function CycleBuilderCell({
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {assignments.map((assignment) => (
           <AssignmentButton
-            key={assignment.id}
+            // One active spot per person per Shift: a reassign's new id keeps the chip and its open picker.
+            key={assignment.volunteerId}
             assignment={assignment}
             shiftId={shift.shiftId}
             shiftLabel={shiftLabel}

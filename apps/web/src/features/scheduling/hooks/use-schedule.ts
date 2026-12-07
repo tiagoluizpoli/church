@@ -3,22 +3,15 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
-import type { ListSchedulesParams } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  UseScheduleInput,
+  UseScheduleListInput,
+} from '@/features/scheduling/hooks/use-schedule.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
 
 /** Root of every Schedule read: invalidating it refreshes the list and each single Schedule. */
 export const SCHEDULES_QUERY_KEY = ['prepare-schedules'] as const;
-
-export interface ScheduleFilters
-  extends Omit<ListSchedulesParams, 'cursor' | 'limit' | 'attention'> {
-  /** The Schedules that need the leader (Home's Leadership list), in place of a stage. */
-  attention?: true;
-}
-
-interface UseScheduleListInput {
-  filters: ScheduleFilters;
-}
 
 /** Server-ordered pages of the caller's Schedules under the filters; `current` is the server default. */
 export function useScheduleList({ filters }: UseScheduleListInput) {
@@ -39,21 +32,17 @@ export function useScheduleList({ filters }: UseScheduleListInput) {
   });
 }
 
-interface UseScheduleInput {
-  ministryId: string | undefined;
-  cycleId: string | undefined;
-  enabled?: boolean;
-}
-
 /** One Schedule of a Sent or Past Cycle; 404 when it is outside the caller's Ministries. */
 export function useSchedule({
   ministryId,
   cycleId,
   enabled = true,
+  refetchOnMount = true,
 }: UseScheduleInput) {
   return useQuery({
     queryKey: [...SCHEDULES_QUERY_KEY, 'one', ministryId, cycleId],
     queryFn: () => adminApi.getSchedule(ministryId ?? '', cycleId ?? ''),
     enabled: enabled && ministryId !== undefined && cycleId !== undefined,
+    refetchOnMount,
   });
 }

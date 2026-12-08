@@ -23,6 +23,8 @@ export const PEOPLE_JOURNEY_SCHEMA = z.object({
     admin: ASSIGN_PERSONA_SCHEMA,
     leader: ASSIGN_PERSONA_SCHEMA,
     volunteer: ASSIGN_PERSONA_SCHEMA,
+    /** A Church Member in no Ministry yet: the Membros add's target. */
+    newcomer: ASSIGN_PERSONA_SCHEMA,
   }),
 });
 

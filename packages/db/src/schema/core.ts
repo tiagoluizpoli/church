@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  boolean,
   index,
   pgTable,
   text,
@@ -151,11 +152,31 @@ export const ministryMembership = pgTable(
      * place — they record *why* a past Assignment was possible.
      */
     leftAt: timestamp('left_at', { withTimezone: true, mode: 'date' }),
+    /**
+     * A direct add (ADR-0019) by someone else: its undo window (UI: Desfazer),
+     * who made it (only they may undo it) and whether it created the
+     * Volunteer profile (an undo then removes that too). Null otherwise.
+     */
+    undoKey: uuid('undo_key'),
+    undoEndsAt: timestamp('undo_ends_at', { withTimezone: true, mode: 'date' }),
+    undoActorId: text('undo_actor_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    undoRemovesVolunteer: boolean('undo_removes_volunteer'),
   },
   (table) => [
     index('ministry_membership_church_volunteer_status_idx').on(
       table.churchId,
       table.volunteerId,
+      table.status,
+    ),
+    // A Volunteer's or a Ministry's memberships, read without the Church (#1487 P12).
+    index('ministry_membership_volunteer_status_idx').on(
+      table.volunteerId,
+      table.status,
+    ),
+    index('ministry_membership_ministry_status_idx').on(
+      table.ministryId,
       table.status,
     ),
   ],

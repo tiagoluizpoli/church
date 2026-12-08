@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import type {
-  GetMinistrySchedule200,
-  GetPublishedVolunteerSchedule200,
-} from '@/infrastructure/api/churchAPI.schemas';
+  CachedAssignmentDetail,
+  CachedMySchedule,
+} from './my-schedule-schemas.types';
+import type { GetMinistrySchedule200 } from '@/infrastructure/api/churchAPI.schemas';
+
+// Readers of the list's stored copy import its type from here.
+export type { CachedMySchedule } from './my-schedule-schemas.types';
 
 /** Runtime narrowing for stored copies of the reads; `satisfies` keeps them tied to the generated types. */
 const assignmentSchema = z.object({
@@ -30,16 +34,6 @@ const scheduleSummarySchema = z.object({
   cycleName: z.string(),
 });
 
-export type CachedMySchedule = Omit<
-  GetPublishedVolunteerSchedule200,
-  'counts' | 'next' | 'options'
-> &
-  Partial<
-    Pick<GetPublishedVolunteerSchedule200, 'counts' | 'next' | 'options'>
-  > & {
-    fetchedAt: string;
-  };
-
 export const cachedMyScheduleSchema = z.object({
   assignments: z.array(assignmentSchema),
   schedules: z.array(scheduleSummarySchema),
@@ -64,13 +58,18 @@ export const cachedMyScheduleSchema = z.object({
 
 const ministryRowSchema = z.object({
   shiftId: z.string(),
-  shiftLabel: z.string(),
+  // Absent from a copy cached before rows named their Sector.
+  sectorId: z.string().default(''),
+  shiftLabel: z.string().nullable(),
   shiftStart: z.string(),
   shiftEnd: z.string(),
   sectorName: z.string(),
   roleName: z.string(),
   cancelled: z.boolean().default(false),
   volunteerDisplayName: z.string().optional(),
+  // Absent from a copy cached before rows said whose they are.
+  isYou: z.boolean().default(false),
+  assignmentId: z.string().optional(),
 });
 
 export const cachedMinistryScheduleSchema = z.object({
@@ -90,4 +89,57 @@ export const cachedMinistryScheduleSchema = z.object({
       rows: z.array(ministryRowSchema),
     }),
   ),
+  // A copy cached before the read counted shows zeros until it refreshes.
+  counts: z
+    .object({
+      yourShifts: z.number(),
+      events: z.number(),
+      openPlaces: z.number(),
+      people: z.number(),
+    })
+    .default({ yourShifts: 0, events: 0, openPlaces: 0, people: 0 }),
+  options: z
+    .object({
+      dates: z.array(
+        z.object({ eventId: z.string(), title: z.string(), start: z.string() }),
+      ),
+      sectors: z.array(z.object({ id: z.string(), name: z.string() })),
+    })
+    .default({ dates: [], sectors: [] }),
 }) satisfies z.ZodType<GetMinistrySchedule200>;
+
+export const cachedAssignmentDetailSchema = z.object({
+  assignmentId: z.string(),
+  eventId: z.string(),
+  eventTitle: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  cycleId: z.string(),
+  ministryId: z.string(),
+  ministryName: z.string(),
+  sectorName: z.string(),
+  roleName: z.string(),
+  leaderName: z.string().nullable(),
+  roster: z.array(
+    z.object({
+      sectorName: z.string(),
+      roleName: z.string(),
+      people: z.array(z.object({ name: z.string(), isYou: z.boolean() })),
+      openCount: z.number(),
+    }),
+  ),
+  // Absent in copies stored before the field existed.
+  leftSchedule: z.boolean().default(false),
+  swapRequest: z
+    .object({
+      id: z.string(),
+      status: z.enum(['open', 'withdrawn', 'covered', 'kept', 'expired']),
+      note: z.string().nullable(),
+      reply: z.string().nullable(),
+      raisedAt: z.string(),
+      // Absent in copies stored before the field existed.
+      keptAt: z.string().nullable().default(null),
+    })
+    .nullable(),
+  fetchedAt: z.string(),
+}) satisfies z.ZodType<CachedAssignmentDetail>;

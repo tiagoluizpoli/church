@@ -13,13 +13,13 @@ import { fileURLToPath } from 'node:url';
  * config load, so a new spec is classified deliberately.
  */
 export const ISOLATED_SPECS = [
-  'church-settings/church-settings-journey.spec.ts',
+  'church-identity/church-identity-journey.spec.ts',
   'public-church/public-church-profile.spec.ts',
   'identity/active-church-switching.spec.ts',
   'identity/cross-tenant-invitation-isolation.spec.ts',
   'identity/first-admin-onboarding.spec.ts',
   'identity/invitation-journey.spec.ts',
-  'identity/redemption-existing-member.spec.ts',
+  'identity/redemption-church-offer.spec.ts',
   'identity/redemption-church-only-sign-in.spec.ts',
   'identity/redemption-new-user.spec.ts',
   'identity/route-protection.spec.ts',
@@ -44,6 +44,7 @@ export const ISOLATED_SPECS = [
   // and schedule.
   'scheduling/a11y-builder.spec.ts',
   'scheduling/builder-event-time-block-focus.spec.ts',
+  'scheduling/builder-volunteer-rail-layout.spec.ts',
   'scheduling/qualification.spec.ts',
   'scheduling/smoke.spec.ts',
   'scheduling/us2-leader-prepare.spec.ts',

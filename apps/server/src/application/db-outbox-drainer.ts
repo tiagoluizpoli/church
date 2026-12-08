@@ -1,12 +1,15 @@
 import type { AppConfig } from '@church/app-config';
+import { NotFoundError } from '@church/core';
 import {
   addMilliseconds,
   fromDate,
+  type Instant,
   millisecondsBetween,
   now,
   nowAsDate,
   toDate,
 } from '@church/time';
+import { MinistryId, UserId } from '../domain/branded-ids';
 import type { ChurchNotifier } from '../domain/contracts/application/church-notifier';
 import type {
   DbOutboxDrainerDependencies,
@@ -17,6 +20,9 @@ import type {
   FailTerminallyInput,
   IOutboxDrainer,
   LoadDeliveryFactsInput,
+  LoadMinistryAddedFactsInput,
+  LoadMinistryLeaderLevelChangedFactsInput,
+  LoadMinistryRemovedFactsInput,
   LoadPendingInvitationFactsInput,
   LoadTransferDigestFactsInput,
   LocaleForInput,
@@ -27,6 +33,7 @@ import type {
   ProcessInvitationMessageInput,
   ProcessNotificationMessageInput,
   ProcessOneInput,
+  PruneSentInput,
   ReportFailureInput,
   RetryOrFailInput,
   SkipDeliveryInput,
@@ -42,6 +49,7 @@ import type {
 import type { ErrorReporter } from '../domain/contracts/infrastructure/error-reporter';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '../domain/contracts/infrastructure/ministry-membership.repository';
 import type {
   ChannelOutcomes,
   OutboxRepository,
@@ -52,7 +60,10 @@ import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work
 import type { VolunteerTransferRepository } from '../domain/contracts/infrastructure/volunteer-transfer.repository';
 import { EmailSendError } from '../domain/errors/email-send-error';
 import {
+  type MinistryAddedDeliveryFacts,
   type MinistryInvitationDeliveryFacts,
+  type MinistryLeaderLevelChangedDeliveryFacts,
+  type MinistryRemovedDeliveryFacts,
   type NotificationDeliveryData,
   type NotificationRequest,
   notificationDeliveryFactsSchemas,
@@ -69,6 +80,9 @@ import { webLink } from '../domain/services/notifications/web-link';
 import { CHURCH_SINK_NAMES } from './church-notifier';
 import { emailRoutingFor } from './email-routing';
 
+/** Sent-row pruning runs hourly, not on every poll: its delete scans the sent history. */
+const PRUNE_SENT_INTERVAL_MS = 60 * 60 * 1000;
+
 /** The tracker sees the row id and kind; the reason may quote an email. */
 class OutboxDeliveryFailedError extends Error {
   override name = 'OutboxDeliveryFailedError';
@@ -80,6 +94,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private readonly churchRepository: ChurchRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly roleRepository: RoleRepository;
+  private readonly membershipRepository: MinistryMembershipRepository;
   private readonly volunteerTransferRepository: VolunteerTransferRepository;
   private readonly emailSender: EmailSender;
   private readonly notifier: ChurchNotifier;
@@ -91,6 +106,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private readonly emailIdempotencyRetentionMs: number;
   private readonly webBaseUrl: string;
   private readonly defaultLocale: AppConfig['defaultLocale'];
+  private lastPrunedAt: Instant | undefined;
 
   constructor({
     outboxRepository,
@@ -98,6 +114,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     churchRepository,
     ministryRepository,
     roleRepository,
+    membershipRepository,
     volunteerTransferRepository,
     emailSender,
     notifier,
@@ -115,6 +132,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     this.churchRepository = churchRepository;
     this.ministryRepository = ministryRepository;
     this.roleRepository = roleRepository;
+    this.membershipRepository = membershipRepository;
     this.volunteerTransferRepository = volunteerTransferRepository;
     this.emailSender = emailSender;
     this.notifier = notifier;
@@ -144,6 +162,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       }),
     );
 
+    await this.pruneSent({ at: claimedAt });
+
     let sent = 0;
     let failed = 0;
     for (const message of claimed) {
@@ -157,6 +177,25 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     }
 
     return { claimed: claimed.length, sent, failed };
+  }
+
+  private async pruneSent({ at }: PruneSentInput): Promise<void> {
+    if (
+      this.lastPrunedAt &&
+      millisecondsBetween({ start: this.lastPrunedAt, end: at }) <
+        PRUNE_SENT_INTERVAL_MS
+    ) {
+      return;
+    }
+    this.lastPrunedAt = at;
+    await this.outboxRepository.deleteSentBefore({
+      sentBefore: toDate({
+        instant: addMilliseconds({
+          instant: at,
+          milliseconds: -this.outboxPolicy.sentRetentionMs,
+        }),
+      }),
+    });
   }
 
   /**
@@ -430,6 +469,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       case 'schedule_published':
       case 'schedule_updated':
       case 'event_cancelled':
+      case 'swap_request_covered':
         return {
           ...request.data,
           actionUrl: webLink({
@@ -458,6 +498,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
         };
       }
       case 'swap_request_answered':
+      case 'swap_request_placed':
         return {
           ...request.data,
           actionUrl: webLink({
@@ -468,6 +509,119 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       case 'transfer_ministry_digest':
       case 'transfer_leaderless_ministry':
         return this.loadTransferDigestFacts({ churchId, to, request });
+      case 'ministry_added':
+        return this.loadMinistryAddedFacts({ churchId, data: request.data });
+      case 'ministry_removed':
+        return this.loadMinistryRemovedFacts({ churchId, data: request.data });
+      case 'ministry_leader_level_changed':
+        return this.loadMinistryLeaderLevelChangedFacts({
+          churchId,
+          data: request.data,
+        });
+    }
+  }
+
+  /** The Ministry named now; `null` when it is gone. */
+  private async loadMinistryLeaderLevelChangedFacts({
+    churchId,
+    data,
+  }: LoadMinistryLeaderLevelChangedFactsInput): Promise<MinistryLeaderLevelChangedDeliveryFacts | null> {
+    try {
+      const [church, ministry] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+      ]);
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        ministryAccessLevel: data.ministryAccessLevel,
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * The Ministry, the adder and the membership's level and Roles, read now;
+   * `null` when any is gone, so nothing is ever invented.
+   */
+  private async loadMinistryAddedFacts({
+    churchId,
+    data,
+  }: LoadMinistryAddedFactsInput): Promise<MinistryAddedDeliveryFacts | null> {
+    try {
+      const [church, ministry, actorName, standing] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+        this.churchRepository.findUserName({
+          userId: UserId.from(data.actorId),
+        }),
+        this.membershipRepository.findStanding({
+          churchId,
+          membershipId: data.membershipId,
+        }),
+      ]);
+      if (actorName === null || !standing) return null;
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        actorName,
+        ministryAccessLevel: standing.ministryAccessLevel,
+        roleNames: standing.roleNames,
+        // Resolved when the add committed; absent on rows stored before them.
+        ...(data.openChecks && { openChecks: data.openChecks }),
+        ...(data.publishedSchedules && {
+          publishedSchedules: data.publishedSchedules,
+        }),
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
+  }
+
+  /** The Ministry and remover named now; `null` when either is gone. */
+  private async loadMinistryRemovedFacts({
+    churchId,
+    data,
+  }: LoadMinistryRemovedFactsInput): Promise<MinistryRemovedDeliveryFacts | null> {
+    try {
+      const [church, ministry, actorName] = await Promise.all([
+        this.churchRepository.getById({ id: churchId }),
+        this.ministryRepository.getById({
+          churchId,
+          id: MinistryId.from(data.ministryId),
+        }),
+        this.churchRepository.findUserName({
+          userId: UserId.from(data.actorId),
+        }),
+      ]);
+      if (actorName === null) return null;
+      return {
+        membershipId: data.membershipId,
+        ministryId: ministry.id,
+        ministryName: ministry.name,
+        actorName,
+        ...(data.message ? { message: data.message } : {}),
+        churchName: church.name,
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
     }
   }
 

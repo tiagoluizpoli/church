@@ -5,6 +5,7 @@ import {
   DbAssignmentManager,
   DbAssignmentProposalManager,
   DbAvailabilityCheckManager,
+  DbAvailabilityOpener,
   DbChurchAccessManager,
   DbChurchSettingsManager,
   DbCycleManager,
@@ -15,6 +16,7 @@ import {
   DbMinistryInvitationManager,
   DbMinistryManager,
   DbMinistryMembershipManager,
+  DbMinistryMembersListManager,
   DbMinistryRoleManager,
   DbNotificationManager,
   DbOutboxDrainer,
@@ -38,6 +40,7 @@ import {
   DbVolunteerManager,
   DbVolunteerTransferManager,
   InvitationVerificationCodeManager,
+  SchedulePublishedNotices,
 } from '../../application';
 import {
   AssignmentFactsReader,
@@ -46,7 +49,10 @@ import {
 import { ChurchNotifications } from '../../application/church-notifications';
 import { ChurchRecipients } from '../../application/church-recipients';
 import { DbChurchIdentitySnapshotter } from '../../application/db-church-identity-snapshotter';
+import { ScheduleBaseline } from '../../application/schedule-baseline';
 import { SchedulingNotificationFacts } from '../../application/scheduling-notification-facts';
+import { SwapRequestCoverNotices } from '../../application/swap-request-cover-notices';
+import { UndoWindows } from '../../application/undo-windows';
 import { UsualSetupStaffingSeeder } from '../../application/usual-setup-staffing-seeder';
 import { ProfileSeeder } from '../../domain/services/church-identity/profile-seeder';
 import { CycleEventGenerator } from '../../domain/services/planning/cycle-event-generator';
@@ -92,6 +98,7 @@ export function buildManagers({
     notificationRepository,
     invitationListRepository,
     peopleListRepository,
+    ministryMembersRepository,
     setupProgressRepository,
     churchAccessRepository,
     ministryMembershipRepository,
@@ -123,6 +130,49 @@ export function buildManagers({
     volunteerRepository,
     unavailableShiftRepository,
   });
+  const churchIdentity = new DbChurchIdentitySnapshotter({
+    churchRepository,
+    objectStorage,
+  });
+  const notifications = new ChurchNotifications({
+    outboxRepository,
+    churchIdentity,
+  });
+  // Undoable actions hold their Notifications under it (`notifications`'
+  // `hold`), answer with its window and cancel it in their undo.
+  const undoWindows =
+    overrides.undoWindows ?? new UndoWindows({ outboxRepository, config });
+  const scheduleBaseline = new ScheduleBaseline({
+    eventRepository,
+    participationRepository: ministryParticipationRepository,
+    roleRepository,
+    shiftRepository,
+  });
+  const swapRequestCoverNotices = new SwapRequestCoverNotices({
+    churchRepository,
+    ministryRepository,
+    swapRequestRepository,
+    volunteerRepository,
+    notifications,
+    scheduleBaseline,
+  });
+  const scheduleChangeReader = new DbScheduleChangeReader({
+    assignmentRepository,
+    eventRepository: planningEventRepository,
+    participationRepository: ministryParticipationRepository,
+    roleRepository,
+    shiftRepository,
+  });
+  const schedulePublishedNotices = new SchedulePublishedNotices({
+    churchRepository,
+    cycleRepository,
+    eventRepository: planningEventRepository,
+    ministryRepository,
+    notifications,
+    participationRepository: ministryParticipationRepository,
+    volunteerRepository,
+    scheduleChangeReader,
+  });
   const assignmentManager =
     overrides.assignmentManager ??
     new DbAssignmentManager({
@@ -133,6 +183,8 @@ export function buildManagers({
       cycleRepository,
       assignmentLifecycle,
       assignmentFactsReader,
+      swapRequestCoverNotices,
+      schedulePublishedNotices,
       unitOfWork,
     });
   const eventManager =
@@ -156,14 +208,6 @@ export function buildManagers({
       precedenceRepository: templatePrecedenceRepository,
       unitOfWork,
     });
-  const churchIdentity = new DbChurchIdentitySnapshotter({
-    churchRepository,
-    objectStorage,
-  });
-  const notifications = new ChurchNotifications({
-    outboxRepository,
-    churchIdentity,
-  });
   const ministryManager =
     overrides.ministryManager ??
     new DbMinistryManager({
@@ -210,6 +254,13 @@ export function buildManagers({
       verificationCodeSecret: env.BETTER_AUTH_SECRET,
       config,
     });
+  const availabilityOpener = new DbAvailabilityOpener({
+    availabilityCheckRepository,
+    participationRepository: ministryParticipationRepository,
+    cycleRepository,
+    ministryRepository,
+    churchRepository,
+  });
   const redemptionManager =
     overrides.redemptionManager ??
     new DbRedemptionManager({
@@ -222,6 +273,7 @@ export function buildManagers({
       unitOfWork,
       verificationCodeRepository: invitationVerificationCodeRepository,
       failureLog: new ConsoleRedemptionFailureLog(),
+      availabilityOpener,
       verificationCodeInspector: debugEndpointsEnabled()
         ? verificationCodeInspector
         : undefined,
@@ -237,6 +289,7 @@ export function buildManagers({
       unitOfWork,
       volunteerRepository,
       volunteerTransferRepository,
+      availabilityOpener,
     });
   const outboxDrainer =
     overrides.outboxDrainer ??
@@ -246,6 +299,7 @@ export function buildManagers({
       churchRepository,
       ministryRepository,
       roleRepository,
+      membershipRepository: ministryMembershipRepository,
       volunteerTransferRepository,
       emailSender,
       schedulingFacts: new SchedulingNotificationFacts({
@@ -347,17 +401,17 @@ export function buildManagers({
         volunteerRepository,
       }),
       notifications,
+      undoWindows,
+      auditRepo: assignmentAuditRepository,
+      assignmentLifecycle,
+      assignmentFactsReader,
+      coverNotices: swapRequestCoverNotices,
+      scheduleBaseline,
+      cycleRepo: cycleRepository,
       authorityManager,
       unitOfWork,
       config,
     });
-  const scheduleChangeReader = new DbScheduleChangeReader({
-    assignmentRepository,
-    eventRepository: planningEventRepository,
-    participationRepository: ministryParticipationRepository,
-    roleRepository,
-    shiftRepository,
-  });
   const participationReader = new DbParticipationReader({
     assignmentRepository,
     availabilityCheckRepository,
@@ -398,14 +452,12 @@ export function buildManagers({
   const scheduleBuilderReader =
     overrides.scheduleBuilderReader ??
     new DbScheduleBuilderReader({
-      assignmentRepository,
       cycleRepository,
       eventRepository: planningEventRepository,
       ministryRepository,
       participationRepository: ministryParticipationRepository,
       roleRepository,
       shiftRepository,
-      unavailableShiftRepository,
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,
@@ -456,10 +508,10 @@ export function buildManagers({
       ministryRepository,
       notifications,
       participationRepository: ministryParticipationRepository,
-      swapRequestRepo: swapRequestRepository,
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,
+      publishedNotices: schedulePublishedNotices,
     });
   const availabilityCheckManager =
     overrides.availabilityCheckManager ??
@@ -469,6 +521,7 @@ export function buildManagers({
       cycleRepository,
       ministryRepository,
       churchRepository,
+      availabilityOpener,
       notifications,
       unitOfWork,
       config,
@@ -505,6 +558,9 @@ export function buildManagers({
       authorityManager,
       config,
     });
+  const ministryMembersListManager =
+    overrides.ministryMembersListManager ??
+    new DbMinistryMembersListManager({ ministryMembersRepository, config });
 
   const setupProgressManager =
     overrides.setupProgressManager ??
@@ -546,6 +602,9 @@ export function buildManagers({
       churchAccessRepository,
       membershipRepository: ministryMembershipRepository,
       roleRepository,
+      availabilityOpener,
+      notifications,
+      undoWindows,
       unitOfWork,
     });
 
@@ -561,6 +620,7 @@ export function buildManagers({
     redemptionManager,
     volunteerTransferManager,
     outboxDrainer,
+    undoWindows,
     cycleManager,
     planningEventManager,
     volunteerManager,
@@ -579,6 +639,7 @@ export function buildManagers({
     notificationManager,
     invitationListManager,
     peopleListManager,
+    ministryMembersListManager,
     setupProgressManager,
     churchSettingsManager,
     publicChurchProfileManager,

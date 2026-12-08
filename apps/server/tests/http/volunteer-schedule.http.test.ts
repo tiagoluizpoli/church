@@ -591,8 +591,12 @@ describe('GET /volunteer/ministries/:ministryId/schedule (database-backed)', () 
     expect(event.rows[0]).toMatchObject({
       shiftId: seeded.shift.id,
       shiftLabel: 'Morning',
-      volunteerDisplayName: 'Maria L.',
+      volunteerDisplayName: 'Maria Souza Lima',
+      isYou: true,
+      assignmentId: expect.any(String),
     });
+    expect(event.rows[1]).toMatchObject({ isYou: false });
+    expect(event.rows[1]).not.toHaveProperty('assignmentId');
   });
 });
 
@@ -781,7 +785,7 @@ describe('Volunteer reads after an admin cancellation', () => {
     const events = await ministryEvents({ ministryId, cycleId: cycle.id });
 
     const rows = (cancelled: boolean) => [
-      [cancelled, 'Maria L.'],
+      [cancelled, 'Maria Souza Lima'],
       [cancelled, null],
     ];
     expect(events).toEqual([

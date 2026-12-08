@@ -1,6 +1,9 @@
 import { account, user } from '@church/db';
 import type { SeedWriter } from '../recipe';
-import { requireInsertedRow } from './require-inserted-row';
+import {
+  requireInsertedRow,
+  requireInsertedRows,
+} from './require-inserted-row';
 
 export type SeededUser = typeof user.$inferSelect;
 
@@ -19,28 +22,70 @@ export interface BuildAuthenticatableUserInput {
  */
 export async function buildAuthenticatableUser({
   db,
-  id,
-  name,
-  email,
   passwordHash,
+  ...person
 }: BuildAuthenticatableUserInput): Promise<SeededUser> {
-  const seededUser = requireInsertedRow({
+  const [seeded] = await buildAuthenticatableUsers({
+    db,
+    passwordHash,
+    users: [person],
+  });
+  return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `User ${person.email}`,
+  });
+}
+
+/** One User of a set, without the writer and password hash they share. */
+export type AuthenticatableUserSeed = Omit<
+  BuildAuthenticatableUserInput,
+  'db' | 'passwordHash'
+>;
+
+export interface BuildAuthenticatableUsersInput {
+  db: SeedWriter;
+  /** Hashed once by the recipe and shared, because hashing is deliberately slow. */
+  passwordHash: string;
+  users: readonly AuthenticatableUserSeed[];
+}
+
+/**
+ * Users that can sign in, in two statements (users, then their credential
+ * accounts), returned in the order given.
+ */
+export async function buildAuthenticatableUsers({
+  db,
+  passwordHash,
+  users,
+}: BuildAuthenticatableUsersInput): Promise<SeededUser[]> {
+  if (users.length === 0) return [];
+  const seeded = requireInsertedRows({
     rows: await db
       .insert(user)
-      .values({ id, name, email: email.toLowerCase(), emailVerified: true })
+      .values(
+        users.map(({ id, name, email }) => ({
+          id,
+          name,
+          email: email.toLowerCase(),
+          emailVerified: true,
+        })),
+      )
       .returning(),
-    description: `User ${email}`,
+    expected: users.length,
+    description: 'Users',
   });
 
-  await db.insert(account).values({
-    id: `credential-${id}`,
-    accountId: id,
-    providerId: 'credential',
-    userId: id,
-    password: passwordHash,
-  });
+  await db.insert(account).values(
+    users.map(({ id }) => ({
+      id: `credential-${id}`,
+      accountId: id,
+      providerId: 'credential',
+      userId: id,
+      password: passwordHash,
+    })),
+  );
 
-  return seededUser;
+  return seeded;
 }
 
 export interface BuildUserInput {

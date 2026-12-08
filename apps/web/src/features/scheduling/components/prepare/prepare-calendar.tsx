@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
-  type CalendarDay,
   enumerateCalendarDays,
   formatCalendarDayWithWeekday,
   formatWeekdayShort,
@@ -12,31 +11,22 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { memo, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { toCalendarDateString } from '../participation-prepare.utils';
+import type {
+  ClearDragStateParams,
+  DayOfMonthInput,
+  DragState,
+  MoveFocusInput,
+  PrepareCalendarProps,
+  SnapToDayInput,
+} from './prepare-calendar.types';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
-export interface PrepareCalendarProps {
-  /** Cycle bounds, `yyyy-MM-dd` or full ISO date-time — only the calendar
-   * date portion is used. Every rendered cell is inside these bounds; the
-   * leader can never drag or edit the bounds themselves (research.md R3). */
-  cycleStartDate: string;
-  cycleEndDate: string;
-  /** Days with >=1 Event, from `buildEventDayMarkers`. These retain a marker
-   * on the rendered day strip. */
-  eventDayMarkers: Set<string>;
-  /** The active day-filter, or `null` when no filter is applied. */
-  selectedDate: string | null;
-  onSelectedDateChange: (date: string | null) => void;
-}
+export type { PrepareCalendarProps } from './prepare-calendar.types';
 
 const SCROLL_STEP_PX = 240;
-
-interface SnapToDayInput {
-  days: Map<string, HTMLButtonElement>;
-  position: number;
-}
 
 /** Rounds a scroll position to a day boundary, so the strip never opens on a half-cut day. */
 function snapToDay({ days, position }: SnapToDayInput): number {
@@ -46,32 +36,10 @@ function snapToDay({ days, position }: SnapToDayInput): number {
 }
 const DRAG_THRESHOLD_PX = 4;
 
-interface DayOfMonthInput {
-  day: CalendarDay;
-}
-
-interface MoveFocusInput {
-  fromIso: CalendarDay;
-  delta: number;
-}
-
 /** `12` from a CalendarDay string — the compact, unpadded day-of-month this
  * strip has always shown (contrast `formatCalendarDay`'s zero-padded `dd`). */
 function dayOfMonth({ day }: DayOfMonthInput): string {
   return String(Number(day.slice(8, 10)));
-}
-
-interface DragState {
-  pointerId: number;
-  startClientX: number;
-  startScrollLeft: number;
-  dayIso: string | null;
-  hasDragged: boolean;
-  captureElement: HTMLDivElement;
-}
-
-interface ClearDragStateParams {
-  pointerId: number;
 }
 
 /** Horizontally-scrollable day strip (research.md R11) — replaces the prior
@@ -228,6 +196,8 @@ function PrepareCalendarView({
         type="button"
         variant="ghost"
         size="icon-touch"
+        // Dense for a mouse; a finger keeps 44px.
+        className="md:pointer-fine:size-8"
         data-testid="prepare-calendar-scroll-left"
         aria-label={m.prepare_calendar_earlier()}
         onClick={() => scrollByStep(-1)}
@@ -332,6 +302,8 @@ function PrepareCalendarView({
         type="button"
         variant="ghost"
         size="icon-touch"
+        // Dense for a mouse; a finger keeps 44px.
+        className="md:pointer-fine:size-8"
         data-testid="prepare-calendar-scroll-right"
         aria-label={m.prepare_calendar_later()}
         onClick={() => scrollByStep(1)}

@@ -1,7 +1,12 @@
 import { m } from '@church/i18n/messages';
 import { now } from '@church/time';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import {
+  replaceEqualDeep,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import { builderErrorMessage } from '../utils/builder/cycle-builder-error.utils';
 import { countCoveredPlaces } from '../utils/builder/cycle-builder-staffing.utils';
@@ -83,19 +88,17 @@ function sumAssignedCount(
 function mapCycleBuilderData(
   data: Awaited<ReturnType<typeof adminApi.getCycleBuilderData>>,
 ): CycleBuilderData {
+  // The payload sends each Volunteer once; every Shift's row carries only what depends on that Shift.
+  const volunteersById = new Map(
+    data.volunteers.map((volunteer) => [volunteer.volunteerId, volunteer]),
+  );
   const volunteerNames = new Map<string, string>();
   const volunteerMemberships = new Map<string, AssigneeMembership>();
-  for (const item of data.events) {
-    for (const eventTimeBlockItem of item.eventTimeBlocks) {
-      for (const shiftItem of eventTimeBlockItem.shifts) {
-        for (const volunteer of shiftItem.eligibleVolunteers) {
-          volunteerNames.set(volunteer.volunteerId, volunteer.volunteerName);
-          volunteerMemberships.set(volunteer.volunteerId, {
-            ministryAccessLevel: volunteer.ministryAccessLevel,
-          });
-        }
-      }
-    }
+  for (const volunteer of data.volunteers) {
+    volunteerNames.set(volunteer.volunteerId, volunteer.volunteerName);
+    volunteerMemberships.set(volunteer.volunteerId, {
+      ministryAccessLevel: volunteer.ministryAccessLevel,
+    });
   }
 
   const assignments = data.events.flatMap((item) =>
@@ -119,6 +122,12 @@ function mapCycleBuilderData(
         );
         const assignedCount =
           shiftItem.assignments.filter(isActiveAssignment).length;
+        const eligibleVolunteers = shiftItem.eligibleVolunteers.flatMap(
+          (eligible) => {
+            const volunteer = volunteersById.get(eligible.volunteerId);
+            return volunteer ? [{ ...volunteer, ...eligible }] : [];
+          },
+        );
 
         return {
           shiftId: shiftItem.shift.id,
@@ -135,8 +144,8 @@ function mapCycleBuilderData(
             volunteerName: volunteerNames.get(assignment.volunteerId),
             membership: volunteerMemberships.get(assignment.volunteerId),
           })),
-          eligibleVolunteerCount: shiftItem.eligibleVolunteers.length,
-          eligibleVolunteers: shiftItem.eligibleVolunteers,
+          eligibleVolunteerCount: eligibleVolunteers.length,
+          eligibleVolunteers,
         };
       });
 
@@ -320,9 +329,16 @@ export function useCycleBuilder({
     onSettled: invalidate,
   });
 
+  // Each read and optimistic write is mapped afresh; sharing what did not
+  // change keeps its identity, so the board re-renders only the changed cells.
+  const shared = useRef<CycleBuilderData | undefined>(undefined);
   const data = useMemo(() => {
     if (!query.data) return undefined;
-    return mapCycleBuilderData(query.data);
+    shared.current = replaceEqualDeep(
+      shared.current,
+      mapCycleBuilderData(query.data),
+    );
+    return shared.current;
   }, [query.data]);
 
   return {

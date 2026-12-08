@@ -44,6 +44,14 @@ export const env = createEnv({
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
     OUTBOX_DRAIN_BATCH_SIZE: z.coerce.number().int().min(1).default(10),
+    /** The undo window's length (UI: Desfazer), set by the Platform Operator
+     * per environment; a restart applies it. Digits only: "2.5", "1e1" or
+     * " 10" fail startup instead of being coerced. */
+    UNDO_WINDOW_SECONDS: z
+      .string()
+      .regex(/^[1-9]\d*$/, 'a positive whole number of seconds')
+      .transform(Number)
+      .default(10),
     NODE_ENV: z
       .enum(['development', 'production', 'test'])
       .default('development'),

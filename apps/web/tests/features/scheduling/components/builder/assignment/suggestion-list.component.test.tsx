@@ -137,7 +137,7 @@ describe('SuggestionList (T118)', () => {
     );
     const status = screen.getByTestId('suggestion-status-partial');
     expect(status).toHaveTextContent('Partial availability');
-    expect(status).toHaveClass('bg-yellow-500/10');
+    expect(status).toHaveClass('builder-fit-unavailable');
   });
 
   it('renders a Leader badge only on a ministry Leader suggestion (FR-013)', () => {
@@ -162,6 +162,6 @@ describe('SuggestionList (T118)', () => {
     );
     const badges = screen.getAllByTestId('assignee-role-badge');
     expect(badges).toHaveLength(1);
-    expect(badges[0]).toHaveTextContent('Leader');
+    expect(badges[0]).toHaveTextContent('Ministry leader');
   });
 });

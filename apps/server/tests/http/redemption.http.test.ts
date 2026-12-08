@@ -23,12 +23,13 @@ import { revokeMinistryHalf } from '@/application/invitation-revocation';
 import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
 import {
   ChurchId,
+  CycleId,
   MinistryId,
   RoleId,
   UserId,
-  type VolunteerId,
 } from '@/domain/branded-ids';
 import type {
+  AcceptedMinistryGrant,
   AcceptMinistryInvitationInput,
   DeclineChurchInvitationInput,
   DeclineChurchInvitationResult,
@@ -64,6 +65,11 @@ import { runOperatorCommand } from '@/scripts/operator';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  buildAvailabilityCheckManager,
+  seedAskableSchedule,
+} from '@/tests/test-support/asking-schedule';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -133,20 +139,19 @@ class FailOnceAfterCheckpointThreeRepository implements RedemptionRepository {
 
   async lockInvitedMinistries(
     input: LockInvitedMinistriesInput,
-  ): Promise<void> {
+  ): Promise<MinistryId[]> {
     return this.delegate.lockInvitedMinistries(input);
   }
 
   async acceptPendingMinistryInvitation(
     input: AcceptMinistryInvitationInput,
-  ): Promise<VolunteerId> {
-    const volunteerId =
-      await this.delegate.acceptPendingMinistryInvitation(input);
+  ): Promise<AcceptedMinistryGrant> {
+    const grant = await this.delegate.acceptPendingMinistryInvitation(input);
     if (this.failNextAcceptance) {
       this.failNextAcceptance = false;
       throw new Error('Forced checkpoint-three failure.');
     }
-    return volunteerId;
+    return grant;
   }
 
   async declineMinistryInvitation(
@@ -266,6 +271,7 @@ async function createHarness({
     unitOfWork,
     verificationCodeRepository,
     failureLog,
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
     churchRepository,
@@ -276,6 +282,7 @@ async function createHarness({
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
+    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
   });
   app = await createFastify({
     locale: testLocale,
@@ -621,6 +628,61 @@ describe('Church invitation redemption HTTP boundary', () => {
             memberships[0]?.id ?? '',
           ),
         ),
+    ).toEqual([]);
+  });
+
+  it('opens the availability check of a new person joining while the Ministry asks, with no availability_opened', async () => {
+    const schedule = await seedAskableSchedule({
+      db: testDb,
+      churchId: fixture.churchA.id,
+      ministryId: fixture.ministryOneA,
+      roleId: fixture.roleInMinistryOneA,
+      holderUserId: fixture.existingChurchMemberA,
+    });
+    const checkManager = buildAvailabilityCheckManager({
+      db: testDb,
+      notifications,
+    });
+    await checkManager.askSchedule({
+      churchId: ChurchId.from(fixture.churchA.id),
+      ministryId: MinistryId.from(fixture.ministryOneA),
+      cycleId: CycleId.from(schedule.cycle.id),
+    });
+    const invitation = await mintInvitation();
+    await testDb.delete(outboxMessage);
+    const { app } = await createHarness();
+    const url = redemptionUrl({ invitationId: invitation.churchInvitationId });
+    await app.inject({ method: 'POST', url: `${url}/code` });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `${url}/redeem`,
+      payload: {
+        name: 'Late Joiner',
+        password: 'correct horse battery staple',
+        code: '123456',
+        idempotencyKey: '44444444-4444-4444-8444-444444444444',
+      },
+    });
+
+    expect(response.json()).toMatchObject({ kind: 'full-success' });
+    const answers = await checkManager.listCycleCheckStatuses({
+      churchId: ChurchId.from(fixture.churchA.id),
+      ministryId: MinistryId.from(fixture.ministryOneA),
+      cycleId: CycleId.from(schedule.cycle.id),
+    });
+    expect(answers.asked).toBe(2);
+    expect(answers.statuses).toContainEqual(
+      expect.objectContaining({
+        volunteerName: 'Late Joiner',
+        state: 'pending',
+        shiftCount: 1,
+      }),
+    );
+    expect(
+      (await testDb.select().from(outboxMessage))
+        .map((row) => row.payload as { kind: string })
+        .filter(({ kind }) => kind === 'availability_opened'),
     ).toEqual([]);
   });
 

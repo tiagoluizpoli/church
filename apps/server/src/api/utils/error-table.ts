@@ -108,6 +108,18 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_invitee_already_ministry_member,
   },
+  ADD_CHURCH_MEMBER_INSTEAD: {
+    status: 409,
+    message: m.error_add_church_member_instead,
+  },
+  ALREADY_MINISTRY_MEMBER: {
+    status: 409,
+    message: m.error_already_ministry_member,
+  },
+  VOLUNTEERS_IN_ANOTHER_CHURCH: {
+    status: 409,
+    message: m.error_volunteers_in_another_church,
+  },
   PENDING_MINISTRY_INVITATION_EXISTS: {
     status: 409,
     message: m.error_pending_ministry_invitation_exists,
@@ -189,6 +201,16 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {
   SWAP_REQUEST_NOT_OPEN: {
     status: 409,
     message: m.error_swap_request_not_open,
+  },
+  // Takes `{ min }`, so domainErrorMessage renders it; the table entry only gives the status.
+  SWAP_REQUEST_REASON_TOO_SHORT: {
+    status: 400,
+    message: m.error_swap_request_reason_too_short_generic,
+  },
+  UNDO_WINDOW_CLOSED: { status: 409, message: m.error_undo_window_closed },
+  SWAP_REQUEST_CHANGED: {
+    status: 409,
+    message: m.error_swap_request_changed,
   },
   // Takes `{ max }`, so domainErrorMessage renders it; the table entry only gives the status.
   SWAP_REQUEST_NOTE_TOO_LONG: {

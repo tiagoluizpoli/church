@@ -49,16 +49,8 @@ export interface DashboardAssignmentItem {
   endTime: string;
   status: 'pending';
   timingState: 'in_progress' | 'upcoming';
-}
-
-export interface DashboardAssignmentGroup {
-  eventId: string;
-  eventTitle: string;
-  ministryId: string;
-  ministryName: string;
-  eventStart: string;
-  hasPendingResponse: boolean;
-  assignments: DashboardAssignmentItem[];
+  /** An open Swap request is waiting on the Ministry leader. */
+  swapRequested: boolean;
 }
 
 export interface DashboardMinistryOption {
@@ -66,11 +58,22 @@ export interface DashboardMinistryOption {
   name: string;
 }
 
-export interface DashboardNextAssignment extends DashboardAssignmentItem {
+/** An upcoming Shift of the volunteer's, with its Event and Ministry. */
+export interface DashboardUpcomingAssignment extends DashboardAssignmentItem {
   eventId: string;
   eventTitle: string;
   ministryId: string;
   ministryName: string;
+}
+
+/** A Shift as a month's detail lists it. */
+export interface DashboardMonthShift {
+  assignmentId: string;
+  eventTitle: string;
+  startTime: Instant;
+  endTime: Instant;
+  roleName: string;
+  sectorName: string;
 }
 
 /** Published Assignments whose Shift starts in one Church month. */
@@ -78,11 +81,22 @@ export interface DashboardServingMonth {
   /** First day of the month. */
   month: CalendarDay;
   served: number;
+  /** The served shifts behind the count, earliest first. */
+  shifts: DashboardMonthShift[];
+}
+
+/** Shifts still ahead in one Church month. */
+export interface DashboardScheduledMonth {
+  /** First day of the month. */
+  month: CalendarDay;
+  /** Earliest first. */
+  shifts: DashboardMonthShift[];
 }
 
 export interface VolunteerDashboard {
-  nextAssignment: DashboardNextAssignment | null;
-  upcomingAssignmentGroups: DashboardAssignmentGroup[];
+  nextAssignment: DashboardUpcomingAssignment | null;
+  /** The first upcoming Shifts (capped), earliest first; the next one included. */
+  upcomingAssignments: DashboardUpcomingAssignment[];
   unreadNotificationCount: number;
   /** The caller's own latest member Notifications (User + Active Church). */
   notificationPreview: Notification[];
@@ -90,6 +104,8 @@ export interface VolunteerDashboard {
   ministryOptions: DashboardMinistryOption[];
   /** The latest months up to the Church's current one, oldest first. */
   servingHistory: DashboardServingMonth[];
+  /** Every month from the current one holding a Shift not yet started, oldest first. */
+  scheduledByMonth: DashboardScheduledMonth[];
 }
 
 export interface VolunteerScheduleAssignment {
@@ -147,7 +163,9 @@ export interface VolunteerPublishedSchedule {
 
 export interface MinistryScheduleRow {
   shiftId: string;
-  shiftLabel: string;
+  sectorId: string;
+  /** The Shift's own label; null when unlabelled (the client shows its time). */
+  shiftLabel: string | null;
   shiftStart: string;
   shiftEnd: string;
   sectorName: string;
@@ -156,6 +174,10 @@ export interface MinistryScheduleRow {
   cancelled: boolean;
   /** Absent for an unfilled place ('Open'). */
   volunteerDisplayName?: string;
+  /** The caller holds this place. */
+  isYou: boolean;
+  /** Present only on the caller's own places, to link to the Assignment. */
+  assignmentId?: string;
 }
 
 export interface MinistryScheduleEvent {
@@ -175,6 +197,37 @@ export interface MinistrySchedule {
   cycleName: string;
   published: boolean;
   events: MinistryScheduleEvent[];
+  counts: MinistryScheduleCounts;
+  options: MinistryScheduleOptions;
+}
+
+/** The assembled full schedule and what its filters need to read. */
+export interface FilterMinistryScheduleInput {
+  events: MinistryScheduleEvent[];
+  /** Each listed Event's Assignments, for the name search. */
+  eventData: {
+    event: { id: unknown };
+    assignments: { volunteerId: unknown }[];
+  }[];
+  volunteerNames: Map<string, string | undefined>;
+  filters?: MinistryScheduleFilters;
+}
+
+/** What the filters can pick, over the whole schedule. */
+export interface MinistryScheduleOptions {
+  dates: { eventId: string; title: string; start: string }[];
+  sectors: { id: string; name: string }[];
+}
+
+/** The full schedule's header figures, counted over the listed Events. */
+export interface MinistryScheduleCounts {
+  /** Places the caller holds. */
+  yourShifts: number;
+  events: number;
+  /** Open places on Shifts that are neither cancelled nor started. */
+  openPlaces: number;
+  /** Distinct Volunteers holding a place. */
+  people: number;
 }
 
 export interface AssignmentRosterGroup {
@@ -197,15 +250,26 @@ export interface AssignmentDetail {
   roleName: string;
   leaderName: string | null;
   roster: AssignmentRosterGroup[];
+  /** A cover took the caller off: the spot their request recorded, read-only until the Shift ends. */
+  leftSchedule: boolean;
   /** The caller's own latest Swap request on this Assignment; null is "none". */
   swapRequest: {
     id: string;
     /** `open` past the Shift's start already reads as `expired`. */
     status: 'open' | 'withdrawn' | 'covered' | 'kept' | 'expired';
+    /** The required reason; the field keeps its old name. */
     note: string | null;
     reply: string | null;
     raisedAt: Instant;
+    /** When the Assignment's latest kept request was kept, so a new ask can say so. */
+    keptAt: Instant | null;
   } | null;
+}
+
+export interface FindCoveredSpotInput {
+  churchId: ChurchId;
+  assignmentId: AssignmentId;
+  userId: UserId;
 }
 
 export interface GetAssignmentDetailInput {
@@ -224,7 +288,7 @@ export interface VolunteerAvailabilityCheckSummary {
   ministryName: string;
   state: AvailabilityCheckState;
   confirmedAt?: Instant;
-  /** Answerable Shifts only: unpublished and not yet ended. */
+  /** Answerable Shifts only, while any are; otherwise every Shift of the check. */
   totalShiftCount: number;
   unavailableShiftCount: number;
 }
@@ -240,8 +304,18 @@ export interface VolunteerCheckShift {
   endTime: Instant;
   label?: string;
   available: boolean;
-  /** The Volunteer can still change this answer: open check, unpublished and not ended. */
+  /**
+   * The Volunteer can still change this answer: open check, not ended, and
+   * unpublished, or published with an unfilled spot for a not-confirmed check.
+   */
   answerable: boolean;
+}
+
+/** A check Shift before day grouping decides whether it is answerable. */
+export interface UngroupedCheckShift
+  extends Omit<VolunteerCheckShift, 'answerable'> {
+  /** Unfilled spot, not started: keeps a published Shift open to a not-confirmed check. */
+  openSpot: boolean;
 }
 
 export interface VolunteerCheckDay {
@@ -335,6 +409,17 @@ export interface GetMinistryScheduleInput {
   cycleId: CycleId;
   volunteerId: VolunteerId;
   churchId: ChurchId;
+  filters?: MinistryScheduleFilters;
+}
+
+/** Narrow the full schedule; counts and options always cover all of it. */
+export interface MinistryScheduleFilters {
+  eventId?: string;
+  sectorId?: string;
+  /** Only the Events where the caller holds a place. */
+  mine?: boolean;
+  /** Part of a serving Volunteer's name, case and accents ignored. */
+  search?: string;
 }
 
 export interface IVolunteerManager {
@@ -362,29 +447,10 @@ export interface IVolunteerManager {
   ): Promise<VolunteerAvailabilityCheckDetail>;
 }
 
-export interface DashboardAssignmentGroupDraft {
-  eventId: string;
-  eventTitle: string;
-  ministryId: string;
-  ministryName: string;
-  eventStart: string;
-  items: DashboardAssignmentItem[];
-}
-
 export interface InCancelledScopeInput {
   /** The Assignment's or Shift's Event with its blocks; absent reads as live. */
   group: EventWithEventTimeBlocks | undefined;
   eventTimeBlockId: EventTimeBlockId;
-}
-
-export interface CompareTextInput {
-  left: string;
-  right: string;
-}
-
-export interface CapUpcomingAssignmentsInput {
-  groups: DashboardAssignmentGroup[];
-  limit: number;
 }
 
 export interface ServingMonthsInput {
@@ -395,12 +461,6 @@ export interface ServingMonthsInput {
 export interface RequirementCoverageInput {
   requirement: ShiftRequirement;
   assignments: Assignment[];
-}
-
-export interface ScheduleShiftLabelInput {
-  label?: string;
-  startTime: Instant;
-  endTime: Instant;
 }
 
 export interface GetOwnedCheckContextInput extends GetAvailabilityCheckInput {

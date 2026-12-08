@@ -4,7 +4,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { invitationListQueryKey } from '@/features/invitations/invitation-queries';
 import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.schemas';
+import { DEFAULT_CHURCH_ID } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -15,6 +17,7 @@ const listMinistries = vi.fn();
 const listMinistryRoles = vi.fn();
 const mintMinistryInvitation = vi.fn();
 const mintAdminInvitation = vi.fn();
+const getMinistry = vi.fn();
 const toastSuccess = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
@@ -25,6 +28,12 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     listMinistries: (...args: unknown[]) => listMinistries(...args),
     listMinistryRoles: (...args: unknown[]) => listMinistryRoles(...args),
+    getMinistry: (...args: unknown[]) => getMinistry(...args),
+    listSectors: async () => ({ sectors: [] }),
+    listMinistryMembers: async () => ({
+      items: [],
+      counts: { total: 0, leaders: 0, volunteers: 0 },
+    }),
     mintMinistryInvitation: (...args: unknown[]) =>
       mintMinistryInvitation(...args),
   },
@@ -71,7 +80,9 @@ const ROLES: Record<string, { id: string; name: string }[]> = {
     { id: 'r-drums', name: 'Drums' },
   ],
   'm-kids': [],
+  'm-youth': [{ id: 'r-teacher', name: 'Teacher' }],
 };
+const YOUTH = { id: 'm-youth', name: 'Youth' };
 
 function signInAs(capabilities: GetCallerCapabilities200) {
   getCallerCapabilities.mockResolvedValue(capabilities);
@@ -96,7 +107,7 @@ function refusal(status: number, data: Record<string, unknown>) {
 async function openInvite() {
   const user = userEvent.setup();
   const { queryClient } = renderRoute({
-    initialPath: '/app/invitations',
+    initialPath: '/app/people/invitations',
     churchTimezone: 'UTC',
   });
   await user.click(
@@ -106,6 +117,30 @@ async function openInvite() {
     name: m.invitations_invite_title(),
   });
   return { user, dialog, queryClient };
+}
+
+/** The Ministry's Membros tab opens the dialog with that Ministry filled in. */
+async function openInviteFromMinistry(ministry: { id: string; name: string }) {
+  offerMinistries([WORSHIP, ministry]);
+  getMinistry.mockResolvedValue({ ...ministry, defaultDirection: 'forward' });
+  const user = userEvent.setup();
+  const { queryClient } = renderRoute({
+    initialPath: `/app/ministries/${ministry.id}/members`,
+    churchTimezone: 'UTC',
+  });
+  await user.click(
+    await screen.findByRole('button', { name: m.invitations_invite_open() }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: m.invitations_invite_title(),
+  });
+  return { user, dialog, queryClient };
+}
+
+function ministryPicker(dialog: HTMLElement) {
+  return within(dialog).getByRole('combobox', {
+    name: m.invitations_invite_ministry_label(),
+  });
 }
 
 interface ChooseMinistryInput {
@@ -139,6 +174,44 @@ beforeEach(() => {
 });
 
 describe('Invite dialog', () => {
+  it('invites to the Church, describing each way in, with a Ministry only for a Volunteer or leader', async () => {
+    const { user, dialog } = await openInvite();
+
+    expect(dialog).toHaveAccessibleName('Convidar pessoa para a igreja');
+    expect(dialog).toHaveAccessibleDescription(
+      'A pessoa recebe o convite por e-mail e informa o próprio nome ao entrar. Voluntários e líderes já entram em um ministério.',
+    );
+    const joinsAs = within(dialog).getByRole('radiogroup', {
+      name: 'Entra como',
+    });
+    const choices = within(joinsAs).getAllByRole('radio');
+    expect(
+      choices.map((choice) => choice.getAttribute('aria-checked')),
+    ).toEqual(['true', 'false', 'false']);
+    expect(choices[0]).toHaveAccessibleName('Voluntário');
+    expect(choices[0]).toHaveAccessibleDescription(
+      'Serve nas escalas de um ministério, nas funções que você marcar.',
+    );
+    expect(choices[1]).toHaveAccessibleName('Líder do ministério');
+    expect(choices[1]).toHaveAccessibleDescription(
+      'Monta as escalas e cuida das pessoas de um ministério.',
+    );
+    expect(choices[2]).toHaveAccessibleName('Administrador');
+    expect(choices[2]).toHaveAccessibleDescription(
+      'Cuida de toda a igreja, sem precisar de um ministério.',
+    );
+    expect(ministryPicker(dialog)).toBeVisible();
+
+    await user.click(choices[2]);
+
+    expect(dialog).toHaveAccessibleName('Convidar pessoa para a igreja');
+    expect(
+      within(dialog).queryByRole('combobox', {
+        name: m.invitations_invite_ministry_label(),
+      }),
+    ).toBeNull();
+  });
+
   it('shows a skeleton while the Roles first load, then keeps them during a refetch', async () => {
     let release: (value: unknown) => void = () => undefined;
     listMinistryRoles.mockReturnValueOnce(
@@ -216,11 +289,10 @@ describe('Invite dialog', () => {
     offerMinistries([WORSHIP]);
     const { user, dialog } = await openInvite();
 
+    expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(
-      within(dialog).queryByRole('radio', {
-        name: m.ministry_invitation_access_leader(),
-      }),
-    ).toBeNull();
+      within(dialog).getByText(m.ministry_add_member_as_volunteer()),
+    ).toBeVisible();
     await user.type(
       within(dialog).getByLabelText(m.invitations_invite_email_label()),
       'bia@example.com',
@@ -256,7 +328,9 @@ describe('Invite dialog', () => {
     await chooseMinistry({ user, dialog, name: 'Kids' });
 
     expect(
-      await within(dialog).findByText(m.invitations_invite_no_roles()),
+      await within(dialog).findByText(m.ministry_add_member_no_roles(), {
+        exact: false,
+      }),
     ).toBeVisible();
     const rolesLink = within(dialog).getByRole('link', {
       name: new RegExp(m.invitations_invite_add_role()),
@@ -276,7 +350,7 @@ describe('Invite dialog', () => {
 
     await user.click(
       within(dialog).getByRole('radio', {
-        name: m.ministry_invitation_access_leader(),
+        name: m.invitations_invite_as_leader(),
       }),
     );
     await user.click(
@@ -291,6 +365,39 @@ describe('Invite dialog', () => {
         roleIds: [],
       }),
     );
+  });
+
+  it('takes focus to the first field a send refused, so a phone shows what to fix', async () => {
+    const { user, dialog } = await openInvite();
+    const email = within(dialog).getByLabelText(
+      m.invitations_invite_email_label(),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+    await waitFor(() => expect(email).toHaveFocus());
+
+    await user.type(email, 'ana@example.com');
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+    await waitFor(() => expect(ministryPicker(dialog)).toHaveFocus());
+
+    await chooseMinistry({ user, dialog, name: 'Worship' });
+    const singer = await within(dialog).findByRole('checkbox', {
+      name: 'Singer',
+    });
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+    await waitFor(() => expect(singer).toHaveFocus());
+    expect(mintMinistryInvitation).not.toHaveBeenCalled();
   });
 
   it('explains no active Ministry, with the Create Ministry shortcut for admins only, and refreshes on return', async () => {
@@ -389,7 +496,8 @@ describe('Invite dialog', () => {
     ).toHaveValue('ana@example.com');
   });
 
-  it('translates an already-member refusal', async () => {
+  it('translates an already-member refusal and scrolls it into view', async () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
     mintMinistryInvitation.mockRejectedValue(
       refusal(409, { error: 'INVITEE_ALREADY_MINISTRY_MEMBER', message: 'x' }),
     );
@@ -413,6 +521,40 @@ describe('Invite dialog', () => {
         m.error_invitee_already_ministry_member(),
       ),
     ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        scrollIntoView.mock.contexts.filter((element) =>
+          dialog.contains(element as Node),
+        ),
+      ).toEqual([within(dialog).getByRole('alert')]),
+    );
+    scrollIntoView.mockRestore();
+  });
+
+  it('tells that an existing Church Member is added, not invited', async () => {
+    mintMinistryInvitation.mockRejectedValue(
+      refusal(409, { error: 'ADD_CHURCH_MEMBER_INSTEAD', message: 'x' }),
+    );
+    const { user, dialog } = await openInvite();
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'member@example.com',
+    );
+    await chooseMinistry({ user, dialog, name: 'Worship' });
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Singer' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        'Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.',
+      ),
+    ).toBeVisible();
   });
 
   it('invites an Admin by email alone, dropping Ministry and Roles chosen before switching', async () => {
@@ -433,7 +575,7 @@ describe('Invite dialog', () => {
     );
 
     expect(
-      screen.getByRole('dialog', { name: m.invitations_invite_admin_title() }),
+      screen.getByRole('dialog', { name: m.invitations_invite_title() }),
     ).toBeVisible();
     expect(
       within(dialog).queryByRole('combobox', {
@@ -528,5 +670,146 @@ describe('Invite dialog', () => {
         name: m.invitations_invite_as_admin(),
       }),
     ).toBeNull();
+  });
+  it('opens with the given Ministry chosen and its Roles offered, and invites into it', async () => {
+    const { user, dialog, queryClient } = await openInviteFromMinistry(YOUTH);
+    const convites = invitationListQueryKey({ churchId: DEFAULT_CHURCH_ID });
+    queryClient.setQueryData(convites, { pages: [], pageParams: [] });
+
+    await waitFor(() =>
+      expect(ministryPicker(dialog)).toHaveTextContent('Youth'),
+    );
+    // Inviting an Admin drops the Ministry, so a Ministry's page never offers it.
+    expect(
+      within(dialog).queryByRole('radio', {
+        name: m.invitations_invite_as_admin(),
+      }),
+    ).toBeNull();
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'dani@example.com',
+    );
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Teacher' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mintMinistryInvitation).toHaveBeenCalledWith('m-youth', {
+      email: 'dani@example.com',
+      ministryAccessLevel: 'volunteer',
+      roleIds: ['r-teacher'],
+    });
+    // Pessoas → Convites shows the new row on its next visit.
+    expect(queryClient.getQueryState(convites)?.isInvalidated).toBe(true);
+  });
+
+  it('lets an admin choose the level for the given Ministry', async () => {
+    const { user, dialog } = await openInviteFromMinistry(YOUTH);
+    await waitFor(() =>
+      expect(ministryPicker(dialog)).toHaveTextContent('Youth'),
+    );
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'eva@example.com',
+    );
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: m.invitations_invite_as_leader(),
+      }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(mintMinistryInvitation).toHaveBeenCalledWith('m-youth', {
+        email: 'eva@example.com',
+        ministryAccessLevel: 'leader',
+        roleIds: [],
+      }),
+    );
+  });
+
+  it('chooses the given Ministry for a leader of several, offering Volunteer only', async () => {
+    signInAs(callerCapabilitiesFixture({ ledMinistries: 2 }));
+    const { user, dialog } = await openInviteFromMinistry(YOUTH);
+
+    await waitFor(() =>
+      expect(ministryPicker(dialog)).toHaveTextContent('Youth'),
+    );
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'fabi@example.com',
+    );
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Teacher' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(mintMinistryInvitation).toHaveBeenCalledWith('m-youth', {
+        email: 'fabi@example.com',
+        ministryAccessLevel: 'volunteer',
+        roleIds: ['r-teacher'],
+      }),
+    );
+  });
+
+  it('keeps a Ministry changed in the dialog after a failed send, and chooses the given one again on reopening', async () => {
+    mintMinistryInvitation.mockRejectedValue(
+      refusal(409, { error: 'INVITEE_ALREADY_MINISTRY_MEMBER', message: 'x' }),
+    );
+    const { user, dialog } = await openInviteFromMinistry(YOUTH);
+    await waitFor(() =>
+      expect(ministryPicker(dialog)).toHaveTextContent('Youth'),
+    );
+    await user.type(
+      within(dialog).getByLabelText(m.invitations_invite_email_label()),
+      'gil@example.com',
+    );
+    await chooseMinistry({ user, dialog, name: 'Worship' });
+    await user.click(
+      await within(dialog).findByRole('checkbox', { name: 'Singer' }),
+    );
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_invite_submit(),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        m.error_invitee_already_ministry_member(),
+      ),
+    ).toBeVisible();
+    expect(ministryPicker(dialog)).toHaveTextContent('Worship');
+    expect(
+      within(dialog).getByRole('checkbox', { name: 'Singer' }),
+    ).toBeChecked();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(
+      screen.getByRole('button', { name: m.invitations_invite_open() }),
+    );
+    const reopened = await screen.findByRole('dialog', {
+      name: m.invitations_invite_title(),
+    });
+    expect(ministryPicker(reopened)).toHaveTextContent('Youth');
+    expect(
+      await within(reopened).findByRole('checkbox', { name: 'Teacher' }),
+    ).not.toBeChecked();
   });
 });

@@ -44,14 +44,20 @@ describe('ChurchLogoTile', () => {
     expect(screen.getByTestId('church-logo-tile')).toHaveClass('h-9');
   });
 
-  it("shows the Church's initials on a neutral surface when it has no logo", () => {
+  it("shows the Church's initials on the brand tint when it has no logo", () => {
     render(
       <ChurchLogoTile name="Igreja Semente" logoUrl={null} size="mobile" />,
     );
 
     const tile = screen.getByRole('img', { name: 'Igreja Semente' });
     expect(tile).toHaveTextContent('IS');
-    expect(tile).toHaveClass('bg-muted', 'aspect-square', 'radius-control');
+    // DESIGN.md's avatar fallback: a primary/12 tint with primary text.
+    expect(tile).toHaveClass(
+      'bg-primary/12',
+      'text-primary',
+      'aspect-square',
+      'radius-control',
+    );
     expect(screen.queryByRole('img', { name: /logo/i })).toBeNull();
     expect(tile.querySelector('img')).toBeNull();
   });

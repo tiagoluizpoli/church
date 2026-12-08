@@ -1,7 +1,7 @@
 {
   "name": "church",
   "private": true,
-  "version": "0.1.0-rc.4",
+  "version": "0.1.0-rc.5",
   "workspaces": {
     "packages": [
       "apps/server",
@@ -49,7 +49,7 @@
     "db:init": "bun run --cwd apps/server db:init-system",
     "db:clean": "turbo -F @church/db db:clean",
     "db:reseed:dev": "bun run --cwd apps/server db:reseed:dev",
-    "lint": "bun run lint:files -- . && bun run validate:workspace-scope && bun run validate:test-placement && bun run validate:i18n-parity && bun run validate:named-parameters && bun run validate:server-types && bun run validate:web-types && bun run validate:journey-map && bun run validate:e2e-lanes && bun run validate:presentation-text && bun run validate:date-time-seam && bun run validate:bun-version && bun run validate:constitution-version && bun run validate:list-order",
+    "lint": "bun run lint:files -- . && bun run validate:workspace-scope && bun run validate:test-placement && bun run validate:i18n-parity && bun run validate:named-parameters && bun run validate:server-types && bun run validate:web-types && bun run validate:journey-map && bun run validate:e2e-lanes && bun run validate:presentation-text && bun run validate:date-time-seam && bun run validate:bun-version && bun run validate:constitution-version && bun run validate:list-order && bun run validate:english-identifiers",
     "validate:i18n-parity": "bun tooling/validation/i18n-parity.ts",
     "validate:workspace-scope": "bun tooling/validation/workspace-scope-guard.ts",
     "lint:files": "biome check --no-errors-on-unmatched --files-ignore-unknown=true",
@@ -79,6 +79,7 @@
     "validate:presentation-text": "bun tooling/validation/presentation-text-guard.ts",
     "validate:server-types": "bun tooling/validation/server-types-guard.ts --fail",
     "validate:web-types": "bun tooling/validation/web-types-guard.ts",
+    "validate:english-identifiers": "bun tooling/validation/english-identifiers-guard.ts",
     "validate:api-generated": "bun tooling/validation/api-generated-guard.ts",
     "validate:journey-map": "bun tooling/validation/journey-map-guard.ts",
     "validate:e2e-lanes": "bun tooling/validation/e2e-lanes-guard.ts",
@@ -91,6 +92,7 @@
     "wrapper:cleanup": "bun tooling/wrapper/cleanup.ts",
     "hosts:check": "bun tooling/hosts/check.ts",
     "perf:sign-in": "bun tooling/perf/sign-in.ts",
+    "screenshot": "bun tooling/screenshot/persona-screenshot.ts",
     "validate:bundle-budget": "bun tooling/validation/bundle-budget.ts",
     "validate:dev-module-cap": "bun tooling/validation/dev-module-cap.ts",
     "validate:affected": "bun tooling/validation/affected.ts",

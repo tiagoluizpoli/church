@@ -5,10 +5,18 @@ Load for frontend or UI work.
 - Follow Bulletproof React: app-level code in `src/app`, feature code in
   `src/features`, shared code below them. Imports flow `shared → features → app`.
 - Build UI from shadcn components where one exists.
+- A dialog you edit puts long content in the shared `DialogBody` and its actions in
+  `DialogFooter`, so they stay on screen
+  ([Adopt house components on touch](../../.specify/memory/constitution.md#core-rules)).
 - Keep sensitive operations on the server.
 - Select the applicable UI/design skill after identifying the task and targets.
 - The web has no DI: read `appConfig` by direct import from `@church/app-config`.
 - Gate parked UI at the mount point (do not render it), not with CSS.
+- The entry CSS has about 40 bytes of headroom under its 30,000-byte gzip
+  budget (`validate:bundle-budget`): styles one feature uses go in that route's
+  own stylesheet, imported by the route component (precedent:
+  `apps/web/src/features/home/components/home-dash.css`); check with
+  `vite build` and `bun run validate:bundle-budget` before the gate.
 - Component tests flip parked switches by mocking `@church/app-config` with
   `withAllParkedOn`.
 - Component tests pick a Select option with
@@ -29,3 +37,6 @@ Load for frontend or UI work.
   holds the server's stricter rule.
 - A script that runs before the app (`apps/web/index.html`) reads each stored
   value as the app does, and the tests of both cover an invalid stored value.
+- For a visual check, screenshot the owner's running dev server as a seeded
+  persona with `bun run screenshot -- --persona helena [--path /app/…] [--theme dark] [--click <button name>] [--base-url <url>]`
+  (prints the saved PNG paths); never start the dev server for it.

@@ -5,6 +5,7 @@ import type {
   ListMemberNotificationsInput,
   MarkMemberNotificationReadInput,
   MemberNotificationPage,
+  NotificationMinistryOption,
 } from '../domain/contracts/application/notification-manager';
 import type { NotificationRepository } from '../domain/contracts/infrastructure/notification.repository';
 import type { NotificationOwner } from '../domain/entities/notification';
@@ -22,21 +23,24 @@ export class DbNotificationManager implements INotificationManager {
   }
 
   async list({
-    userId,
-    churchId,
-    cursor,
     limit,
+    ...input
   }: ListMemberNotificationsInput): Promise<MemberNotificationPage> {
+    const { userId, churchId } = input;
     const [page, unreadCount] = await Promise.all([
       this.notificationRepository.list({
-        userId,
-        churchId,
-        cursor,
+        ...input,
         limit: limit ?? this.defaultPageSize,
       }),
       this.notificationRepository.countUnread({ userId, churchId }),
     ]);
     return { ...page, unreadCount };
+  }
+
+  listMinistryOptions(
+    input: NotificationOwner,
+  ): Promise<NotificationMinistryOption[]> {
+    return this.notificationRepository.listMinistryOptions(input);
   }
 
   async markRead(input: MarkMemberNotificationReadInput): Promise<void> {

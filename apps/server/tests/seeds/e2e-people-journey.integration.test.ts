@@ -92,6 +92,25 @@ describe('people-journey E2E journey recipe', () => {
     expect(leaderAccess?.role).toBe('member');
   });
 
+  it('seeds a Church Member in no Ministry yet, for the Membros add', async () => {
+    const journey = await load({ journeyKey: 'alpha' });
+    const { newcomer } = journey.personas;
+
+    expect(
+      await membershipOf({ journey, userId: newcomer.userId }),
+    ).toBeUndefined();
+    const [access] = await testDb
+      .select({ role: member.role })
+      .from(member)
+      .where(
+        and(
+          eq(member.organizationId, journey.church.id),
+          eq(member.userId, newcomer.userId),
+        ),
+      );
+    expect(access?.role).toBe('member');
+  });
+
   it('gives each journey key its own Church, and a retry the same one', async () => {
     const first = await load({ journeyKey: 'alpha' });
     const other = await load({ journeyKey: 'beta' });

@@ -1,24 +1,19 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  type PrecedenceAnswer,
-  PrecedenceAnswerRadios,
-} from './precedence-answer-radios';
+import { PrecedenceAnswerRadios } from './precedence-answer-radios';
 import { RetryAlert } from './retry-alert';
+import type {
+  ChangeInput,
+  TemplatePrecedenceListProps,
+} from './template-precedence-list.types';
 import { templatePrecedencesQueryKey } from './template-query-keys';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminApi } from '@/utils/api-instances';
 
-export interface TemplatePrecedenceListProps {
-  templateId: string;
-}
-
-interface ChangeInput {
-  otherTemplateId: string;
-  answer: PrecedenceAnswer;
-}
+export type { TemplatePrecedenceListProps } from './template-precedence-list.types';
 
 /** The template's stored precedences; each answer changes on its own, without editing either template. The surrounding dialog carries the title. */
 export function TemplatePrecedenceList({
@@ -53,7 +48,7 @@ export function TemplatePrecedenceList({
             {m.event_templates_precedences_empty()}
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="dialog-list-fade space-y-3 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
             {query.data.precedences.map((precedence) => (
               <li
                 key={precedence.otherTemplateId}

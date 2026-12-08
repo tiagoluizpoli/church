@@ -18,6 +18,7 @@ import type {
   IMinistryInvitationManager,
   IMinistryManager,
   IMinistryMembershipManager,
+  IMinistryMembersListManager,
   IMinistryRoleManager,
   INotificationManager,
   IOutboxDrainer,
@@ -35,6 +36,7 @@ import type {
   ISetupProgressManager,
   ISwapRequestListManager,
   ISwapRequestManager,
+  IUndoWindows,
   IUsualSetupManager,
   IVolunteerManager,
   IVolunteerTransferManager,
@@ -61,6 +63,7 @@ import type {
   InvitationVerificationCodeRepository,
   MinistryInvitationRepository,
   MinistryMembershipRepository,
+  MinistryMembersRepository,
   MinistryParticipationRepository,
   MinistryRepository,
   NotificationRepository,
@@ -129,6 +132,7 @@ export interface CompositionRootDependencies {
   notificationRepository: NotificationRepository;
   invitationListRepository: InvitationListRepository;
   peopleListRepository: PeopleListRepository;
+  ministryMembersRepository: MinistryMembersRepository;
   setupProgressRepository: SetupProgressRepository;
   churchAccessRepository: ChurchAccessRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
@@ -173,6 +177,9 @@ export interface CompositionRootDependencies {
   redemptionManager: IRedemptionManager;
   volunteerTransferManager: IVolunteerTransferManager;
   outboxDrainer: IOutboxDrainer;
+  /** The shared undo window (UI: Desfazer) every undoable action holds its
+   * Notifications under and its undo endpoint cancels. */
+  undoWindows: IUndoWindows;
   prepareManager: IPrepareManager;
   usualSetupManager: IUsualSetupManager;
   scheduleBuilderReader: IScheduleBuilderReader;
@@ -185,6 +192,7 @@ export interface CompositionRootDependencies {
   notificationManager: INotificationManager;
   invitationListManager: IInvitationListManager;
   peopleListManager: IPeopleListManager;
+  ministryMembersListManager: IMinistryMembersListManager;
   setupProgressManager: ISetupProgressManager;
   churchAccessManager: IChurchAccessManager;
   churchSettingsManager: IChurchSettingsManager;

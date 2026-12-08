@@ -1,6 +1,23 @@
-import { ministryInvitation, outboxMessage } from '@church/db';
+import {
+  ministryInvitation,
+  notification,
+  outboxInvitationSubject,
+  outboxMessage,
+} from '@church/db';
 import { fromDate, toDate } from '@church/time';
-import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { ChurchId } from '../../domain/branded-ids';
 import type {
   EmailDestination,
@@ -11,9 +28,11 @@ import type {
   ChannelOutcomes,
   ChurchBootstrapOutboxMessage,
   ClaimPendingOutboxMessagesInput,
+  DeleteSentOutboxMessagesInput,
   EnqueueNotificationOutboxMessageInput,
   FindLatestOutboxStatusForMinistryInvitationInput,
   FindOutboxEmailDeliveryInput,
+  HeldOutboxRow,
   MarkOutboxMessageFailedInput,
   MarkOutboxMessageSentInput,
   NotificationOutboxMessage,
@@ -25,6 +44,7 @@ import type {
   RecordOutboxEmailDeliveredInput,
   RecordOutboxEmailDestinationConfirmedInput,
   RecordOutboxEmailPreparedInput,
+  UndoKeyRowsInput,
 } from '../../domain/contracts/infrastructure/outbox.repository';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
@@ -172,15 +192,66 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   async enqueueNotification(
     input: EnqueueNotificationOutboxMessageInput,
   ): Promise<void> {
-    const { churchId, payload, correlationId, scheduledFor, tx } = input;
+    const { churchId, payload, correlationId, scheduledFor, undoKey, tx } =
+      input;
     await getClient({ db: this.db, tx }).insert(outboxMessage).values({
       churchId,
       kind: 'notification',
       payload,
       correlationId,
       scheduledFor,
+      undoKey,
       emailDeliveryMode: currentEmailDeliveryMode,
     });
+  }
+
+  async lockByUndoKey(input: UndoKeyRowsInput): Promise<HeldOutboxRow[]> {
+    const { undoKey, tx } = input;
+    // list-order: a row lock; the undo checks every row, in no order
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        id: outboxMessage.id,
+        status: outboxMessage.status,
+        scheduledFor: outboxMessage.scheduledFor,
+      })
+      .from(outboxMessage)
+      .where(eq(outboxMessage.undoKey, undoKey))
+      .for('update');
+    return rows;
+  }
+
+  async deleteSentBefore({
+    sentBefore,
+  }: DeleteSentOutboxMessagesInput): Promise<void> {
+    const db = getClient({ db: this.db });
+    // Platform maintenance across every Church, like the drain's claim.
+    await db
+      .delete(outboxMessage)
+      .where(
+        and(
+          eq(outboxMessage.status, 'sent'),
+          lt(outboxMessage.sentAt, sentBefore),
+          isNull(outboxInvitationSubject(outboxMessage.payload)),
+          notExists(
+            db
+              .select({ id: notification.id })
+              .from(notification)
+              .where(eq(notification.sourceOutboxId, outboxMessage.id)),
+          ),
+        ),
+      );
+  }
+
+  async deletePendingByUndoKey(input: UndoKeyRowsInput): Promise<void> {
+    const { undoKey, tx } = input;
+    await getClient({ db: this.db, tx })
+      .delete(outboxMessage)
+      .where(
+        and(
+          eq(outboxMessage.undoKey, undoKey),
+          eq(outboxMessage.status, 'pending'),
+        ),
+      );
   }
 
   async findEmailDelivery(

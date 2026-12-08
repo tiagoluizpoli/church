@@ -39,6 +39,7 @@ function makeData({ assignments }: MakeDataInput): CycleBuilderQueryData {
       startDate: '2026-08-01',
       endDate: '2026-08-31',
     },
+    volunteers: [],
     roles: [{ id: 'role-1', name: 'Sound' }],
     events: [
       {

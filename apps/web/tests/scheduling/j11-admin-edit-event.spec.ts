@@ -44,8 +44,11 @@ test('J11 admin edit: extend a sent Event and its block, keep the Assignment and
   await page.goto(`/app/cycles/${cycleId}`);
   await page
     .getByRole('button', {
-      name: m.event_edit_preview_action_label({ title: eventTitle }, locale),
+      name: m.row_actions_menu_label({ name: eventTitle }, locale),
     })
+    .click();
+  await page
+    .getByRole('menuitem', { name: m.event_edit_preview_action({}, locale) })
     .click();
   const dialog = page.getByTestId('event-edit-preview');
   await fillTimeOfDayField({

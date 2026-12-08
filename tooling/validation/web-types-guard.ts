@@ -125,7 +125,7 @@ function git({ args }: GitInput): string[] {
     .filter(Boolean);
 }
 
-function readTouched({ baseRef }: BaseRefInput): Set<string> {
+export function readTouched({ baseRef }: BaseRefInput): Set<string> {
   return new Set([
     ...git({ args: ['diff', '--name-only', `${baseRef}...HEAD`] }),
     ...git({ args: ['diff', '--name-only'] }),
@@ -134,12 +134,18 @@ function readTouched({ baseRef }: BaseRefInput): Set<string> {
   ]);
 }
 
-function readBaseBaseline({ baseRef }: BaseRefInput): WebTypesBaseline | null {
+interface BaseBaselineInput extends BaseRefInput {
+  path: string;
+}
+
+/** A baseline file as it was at the merge base; null when it did not exist. */
+export function readBaseBaseline<T>({
+  baseRef,
+  path,
+}: BaseBaselineInput): T | null {
   const [mergeBase] = git({ args: ['merge-base', baseRef, 'HEAD'] });
-  const content = mergeBase
-    ? getFileAtRef({ path: BASELINE_PATH, ref: mergeBase })
-    : null;
-  return content ? (JSON.parse(content) as WebTypesBaseline) : null;
+  const content = mergeBase ? getFileAtRef({ path, ref: mergeBase }) : null;
+  return content ? (JSON.parse(content) as T) : null;
 }
 
 if (import.meta.main) {
@@ -157,7 +163,10 @@ if (import.meta.main) {
     baseline: existsSync(baselineFile)
       ? (JSON.parse(readFileSync(baselineFile, 'utf8')) as WebTypesBaseline)
       : {},
-    baseBaseline: readBaseBaseline({ baseRef }),
+    baseBaseline: readBaseBaseline<WebTypesBaseline>({
+      baseRef,
+      path: BASELINE_PATH,
+    }),
     touched: readTouched({ baseRef }),
   });
   if (failures.length > 0) {

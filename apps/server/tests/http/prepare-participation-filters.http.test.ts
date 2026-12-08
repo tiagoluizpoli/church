@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
-import { event, eventTimeBlock } from '@church/db';
-import { eq, inArray } from 'drizzle-orm';
+import { event, eventTimeBlock, ministryParticipation } from '@church/db';
+import { fromDate } from '@church/time';
+import { eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -10,9 +11,15 @@ import {
   it,
   vi,
 } from 'vitest';
+import { ChurchId, EventId, MinistryId } from '@/domain/branded-ids';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/infrastructure/repositories/drizzle-transaction-context';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildSector } from '@/seeds/builders/ministry';
+import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
 import {
   createSchedulingManagers,
   seedInclusion,
@@ -31,6 +38,7 @@ import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -44,9 +52,13 @@ const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = { decideManageMinistry: vi.fn() };
 
 let app: FastifyTypedInstance;
+let participationReader: ReturnType<
+  typeof createSchedulingManagers
+>['participationModules']['participationReader'];
 
 beforeAll(async () => {
   const managers = createSchedulingManagers();
+  participationReader = managers.participationModules.participationReader;
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -182,7 +194,7 @@ async function seedCycle() {
     included: false,
     headcount: false,
   });
-  return { cycleId: cycle.id, ministryId };
+  return { churchId, cycleId: cycle.id, ministryId, seedBlock };
 }
 
 interface FilteredViewInput {
@@ -326,5 +338,147 @@ describe('GET /prepare/cycles/:cycleId/participation filters', () => {
       query: '&day=2026-09-06&needsAttention=true&q=sunday',
     });
     expect(titles(view)).toEqual(['Sunday Worship']);
+  });
+});
+
+describe('GET /prepare/cycles/:cycleId/participation statements', () => {
+  function viewRequest(scope: Awaited<ReturnType<typeof seedCycle>>) {
+    return {
+      method: 'GET',
+      url: `/api/v1/prepare/cycles/${scope.cycleId}/participation?ministryId=${scope.ministryId}`,
+    } as const;
+  }
+
+  it('costs the same statements for one and several Events', async () => {
+    const scope = await seedCycle();
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [viewRequest(scope)],
+      grow: async () => {
+        for (const day of [13, 20, 27]) {
+          await scope.seedBlock({
+            title: `Sunday ${day}`,
+            start: `2026-09-${day}T12:00:00.000Z`,
+            end: `2026-09-${day}T14:00:00.000Z`,
+            included: true,
+            headcount: true,
+          });
+        }
+      },
+    });
+
+    expect(titles(large[0]?.response.json() ?? { events: [] })).toHaveLength(6);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
+  });
+
+  it('creates every missing participation in one insert, on the read', async () => {
+    const scope = await seedCycle();
+    const addUnplannedEvent = async (day: number) => {
+      const start = fromDate({
+        date: new Date(`2026-09-${day}T12:00:00.000Z`),
+      });
+      const end = fromDate({ date: new Date(`2026-09-${day}T14:00:00.000Z`) });
+      const unplanned = await buildEvent({
+        db: schedulingTestDb,
+        churchId: scope.churchId,
+        cycleId: scope.cycleId,
+        title: `Unplanned ${day}`,
+        start,
+        end,
+        status: 'scheduled',
+      });
+      await buildEventTimeBlock({
+        db: schedulingTestDb,
+        churchId: scope.churchId,
+        eventId: unplanned.id,
+        start,
+        end,
+      });
+    };
+    await addUnplannedEvent(13);
+
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [viewRequest(scope)],
+      grow: async () => {
+        for (const day of [20, 27]) await addUnplannedEvent(day);
+      },
+    });
+
+    expect(titles(large[0]?.response.json() ?? { events: [] })).toHaveLength(6);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
+    const participations = await schedulingTestDb
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(eq(ministryParticipation.ministryId, scope.ministryId));
+    expect(participations).toHaveLength(6);
+  });
+});
+
+describe('create-on-read with two leaders at once', () => {
+  async function lockWaiters(): Promise<number> {
+    const { rows } = await schedulingTestDb.execute<{ waiting: number }>(
+      sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    return rows[0]?.waiting ?? 0;
+  }
+
+  it('gives both the one participation when their reads create it at the same time', async () => {
+    const scope = await seedCycle();
+    const start = fromDate({ date: new Date('2026-09-13T12:00:00.000Z') });
+    const end = fromDate({ date: new Date('2026-09-13T14:00:00.000Z') });
+    const unplanned = await buildEvent({
+      db: schedulingTestDb,
+      churchId: scope.churchId,
+      cycleId: scope.cycleId,
+      title: 'Unplanned 13',
+      start,
+      end,
+      status: 'scheduled',
+    });
+    const input = {
+      churchId: ChurchId.from(scope.churchId),
+      ministryId: MinistryId.from(scope.ministryId),
+      eventIds: [EventId.from(unplanned.id)],
+    };
+
+    // Leader A creates it and holds the transaction open; leader B's insert
+    // then waits on the unique index until A commits.
+    let commitA = () => {};
+    let created = () => {};
+    const aCreated = new Promise<void>((resolve) => {
+      created = resolve;
+    });
+    const inTransaction = (
+      tx: Parameters<Parameters<typeof schedulingTestDb.transaction>[0]>[0],
+    ) => asTxContext(new DrizzleTransactionContext({ tx }));
+    const leaderA = schedulingTestDb.transaction(async (tx) => {
+      const rows = await participationReader.getOrCreateParticipations({
+        ...input,
+        tx: inTransaction(tx),
+      });
+      created();
+      await new Promise<void>((resolve) => {
+        commitA = resolve;
+      });
+      return rows;
+    });
+    await aCreated;
+    const leaderB = schedulingTestDb.transaction((tx) =>
+      participationReader.getOrCreateParticipations({
+        ...input,
+        tx: inTransaction(tx),
+      }),
+    );
+    await expect.poll(lockWaiters, { timeout: 10_000 }).toBeGreaterThan(0);
+    commitA();
+
+    const [rowsA, rowsB] = await Promise.all([leaderA, leaderB]);
+    expect(rowsB.map(({ id }) => id)).toEqual(rowsA.map(({ id }) => id));
+    const stored = await schedulingTestDb
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(eq(ministryParticipation.eventId, unplanned.id));
+    expect(stored).toHaveLength(1);
   });
 });

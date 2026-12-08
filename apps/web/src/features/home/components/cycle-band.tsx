@@ -8,58 +8,44 @@ import {
 } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { Workflow } from 'lucide-react';
+import type {
+  CycleBandProps,
+  CycleLabelProps,
+  CycleTimelineProps,
+  SpanInput,
+} from './cycle-band.types';
 import { AnimatedNumber } from '@/features/home/components/animated-number';
-import type { HomeSectionProps } from '@/features/home/components/home-section-props';
 import { HomeWidget } from '@/features/home/components/home-widget';
 import { useHomeSchedules } from '@/features/home/components/leadership-section';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
-import type { GetCycleAnchors200 } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { adminApi } from '@/utils/api-instances';
 
-interface CycleBandProps extends HomeSectionProps {
-  scope: string;
-  /** Cycle anchors are a ChurchAdmin read; a leader sees the stages only. */
-  showCycles: boolean;
-}
-
 const STAGES = [
   {
     stage: 'to_prepare',
-    fill: 'bg-primary/25',
+    tone: 'notice',
     label: () => m.schedules_to_prepare(),
   },
   {
     stage: 'asking',
-    fill: 'bg-primary/50',
+    tone: 'answer',
     label: () => m.schedules_asking_stage(),
   },
   {
     stage: 'assigning',
-    fill: 'bg-primary/75',
+    tone: 'serve',
     label: () => m.schedules_assigning(),
   },
   {
     stage: 'published',
-    fill: 'bg-primary',
+    tone: 'time',
     label: () => m.schedules_published(),
   },
 ] as const;
-
-type Anchor = NonNullable<GetCycleAnchors200['current']>;
-
-interface CycleTimelineProps {
-  current: Anchor | null;
-  next: Anchor | null;
-  churchDay: CalendarDay;
-}
-
-interface SpanInput {
-  start: CalendarDay;
-  end: CalendarDay;
-}
 
 /**
  * The current and next Cycle on one track that runs from the earlier of the
@@ -195,13 +181,6 @@ function CycleTimeline({ current, next, churchDay }: CycleTimelineProps) {
   );
 }
 
-interface CycleLabelProps {
-  cycle: Anchor;
-  prefix: string;
-  detail: string;
-  alignEnd?: boolean;
-}
-
 function CycleLabel({ cycle, prefix, detail, alignEnd }: CycleLabelProps) {
   return (
     <div className={cn('min-w-0', alignEnd && '@xl:ml-auto @xl:text-right')}>
@@ -255,6 +234,8 @@ export function CycleBand({ showCycles, ...props }: CycleBandProps) {
   return (
     <HomeWidget
       title={m.home_cycle_band()}
+      icon={<Workflow aria-hidden className="size-4" />}
+      tone="agenda"
       action={
         counts ? (
           <span className="text-muted-foreground text-sm">
@@ -284,7 +265,7 @@ export function CycleBand({ showCycles, ...props }: CycleBandProps) {
         ) : null}
         {counts ? (
           <ul className="flex flex-wrap gap-x-0.5 gap-y-3">
-            {STAGES.map(({ stage, fill, label }) => (
+            {STAGES.map(({ stage, tone, label }) => (
               <li
                 key={stage}
                 className="min-w-32 basis-32 transition-[flex-grow] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
@@ -297,9 +278,10 @@ export function CycleBand({ showCycles, ...props }: CycleBandProps) {
                 >
                   <span
                     aria-hidden
+                    data-tone={tone}
                     className={cn(
-                      'block h-2.5',
-                      counts[stage] > 0 ? fill : 'bg-muted',
+                      'radius-check block h-2.5',
+                      counts[stage] > 0 ? 'dash-fill' : 'bg-muted',
                     )}
                   />
                   <span className="flex items-baseline gap-2 px-0.5">

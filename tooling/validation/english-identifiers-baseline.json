@@ -1,0 +1,4 @@
+{
+  "apps/server/src/domain/church-locality.ts": ["bairro"],
+  "packages/i18n/messages/en.json": ["church_settings_address_bairro"]
+}

@@ -230,7 +230,7 @@ describe('preparing beside the retained Schedule list', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('steps over a cancelled block, which the list offers no Abrir for', async () => {
+  it('steps over a cancelled block, which the list offers no eye for', async () => {
     const user = userEvent.setup();
     api.getCycleParticipation.mockResolvedValue({
       dayMarkers: ['2027-01-03'],
@@ -316,7 +316,7 @@ describe('preparing beside the retained Schedule list', () => {
     expect(api.saveEventTimeBlockPreparation).not.toHaveBeenCalled();
   });
 
-  it('opens a block from its row’s Abrir action, the row itself being no click target', async () => {
+  it('opens a block from its row’s eye, the row itself being no click target', async () => {
     const user = userEvent.setup();
     renderRoute({
       initialPath: LIST_PATH,
@@ -330,7 +330,7 @@ describe('preparing beside the retained Schedule list', () => {
     await user.keyboard('{Enter}');
     expect(screen.queryByTestId('prepare-block-panel')).not.toBeInTheDocument();
     const open = within(row).getByRole('link', {
-      name: m.ministries_open_label({ name: 'Sunday · Night' }),
+      name: m.row_actions_view_label({ name: 'Sunday · Night' }),
     });
     open.focus();
     await user.keyboard('{Enter}');

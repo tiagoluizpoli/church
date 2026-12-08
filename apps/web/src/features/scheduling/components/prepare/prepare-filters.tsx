@@ -136,6 +136,8 @@ function PrepareFiltersView({
                   type="button"
                   variant="ghost"
                   size="icon-touch"
+                  // Dense for a mouse; a finger keeps 44px.
+                  className="md:pointer-fine:size-8"
                   aria-label={m.prepare_filter_clear_from()}
                   data-testid="prepare-time-start-filter-clear"
                   onClick={() =>
@@ -169,6 +171,8 @@ function PrepareFiltersView({
                   type="button"
                   variant="ghost"
                   size="icon-touch"
+                  // Dense for a mouse; a finger keeps 44px.
+                  className="md:pointer-fine:size-8"
                   aria-label={m.prepare_filter_clear_to()}
                   data-testid="prepare-time-end-filter-clear"
                   onClick={() =>

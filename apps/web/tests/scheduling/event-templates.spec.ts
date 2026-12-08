@@ -17,10 +17,11 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await page.goto('/');
   // At this viewport the Scheduling navigation lives in the drawer.
   await page.getByRole('button', { name: 'Abrir menu' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('link', { name: 'Modelos de evento' })
-    .click();
+  const drawer = page.getByRole('dialog');
+  // The drawer opens only the group holding the current page (#1432); an admin
+  // who does not serve sees the manage pages straight under the Module.
+  await drawer.getByRole('button', { name: /^Escala de voluntários/ }).click();
+  await drawer.getByRole('link', { name: 'Modelos de evento' }).click();
 
   await expect(page).toHaveURL(/\/event-templates$/);
   const rows = page.getByTestId('saved-template-row');
@@ -102,8 +103,12 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await expect(editedRow).toBeVisible();
   await expect(editedRow).toContainText(/sexta-feira · 2 blocos/i);
 
-  // Delete lives on the list row: confirmation first, then gone from the list.
-  await editedRow.getByTestId('delete-template-button').click();
+  // Delete lives in the list row's ⋯ menu: confirmation first, then gone from the list.
+  const rowMenu = editedRow.getByRole('button', {
+    name: `Ações de ${renamed}`,
+  });
+  await rowMenu.click();
+  await page.getByTestId('delete-template-button').click();
   const dialog = page.getByRole('alertdialog', {
     name: 'Excluir este modelo?',
   });
@@ -112,7 +117,8 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await expect(dialog).toBeHidden();
   await expect(editedRow).toBeVisible();
 
-  await editedRow.getByTestId('delete-template-button').click();
+  await rowMenu.click();
+  await page.getByTestId('delete-template-button').click();
   await dialog.getByTestId('confirm-template-delete-button').click();
 
   await expect(page).toHaveURL(/\/event-templates$/);

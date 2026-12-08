@@ -5,6 +5,8 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  AddMinistryMember201,
+  AddMinistryMemberBody,
   CreateMinistry201,
   CreateMinistryBody,
   CreateMinistryRole201,
@@ -13,9 +15,14 @@ import type {
   CreateSectorBody,
   GetEventGroups200,
   GetMinistry200,
+  GetMinistrySummary200,
   ListMinistries200,
+  ListMinistryAddCandidates200,
+  ListMinistryAddCandidatesParams,
   ListMinistryDirectory200,
   ListMinistryDirectoryParams,
+  ListMinistryMembers200,
+  ListMinistryMembersParams,
   ListMinistryRoles200,
   ListSectors200,
   ListUsualSetup200,
@@ -31,7 +38,8 @@ import type {
   SaveEventGroups200,
   SaveEventGroupsBody,
   SaveUsualSetupBlock200,
-  SaveUsualSetupBlockBody
+  SaveUsualSetupBlockBody,
+  UndoMinistryMemberAddBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -119,7 +127,7 @@ const archiveMinistry = (
       );
     }
   /**
- * Create a Ministry Invitation granting a Ministry Access Level and Roles to an emailed recipient.
+ * Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. Paired-only: it always rides on a Church Invitation to the same address (an existing pending one is reused). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead.
  * @summary Mint a Ministry Invitation
  */
 const mintMinistryInvitation = (
@@ -212,6 +220,77 @@ const archiveMinistryRole = (
  ) => {
       return apiClient<null>(
       {url: `/api/v1/ministries/${ministryId}/roles/${roleId}/archive`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * The Ministry workspace header: its active leaders and volunteers (as the members list counts them), its active Sectors and Roles, and the active Roles no active member holds. A ChurchAdmin reads any Ministry, a Ministry leader the ones they lead; a caller who manages no Ministry is 403, and a Ministry outside the caller's reach, archived or unknown is 404.
+ * @summary Count what a Ministry holds
+ */
+const getMinistrySummary = (
+    ministryId: string,
+ ) => {
+      return apiClient<GetMinistrySummary200>(
+      {url: `/api/v1/ministries/${ministryId}/summary`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * The active Ministry Memberships of a managed Ministry, each with the person's Church Membership id, name, email, whether it is the caller, the Ministry Access Level and the Roles held there (archived ones flagged, ordered by name then id). Ordered by name then Church Membership id. Search (trimmed, case-insensitive literal name/email substring), `level` and `roleId` (holds that Role) combine before pagination. `counts` covers the whole Ministry: it ignores the filters and the cursor. A ChurchAdmin reads any Ministry, a Ministry leader the ones they lead; a caller who manages no Ministry is 403, and a Ministry outside the caller's reach, archived or unknown is 404.
+ * @summary List a Ministry's members
+ */
+const listMinistryMembers = (
+    ministryId: string,
+    params?: ListMinistryMembersParams,
+ ) => {
+      return apiClient<ListMinistryMembers200>(
+      {url: `/api/v1/ministries/${ministryId}/members`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * Adds a Church Member to the Ministry at once, with no invitation (ADR-0019), creating their Volunteer profile when they have none, and answers the fresh membership. A ChurchAdmin adds anyone, themselves included, at either level; a Ministry leader adds to a Ministry they lead at `volunteer` level only (403 at `leader`). At `volunteer` level at least one Role is required (422); only active Roles of this Ministry may be granted. An ended membership is never reopened: rejoining is a fresh membership. Someone already in the Ministry is 409 `ALREADY_MINISTRY_MEMBER`; someone who volunteers in another Church is 409 `VOLUNTEERS_IN_ANOTHER_CHURCH`, without naming it. An unknown Church Member, or a Ministry outside the caller's reach, archived or unknown, is 404. Every add, a self-add included, answers an `undoWindow` within which its actor may undo it (Desfazer). Someone else added is told by a bell and email Notification once that window ends without an undo, and `notificationPending` says so; adding yourself tells nobody.
+ * @summary Add a Church Member to a Ministry
+ */
+const addMinistryMember = (
+    ministryId: string,
+    addMinistryMemberBody: AddMinistryMemberBody,
+ ) => {
+      return apiClient<AddMinistryMember201>(
+      {url: `/api/v1/ministries/${ministryId}/members`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: addMinistryMemberBody
+    },
+      );
+    }
+  /**
+ * The Church Members with no active Ministry Membership in a managed Ministry, each with the Church Membership id, name, email, whether it is the caller and whether they volunteer in another Church (that Church is never returned). People with only a pending invitation are not Church Members and never listed. Ordered by name then Church Membership id; search is a trimmed, case-insensitive literal name/email substring. `hasCandidates` ignores the search and the cursor. A ChurchAdmin reads any Ministry, a Ministry leader the ones they lead; a caller who manages no Ministry is 403, and a Ministry outside the caller's reach, archived or unknown is 404.
+ * @summary List who could be added to a Ministry
+ */
+const listMinistryAddCandidates = (
+    ministryId: string,
+    params?: ListMinistryAddCandidatesParams,
+ ) => {
+      return apiClient<ListMinistryAddCandidates200>(
+      {url: `/api/v1/ministries/${ministryId}/members/candidates`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * Within the undo window the add answered (Desfazer), puts the person back where they were: deletes the membership and its Roles, and the Volunteer profile when the add created it and it holds no other membership, and cancels any held Notification, so the person is never told. A self-add is undone the same way. The identity audit keeps both the add and the undo. Only the person who made the add (403 for anyone else who manages the Ministry). 409 `UNDO_WINDOW_CLOSED` once the window has ended, for another window’s key or an ended membership; afterwards the way back is the normal remove. 409 `UPCOMING_ASSIGNMENTS` while an upcoming Assignment already needs the membership. An unknown or already undone membership, or one outside the caller’s reach, is 404. A refusal changes nothing.
+ * @summary Undo the caller’s add of a Church Member to a Ministry
+ */
+const undoMinistryMemberAdd = (
+    ministryId: string,
+    membershipId: string,
+    undoMinistryMemberAddBody: UndoMinistryMemberAddBody,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/members/${membershipId}/undo`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: undoMinistryMemberAddBody
     },
       );
     }
@@ -326,7 +405,7 @@ const saveEventGroups = (
     },
       );
     }
-  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getEventGroups,saveEventGroups}};
+  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,getMinistrySummary,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getEventGroups,saveEventGroups}};
 export type ListMinistriesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistries']>>>
 export type CreateMinistryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createMinistry']>>>
 export type ListMinistryDirectoryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryDirectory']>>>
@@ -340,6 +419,11 @@ export type ListMinistryRolesResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type CreateMinistryRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createMinistryRole']>>>
 export type RenameMinistryRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['renameMinistryRole']>>>
 export type ArchiveMinistryRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['archiveMinistryRole']>>>
+export type GetMinistrySummaryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['getMinistrySummary']>>>
+export type ListMinistryMembersResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryMembers']>>>
+export type AddMinistryMemberResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['addMinistryMember']>>>
+export type ListMinistryAddCandidatesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryAddCandidates']>>>
+export type UndoMinistryMemberAddResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['undoMinistryMemberAdd']>>>
 export type ListSectorsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listSectors']>>>
 export type CreateSectorResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createSector']>>>
 export type RenameSectorResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['renameSector']>>>

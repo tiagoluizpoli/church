@@ -1,4 +1,5 @@
-import { assignment, ministryParticipation } from '@church/db';
+import { assignment, ministryParticipation, swapRequest } from '@church/db';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -76,6 +77,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   vi.resetAllMocks();
+  resetClock();
   await resetSchedulingPhase3Db();
 });
 
@@ -228,12 +230,13 @@ describe('Volunteer Assignment detail', () => {
           roleName: 'Teacher',
           // Alphabetical for everyone; the caller is flagged, not moved first.
           people: [
-            { name: 'Joao P.', isYou: false },
-            { name: 'Maria L.', isYou: true },
+            { name: 'Joao Pereira', isYou: false },
+            { name: 'Maria Souza Lima', isYou: true },
           ],
           openCount: 1,
         },
       ],
+      leftSchedule: false,
       swapRequest: null,
     });
   });
@@ -307,5 +310,157 @@ describe('Volunteer Assignment detail', () => {
       url: `${ROOT}/${mine.id}`,
     });
     expect(response.statusCode).toBe(403);
+  });
+});
+
+const at = (value: string) =>
+  setTestClock({ instant: parseInstant({ value }) });
+
+describe('Volunteer Assignment detail after a cover (#1456)', () => {
+  /** Maria asked to swap and Ana covered it: the request recorded the spot, then her Assignment went. */
+  async function coverMine() {
+    const graph = await seedGraph();
+    const { churchId, mine, me, leader, shift, role, requirement } = graph;
+    await db.insert(swapRequest).values({
+      churchId,
+      assignmentId: mine.id,
+      status: 'covered',
+      note: 'Vou viajar com a família',
+      reply: 'Boa viagem',
+      raisedBy: me.volunteer.userId,
+      raisedAt: new Date('2026-10-01T10:00:00Z'),
+      closedBy: leader.volunteer.userId,
+      closedAt: new Date('2026-10-02T10:00:00Z'),
+      lookingBy: leader.volunteer.userId,
+      lookingSince: new Date('2026-10-01T11:00:00Z'),
+      shiftId: shift.id,
+      roleId: role.id,
+      sectorId: requirement.sectorId,
+    });
+    await db.delete(assignment).where(eq(assignment.id, mine.id));
+    return graph;
+  }
+  const get = (id: string) =>
+    app.inject({ method: 'GET', url: `${ROOT}/${id}` });
+
+  it('still answers its requester, read-only with the covered status and no seat of theirs, until the Shift ends', async () => {
+    const { mine, ministryId, period, graph } = await coverMine();
+    at('2026-10-12T14:59:00Z');
+
+    const response = await get(mine.id);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      assignmentId: mine.id,
+      eventId: graph.event.id,
+      eventTitle: 'Sunday Service',
+      startTime: '2026-10-12T13:00:00.000Z',
+      endTime: '2026-10-12T15:00:00.000Z',
+      cycleId: period.id,
+      ministryId,
+      ministryName: 'Scheduling Ministry A',
+      sectorName: 'Geral',
+      roleName: 'Teacher',
+      leaderName: 'Ana Leader',
+      roster: [
+        {
+          sectorName: 'Geral',
+          roleName: 'Teacher',
+          people: [{ name: 'Joao Pereira', isYou: false }],
+          openCount: 2,
+        },
+      ],
+      leftSchedule: true,
+      // Never the looking mark or who resolved it.
+      swapRequest: {
+        id: expect.any(String),
+        status: 'covered',
+        note: 'Vou viajar com a família',
+        reply: 'Boa viagem',
+        raisedAt: '2026-10-01T10:00:00.000Z',
+        keptAt: null,
+      },
+    });
+  });
+
+  it('gives today’s 404 once the Shift has ended, and to anyone else', async () => {
+    const { mine, other, signIn } = await coverMine();
+    at('2026-10-12T15:00:00Z');
+    expect((await get(mine.id)).statusCode).toBe(404);
+
+    at('2026-10-12T12:00:00Z');
+    signIn(other.volunteer.userId);
+    expect((await get(mine.id)).statusCode).toBe(404);
+  });
+
+  it('gives today’s 404 for a removed Assignment whose request was not covered', async () => {
+    const { mine } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({ status: 'withdrawn' })
+      .where(eq(swapRequest.assignmentId, mine.id));
+    at('2026-10-12T12:00:00Z');
+    expect((await get(mine.id)).statusCode).toBe(404);
+  });
+
+  it('after a board move, shows the new spot with the covered status', async () => {
+    const { churchId, ministryId, graph, mine, me, leader, shift, role } =
+      await seedGraph();
+    const later = await seedShift({
+      churchId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      startTime: new Date('2026-10-12T14:00:00Z'),
+      endTime: new Date('2026-10-12T15:00:00Z'),
+      label: 'Late',
+    });
+    const usher = await seedRole({ churchId, ministryId, name: 'Usher' });
+    const laterRequirement = await seedRequirement({
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: later.id,
+      roleId: usher.id,
+      peopleNeeded: 2,
+    });
+    await db.insert(swapRequest).values({
+      churchId,
+      assignmentId: mine.id,
+      status: 'covered',
+      note: 'Vou viajar com a família',
+      raisedBy: me.volunteer.userId,
+      closedBy: leader.volunteer.userId,
+      closedAt: new Date('2026-10-02T10:00:00Z'),
+      shiftId: shift.id,
+      roleId: role.id,
+      sectorId: laterRequirement.sectorId,
+    });
+    await db
+      .update(assignment)
+      .set({
+        shiftId: later.id,
+        roleId: usher.id,
+        shiftRequirementId: laterRequirement.id,
+      })
+      .where(eq(assignment.id, mine.id));
+    at('2026-10-12T12:00:00Z');
+
+    const response = await get(mine.id);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      assignmentId: mine.id,
+      startTime: '2026-10-12T14:00:00.000Z',
+      roleName: 'Usher',
+      roster: [
+        {
+          sectorName: 'Geral',
+          roleName: 'Usher',
+          people: [{ name: 'Maria Souza Lima', isYou: true }],
+          openCount: 1,
+        },
+      ],
+      leftSchedule: false,
+      swapRequest: { status: 'covered', reply: null },
+    });
   });
 });

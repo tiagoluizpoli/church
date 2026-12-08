@@ -13,12 +13,17 @@ import type {
   EmailPayload,
   EventCancelledEmail,
   EventChangedEmail,
+  MinistryAddedEmail,
   MinistryInvitationEmail,
+  MinistryLeaderLevelChangedEmail,
+  MinistryRemovedEmail,
   PasswordResetEmail,
   SchedulePublishedEmail,
   ScheduleUpdatedEmail,
   SwapRequestAnsweredEmail,
+  SwapRequestCoveredEmail,
   SwapRequestEmail,
+  SwapRequestPlacedEmail,
   TransferDigestEmail,
   VerificationCodeEmail,
 } from '@/domain/contracts/infrastructure/email-sender';
@@ -107,6 +112,31 @@ export interface EventCancelledContentInput {
 
 export interface SwapRequestAnsweredContentInput {
   payload: SwapRequestAnsweredEmail;
+  locale: EmailLocale;
+}
+
+export interface SwapRequestCoveredContentInput {
+  payload: SwapRequestCoveredEmail;
+  locale: EmailLocale;
+}
+
+export interface SwapRequestPlacedContentInput {
+  payload: SwapRequestPlacedEmail;
+  locale: EmailLocale;
+}
+
+export interface MinistryAddedContentInput {
+  payload: MinistryAddedEmail;
+  locale: EmailLocale;
+}
+
+export interface MinistryRemovedContentInput {
+  payload: MinistryRemovedEmail;
+  locale: EmailLocale;
+}
+
+export interface MinistryLeaderLevelChangedContentInput {
+  payload: MinistryLeaderLevelChangedEmail;
   locale: EmailLocale;
 }
 

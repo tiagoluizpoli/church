@@ -10,9 +10,9 @@ import {
   assignPreparePath,
   newPersonaContext,
   requirementCellTestId,
-  shortVolunteerName,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
+import { expectOnlyBodyScrolls } from '@/tests/fixtures/journeys/dialog-shape';
 import { loadSchedulePublishJourney } from '@/tests/fixtures/journeys/schedule-publish';
 
 const SERVER_URL = requiredE2eUrl({ variable: 'VITE_SERVER_URL' });
@@ -83,7 +83,15 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
 
   const eventRow = page
     .locator('[data-testid^="prepare-event-time-block-row-"]')
-    .filter({ hasText: eventTitle })
+    // The row's way in is the eye, named after the block: "Ver <title>".
+    .and(
+      page.getByRole('link', {
+        name: m.row_actions_view_label(
+          { name: eventTitle },
+          { locale: 'pt-BR' },
+        ),
+      }),
+    )
     .first();
   await expect(eventRow).toBeVisible();
   // Schedule rows now summarize Time blocks. Check the journey's initial
@@ -154,6 +162,13 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     );
   };
   await openProposal();
+  // A short window makes even three rows scroll: the list scrolls, not the dialog.
+  const viewport = page.viewportSize();
+  if (viewport) {
+    await page.setViewportSize({ width: viewport.width, height: 420 });
+    await expectOnlyBodyScrolls({ dialog: proposalDialog });
+    await page.setViewportSize(viewport);
+  }
   // Every tab stays mounted; read the one on screen.
   const shiftsTab = proposalDialog.getByRole('tabpanel');
   await expect(shiftsTab.getByText(volunteerName)).toHaveCount(2);
@@ -297,12 +312,14 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   ).toBeVisible();
   // Once per Event's team.
   await expect(
-    volunteerPage.getByText(shortVolunteerName({ name: volunteerName }), {
+    volunteerPage.getByText(volunteerName, {
       exact: true,
     }),
   ).toHaveCount(2);
 
-  // Replace, undo, then replace again: only the final net change is sent.
+  // Replace, undo, then replace again. A person placed for the first time
+  // after publishing is told at once (#1469), so each step leaves one pending
+  // update: the person who left the spot.
   const choose = async ({ from, name }: { from: string; name: string }) => {
     await chips(requirement).filter({ hasText: from }).click();
     const picker = page.getByTestId('assignment-picker');
@@ -310,31 +327,25 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     await picker.getByTestId('picker-option').filter({ hasText: name }).click();
     await expect(chips(requirement).filter({ hasText: name })).toHaveCount(1);
   };
+  const affectedCount = async () => {
+    const response = await page.request.get(
+      `${SERVER_URL}/api/v1/assign/cycles/${cycleId}/builder`,
+      { params: { ministryId: worshipMinistryId } },
+    );
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    return body.affectedVolunteerCount;
+  };
   const otherName = journey.personas.other.name;
+  const sendLabel = m.builder_send_updates({ count: 1 }, { locale: 'pt-BR' });
   await choose({ from: volunteerName, name: otherName });
-  const sendLabel = m.builder_send_updates({ count: 2 }, { locale: 'pt-BR' });
+  await expect.poll(affectedCount).toBe(1);
   await expect(page.getByRole('button', { name: sendLabel })).toBeVisible();
   await choose({ from: otherName, name: volunteerName });
-  await expect(page.getByRole('button', { name: sendLabel })).toHaveCount(0);
-  await expect
-    .poll(async () => {
-      const response = await page.request.get(
-        `${SERVER_URL}/api/v1/assign/cycles/${cycleId}/builder`,
-        { params: { ministryId: worshipMinistryId } },
-      );
-      expect(response.ok()).toBeTruthy();
-      const body = await response.json();
-      return body.affectedVolunteerCount;
-    })
-    .toBe(0);
-  const onePersonLabel = m.builder_send_updates(
-    { count: 1 },
-    { locale: 'pt-BR' },
-  );
-  await expect(page.getByRole('button', { name: onePersonLabel })).toHaveCount(
-    0,
-  );
+  await expect.poll(affectedCount).toBe(1);
+  await expect(page.getByRole('button', { name: sendLabel })).toBeVisible();
   await choose({ from: volunteerName, name: otherName });
+  await expect.poll(affectedCount).toBe(1);
   await page.getByRole('button', { name: sendLabel }).click();
   await expect(
     page.getByText(m.schedule_updates_sent({}, { locale: 'pt-BR' })),
@@ -346,11 +357,17 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     persona: journey.personas.other,
   });
   const otherPage = await otherContext.newPage();
-  const title = m.notification_schedule_updated_title(
-    { ministryName: journey.ministries.worship.name },
-    { locale: 'pt-BR' },
-  );
-  for (const recipient of [volunteerPage, otherPage]) {
+  // The volunteer who left the spot gets the update; the replacement was told at
+  // once with "schedule published" (#1469) and nothing changed for them since.
+  const openFromBell = async ({
+    recipient,
+    kind,
+    title,
+  }: {
+    recipient: typeof volunteerPage;
+    kind: string;
+    title: string;
+  }) => {
     await recipient.goto('/app/dashboard');
     await expect
       .poll(
@@ -361,7 +378,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
           if (!response.ok()) return false;
           const body = await response.json();
           return body.items.some(
-            (item: { kind: string }) => item.kind === 'schedule_updated',
+            (item: { kind: string }) => item.kind === kind,
           );
         },
         { timeout: 20_000 },
@@ -373,11 +390,45 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
         name: m.notification_bell_label({}, { locale: 'pt-BR' }),
       })
       .click();
-    await recipient.getByText(title, { exact: true }).click();
-    await expect(recipient.getByRole('dialog')).toContainText(eventTitle);
-  }
-  await expect(volunteerPage.getByRole('dialog')).toContainText('Removido:');
-  await expect(otherPage.getByRole('dialog')).toContainText('Adicionado:');
+    // Home lists the same notification; open it from the bell, straight to
+    // Minha escala, then read its full words expanded on the Notifications page.
+    await recipient
+      .getByRole('dialog')
+      .getByText(title, { exact: true })
+      .click();
+    await expect(recipient).toHaveURL(/\/app\/my-schedule$/);
+    await recipient.goto('/app/notifications');
+    // The full words open in place under the row's chevron.
+    await recipient
+      .getByRole('row')
+      .filter({ hasText: title })
+      .getByRole('button', {
+        name: m.notification_details_expand({}, { locale: 'pt-BR' }),
+      })
+      .click();
+    await expect(recipient.getByRole('main')).toContainText(eventTitle);
+  };
+  const ministryName = journey.ministries.worship.name;
+  await openFromBell({
+    recipient: volunteerPage,
+    kind: 'schedule_updated',
+    title: m.notification_schedule_updated_title(
+      { ministryName },
+      { locale: 'pt-BR' },
+    ),
+  });
+  // The removed Shift carries the red "Removido" label in the expanded detail.
+  await expect(volunteerPage.getByRole('main')).toContainText(
+    m.notification_detail_removed({}, { locale: 'pt-BR' }),
+  );
+  await openFromBell({
+    recipient: otherPage,
+    kind: 'schedule_published',
+    title: m.notification_schedule_published_title(
+      { ministryName },
+      { locale: 'pt-BR' },
+    ),
+  });
   const emailSchema = z.array(
     z.object({
       payload: z.object({ kind: z.string(), to: z.string() }),
@@ -399,25 +450,22 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
         const updates = emails.filter(
           (email) => email.payload.kind === 'schedule.updated',
         );
-        // Published to each assigned Volunteer: Rafael and Elisa, once each.
+        // Published once each to Rafael and Elisa at publish, and to the
+        // replacement at their first placement (#1469).
         const publishedTo = published.map(({ payload }) => payload.to).sort();
         const expectedTo = [
           journey.personas.volunteer.email,
           journey.pool.elisa.email,
+          journey.personas.other.email,
         ].sort();
-        if (publishedTo.join() !== expectedTo.join() || updates.length !== 2)
+        if (publishedTo.join() !== expectedTo.join() || updates.length !== 1)
           return false;
         const removed = updates.find(
           (email) => email.payload.to === journey.personas.volunteer.email,
         );
-        const added = updates.find(
-          (email) => email.payload.to === journey.personas.other.email,
-        );
         return (
           !!removed?.request.text.includes('Removido:') &&
-          !!added?.request.text.includes('Adicionado:') &&
-          removed.request.text.includes('/app/my-schedule') &&
-          added.request.text.includes('/app/my-schedule')
+          removed.request.text.includes('/app/my-schedule')
         );
       },
       { timeout: 20_000 },

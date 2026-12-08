@@ -37,6 +37,9 @@ export interface CancelledVisibilityActionProps {
   title: string;
   isHidden: boolean;
   size?: 'touch' | 'icon-xs';
+  /** Controlled from a row's ⋯ menu: the dialog opens with this and renders no trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Hides a cancelled Event or time block, or shows it again, once confirmed. */
@@ -47,8 +50,15 @@ export function CancelledVisibilityAction({
   title,
   isHidden,
   size = 'touch',
+  open: openProp,
+  onOpenChange,
 }: CancelledVisibilityActionProps) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const queryClient = useQueryClient();
   const change = useMutation({
     mutationFn: (hidden: boolean) =>
@@ -85,16 +95,18 @@ export function CancelledVisibilityAction({
 
   return (
     <>
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label={m.event_visibility_action_label({ action, title })}
-        onClick={() => setOpen(true)}
-      >
-        <Icon className="size-3.5" />
-        {size === 'touch' ? action : null}
-      </Button>
+      {openProp === undefined ? (
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          aria-label={m.event_visibility_action_label({ action, title })}
+          onClick={() => setOpen(true)}
+        >
+          <Icon className="size-3.5" />
+          {size === 'touch' ? action : null}
+        </Button>
+      ) : null}
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent>
           <DialogHeader>

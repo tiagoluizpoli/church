@@ -1,0 +1,109 @@
+/* A person's place in a Ministry (DESIGN.md, Sheets & Overlays): loaded with the fields, out of
+   the entry stylesheet's budget. Unlayered, so it wins over the shared components' utilities. */
+
+/* Stacked in a narrow column (a phone, "Adicionar pessoa"'s right side). In a wide one, where and
+   how sit beside the Roles, so the dialog stays landscape (DESIGN.md, Dialog). */
+.place-fields {
+  container-type: inline-size;
+}
+@container (min-width: 44rem) {
+  .place-fields-split {
+    display: grid;
+    /* The Roles get the wider side: their heading row keeps "Selecionar todas" on one line. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 1.25rem 2rem;
+    align-items: start;
+  }
+  .place-fields-split > * {
+    margin-block: 0;
+  }
+  .place-fields-split > .place-fields-after {
+    grid-column: 1 / -1;
+  }
+  /* The Ministry's label as high as the Roles' heading row, so the select lines up with the chips. */
+  .place-fields-split .place-field-head {
+    min-height: 2.25rem;
+  }
+}
+
+/* A long list of Roles scrolls inside a fixed height on a desktop, so the dialog never grows tall.
+   Five rows of chips and half of a sixth; an edge fades while there is more past it, so the cut
+   chip reads as "the list goes on". A list that fits has no scroll timeline and never fades. The
+   padding keeps the chips' focus rings inside the scroll box. */
+@property --place-role-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --place-role-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes place-role-more {
+  from {
+    --place-role-fade-top: 0px;
+    --place-role-fade: 2.5rem;
+  }
+  8%,
+  92% {
+    --place-role-fade-top: 1.5rem;
+    --place-role-fade: 2.5rem;
+  }
+  to {
+    --place-role-fade-top: 1.5rem;
+    --place-role-fade: 0px;
+  }
+}
+@media (min-width: 48rem) {
+  .place-role-list {
+    max-height: 15rem;
+    overflow-y: auto;
+    margin: -0.25rem -0.25rem 0;
+    padding: 0.25rem;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--place-role-fade-top),
+      #000 calc(100% - var(--place-role-fade)),
+      transparent
+    );
+    animation: place-role-more linear both;
+    animation-timeline: scroll(self);
+  }
+}
+
+/* Described options (the level, "Entra como"): equal cards in one row once the column is wide
+   enough, two from 28rem, three from 40rem. */
+.place-levels {
+  container-type: inline-size;
+}
+.place-level-options {
+  display: grid;
+  gap: 0.5rem;
+}
+@container (min-width: 28rem) {
+  .place-level-options:not(:has(> :nth-child(3))) {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+@container (min-width: 40rem) {
+  .place-level-options {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+}
+.place-level:has([data-checked]),
+.place-role:has([data-checked]) {
+  border-color: var(--primary);
+  background-color: color-mix(in oklab, var(--primary) 6%, transparent);
+}
+.place-level:hover,
+.place-role:hover {
+  background-color: color-mix(in oklab, var(--muted) 60%, transparent);
+}
+.place-level:has([data-checked]):hover,
+.place-role:has([data-checked]):hover {
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+}

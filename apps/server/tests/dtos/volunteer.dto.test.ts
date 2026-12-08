@@ -10,14 +10,19 @@ describe('volunteerMapper', () => {
     it('passes through a dashboard with defaultMinistryId present', () => {
       const dashboard = {
         nextAssignment: null,
-        upcomingAssignmentGroups: [],
+        upcomingAssignments: [],
         unreadNotificationCount: 2,
         notificationPreview: [],
         defaultMinistryId: 'm1',
         ministryOptions: [],
         servingHistory: [
-          { month: parseCalendarDay({ value: '2026-05-01' }), served: 2 },
+          {
+            month: parseCalendarDay({ value: '2026-05-01' }),
+            served: 2,
+            shifts: [],
+          },
         ],
+        scheduledByMonth: [],
       };
 
       const response = volunteerMapper.dashboardToResponse(dashboard);
@@ -28,11 +33,12 @@ describe('volunteerMapper', () => {
     it('passes through a dashboard with defaultMinistryId absent', () => {
       const dashboard = {
         nextAssignment: null,
-        upcomingAssignmentGroups: [],
+        upcomingAssignments: [],
         unreadNotificationCount: 0,
         notificationPreview: [],
         ministryOptions: [],
         servingHistory: [],
+        scheduledByMonth: [],
       };
 
       const response = volunteerMapper.dashboardToResponse(dashboard);
@@ -43,30 +49,24 @@ describe('volunteerMapper', () => {
     it('parses a non-empty dashboard, branding every date/time field', () => {
       const dashboard = {
         nextAssignment: null,
-        upcomingAssignmentGroups: [
+        upcomingAssignments: [
           {
+            assignmentId: 'assignment-1',
+            eventTimeBlockId: 'event-time-block-1',
+            shiftId: 'shift-1',
+            participationId: 'participation-1',
+            roleId: 'role-1',
+            roleName: 'Vocalist',
+            sectorName: 'Music',
+            startTime: '2026-05-15T09:00:00.000Z',
+            endTime: '2026-05-15T10:00:00.000Z',
+            status: 'pending' as const,
+            timingState: 'upcoming' as const,
+            swapRequested: false,
             eventId: 'event-1',
             eventTitle: 'Sunday Service',
             ministryId: 'ministry-1',
             ministryName: 'Worship',
-            eventStart: '2026-05-15T09:00:00.000Z',
-            hasPendingResponse: true,
-            assignments: [
-              {
-                assignmentId: 'assignment-1',
-                eventTimeBlockId: 'event-time-block-1',
-                shiftId: 'shift-1',
-                participationId: 'participation-1',
-                roleId: 'role-1',
-                roleName: 'Vocalist',
-                sectorName: 'Music',
-                startTime: '2026-05-15T09:00:00.000Z',
-                endTime: '2026-05-15T10:00:00.000Z',
-                status: 'pending' as const,
-                timingState: 'upcoming' as const,
-                canRespond: true,
-              },
-            ],
           },
         ],
         unreadNotificationCount: 1,
@@ -90,17 +90,16 @@ describe('volunteerMapper', () => {
         ],
         ministryOptions: [],
         servingHistory: [],
+        scheduledByMonth: [],
       };
 
       const response = volunteerMapper.dashboardToResponse(dashboard);
 
-      const group = response.upcomingAssignmentGroups[0];
-      const assignment = group?.assignments[0];
+      const assignment = response.upcomingAssignments[0];
       const notification = response.notificationPreview[0];
-      if (!group || !assignment || !notification) {
+      if (!assignment || !notification) {
         throw new Error('expected every mapped section to be populated');
       }
-      expect(isInstant({ value: group.eventStart })).toBe(true);
       expect(isInstant({ value: assignment.startTime })).toBe(true);
       expect(isInstant({ value: assignment.endTime })).toBe(true);
       expect(isInstant({ value: notification.readAt ?? '' })).toBe(true);
@@ -137,6 +136,8 @@ describe('volunteerMapper', () => {
         cycleName: 'October',
         published: true,
         events: [],
+        counts: { yourShifts: 0, events: 0, openPlaces: 0, people: 0 },
+        options: { dates: [], sectors: [] },
       };
 
       const response = volunteerMapper.ministryScheduleToResponse(schedule);
@@ -151,6 +152,8 @@ describe('volunteerMapper', () => {
         cycleId: 'c1',
         cycleName: 'October',
         published: true,
+        counts: { yourShifts: 0, events: 1, openPlaces: 0, people: 0 },
+        options: { dates: [], sectors: [] },
         events: [
           {
             eventId: 'event-1',
@@ -162,12 +165,14 @@ describe('volunteerMapper', () => {
             rows: [
               {
                 shiftId: 'shift-1',
+                sectorId: 'sector-1',
                 shiftLabel: 'Worship Set',
                 shiftStart: '2026-05-15T09:00:00.000Z',
                 shiftEnd: '2026-05-15T10:00:00.000Z',
                 sectorName: 'Sanctuary',
                 roleName: 'Vocalist',
                 cancelled: false,
+                isYou: false,
               },
             ],
           },

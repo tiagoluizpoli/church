@@ -1,6 +1,7 @@
 import {
   addChurchMember,
   type ChurchAccessLevel,
+  ChurchIdSchema,
   type ChurchRecord,
   church,
   churchAddress,
@@ -11,10 +12,11 @@ import {
   churchSocialLink,
   createChurch,
   invitation,
+  member,
   user,
 } from '@church/db';
 import { detectSocialNetwork } from '@church/domain-rules/social-networks';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { storeChurchLogo } from '../../src/application/church-logo-pipeline';
@@ -382,6 +384,57 @@ export async function buildChurchMembership({
   id,
 }: BuildChurchMembershipInput): Promise<void> {
   await addChurchMember({ db, churchId, userId, accessLevel, id });
+}
+
+/** One new Church Membership of a set. */
+export interface NewChurchMembershipSeed {
+  userId: string;
+  id: string;
+}
+
+export interface BuildNewChurchMembershipsInput {
+  db: SeedWriter;
+  churchId: string;
+  accessLevel: ChurchAccessLevel;
+  memberships: readonly NewChurchMembershipSeed[];
+}
+
+/**
+ * Church Memberships for Users who hold none in `churchId` yet, in two
+ * statements; refuses, unlike `buildChurchMembership`, when one already does.
+ */
+export async function buildNewChurchMemberships({
+  db,
+  churchId,
+  accessLevel,
+  memberships,
+}: BuildNewChurchMembershipsInput): Promise<void> {
+  if (memberships.length === 0) return;
+  const organizationId = ChurchIdSchema.parse(churchId);
+  const userIds = memberships.map(({ userId }) => userId);
+  const [existing] = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        inArray(member.userId, userIds),
+      ),
+    )
+    .limit(1);
+  if (existing) {
+    throw new Error(
+      `User ${existing.userId} already holds a Church Membership in ${churchId}.`,
+    );
+  }
+  await db.insert(member).values(
+    memberships.map(({ userId, id }) => ({
+      id,
+      organizationId,
+      userId,
+      role: ChurchAccessLevelSchema.parse(accessLevel),
+    })),
+  );
 }
 
 export interface BuildChurchSocialLinksInput {

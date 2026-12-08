@@ -1,3 +1,4 @@
+import type { Instant } from '@church/time';
 import type {
   AssignmentId,
   ChurchId,
@@ -70,6 +71,13 @@ export interface ListAuditByEventInput {
   tx?: TransactionContext;
 }
 
+export interface HasAuditEntrySinceInput {
+  churchId: ChurchId;
+  assignmentId: AssignmentId;
+  since: Instant;
+  tx?: TransactionContext;
+}
+
 export interface AssignmentAuditRepository {
   create(input: CreateAssignmentAuditRepositoryInput): Promise<AssignmentAudit>;
 
@@ -85,4 +93,7 @@ export interface AssignmentAuditRepository {
    * joined with volunteer / event time block / role / actor display fields.
    */
   listByEvent(input: ListAuditByEventInput): Promise<AssignmentAuditLogEntry[]>;
+
+  /** Whether the Assignment was changed (audited) after `since`, even if it is gone. */
+  hasEntrySince(input: HasAuditEntrySinceInput): Promise<boolean>;
 }

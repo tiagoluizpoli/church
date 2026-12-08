@@ -1,89 +1,35 @@
 import { m } from '@church/i18n/messages';
-import { Link } from '@tanstack/react-router';
+import { Link, Outlet } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { WorkspacePage } from '@/components/workspace-page';
-import { InviteDialog } from '@/features/invitations/components/invite-dialog';
-import { ChurchAccessControl } from '@/features/people/components/church-access-control';
-import { MinistryCard } from '@/features/people/components/ministry-card';
+import {
+  WorkspaceIntroPanel,
+  WorkspacePage,
+} from '@/components/workspace-page';
+import type {
+  MemberDetailPageProps,
+  MemberDetailProps,
+} from '@/features/people/components/member-detail-page.types';
+import { PersonFacts } from '@/features/people/components/person-facts';
+import { PersonTabs } from '@/features/people/components/person-tabs';
 import { usePerson } from '@/features/people/people-queries';
-import type { GetPerson200 } from '@/infrastructure/api/churchAPI.schemas';
 
-interface MemberDetailProps {
-  person: GetPerson200;
-}
-
-/** The scoped member detail; Church access renders only when the server sent it. */
+/** The scoped member detail: the intro panel, then the routed tabs; Church access shows only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {
-  const { churchAccess } = person;
   return (
-    <WorkspacePage className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="font-semibold text-3xl tracking-[-0.02em]">
-          {person.name}
-        </h1>
-        <p className="break-all text-muted-foreground">{person.email}</p>
-        {person.canInviteToMinistry ? (
-          <InviteDialog initialEmail={person.email} ministryOnly />
-        ) : null}
-      </header>
-      {churchAccess ? (
-        <section aria-labelledby="people-church-access" className="space-y-2">
-          <h2 id="people-church-access" className="font-medium text-lg">
-            {m.people_church_access()}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">
-              {churchAccess.accessLevel === 'admin'
-                ? m.people_church_access_admin()
-                : m.people_church_access_member()}
-            </Badge>
-            {churchAccess.isLastAdmin ? (
-              <span className="text-muted-foreground text-sm">
-                {m.people_last_admin_note()}
-              </span>
-            ) : null}
-            {person.canChangeChurchAccess ? (
-              <ChurchAccessControl
-                person={person}
-                churchAccess={churchAccess}
-              />
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-      <section aria-labelledby="people-ministries" className="space-y-2">
-        <h2 id="people-ministries" className="font-medium text-lg">
-          {m.people_detail_ministries()}
-        </h2>
-        {person.ministries.length === 0 ? (
-          <p className="text-muted-foreground" role="status">
-            {m.people_detail_no_ministries()}
-          </p>
-        ) : (
-          <ul className="grid gap-3">
-            {person.ministries.map((card) => (
-              <MinistryCard
-                key={card.membershipId}
-                card={card}
-                memberId={person.id}
-                personName={person.name}
-                isSelf={churchAccess?.isSelf ?? false}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+    <WorkspacePage>
+      <WorkspaceIntroPanel
+        title={person.name}
+        description={<span className="break-all">{person.email}</span>}
+        aside={<PersonFacts person={person} />}
+      />
+      <PersonTabs person={person} />
+      <Outlet />
     </WorkspacePage>
   );
-}
-
-interface MemberDetailPageProps {
-  memberId: string;
 }
 
 /** Loads one member; a missing or out-of-scope id and a refusal replace the whole page. */

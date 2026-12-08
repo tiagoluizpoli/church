@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetNotificationMinistryOptions200,
   GetNotifications200,
   GetNotificationsParams,
   MarkAllNotificationsRead201,
@@ -18,7 +19,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getNotifications = () => {
 /**
- * List the caller's own Notifications in the Active Church, newest first, with the unread count of the whole inbox.
+ * List the caller's own Notifications in the Active Church, newest first, with the unread count of the whole inbox. Optional filters narrow the items, never the count: `unread`, `category`, `ministryId` (rows naming that Ministry, among others or alone) and `from`/`to` (inclusive Church-local days the row was created on; `from` after `to` is a 422).
  * @summary List the caller's Notifications
  */
 const getNotifications = (
@@ -27,6 +28,18 @@ const getNotifications = (
       return apiClient<GetNotifications200>(
       {url: `/api/v1/notifications`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * The Ministry filter's options: the Ministries the caller's own Notifications in the Active Church name, by current name then id.
+ * @summary List the Ministries the caller's Notifications name
+ */
+const getNotificationMinistryOptions = (
+
+ ) => {
+      return apiClient<GetNotificationMinistryOptions200>(
+      {url: `/api/v1/notifications/ministries`, method: 'GET'
     },
       );
     }
@@ -54,7 +67,8 @@ const markAllNotificationsRead = (
     },
       );
     }
-  return {getNotifications,markNotificationRead,markAllNotificationsRead}};
+  return {getNotifications,getNotificationMinistryOptions,markNotificationRead,markAllNotificationsRead}};
 export type GetNotificationsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['getNotifications']>>>
+export type GetNotificationMinistryOptionsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['getNotificationMinistryOptions']>>>
 export type MarkNotificationReadResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['markNotificationRead']>>>
 export type MarkAllNotificationsReadResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getNotifications>['markAllNotificationsRead']>>>

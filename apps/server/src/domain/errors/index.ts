@@ -1,5 +1,7 @@
 export * from '../conflict/errors';
+export * from './add-church-member-instead';
 export * from './admin-cancellation-window-closed';
+export * from './already-ministry-member';
 export * from './below-full-publish';
 export * from './check-access-denied';
 export * from './church-logo';
@@ -49,4 +51,6 @@ export * from './sector-name-in-use';
 export * from './shift-has-responses';
 export * from './shift-out-of-bounds';
 export * from './staffed-event-time-block-drop';
+export * from './undo-window-closed';
 export * from './upcoming-assignments';
+export * from './volunteers-in-another-church';

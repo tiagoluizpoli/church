@@ -1,11 +1,32 @@
 import type { Instant } from '@church/time';
-import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
+import type {
+  ChurchId,
+  CycleId,
+  MinistryId,
+  SwapRequestId,
+  UserId,
+} from '../../branded-ids';
+import type {
+  LeaderSwapRequestStatus,
+  SwapRequestStatus,
+} from '../../entities/swap-request';
 import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
 
 export interface ListLeaderSwapRequestsCommand {
   churchId: ChurchId;
   ministryId: MinistryId;
   cycleId?: CycleId;
+  /** Only requests reported in this status; both when absent. */
+  status?: LeaderSwapRequestStatus;
+  /** The caller, so the mark can say whether it is theirs. */
+  userId: UserId;
+}
+
+/** Who is looking into a request; only leaders and ChurchAdmins ever see it. */
+export interface LeaderSwapRequestLooking {
+  name: string;
+  isMine: boolean;
+  since: Instant;
 }
 
 /** The leader/admin view of one request; the only read that carries the note. */
@@ -21,6 +42,9 @@ export interface LeaderSwapRequest {
   note?: string;
   raisedAt: Instant;
   status: 'open' | 'expired';
+  looking?: LeaderSwapRequestLooking;
+  /** When an earlier request on the same Assignment was kept. */
+  earlierKeptAt?: Instant;
 }
 
 export interface ScheduleSwapRequests {
@@ -34,10 +58,43 @@ export interface LeaderSwapRequestsView {
   schedules: ScheduleSwapRequests[];
 }
 
+export interface ReadLeaderSwapRequestCommand {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  swapRequestId: SwapRequestId;
+}
+
+/** One request of the Ministry in any status, for the read-only outcome. */
+export interface LeaderSwapRequestRead {
+  id: string;
+  /** `expired` also for a request still open once its Shift started. */
+  status: SwapRequestStatus;
+  volunteerName: string;
+  eventTitle: string;
+  roleName: string;
+  sectorName: string;
+  shiftId: string;
+  roleId: string;
+  sectorId: string;
+  startsAt: Instant;
+  endsAt: Instant;
+  note?: string;
+  raisedAt: Instant;
+  coveredBy?: string;
+  resolvedBy?: string;
+  resolvedAt?: Instant;
+  reply?: string;
+  placedMessage?: string;
+}
+
 export interface ISwapRequestListManager {
   listForLeader(
     input: ListLeaderSwapRequestsCommand,
   ): Promise<LeaderSwapRequestsView>;
+  /** Throws `NotFoundError` for an unknown request or one of another Ministry. */
+  readForLeader(
+    input: ReadLeaderSwapRequestCommand,
+  ): Promise<LeaderSwapRequestRead>;
 }
 
 export interface DbSwapRequestListManagerDependencies {

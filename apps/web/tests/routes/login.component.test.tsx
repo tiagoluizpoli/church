@@ -63,7 +63,7 @@ describe('the sign-in route (login)', () => {
   it('redirects an already-authenticated visitor onward to Home by default', async () => {
     getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
     getVolunteerDashboard.mockResolvedValue({
-      upcomingAssignmentGroups: [],
+      upcomingAssignments: [],
       unreadNotificationCount: 0,
       notificationPreview: [],
       defaultMinistryId: undefined,
@@ -97,7 +97,7 @@ describe('the sign-in route (login)', () => {
   it('falls back to Home when the redirect target is rejected', async () => {
     getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
     getVolunteerDashboard.mockResolvedValue({
-      upcomingAssignmentGroups: [],
+      upcomingAssignments: [],
       unreadNotificationCount: 0,
       notificationPreview: [],
       defaultMinistryId: undefined,

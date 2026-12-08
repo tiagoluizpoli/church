@@ -11,18 +11,18 @@ describe('formatAssigneeRoleLabel', () => {
         formatAssigneeRoleLabel({
           membership: { ministryAccessLevel: 'leader' },
         }),
-      ).toBe('Líder');
+      ).toBe('Líder do ministério');
     } finally {
       overwriteGetLocale(() => 'en');
     }
   });
 
-  it('maps a ministry "leader" to the "Leader" display label', () => {
+  it('maps a ministry "leader" to the "Ministry leader" display label', () => {
     expect(
       formatAssigneeRoleLabel({
         membership: { ministryAccessLevel: 'leader' },
       }),
-    ).toBe('Leader');
+    ).toBe('Ministry leader');
   });
 
   it('maps a plain "volunteer" to no badge', () => {

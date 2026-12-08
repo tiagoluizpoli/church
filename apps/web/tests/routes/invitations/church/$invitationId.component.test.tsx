@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
@@ -93,7 +94,7 @@ function axiosErrorWithStatus(status: number): AxiosError {
 }
 
 const EMPTY_DASHBOARD = {
-  upcomingAssignmentGroups: [],
+  upcomingAssignments: [],
   unreadNotificationCount: 0,
   notificationPreview: [],
   defaultMinistryId: undefined,
@@ -212,6 +213,21 @@ describe('the public Church Invitation join route', () => {
       screen.getByRole('button', { name: m.join_decline() }),
     ).toBeEnabled();
     expect(previewChurchInvitation).toHaveBeenCalledWith('church-invitation-1');
+  });
+
+  it('shows the invitation in the full-screen card, with no app sidebar', async () => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+
+    const card = await screen.findByRole('main');
+    expect(
+      await within(card).findByRole('heading', {
+        name: m.join_title({ churchName: 'St. Peter' }),
+      }),
+    ).toBeVisible();
+    expect(within(card).getByText(appConfig.appName)).toBeVisible();
+    expect(screen.queryByRole('link', { name: m.nav_home() })).toBeNull();
   });
 
   describe('declining from step 1', () => {

@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { parseInstant, resetClock, setTestClock } from '@church/time';
-import { render as rtlRender, screen, within } from '@testing-library/react';
+import {
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import {
@@ -16,6 +21,7 @@ import type { CycleCalendarTableRow } from '@/features/scheduling/components/pla
 import { PlanningEventCard } from '@/features/scheduling/components/planning-admin/planning-event-card';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
 import { renderWithProviders } from '@/tests/setup/render';
+import { chooseRowAction } from '@/tests/setup/row-actions-menu';
 
 interface MockLinkProps {
   children: ReactNode;
@@ -100,6 +106,23 @@ function oneEventTimeBlockRow(): CycleCalendarTableRow {
   };
 }
 
+/** The items of the ⋯ menu naming `record`, as their text; none when the row has no menu. */
+async function rowMenuItems(record: string): Promise<HTMLElement[]> {
+  const trigger = screen.queryByRole('button', {
+    name: m.row_actions_menu_label({ name: record }),
+  });
+  if (!trigger) return [];
+  const user = userEvent.setup();
+  await user.click(trigger);
+  const items = await screen.findAllByRole('menuitem');
+  const copies = items.map((item) => item.cloneNode(true) as HTMLElement);
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  return copies;
+}
+
+const textsOf = (items: HTMLElement[]) => items.map((item) => item.textContent);
+
 function baseProps() {
   return {
     deleteEventTimeBlockPending: false,
@@ -109,7 +132,7 @@ function baseProps() {
 }
 
 describe('PlanningEventCard affordances (US1)', () => {
-  it('links Edit to the nested Event page and keeps only the time block delete affordance when not read-only', () => {
+  it('opens the nested Event page from the eye and keeps only the time block delete affordance when not read-only', async () => {
     render(
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
@@ -119,7 +142,7 @@ describe('PlanningEventCard affordances (US1)', () => {
     );
 
     expect(
-      screen.getByRole('link', { name: 'Editar dia Sunday Service' }),
+      screen.getByRole('link', { name: 'Ver Sunday Service' }),
     ).toHaveAttribute('href', '/app/cycles/cycle-1/events/event-1');
     expect(
       screen.queryByRole('button', { name: /^Adicionar horário/ }),
@@ -130,12 +153,12 @@ describe('PlanningEventCard affordances (US1)', () => {
     expect(
       screen.queryByRole('button', { name: /^Excluir dia/ }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Excluir horário Worship' }),
-    ).toBeEnabled();
+    const [remove] = await rowMenuItems('Sunday Service · Worship');
+    expect(remove).toHaveTextContent('Excluir horário');
+    expect(remove).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it("disables a time block's delete affordance when it is the only time block in the event", () => {
+  it("disables a time block's delete affordance when it is the only time block in the event", async () => {
     render(
       <PlanningEventCard
         row={oneEventTimeBlockRow()}
@@ -144,9 +167,9 @@ describe('PlanningEventCard affordances (US1)', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('button', { name: 'Excluir horário Midweek' }),
-    ).toBeDisabled();
+    const [remove] = await rowMenuItems('Wednesday Service · Midweek');
+    expect(remove).toHaveTextContent('Excluir horário');
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('renders none of the add/edit/delete affordances when read-only', () => {
@@ -179,10 +202,14 @@ describe('PlanningEventCard affordances (US1)', () => {
     );
     const user = userEvent.setup();
 
-    expect(screen.getByText('Editar')).toBeVisible();
-    await user.click(
-      screen.getByRole('button', { name: 'Excluir horário Worship' }),
-    );
+    expect(
+      screen.getByRole('link', { name: 'Ver Sunday Service' }),
+    ).toBeVisible();
+    await chooseRowAction({
+      user,
+      record: 'Sunday Service · Worship',
+      action: 'Excluir horário',
+    });
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Excluir este horário?')).toBeVisible();
     expect(
@@ -201,9 +228,11 @@ describe('PlanningEventCard affordances (US1)', () => {
     );
 
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole('button', { name: 'Excluir horário Worship' }),
-    );
+    await chooseRowAction({
+      user,
+      record: 'Sunday Service · Worship',
+      action: 'Excluir horário',
+    });
     const dialog = await screen.findByRole('alertdialog');
     await user.click(
       within(dialog).getByRole('button', { name: 'Excluir horário' }),
@@ -226,9 +255,11 @@ describe('PlanningEventCard affordances (US1)', () => {
     );
 
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole('button', { name: 'Excluir horário Worship' }),
-    );
+    await chooseRowAction({
+      user,
+      record: 'Sunday Service · Worship',
+      action: 'Excluir horário',
+    });
     const dialog = await screen.findByRole('alertdialog');
     await user.click(
       within(dialog).getByRole('button', { name: 'Excluir horário' }),
@@ -421,7 +452,7 @@ describe('PlanningEventCard move preview', () => {
   it.each([
     [true, 1],
     [false, 0],
-  ])('with canPreviewMove=%s renders %s move preview button', (canPreviewMove, count) => {
+  ])('with canPreviewMove=%s offers %s move preview in the ⋯ menu', async (canPreviewMove, count) => {
     renderWithProviders(
       <TimezoneProvider churchTimezone="UTC">
         <PlanningEventCard
@@ -434,9 +465,9 @@ describe('PlanningEventCard move preview', () => {
     );
 
     expect(
-      screen.queryAllByRole('button', {
-        name: m.event_move_preview_action_label({ title: 'Sunday Service' }),
-      }),
+      textsOf(await rowMenuItems('Sunday Service')).filter(
+        (text) => text === m.event_move_preview_action(),
+      ),
     ).toHaveLength(count);
   });
 });
@@ -445,7 +476,7 @@ describe('PlanningEventCard edit', () => {
   it.each([
     [true, 1],
     [false, 0],
-  ])('with canEdit=%s renders %s edit button', (canEdit, count) => {
+  ])('with canEdit=%s offers %s edit in the ⋯ menu', async (canEdit, count) => {
     renderWithProviders(
       <TimezoneProvider churchTimezone="UTC">
         <PlanningEventCard
@@ -458,15 +489,15 @@ describe('PlanningEventCard edit', () => {
     );
 
     expect(
-      screen.queryAllByRole('button', {
-        name: m.event_edit_preview_action_label({ title: 'Sunday Service' }),
-      }),
+      textsOf(await rowMenuItems('Sunday Service')).filter(
+        (text) => text === m.event_edit_preview_action(),
+      ),
     ).toHaveLength(count);
   });
 });
 
 describe('PlanningEventCard cancellation', () => {
-  it('offers Cancel event beside the move preview for a cancellable Event', () => {
+  it('offers Cancel event after the move preview for a cancellable Event', async () => {
     renderWithProviders(
       <TimezoneProvider churchTimezone="UTC">
         <PlanningEventCard
@@ -479,14 +510,13 @@ describe('PlanningEventCard cancellation', () => {
       </TimezoneProvider>,
     );
 
-    expect(
-      screen.getByRole('button', {
-        name: m.event_cancel_action_label({ title: 'Sunday Service' }),
-      }),
-    ).toBeInTheDocument();
+    expect(textsOf(await rowMenuItems('Sunday Service'))).toEqual([
+      m.event_move_preview_action(),
+      m.event_cancel_action(),
+    ]);
   });
 
-  it('groups the Event actions in one right-aligned, wrapping row', () => {
+  it('ends the card head with the eye, then the ⋯ menu with Cancelar last and destructive', async () => {
     renderWithProviders(
       <TimezoneProvider churchTimezone="UTC">
         <PlanningEventCard
@@ -499,21 +529,17 @@ describe('PlanningEventCard cancellation', () => {
       </TimezoneProvider>,
     );
 
-    const actions = screen.getByTestId('planning-event-actions');
-    expect(actions).toHaveClass('justify-end', 'flex-wrap');
-    expect(
-      within(actions).getByRole('link', {
-        name: m.cycle_review_edit_day({ title: 'Sunday Service' }),
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(actions).getByRole('button', {
-        name: m.event_cancel_action_label({ title: 'Sunday Service' }),
-      }),
-    ).toBeInTheDocument();
+    const view = screen.getByRole('link', { name: 'Ver Sunday Service' });
+    const menu = screen.getByRole('button', {
+      name: m.row_actions_menu_label({ name: 'Sunday Service' }),
+    });
+    expect(view.nextElementSibling).toBe(menu);
+    const items = await rowMenuItems('Sunday Service');
+    expect(items.at(-1)).toHaveTextContent(m.event_cancel_action());
+    expect(items.at(-1)).toHaveAttribute('data-variant', 'destructive');
   });
 
-  it('keeps a cancelled Event visible, greyed and struck through, offering only Hide', () => {
+  it('keeps a cancelled Event visible, greyed and struck through, offering only Hide', async () => {
     renderWithProviders(
       <TimezoneProvider churchTimezone="UTC">
         <PlanningEventCard
@@ -535,14 +561,8 @@ describe('PlanningEventCard cancellation', () => {
     expect(
       within(card).queryAllByRole('button', { name: /Cancelar|Mover/ }),
     ).toHaveLength(0);
-    expect(
-      within(within(card).getByTestId('planning-event-actions')).getAllByRole(
-        'button',
-      ),
-    ).toEqual([
-      within(card).getByRole('button', {
-        name: 'Ocultar evento cancelado: Sunday Service',
-      }),
+    expect(textsOf(await rowMenuItems('Sunday Service'))).toEqual([
+      m.event_hide_action(),
     ]);
   });
 });
@@ -550,7 +570,7 @@ describe('PlanningEventCard cancellation', () => {
 describe('PlanningEventCard block cancellation', () => {
   afterEach(() => resetClock());
 
-  it('offers Cancel only on a future active block, strikes through a cancelled one and keeps siblings unchanged', () => {
+  it('offers Cancel only on a future active block, strikes through a cancelled one and keeps siblings unchanged', async () => {
     setTestClock({ instant: parseInstant({ value: '2026-08-02T09:30:00Z' }) });
     const row = rowWithTwoEventTimeBlocks();
     const [started, future] = row.eventTimeBlocks;
@@ -577,15 +597,13 @@ describe('PlanningEventCard block cancellation', () => {
       </TimezoneProvider>,
     );
 
-    const cancelButton = (label: string) =>
-      screen.queryByRole('button', {
-        name: m.event_cancel_action_label({
-          title: `Sunday Service · ${label}`,
-        }),
-      });
-    expect(cancelButton('Worship')).not.toBeInTheDocument();
-    expect(cancelButton('Message')).toBeInTheDocument();
-    expect(cancelButton('Closing')).not.toBeInTheDocument();
+    const offersCancel = async (label: string) =>
+      textsOf(await rowMenuItems(`Sunday Service · ${label}`)).includes(
+        m.event_cancel_block_action(),
+      );
+    expect(await offersCancel('Worship')).toBe(false);
+    expect(await offersCancel('Message')).toBe(true);
+    expect(await offersCancel('Closing')).toBe(false);
     expect(screen.getByText('Closing').parentElement).toHaveClass(
       'line-through',
     );
@@ -594,7 +612,7 @@ describe('PlanningEventCard block cancellation', () => {
     );
   });
 
-  it('offers no move preview on a cancelled block, which cannot move', () => {
+  it('offers no move preview on a cancelled block, which cannot move', async () => {
     const row = rowWithTwoEventTimeBlocks();
     const [worship, message] = row.eventTimeBlocks;
     if (!worship || !message) throw new Error('fixture needs two blocks');
@@ -611,11 +629,11 @@ describe('PlanningEventCard block cancellation', () => {
       </TimezoneProvider>,
     );
 
-    const moveButton = (title: string) =>
-      screen.queryByRole('button', {
-        name: m.event_move_preview_action_label({ title }),
-      });
-    expect(moveButton('Sunday Service · Worship')).toBeInTheDocument();
-    expect(moveButton('Sunday Service · Message')).not.toBeInTheDocument();
+    const offersMove = async (title: string) =>
+      textsOf(await rowMenuItems(title)).includes(
+        m.event_move_preview_action(),
+      );
+    expect(await offersMove('Sunday Service · Worship')).toBe(true);
+    expect(await offersMove('Sunday Service · Message')).toBe(false);
   });
 });

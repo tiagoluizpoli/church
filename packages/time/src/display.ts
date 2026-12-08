@@ -175,6 +175,21 @@ export function formatDayLabel({
   return locale === 'pt-BR' ? plain.toLowerCase() : plain;
 }
 
+/** `Terça, 1 de dez.` / `Tuesday, Dec 1`: a day heading in a list, sentence case. */
+export function formatDayHeading({
+  day,
+  locale,
+}: CalendarDayLocaleInput): string {
+  const dayAndMonth = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+  // pt-BR names the weekday alone in a heading: "Terça", not "Terça-feira".
+  const weekday = formatWeekday({ day, locale }).replace(/-feira$/, '');
+  return `${weekday}, ${dayAndMonth}`;
+}
+
 /** `12 Oct` / `12 out`: day of month and month; no dot, no zero pad. */
 export function formatDayMonthShort({
   day,

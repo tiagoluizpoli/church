@@ -3,31 +3,20 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
+import { ministryMembersRootQueryKey } from '@/features/ministries/ministry-members-queries';
 import {
   MEMBERSHIP_READERS,
   resetAfterSelfDemotion,
 } from '@/features/people/authority-refresh';
-import type { UpcomingAssignment } from '@/features/people/components/upcoming-assignments-alert';
 import { peopleQueryKey } from '@/features/people/people-queries';
-import type { SetMinistryRoles409 } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  CloseIfStaleInput,
+  MembershipRefusal,
+  RefusalBody,
+  UseMembershipChangeInput,
+} from '@/features/people/use-membership-change.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
-
-/** What a refused Ministry Membership change shows in its dialog. */
-export type MembershipFailure =
-  | { kind: 'blocked'; assignments: UpcomingAssignment[] }
-  | { kind: 'message'; message: string };
-
-export interface MembershipRefusal {
-  code: string;
-  /** Present on `UPCOMING_ASSIGNMENTS`. */
-  assignments?: UpcomingAssignment[];
-}
-
-/** The generated 409 of the three operations; only `UPCOMING_ASSIGNMENTS` carries blockers. */
-type RefusalBody = Partial<
-  Extract<SetMinistryRoles409, { assignments: unknown }>
->;
 
 /** The refusal code and any blockers of a failed Ministry Membership change. */
 export function readMembershipRefusal(error: unknown): MembershipRefusal {
@@ -44,25 +33,17 @@ const STALE: Record<string, () => string> = {
   NOT_FOUND: () => m.people_detail_not_found(),
 };
 
-interface UseMembershipChangeInput {
-  memberId: string;
-}
-
-interface CloseIfStaleInput {
-  code: string;
-  close: () => void;
-}
-
 /** Cache refresh and stale-refusal handling shared by the Ministry Membership dialogs. */
 export function useMembershipChange({ memberId }: UseMembershipChangeInput) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const churchId = useCallerCapabilitiesScope()?.churchId;
 
-  /** The member, the caller's capabilities, and every scheduling and availability read. */
+  /** The member, every Ministry's member list, the caller's capabilities, and every scheduling and availability read. */
   const refresh = async () => {
     const readers = [
       peopleQueryKey({ churchId }),
+      ministryMembersRootQueryKey({ churchId }),
       CALLER_CAPABILITIES_QUERY_KEY,
       ...MEMBERSHIP_READERS,
     ];

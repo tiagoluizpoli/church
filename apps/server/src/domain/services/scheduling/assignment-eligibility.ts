@@ -79,6 +79,32 @@ export function findAssignmentRefusal({
   );
 }
 
+/** The rules that read the clock or scan bookings; the rest only read facts. */
+const COSTLY_RULES: readonly AssignmentRefusal[] = [
+  'SHIFT_STARTED',
+  'ALREADY_ON_SHIFT',
+  'DOUBLE_BOOKED',
+];
+
+/** Each check's rules, cheapest first; precedence is not kept, so no reason is given. */
+const RULES_BY_COST = Object.fromEntries(
+  Object.entries(ELIGIBILITY_CHECKS).map(([check, rules]) => [
+    check,
+    [
+      ...rules.filter((rule) => !COSTLY_RULES.includes(rule)),
+      ...rules.filter((rule) => COSTLY_RULES.includes(rule)),
+    ],
+  ]),
+) as Record<EligibilityCheck, AssignmentRefusal[]>;
+
+/** Whether no rule refuses: `findAssignmentRefusal` is null, decided at less cost. */
+export function isAssignmentAllowed({
+  check,
+  eligibility,
+}: FindAssignmentRefusalInput): boolean {
+  return !RULES_BY_COST[check].some((refusal) => RULES[refusal](eligibility));
+}
+
 /** A manual assign goes ahead over an unavailable mark, with this warning. */
 export function isMarkedUnavailable(
   eligibility: AssignmentEligibility,

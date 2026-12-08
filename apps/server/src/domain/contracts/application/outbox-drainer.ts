@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { Instant } from '@church/time';
 import type { ChurchId } from '../../branded-ids';
 import type { NotificationRequest } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
@@ -13,6 +14,7 @@ import type {
 import type { ErrorReporter } from '@/domain/contracts/infrastructure/error-reporter';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
+import type { MinistryMembershipRepository } from '@/domain/contracts/infrastructure/ministry-membership.repository';
 import type {
   ChainedInvitationOutboxMessage,
   ChurchBootstrapOutboxMessage,
@@ -52,6 +54,8 @@ export interface DbOutboxDrainerDependencies {
   churchRepository: ChurchRepository;
   ministryRepository: MinistryRepository;
   roleRepository: RoleRepository;
+  /** Reads an added membership's level and Roles at delivery. */
+  membershipRepository: MinistryMembershipRepository;
   volunteerTransferRepository: VolunteerTransferRepository;
   emailSender: EmailSender;
   notifier: ChurchNotifier;
@@ -69,6 +73,10 @@ export interface ReportFailureInput {
 
 export interface LocaleForInput {
   email: string;
+}
+
+export interface PruneSentInput {
+  at: Instant;
 }
 
 export interface ProcessOneInput {
@@ -95,6 +103,24 @@ export interface LoadDeliveryFactsInput {
   churchId: ChurchId;
   to: ChurchRecipient;
   request: NotificationRequest;
+}
+
+export interface LoadMinistryAddedFactsInput {
+  churchId: ChurchId;
+  data: Extract<NotificationRequest, { kind: 'ministry_added' }>['data'];
+}
+
+export interface LoadMinistryRemovedFactsInput {
+  churchId: ChurchId;
+  data: Extract<NotificationRequest, { kind: 'ministry_removed' }>['data'];
+}
+
+export interface LoadMinistryLeaderLevelChangedFactsInput {
+  churchId: ChurchId;
+  data: Extract<
+    NotificationRequest,
+    { kind: 'ministry_leader_level_changed' }
+  >['data'];
 }
 
 export interface LoadTransferDigestFactsInput {

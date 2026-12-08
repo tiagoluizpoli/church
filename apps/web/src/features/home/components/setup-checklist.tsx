@@ -1,17 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { Circle, CircleCheck } from 'lucide-react';
-import type { GetSetupProgress200 } from '@/infrastructure/api/churchAPI.schemas';
-
-interface SetupChecklistProps {
-  progress: GetSetupProgress200;
-}
-
-interface SetupStep {
-  done: boolean;
-  label: string;
-  /** The owning page; Home never opens its dialogs. */
-  href: string;
-}
+import type { SetupChecklistProps, SetupStep } from './setup-checklist.types';
 
 /** The five setup facts as a read-only checklist; each step opens its page in a new tab. */
 export function SetupChecklist({ progress }: SetupChecklistProps) {
@@ -29,7 +18,7 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
     {
       done: progress.hasInvitedLeader,
       label: m.home_setup_leader(),
-      href: '/app/invitations',
+      href: '/app/people/invitations',
     },
     {
       done: progress.hasEventTemplate,
@@ -45,7 +34,7 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
 
   return (
     <div className="space-y-2">
-      <h3 className="font-medium">{m.home_setup_title()}</h3>
+      <h4 className="font-medium">{m.home_setup_title()}</h4>
       <ol className="space-y-2">
         {steps.map(({ done, label, href }) => (
           <li key={label} className="flex items-center gap-2">

@@ -1,5 +1,9 @@
 <!--
 ## Sync Impact Report
+- Version change: 1.9.0 → 1.10.0
+- Added principle: Core Rules — Adopt house components on touch
+- Updated: a change that touches existing UI moves what it touches onto the shared components while look and behaviour stay the same; a judgment rule, not a mandate for untouched screens; no lint guard (2026-12-02, #1386, #1389)
+
 - Version change: 1.8.0 → 1.9.0
 - Modified principle: Core Rules — Monorepo Boundaries
 - Updated: `@church/domain-rules` is an explicit exception: pure domain rules the server and the web must apply identically (Church Slug rule, Social Link network detection), so `@church/app-config` is plain config data again (2026-11-22, #1003)
@@ -87,6 +91,7 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 - **Atomic Commits**: Use conventional commits and keep changes small and focused.
 - **Strict Linting**: Biome must pass before any commit.
 - **Named Object Parameters**: Use one object parameter with a separately declared, descriptively named `interface` or `type` for application-facing inputs. Do not use positional data parameters, inline object parameter types, or inline object annotations/assertions in modified application code. External callback signatures are exempt only where the framework controls the signature.
+- **Adopt house components on touch** (2026-12-02, #1386): when a change touches existing UI, move what it touches onto the shared components wherever look and behaviour stay the same, and improve or build on a shared component that almost fits rather than adding a one-off. This is a judgment rule for implementing and reviewing, not a mandate: don't rework untouched, working screens just to adopt a component. A swap that changes look or behaviour is its own deliberate change, with before/after screenshots.
 - **Documentation First**: Significant changes must be planned in the `planning/` directory.
 - **Maximum Context**: All planning and specifications must traverse the complete tree of documentation linked in `specifications-list.md`.
 
@@ -96,4 +101,4 @@ of the change. Enforced by `bun run validate:named-parameters`, part of `bun run
 - Amendments require a version bump and updates to all dependent templates.
 - Compliance is verified during code reviews and via automated CI/CD checks.
 
-**Version**: 1.9.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-11-22
+**Version**: 1.10.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-02

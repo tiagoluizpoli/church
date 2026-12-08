@@ -4,15 +4,20 @@ import {
   newPersonaContext,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
+import { expectLandscapeDialog } from '@/tests/fixtures/journeys/dialog-shape';
 import { fetchJson } from '@/tests/fixtures/journeys/identity-actions';
 import { loadPeopleJourney } from '@/tests/fixtures/journeys/people-journey';
 
 // J2 (#682) — People, end to end from the accepted leader and Volunteer J4
 // leaves behind: the admin finds the Volunteer, adds a Role that survives a
 // reload, then makes the leader a ChurchAdmin, which the leader's next
-// authenticated request reflects. Refusals, blockers and permissions are
-// proved below this seam.
+// authenticated request reflects. #1447 (spec #1421): the admin adds a Church
+// Member to Worship from its Membros tab, at once, and the added person reads
+// the "added" Notification in the bell. Refusals, blockers and permissions
+// are proved below this seam.
 const PT = { locale: 'pt-BR' } as const;
+/** The e2e undo window holds the Notification 3 s, then the outbox drains it. */
+const OUTBOX_NOTIFICATION_TIMEOUT_MS = 15_000;
 
 interface CallerCapabilities {
   isChurchAdmin: boolean;
@@ -48,16 +53,20 @@ test.describe('J2 — maintain People after joining', () => {
 
     await page
       .getByRole('button', {
-        name: m.people_edit_roles_label(
+        name: m.person_ministry_actions_label(
           { name: volunteer.name, ministry: worship.name },
           PT,
         ),
       })
       .click();
+    await page
+      .getByRole('menuitem', { name: m.people_edit_roles({}, PT) })
+      .click();
     const dialog = page.getByRole('dialog');
     await expect(
       dialog.getByRole('checkbox', { name: worship.roles.vocals.name }),
     ).toBeChecked();
+    await expectLandscapeDialog({ dialog });
     await dialog
       .getByRole('checkbox', { name: worship.roles.guitar.name })
       .check();
@@ -70,8 +79,10 @@ test.describe('J2 — maintain People after joining', () => {
 
     await page.reload();
     const card = page
-      .getByRole('heading', { name: worship.name })
-      .locator('xpath=ancestor::li[1]');
+      .getByRole('grid', {
+        name: m.person_ministries_list_label({ name: volunteer.name }, PT),
+      })
+      .getByRole('row', { name: new RegExp(worship.name) });
     await expect(card).toContainText(worship.roles.vocals.name);
     await expect(card).toContainText(worship.roles.guitar.name);
 
@@ -85,6 +96,9 @@ test.describe('J2 — maintain People after joining', () => {
       expect(before.isChurchAdmin).toBe(false);
 
       await openPerson({ page, name: leader.name });
+      await page
+        .getByRole('link', { name: m.person_tab_access({}, PT) })
+        .click();
       await page
         .getByRole('button', { name: m.people_make_admin({}, PT) })
         .click();
@@ -106,6 +120,103 @@ test.describe('J2 — maintain People after joining', () => {
       await openPerson({ page: leaderPage, name: admin.name });
     } finally {
       await leaderContext.close();
+    }
+  });
+
+  test('the admin adds a Church Member from the Membros tab, and they see it in the bell', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const journey = loadPeopleJourney({ testInfo });
+    const { admin, newcomer } = journey.personas;
+    const { worship } = journey.ministries;
+
+    await signInPersonaPage({ page, persona: admin });
+    await page.goto(`/app/ministries/${worship.id}/members`);
+    await page
+      .getByRole('button', { name: m.ministry_add_member_open({}, PT) })
+      .click();
+    const dialog = page.getByRole('dialog');
+    // The radio is visually hidden; its row's name is what a person clicks.
+    await dialog.getByText(newcomer.name, { exact: true }).click();
+    await expect(
+      dialog.getByRole('radio', { name: newcomer.name }),
+    ).toBeChecked();
+    await expectLandscapeDialog({ dialog });
+    await dialog
+      .getByRole('checkbox', { name: worship.roles.guitar.name, exact: true })
+      .click();
+    await dialog
+      .getByRole('button', {
+        name: m.ministry_add_member_submit_named(
+          { name: newcomer.name.split(' ')[0] ?? newcomer.name },
+          PT,
+        ),
+      })
+      .click();
+    await expect(
+      page.getByText(
+        m.ministry_add_member_added(
+          { name: newcomer.name, ministry: worship.name },
+          PT,
+        ),
+      ),
+    ).toBeVisible();
+    // In the Ministry at once: the Membros table lists them, no acceptance.
+    await expect(
+      page
+        .getByRole('link', {
+          name: m.people_view_label({ name: newcomer.name }, PT),
+        })
+        .first(),
+    ).toBeVisible();
+
+    const newcomerContext = await newPersonaContext({
+      browser,
+      persona: newcomer,
+    });
+    try {
+      const newcomerPage = await newcomerContext.newPage();
+      await newcomerPage.goto('/');
+      const bell = newcomerPage.getByRole('button', {
+        name: m.notification_bell_label({}, PT),
+      });
+      const title = m.notification_ministry_added_title(
+        { ministryName: worship.name },
+        PT,
+      );
+      const item = newcomerPage
+        .getByRole('dialog')
+        .getByText(title, { exact: true });
+      // Held for the undo window, then drained: reload until the inbox has it.
+      await expect
+        .poll(
+          async () => {
+            const inbox = newcomerPage.waitForResponse(
+              (response) =>
+                new URL(response.url()).pathname === '/api/v1/notifications' &&
+                response.request().method() === 'GET',
+            );
+            await newcomerPage.reload();
+            await inbox;
+            await bell.click();
+            return await item.count();
+          },
+          { timeout: OUTBOX_NOTIFICATION_TIMEOUT_MS },
+        )
+        .toBe(1);
+      // A click goes straight to Início; the full words are on the page.
+      await item.click();
+      await expect(newcomerPage).toHaveURL(/\/app$/);
+      await newcomerPage.goto('/app/notifications');
+      await expect(newcomerPage.getByRole('main')).toContainText(
+        m.notification_ministry_added_body_roles(
+          { actorName: admin.name, roleNames: worship.roles.guitar.name },
+          PT,
+        ),
+      );
+    } finally {
+      await newcomerContext.close();
     }
   });
 });

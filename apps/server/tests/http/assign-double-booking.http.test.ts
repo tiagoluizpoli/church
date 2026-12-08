@@ -54,6 +54,7 @@ import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -307,6 +308,24 @@ async function seedTargetAssignment(input: SeedTargetAssignmentInput) {
   });
 }
 
+interface EligibleOnShiftInput {
+  body: CycleBuilderResponse;
+  shiftId: string;
+}
+
+/** A Shift's eligible rows joined with the board's Volunteer table, as the board reads them. */
+function eligibleOnShift({ body, shiftId }: EligibleOnShiftInput) {
+  const volunteers = new Map(
+    body.volunteers.map((volunteer) => [volunteer.volunteerId, volunteer]),
+  );
+  const rows =
+    body.events
+      .flatMap((event) => event.eventTimeBlocks)
+      .flatMap((block) => block.shifts)
+      .find((row) => row.shift.id === shiftId)?.eligibleVolunteers ?? [];
+  return rows.map((row) => ({ ...volunteers.get(row.volunteerId), ...row }));
+}
+
 describe('builder eligibility contract', () => {
   it('returns the answer state and cross-Ministry overlap details', async () => {
     const seed = await seedCrossMinistryOverlap();
@@ -365,12 +384,7 @@ describe('builder eligibility contract', () => {
     });
     expect(response.statusCode).toBe(200);
     const body: CycleBuilderResponse = response.json();
-    const shifts = body.events.flatMap((event) =>
-      event.eventTimeBlocks.flatMap((block) => block.shifts),
-    );
-    const eligible =
-      shifts.find((row) => row.shift.id === seed.targetShiftId)
-        ?.eligibleVolunteers ?? [];
+    const eligible = eligibleOnShift({ body, shiftId: seed.targetShiftId });
     expect(eligible.map((person) => person.volunteerName)).toEqual([
       'Available',
       'Unanswered',
@@ -403,6 +417,63 @@ describe('builder eligibility contract', () => {
         endTime: '2026-09-07T10:30:00.000Z',
       },
     });
+  });
+
+  it('lists each Volunteer once, and per Shift only what depends on that Shift', async () => {
+    const seed = await seedCrossMinistryOverlap();
+    const laterShift = await seedShift({
+      churchId: seed.churchId,
+      participationId: seed.targetParticipationId,
+      eventTimeBlockId: seed.targetBlockId,
+      startTime: new Date('2026-09-07T10:00:00.000Z'),
+      endTime: new Date('2026-09-07T11:00:00.000Z'),
+      label: 'Later',
+    });
+    await seedRequirement({
+      churchId: seed.churchId,
+      participationId: seed.targetParticipationId,
+      shiftId: laterShift.id,
+      roleId: seed.targetRoleId,
+      peopleNeeded: 1,
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/assign/cycles/${seed.cycleId}/builder?ministryId=${seed.ministryId}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body: CycleBuilderResponse = response.json();
+    expect(body.volunteers).toEqual([
+      {
+        volunteerId: seed.freeVolunteerId,
+        volunteerName: 'Free Volunteer',
+        qualifiedRoleIds: [seed.targetRoleId],
+        ministryAccessLevel: 'volunteer',
+      },
+      {
+        volunteerId: seed.doubleBookedVolunteerId,
+        volunteerName: 'Double Booked',
+        qualifiedRoleIds: [seed.targetRoleId],
+        ministryAccessLevel: 'volunteer',
+      },
+    ]);
+    for (const shiftId of [seed.targetShiftId, laterShift.id]) {
+      const rows = body.events
+        .flatMap((event) => event.eventTimeBlocks)
+        .flatMap((block) => block.shifts)
+        .find((row) => row.shift.id === shiftId)?.eligibleVolunteers;
+      expect(rows?.map((row) => row.volunteerId)).toEqual([
+        seed.freeVolunteerId,
+        seed.doubleBookedVolunteerId,
+      ]);
+      for (const row of rows ?? [])
+        expect(Object.keys(row).sort()).toEqual(
+          ['answerState', 'conflict', 'volunteerId']
+            .concat('lastServedAt' in row ? ['lastServedAt'] : [])
+            .sort(),
+        );
+    }
   });
 });
 
@@ -547,6 +618,60 @@ describe('Assignment proposal preview', () => {
       .from(ministryParticipation)
       .where(eq(ministryParticipation.id, seed.targetParticipationId));
     expect(participation?.state).toBe('assigning');
+  });
+
+  it('costs the same statements for one and several Events', async () => {
+    const seed = await seedCrossMinistryOverlap();
+    await setScheduleState({
+      participationId: seed.targetParticipationId,
+      state: 'availability_requested',
+    });
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [
+        {
+          method: 'GET',
+          url: `/api/v1/assign/cycles/${seed.cycleId}/assignment-proposal?ministryId=${seed.ministryId}`,
+        },
+      ],
+      grow: async () => {
+        for (const day of [14, 21, 28]) {
+          const start = new Date(`2026-09-${day}T09:00:00.000Z`);
+          const end = new Date(`2026-09-${day}T11:00:00.000Z`);
+          const graph = await createSchedulingPhase3EventGraph({
+            churchId: seed.churchId,
+            cycleId: seed.cycleId,
+            ministryId: seed.ministryId,
+            title: `Service ${day}`,
+            start,
+            end,
+            status: 'scheduled',
+          });
+          await setScheduleState({
+            participationId: graph.participation.id,
+            state: 'availability_requested',
+          });
+          const shift = await seedShift({
+            churchId: seed.churchId,
+            participationId: graph.participation.id,
+            eventTimeBlockId: graph.eventTimeBlock.id,
+            startTime: start,
+            endTime: end,
+            label: `Service ${day}`,
+          });
+          await seedRequirement({
+            churchId: seed.churchId,
+            participationId: graph.participation.id,
+            shiftId: shift.id,
+            roleId: seed.targetRoleId,
+            peopleNeeded: 1,
+          });
+        }
+      },
+    });
+
+    expect(large[0]?.response.statusCode).toBe(200);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
   });
 
   it('explains an empty proposal when nobody has confirmed', async () => {

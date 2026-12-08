@@ -17,7 +17,7 @@ test('an unreachable API shows one reconnecting banner and the page recovers by 
   await signInPersonaPage({ page, persona: journey.personas.admin });
   await page.goto('/app/ministries');
   const worshipLink = page.getByRole('link', {
-    name: m.ministries_open_label({ name: worship.name }, PT),
+    name: m.people_view_label({ name: worship.name }, PT),
   });
   await expect(worshipLink).toBeVisible();
 

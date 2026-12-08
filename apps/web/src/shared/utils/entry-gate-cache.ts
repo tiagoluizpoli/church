@@ -1,6 +1,10 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import type { GetActiveChurchStatusResult } from '@/infrastructure/api/active-church';
 import { authClient } from '@/lib/auth-client';
+import type {
+  EntryGateInput,
+  Session,
+} from '@/shared/utils/entry-gate-cache.types';
 import { isFailedSessionStatus, OutageError } from '@/shared/utils/outage';
 import { activeChurchApi } from '@/utils/api-instances';
 
@@ -14,21 +18,14 @@ export const ACTIVE_CHURCH_STATUS_QUERY_KEY = [
   'status',
 ] as const;
 
-type Session = Awaited<ReturnType<typeof authClient.getSession>>;
-
-interface EntryGateInput {
-  queryClient: QueryClient;
-}
-
-/** The session, reused within the window. A failed call says nothing about who
- * is signed in, so it throws instead of looking like "no session"; a missing
- * session is never kept, so signing in is seen at once. */
-export async function getCachedSession({
-  queryClient,
-}: EntryGateInput): Promise<Session> {
-  const session = await queryClient.fetchQuery({
+/** How the entry gate reads the session. The account menu reads it through
+ * this too, so a page load asks the server once, not once per reader. A failed
+ * call says nothing about who is signed in, so it throws instead of looking
+ * like "no session". */
+export function sessionQuery() {
+  return queryOptions({
     queryKey: SESSION_QUERY_KEY,
-    queryFn: async () => {
+    queryFn: async (): Promise<Session> => {
       const fresh = await authClient.getSession().catch((error: unknown) => {
         throw new OutageError({ cause: error });
       });
@@ -41,8 +38,28 @@ export async function getCachedSession({
     // Fail fast: an outage must reach the reconnecting state, not retry behind the guard.
     retry: false,
   });
+}
+
+/** The session, reused within the window. A missing session is never kept, so
+ * signing in is seen at once. */
+export async function getCachedSession({
+  queryClient,
+}: EntryGateInput): Promise<Session> {
+  const session = await queryClient.fetchQuery(sessionQuery());
   if (!session.data) queryClient.removeQueries({ queryKey: SESSION_QUERY_KEY });
   return session;
+}
+
+/** How the entry gate reads the Active Church status. A screen that needs the
+ * status without gating on it reads it through this too, so both share one
+ * cached answer. */
+export function activeChurchStatusQuery() {
+  return queryOptions({
+    queryKey: ACTIVE_CHURCH_STATUS_QUERY_KEY,
+    queryFn: () => activeChurchApi.getActiveChurchStatus(),
+    staleTime: ENTRY_GATE_STALE_TIME_MS,
+    retry: false,
+  });
 }
 
 /** The Active Church status, reused within the window. A status that reports a
@@ -51,12 +68,7 @@ export async function getCachedSession({
 export async function getCachedActiveChurchStatus({
   queryClient,
 }: EntryGateInput): Promise<GetActiveChurchStatusResult> {
-  const status = await queryClient.fetchQuery({
-    queryKey: ACTIVE_CHURCH_STATUS_QUERY_KEY,
-    queryFn: () => activeChurchApi.getActiveChurchStatus(),
-    staleTime: ENTRY_GATE_STALE_TIME_MS,
-    retry: false,
-  });
+  const status = await queryClient.fetchQuery(activeChurchStatusQuery());
   if (status.membershipRemovedFrom)
     invalidateActiveChurchStatus({ queryClient });
   return status;

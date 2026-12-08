@@ -2,15 +2,20 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type KeyboardEvent, useState } from 'react';
+import { useState } from 'react';
 import type { TemplateLibraryTableRow } from './planning-admin.types';
 import { toTemplateLibraryTableRow } from './planning-admin.utils';
 import { RetryAlert } from './retry-alert';
 import { TemplateDeleteDialog } from './template-delete-dialog';
 import { TemplatePrecedencesDialog } from './template-precedences-dialog';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';
+import {
+  RowActions,
+  RowActionsMenu,
+  RowViewAction,
+} from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -19,6 +24,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { adminApi } from '@/utils/api-instances';
 
 function templateTableColumns(): DataTableColumn[] {
@@ -43,21 +49,7 @@ interface TemplateRowActionsProps {
   withTestIds?: boolean;
 }
 
-function moveActionFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-  const actions = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('a, button'),
-  );
-  const active = document.activeElement;
-  if (!(active instanceof HTMLElement)) return;
-  const current = actions.indexOf(active);
-  const next = event.key === 'ArrowRight' ? current + 1 : current - 1;
-  if (current < 0 || next < 0 || next >= actions.length) return;
-  event.preventDefault();
-  event.stopPropagation();
-  actions[next]?.focus();
-}
-
+/** The eye opens the template's editor; the ⋯ menu holds Precedências, then Excluir last. */
 function TemplateRowActions({
   templateId,
   templateName,
@@ -66,46 +58,35 @@ function TemplateRowActions({
   withTestIds,
 }: TemplateRowActionsProps) {
   return (
-    <div
-      className="flex flex-wrap justify-end gap-2 max-md:ml-auto md:w-full"
-      onKeyDown={moveActionFocus}
-    >
-      <Link
-        to="/app/event-templates/$templateId"
-        params={{ templateId }}
-        aria-label={m.event_templates_edit_label({ name: templateName })}
-        data-testid={withTestIds ? 'edit-template-button' : undefined}
-        className={buttonVariants({
-          size: 'xs',
-          variant: 'outline',
-          className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
-        })}
-      >
-        {m.event_templates_edit()}
-      </Link>
-      <Button
-        type="button"
-        size="xs"
-        className="min-h-11 min-w-11 md:min-h-0 md:min-w-0"
-        variant="outline"
-        aria-label={m.event_templates_precedences_label({ name: templateName })}
-        data-testid={withTestIds ? 'template-precedences-button' : undefined}
-        onClick={onPrecedences}
-      >
-        {m.event_templates_precedences()}
-      </Button>
-      <Button
-        type="button"
-        size="xs"
-        className="min-h-11 min-w-11 md:min-h-0 md:min-w-0"
-        variant="destructive"
-        aria-label={m.event_templates_delete_label({ name: templateName })}
-        data-testid={withTestIds ? 'delete-template-button' : undefined}
-        onClick={onDelete}
-      >
-        {m.event_templates_delete()}
-      </Button>
-    </div>
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={m.row_actions_view_label({ name: templateName })}
+        render={
+          <Link
+            to="/app/event-templates/$templateId"
+            params={{ templateId }}
+            data-testid={withTestIds ? 'edit-template-button' : undefined}
+          />
+        }
+      />
+      <RowActionsMenu label={m.row_actions_menu_label({ name: templateName })}>
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0"
+          data-testid={withTestIds ? 'template-precedences-button' : undefined}
+          onClick={onPrecedences}
+        >
+          {m.event_templates_precedences()}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0"
+          variant="destructive"
+          data-testid={withTestIds ? 'delete-template-button' : undefined}
+          onClick={onDelete}
+        >
+          {m.event_templates_delete()}
+        </DropdownMenuItem>
+      </RowActionsMenu>
+    </RowActions>
   );
 }
 

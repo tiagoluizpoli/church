@@ -2,15 +2,8 @@ import { m } from '@church/i18n/messages';
 import { now } from '@church/time';
 import { useDroppable } from '@dnd-kit/core';
 import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
-import type {
-  CycleBuilderAssignment,
-  CycleBuilderShiftSummary,
-} from '../../../hooks/use-cycle-builder';
-import type {
-  PickerVolunteer,
-  SuggestedVolunteer,
-} from '../../../utils/builder/cycle-builder-candidate.types';
+import { useState } from 'react';
+import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
 import { timeLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import {
   isAssignableFit,
@@ -26,11 +19,24 @@ import {
 } from '../../../utils/shift-verdict';
 import { AssignmentPicker } from '../assignment/assignment-picker';
 import { useBoardDragIdentity } from './board-drag-identity';
+import type {
+  CycleBuilderCellCommitInput,
+  CycleBuilderCellProps,
+  RoleDropTargetProps,
+} from './cycle-builder-cell.types';
+
+export type {
+  CycleBuilderCellSelectInput,
+  MoveAssignmentInput,
+} from './cycle-builder-cell.types';
+
+import { useSwapCover } from '../swap-request/swap-request-context';
+import { SwapRequestOutcomeAnchor } from '../swap-request/swap-request-outcome';
 import {
   AssignmentButton,
   type AssignmentButtonSelectInput,
   FailedAssignmentChip,
-  type FailedAssignmentWrite,
+  OpenSpotChip,
   RoleFocusButton,
 } from './cycle-builder-cell-parts';
 import { Button } from '@/components/ui/button';
@@ -42,42 +48,6 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-
-export interface MoveAssignmentInput {
-  assignmentId: string;
-  shiftRequirementId: string;
-}
-
-interface CycleBuilderCellProps {
-  currentInstant?: ReturnType<typeof now>;
-  shift: CycleBuilderShiftSummary;
-  shiftRequirementId: string;
-  roleId: string;
-  roleLabel: string;
-  displayRoleLabel?: string;
-  peopleNeeded: number;
-  assignments: CycleBuilderAssignment[];
-  pickerVolunteers: PickerVolunteer[];
-  suggestions: SuggestedVolunteer[];
-  needsResponseSuggestions: SuggestedVolunteer[];
-  eventTimeBlockLabel: string;
-  selectedVolunteerId?: string;
-  selectedVolunteerName?: string;
-  isEditable?: boolean;
-  /** True while the rail is ranking people for this shift×role. */
-  isFocused?: boolean;
-  /** The volunteer rail sits beside the board (xl+), read once by the board. */
-  railIsBeside: boolean;
-  /** Writes for this shift×role that the server rejected, kept on the board. */
-  failedWrites?: FailedAssignmentWrite[];
-  onFocus: () => void;
-  onToggleFocus: () => void;
-  onSelect: (input: CycleBuilderCellSelectInput) => void;
-  onRemove: (assignmentId: string) => void;
-  onMove?: (input: MoveAssignmentInput) => void;
-  onRetryFailedWrite?: (failedWriteId: string) => void;
-  onDismissFailedWrite?: (failedWriteId: string) => void;
-}
 
 /**
  * Why a pick costs what it costs, per tier. `none` never renders an action, so
@@ -96,23 +66,6 @@ const fitExplanations = (): Record<
   none: undefined,
 });
 
-interface CycleBuilderCellCommitInput {
-  volunteerId: string;
-  volunteerName?: string;
-  assignmentId?: string;
-}
-
-export interface CycleBuilderCellSelectInput {
-  shiftId: string;
-  shiftRequirementId: string;
-  roleId: string;
-  volunteerId: string;
-  volunteerName?: string;
-  assignmentId?: string;
-  eventTimeBlockLabel?: string;
-  unavailable?: boolean;
-}
-
 export function CycleBuilderCell({
   currentInstant = now(),
   shift,
@@ -122,9 +75,6 @@ export function CycleBuilderCell({
   displayRoleLabel,
   peopleNeeded,
   assignments,
-  pickerVolunteers,
-  suggestions,
-  needsResponseSuggestions,
   eventTimeBlockLabel,
   selectedVolunteerId,
   selectedVolunteerName,
@@ -141,6 +91,11 @@ export function CycleBuilderCell({
   onDismissFailedWrite,
 }: CycleBuilderCellProps) {
   const hasRoom = assignments.length < peopleNeeded;
+  const { covered, coveringAssignmentId } = useSwapCover();
+  const coveredHere = covered.get(shiftRequirementId);
+  const openSpotLeft = Boolean(
+    coveredHere && !coveredHere.volunteerId && hasRoom,
+  );
   const verdict = shiftVerdict({
     shift,
     currentInstant,
@@ -203,7 +158,9 @@ export function CycleBuilderCell({
     : { tier: 'none' };
   // Each assignment gesture carries the same availability state.
   const commit = (input: CycleBuilderCellCommitInput) => {
-    onFocus();
+    // A cover's pick goes to its confirm step; the spot keeps its one outline.
+    if (!input.assignmentId || input.assignmentId !== coveringAssignmentId)
+      onFocus();
     onSelect({
       shiftId: shift.shiftId,
       shiftRequirementId,
@@ -220,10 +177,6 @@ export function CycleBuilderCell({
         }).tier === 'unavailable',
     });
   };
-  const pickerSuggestions = useMemo(
-    () => ({ safe: suggestions, needsResponse: needsResponseSuggestions }),
-    [suggestions, needsResponseSuggestions],
-  );
   const selectSuggestion = (suggestion: SuggestedVolunteer) =>
     commit({ volunteerId: suggestion.id, volunteerName: suggestion.name });
 
@@ -281,10 +234,8 @@ export function CycleBuilderCell({
         // dangerous tier fainter than the safe one, while this ring is the only
         // way to find where a selected person fits across a scrolling board.
         selectedFit.tier === 'ready' && 'ring-2 ring-primary',
-        selectedFit.tier === 'unavailable' &&
-          'outline-dashed outline-2 outline-yellow-700 dark:outline-yellow-400',
-        selectedFit.tier === 'unqualified' &&
-          'outline-dotted outline-2 outline-yellow-700 dark:outline-yellow-400',
+        selectedFit.tier === 'unavailable' && 'builder-cell-unavailable',
+        selectedFit.tier === 'unqualified' && 'builder-cell-unqualified',
         isFocused && 'border-primary/70 bg-primary/5',
       )}
       data-selected-fit={selectedFit.tier}
@@ -295,6 +246,7 @@ export function CycleBuilderCell({
       }
       data-testid={`cycle-requirement-${shiftRequirementId}`}
     >
+      <SwapRequestOutcomeAnchor shiftRequirementId={shiftRequirementId} />
       <div className="flex items-center justify-between gap-2">
         <RoleFocusButton
           roleLabel={displayRoleLabel ?? roleLabel}
@@ -346,7 +298,7 @@ export function CycleBuilderCell({
           {' · '}
           <a
             className="underline underline-offset-2"
-            href="/app/invitations"
+            href="/app/people/invitations"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -357,9 +309,10 @@ export function CycleBuilderCell({
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {assignments.map((assignment) => (
           <AssignmentButton
-            key={assignment.id}
+            // One active spot per person per Shift: a reassign's new id keeps the chip and its open picker.
+            key={assignment.volunteerId}
             assignment={assignment}
-            shiftId={shift.shiftId}
+            shift={shift}
             shiftLabel={shiftLabel}
             shiftRequirementId={shiftRequirementId}
             roleId={roleId}
@@ -370,7 +323,6 @@ export function CycleBuilderCell({
             )}
             isEditable={isEditable}
             onFocus={onFocus}
-            pickerVolunteers={pickerVolunteers}
             onRemove={() => onRemove(assignment.id)}
             moveTargets={shift.requirements.filter(
               (requirement) =>
@@ -388,6 +340,8 @@ export function CycleBuilderCell({
             }
           />
         ))}
+
+        {openSpotLeft ? <OpenSpotChip /> : null}
 
         {failedWrites?.map((failedWrite) => (
           <FailedAssignmentChip
@@ -429,8 +383,7 @@ export function CycleBuilderCell({
                 {m.builder_ui_add()}
               </Button>
             }
-            volunteers={pickerVolunteers}
-            suggestions={pickerSuggestions}
+            rankFor={{ shift, roleId, withSuggestions: true }}
             onSelectSuggestion={selectSuggestion}
             onSelect={(volunteerId) => commit({ volunteerId })}
           />
@@ -438,17 +391,6 @@ export function CycleBuilderCell({
       </div>
     </RoleDropTarget>
   );
-}
-
-interface RoleDropTargetProps {
-  shiftId: string;
-  shiftRequirementId: string;
-  disabled: boolean;
-  className: string;
-  children: ReactNode;
-  'data-selected-fit': string;
-  'data-drop-target': string | undefined;
-  'data-testid': string;
 }
 
 function RoleDropTarget({

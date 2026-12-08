@@ -27,6 +27,7 @@ and task ordering.
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
+| English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
 | E2E lane-list guard (no Playwright start) | `bun run validate:e2e-lanes` |
@@ -64,19 +65,23 @@ Local validation has three tiers, all planned by the same
 - `validate:affected`: once per ticket, before reporting it done (see below).
 - `validate`: final handoff or merge.
 
-A whole local run that passes records its tier against the committed tree
-and the merge-base its selection diffed against (`validate` against the tree
-alone) in `~/.local/state/church/gate-passes/`, one JSON file per pass,
+A whole local run that passes records its tier against the working copy's
+tree and the merge-base its selection diffed against (`validate` against the
+tree alone) in `~/.local/state/church/gate-passes/`, one JSON file per pass,
 `<tree>-<merge-base>.json` (`<tree>-whole-tree.json` for `validate`), naming
 the tier, commit and worktree (`tooling/validation/gate-pass.ts`). `<tree>`
-is `git rev-parse HEAD^{tree}`, as on the gate's result line. CI records
-nothing. `validate:no-docker` and
+is the tree `git add -A` would commit, untracked files included and ignored
+ones not, built in a temporary index so the real one is untouched: on a clean
+copy it is `git rev-parse HEAD^{tree}`, as on the gate's result line. The tree
+is read when the gate starts and again when it passes; an edit in between
+records nothing. CI records nothing. `validate:no-docker` and
 `validate:affected` then exit 0 at once on that tree when it already passed
 an equal or stronger tier (`no-docker` < `affected` < `validate`), and say
-which run they reuse, so `git push` after a green `validate:affected` skips
-the hook's validation. Any uncommitted or untracked file, an amend that changes
-files, a new commit or a moved merge-base validates again; the seed-impact
-check still runs before a pass is reused. Runs with `--base`, `--e2e`,
+which run they reuse, so committing exactly the content a green
+`validate:affected` checked, dirty or not, lets `git push` skip the hook's
+validation. Any other edit or untracked file, a commit or amend with different
+content, or a moved merge-base validates again; the seed-impact check still
+runs before a pass is reused. Runs with `--base`, `--e2e`,
 `--only-e2e`, `--skip-e2e`, `--daily-gate`, `--dry-run` or under CI neither
 reuse nor record a pass.
 
@@ -339,6 +344,24 @@ branch leaves it untouched; once the branch changes it, move its types to a
 sibling `.types.ts` and delete its entry. Never add or raise an entry: the
 guard compares the baseline with the merge base
 ([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)).
+
+## English identifiers
+
+Only translation values (`packages/i18n/messages/pt-BR.json`) may be
+Portuguese. `bun run validate:english-identifiers`
+(`tooling/validation/english-identifiers-guard.ts`) splits file names, declared
+names (types, interfaces, functions, classes, enums, variables), literal JSX
+`id`s and CSS class selectors under `apps/web/src`, `apps/server/src` and
+`packages/*/src`, plus the `en.json` message keys, into words and fails any word
+from the Portuguese vocabulary: words of the pt-BR values that no en value uses,
+minus `tooling/validation/english-identifiers-allowlist.json` (English words
+such as `base` or `media`, each with its reason). Strings and comments are data
+and are not checked. The names found when it turned on are listed per file in
+`tooling/validation/english-identifiers-baseline.json`, ratcheted like the web
+types baseline: touching a listed file means renaming its names in English and
+dropping them (`en.json` keys excepted: they ratchet one by one), and the
+baseline only shrinks. A false positive goes in the allowlist with its reason,
+never in the baseline.
 
 ## List order
 

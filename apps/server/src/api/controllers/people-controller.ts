@@ -22,6 +22,7 @@ import {
   changeMinistryAccessBodySchema,
   churchAccessChangeBodySchema,
   churchAccessChangeResponseSchema,
+  endMinistryMembershipBodySchema,
   endMinistryMembershipResponseSchema,
   membershipOutcomeMapper,
   ministryMembershipChangeResponseSchema,
@@ -216,8 +217,9 @@ export class PeopleController implements FastifyController {
           operationId: 'endMinistryMembership',
           summary: 'Remove a member from a Ministry',
           description:
-            'End one active Ministry Membership: it becomes inactive with leftAt, keeping its Roles, past Assignments and answers as history, and its actionable AvailabilityChecks are withdrawn. A ChurchAdmin removes anyone; a Ministry leader removes volunteer-level members of a Ministry they lead, never a leader or themselves. Refused while an upcoming Assignment depends on the membership, with every such Assignment. Church Membership, the Volunteer profile and other Ministries are unchanged; rejoining is a new Ministry Invitation.',
+            'End one active Ministry Membership: it becomes inactive with leftAt, keeping its Roles, past Assignments and answers as history, and its actionable AvailabilityChecks are withdrawn. A ChurchAdmin removes anyone; a Ministry leader removes volunteer-level members of a Ministry they lead, never a leader or themselves. Refused while an upcoming Assignment depends on the membership, with every such Assignment. Church Membership, the Volunteer profile and other Ministries are unchanged; rejoining is a new add to the Ministry. The person is told by bell and email, with the optional message (trimmed, at most 500 characters, blank means none), unless they removed themselves.',
           params: ministryMembershipParamsSchema,
+          body: endMinistryMembershipBodySchema,
           response: {
             200: endMinistryMembershipResponseSchema,
             ...authErrorResponses,
@@ -244,6 +246,7 @@ export class PeopleController implements FastifyController {
             actorId,
             memberId,
             membershipId,
+            message: request.body?.message || undefined,
           });
         return reply.send(membershipOutcomeMapper.toResponse(outcome));
       },
@@ -293,7 +296,7 @@ export class PeopleController implements FastifyController {
           operationId: 'listPeople',
           summary: 'List people',
           description:
-            "List the Active Church's members ordered by name. A ChurchAdmin sees every member, including those in no Ministry; a Ministry leader sees only members of Ministries they lead, with only those Ministries shown. Search (trimmed, case-insensitive literal name/email substring), Ministry, Access and `withoutMinistry` filters combine before pagination; `withoutMinistry=true` keeps exactly the members `counts.withoutMinistry` counts, so combined with `ministryId` or a leader/volunteer `access` it matches nobody. `counts` covers the caller's whole scope: it ignores the filters and the cursor, so every page repeats the same values. `leaders`/`volunteers` count members with an active membership at that level in a visible Ministry (one person can be both); `withoutMinistry` counts members with none, so it is always 0 for a leader.",
+            "List the Active Church's members ordered by name. A ChurchAdmin sees every member, including those in no Ministry; a Ministry leader sees only members of Ministries they lead, with only those Ministries shown. Search (trimmed, case-insensitive literal name/email substring), Ministry and Access filters combine before pagination. `ministryId` takes either one Ministry id from `options.ministries` (any other Ministry is refused as not found) or the reserved value `none`, which keeps exactly the members `counts.withoutMinistry` counts: those with no active membership in a visible Ministry, so with a leader/volunteer `access` it matches nobody and for a leader it is always empty. Unknown query keys, including the removed `withoutMinistry` flag, are refused as validation errors. `counts` covers the caller's whole scope: it ignores the filters and the cursor, so every page repeats the same values. `leaders`/`volunteers` count members with an active membership at that level in a visible Ministry (one person can be both); `withoutMinistry` counts members with none, so it is always 0 for a leader.",
           querystring: withPageLimit({
             querystring: peopleListQuerystringSchema,
             maxPageSize: this.maxPageSize,

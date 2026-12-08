@@ -20,10 +20,12 @@ import type {
   GetShiftInput,
   ListRequirementsByIdsInput,
   ListRequirementsByParticipationInput,
+  ListRequirementsByParticipationsInput,
   ListShiftConflictFactsInput,
   ListShiftsByEventTimeBlockInput,
   ListShiftsByIdsInput,
   ListShiftsByParticipationInput,
+  ListShiftsByParticipationsInput,
   SaveShiftRequirementInput,
   ShiftConflictFacts,
   ShiftRepository,
@@ -149,9 +151,20 @@ export class DrizzleShiftRepository implements ShiftRepository {
     return rows.map(mapShift);
   }
 
-  async listByParticipation(
-    input: ListShiftsByParticipationInput,
+  listByParticipation({
+    participationId,
+    ...input
+  }: ListShiftsByParticipationInput): Promise<Shift[]> {
+    return this.listByParticipations({
+      ...input,
+      participationIds: [participationId],
+    });
+  }
+
+  async listByParticipations(
+    input: ListShiftsByParticipationsInput,
   ): Promise<Shift[]> {
+    if (input.participationIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
     const rows = await db
       .select({ shift })
@@ -160,7 +173,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
       .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .where(
         and(
-          eq(shift.participationId, input.participationId),
+          inArray(shift.participationId, input.participationIds),
           withChurchIsolation({ table: shift, churchId: input.churchId }),
           input.shownOnly ? shownEventTimeBlock() : undefined,
         ),
@@ -343,9 +356,20 @@ export class DrizzleShiftRepository implements ShiftRepository {
     );
   }
 
-  async listRequirementsByParticipation(
-    input: ListRequirementsByParticipationInput,
+  listRequirementsByParticipation({
+    participationId,
+    ...input
+  }: ListRequirementsByParticipationInput): Promise<ShiftRequirement[]> {
+    return this.listRequirementsByParticipations({
+      ...input,
+      participationIds: [participationId],
+    });
+  }
+
+  async listRequirementsByParticipations(
+    input: ListRequirementsByParticipationsInput,
   ): Promise<ShiftRequirement[]> {
+    if (input.participationIds.length === 0) return [];
     const db = getClient({ db: this.db, tx: input.tx });
     const rows = await db
       .select({ requirement: shiftRequirement, sectorName: sector.name })
@@ -357,7 +381,7 @@ export class DrizzleShiftRepository implements ShiftRepository {
       .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .where(
         and(
-          eq(shiftRequirement.participationId, input.participationId),
+          inArray(shiftRequirement.participationId, input.participationIds),
           withChurchIsolation({
             table: shiftRequirement,
             churchId: input.churchId,

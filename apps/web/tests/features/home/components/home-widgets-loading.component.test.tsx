@@ -92,8 +92,8 @@ const surfaces: Surface[] = [
       api.listMinistryDirectory.mockReturnValue(v);
     },
     ui: <AdminSummary {...props} />,
-    label: () => m.home_section_church(),
-    loaded: () => m.home_section_church(),
+    label: () => m.home_people_group(),
+    loaded: () => m.home_people_group(),
     data: { counts: {} },
   },
   {

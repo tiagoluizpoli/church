@@ -5,9 +5,14 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  CoverSwapRequest200,
+  CoverSwapRequestBody,
+  GetMinistrySwapRequest200,
+  KeepSwapRequest200,
   KeepSwapRequestBody,
   ListMinistrySwapRequests200,
-  ListMinistrySwapRequestsParams
+  ListMinistrySwapRequestsParams,
+  UndoSwapRequestBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -31,7 +36,20 @@ const listMinistrySwapRequests = (
       );
     }
   /**
- * Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.
+ * Any request of the Ministry, resolved ones included: the spot it was raised on (named even after its Assignment is gone), its status (`expired` also once a still-open request’s Shift started), who covered it (absent when the spot was left open), who resolved it and when, the reason and the leader’s messages. Only the Ministry’s leaders and ChurchAdmins may read it; anyone else, another Ministry’s request or an unknown one gets 404.
+ * @summary Read one of a Ministry’s Swap requests, in any status
+ */
+const getMinistrySwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+ ) => {
+      return apiClient<GetMinistrySwapRequest200>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once its undo window ends; answers that window. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.
  * @summary Keep the Volunteer on the Assignment and answer the request
  */
 const keepSwapRequest = (
@@ -39,13 +57,76 @@ const keepSwapRequest = (
     swapRequestId: string,
     keepSwapRequestBody: KeepSwapRequestBody,
  ) => {
-      return apiClient<null>(
+      return apiClient<KeepSwapRequest200>(
       {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/keep`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: keepSwapRequestBody
     },
       );
     }
-  return {listMinistrySwapRequests,keepSwapRequest}};
+  /**
+ * In one transaction: replaces the requester on the Assignment with `replacementVolunteerId`, or removes them and leaves the spot open when it is absent, under the board’s rules (a Ministry member with the Role, not double-booked, Shift not started); closes the request as covered with the messages and who took the spot; and tells the requester (and the new person) once its undo window ends, leaving the change out of the next schedule updated. Answers that window. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 SWAP_REQUEST_NOT_OPEN when the request is closed (another resolver won) or its Shift has started; 409 HARD_CONSTRAINT_VIOLATION when the replacement breaks a board rule.
+ * @summary Cover a Swap request: replace the Volunteer or leave the spot open
+ */
+const coverSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+    coverSwapRequestBody: CoverSwapRequestBody,
+ ) => {
+      return apiClient<CoverSwapRequest200>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/cover`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: coverSwapRequestBody
+    },
+      );
+    }
+  /**
+ * Within the undo window a keep or cover answered, reopens the request as it was (reason, raise time and mark kept; outcome and messages cleared) and cancels its held Notifications, so nobody is ever told. Undoing a cover also restores the requester’s Assignment under its original id, removes the replacement’s and reverts both people’s last-told baseline, under the board’s rules. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since, or, for a cover, when the spot or either person’s Shifts changed so the board’s rules no longer allow the restore. A refusal changes nothing.
+ * @summary Undo the caller’s keep or cover of a Swap request
+ */
+const undoSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+    undoSwapRequestBody: UndoSwapRequestBody,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/undo`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: undoSwapRequestBody
+    },
+      );
+    }
+  /**
+ * Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.
+ * @summary Mark a Swap request as being looked into by the caller
+ */
+const markSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`, method: 'PUT'
+    },
+      );
+    }
+  /**
+ * Clears the mark when the caller holds it; another person’s mark is left as is. Sends nothing. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.
+ * @summary Clear the caller’s “looking into it” mark
+ */
+const unmarkSwapRequest = (
+    ministryId: string,
+    swapRequestId: string,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`, method: 'DELETE'
+    },
+      );
+    }
+  return {listMinistrySwapRequests,getMinistrySwapRequest,keepSwapRequest,coverSwapRequest,undoSwapRequest,markSwapRequest,unmarkSwapRequest}};
 export type ListMinistrySwapRequestsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['listMinistrySwapRequests']>>>
+export type GetMinistrySwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['getMinistrySwapRequest']>>>
 export type KeepSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['keepSwapRequest']>>>
+export type CoverSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['coverSwapRequest']>>>
+export type UndoSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['undoSwapRequest']>>>
+export type MarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['markSwapRequest']>>>
+export type UnmarkSwapRequestResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSwapRequests>['unmarkSwapRequest']>>>

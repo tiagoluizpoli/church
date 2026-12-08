@@ -4,15 +4,16 @@ import { formatRelative, parseInstant } from '@church/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
+import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
-import { AppShell } from '@/components/app-shell';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
-  AlreadyAcceptedNotice,
   CHURCH_ACCESS_LABELS,
   InvitationFact,
   THROTTLED_STATUS,
@@ -22,12 +23,19 @@ import {
 } from '@/features/invitations/components/invitation-review-parts';
 import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
 import type {
-  AcceptMinistryInvitation200,
-  DeclineMinistryInvitation200,
-  GetMinistryInvitationStatus200,
-} from '@/infrastructure/api/churchAPI.schemas';
+  AcceptedInvitationReviewProps,
+  AcceptFailureDescription,
+  DescribeAcceptFailureInput,
+  DescribeDeclineFailureInput,
+  MinistryInvitationContentProps,
+  RedeemableInvitationCardProps,
+  ReturnTargetInput,
+  ReviewedMinistryGrantProps,
+} from '@/routes/app/invitations/ministry/-ministry-invitation.types';
+import { KindChip } from '@/shared/components/kind-chip';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
+import { formatDayOf } from '@/shared/utils/church-time';
 import { randomId } from '@/shared/utils/id';
 import { redemptionApi } from '@/utils/api-instances';
 
@@ -36,36 +44,6 @@ export const Route = createFileRoute('/app/invitations/ministry/$invitationId')(
     component: MinistryInvitationRoute,
   },
 );
-
-type RedeemableStatus = Extract<
-  GetMinistryInvitationStatus200,
-  { kind: 'redeemable' }
->;
-
-type AcceptFailure = Exclude<
-  AcceptMinistryInvitation200,
-  | { kind: 'full-success' }
-  | { kind: 'already-accepted' }
-  | { kind: 'church-only' }
-  | { kind: 'offer-changed' }
->;
-
-type ReviewedMinistry = RedeemableStatus['ministries'][number];
-
-type DeclineFailure = Exclude<
-  DeclineMinistryInvitation200,
-  { kind: 'declined' }
->;
-
-interface AcceptFailureDescription {
-  title: string;
-  description: string;
-  canRetry: boolean;
-}
-
-interface DescribeAcceptFailureInput {
-  outcome: AcceptFailure;
-}
 
 function describeAcceptFailure({
   outcome,
@@ -79,13 +57,9 @@ function describeAcceptFailure({
   }
   return {
     title: m.ministry_invitation_unavailable_title(),
-    description: m.ministry_invitation_unavailable_description(),
+    description: m.ministry_invitation_unavailable_signed_in_description(),
     canRetry: false,
   };
-}
-
-interface DescribeDeclineFailureInput {
-  outcome: DeclineFailure;
 }
 
 function describeDeclineFailure({
@@ -96,16 +70,13 @@ function describeDeclineFailure({
     : m.ministry_invitation_unavailable_title();
 }
 
-interface ReturnTargetInput {
-  invitationId: string;
-}
-
 function returnTarget({ invitationId }: ReturnTargetInput): string {
   return `/app/invitations/ministry/${invitationId}`;
 }
 
 function MinistryInvitationRoute() {
   const { invitationId } = Route.useParams();
+  const { session } = Route.useRouteContext();
   // The path's own segments are not crumbs: Home › Ministry invitation.
   const breadcrumbOverrides = [
     { segment: 'invitations', label: null },
@@ -114,16 +85,14 @@ function MinistryInvitationRoute() {
   ];
 
   return (
-    <AppShell breadcrumbOverrides={breadcrumbOverrides} notificationBell={null}>
-      <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
-        <MinistryInvitationContent invitationId={invitationId} />
-      </div>
-    </AppShell>
+    <InvitationFrame
+      userId={session.data?.user.id ?? null}
+      breadcrumbOverrides={breadcrumbOverrides}
+      centred
+    >
+      <MinistryInvitationContent invitationId={invitationId} />
+    </InvitationFrame>
   );
-}
-
-interface MinistryInvitationContentProps {
-  invitationId: string;
 }
 
 function MinistryInvitationContent({
@@ -206,14 +175,14 @@ function MinistryInvitationContent({
     return throttled ? (
       <ThrottledNotice onRetry={() => statusQuery.refetch()} />
     ) : (
-      <UnavailableNotice returnTo={returnTarget({ invitationId })} />
+      <UnavailableNotice />
     );
   }
 
   const status = statusQuery.data;
 
   if (!status || status.kind === 'unavailable') {
-    return <UnavailableNotice returnTo={returnTarget({ invitationId })} />;
+    return <UnavailableNotice />;
   }
 
   if (status.kind === 'identity-mismatch') {
@@ -227,8 +196,9 @@ function MinistryInvitationContent({
 
   if (status.kind === 'already-accepted') {
     return (
-      <AlreadyAcceptedNotice
-        isPending={continueMutation.isPending}
+      <AcceptedInvitationReview
+        status={status}
+        isContinuing={continueMutation.isPending}
         onContinue={() =>
           continueMutation.mutate({ churchId: status.churchId })
         }
@@ -280,8 +250,92 @@ function MinistryInvitationContent({
   );
 }
 
-interface ReviewedMinistryGrantProps {
-  ministry: ReviewedMinistry;
+/** What the recipient accepted, read-only, with Continuar into the Church. */
+function AcceptedInvitationReview({
+  status,
+  isContinuing,
+  onContinue,
+}: AcceptedInvitationReviewProps) {
+  const isLeader = status.ministryAccessLevel === 'leader';
+  const acceptedOn = formatDayOf({
+    value: status.acceptedAt,
+    timeZone: status.churchTimeZone,
+  });
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start gap-3">
+        <KindChip
+          category="ministries"
+          icon={CircleCheck}
+          className="size-11!"
+        />
+        <div className="space-y-1">
+          <h1 className="text-balance font-semibold text-2xl tracking-tight">
+            {m.ministry_invitation_accepted_on({ date: acceptedOn })}
+          </h1>
+          <p className="text-pretty text-muted-foreground">
+            {m.ministry_invitation_accepted_from({
+              inviterName: status.inviterName,
+              ministryName: status.ministryName,
+            })}
+          </p>
+        </div>
+      </div>
+      <dl className="surface-subtle grid gap-4 p-4">
+        <div className="grid gap-0.5">
+          <dt className="text-muted-foreground text-sm">
+            {m.ministry_invitation_ministry_label()}
+          </dt>
+          <dd className="font-medium">{status.ministryName}</dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-muted-foreground text-sm">
+            {m.ministry_invitation_accepted_joins_as()}
+          </dt>
+          <dd className="font-medium">
+            {isLeader
+              ? m.ministry_invitation_accepted_leader()
+              : m.ministry_invitation_access_volunteer()}
+          </dd>
+        </div>
+        {isLeader ? null : (
+          <div className="grid gap-1.5">
+            <dt className="text-muted-foreground text-sm">
+              {m.ministry_invitation_accepted_roles_label()}
+            </dt>
+            <dd>
+              {status.roleNames.length === 0 ? (
+                <span className="font-medium">
+                  {m.ministry_invitation_roles_none()}
+                </span>
+              ) : (
+                <ul
+                  aria-label={m.ministry_invitation_accepted_roles_label()}
+                  className="flex flex-wrap gap-2"
+                >
+                  {status.roleNames.map((roleName) => (
+                    <li key={roleName}>
+                      <Badge variant="outline" className="h-7 px-2.5 text-sm">
+                        {roleName}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </dd>
+          </div>
+        )}
+      </dl>
+      <Button
+        className="min-h-11 w-full"
+        disabled={isContinuing}
+        onClick={onContinue}
+      >
+        {m.ministry_invitation_accepted_continue()}
+        {isContinuing ? <Spinner /> : <ArrowRight />}
+      </Button>
+    </div>
+  );
 }
 
 /** One Ministry grant of the reviewed offer, as a region named after its Ministry. */
@@ -328,21 +382,6 @@ function ReviewedMinistryGrant({ ministry }: ReviewedMinistryGrantProps) {
       </dl>
     </section>
   );
-}
-
-interface RedeemableInvitationCardProps {
-  status: RedeemableStatus;
-  /** The last acceptance was refused because the offer changed after review. */
-  offerChanged: boolean;
-  confirmingDecline: boolean;
-  isAccepting: boolean;
-  isDeclining: boolean;
-  acceptOutcome: AcceptFailure | null;
-  declineOutcome: DeclineFailure | null;
-  onAccept: () => void;
-  onRequestDecline: () => void;
-  onCancelDecline: () => void;
-  onConfirmDecline: () => void;
 }
 
 function RedeemableInvitationCard({

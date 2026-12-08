@@ -80,7 +80,7 @@ export const ministryInvitationStatusEnum = pgEnum(
 /** Why a pending invitation was revoked: server-owned, never free text. */
 export const invitationRevocationReasonEnum = pgEnum(
   'invitation_revocation_reason',
-  ['manual', 'ministry-archived'],
+  ['manual', 'ministry-archived', 'replaced-by-direct-add'],
 );
 
 export const outboxMessageKindEnum = pgEnum('outbox_message_kind', [
@@ -101,8 +101,9 @@ export const outboxMessageStatusEnum = pgEnum('outbox_message_status', [
  * redemption), decline, the cross-Church split's Church-only partial
  * acceptance, Ministry acceptance (existing-member redemption), and
  * Volunteer Transfer, and a ChurchAdmin changing a Church Member's Church
- * access. Failed identity checks and throttling are
- * deliberately excluded — those go to the security log, never here.
+ * access, and the Ministry Membership changes (access, Roles, ended,
+ * added, and an add undone within its undo window). Failed identity
+ * checks and throttling are deliberately excluded — those go to the security log, never here.
  */
 export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'acceptance',
@@ -114,6 +115,8 @@ export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'ministry_access_changed',
   'ministry_roles_changed',
   'ministry_membership_ended',
+  'ministry_membership_added',
+  'ministry_membership_add_undone',
 ]);
 
 /**

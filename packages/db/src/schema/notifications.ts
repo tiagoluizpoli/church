@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   index,
   jsonb,
@@ -18,6 +19,9 @@ import { church } from './church';
  * points at a scheduling object and deleting one never cascades into history.
  * `createdAt` is millisecond precision so the `(createdAt, id)` cursor
  * round-trips through a JS Date without losing equal-Instant siblings.
+ * `ministryIds` lists the Ministries the row names (empty when none), filled
+ * at first delivery from the kind's data, so filtering by one is an indexed
+ * containment query rather than a read of each kind's data shape.
  */
 export const notification = pgTable(
   'notification',
@@ -31,6 +35,10 @@ export const notification = pgTable(
       .references(() => church.id, { onDelete: 'cascade' }),
     kind: varchar('kind', { length: 64 }).notNull(),
     data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    ministryIds: uuid('ministry_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     sourceOutboxId: uuid('source_outbox_id').notNull(),
     readAt: timestamp('read_at', {
       withTimezone: true,
@@ -58,5 +66,6 @@ export const notification = pgTable(
       table.churchId,
       table.readAt,
     ),
+    index('notification_ministry_ids_idx').using('gin', table.ministryIds),
   ],
 );

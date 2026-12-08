@@ -14,14 +14,27 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  type EventSaveRefusal,
-  toEventSaveRefusal,
-} from './event-editor.utils';
+import type {
+  BlockRowProps,
+  DiffLineProps,
+  Draft,
+  DraftSource,
+  EditBody,
+  EventEditPreviewProps,
+  MarkInput,
+  PairDatesInput,
+  PairMessages,
+  PairMessagesInput,
+  PatchBlockInput,
+  SameBodyInput,
+  ShowDatesInput,
+  StatusLineProps,
+  TimePairProps,
+} from './event-edit-preview.types';
+import { toEventSaveRefusal } from './event-editor.utils';
 import { type BoundsRange, ClashList } from './event-move-preview';
-import type { CycleCalendarEventTimeBlockRow } from './planning-admin.types';
 import { refreshPlanning } from './refresh-planning';
 import { InstantField } from '@/components/instant-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -40,45 +53,10 @@ import {
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
 
+export type { EventEditPreviewProps } from './event-edit-preview.types';
+
 const NEW_BLOCK_LENGTH_MS = 60 * 60 * 1000;
 const EVENT_PAIR = 'event';
-
-export interface EventEditPreviewProps {
-  cycleId: string;
-  eventId: string;
-  title: string;
-  start: Instant;
-  end: Instant;
-  /** Every block of the Event; only the active ones are edited. */
-  eventTimeBlocks: CycleCalendarEventTimeBlockRow[];
-  size?: 'touch' | 'icon-xs';
-}
-
-/** One editable block: `id` is absent for a block this edit adds. */
-interface DraftBlock {
-  key: string;
-  id?: string;
-  label: string;
-  start: Instant;
-  end: Instant;
-}
-
-interface Draft {
-  start: Instant;
-  end: Instant;
-  blocks: DraftBlock[];
-}
-
-interface PatchBlockInput {
-  key: string;
-  patch: Partial<DraftBlock>;
-}
-
-interface DraftSource {
-  start: Instant;
-  end: Instant;
-  eventTimeBlocks: CycleCalendarEventTimeBlockRow[];
-}
 
 function draftOf({ start, end, eventTimeBlocks }: DraftSource): Draft {
   const blocks = eventTimeBlocks
@@ -93,7 +71,7 @@ function draftOf({ start, end, eventTimeBlocks }: DraftSource): Draft {
   return { start, end, blocks };
 }
 
-function bodyOf({ start, end, blocks }: Draft) {
+export function bodyOf({ start, end, blocks }: Draft) {
   return {
     start,
     end,
@@ -106,47 +84,8 @@ function bodyOf({ start, end, blocks }: Draft) {
   };
 }
 
-type EditBody = ReturnType<typeof bodyOf>;
-
-interface SameBodyInput {
-  left: EditBody | undefined;
-  right: EditBody;
-}
-
 function sameBody({ left, right }: SameBodyInput): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
-}
-
-interface PairDatesInput {
-  key: string;
-  values: Instant[];
-}
-
-interface ShowDatesInput {
-  key: string;
-  /** The date field that takes focus once shown. */
-  focusId: string;
-}
-
-interface MarkInput {
-  text: string;
-  moved: boolean;
-}
-
-interface PairMessages {
-  /** Time-pair messages by pair key (`event` or a block key). */
-  times: Map<string, string>;
-  /** Label messages by block key. */
-  labels: Map<string, string>;
-  /** A refusal that names no field here. */
-  form: string | undefined;
-  /** A pair ends at or before its start: nothing to preview yet. */
-  invalid: boolean;
-}
-
-interface PairMessagesInput {
-  draft: Draft;
-  refusal: EventSaveRefusal | null;
 }
 
 /** The client end-after-start rule per pair, else the server refusal placed on
@@ -199,9 +138,16 @@ export function EventEditPreview({
   end,
   eventTimeBlocks,
   size = 'touch',
+  open: openProp,
+  onOpenChange,
 }: EventEditPreviewProps) {
   const { churchTimezone } = useTimezone();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [draft, setDraft] = useState<Draft>(() =>
     draftOf({ start, end, eventTimeBlocks }),
   );
@@ -247,12 +193,17 @@ export function EventEditPreview({
       resultRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [result, edited]);
 
-  const changeOpen = (next: boolean) => {
-    setOpen(next);
-    if (next) {
+  // Every opening starts from the Event as it is now, whether the trigger or a row's menu opened it.
+  const [shownOpen, setShownOpen] = useState(open);
+  if (open !== shownOpen) {
+    setShownOpen(open);
+    if (open) {
       setDraft(draftOf({ start, end, eventTimeBlocks }));
       setDatesShown(new Set());
     }
+  }
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
     if (!next) {
       preview.reset();
       apply.reset();
@@ -319,16 +270,18 @@ export function EventEditPreview({
 
   return (
     <>
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label={m.event_edit_preview_action_label({ title })}
-        onClick={() => changeOpen(true)}
-      >
-        <Pencil className="size-3.5" />
-        {size === 'touch' ? m.event_edit_preview_action() : null}
-      </Button>
+      {openProp === undefined ? (
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          aria-label={m.event_edit_preview_action_label({ title })}
+          onClick={() => changeOpen(true)}
+        >
+          <Pencil className="size-3.5" />
+          {size === 'touch' ? m.event_edit_preview_action() : null}
+        </Button>
+      ) : null}
       <ResponsiveFormSurface
         open={open}
         onOpenChange={changeOpen}
@@ -557,13 +510,6 @@ export function EventEditPreview({
   );
 }
 
-interface StatusLineProps {
-  tone: 'success' | 'destructive';
-  /** A title over a list (h4) rather than a sentence. */
-  heading?: boolean;
-  children: ReactNode;
-}
-
 function StatusLine({ tone, heading = false, children }: StatusLineProps) {
   const Tag = heading ? 'h4' : 'p';
   return (
@@ -582,16 +528,6 @@ function StatusLine({ tone, heading = false, children }: StatusLineProps) {
       <span>{children}</span>
     </Tag>
   );
-}
-
-interface DiffLineProps {
-  label: string;
-  /** The stored name, when it differs from `label` it is shown struck out. */
-  previousLabel?: string;
-  /** `null` for a block this edit adds. */
-  previous: BoundsRange | null;
-  proposed: BoundsRange;
-  timeZone: string;
 }
 
 /** One preview line: unchanged reads plainly; a change reads before → after
@@ -663,29 +599,6 @@ function DiffLine({
       </dd>
     </div>
   );
-}
-
-interface PairPatch {
-  start?: Instant;
-  end?: Instant;
-}
-
-interface TimePairProps {
-  /** Prefix for ids and test ids: `<id>-start`, `<id>-end`, `<id>-error`. */
-  id: string;
-  startLabel: string;
-  endLabel: string;
-  start: Instant;
-  end: Instant;
-  timeZone: string;
-  startDateHidden: boolean;
-  endDateHidden: boolean;
-  error: string | undefined;
-  otherDayLabel: string;
-  /** `data-testid` prefix for the start/end fields, when not `id`. */
-  testId?: string;
-  onShowDates: () => void;
-  onChange: (patch: PairPatch) => void;
 }
 
 /** A start/end pair: side by side when each has room, stacked otherwise, its
@@ -780,18 +693,6 @@ function TimePair({
       ) : null}
     </div>
   );
-}
-
-interface BlockRowProps {
-  block: DraftBlock;
-  position: number;
-  timeZone: string;
-  datesHidden: boolean;
-  timeError: string | undefined;
-  labelError: string | undefined;
-  onShowDates: () => void;
-  onPatch: (patch: Partial<DraftBlock>) => void;
-  onRemove: () => void;
 }
 
 function BlockRow({

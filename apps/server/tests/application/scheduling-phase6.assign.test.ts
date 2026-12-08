@@ -19,6 +19,10 @@ import {
   UserId,
   VolunteerId,
 } from '@/domain/branded-ids';
+import type {
+  MinistrySchedule,
+  MinistryScheduleFilters,
+} from '@/domain/contracts/application/volunteer-manager';
 import { Assignment } from '@/domain/entities/assignment';
 import { AvailabilityCheck } from '@/domain/entities/availability-check';
 import { Church } from '@/domain/entities/church';
@@ -59,6 +63,10 @@ import {
   createUsualSetupRepositoryFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
+import {
+  createSchedulePublishedNoticesFake,
+  createSwapRequestCoverNoticesFake,
+} from '@/tests/test-support/swap-request-cover-notices';
 
 const churchId = ChurchId.from('church');
 const ministryId = MinistryId.from('ministry');
@@ -194,6 +202,9 @@ function createHarness() {
   volunteerRepository.hasMembershipInMinistry.mockResolvedValue(true);
   volunteerRepository.hasRoleQualification.mockResolvedValue(true);
   volunteerRepository.listQualifiedForRole.mockResolvedValue([volunteer]);
+  volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+    new Map([[RoleId.from('role'), [volunteer]]]),
+  );
   volunteerRepository.listMinistryMemberships.mockResolvedValue([]);
   volunteerRepository.listByIds.mockResolvedValue([volunteer]);
   assignmentRepository.listByShift.mockResolvedValue([]);
@@ -256,6 +267,8 @@ function createHarness() {
       volunteerRepository,
       unavailableShiftRepository,
     }),
+    swapRequestCoverNotices: createSwapRequestCoverNoticesFake(),
+    schedulePublishedNotices: createSchedulePublishedNoticesFake(),
     unitOfWork,
   });
   const volunteerManager = new DbVolunteerManager({
@@ -629,11 +642,9 @@ describe('Assignment and publication managers', () => {
           status: 'pending',
         },
       });
-    f.volunteerRepository.listQualifiedForRole.mockResolvedValue([
-      grace,
-      alan,
-      ada,
-    ]);
+    f.volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+      new Map([[RoleId.from('role'), [grace, alan, ada]]]),
+    );
     f.availabilityCheckRepository.listActiveMemberships.mockResolvedValue(
       [ada, grace, alan].map((person) => ({
         ministryMembershipId: person.id as string,
@@ -730,16 +741,15 @@ describe('Assignment and publication managers', () => {
       f.participation,
     ]);
     f.eventRepository.getById.mockResolvedValue(f.event);
-    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
-      event: f.event,
-      eventTimeBlocks: [],
-    });
-    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
-    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
       f.requirement,
       beta,
     ]);
-    f.assignmentRepository.listByParticipation.mockResolvedValue([
+    f.assignmentRepository.listByParticipations.mockResolvedValue([
       f.assignment,
       cancelledAlso,
     ]);
@@ -761,24 +771,211 @@ describe('Assignment and publication managers', () => {
       expect.objectContaining({
         roleName: 'Host',
         sectorName: 'Alpha',
-        volunteerDisplayName: 'Alice A.',
+        volunteerDisplayName: 'Alice Alpha',
+        // The caller's own place, linked to its Assignment.
+        isYou: true,
+        assignmentId: f.assignment.id,
       }),
-      expect.objectContaining({ roleName: 'Host', sectorName: 'Beta' }),
+      expect.objectContaining({
+        roleName: 'Host',
+        sectorName: 'Beta',
+        isYou: false,
+      }),
     ]);
+    expect(schedule.events[0]?.rows[1]).not.toHaveProperty('assignmentId');
+    // Beta's place is still open on an upcoming Shift.
+    expect(schedule.counts).toEqual({
+      yourShifts: 1,
+      events: 1,
+      openPlaces: 1,
+      people: 1,
+    });
     expect(schedule.events[0]?.rows[0]).not.toHaveProperty('confirmationState');
     expect(schedule.events[0]?.rows[1]).not.toHaveProperty(
       'volunteerDisplayName',
     );
+    // The repository keeps only the asked Cycle's participations.
+    f.ministryParticipationRepository.listByMinistry.mockImplementation(
+      async ({ cycleId: asked }) =>
+        asked === cycleId ? [f.participation] : [],
+    );
+    const otherCycleId = CycleId.from('other-cycle');
     const otherCycle = await f.volunteerManager.getMinistrySchedule({
       churchId,
       ministryId,
-      cycleId: CycleId.from('other-cycle'),
+      cycleId: otherCycleId,
       volunteerId,
     });
     expect(otherCycle).toMatchObject({ published: false, events: [] });
     expect(
       f.ministryParticipationRepository.listByMinistry,
-    ).toHaveBeenCalledWith({ churchId, ministryId, state: 'published' });
+    ).toHaveBeenCalledWith({
+      churchId,
+      ministryId,
+      state: 'published',
+      cycleId: otherCycleId,
+    });
+  });
+
+  it('names a Shift only by its own label, leaving its time to the client', async () => {
+    const f = createHarness();
+    const unlabelled = new Shift({
+      id: shiftId,
+      props: {
+        churchId,
+        participationId,
+        eventTimeBlockId: EventTimeBlockId.from('block'),
+        startTime: f.shift.startTime,
+        endTime: f.shift.endTime,
+      },
+    });
+    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
+    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
+      f.participation,
+    ]);
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
+      f.requirement,
+    ]);
+    f.assignmentRepository.listByParticipations.mockResolvedValue([]);
+    f.roleRepository.listByMinistry.mockResolvedValue([]);
+    const read = async () =>
+      (
+        await f.volunteerManager.getMinistrySchedule({
+          churchId,
+          ministryId,
+          cycleId,
+          volunteerId,
+        })
+      ).events[0]?.rows[0];
+
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    expect(await read()).toMatchObject({ shiftLabel: 'Morning' });
+    // No UTC clock text: the client formats shiftStart/shiftEnd in the Church Timezone.
+    f.shiftRepository.listByParticipations.mockResolvedValue([unlabelled]);
+    expect(await read()).toMatchObject({
+      shiftLabel: null,
+      shiftStart: f.shift.startTime,
+      shiftEnd: f.shift.endTime,
+    });
+  });
+
+  it('counts open places only on upcoming Shifts', async () => {
+    const f = createHarness();
+    const threePlaces = new ShiftRequirement({
+      id: shiftRequirementId,
+      props: {
+        churchId,
+        participationId,
+        eventTimeBlockId: EventTimeBlockId.from('block'),
+        shiftId,
+        roleId: RoleId.from('role'),
+        sectorId: SectorId.from('sector'),
+        sectorName: 'Alpha',
+        peopleNeeded: 3,
+      },
+    });
+    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
+    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
+      f.participation,
+    ]);
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
+      threePlaces,
+    ]);
+    f.assignmentRepository.listByParticipations.mockResolvedValue([
+      f.assignment,
+    ]);
+    f.roleRepository.listByMinistry.mockResolvedValue([]);
+    const counts = async () =>
+      (
+        await f.volunteerManager.getMinistrySchedule({
+          churchId,
+          ministryId,
+          cycleId,
+          volunteerId,
+        })
+      ).counts;
+
+    expect(await counts()).toEqual({
+      yourShifts: 1,
+      events: 1,
+      openPlaces: 2,
+      people: 1,
+    });
+    // Once the Shift starts nobody can fill it, so its places stop counting.
+    setTestClock({ instant: parseInstant({ value: '2026-08-10T09:30:00Z' }) });
+    expect(await counts()).toMatchObject({ openPlaces: 0, yourShifts: 1 });
+  });
+
+  it('narrows the full schedule by its filters, keeping counts and options whole', async () => {
+    const f = createHarness();
+    const beta = new ShiftRequirement({
+      id: ShiftRequirementId.from({ raw: 'beta' }),
+      props: {
+        churchId,
+        participationId,
+        eventTimeBlockId: EventTimeBlockId.from('block'),
+        shiftId,
+        roleId: RoleId.from('role'),
+        sectorId: SectorId.from('beta-sector'),
+        sectorName: 'Beta',
+        peopleNeeded: 1,
+      },
+    });
+    f.volunteerRepository.listMemberMinistryIds.mockResolvedValue([ministryId]);
+    f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
+      f.participation,
+    ]);
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
+      f.requirement,
+      beta,
+    ]);
+    f.assignmentRepository.listByParticipations.mockResolvedValue([
+      f.assignment,
+    ]);
+    f.roleRepository.listByMinistry.mockResolvedValue([]);
+    const read = (filters: MinistryScheduleFilters) =>
+      f.volunteerManager.getMinistrySchedule({
+        churchId,
+        ministryId,
+        cycleId,
+        volunteerId,
+        filters,
+      });
+    const sectorsOf = (schedule: MinistrySchedule) =>
+      schedule.events.flatMap(({ rows }) => rows.map((row) => row.sectorName));
+
+    const all = await read({});
+    expect(sectorsOf(all)).toEqual(['Alpha', 'Beta']);
+    expect(all.options.sectors.map(({ name }) => name)).toEqual([
+      'Alpha',
+      'Beta',
+    ]);
+    expect(all.options.dates).toEqual([
+      expect.objectContaining({ eventId: f.event.id }),
+    ]);
+
+    const beta1 = await read({ sectorId: 'beta-sector' });
+    expect(sectorsOf(beta1)).toEqual(['Beta']);
+    // Counts and options describe the whole schedule, whatever the filters.
+    expect(beta1.counts).toEqual(all.counts);
+    expect(beta1.options).toEqual(all.options);
+
+    // Alice A. serves here: "alice" and an accented "ÁLICE" both find her.
+    expect((await read({ search: 'ÁLICE' })).events).toHaveLength(1);
+    expect((await read({ search: 'nobody' })).events).toEqual([]);
+    expect((await read({ mine: true })).events).toHaveLength(1);
+    expect((await read({ eventId: 'another-event' })).events).toEqual([]);
   });
 
   it('warns when an assignment is requested for an unavailable volunteer', async () => {
@@ -839,7 +1036,9 @@ describe('Assignment and publication managers', () => {
       id: VolunteerId.from('amy'),
       props: { churchId, userId: UserId.from('amy-user'), name: 'Amy' },
     });
-    f.volunteerRepository.listQualifiedForRole.mockResolvedValue([zoe, amy]);
+    f.volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+      new Map([[RoleId.from('role'), [zoe, amy]]]),
+    );
     const eligible =
       await f.participationModules.scheduleBuilderReader.listEligibleVolunteers(
         {

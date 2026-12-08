@@ -16,6 +16,18 @@ import {
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { EmailHeaderPreview } from '@/features/church-settings/components/email-header-preview';
+import type {
+  CropEditorProps,
+  DistanceInput,
+  DrawLogoInput,
+  LogoCropDialogProps,
+  LogoPreviewsProps,
+  Offset,
+  Point,
+  ProbeInput,
+  SegmentedProps,
+  SidebarPreviewProps,
+} from '@/features/church-settings/components/logo-crop-dialog.types';
 import {
   type Crop,
   cropRect,
@@ -24,7 +36,6 @@ import {
   initialCrop,
   LOGO_SHAPES,
   type LogoFill,
-  type LogoLayout,
   type LogoShape,
   logoLayout,
   maxZoom,
@@ -51,18 +62,6 @@ const PROBE_MAX_SIDE = 64;
 const SHAPES: LogoShape[] = ['square', 'landscape'];
 const PERCENT = 100;
 
-interface LogoCropDialogProps {
-  /** The picked image; the dialog is open while there is one. */
-  file: File | null;
-  /** The Church's name as the form stands, for the previews. */
-  churchName: string;
-  /** The Church's accent as `#rrggbb`, or null: the accent fill and the email preview. */
-  accentColor: string | null;
-  /** The framed PNG. */
-  onConfirm: (file: File) => void;
-  onCancel: () => void;
-}
-
 /**
  * Frames a picked logo before upload: the admin picks a square or 4:3 frame,
  * drags (pointer, arrow keys) and zooms (wheel, pinch, +/−, buttons or
@@ -80,7 +79,7 @@ export function LogoCropDialog({
 }: LogoCropDialogProps) {
   return (
     <Dialog open={file !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{m.church_settings_logo_crop_title()}</DialogTitle>
           <DialogDescription>
@@ -99,25 +98,6 @@ export function LogoCropDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-interface Offset {
-  dx: number;
-  dy: number;
-}
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-type CropEditorProps = Omit<LogoCropDialogProps, 'file'> & { file: File };
-
-interface DrawLogoInput {
-  source: HTMLImageElement;
-  layout: LogoLayout;
-  /** Painted under the logo first, or null to keep it transparent. */
-  color: string | null;
 }
 
 /** Draws a layout to a fresh canvas: the fill, then the image. */
@@ -147,11 +127,6 @@ function drawLogo({ source, layout, color }: DrawLogoInput): HTMLCanvasElement {
   return canvas;
 }
 
-interface ProbeInput {
-  source: HTMLImageElement;
-  image: Size;
-}
-
 /** Whether a decoded image has any transparent pixel, read from a thumbnail. */
 function probeTransparency({ source, image }: ProbeInput): boolean {
   const scale = Math.min(
@@ -179,11 +154,6 @@ function placed({ x, y, width, height }: Rect): React.CSSProperties {
     width: `${width * PERCENT}%`,
     height: `${height * PERCENT}%`,
   };
-}
-
-interface DistanceInput {
-  a: Point;
-  b: Point;
 }
 
 const distance = ({ a, b }: DistanceInput) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -568,19 +538,6 @@ function CropEditor({
   );
 }
 
-interface SegmentedOption<Value extends string> {
-  value: Value;
-  label: string;
-}
-
-interface SegmentedProps<Value extends string> {
-  labelledBy: string;
-  value: Value;
-  options: SegmentedOption<Value>[];
-  disabled?: boolean;
-  onChange: (value: Value) => void;
-}
-
 /** The house segmented choice (as the availability roster's): a radio group of equal segments. */
 function Segmented<Value extends string>({
   labelledBy,
@@ -613,13 +570,6 @@ function Segmented<Value extends string>({
   );
 }
 
-interface LogoPreviewsProps {
-  churchName: string;
-  accentColor: string | null;
-  /** The in-progress result as a data URL. */
-  logoUrl: string | null;
-}
-
 /** The result where it lands: the sidebar header (light and dark) and the email header, with the real components. */
 function LogoPreviews({ churchName, accentColor, logoUrl }: LogoPreviewsProps) {
   return (
@@ -647,12 +597,6 @@ function LogoPreviews({ churchName, accentColor, logoUrl }: LogoPreviewsProps) {
       </figure>
     </section>
   );
-}
-
-interface SidebarPreviewProps {
-  name: string;
-  logoUrl: string | null;
-  dark: boolean;
 }
 
 /** The sidebar header's row (app-shell): the logo tile beside the name, on the sidebar surface. */

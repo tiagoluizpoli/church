@@ -133,7 +133,12 @@ export function ScheduleExport({
   const online = useOnlineState();
   // Sized like the builder toolbar it sits in.
   const isMobile = useMediaQuery('(max-width: 767px)');
-  const { data } = useSchedule({ ministryId, cycleId });
+  const { data } = useSchedule({
+    ministryId,
+    cycleId,
+    // The board's route reads it first and keeps it fresh: no second read on mount.
+    refetchOnMount: false,
+  });
   const groups = useEventGroups({ ministryId });
   const { data: roles } = useMinistryRoles({ ministryId });
   const hasGroups = (groups.data?.groups.length ?? 0) > 0;

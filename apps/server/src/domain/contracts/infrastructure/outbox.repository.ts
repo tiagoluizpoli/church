@@ -1,5 +1,5 @@
 import type { Instant } from '@church/time';
-import type { ChurchId } from '../../branded-ids';
+import type { ChurchId, UndoKey } from '../../branded-ids';
 import type {
   NotificationDeliveryData,
   NotificationRequest,
@@ -170,12 +170,30 @@ export interface EnqueueNotificationOutboxMessageInput {
   payload: NotificationOutboxPayload;
   correlationId: string;
   scheduledFor: Date;
+  /** Groups the held rows of one undoable action; absent on unheld rows. */
+  undoKey?: UndoKey;
   tx: TransactionContext;
+}
+
+export interface UndoKeyRowsInput {
+  undoKey: UndoKey;
+  tx: TransactionContext;
+}
+
+/** A held row as an undo sees it under its lock. */
+export interface HeldOutboxRow {
+  id: string;
+  status: OutboxMessageStatus;
+  scheduledFor: Date;
 }
 
 export interface FindOutboxEmailDeliveryInput {
   id: string;
   tx?: TransactionContext;
+}
+
+export interface DeleteSentOutboxMessagesInput {
+  sentBefore: Date;
 }
 
 export interface FindLatestOutboxStatusForMinistryInvitationInput {
@@ -226,6 +244,22 @@ export interface OutboxRepository {
   enqueueNotification(
     input: EnqueueNotificationOutboxMessageInput,
   ): Promise<void>;
+
+  /**
+   * Locks every row tagged with `undoKey`, whatever its status, in the
+   * caller's transaction: a drain cannot claim them until it ends, and one
+   * that already did shows here as no longer pending.
+   */
+  lockByUndoKey(input: UndoKeyRowsInput): Promise<HeldOutboxRow[]>;
+
+  /**
+   * Deletes rows sent before `sentBefore`, except those a `notification` row
+   * points at and an Invitation's email rows (its delivery history).
+   */
+  deleteSentBefore(input: DeleteSentOutboxMessagesInput): Promise<void>;
+
+  /** Deletes the still-pending rows tagged with `undoKey`. */
+  deletePendingByUndoKey(input: UndoKeyRowsInput): Promise<void>;
 
   /** The email channel's persisted delivery state for a row, if prepared. */
   findEmailDelivery(

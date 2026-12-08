@@ -85,10 +85,9 @@ import type {
   MoveScopeAssignment,
 } from '../../domain/services/planning/event-move.types';
 import { mapEvent } from '../mappers/event.mapper';
-import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
-import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type { DrizzlePlanningEventRepositoryInput } from './drizzle-planning-event.repository.types';
+import { withRequirements } from './event-time-block-requirements';
 import {
   assertPlaceAddresses,
   getClient,
@@ -227,65 +226,35 @@ export class DrizzlePlanningEventRepository implements PlanningEventRepository {
         asc(event.id),
       );
 
-    return Promise.all(
-      eventRows.map(async (eventRow) => {
-        const eventTimeBlockRows = await db
-          .select(getTableColumns(eventTimeBlock))
-          .from(eventTimeBlock)
-          .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
-          .where(
-            and(
-              eq(eventTimeBlock.eventId, eventRow.id),
-              withChurchIsolation({
-                table: eventTimeBlock,
-                churchId: input.churchId,
-              }),
-              input.shownOnly ? shownEventTimeBlock() : undefined,
-            ),
-          )
-          .orderBy(
-            asc(eventTimeBlock.startTime),
-            asc(eventTimeBlock.endTime),
-            asc(eventTimeBlock.id),
-          );
-
-        const eventTimeBlocks = await Promise.all(
-          eventTimeBlockRows.map(async (eventTimeBlockRow) => {
-            const requirementRows = await db
-              .select({
-                requirement: shiftRequirement,
-                sectorName: sector.name,
-              })
-              .from(shiftRequirement)
-              .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
-              .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-              .innerJoin(role, eq(role.id, shiftRequirement.roleId))
-              .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id))
-              .orderBy(
-                asc(sql`lower(${sector.name})`),
-                asc(sql`lower(${role.name})`),
-                asc(shiftRequirement.id),
-              );
-
-            return mapEventTimeBlock({
-              row: eventTimeBlockRow,
-              requirements: requirementRows.map(({ requirement, sectorName }) =>
-                mapShiftRequirement({
-                  row: requirement,
-                  sectorName,
-                  eventTimeBlockId: eventTimeBlockRow.id,
-                }),
-              ),
-            });
+    if (eventRows.length === 0) return [];
+    // One query for every block, one for every requirement (#1487 P12).
+    const eventTimeBlockRows = await db
+      .select(getTableColumns(eventTimeBlock))
+      .from(eventTimeBlock)
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .where(
+        and(
+          inArray(
+            eventTimeBlock.eventId,
+            eventRows.map((row) => row.id),
+          ),
+          withChurchIsolation({
+            table: eventTimeBlock,
+            churchId: input.churchId,
           }),
-        );
-
-        return {
-          event: mapEvent(eventRow),
-          eventTimeBlocks,
-        };
-      }),
-    );
+          input.shownOnly ? shownEventTimeBlock() : undefined,
+        ),
+      )
+      .orderBy(
+        asc(eventTimeBlock.startTime),
+        asc(eventTimeBlock.endTime),
+        asc(eventTimeBlock.id),
+      );
+    const blocks = await withRequirements({ db, rows: eventTimeBlockRows });
+    return eventRows.map((eventRow) => ({
+      event: mapEvent(eventRow),
+      eventTimeBlocks: blocks.filter((block) => block.eventId === eventRow.id),
+    }));
   }
 
   // TS twin: `compareScheduleAssignments` (application/db-schedule-change-reader.ts).

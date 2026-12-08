@@ -17,9 +17,9 @@ import {
 
 /**
  * ADR 0021: the proposal keeps its eligible pairs incrementally. After any
- * sequence of placements, the kept pairs must equal a full recheck. A new
- * eligibility rule that reads another Volunteer's Assignments breaks this
- * and fails here.
+ * sequence of placements, the kept pairs must equal a full recheck. Covers
+ * today's rules only, not a rule that reads another Volunteer's Assignments
+ * (left for when one is real, ADR 0021).
  */
 
 /** Deterministic PRNG (mulberry32), so a failure reproduces from its seed. */

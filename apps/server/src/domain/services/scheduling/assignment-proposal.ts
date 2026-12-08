@@ -242,7 +242,7 @@ export function eligiblePlacements({
  * 0021): every eligibility rule reads only the Volunteer's own bookings, the
  * need's own fill and facts fixed for the run, so only the placed Volunteer's
  * pairs and, once full, the placed need's pairs can change. A rule that reads
- * another Volunteer's Assignments breaks this; the equivalence test catches it.
+ * another Volunteer's Assignments breaks this (not covered yet, see the ADR).
  */
 export function updatePlacements({
   placements,

@@ -35,7 +35,7 @@ export function PrecedenceAnswerRadios({
   return (
     <RadioGroup
       aria-label={name}
-      className="gap-0"
+      className="gap-0 md:flex md:flex-wrap md:gap-x-6"
       disabled={disabled}
       value={value}
       onValueChange={(next) => onChange(next as PrecedenceAnswer)}

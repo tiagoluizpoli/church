@@ -53,7 +53,7 @@ export function TemplatePrecedenceList({
             {m.event_templates_precedences_empty()}
           </p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="md:scroll-fade-y space-y-3 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
             {query.data.precedences.map((precedence) => (
               <li
                 key={precedence.otherTemplateId}

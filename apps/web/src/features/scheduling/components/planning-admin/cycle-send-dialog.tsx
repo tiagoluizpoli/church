@@ -171,7 +171,10 @@ export function CycleSendDialog({
         if (!open && !send.isPending) onClose();
       }}
     >
-      <AlertDialogContent data-testid="cycle-send-dialog">
+      <AlertDialogContent
+        data-testid="cycle-send-dialog"
+        className="data-[size=default]:sm:max-w-2xl"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.cycle_send_title({ cycleName })}
@@ -180,7 +183,7 @@ export function CycleSendDialog({
             {m.cycle_send_irreversible()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogBody className="grid gap-4">
+        <AlertDialogBody className="md:scroll-fade-y grid gap-4 md:max-h-96">
           {summary.isPending ? (
             <Pending
               label={m.cycle_send_summary_loading()}
@@ -219,7 +222,7 @@ export function CycleSendDialog({
             >
               <p>{refusalMessage({ error: send.error ?? summary.error })}</p>
               {invalidEvents.length > 0 ? (
-                <ul className="list-disc ps-5">
+                <ul className="list-disc ps-5 md:columns-2 md:gap-8">
                   {invalidEvents.map((invalid) => (
                     <li key={invalid.id}>{invalid.title}</li>
                   ))}

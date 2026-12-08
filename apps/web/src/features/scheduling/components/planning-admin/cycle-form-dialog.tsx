@@ -150,6 +150,7 @@ export function CycleFormDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
+      medium
       footer={
         <>
           <Button
@@ -240,7 +241,7 @@ export function CycleFormDialog({
             {failure.outsideEvents.length > 0 ? (
               <>
                 {` ${m.cycles_form_outside_events()}`}
-                <ul className="list-disc ps-5">
+                <ul className="md:scroll-fade-y list-disc ps-5 md:max-h-40 md:overflow-y-auto">
                   {failure.outsideEvents.map((outside, index) => (
                     // Two Events may share a title and time; order is stable.
                     <li key={index}>{outside}</li>

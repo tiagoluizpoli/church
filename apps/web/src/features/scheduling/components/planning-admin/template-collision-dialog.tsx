@@ -36,7 +36,10 @@ export function TemplateCollisionDialog({
         if (!nextOpen) onCancel();
       }}
     >
-      <AlertDialogContent data-testid="template-collision-dialog">
+      <AlertDialogContent
+        data-testid="template-collision-dialog"
+        className="data-[size=default]:sm:max-w-2xl"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.event_templates_collision_title()}
@@ -45,7 +48,7 @@ export function TemplateCollisionDialog({
             {m.event_templates_collision_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogBody className="space-y-4">
+        <AlertDialogBody className="md:scroll-fade-y space-y-4 md:max-h-96">
           {collisions.map(({ templateId, name }) => (
             <fieldset
               key={templateId}

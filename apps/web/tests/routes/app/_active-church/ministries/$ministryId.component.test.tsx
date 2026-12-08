@@ -19,6 +19,7 @@ const listMinistryRoles = vi.fn();
 const renameMinistry = vi.fn();
 const archiveMinistry = vi.fn();
 const listMinistryMembers = vi.fn();
+const getMinistrySummary = vi.fn();
 const listMinistryAddCandidates = vi.fn();
 const addMinistryMember = vi.fn();
 const undoMinistryMemberAdd = vi.fn();
@@ -38,6 +39,7 @@ vi.mock('@/utils/api-instances', async () => ({
     renameMinistry: (...args: unknown[]) => renameMinistry(...args),
     archiveMinistry: (...args: unknown[]) => archiveMinistry(...args),
     listMinistryMembers: (...args: unknown[]) => listMinistryMembers(...args),
+    getMinistrySummary: (...args: unknown[]) => getMinistrySummary(...args),
     listMinistryAddCandidates: (...args: unknown[]) =>
       listMinistryAddCandidates(...args),
     addMinistryMember: (...args: unknown[]) => addMinistryMember(...args),
@@ -130,6 +132,7 @@ beforeEach(() => {
   getMinistry.mockResolvedValue(ministry('Worship'));
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
   listMinistryMembers.mockResolvedValue(membersPage());
+  getMinistrySummary.mockResolvedValue(summary());
   listMinistryAddCandidates.mockResolvedValue(candidatesPage());
   getPerson.mockReturnValue(new Promise(() => undefined));
 });
@@ -185,6 +188,18 @@ function membersPage({
   counts?: { total: number; leaders: number; volunteers: number };
 } = {}) {
   return { items, nextCursor, counts };
+}
+
+/** The workspace header counts, as GET /ministries/:id/summary answers them. */
+function summary(overrides: Partial<Record<string, number>> = {}) {
+  return {
+    leaders: 2,
+    volunteers: 5,
+    sectors: 3,
+    roles: 4,
+    rolesWithoutMembers: 1,
+    ...overrides,
+  };
 }
 
 interface CandidateRow {
@@ -340,24 +355,50 @@ describe('/app/ministries/$ministryId workspace', () => {
     expect(
       within(panel).getByText(m.ministry_workspace_description()),
     ).toBeVisible();
+    // A Ministry holds leaders and volunteers, and its structure; no "Pessoas" total.
     await waitFor(() =>
       expect(
-        within(panel).getByTestId('ministry-members-total-chip'),
-      ).toHaveTextContent('7'),
+        within(panel).getByTestId('ministry-members-leaders-chip'),
+      ).toHaveTextContent('2'),
     );
-    expect(
-      within(panel).getByTestId('ministry-members-leaders-chip'),
-    ).toHaveTextContent('2');
     expect(
       within(panel).getByTestId('ministry-members-volunteers-chip'),
     ).toHaveTextContent('5');
-    expect(listMinistryMembers).toHaveBeenCalledWith(MINISTRY_ID, {});
+    expect(
+      within(panel).getByTestId('ministry-sectors-chip'),
+    ).toHaveTextContent('3');
+    expect(within(panel).getByTestId('ministry-roles-chip')).toHaveTextContent(
+      '4',
+    );
+    expect(
+      within(panel).getByTestId('ministry-roles-without-members-chip'),
+    ).toHaveTextContent('1');
+    expect(
+      within(panel).queryByTestId('ministry-members-total-chip'),
+    ).toBeNull();
+    expect(getMinistrySummary).toHaveBeenCalledWith(MINISTRY_ID);
+    // The Estrutura tab never reads the members list for the header.
+    expect(listMinistryMembers).not.toHaveBeenCalled();
     expect(within(panel).queryAllByRole('button')).toHaveLength(0);
     expect(
       panel.compareDocumentPosition(
         screen.getByRole('navigation', { name: m.ministry_tabs_label() }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('leaves the Roles-with-no-one chip out when every Role has someone', async () => {
+    asAdmin();
+    getMinistrySummary.mockResolvedValue(summary({ rolesWithoutMembers: 0 }));
+
+    renderWorkspace('/operational');
+
+    expect(await screen.findByTestId('ministry-roles-chip')).toHaveTextContent(
+      '4',
+    );
+    expect(
+      screen.queryByTestId('ministry-roles-without-members-chip'),
+    ).toBeNull();
   });
 
   it('offers the setup guide again from the body, below the intro panel', async () => {
@@ -766,9 +807,6 @@ describe('/app/ministries/$ministryId/members', () => {
         name: m.people_view_label({ name: 'Bruno Lima' }),
       }),
     ).toHaveAttribute('href', '/app/people/m-me');
-    expect(screen.getByTestId('ministry-members-total-chip')).toHaveTextContent(
-      '7',
-    );
     expect(
       screen.getByTestId('ministry-members-leaders-chip'),
     ).toHaveTextContent('2');
@@ -1033,15 +1071,13 @@ describe('/app/ministries/$ministryId/members', () => {
 
   it('offers a retry when the list fails to load', async () => {
     asAdmin();
-    // The intro panel's counts share this read, so it fails for both until the retry.
-    listMinistryMembers.mockRejectedValue(new Error('boom'));
+    listMinistryMembers.mockRejectedValueOnce(new Error('boom'));
     const user = userEvent.setup();
     renderWorkspace('/members');
 
     expect(
       await screen.findByText(m.ministry_members_load_failed()),
     ).toBeVisible();
-    listMinistryMembers.mockResolvedValue(membersPage());
     await user.click(screen.getByRole('button', { name: m.common_retry() }));
     expect(await membersTable()).toBeVisible();
   });
@@ -1377,6 +1413,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     listMinistryMembers.mockResolvedValue(
       membersPage({ counts: { total: 8, leaders: 2, volunteers: 6 } }),
     );
+    getMinistrySummary.mockResolvedValue(summary({ volunteers: 6 }));
     await user.click(named);
 
     await waitFor(() =>
@@ -1400,12 +1437,9 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
       expect(
-        screen.getByTestId('ministry-members-total-chip'),
-      ).toHaveTextContent('8'),
+        screen.getByTestId('ministry-members-volunteers-chip'),
+      ).toHaveTextContent('6'),
     );
-    expect(
-      screen.getByTestId('ministry-members-volunteers-chip'),
-    ).toHaveTextContent('6');
   });
 
   /** Adds Carla as a volunteer singer and answers the toast the add showed. */
@@ -1462,18 +1496,14 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
 
   it('Desfazer calls the undo endpoint with the add’s key and the list refreshes', async () => {
     undoMinistryMemberAdd.mockResolvedValue(null);
-    listMinistryMembers.mockResolvedValue(
-      membersPage({ counts: { total: 8, leaders: 2, volunteers: 6 } }),
-    );
+    getMinistrySummary.mockResolvedValue(summary({ volunteers: 6 }));
     const { options } = await addCarla(inSeconds(10));
     await waitFor(() =>
       expect(
-        screen.getByTestId('ministry-members-total-chip'),
-      ).toHaveTextContent('8'),
+        screen.getByTestId('ministry-members-volunteers-chip'),
+      ).toHaveTextContent('6'),
     );
-    listMinistryMembers.mockResolvedValue(
-      membersPage({ counts: { total: 7, leaders: 2, volunteers: 5 } }),
-    );
+    getMinistrySummary.mockResolvedValue(summary());
 
     await act(async () => options.action.onClick());
 
@@ -1484,8 +1514,8 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByTestId('ministry-members-total-chip'),
-      ).toHaveTextContent('7'),
+        screen.getByTestId('ministry-members-volunteers-chip'),
+      ).toHaveTextContent('5'),
     );
     expect(toastError).not.toHaveBeenCalled();
   });

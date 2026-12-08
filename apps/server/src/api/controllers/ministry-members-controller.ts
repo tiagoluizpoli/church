@@ -25,6 +25,7 @@ import {
   ministryMembershipParamsSchema,
   ministryMembersQuerystringSchema,
   ministryMembersResponseSchema,
+  ministrySummaryResponseSchema,
   undoMinistryMemberAddBodySchema,
 } from '../dtos/ministry-members.dto';
 import { withPageLimit } from '../dtos/page-limit.dto';
@@ -70,6 +71,40 @@ export class MinistryMembersController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
+
+    app.get(
+      '/:ministryId/summary',
+      {
+        schema: {
+          tags: ['ministries'],
+          operationId: 'getMinistrySummary',
+          params: ministryParamsSchema,
+          summary: 'Count what a Ministry holds',
+          description:
+            "The Ministry workspace header: its active leaders and volunteers (as the members list counts them), its active Sectors and Roles, and the active Roles no active member holds. A ChurchAdmin reads any Ministry, a Ministry leader the ones they lead; a caller who manages no Ministry is 403, and a Ministry outside the caller's reach, archived or unknown is 404.",
+          response: {
+            200: ministrySummaryResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { ministryId } = request.params;
+        await assertMinistryManagement({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        const { churchId } = requestCaller({ request });
+        const counts = await this.ministryMembersListManager.summarize({
+          churchId,
+          ministryId,
+        });
+        if (!counts) throw new RefusalError({ code: 'NOT_FOUND' });
+        return reply.send(counts);
+      },
+    );
 
     app.get(
       '/:ministryId/members',

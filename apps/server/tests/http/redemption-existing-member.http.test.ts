@@ -5,6 +5,7 @@ import {
   account,
   availabilityCheck,
   church,
+  invitation as churchInvitation,
   member,
   ministry,
   ministryInvitation,
@@ -919,6 +920,25 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
     return { ...schedule, cycleId };
   }
 
+  /**
+   * Minting under the test clock (ASKED_AT) dates both invitations' expiry from it, while the
+   * acceptance checks the real time: keep them open for an hour from now.
+   */
+  async function keepUnexpired(invitationId: string) {
+    const expiresAt = new Date(Date.now() + 60 * 60_000);
+    const [minted] = await testDb
+      .update(ministryInvitation)
+      .set({ expiresAt })
+      .where(eq(ministryInvitation.id, invitationId))
+      .returning({ churchInvitationId: ministryInvitation.churchInvitationId });
+    if (minted?.churchInvitationId) {
+      await testDb
+        .update(churchInvitation)
+        .set({ expiresAt })
+        .where(eq(churchInvitation.id, minted.churchInvitationId));
+    }
+  }
+
   const answers = (cycleId: CycleId) =>
     checkManager.listCycleCheckStatuses({
       churchId: churchId(),
@@ -936,6 +956,7 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
       ministryAccessLevel: 'volunteer',
       roleIds: roleIds.map((id) => RoleId.from(id)),
     });
+    await keepUnexpired(invitation.id);
     await testDb.delete(outboxMessage);
     const cookie = await createSessionCookie({ userId: fixture.adminB });
     const response = await app.inject({
@@ -1100,6 +1121,7 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
         ministryAccessLevel: 'volunteer',
         roleIds: [RoleId.from(fixture.roleInMinistryOneA)],
       });
+      await keepUnexpired(invitation.id);
       const cookie = await createSessionCookie({ userId: fixture.adminB });
       const payload = await reviewedAcceptance({
         invitationId: invitation.id,
@@ -1164,7 +1186,7 @@ describe('accepting a Ministry Invitation while its Ministry asks for availabili
         inviteeUserId: fixture.dualMemberAB,
         ministryAccessLevel: 'volunteer',
         inviterId: fixture.adminA,
-        expiresAt: new Date('2026-12-08T12:00:00.000Z'),
+        expiresAt: new Date(Date.now() + 60 * 60_000),
       })
       .returning({ id: ministryInvitation.id });
     await testDb.insert(ministryInvitationRole).values({

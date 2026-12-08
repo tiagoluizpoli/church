@@ -31,8 +31,8 @@ function MinistryMobileCard({ person, card }: PersonMinistryProps) {
   return (
     <div className="surface-subtle workspace-panel flex items-start gap-2">
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="font-medium">{card.ministryName}</p>
-        <p className="text-sm">{levelLabel({ card })}</p>
+        <p className="font-semibold text-base">{card.ministryName}</p>
+        <p className="text-muted-foreground text-sm">{levelLabel({ card })}</p>
         <RoleBadges roles={card.roles} empty={m.people_detail_no_roles()} />
       </div>
       <PersonMinistryActions person={person} card={card} />

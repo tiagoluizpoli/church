@@ -1,3 +1,4 @@
+import './remove-from-ministry-dialog.css';
 import { m } from '@church/i18n/messages';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -93,7 +94,10 @@ export function RemoveFromMinistryDialog({
       open={open}
       onOpenChange={(next) => !pending && onOpenChange(next)}
     >
-      <AlertDialogContent initialFocus={cancelRef}>
+      <AlertDialogContent
+        initialFocus={cancelRef}
+        className="remove-from-ministry"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.people_remove_from_ministry_title(names)}

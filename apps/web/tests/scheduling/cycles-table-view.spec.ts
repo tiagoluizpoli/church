@@ -139,15 +139,18 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
       name: new RegExp(templateName),
     });
     await expect(templateRow).toBeVisible();
+    // The eye opens the template; its ⋯ menu holds Precedências, then Excluir.
     await expect(
-      templateRow.getByRole('link', { name: 'Editar' }),
+      templateRow.getByRole('link', { name: `Ver ${templateName}` }),
     ).toBeVisible();
+    await templateRow
+      .getByRole('button', { name: `Ações de ${templateName}` })
+      .click();
     await expect(
-      templateRow.getByRole('button', { name: 'Precedências' }),
+      page.getByRole('menuitem', { name: 'Precedências' }),
     ).toBeVisible();
-    await expect(
-      templateRow.getByRole('button', { name: 'Excluir' }),
-    ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Excluir' })).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 
   test('calendar review renders expandable rows and stays independent per row', async ({

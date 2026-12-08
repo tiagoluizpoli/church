@@ -44,6 +44,7 @@ export const ISOLATED_SPECS = [
   // and schedule.
   'scheduling/a11y-builder.spec.ts',
   'scheduling/builder-event-time-block-focus.spec.ts',
+  'scheduling/builder-volunteer-rail-layout.spec.ts',
   'scheduling/qualification.spec.ts',
   'scheduling/smoke.spec.ts',
   'scheduling/us2-leader-prepare.spec.ts',

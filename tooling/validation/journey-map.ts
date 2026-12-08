@@ -191,6 +191,7 @@ const JOURNEY_RECIPE_SPEC_PATHS = [
   'tests/scheduling/a11y-builder.spec.ts',
   'tests/scheduling/a11y-planning-nav.spec.ts',
   'tests/scheduling/builder-event-time-block-focus.spec.ts',
+  'tests/scheduling/builder-volunteer-rail-layout.spec.ts',
   'tests/scheduling/capability-index.spec.ts',
   'tests/scheduling/cross-cutting.spec.ts',
   'tests/scheduling/event-templates.spec.ts',
@@ -260,6 +261,7 @@ const PREPARE_SPEC_PATHS = [
 const ASSIGNMENT_SPEC_PATHS = [
   'tests/scheduling/qualification.spec.ts',
   'tests/scheduling/builder-event-time-block-focus.spec.ts',
+  'tests/scheduling/builder-volunteer-rail-layout.spec.ts',
   'tests/scheduling/us5-leader-reassign.spec.ts',
   'tests/scheduling/us4-schedule-publish.spec.ts',
   ...SWAP_REQUEST_SPEC_PATHS,

@@ -88,8 +88,7 @@ export function VolunteerPoolSidebar({
     <aside
       className={cn(
         'builder-rail surface-panel flex h-full w-full flex-col gap-3 p-4',
-        coverHeading &&
-          'builder-rail-covering xl:sticky xl:top-4 xl:self-start',
+        coverHeading && 'builder-rail-covering',
       )}
       data-testid="volunteer-pool"
     >

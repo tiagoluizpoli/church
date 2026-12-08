@@ -25,10 +25,10 @@ import { VolunteerCard } from './volunteer-card';
  */
 const VIRTUALIZE_THRESHOLD = 48;
 
-/** Reproduces the old `gap-2` between cards and the scrollbar gutter, but as
- * padding so it is inside each measured row — a virtualized item's margin is
- * not measured, its padding is. */
-const ROW_SPACING = 'pb-2 pr-2';
+/** Reproduces the old `gap-2` between cards and a scrollbar gutter wider than
+ * the 10px ScrollArea bar, which overlays the viewport — as padding so it is
+ * inside each measured row (a virtualized item's margin is not measured). */
+const ROW_SPACING = 'pb-2 pr-4';
 
 interface VolunteerPoolListProps {
   groupMode: GroupMode;

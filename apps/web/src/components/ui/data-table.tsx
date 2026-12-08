@@ -243,6 +243,10 @@ export function DataTable<T extends object>({
                   {(column) => (
                     <TableCell
                       colSpan={spans ? columns.length : undefined}
+                      // Marks the row's actions for the row-actions test guard (tests/setup).
+                      data-row-actions-cell={
+                        !spans && column.id === actionsColumnId ? '' : undefined
+                      }
                       // Row actions always sit flush right, never centered or at the start.
                       className={
                         !spans && column.id === actionsColumnId

@@ -1,6 +1,6 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Selection, SortDescriptor } from 'react-aria-components';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -10,6 +10,7 @@ import {
   type DataTableItemInput,
 } from '@/components/ui/data-table';
 import { PENDING_DELAY_MS } from '@/components/ui/pending';
+import { rowActionsViolations } from '@/tests/setup/row-actions-standard';
 
 interface Row {
   id: string;
@@ -121,9 +122,11 @@ describe('DataTable', () => {
 
   it('renders row actions in the desktop actions column and appended under each mobile card', () => {
     const rowActions = vi.fn(({ item }: DataTableItemInput<Row>) => (
-      <button type="button" data-testid={`action-${item.id}`}>
-        Act on {item.name}
-      </button>
+      <button
+        type="button"
+        aria-label={`Act on ${item.name}`}
+        data-testid={`action-${item.id}`}
+      />
     ));
 
     render(
@@ -306,5 +309,44 @@ describe('DataTable', () => {
       Array.from(onSelectionChange.mock.calls[0]?.[0] as Selection),
     ).toEqual(['row-1']);
     expect(row).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('the row-actions guard (tests/setup/row-actions-standard)', () => {
+  function renderWith(actions: ReactNode, name: ReactNode = 'Alpha') {
+    return render(
+      <DataTable
+        aria-label="Rows"
+        columns={COLUMNS}
+        items={[ROWS[0] as Row]}
+        rowId={({ item }) => item.id}
+        renderCell={() => name}
+        renderMobileCard={renderMobileCard}
+        rowActions={() => actions}
+      />,
+    );
+  }
+
+  it('flags a text button in a row and a name that is a link', () => {
+    const { container } = renderWith(
+      <button type="button">Abrir</button>,
+      <a href="/alpha">Alpha</a>,
+    );
+    expect(rowActionsViolations(container)).toEqual([
+      `a text button "Abrir" in a row's actions: use RowViewAction or RowActionsMenu`,
+      `the record's name "Alpha" is a link: open it with RowViewAction`,
+    ]);
+    // Leaves the document clean for the setup's own check.
+    cleanup();
+  });
+
+  it('accepts icon buttons named for screen readers only', () => {
+    const { container } = renderWith(
+      <button type="button" aria-label="Ver Alpha">
+        <svg aria-hidden />
+        <span className="sr-only">Alpha</span>
+      </button>,
+    );
+    expect(rowActionsViolations(container)).toEqual([]);
   });
 });

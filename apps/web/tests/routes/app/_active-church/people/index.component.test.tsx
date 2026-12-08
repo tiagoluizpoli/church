@@ -398,12 +398,20 @@ describe('People directory', () => {
     });
     await waitFor(() => expect(search).toHaveFocus());
     await user.type(search, 'wor');
-    await waitFor(() => expect(texts(listbox)).toEqual(['Worship']));
+    // The broad choices stay listed whatever is typed; the search filters only the Ministries.
+    await waitFor(() =>
+      expect(texts(listbox)).toEqual([
+        'Todos os ministérios',
+        'Sem ministério',
+        'Worship',
+      ]),
+    );
     await user.clear(search);
     await user.type(search, 'zzz');
     expect(
       await screen.findByText(m.ministry_select_empty()),
     ).toBeInTheDocument();
+    expect(texts(listbox)).toEqual(['Todos os ministérios', 'Sem ministério']);
     await user.clear(search);
     await user.type(search, 'kid');
     await user.click(await screen.findByRole('option', { name: 'Kids' }));

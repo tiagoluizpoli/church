@@ -1,10 +1,21 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
+import {
+  FILTER_TOOLBAR_FILTERS,
+  FILTER_TOOLBAR_SEARCH,
+  FilterToolbar,
+} from '@/components/filter-toolbar';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import {
+  RowActions,
+  RowActionsMenu,
+  RowViewAction,
+} from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -22,6 +33,12 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import { CreateMinistryDialog } from '@/features/ministries/components/create-ministry-dialog';
+import type {
+  FilterBarProps,
+  MinistryListPageProps,
+  MinistryRow,
+  StatusFilter,
+} from '@/features/ministries/components/ministry-list-page.types';
 import {
   type MinistryDirectoryFilters,
   useMinistryDirectory,
@@ -30,16 +47,6 @@ import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { pluralMessage } from '@/shared/utils/plural';
-
-interface MinistryRow {
-  id: string;
-  name: string;
-  sectorCount: number;
-  roleCount: number;
-  needsReview: boolean;
-}
-
-type StatusFilter = NonNullable<MinistryDirectoryFilters['status']>;
 
 function ministryColumns(): DataTableColumn[] {
   return [
@@ -68,40 +75,33 @@ function roleCountLabel(ministry: MinistryRow) {
 }
 
 const REVIEW_TINT = 'bg-amber-50 dark:bg-amber-950/30';
-const ACTION_SIZE = 'min-h-11 min-w-11 md:min-h-0 md:min-w-0';
-
+/** The row-actions standard: the eye opens the workspace; a needs-review row adds Revisar in the ⋯ menu. */
 function MinistryAction({ needsReview, id, name }: MinistryRow) {
   return (
-    <div className="flex flex-wrap justify-end gap-2 max-md:ml-auto md:w-full">
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={m.people_view_label({ name })}
+        render={
+          <Link to="/app/ministries/$ministryId" params={{ ministryId: id }} />
+        }
+      />
       {needsReview ? (
-        <Link
-          to="/app/ministries/$ministryId/usual-setup"
-          params={{ ministryId: id }}
-          aria-label={m.ministries_review_label({ name })}
-          className={buttonVariants({ size: 'xs', className: ACTION_SIZE })}
-        >
-          {m.ministries_review()}
-        </Link>
+        <RowActionsMenu label={m.ministry_members_actions_label({ name })}>
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0"
+            render={
+              <Link
+                to="/app/ministries/$ministryId/usual-setup"
+                params={{ ministryId: id }}
+              />
+            }
+          >
+            {m.ministries_review_label({ name })}
+          </DropdownMenuItem>
+        </RowActionsMenu>
       ) : null}
-      <Link
-        to="/app/ministries/$ministryId"
-        params={{ ministryId: id }}
-        aria-label={m.ministries_open_label({ name })}
-        className={buttonVariants({
-          variant: 'outline',
-          size: 'xs',
-          className: ACTION_SIZE,
-        })}
-      >
-        {m.ministries_open()}
-      </Link>
-    </div>
+    </RowActions>
   );
-}
-
-interface FilterBarProps {
-  filters: MinistryDirectoryFilters;
-  onChange: (filters: MinistryDirectoryFilters) => void;
 }
 
 function statusLabel(status: StatusFilter) {
@@ -121,13 +121,13 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
   return (
     <form
       aria-label={m.ministries_filters_label()}
-      className="flex flex-col gap-3 md:flex-row md:items-end"
+      className={FILTER_TOOLBAR_FILTERS}
       onSubmit={(event) => {
         event.preventDefault();
         commitNow();
       }}
     >
-      <div className="flex min-w-48 flex-1 flex-col gap-1">
+      <div className={`flex flex-col gap-1 ${FILTER_TOOLBAR_SEARCH}`}>
         <Label htmlFor="ministries-filter-search">
           {m.ministries_name_label()}
         </Label>
@@ -168,11 +168,6 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
       </div>
     </form>
   );
-}
-
-interface MinistryListPageProps {
-  filters: MinistryDirectoryFilters;
-  onFiltersChange: (filters: MinistryDirectoryFilters) => void;
 }
 
 /** The caller's active Ministries, filtered, counted and paged by the server; never auto-opens a single row. */
@@ -226,12 +221,9 @@ export function MinistryListPage({
           ) : undefined
         }
       />
-      <FilterBar filters={filters} onChange={change} />
-      {isChurchAdmin ? (
-        <div className="flex justify-end">
-          <CreateMinistryDialog />
-        </div>
-      ) : null}
+      <FilterToolbar action={isChurchAdmin ? <CreateMinistryDialog /> : null}>
+        <FilterBar filters={filters} onChange={change} />
+      </FilterToolbar>
       {query.isError && !query.isFetchNextPageError ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

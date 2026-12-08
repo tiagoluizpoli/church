@@ -327,6 +327,63 @@ describe('/app/ministries/$ministryId workspace', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
+  it('opens on the standard intro panel: the name, what the space is for and the server counts, no buttons', async () => {
+    asAdmin();
+
+    renderWorkspace('/operational');
+
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Worship',
+    });
+    const panel = title.closest('section') as HTMLElement;
+    expect(
+      within(panel).getByText(m.ministry_workspace_description()),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(panel).getByTestId('ministry-members-total-chip'),
+      ).toHaveTextContent('7'),
+    );
+    expect(
+      within(panel).getByTestId('ministry-members-leaders-chip'),
+    ).toHaveTextContent('2');
+    expect(
+      within(panel).getByTestId('ministry-members-volunteers-chip'),
+    ).toHaveTextContent('5');
+    expect(listMinistryMembers).toHaveBeenCalledWith(MINISTRY_ID, {});
+    expect(within(panel).queryAllByRole('button')).toHaveLength(0);
+    expect(
+      panel.compareDocumentPosition(
+        screen.getByRole('navigation', { name: m.ministry_tabs_label() }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('offers the setup guide again from the body, below the intro panel', async () => {
+    asAdmin();
+    localStorage.setItem('ministry-setup-guide-dismissed', 'true');
+    const user = userEvent.setup();
+
+    renderWorkspace('/operational');
+
+    const reopen = await screen.findByRole('button', {
+      name: m.ministry_setup_guide_open(),
+    });
+    const panel = screen
+      .getByRole('heading', { level: 1, name: 'Worship' })
+      .closest('section') as HTMLElement;
+    expect(panel).not.toContainElement(reopen);
+    expect(
+      panel.compareDocumentPosition(reopen) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(reopen);
+    expect(
+      await screen.findByText(m.ministry_setup_guide_title()),
+    ).toBeVisible();
+    localStorage.clear();
+  });
+
   it('hides Settings from a leader and refuses its direct URL', async () => {
     asLeader();
 
@@ -422,19 +479,29 @@ describe('Ministry setup guide and tab bar', () => {
     ).toBeVisible();
   });
 
-  it('scrolls the active tab into view on mount', async () => {
+  it('scrolls only the tab bar to the active tab on mount, never the page', async () => {
     asAdmin();
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
+    const rect = (left: number, right: number) =>
+      ({ left, right, top: 0, bottom: 0, width: right - left }) as DOMRect;
+    const spy = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        // The bar spans 0–300px; the active tab (Configurações) sits past its right edge.
+        return this.getAttribute('data-status') === 'active'
+          ? rect(380, 460)
+          : rect(0, 300);
+      });
     renderWorkspace('/settings');
 
     await screen.findByRole('heading', { name: 'Worship' });
-    await waitFor(() =>
-      expect(scrollIntoView).toHaveBeenCalledWith({
-        block: 'nearest',
-        inline: 'nearest',
-      }),
-    );
+    const bar = screen
+      .getByRole('navigation', { name: m.ministry_tabs_label() })
+      .querySelector('ul') as HTMLUListElement;
+    await waitFor(() => expect(bar.scrollLeft).toBe(160));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('keeps the guide with only a Sector and no Role', async () => {
@@ -966,13 +1033,15 @@ describe('/app/ministries/$ministryId/members', () => {
 
   it('offers a retry when the list fails to load', async () => {
     asAdmin();
-    listMinistryMembers.mockRejectedValueOnce(new Error('boom'));
+    // The intro panel's counts share this read, so it fails for both until the retry.
+    listMinistryMembers.mockRejectedValue(new Error('boom'));
     const user = userEvent.setup();
     renderWorkspace('/members');
 
     expect(
       await screen.findByText(m.ministry_members_load_failed()),
     ).toBeVisible();
+    listMinistryMembers.mockResolvedValue(membersPage());
     await user.click(screen.getByRole('button', { name: m.common_retry() }));
     expect(await membersTable()).toBeVisible();
   });

@@ -10,7 +10,6 @@ import type {
   MinistryMembersFilterBarProps,
   MinistryMembersTabProps,
 } from './ministry-members-tab.types';
-import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -267,7 +266,6 @@ export function MinistryMembersTab({
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
   const items = data?.pages.flatMap((page) => page.items) ?? [];
-  const counts = data?.pages[0]?.counts;
   const isFiltered = Boolean(filters.search || filters.level || filters.roleId);
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;
@@ -275,35 +273,7 @@ export function MinistryMembersTab({
   return (
     <div className="space-y-4">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-        {counts ? (
-          <ul
-            aria-label={m.ministry_members_counts_label()}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <li>
-              <HeaderStatChip
-                testId="ministry-members-total-chip"
-                label={m.people_stat_total()}
-                value={counts.total}
-              />
-            </li>
-            <li>
-              <HeaderStatChip
-                testId="ministry-members-leaders-chip"
-                label={m.people_stat_leaders()}
-                value={counts.leaders}
-              />
-            </li>
-            <li>
-              <HeaderStatChip
-                testId="ministry-members-volunteers-chip"
-                label={m.people_stat_volunteers()}
-                value={counts.volunteers}
-              />
-            </li>
-          </ul>
-        ) : null}
-        {/* In the body below the counts, never in the intro panel: invite someone new, or add a Church Member. */}
+        {/* In the body, never in the intro panel (which carries the counts): invite someone new, or add a Church Member. */}
         <div className="ms-auto flex flex-wrap items-center gap-2">
           <MinistryMembersInvite ministryId={ministryId} />
           <AddMinistryMemberDialog

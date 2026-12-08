@@ -820,7 +820,10 @@ describe('Invitations filters and history', () => {
       screen.getByRole('combobox', { name: m.ministry_select_search() }),
       'WOR',
     );
-    await waitFor(() => expect(texts(listbox)).toEqual(['Worship']));
+    // The broad choice stays listed whatever is typed; the search filters only the Ministries.
+    await waitFor(() =>
+      expect(texts(listbox)).toEqual(['Todos os ministérios', 'Worship']),
+    );
     await user.click(screen.getByRole('option', { name: 'Worship' }));
 
     await vi.waitFor(() =>

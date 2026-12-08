@@ -699,6 +699,7 @@ describe('classifyChanges', () => {
       'tests/scheduling/a11y-builder.spec.ts',
       'tests/scheduling/a11y-planning-nav.spec.ts',
       'tests/scheduling/builder-event-time-block-focus.spec.ts',
+      'tests/scheduling/builder-volunteer-rail-layout.spec.ts',
       'tests/scheduling/capability-index.spec.ts',
       'tests/scheduling/cross-cutting.spec.ts',
       'tests/scheduling/cycles-table-view.spec.ts',

@@ -191,6 +191,7 @@ const JOURNEY_RECIPE_SPEC_PATHS = [
   'tests/scheduling/a11y-builder.spec.ts',
   'tests/scheduling/a11y-planning-nav.spec.ts',
   'tests/scheduling/builder-event-time-block-focus.spec.ts',
+  'tests/scheduling/builder-volunteer-rail-layout.spec.ts',
   'tests/scheduling/capability-index.spec.ts',
   'tests/scheduling/cross-cutting.spec.ts',
   'tests/scheduling/event-templates.spec.ts',
@@ -978,6 +979,14 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix: 'apps/web/src/features/scheduling/components/builder/',
     specPaths: BUILDER_SPEC_PATHS,
   },
+  // #1487 P18 — the desktop rail's sticky frame and list height.
+  ...[
+    'apps/web/src/features/scheduling/components/builder/volunteer-rail/',
+    'apps/web/src/features/scheduling/components/builder/cycle-builder.css',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: ['tests/scheduling/builder-volunteer-rail-layout.spec.ts'],
+  })),
   // J9 (#812) — the Volunteer swap-request surfaces and N7/N8 notification
   // rendering/navigation it drives.
   ...[

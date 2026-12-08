@@ -9,7 +9,10 @@ import { type Instant, toDate } from '@church/time';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
 import { buildUser, type SeededUser } from './identity';
-import { requireInsertedRow } from './require-inserted-row';
+import {
+  requireInsertedRow,
+  requireInsertedRows,
+} from './require-inserted-row';
 
 export type SeededVolunteer = typeof volunteer.$inferSelect;
 export type SeededMinistryMembership = typeof ministryMembership.$inferSelect;
@@ -31,22 +34,51 @@ export interface BuildVolunteerInput {
 export async function buildVolunteer({
   db,
   churchId,
-  userId,
-  id,
-  leftAt,
+  ...profile
 }: BuildVolunteerInput): Promise<SeededVolunteer> {
+  const [seeded] = await buildVolunteers({
+    db,
+    churchId,
+    volunteers: [profile],
+  });
   return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Volunteer for User ${profile.userId}`,
+  });
+}
+
+/** One Volunteer profile of a set, without the writer and Church they share. */
+export type VolunteerSeed = Omit<BuildVolunteerInput, 'db' | 'churchId'>;
+
+export interface BuildVolunteersInput {
+  db: SeedWriter;
+  churchId: string;
+  volunteers: readonly VolunteerSeed[];
+}
+
+/** Volunteer profiles in one statement, returned in the order given. */
+export async function buildVolunteers({
+  db,
+  churchId,
+  volunteers,
+}: BuildVolunteersInput): Promise<SeededVolunteer[]> {
+  if (volunteers.length === 0) return [];
+  return requireInsertedRows({
     rows: await db
       .insert(volunteer)
-      .values({
-        id,
-        churchId,
-        userId,
-        status: 'active',
-        leftAt: leftAt === undefined ? undefined : toDate({ instant: leftAt }),
-      })
+      .values(
+        volunteers.map(({ id, userId, leftAt }) => ({
+          id,
+          churchId,
+          userId,
+          status: 'active' as const,
+          leftAt:
+            leftAt === undefined ? undefined : toDate({ instant: leftAt }),
+        })),
+      )
       .returning(),
-    description: `Volunteer for User ${userId}`,
+    expected: volunteers.length,
+    description: 'Volunteers',
   });
 }
 
@@ -76,61 +108,97 @@ export interface BuildMinistryMembershipInput {
 export async function buildMinistryMembership({
   db,
   churchId,
-  volunteerId,
-  ministryId,
-  id,
-  ministryAccessLevel,
-  status = 'active',
-  leftAt,
-  roleIds,
-  teams = [],
+  ...seed
 }: BuildMinistryMembershipInput): Promise<SeededMinistryMembership> {
-  const membership = requireInsertedRow({
+  const [membership] = await buildMinistryMemberships({
+    db,
+    churchId,
+    memberships: [seed],
+  });
+  return requireInsertedRow({
+    rows: membership ? [membership] : [],
+    description: `Ministry Membership ${seed.id}`,
+  });
+}
+
+/** One Ministry Membership of a set, without the writer and Church they share. */
+export type MinistryMembershipSeed = Omit<
+  BuildMinistryMembershipInput,
+  'db' | 'churchId'
+>;
+
+export interface BuildMinistryMembershipsInput {
+  db: SeedWriter;
+  churchId: string;
+  memberships: readonly MinistryMembershipSeed[];
+}
+
+/**
+ * Ministry Memberships with their Role qualifications and Team Memberships,
+ * in at most three statements, returned in the order given.
+ */
+export async function buildMinistryMemberships({
+  db,
+  churchId,
+  memberships,
+}: BuildMinistryMembershipsInput): Promise<SeededMinistryMembership[]> {
+  if (memberships.length === 0) return [];
+  // Ids decided here, so Roles and Teams never depend on the returned order.
+  const planned = memberships.map((seed) => ({
+    ...seed,
+    id: seed.id ?? randomUUID(),
+  }));
+  const seeded = requireInsertedRows({
     rows: await db
       .insert(ministryMembership)
-      .values({
-        id,
-        churchId,
-        volunteerId,
-        ministryId,
-        ministryAccessLevel,
-        status,
-        leftAt: leftAt && toDate({ instant: leftAt }),
-      })
+      .values(
+        planned.map((seed) => ({
+          id: seed.id,
+          churchId,
+          volunteerId: seed.volunteerId,
+          ministryId: seed.ministryId,
+          ministryAccessLevel: seed.ministryAccessLevel,
+          status: seed.status ?? 'active',
+          leftAt: seed.leftAt && toDate({ instant: seed.leftAt }),
+        })),
+      )
       .returning(),
-    description: `Ministry Membership ${id}`,
+    expected: memberships.length,
+    description: 'Ministry Memberships',
   });
 
-  if (roleIds.length > 0) {
-    await db.insert(ministryMembershipRole).values(
-      roleIds.map((roleId) => ({
-        id: deriveSeedId({
-          kind: 'ministry-membership-role',
-          parentIds: [membership.id, roleId],
-        }),
-        churchId,
-        ministryMembershipId: membership.id,
-        roleId,
-      })),
-    );
+  const roleRows = planned.flatMap((seed) =>
+    seed.roleIds.map((roleId) => ({
+      id: deriveSeedId({
+        kind: 'ministry-membership-role',
+        parentIds: [seed.id, roleId],
+      }),
+      churchId,
+      ministryMembershipId: seed.id,
+      roleId,
+    })),
+  );
+  if (roleRows.length > 0) {
+    await db.insert(ministryMembershipRole).values(roleRows);
   }
 
-  if (teams.length > 0) {
-    await db.insert(ministryMembershipTeam).values(
-      teams.map((teamMembership) => ({
-        id: deriveSeedId({
-          kind: 'ministry-membership-team',
-          parentIds: [membership.id, teamMembership.teamId],
-        }),
-        churchId,
-        ministryMembershipId: membership.id,
-        teamId: teamMembership.teamId,
-        accessLevel: teamMembership.accessLevel,
-      })),
-    );
+  const teamRows = planned.flatMap((seed) =>
+    (seed.teams ?? []).map((teamMembership) => ({
+      id: deriveSeedId({
+        kind: 'ministry-membership-team',
+        parentIds: [seed.id, teamMembership.teamId],
+      }),
+      churchId,
+      ministryMembershipId: seed.id,
+      teamId: teamMembership.teamId,
+      accessLevel: teamMembership.accessLevel,
+    })),
+  );
+  if (teamRows.length > 0) {
+    await db.insert(ministryMembershipTeam).values(teamRows);
   }
 
-  return membership;
+  return seeded;
 }
 
 export interface BuildVolunteerWithMembershipInput {

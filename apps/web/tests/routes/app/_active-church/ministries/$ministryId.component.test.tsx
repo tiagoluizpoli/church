@@ -479,19 +479,29 @@ describe('Ministry setup guide and tab bar', () => {
     ).toBeVisible();
   });
 
-  it('scrolls the active tab into view on mount', async () => {
+  it('scrolls only the tab bar to the active tab on mount, never the page', async () => {
     asAdmin();
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
+    const rect = (left: number, right: number) =>
+      ({ left, right, top: 0, bottom: 0, width: right - left }) as DOMRect;
+    const spy = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        // The bar spans 0–300px; the active tab (Configurações) sits past its right edge.
+        return this.getAttribute('data-status') === 'active'
+          ? rect(380, 460)
+          : rect(0, 300);
+      });
     renderWorkspace('/settings');
 
     await screen.findByRole('heading', { name: 'Worship' });
-    await waitFor(() =>
-      expect(scrollIntoView).toHaveBeenCalledWith({
-        block: 'nearest',
-        inline: 'nearest',
-      }),
-    );
+    const bar = screen
+      .getByRole('navigation', { name: m.ministry_tabs_label() })
+      .querySelector('ul') as HTMLUListElement;
+    await waitFor(() => expect(bar.scrollLeft).toBe(160));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('keeps the guide with only a Sector and no Role', async () => {

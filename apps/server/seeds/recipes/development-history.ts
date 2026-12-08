@@ -39,24 +39,34 @@ import type {
 } from '../blueprints/history';
 import type { RoleLessLeaderBlueprint } from '../blueprints/ministry-states';
 import { deriveSeedId } from '../builders/derived-id';
-import { buildNotification } from '../builders/notification';
+import {
+  buildNotifications,
+  type NotificationSeed,
+} from '../builders/notification';
 import {
   type AssignmentStatus,
-  buildAssignment,
-  buildAssignmentAudit,
+  buildAssignmentAudits,
+  buildAssignments,
   buildCycle,
   buildEvent,
-  buildEventTimeBlock,
   buildEventTimeBlockMove,
-  buildMinistryParticipation,
-  buildShift,
-  buildShiftRequirement,
+  buildEventTimeBlocks,
+  buildMinistryParticipations,
+  buildShiftRequirements,
+  buildShifts,
   type EventStatus,
+  type EventTimeBlockSeed,
+  type MinistryParticipationSeed,
   type ParticipationState,
+  type ShiftRequirementSeed,
+  type ShiftSeed,
 } from '../builders/scheduling';
 import {
   buildConfirmedAvailabilityCheck,
-  buildUnavailableShift,
+  buildConfirmedAvailabilityChecks,
+  buildUnavailableShifts,
+  type ConfirmedAvailabilityCheckSeed,
+  type UnavailableShiftSeed,
 } from '../builders/unavailable-shift';
 import { historicalCycleWindow } from '../development/history-window';
 import type { SeedWriter } from '../recipe';
@@ -346,15 +356,15 @@ export async function materializeEvent({
     sourceTemplateId: plannedEvent.sourceTemplateId,
   });
 
+  // Planned first, then a statement per table rather than per row.
   const eventTimeBlockIdByKey = new Map<string, string>();
+  const blockSeeds: EventTimeBlockSeed[] = [];
   for (const eventTimeBlock of plannedEvent.eventTimeBlocks) {
     const eventTimeBlockId = deriveSeedId({
       kind: 'event-time-block',
       parentIds: [eventId, eventTimeBlock.key],
     });
-    await buildEventTimeBlock({
-      db,
-      churchId,
+    blockSeeds.push({
       eventId,
       id: eventTimeBlockId,
       start: eventTimeBlock.start,
@@ -369,6 +379,9 @@ export async function materializeEvent({
   }
 
   const shifts: PlannedShift[] = [];
+  const participationSeeds: MinistryParticipationSeed[] = [];
+  const shiftSeeds: ShiftSeed[] = [];
+  const requirementSeeds: ShiftRequirementSeed[] = [];
   for (const ministryName of ministryOrder) {
     const servedEventTimeBlocks = plannedEvent.eventTimeBlocks.flatMap(
       (eventTimeBlock) => {
@@ -388,9 +401,7 @@ export async function materializeEvent({
       kind: 'ministry-participation',
       parentIds: [eventId, ministry.ministryId],
     });
-    await buildMinistryParticipation({
-      db,
-      churchId,
+    participationSeeds.push({
       ministryId: ministry.ministryId,
       eventId,
       id: participationId,
@@ -409,9 +420,7 @@ export async function materializeEvent({
         kind: 'shift',
         parentIds: [participationId, eventTimeBlockId],
       });
-      await buildShift({
-        db,
-        churchId,
+      shiftSeeds.push({
         participationId,
         eventTimeBlockId,
         id: shiftId,
@@ -430,9 +439,7 @@ export async function materializeEvent({
           kind: 'shift-requirement',
           parentIds: [shiftId, roleId, sectorId],
         });
-        await buildShiftRequirement({
-          db,
-          churchId,
+        requirementSeeds.push({
           participationId,
           shiftId,
           roleId,
@@ -469,6 +476,18 @@ export async function materializeEvent({
     }
   }
 
+  await buildEventTimeBlocks({ db, churchId, blocks: blockSeeds });
+  await buildMinistryParticipations({
+    db,
+    churchId,
+    participations: participationSeeds,
+  });
+  await buildShifts({ db, churchId, shifts: shiftSeeds });
+  await buildShiftRequirements({
+    db,
+    churchId,
+    requirements: requirementSeeds,
+  });
   return shifts;
 }
 
@@ -893,6 +912,7 @@ export async function askAvailabilityRound({
   confirmedAt,
 }: AskAvailabilityRoundInput): Promise<void> {
   const checkIdByMembership = new Map<string, string>();
+  const checks: ConfirmedAvailabilityCheckSeed[] = [];
   for (const ministryBlueprint of directory.ministries) {
     const ministry = requireMinistry({
       ministries,
@@ -914,14 +934,7 @@ export async function askAvailabilityRound({
         kind: 'availability-check',
         parentIds: [cycle.id, membershipId],
       });
-      await buildConfirmedAvailabilityCheck({
-        db,
-        churchId,
-        cycleId: cycle.id,
-        ministryMembershipId: membershipId,
-        id: checkId,
-        confirmedAt,
-      });
+      checks.push({ ministryMembershipId: membershipId, id: checkId });
       checkIdByMembership.set(
         `${ministryBlueprint.name}|${member.email}`,
         checkId,
@@ -929,18 +942,26 @@ export async function askAvailabilityRound({
     }
   }
 
-  const markUnavailable = async ({
+  await buildConfirmedAvailabilityChecks({
+    db,
+    churchId,
+    cycleId: cycle.id,
+    confirmedAt,
+    checks,
+  });
+
+  // Collected, then written in one statement once every mark is known.
+  const marks: UnavailableShiftSeed[] = [];
+  const markUnavailable = ({
     email,
     ministryName,
     shift,
-  }: MarkShiftInput): Promise<void> => {
+  }: MarkShiftInput): void => {
     const checkId = requireKnown({
       ids: checkIdByMembership,
       key: `${ministryName}|${email}`,
     });
-    await buildUnavailableShift({
-      db,
-      churchId,
+    marks.push({
       availabilityCheckId: checkId,
       shiftId: shift.id,
       id: deriveSeedId({
@@ -953,7 +974,7 @@ export async function askAvailabilityRound({
 
   for (const incident of history.unavailability) {
     for (const gathering of incident.gatherings) {
-      await markUnavailable({
+      markUnavailable({
         email: incident.email,
         ministryName: incident.ministry.name,
         shift: findShift({
@@ -1000,7 +1021,7 @@ export async function askAvailabilityRound({
           const marksSecond =
             servesFirst ||
             (!servesSecond && weekOf({ day: first.day }) % 2 === 1);
-          await markUnavailable({
+          markUnavailable({
             email,
             ministryName: marksSecond ? secondaryName : primary.name,
             shift: marksSecond ? second : first,
@@ -1009,6 +1030,7 @@ export async function askAvailabilityRound({
       }
     }
   }
+  await buildUnavailableShifts({ db, churchId, marks });
 }
 
 type ShiftMoment = (input: ShiftMomentInput) => Instant;
@@ -1289,25 +1311,27 @@ export async function loadDevelopmentHistory({
       at: parseInstant({ value: `${cycle.startDate}T00:00:00.000Z` }),
     },
   });
-  for (const audit of trail.audits) {
-    const assignmentId = assignmentIdOf({
-      write: audit.assignment,
-      volunteerIdByEmail,
-    });
-    await buildAssignmentAudit({
-      db,
-      churchId,
-      assignmentId,
-      actorId: requireKnown({ ids: userIdByEmail, key: audit.actorEmail }),
-      id: deriveSeedId({
-        kind: 'assignment-audit',
-        parentIds: [assignmentId, audit.action],
-      }),
-      action: audit.action,
-      reason: audit.reason,
-      occurredAt: audit.occurredAt,
-    });
-  }
+  await buildAssignmentAudits({
+    db,
+    churchId,
+    audits: trail.audits.map((audit) => {
+      const assignmentId = assignmentIdOf({
+        write: audit.assignment,
+        volunteerIdByEmail,
+      });
+      return {
+        assignmentId,
+        actorId: requireKnown({ ids: userIdByEmail, key: audit.actorEmail }),
+        id: deriveSeedId({
+          kind: 'assignment-audit',
+          parentIds: [assignmentId, audit.action],
+        }),
+        action: audit.action,
+        reason: audit.reason,
+        occurredAt: audit.occurredAt,
+      };
+    }),
+  });
 
   return cycle;
 }
@@ -1369,37 +1393,42 @@ export async function writeStaffedSchedule({
   const userIdOf = ({ email }: EmailInput): string =>
     requireKnown({ ids: userIdByEmail, key: email });
 
-  for (const write of ledger.writes) {
-    if (write.outcome === 'reassigned') continue;
-    const assignmentId = idOf(write);
-    await buildAssignment({
-      db,
-      churchId,
+  // Each table in one statement: a row per statement made the load crawl
+  // against a distant database.
+  const kept = ledger.writes.flatMap((write) =>
+    write.outcome === 'reassigned' ? [] : [{ write, status: write.outcome }],
+  );
+  await buildAssignments({
+    db,
+    churchId,
+    assignments: kept.map(({ write, status }) => ({
       participationId: write.target.shift.participationId,
       shiftId: write.target.shift.id,
       volunteerId: requireKnown({ ids: volunteerIdByEmail, key: write.email }),
       roleId: write.target.requirement.roleId,
       shiftRequirementId: write.target.requirement.id,
-      id: assignmentId,
-      status: write.outcome,
+      id: idOf(write),
+      status,
       reason: write.reason,
       assignedAt: write.assignedAt,
       assignedBy: userIdOf({ email: write.assignedByEmail }),
-    });
-    await buildAssignmentAudit({
-      db,
-      churchId,
-      assignmentId,
+    })),
+  });
+  await buildAssignmentAudits({
+    db,
+    churchId,
+    audits: kept.map(({ write }) => ({
+      assignmentId: idOf(write),
       actorId: userIdOf({ email: write.assignedByEmail }),
       id: deriveSeedId({
         kind: 'assignment-audit',
-        parentIds: [assignmentId, 'created'],
+        parentIds: [idOf(write), 'created'],
       }),
       action: 'created',
       reason: write.createdReason,
       occurredAt: write.assignedAt,
-    });
-  }
+    })),
+  });
 
   const byRecipient = (
     writes: readonly AssignmentWrite[],
@@ -1427,31 +1456,39 @@ export async function writeStaffedSchedule({
       sectorName: write.target.requirement.sectorName,
     }));
 
-  for (const writes of byRecipient(told.writes)) {
+  const toldRows = byRecipient(told.writes).flatMap((writes) => {
     const [first] = writes;
-    if (!first) continue;
-    await db.insert(scheduleLastTold).values({
-      churchId,
-      ministryId: first.target.shift.ministryId,
-      cycleId: cycle.id,
-      volunteerId: requireKnown({ ids: volunteerIdByEmail, key: first.email }),
-      assignments: linesOf(writes),
-      toldAt: toDate({ instant: told.at }),
-    });
+    if (!first) return [];
+    return [
+      {
+        churchId,
+        ministryId: first.target.shift.ministryId,
+        cycleId: cycle.id,
+        volunteerId: requireKnown({
+          ids: volunteerIdByEmail,
+          key: first.email,
+        }),
+        assignments: linesOf(writes),
+        toldAt: toDate({ instant: told.at }),
+      },
+    ];
+  });
+  if (toldRows.length > 0) {
+    await db.insert(scheduleLastTold).values(toldRows);
   }
 
   const published = ledger.writes.filter(
     (write) =>
       compareInstants({ left: write.assignedAt, right: publishedAt }) <= 0,
   );
+  const notices: NotificationSeed[] = [];
   for (const writes of byRecipient(published)) {
     const [first] = writes;
     if (!first) continue;
     const { email } = first;
     const { shift } = first.target;
     const userId = userIdOf({ email });
-    await buildNotification({
-      db,
+    notices.push({
       userId,
       churchId,
       id: deriveSeedId({
@@ -1485,6 +1522,7 @@ export async function writeStaffedSchedule({
       readAt: readAt({ email }),
     });
   }
+  await buildNotifications({ db, notifications: notices });
 }
 
 interface InstantInput {
@@ -1842,10 +1880,10 @@ async function notifyCycleReadyToPrepare({
   for (const { person, ministry } of leadersOutsideSchedules) {
     lead({ email: person.email, ministryName: ministry.name });
   }
+  const notices: NotificationSeed[] = [];
   for (const [email, led] of ledByEmail) {
     const userId = requireKnown({ ids: userIdByEmail, key: email });
-    await buildNotification({
-      db,
+    notices.push({
       userId,
       churchId,
       id: deriveSeedId({
@@ -1871,4 +1909,5 @@ async function notifyCycleReadyToPrepare({
       readAt,
     });
   }
+  await buildNotifications({ db, notifications: notices });
 }

@@ -18,7 +18,7 @@ import type {
   GroupByInput,
   IPrepareManager,
   LoadConfirmedVolunteerIdsInput,
-  LoadEventViewInput,
+  LoadEventViewsInput,
   LoadPreparationViewInput,
   LoadShiftResponsesInput,
   OptInPreparationInput,
@@ -384,26 +384,29 @@ export class DbPrepareManager implements IPrepareManager {
         ...input,
         tx,
       });
-      const events: ParticipationEventView[] = [];
-
-      for (const eventGroup of eventGroups) {
-        const participation =
-          await this.participationReader.getOrCreateParticipation({
-            ...input,
-            eventId: eventGroup.event.id,
-            tx,
-          });
-        events.push(
-          await this.loadEventView({
-            churchId: input.churchId,
-            eventGroup,
-            participation,
-            availabilityRequestedAt,
-            confirmedVolunteerIds,
-            tx,
-          }),
-        );
-      }
+      const participations =
+        await this.participationReader.getOrCreateParticipations({
+          churchId: input.churchId,
+          ministryId: input.ministryId,
+          eventIds: eventGroups.map(({ event }) => event.id),
+          tx,
+        });
+      const participationByEvent = new Map(
+        participations.map((participation) => [
+          participation.eventId,
+          participation,
+        ]),
+      );
+      const events = await this.loadEventViews({
+        churchId: input.churchId,
+        entries: eventGroups.flatMap((eventGroup) => {
+          const participation = participationByEvent.get(eventGroup.event.id);
+          return participation ? [{ eventGroup, participation }] : [];
+        }),
+        availabilityRequestedAt,
+        confirmedVolunteerIds,
+        tx,
+      });
 
       const filtered = filterCycleParticipation({
         events,
@@ -421,36 +424,37 @@ export class DbPrepareManager implements IPrepareManager {
     });
   }
 
-  private async loadEventView({
+  private async loadEventViews({
     churchId,
-    eventGroup,
-    participation,
+    entries,
     availabilityRequestedAt,
     confirmedVolunteerIds,
     tx,
-  }: LoadEventViewInput): Promise<ParticipationEventView> {
-    const scope = { churchId, participationId: participation.id, tx };
-    const [inclusions, shifts, requirements, marks, assignments] =
-      await Promise.all([
-        this.participationRepository.listInclusions(scope),
-        this.shiftRepository.listByParticipation(scope),
-        this.shiftRepository.listRequirementsByParticipation(scope),
-        this.unavailableShiftRepository.listByParticipation(scope),
-        this.assignmentRepository.listByParticipation(scope),
-      ]);
-
-    return buildEventView({
-      eventGroup,
-      participation,
-      includedEventTimeBlockIds: new Set(
-        inclusions.map((inclusion) => inclusion.eventTimeBlockId as string),
-      ),
-      shifts,
-      requirements,
-      marks,
-      assignments,
-      availabilityRequestedAt,
-      confirmedVolunteerIds,
+  }: LoadEventViewsInput): Promise<ParticipationEventView[]> {
+    const contents = await this.participationReader.loadParticipationContents({
+      churchId,
+      participations: entries.map(({ participation }) => participation),
+      tx,
+    });
+    return entries.flatMap(({ eventGroup, participation }) => {
+      const content = contents.get(participation.id);
+      if (!content) return [];
+      const { inclusions, shifts, requirements, marks, assignments } = content;
+      return [
+        buildEventView({
+          eventGroup,
+          participation,
+          includedEventTimeBlockIds: new Set(
+            inclusions.map((inclusion) => inclusion.eventTimeBlockId as string),
+          ),
+          shifts,
+          requirements,
+          marks,
+          assignments,
+          availabilityRequestedAt,
+          confirmedVolunteerIds,
+        }),
+      ];
     });
   }
 
@@ -788,10 +792,14 @@ export class DbPrepareManager implements IPrepareManager {
         ministryId: participation.ministryId,
         tx,
       });
-    const { eventTimeBlocks } = await this.loadEventView({
+    const [eventView] = await this.loadEventViews({
       churchId,
-      eventGroup: { event, eventTimeBlocks: [eventTimeBlock] },
-      participation,
+      entries: [
+        {
+          eventGroup: { event, eventTimeBlocks: [eventTimeBlock] },
+          participation,
+        },
+      ],
       availabilityRequestedAt,
       confirmedVolunteerIds: await this.loadConfirmedVolunteerIds({
         churchId,
@@ -801,7 +809,7 @@ export class DbPrepareManager implements IPrepareManager {
       }),
       tx,
     });
-    const [view] = eventTimeBlocks;
+    const [view] = eventView?.eventTimeBlocks ?? [];
     if (!view) {
       throw new NotFoundError(`EventTimeBlock not found: ${eventTimeBlock.id}`);
     }

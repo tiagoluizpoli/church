@@ -575,3 +575,75 @@ it('keeps builder and eligible read query counts bounded as assignment history g
   const largeHistory = large.map(({ statements }) => statements);
   expect(largeHistory).toEqual(smallHistory);
 });
+
+it('keeps the builder read at a fixed statement count as the Cycle gains Events and Roles', async () => {
+  const seed = await seedSchedulingPhase3Base();
+  getSession.mockResolvedValue({
+    user: { id: seed.adminUserId },
+    session: { activeOrganizationId: seed.churchAId },
+  } as never);
+  const cycle = await createSchedulingPhase3Cycle({
+    churchId: seed.churchAId,
+    name: 'August',
+    startDate: new Date('2026-08-01Z'),
+    endDate: new Date('2026-08-31Z'),
+    state: 'sent',
+  });
+  const addServedEvent = async (day: number) => {
+    const start = new Date(`2026-08-${day}T09:00:00Z`);
+    const end = new Date(`2026-08-${day}T11:00:00Z`);
+    const role = await seedRole({
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: `Role ${day}`,
+    });
+    await buildVolunteerWithMembership({
+      db,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: `Holder ${day}`,
+      email: `${randomUUID()}@test.com`,
+      roleIds: [role.id],
+      ministryAccessLevel: 'volunteer',
+    });
+    const graph = await createSchedulingPhase3EventGraph({
+      churchId: seed.churchAId,
+      cycleId: cycle.id,
+      ministryId: seed.ministryAId,
+      title: `Service ${day}`,
+      start,
+      end,
+      status: 'scheduled',
+    });
+    const served = await seedShift({
+      label: `Service ${day}`,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      startTime: start,
+      endTime: end,
+    });
+    await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: served.id,
+      roleId: role.id,
+      peopleNeeded: 1,
+    });
+  };
+  await addServedEvent(12);
+  const url = `/api/v1/assign/cycles/${cycle.id}/builder?ministryId=${seed.ministryAId}`;
+  expect((await app.inject({ method: 'GET', url })).statusCode).toBe(200);
+
+  const { small, large } = await compareStatementCounts({
+    app,
+    requests: [{ method: 'GET', url }],
+    grow: async () => {
+      for (const day of [19, 26, 30]) await addServedEvent(day);
+    },
+  });
+
+  expect(large[0]?.response.statusCode).toBe(200);
+  expect(large[0]?.response.body).toContain('Holder 30');
+  expect(large[0]?.statements).toBe(small[0]?.statements);
+});

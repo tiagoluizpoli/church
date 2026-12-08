@@ -23,14 +23,12 @@ import type {
   SortEligibleVolunteersInput,
 } from '../domain/contracts/application/schedule-builder-reader';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
-import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
-import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '../domain/contracts/infrastructure/volunteer.repository';
 import type { Assignment } from '../domain/entities/assignment';
@@ -274,41 +272,35 @@ function buildEligibleVolunteerView({
 }
 
 export class DbScheduleBuilderReader implements IScheduleBuilderReader {
-  private readonly assignmentRepository: AssignmentRepository;
   private readonly cycleRepository: CycleRepository;
   private readonly eventRepository: PlanningEventRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly roleRepository: RoleRepository;
   private readonly shiftRepository: ShiftRepository;
-  private readonly unavailableShiftRepository: UnavailableShiftRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly volunteerRepository: VolunteerRepository;
   private readonly participationReader: IParticipationReader;
   private readonly scheduleChangeReader: IScheduleChangeReader;
 
   constructor({
-    assignmentRepository,
     cycleRepository,
     eventRepository,
     ministryRepository,
     participationRepository,
     roleRepository,
     shiftRepository,
-    unavailableShiftRepository,
     unitOfWork,
     volunteerRepository,
     participationReader,
     scheduleChangeReader,
   }: DbScheduleBuilderReaderDependencies) {
-    this.assignmentRepository = assignmentRepository;
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
     this.ministryRepository = ministryRepository;
     this.participationRepository = participationRepository;
     this.roleRepository = roleRepository;
     this.shiftRepository = shiftRepository;
-    this.unavailableShiftRepository = unavailableShiftRepository;
     this.unitOfWork = unitOfWork;
     this.volunteerRepository = volunteerRepository;
     this.participationReader = participationReader;
@@ -363,61 +355,51 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
         volunteerIds: [...membershipInfoByVolunteerId.keys()] as VolunteerId[],
         tx,
       });
-      const events: CycleBuilderEventView[] = [];
-
-      for (const eventGroup of eventGroups) {
-        const participation =
-          await this.participationReader.getOrCreateParticipation({
-            churchId: input.churchId,
-            cycleId: input.cycleId,
-            ministryId: input.ministryId,
-            eventId: eventGroup.event.id,
-            tx,
-          });
-        const [inclusions, shifts, requirements, assignments, marks] =
-          await Promise.all([
-            this.participationRepository.listInclusions({
-              churchId: input.churchId,
-              participationId: participation.id,
-              tx,
-            }),
-            this.shiftRepository.listByParticipation({
-              churchId: input.churchId,
-              participationId: participation.id,
-              tx,
-            }),
-            this.shiftRepository.listRequirementsByParticipation({
-              churchId: input.churchId,
-              participationId: participation.id,
-              tx,
-            }),
-            this.assignmentRepository.listByParticipation({
-              churchId: input.churchId,
-              participationId: participation.id,
-              tx,
-            }),
-            this.unavailableShiftRepository.listByParticipation({
-              churchId: input.churchId,
-              participationId: participation.id,
-              tx,
-            }),
-          ]);
-
-        // Query B — eligible volunteers batched over all this participation's
-        // shifts at once (never N+1). Published participations still include
-        // candidates because leaders may reassign after publication.
-        const eligibleByShift = await this.listEligibleVolunteersForShifts({
+      const participations =
+        await this.participationReader.getOrCreateParticipations({
           churchId: input.churchId,
+          ministryId: input.ministryId,
+          eventIds: eventGroups.map(({ event }) => event.id),
+          tx,
+        });
+      const participationByEvent = new Map(
+        participations.map((participation) => [
+          participation.eventId,
           participation,
-          shifts,
-          requirements,
-          membershipInfoByVolunteerId,
-          checkStates,
-          candidateFacts,
+        ]),
+      );
+      const contents = await this.participationReader.loadParticipationContents(
+        { churchId: input.churchId, participations, tx },
+      );
+      const neededRoleIds = [...contents.values()].flatMap(({ requirements }) =>
+        requirements.map(({ roleId }) => roleId),
+      );
+      // Query B: eligible volunteers read once for every Role the Cycle needs.
+      // Published participations still include candidates because leaders may
+      // reassign after publication.
+      const volunteersByRole =
+        await this.volunteerRepository.listQualifiedForRoles({
+          churchId: input.churchId,
+          ministryId: input.ministryId,
+          roleIds: [...new Set(neededRoleIds)],
           tx,
         });
 
-        events.push(
+      const events = eventGroups.flatMap((eventGroup) => {
+        const participation = participationByEvent.get(eventGroup.event.id);
+        const content = participation && contents.get(participation.id);
+        if (!participation || !content) return [];
+        const { inclusions, shifts, requirements, assignments, marks } =
+          content;
+        const eligibleByShift = this.listEligibleVolunteersForShifts({
+          shifts,
+          requirements,
+          volunteersByRole,
+          membershipInfoByVolunteerId,
+          checkStates,
+          candidateFacts,
+        });
+        return [
           buildBuilderEventView({
             eventGroup,
             participation,
@@ -432,8 +414,8 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
             marks,
             eligibleByShift,
           }),
-        );
-      }
+        ];
+      });
 
       const roleOptions: CycleBuilderRoleOption[] = roles.map((role) => ({
         id: role.id,
@@ -528,38 +510,28 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
     requirements,
     tx,
   }: ListQualifiedVolunteersForShiftInput) {
-    const volunteersById = new Map<
-      string,
-      Awaited<ReturnType<VolunteerRepository['listQualifiedForRole']>>[number]
-    >();
-
-    for (const requirement of requirements) {
-      const volunteers = await this.volunteerRepository.listQualifiedForRole({
+    const volunteersByRole =
+      await this.volunteerRepository.listQualifiedForRoles({
         churchId,
         ministryId: participation.ministryId,
-        roleId: requirement.roleId,
+        roleIds: requirements.map(({ roleId }) => roleId),
         tx,
       });
-      for (const volunteer of volunteers) {
-        volunteersById.set(volunteer.id as string, volunteer);
-      }
-    }
-
-    return [...volunteersById.values()];
+    return dedupeVolunteersById(
+      requirements.flatMap(
+        ({ roleId }) => volunteersByRole.get(roleId as string) ?? [],
+      ),
+    );
   }
 
-  private async listEligibleVolunteersForShifts({
-    churchId,
-    participation,
+  private listEligibleVolunteersForShifts({
     shifts,
     requirements,
+    volunteersByRole,
     membershipInfoByVolunteerId,
     checkStates,
     candidateFacts,
-    tx,
-  }: ListEligibleForShiftsInput): Promise<
-    Map<string, EligibleVolunteerView[]>
-  > {
+  }: ListEligibleForShiftsInput): Map<string, EligibleVolunteerView[]> {
     const eligibleByShift = new Map<string, EligibleVolunteerView[]>();
     if (shifts.length === 0) {
       return eligibleByShift;
@@ -571,23 +543,6 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
       const shiftRequirements = requirementsByShift.get(key) ?? [];
       shiftRequirements.push(requirement);
       requirementsByShift.set(key, shiftRequirements);
-    }
-
-    // Qualified volunteers per distinct role, fetched once and reused across
-    // every shift that requires that role (batched — never per-shift N+1).
-    const volunteersByRole = new Map<string, QualifiedVolunteerRef[]>();
-    for (const requirement of requirements) {
-      const roleKey = requirement.roleId as string;
-      if (volunteersByRole.has(roleKey)) {
-        continue;
-      }
-      const volunteers = await this.volunteerRepository.listQualifiedForRole({
-        churchId,
-        ministryId: participation.ministryId,
-        roleId: requirement.roleId,
-        tx,
-      });
-      volunteersByRole.set(roleKey, volunteers);
     }
 
     const {

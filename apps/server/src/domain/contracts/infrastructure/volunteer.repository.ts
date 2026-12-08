@@ -43,6 +43,10 @@ export interface VolunteerRepository {
   listQualifiedForRole(
     input: ListQualifiedVolunteersForRoleInput,
   ): Promise<Volunteer[]>;
+  /** `listQualifiedForRole` for several Roles in one read, keyed by Role id; every Role has an entry. */
+  listQualifiedForRoles(
+    input: ListQualifiedVolunteersForRolesInput,
+  ): Promise<Map<string, Volunteer[]>>;
 
   updateStatus(input: UpdateVolunteerStatusInput): Promise<void>;
 
@@ -145,6 +149,11 @@ export interface ListQualifiedVolunteersForRoleInput {
   ministryId: MinistryId;
   roleId: RoleId;
   tx?: TransactionContext;
+}
+
+export interface ListQualifiedVolunteersForRolesInput
+  extends Omit<ListQualifiedVolunteersForRoleInput, 'roleId'> {
+  roleIds: RoleId[];
 }
 
 export interface UpdateVolunteerStatusInput {

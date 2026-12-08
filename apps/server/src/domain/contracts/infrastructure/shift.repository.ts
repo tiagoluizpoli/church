@@ -43,6 +43,11 @@ export interface ListShiftsByParticipationInput {
   tx?: TransactionContext;
 }
 
+export interface ListShiftsByParticipationsInput
+  extends Omit<ListShiftsByParticipationInput, 'participationId'> {
+  participationIds: MinistryParticipationId[];
+}
+
 export interface ListShiftsByEventTimeBlockInput {
   churchId: ChurchId;
   participationId: MinistryParticipationId;
@@ -103,6 +108,11 @@ export interface ListRequirementsByParticipationInput {
   tx?: TransactionContext;
 }
 
+export interface ListRequirementsByParticipationsInput
+  extends Omit<ListRequirementsByParticipationInput, 'participationId'> {
+  participationIds: MinistryParticipationId[];
+}
+
 export interface ListRequirementsByIdsInput {
   churchId: ChurchId;
   shiftRequirementIds: ShiftRequirementId[];
@@ -131,6 +141,10 @@ export interface ShiftRepository {
   createMany(input: CreateShiftsInput): Promise<Shift[]>;
   getById(input: GetShiftInput): Promise<Shift>;
   listByParticipation(input: ListShiftsByParticipationInput): Promise<Shift[]>;
+  /** Every listed participation's Shifts in one read, in `listByParticipation`'s order. */
+  listByParticipations(
+    input: ListShiftsByParticipationsInput,
+  ): Promise<Shift[]>;
   listByEventTimeBlock(
     input: ListShiftsByEventTimeBlockInput,
   ): Promise<Shift[]>;
@@ -143,6 +157,10 @@ export interface ShiftRepository {
   deleteRequirements(input: DeleteShiftRequirementsInput): Promise<void>;
   listRequirementsByParticipation(
     input: ListRequirementsByParticipationInput,
+  ): Promise<ShiftRequirement[]>;
+  /** One read, in `listRequirementsByParticipation`'s order. */
+  listRequirementsByParticipations(
+    input: ListRequirementsByParticipationsInput,
   ): Promise<ShiftRequirement[]>;
   listRequirementsByIds(
     input: ListRequirementsByIdsInput,

@@ -23,6 +23,7 @@ import type {
   ListMemberMinistryIdsInput,
   ListMinistryMembershipsInput,
   ListQualifiedVolunteersForRoleInput,
+  ListQualifiedVolunteersForRolesInput,
   ListVolunteersByIdsInput,
   ListVolunteersByMinistryInput,
   MinistryMembership,
@@ -188,14 +189,33 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
    * cycle, not who may serve in it.
    */
   async listQualifiedForRole({
+    roleId,
+    ...input
+  }: ListQualifiedVolunteersForRoleInput): Promise<Volunteer[]> {
+    const byRole = await this.listQualifiedForRoles({
+      ...input,
+      roleIds: [roleId],
+    });
+    return byRole.get(roleId) ?? [];
+  }
+
+  async listQualifiedForRoles({
     churchId,
     ministryId,
-    roleId,
+    roleIds,
     tx,
-  }: ListQualifiedVolunteersForRoleInput): Promise<Volunteer[]> {
+  }: ListQualifiedVolunteersForRolesInput): Promise<Map<string, Volunteer[]>> {
+    const byRole = new Map<string, Volunteer[]>(
+      roleIds.map((roleId) => [roleId, []]),
+    );
+    if (roleIds.length === 0) return byRole;
     const db = getClient({ db: this.db, tx });
     const rows = await db
-      .select({ volunteer, userName: user.name })
+      .select({
+        volunteer,
+        userName: user.name,
+        roleId: ministryMembershipRole.roleId,
+      })
       .from(volunteer)
       .innerJoin(
         ministryMembership,
@@ -212,15 +232,18 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
             ministryMembershipRole.ministryMembershipId,
             ministryMembership.id,
           ),
-          eq(ministryMembershipRole.roleId, roleId),
+          inArray(ministryMembershipRole.roleId, roleIds),
         ),
       )
       .innerJoin(user, eq(user.id, volunteer.userId))
       .where(withChurchIsolation({ table: volunteer, churchId }))
       .orderBy(asc(sql`lower(${user.name})`), asc(volunteer.id));
-    return rows.map((r) =>
-      mapVolunteer({ row: r.volunteer, name: r.userName }),
-    );
+    for (const row of rows) {
+      byRole
+        .get(row.roleId)
+        ?.push(mapVolunteer({ row: row.volunteer, name: row.userName }));
+    }
+    return byRole;
   }
 
   async updateStatus({

@@ -202,6 +202,9 @@ function createHarness() {
   volunteerRepository.hasMembershipInMinistry.mockResolvedValue(true);
   volunteerRepository.hasRoleQualification.mockResolvedValue(true);
   volunteerRepository.listQualifiedForRole.mockResolvedValue([volunteer]);
+  volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+    new Map([[RoleId.from('role'), [volunteer]]]),
+  );
   volunteerRepository.listMinistryMemberships.mockResolvedValue([]);
   volunteerRepository.listByIds.mockResolvedValue([volunteer]);
   assignmentRepository.listByShift.mockResolvedValue([]);
@@ -639,11 +642,9 @@ describe('Assignment and publication managers', () => {
           status: 'pending',
         },
       });
-    f.volunteerRepository.listQualifiedForRole.mockResolvedValue([
-      grace,
-      alan,
-      ada,
-    ]);
+    f.volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+      new Map([[RoleId.from('role'), [grace, alan, ada]]]),
+    );
     f.availabilityCheckRepository.listActiveMemberships.mockResolvedValue(
       [ada, grace, alan].map((person) => ({
         ministryMembershipId: person.id as string,
@@ -1028,7 +1029,9 @@ describe('Assignment and publication managers', () => {
       id: VolunteerId.from('amy'),
       props: { churchId, userId: UserId.from('amy-user'), name: 'Amy' },
     });
-    f.volunteerRepository.listQualifiedForRole.mockResolvedValue([zoe, amy]);
+    f.volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+      new Map([[RoleId.from('role'), [zoe, amy]]]),
+    );
     const eligible =
       await f.participationModules.scheduleBuilderReader.listEligibleVolunteers(
         {

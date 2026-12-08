@@ -10,6 +10,7 @@ import type {
   ListUnavailableShiftsByCheckInput,
   ListUnavailableShiftsByChecksInput,
   ListUnavailableShiftsByParticipationInput,
+  ListUnavailableShiftsByParticipationsInput,
   ListUnavailableShiftsByVolunteerForEventInput,
   ListUnavailableShiftsByVolunteersInput,
   ReplaceUnavailableShiftsForCheckInput,
@@ -122,14 +123,25 @@ export class DrizzleUnavailableShiftRepository
     });
   }
 
-  async listByParticipation({
-    churchId,
+  listByParticipation({
     participationId,
-    tx,
+    ...input
   }: ListUnavailableShiftsByParticipationInput): Promise<UnavailableShift[]> {
+    return this.listByParticipations({
+      ...input,
+      participationIds: [participationId],
+    });
+  }
+
+  async listByParticipations({
+    churchId,
+    participationIds,
+    tx,
+  }: ListUnavailableShiftsByParticipationsInput): Promise<UnavailableShift[]> {
+    if (participationIds.length === 0) return [];
     return this.rows({
       churchId,
-      conditions: [eq(shift.participationId, participationId)],
+      conditions: [inArray(shift.participationId, participationIds)],
       tx,
     });
   }

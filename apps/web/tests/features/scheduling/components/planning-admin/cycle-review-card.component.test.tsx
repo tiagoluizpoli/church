@@ -160,9 +160,31 @@ interface RenderCancelledInput {
   hiddenEvent?: boolean;
 }
 
-interface ActionNameInput {
-  action: string;
-  title: string;
+/** The items of the ⋯ menu naming `record` inside `scope`, as their text; none when it has no menu. */
+async function rowMenuItems(scope: HTMLElement, record: string) {
+  const trigger = within(scope).queryByRole('button', {
+    name: m.row_actions_menu_label({ name: record }),
+  });
+  if (!trigger) return [];
+  const user = userEvent.setup();
+  await user.click(trigger);
+  const items = (await screen.findAllByRole('menuitem')).map(
+    (item) => item.cloneNode(true) as HTMLElement,
+  );
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  return items;
+}
+
+/** Opens the ⋯ menu naming `record` inside `scope` and picks `action`. */
+async function chooseIn(scope: HTMLElement, record: string, action: string) {
+  const user = userEvent.setup();
+  await user.click(
+    within(scope).getByRole('button', {
+      name: m.row_actions_menu_label({ name: record }),
+    }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: action }));
 }
 
 describe('CycleReviewCard header consolidation (US1)', () => {
@@ -421,7 +443,7 @@ describe('CycleReviewCard table view (US2)', () => {
 });
 
 describe('CycleReviewCard day/time block edit and delete (US3)', () => {
-  it("draft cycle links Edit to the nested Event page and keeps only time block delete controls, disabling delete for a day's only time block", async () => {
+  it("draft cycle opens the nested Event page from the eye and keeps only time block delete controls, disabling delete for a day's only time block", async () => {
     listCycles.mockResolvedValue({
       cycles: [
         {
@@ -445,16 +467,16 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
       within(table).queryByRole('button', { name: /^Excluir dia/ }),
     ).not.toBeInTheDocument();
     expect(
-      within(table).getByRole('link', { name: 'Editar dia Sunday Service' }),
+      within(table).getByRole('link', { name: 'Ver Sunday Service' }),
     ).toHaveAttribute('href', '/app/cycles/cycle-1/events/event-1');
 
     const user = userEvent.setup();
     await user.click(
       within(table).getByRole('button', { name: 'Expandir Sunday Service' }),
     );
-    expect(
-      within(table).getByRole('button', { name: 'Excluir horário Worship' }),
-    ).toBeEnabled();
+    const [remove] = await rowMenuItems(table, 'Worship');
+    expect(remove).toHaveTextContent('Excluir horário');
+    expect(remove).not.toHaveAttribute('aria-disabled', 'true');
     expect(
       within(table).queryByRole('button', { name: 'Editar horário Worship' }),
     ).not.toBeInTheDocument();
@@ -462,11 +484,12 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
     await user.click(
       within(table).getByRole('button', { name: 'Expandir Wednesday Service' }),
     );
-    expect(
-      within(table).getByRole('button', {
-        name: `Excluir horário ${m.cycle_review_time_block_fallback()}`,
-      }),
-    ).toBeDisabled();
+    const [onlyBlock] = await rowMenuItems(
+      table,
+      m.cycle_review_time_block_fallback(),
+    );
+    expect(onlyBlock).toHaveTextContent('Excluir horário');
+    expect(onlyBlock).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('deleting a non-last time block, after confirming, calls the delete-event-time-block handler', async () => {
@@ -493,9 +516,7 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
     await user.click(
       within(table).getByRole('button', { name: 'Expandir Sunday Service' }),
     );
-    await user.click(
-      within(table).getByRole('button', { name: 'Excluir horário Worship' }),
-    );
+    await chooseIn(table, 'Worship', 'Excluir horário');
     await user.click(
       await screen.findByRole('button', { name: 'Excluir horário' }),
     );
@@ -540,9 +561,7 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
     await user.click(
       within(table).getByRole('button', { name: 'Expandir Sunday Service' }),
     );
-    await user.click(
-      within(table).getByRole('button', { name: 'Excluir horário Worship' }),
-    );
+    await chooseIn(table, 'Worship', 'Excluir horário');
     await user.click(
       await screen.findByRole('button', { name: 'Excluir horário' }),
     );
@@ -561,7 +580,7 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
     );
   });
 
-  it('renders the Delete time block action with destructive styling, distinct from Edit', async () => {
+  it('puts the Delete time block action in the ⋯ menu, styled destructive', async () => {
     listCycles.mockResolvedValue({
       cycles: [
         {
@@ -581,17 +600,12 @@ describe('CycleReviewCard day/time block edit and delete (US3)', () => {
       name: m.cycle_review_title(),
     });
 
-    expect(
-      within(table).getByRole('link', { name: 'Editar dia Sunday Service' }),
-    ).not.toHaveClass('text-destructive');
-
     const user = userEvent.setup();
     await user.click(
       within(table).getByRole('button', { name: 'Expandir Sunday Service' }),
     );
-    expect(
-      within(table).getByRole('button', { name: 'Excluir horário Worship' }),
-    ).toHaveClass('text-destructive');
+    const [remove] = await rowMenuItems(table, 'Worship');
+    expect(remove).toHaveAttribute('data-variant', 'destructive');
   });
 
   it('sent cycle shows no edit/delete controls anywhere in the table', async () => {
@@ -1190,33 +1204,21 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
     return { user, table, rowOf };
   }
 
-  const actionName = ({ action, title }: ActionNameInput) =>
-    `${action}: ${title}`;
   const midweekTitle = m.cycle_review_time_block_fallback();
 
   it('offers Hide on shown cancelled rows only, with no hidden marker', async () => {
     const { table, rowOf } = await renderCancelled();
+    const texts = async (title: string) =>
+      (await rowMenuItems(rowOf(title), title)).map((item) => item.textContent);
 
-    expect(
-      within(rowOf('Wednesday Service')).getByRole('button', {
-        name: actionName({
-          action: 'Ocultar evento cancelado',
-          title: 'Wednesday Service',
-        }),
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(rowOf('Worship')).getByRole('button', {
-        name: actionName({
-          action: 'Ocultar horário cancelado',
-          title: 'Worship',
-        }),
-      }),
-    ).toBeInTheDocument();
+    expect(await texts('Wednesday Service')).toContain(
+      'Ocultar evento cancelado',
+    );
+    expect(await texts('Worship')).toContain('Ocultar horário cancelado');
     for (const title of ['Sunday Service', 'Message']) {
       expect(
-        within(rowOf(title)).queryByRole('button', { name: /cancelado/ }),
-      ).not.toBeInTheDocument();
+        (await texts(title)).filter((text) => text?.includes('cancelado')),
+      ).toEqual([]);
     }
     expect(
       within(table).queryByText(m.event_status_hidden()),
@@ -1230,31 +1232,23 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
       m.event_status_hidden(),
     );
     expect(rowOf(midweekTitle)).toHaveTextContent(m.event_status_hidden());
-    expect(
-      within(rowOf(midweekTitle)).queryByRole('button', { name: /cancelado/ }),
-    ).not.toBeInTheDocument();
-    const card = screen.getAllByTestId('planning-event-card')[1];
+    expect(await rowMenuItems(rowOf(midweekTitle), midweekTitle)).toEqual([]);
+    const card = screen.getAllByTestId('planning-event-card')[1] as HTMLElement;
     expect(card).toHaveTextContent(m.event_status_hidden());
     expect(
-      within(card).getByRole('button', {
-        name: actionName({
-          action: 'Mostrar evento cancelado',
-          title: 'Wednesday Service',
-        }),
-      }),
-    ).toHaveTextContent('Mostrar evento cancelado');
+      (await rowMenuItems(card, 'Wednesday Service')).map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(['Mostrar evento cancelado']);
   });
 
   it('hides a cancelled Event only after the dialog warns that sent emails stay sent', async () => {
     const { user, rowOf } = await renderCancelled();
 
-    await user.click(
-      within(rowOf('Wednesday Service')).getByRole('button', {
-        name: actionName({
-          action: 'Ocultar evento cancelado',
-          title: 'Wednesday Service',
-        }),
-      }),
+    await chooseIn(
+      rowOf('Wednesday Service'),
+      'Wednesday Service',
+      'Ocultar evento cancelado',
     );
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(m.event_hide_description());
@@ -1275,14 +1269,7 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
     const { user, rowOf } = await renderCancelled({ hiddenBlock: true });
     expect(rowOf('Worship')).toHaveTextContent(m.event_status_hidden());
 
-    await user.click(
-      within(rowOf('Worship')).getByRole('button', {
-        name: actionName({
-          action: 'Mostrar horário cancelado',
-          title: 'Worship',
-        }),
-      }),
-    );
+    await chooseIn(rowOf('Worship'), 'Worship', 'Mostrar horário cancelado');
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: 'Mostrar horário cancelado',

@@ -20,8 +20,9 @@ import type {
   PrepareEventTimeBlockListProps,
 } from './prepare-event-time-block-list.types';
 import { CancelledBadge } from '@/components/cancelled-badge';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
@@ -259,28 +260,29 @@ export const PrepareEventTimeBlockList = memo(
     function isPast({ day }: BlockLeaf) {
       return day < churchDay;
     }
-    /** The row's one way in, as on every other list: an Abrir action at its end.
+    /** The row's one way in, as on every other list: the eye at its end.
      * It carries the row's id, so closing a block returns focus here. */
     function openAction(leaf: BlockLeaf) {
       if (leaf.cancelled) return null;
       const { id } = leaf.block.eventTimeBlock;
       return (
-        <Link
-          id={isMobile ? undefined : `event-time-block-${id}`}
-          data-testid={
-            isMobile ? undefined : `prepare-event-time-block-row-${id}`
-          }
-          to="/app/schedules/$ministryId/$cycleId/slots/$timeSlotId"
-          params={{ ministryId, cycleId, timeSlotId: id }}
-          search={(previous) => previous}
-          aria-current={id === selectedBlockId ? 'page' : undefined}
-          aria-label={m.ministries_open_label({ name: title(leaf) })}
-          className={buttonVariants({ variant: 'outline', size: 'xs' })}
-        >
-          {m.ministries_open()}
-          {/* Named by aria-label; the hidden title keeps the row findable by its text. */}
-          <span className="sr-only"> {title(leaf)}</span>
-        </Link>
+        <RowActions>
+          <RowViewAction
+            label={m.row_actions_view_label({ name: title(leaf) })}
+            render={
+              <Link
+                id={isMobile ? undefined : `event-time-block-${id}`}
+                data-testid={
+                  isMobile ? undefined : `prepare-event-time-block-row-${id}`
+                }
+                to="/app/schedules/$ministryId/$cycleId/slots/$timeSlotId"
+                params={{ ministryId, cycleId, timeSlotId: id }}
+                search={(previous) => previous}
+                aria-current={id === selectedBlockId ? 'page' : undefined}
+              />
+            }
+          />
+        </RowActions>
       );
     }
     /** The phone card: the whole card opens the block. */

@@ -99,10 +99,11 @@ describe('CycleListCard', () => {
     expect(row).toHaveTextContent('01/08/2026 – 28/08/2026');
     expect(row).toHaveTextContent(m.cycle_state_sent());
     const open = within(row).getByRole('link', {
-      name: m.cycles_open_label({ name: 'Agosto' }),
+      name: m.row_actions_view_label({ name: 'Agosto' }),
     });
     expect(open).toHaveAttribute('href', '/app/cycles/cycle-1');
-    expect(open).toHaveTextContent(m.cycles_open());
+    // The eye: an icon button, named for screen readers only.
+    expect(open).toHaveTextContent('');
   });
 
   it.each([
@@ -377,7 +378,7 @@ describe('CycleListCard', () => {
     ).toBeVisible();
   });
 
-  it('puts the 44px Open action inside each mobile card', async () => {
+  it('puts the 44px eye inside each mobile card', async () => {
     listCycles.mockResolvedValue({ cycles: [cycle({ id: 'cycle-1' })] });
 
     render();
@@ -385,9 +386,9 @@ describe('CycleListCard', () => {
     const list = await screen.findByTestId('data-table-mobile-list');
     const card = within(list).getByTestId('cycle-option');
     const open = within(card).getByRole('link', {
-      name: m.cycles_open_label({ name: 'cycle-1' }),
+      name: m.row_actions_view_label({ name: 'cycle-1' }),
     });
-    expect(open).toHaveClass('min-h-11');
+    expect(open).toHaveClass('max-md:size-11');
   });
 
   it('shows a loading state while the list is being read', async () => {

@@ -110,7 +110,7 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
     // Ordinary row text does not open the Cycle; its Open link does.
     await cycleRow.getByText(cycleName).click();
     await expect(page.getByTestId('selected-cycle-name')).toHaveCount(0);
-    await cycleRow.getByRole('link', { name: `Abrir ${cycleName}` }).click();
+    await cycleRow.getByRole('link', { name: `Ver ${cycleName}` }).click();
     await expect(page.getByTestId('selected-cycle-name')).toHaveText(cycleName);
   });
 
@@ -348,22 +348,23 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
     const dayRow = page.locator(`#${dayRowId}`);
     await dayRow.getByRole('button', { name: /^Expandir/ }).click();
 
-    // Delete the non-last time block (Message); Worship must remain, and its own
-    // delete control becomes disabled once it's the day's only time block.
-    await table
-      .getByRole('button', { name: 'Excluir horário Message' })
-      .click();
+    // Delete the non-last time block (Message) from its ⋯ menu; Worship must remain,
+    // and its own delete becomes disabled once it's the day's only time block.
+    await table.getByRole('button', { name: 'Ações de Message' }).click();
+    await page.getByRole('menuitem', { name: 'Excluir horário' }).click();
     await page.getByRole('button', { name: 'Excluir horário' }).click();
     await expect(
-      table.getByRole('button', { name: 'Excluir horário Message' }),
+      table.getByRole('button', { name: 'Ações de Message' }),
     ).not.toBeAttached();
+    await table.getByRole('button', { name: 'Ações de Worship' }).click();
     await expect(
-      table.getByRole('button', { name: 'Excluir horário Worship' }),
+      page.getByRole('menuitem', { name: 'Excluir horário' }),
     ).toBeDisabled();
+    await page.keyboard.press('Escape');
 
     // Edit the Event on its nested page: the retained Worship block is
     // relabelled in place and the review returns with the Event revealed.
-    await dayRow.getByRole('link', { name: /^Editar dia/ }).click();
+    await dayRow.getByRole('link', { name: /^Ver / }).click();
     await expect(page).toHaveURL(/\/cycles\/[^/]+\/events\/[^/?]+$/);
     await page
       .getByTestId('event-time-block-row')
@@ -385,7 +386,7 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
       .getByTestId('cycle-event-count-chip')
       .textContent();
 
-    await editedRow.getByRole('link', { name: /^Editar dia/ }).click();
+    await editedRow.getByRole('link', { name: /^Ver / }).click();
     await page.getByTestId('event-delete-open').click();
     await page
       .getByRole('button', {
@@ -408,9 +409,7 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
     await expect(
       table.getByRole('button', { name: /^Excluir dia/ }),
     ).toHaveCount(0);
-    await expect(table.getByRole('link', { name: /^Editar dia/ })).toHaveCount(
-      0,
-    );
+    await expect(table.getByRole('link', { name: /^Ver / })).toHaveCount(0);
   });
 });
 
@@ -448,7 +447,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
     const newCard = mobileList
       .getByTestId('planning-event-card')
       .filter({ hasText: newEventTitle });
-    await newCard.getByRole('link', { name: /^Editar dia/ }).click();
+    await newCard.getByRole('link', { name: /^Ver / }).click();
     await page
       .getByLabel(m.event_editor_title_label({}, { locale: 'pt-BR' }))
       .fill(`${newEventTitle} (edited)`);
@@ -462,7 +461,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
       mobileList.getByText(`${newEventTitle} (edited)`),
     ).toBeVisible();
 
-    await newCard.getByRole('link', { name: /^Editar dia/ }).click();
+    await newCard.getByRole('link', { name: /^Ver / }).click();
     await page.getByTestId('event-delete-open').click();
     await page
       .getByRole('button', {
@@ -480,7 +479,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
       .getByTestId('planning-event-card')
       .filter({ hasText: templateName })
       .first();
-    await templatedCard.getByRole('link', { name: /^Editar dia/ }).click();
+    await templatedCard.getByRole('link', { name: /^Ver / }).click();
     await page
       .getByRole('button', {
         name: m.event_editor_block_add({}, { locale: 'pt-BR' }),
@@ -501,18 +500,20 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
 
     // Delete the added time block; the day's original templated time block must remain
     // and, once it is the only time block left, its own delete becomes disabled.
-    await templatedCard
-      .getByRole('button', { name: 'Excluir horário Prayer (edited)' })
-      .click();
-    await page.getByRole('button', { name: 'Excluir horário' }).click();
-    await expect(
+    // A block's ⋯ menu names it after its Event: "Ações de <Event> · <block>".
+    const blockMenu = (label: string) =>
       templatedCard.getByRole('button', {
-        name: 'Excluir horário Prayer (edited)',
-      }),
-    ).not.toBeAttached();
+        name: new RegExp(`^Ações de .+ · ${label.replace(/[()]/g, '\\$&')}$`),
+      });
+    await blockMenu('Prayer (edited)').click();
+    await page.getByRole('menuitem', { name: 'Excluir horário' }).click();
+    await page.getByRole('button', { name: 'Excluir horário' }).click();
+    await expect(blockMenu('Prayer (edited)')).not.toBeAttached();
+    await blockMenu('Worship').click();
     await expect(
-      templatedCard.getByRole('button', { name: 'Excluir horário Worship' }),
+      page.getByRole('menuitem', { name: 'Excluir horário' }),
     ).toBeDisabled();
+    await page.keyboard.press('Escape');
 
     // Send the cycle: no mobile add/edit/delete affordance may remain.
     await page.getByTestId('send-cycle-button').click();
@@ -526,14 +527,14 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
         name: m.cycles_add_event_button({}, { locale: 'pt-BR' }),
       }),
     ).toBeAttached();
-    await expect(
-      mobileList.getByRole('link', { name: /^Editar dia/ }),
-    ).toHaveCount(0);
+    await expect(mobileList.getByRole('link', { name: /^Ver / })).toHaveCount(
+      0,
+    );
     await expect(
       mobileList.getByRole('button', { name: /^Excluir dia/ }),
     ).toHaveCount(0);
     await expect(
-      mobileList.getByRole('button', { name: /^Excluir horário/ }),
+      mobileList.getByRole('menuitem', { name: /^Excluir horário/ }),
     ).toHaveCount(0);
   });
 
@@ -551,7 +552,7 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
       .filter({ hasText: templateName })
       .first();
 
-    await templatedCard.getByRole('link', { name: /^Editar dia/ }).click();
+    await templatedCard.getByRole('link', { name: /^Ver / }).click();
     await page
       .getByLabel(m.event_editor_title_label({}, { locale: 'pt-BR' }))
       .fill('Raced edit');

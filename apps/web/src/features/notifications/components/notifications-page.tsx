@@ -3,18 +3,19 @@ import { m } from '@church/i18n/messages';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  RowActions,
+  RowActionsMenu,
+  RowViewAction,
+} from '@/components/row-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -26,10 +27,10 @@ import type {
   MarkReadFromInput,
   NotificationItemProps,
   NotificationLoadStateProps,
-  NotificationOpenAreaProps,
   NotificationRowButtonsProps,
   NotificationTableRow,
   NotificationTableRowsInput,
+  NotificationTextProps,
   NotificationTitleProps,
   PendingReadFocus,
 } from '@/features/notifications/components/notifications-page.types';
@@ -122,30 +123,21 @@ function NotificationDetail({ item }: NotificationItemProps) {
   );
 }
 
-/** Title, summary and verb tag: one click that marks it read and opens its target. */
-function OpenArea({
+/** Title, summary and verb tag, read as one line; the eye opens the target. */
+function NotificationText({
   item,
-  onOpen,
   className,
   children,
-}: NotificationOpenAreaProps) {
+}: NotificationTextProps) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      data-notification-open
-      className={cn(
-        'group/open radius-control min-h-11 min-w-0 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        className,
-      )}
-    >
+    <span className={cn('min-w-0 text-left', className)}>
       {item.isUnread ? (
         <>
           <span className="sr-only">{`${m.notification_unread_badge()}:`}</span>{' '}
         </>
       ) : null}
       {children}
-    </button>
+    </span>
   );
 }
 
@@ -153,7 +145,7 @@ function Title({ item, title, wrap }: NotificationTitleProps) {
   return (
     <span
       className={cn(
-        'text-foreground group-hover/open:underline',
+        'text-foreground',
         wrap ? 'line-clamp-2 text-base' : 'truncate text-sm',
         item.isUnread ? 'font-semibold' : 'font-medium',
       )}
@@ -163,16 +155,19 @@ function Title({ item, title, wrap }: NotificationTitleProps) {
   );
 }
 
-/** The chevron (only when there is more to read), then "Marcar como lida" while unread. */
+/** The chevron (only when there is more to read), then the row actions: the eye that opens the
+ * target, and the ⋯ menu with "Marcar como lida" while unread. */
 function RowButtons({
   item,
   expanded,
-  isMarkingRead,
   onToggle,
+  onOpen,
   onMarkRead,
 }: NotificationRowButtonsProps) {
+  const actions = useRef<HTMLSpanElement>(null);
+  const title = renderNotification(item.source).title;
   return (
-    <span className="flex items-center justify-end gap-1">
+    <span ref={actions} className="flex items-center justify-end gap-1">
       {hasDetail(item) ? (
         <Button
           type="button"
@@ -196,27 +191,30 @@ function RowButtons({
       ) : (
         <span className={ROW_BUTTON} />
       )}
-      {item.isUnread ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                className={ROW_BUTTON}
-                disabled={isMarkingRead}
-                aria-label={m.notification_mark_read()}
-                onClick={(event) => onMarkRead(event.currentTarget)}
-              >
-                {isMarkingRead ? <Spinner /> : <MailOpen className="size-5" />}
-              </Button>
-            }
-          />
-          <TooltipContent>{m.notification_mark_read()}</TooltipContent>
-        </Tooltip>
-      ) : (
-        <span className={ROW_BUTTON} />
-      )}
+      <RowActions>
+        <RowViewAction
+          label={m.row_actions_view_label({ name: title })}
+          render={
+            <button type="button" data-notification-open onClick={onOpen} />
+          }
+        />
+        {item.isUnread ? (
+          <RowActionsMenu label={m.row_actions_menu_label({ name: title })}>
+            <DropdownMenuItem
+              className="min-h-11 md:min-h-0"
+              onClick={() => {
+                if (actions.current) onMarkRead(actions.current);
+              }}
+            >
+              <MailOpen aria-hidden />
+              {m.notification_mark_read()}
+            </DropdownMenuItem>
+          </RowActionsMenu>
+        ) : (
+          // Keeps the eyes in one column whether or not a row has its menu.
+          <span className="size-9 max-md:size-11" />
+        )}
+      </RowActions>
     </span>
   );
 }
@@ -357,20 +355,19 @@ export function NotificationsPage() {
     );
     return () => clearTimeout(timer);
   }, [inbox.items]);
-  const markRead = ({ item, button }: MarkReadFromInput) => {
-    const row = button.closest('[role="row"], [role="listitem"]');
-    if (row && button === document.activeElement) {
-      readFocus.current = { id: item.id, row };
-    }
+  const markRead = ({ item, actions }: MarkReadFromInput) => {
+    // The menu took focus and goes with the row's unread state: the eye takes it next.
+    const row = actions.closest('[role="row"], [role="listitem"]');
+    if (row) readFocus.current = { id: item.id, row };
     inbox.markRead(item.id);
   };
   const buttons = (item: NotificationInboxItem) => (
     <RowButtons
       item={item}
       expanded={expanded.has(item.id)}
-      isMarkingRead={inbox.markingReadId === item.id}
       onToggle={() => toggle(item)}
-      onMarkRead={(button) => markRead({ item, button })}
+      onOpen={() => open(item)}
+      onMarkRead={(actions) => markRead({ item, actions })}
     />
   );
 
@@ -478,9 +475,8 @@ export function NotificationsPage() {
                   }
                   if (column.id === 'actions') return buttons(item);
                   return (
-                    <OpenArea
+                    <NotificationText
                       item={item}
-                      onOpen={() => open(item)}
                       className="flex w-full max-w-4xl items-center gap-3"
                     >
                       <Title item={item} title={words.title} />
@@ -489,7 +485,7 @@ export function NotificationsPage() {
                         {words.summary}
                       </span>{' '}
                       <NotificationActionTag action={words.action} />
-                    </OpenArea>
+                    </NotificationText>
                   );
                 }}
                 renderMobileCard={({ item: row }) => {
@@ -518,9 +514,8 @@ export function NotificationsPage() {
                           unread={item.isUnread}
                           className="size-9!"
                         />
-                        <OpenArea
+                        <NotificationText
                           item={item}
-                          onOpen={() => open(item)}
                           className="grid flex-1 gap-1"
                         >
                           <Title item={item} title={words.title} wrap />
@@ -535,21 +530,19 @@ export function NotificationsPage() {
                             })}{' '}
                             <NotificationActionTag action={words.action} />
                           </span>
-                        </OpenArea>
+                        </NotificationText>
                       </div>
                       {isExpanded ? (
                         <div className="border-t pt-3">
                           <NotificationDetail item={item} />
                         </div>
                       ) : null}
-                      {hasDetail(item) || item.isUnread ? (
-                        <fieldset
-                          aria-label={m.notification_column_actions()}
-                          className="-mx-1 -mb-1 flex justify-end border-t pt-1"
-                        >
-                          {buttons(item)}
-                        </fieldset>
-                      ) : null}
+                      <fieldset
+                        aria-label={m.notification_column_actions()}
+                        className="-mx-1 -mb-1 flex justify-end border-t pt-1"
+                      >
+                        {buttons(item)}
+                      </fieldset>
                     </div>
                   );
                 }}

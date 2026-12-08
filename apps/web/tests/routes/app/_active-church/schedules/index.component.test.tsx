@@ -143,7 +143,7 @@ async function scheduleList() {
 }
 
 async function scheduleItem(name: RegExp) {
-  // The row's eye names the Schedule, so it finds its item.
+  // Each row's screen actions name the Schedule, so either finds its item.
   const [link] = (await scheduleList()).getAllByRole('link', { name });
   return link?.closest('[role="listitem"]') as HTMLElement;
 }
@@ -233,21 +233,19 @@ describe('Schedules list', () => {
   ] as const)('offers a %s Schedule both screens, Horários and Montar escala', async (stage) => {
     listSchedules.mockResolvedValue(page([schedule({ stage })]));
     renderPrepareIndex();
-    const user = userEvent.setup();
     const row = await scheduleItem(/Kids · Outubro/);
     expect(
       within(row).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1');
-    await user.click(
-      within(row).getByRole('button', {
-        name: m.row_actions_menu_label({ name: 'Kids · Outubro 2026' }),
-      }),
-    );
     expect(
-      await screen.findByRole('menuitem', { name: m.schedule_switch_assign() }),
+      within(row).getByRole('link', {
+        name: m.schedules_open_assign_label({ name: 'Kids · Outubro 2026' }),
+      }),
     ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1/assign');
+    // One click each: the Escalas table is the row-actions exception, no ⋯ menu.
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows a late-mark count on the Schedule row', async () => {
@@ -271,21 +269,21 @@ describe('Schedules list', () => {
     expect(row).toHaveTextContent(`${m.schedules_published()} · ${label}`);
   });
 
-  it('opens a Schedule only through its eye and ⋯ menu, never from ordinary row text', async () => {
+  it('opens a Schedule only through its two screen actions, never from ordinary row text', async () => {
     listSchedules.mockResolvedValue(page([schedule()]));
     const user = userEvent.setup();
     const { router } = renderPrepareIndex();
     const list = await scheduleList();
     const prepare = list.getByRole('link', {
-      name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+      name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
     });
-    expect(prepare).toHaveTextContent('');
-    expect(prepare).toHaveClass('max-md:size-11');
-    expect(
-      list.getByRole('button', {
-        name: m.row_actions_menu_label({ name: 'Kids · Outubro 2026' }),
-      }),
-    ).toHaveClass('max-md:size-11');
+    const assign = list.getByRole('link', {
+      name: m.schedules_open_assign_label({ name: 'Kids · Outubro 2026' }),
+    });
+    expect(prepare).toHaveTextContent(m.schedule_switch_prepare());
+    expect(assign).toHaveTextContent(m.schedule_switch_assign());
+    expect(prepare).toHaveClass('min-h-11');
+    expect(assign).toHaveClass('min-h-11');
 
     await user.click(list.getByText('Kids'));
     expect(router.state.location.pathname).toBe('/app/schedules');
@@ -303,7 +301,7 @@ describe('Schedules list', () => {
     const { router } = renderPrepareIndex();
     await user.click(
       (await scheduleList()).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     );
     await waitFor(() =>
@@ -338,7 +336,7 @@ describe('Schedules list', () => {
     const { queryClient } = renderPrepareIndex();
     expect(
       (await scheduleList()).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     ).toBeInTheDocument();
 
@@ -346,7 +344,7 @@ describe('Schedules list', () => {
 
     expect(
       (await scheduleList()).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     ).toBeInTheDocument();
     expect(
@@ -367,7 +365,7 @@ describe('Schedules list', () => {
     await user.click(screen.getByRole('button', { name: m.schedules_retry() }));
     expect(
       (await scheduleList()).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     ).toBeInTheDocument();
   });
@@ -413,7 +411,7 @@ describe('Schedules list', () => {
     await choose(m.schedules_filter(), m.schedules_all_ministries());
     expect(
       (await scheduleList()).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     ).toBeVisible();
     expect(listSchedules).toHaveBeenLastCalledWith({});
@@ -607,7 +605,7 @@ describe('Schedules list', () => {
     expect(row).toHaveTextContent('32/40');
     expect(
       within(row).getByRole('link', {
-        name: m.row_actions_view_label({ name: 'Kids · Outubro 2026' }),
+        name: m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
       }),
     ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1');
     expect(listCycles).not.toHaveBeenCalled();

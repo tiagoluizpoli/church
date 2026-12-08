@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { Link, Outlet, useRouterState } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { Link, Outlet } from '@tanstack/react-router';
+import { useRef } from 'react';
 import {
   MinistrySetupGuide,
   useMinistrySetupGuide,
@@ -26,6 +26,7 @@ import {
 } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { cn } from '@/lib/utils';
+import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 /** Routed tabs, in the order #385 fixes; Settings is ChurchAdmin-only. */
@@ -72,23 +73,10 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const canGuide = !isConfigured && !isUndecided;
   const guideOpen = dismissedOpen && canGuide;
   const tabList = useRef<HTMLUListElement>(null);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Keeps the active tab on screen in a narrow, scrolling bar. Instant, never smooth, and only the bar scrolls:
-  // scrollIntoView would also scroll the page past the intro panel on a short phone.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on navigation and when admin-only tabs appear
-  useEffect(() => {
-    const bar = tabList.current;
-    const active = bar?.querySelector('[data-status="active"]');
-    if (!bar || !active) return;
-    const tab = active.getBoundingClientRect();
-    const view = bar.getBoundingClientRect();
-    // Honour the bar's scroll padding, as scrollIntoView did; round out so no fraction of the tab stays clipped.
-    const pad =
-      Number.parseFloat(getComputedStyle(bar).scrollPaddingInlineEnd) || 0;
-    if (tab.left < view.left) bar.scrollLeft -= Math.ceil(view.left - tab.left);
-    else if (tab.right > view.right)
-      bar.scrollLeft += Math.ceil(tab.right - view.right + pad);
-  }, [pathname, ministryQuery.isSuccess, isChurchAdmin]);
+  useActiveTabInView({
+    tabList,
+    dependencies: [ministryQuery.isSuccess, isChurchAdmin],
+  });
 
   function reopenGuide() {
     try {

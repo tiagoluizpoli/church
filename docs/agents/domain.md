@@ -44,6 +44,10 @@ When your output names a domain concept (in an issue title, a refactor proposal,
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
+## Number ADRs in merge order
+
+A new ADR takes the next free number on `develop`, so develop's ADRs never have gaps. Numbers held on other unmerged branches don't count. A branch whose ADR number is taken on `develop` by the time it merges renumbers its own ADRs to the next free numbers, and their references in code and docs, before merging. For example, `research/billing` drafted 0021-0024, and 0021 went to the assignment-proposal ADR first (#1487).
+
 ## Flag ADR conflicts
 
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:

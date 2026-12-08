@@ -16,7 +16,7 @@ import {
 } from '@/tests/test-support/scheduling-entities';
 
 /**
- * ADR 0025: the proposal keeps its eligible pairs incrementally. After any
+ * ADR 0021: the proposal keeps its eligible pairs incrementally. After any
  * sequence of placements, the kept pairs must equal a full recheck. A new
  * eligibility rule that reads another Volunteer's Assignments breaks this
  * and fails here.
@@ -92,7 +92,7 @@ const keys = (placements: Placement[]): string[] =>
     )
     .sort();
 
-describe('the proposal keeps its eligible pairs incrementally (ADR 0025)', () => {
+describe('the proposal keeps its eligible pairs incrementally (ADR 0021)', () => {
   it('equals a full recheck after every placement, on 300 generated Schedules', () => {
     const now = addMinutes({ instant: DAY, minutes: -60 });
     let placementsMade = 0;

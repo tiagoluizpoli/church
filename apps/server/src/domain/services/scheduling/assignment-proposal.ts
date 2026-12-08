@@ -51,7 +51,7 @@ import type {
  * (`assignment-eligibility.ts`) decides whether a Volunteer may fill a need at
  * all; the two ranking lists below decide who goes first and where. Change
  * policy by editing those lists, not the loop. The loop keeps the eligible
- * pairs incrementally (ADR 0025): a new eligibility rule must read only the
+ * pairs incrementally (ADR 0021): a new eligibility rule must read only the
  * Volunteer's own bookings, the need's own fill or facts fixed for the run.
  */
 
@@ -239,7 +239,7 @@ export function eligiblePlacements({
 
 /**
  * The eligible pairs after `placed` was booked, without a full recheck (ADR
- * 0025): every eligibility rule reads only the Volunteer's own bookings, the
+ * 0021): every eligibility rule reads only the Volunteer's own bookings, the
  * need's own fill and facts fixed for the run, so only the placed Volunteer's
  * pairs and, once full, the placed need's pairs can change. A rule that reads
  * another Volunteer's Assignments breaks this; the equivalence test catches it.

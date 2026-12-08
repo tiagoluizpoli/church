@@ -730,6 +730,7 @@
   "ministry_setup_guide_step_usual_setup": "Configure a Configuração padrão — defina a estrutura padrão do seu culto. Requer Modelos de eventos.",
   "ministry_setup_guide_dismiss": "Dispensar",
   "ministry_setup_guide_open": "Guia de configuração",
+  "ministry_workspace_description": "Quem serve aqui, os setores e funções, e como as escalas são montadas.",
   "ministry_not_found": "Este ministério não está disponível.",
   "ministry_back_to_list": "Voltar para ministérios",
   "ministry_sectors_empty": "Adicione um setor e, depois, as funções.",

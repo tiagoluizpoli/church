@@ -5,15 +5,20 @@ import {
   MinistrySetupGuide,
   useMinistrySetupGuide,
 } from './ministry-setup-guide';
+import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { WorkspacePage } from '@/components/workspace-page';
+import {
+  WorkspaceIntroPanel,
+  WorkspacePage,
+} from '@/components/workspace-page';
 import type {
   MinistryTab,
   MinistryWorkspaceProps,
 } from '@/features/ministries/components/ministry-workspace.types';
+import { useMinistryMembers } from '@/features/ministries/ministry-members-queries';
 import { classifyMinistryReadError } from '@/features/ministries/ministry-name';
 import {
   useMinistry,
@@ -55,6 +60,9 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const [dismissedOpen, setGuideOpen, dismissGuide] = useMinistrySetupGuide();
   const sectors = useSectorList({ ministryId });
   const roles = useMinistryRoles({ ministryId });
+  // The Membros list's unfiltered first page carries the whole Ministry's counts; no read of its own.
+  const counts = useMinistryMembers({ ministryId, filters: {} }).data?.pages[0]
+    ?.counts;
   // A Ministry with a Sector and a Role is already set up: nothing to guide.
   const isConfigured =
     (sectors.data?.sectors.length ?? 0) > 0 &&
@@ -126,23 +134,53 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const tabs = MINISTRY_TABS.filter((tab) => isChurchAdmin || !tab.adminOnly);
 
   return (
-    <WorkspacePage className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="font-semibold text-2xl tracking-[-0.02em] md:text-3xl">
-          {ministryQuery.data?.name}
-        </h1>
-        {canGuide && !guideOpen && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={reopenGuide}
-            className="mt-2 shrink-0 text-muted-foreground underline underline-offset-2 hover:text-foreground"
-          >
-            {m.ministry_setup_guide_open()}
-          </Button>
-        )}
-      </div>
+    <WorkspacePage>
+      <WorkspaceIntroPanel
+        title={ministryQuery.data?.name ?? ''}
+        description={m.ministry_workspace_description()}
+        aside={
+          counts ? (
+            <ul
+              aria-label={m.ministry_members_counts_label()}
+              className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end"
+            >
+              <li>
+                <HeaderStatChip
+                  testId="ministry-members-total-chip"
+                  label={m.people_stat_total()}
+                  value={counts.total}
+                />
+              </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-members-leaders-chip"
+                  label={m.people_stat_leaders()}
+                  value={counts.leaders}
+                />
+              </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-members-volunteers-chip"
+                  label={m.people_stat_volunteers()}
+                  value={counts.volunteers}
+                />
+              </li>
+            </ul>
+          ) : undefined
+        }
+      />
+      {/* The intro panel is informational only; the guide's reopen lives in the body, above the tabs. */}
+      {canGuide && !guideOpen && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={reopenGuide}
+          className="self-start text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          {m.ministry_setup_guide_open()}
+        </Button>
+      )}
       <MinistrySetupGuide open={guideOpen} onDismiss={dismissGuide} />
       <nav aria-label={m.ministry_tabs_label()}>
         <ul

@@ -328,6 +328,18 @@ One sort of Broadcast a Module publishes, such as Kids' Big-screen message (a Ca
 A place in the app, named by a ChurchAdmin (such as "Telão"), where the live Broadcasts of the kinds it receives show side by side, each in its own kind's format. One Ministry runs it: that Ministry's Volunteers and leaders, and ChurchAdmins, can see it on any signed-in device; its leaders, its Volunteers assigned in the current time block, and ChurchAdmins can act on what it shows (such as marking a message as put on the screen), and every action is recorded under the person who took it and reported back to the publishing Module. When a Broadcast that alerts arrives, the people who can act are told by phone push. Whether a device where it is open shows a pop-up or plays a sound is set per device, because one device may be wired to the church's sound system.
 _Avoid_: Screen, channel, board, Destination on its own
 
+**Web push** (pt-BR: Notificação no celular):
+A message shown by a person's phone or computer even when the app is closed, on each device where they allowed it. It is best effort: it can arrive late or not at all, and it never breaks through silent mode or Do Not Disturb, so a Module that needs someone to react plans what happens when nobody does. Web push is a Supporting Module: Notifications use it as one more way to reach a person, and a Broadcast that alerts uses it without a bell entry.
+_Avoid_: Notification (a Notification is the bell entry; push is one way it can reach a phone), alert
+
+**Timed work** (pt-BR: Tarefa agendada):
+Something the app does by itself at a set time or on a repeating schedule, such as telling a Room that a Call is still unanswered, deleting visitor data after 30 days, or issuing Bills on the 1st. When it runs it checks whether it is still needed and does nothing if not, so nothing has to cancel it. Timed work is a Supporting Module; what each job means stays in the Module that asked for it.
+_Avoid_: Cron, background job, reminder
+
+**Arrival** (pt-BR: Chegada):
+A person saying "I'm here" when they come to serve a Ministry in a time block, so leaders see who came and who did not. Arrival is Core and works for any Ministry; Kids reads it for a Volunteer's Stay in a Room. A Child's check-in is not an Arrival: it stays in Kids.
+_Avoid_: Presence, attendance, check-in (for people serving)
+
 ## Example Dialogue
 
 **Developer**: "Are volunteers assigned directly to an Event or to a specific EventTimeBlock within the Event?"

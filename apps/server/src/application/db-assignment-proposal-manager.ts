@@ -23,13 +23,9 @@ import type { MinistryParticipationRepository } from '../domain/contracts/infras
 import type { PlanningEventRepository } from '../domain/contracts/infrastructure/planning-event.repository';
 import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
-import {
-  type Assignment,
-  isActiveAssignmentStatus,
-} from '../domain/entities/assignment';
+import { isActiveAssignmentStatus } from '../domain/entities/assignment';
 import type { MinistryParticipation } from '../domain/entities/ministry-participation';
 import type { Shift } from '../domain/entities/shift';
-import type { ShiftRequirement } from '../domain/entities/shift-requirement';
 import { IllegalStateTransitionError } from '../domain/errors';
 import {
   AssignmentProposalChangedError,
@@ -348,17 +344,26 @@ export class DbAssignmentProposalManager implements IAssignmentProposalManager {
     );
 
     // Between Ask and Publish only: the same stages Publish accepts.
+    const liveEventIds = eventGroups
+      .filter(({ event }) => event.status !== 'cancelled')
+      .map(({ event }) => event.id);
+    const participations =
+      await this.participationRepository.listByMinistryEvents({
+        churchId,
+        ministryId,
+        eventIds: liveEventIds,
+        tx,
+      });
+    const participationByEvent = new Map(
+      participations.map((participation) => [
+        participation.eventId,
+        participation,
+      ]),
+    );
     const proposable: MinistryParticipation[] = [];
     let publishedCount = 0;
-    for (const { event } of eventGroups) {
-      if (event.status === 'cancelled') continue;
-      const participation =
-        await this.participationRepository.findByMinistryEvent({
-          churchId,
-          ministryId,
-          eventId: event.id,
-          tx,
-        });
+    for (const eventId of liveEventIds) {
+      const participation = participationByEvent.get(eventId);
       if (participation?.state === 'published') publishedCount += 1;
       if (
         participation?.state === 'availability_requested' ||
@@ -374,34 +379,31 @@ export class DbAssignmentProposalManager implements IAssignmentProposalManager {
         to: 'proposal',
       });
 
-    const shifts: Shift[] = [];
-    const needs: ShiftRequirement[] = [];
-    const scheduleAssignments: Assignment[] = [];
-    for (const participation of proposable) {
-      const [participationShifts, requirements, assignments] =
-        await Promise.all([
-          this.shiftRepository.listByParticipation({
-            churchId,
-            participationId: participation.id,
-            tx,
-          }),
-          this.shiftRepository.listRequirementsByParticipation({
-            churchId,
-            participationId: participation.id,
-            tx,
-          }),
-          this.assignmentRepository.listByParticipation({
-            churchId,
-            participationId: participation.id,
-            tx,
-          }),
-        ]);
-      shifts.push(...participationShifts);
-      scheduleAssignments.push(
-        ...assignments.filter(({ status }) => isActiveAssignmentStatus(status)),
-      );
-      needs.push(...requirements.filter(({ shiftId }) => shiftId));
-    }
+    // One read each for every proposable participation, kept in Event order.
+    const scope = {
+      churchId,
+      participationIds: proposable.map(({ id }) => id),
+      tx,
+    };
+    const [allShifts, allRequirements, allAssignments] = await Promise.all([
+      this.shiftRepository.listByParticipations(scope),
+      this.shiftRepository.listRequirementsByParticipations(scope),
+      this.assignmentRepository.listByParticipations(scope),
+    ]);
+    const shifts = proposable.flatMap(({ id }) =>
+      allShifts.filter(({ participationId }) => participationId === id),
+    );
+    const scheduleAssignments = proposable.flatMap(({ id }) =>
+      allAssignments.filter(
+        ({ participationId, status }) =>
+          participationId === id && isActiveAssignmentStatus(status),
+      ),
+    );
+    const needs = proposable.flatMap(({ id }) =>
+      allRequirements.filter(
+        ({ participationId, shiftId }) => participationId === id && shiftId,
+      ),
+    );
 
     // Only Volunteers asked this Cycle are candidates; unconfirmed ones are counted.
     const memberships =

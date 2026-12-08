@@ -10,8 +10,10 @@ import type { Cycle } from '../../entities/cycle';
 import type { EventWithEventTimeBlocks } from '../../entities/event';
 import type { MinistryAccessLevel } from '../../entities/ministry-membership';
 import type { MinistryParticipation } from '../../entities/ministry-participation';
+import type { ParticipationEventTimeBlockInclusion } from '../../entities/participation-event-time-block-inclusion';
 import type { Shift } from '../../entities/shift';
-import type { GetCycleParticipationInput } from './prepare-manager';
+import type { ShiftRequirement } from '../../entities/shift-requirement';
+import type { UnavailableShift } from '../../entities/unavailable-shift';
 import type { EligibleVolunteerView } from './schedule-builder-reader';
 import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
@@ -26,10 +28,26 @@ import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volu
 
 export type AvailabilityCheckStateValue = 'pending' | 'confirmed';
 
-export interface GetOrCreateParticipationInput
-  extends GetCycleParticipationInput {
-  eventId: EventWithEventTimeBlocks['event']['id'];
+export interface GetOrCreateParticipationsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  eventIds: EventWithEventTimeBlocks['event']['id'][];
   tx: TransactionContext;
+}
+
+export interface LoadParticipationContentsInput {
+  churchId: ChurchId;
+  participations: MinistryParticipation[];
+  tx: TransactionContext;
+}
+
+/** What one participation holds, each list in its single-participation read's order. */
+export interface ParticipationContents {
+  inclusions: ParticipationEventTimeBlockInclusion[];
+  shifts: Shift[];
+  requirements: ShiftRequirement[];
+  marks: UnavailableShift[];
+  assignments: Assignment[];
 }
 
 /**
@@ -95,10 +113,18 @@ export interface DbParticipationReaderDependencies {
 }
 
 export interface IParticipationReader {
-  /** A new participation is new use: refused for an archived Ministry. */
-  getOrCreateParticipation(
-    input: GetOrCreateParticipationInput,
-  ): Promise<MinistryParticipation>;
+  /**
+   * The Ministry's participation in each Event, in `eventIds` order. The
+   * missing ones are created in one insert; new use, so refused for an
+   * archived Ministry.
+   */
+  getOrCreateParticipations(
+    input: GetOrCreateParticipationsInput,
+  ): Promise<MinistryParticipation[]>;
+  /** Every participation's contents in five reads, keyed by participation id. */
+  loadParticipationContents(
+    input: LoadParticipationContentsInput,
+  ): Promise<Map<string, ParticipationContents>>;
   /** Availability check state per Volunteer id for one Ministry and Cycle. */
   loadCheckStates(
     input: LoadCheckStatesInput,

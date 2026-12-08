@@ -6932,6 +6932,80 @@ export type ArchiveMinistryRole503 = {
   message: string;
 };
 
+export type GetMinistrySummary200 = {
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  leaders: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  volunteers: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  sectors: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  roles: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  rolesWithoutMembers: number;
+};
+
+export type GetMinistrySummary401 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistrySummary403 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistrySummary404 = {
+  error: string;
+  message: string;
+};
+
+export type GetMinistrySummary409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistrySummary422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetMinistrySummary503Error = typeof GetMinistrySummary503Error[keyof typeof GetMinistrySummary503Error];
+
+
+export const GetMinistrySummary503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetMinistrySummary503 = {
+  error: GetMinistrySummary503Error;
+  message: string;
+};
+
 export type ListMinistryMembersParams = {
   /**
    * @minLength 1

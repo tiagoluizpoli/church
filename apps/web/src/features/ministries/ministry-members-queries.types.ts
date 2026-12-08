@@ -16,6 +16,15 @@ export interface MinistryMembersKeyInput {
   filters?: MinistryMembersFilters;
 }
 
+export interface MinistrySummaryKeyInput {
+  churchId: string | undefined;
+  ministryId: string;
+}
+
+export interface UseMinistrySummaryInput {
+  ministryId: string;
+}
+
 export interface UseMinistryMembersInput {
   ministryId: string;
   filters: MinistryMembersFilters;

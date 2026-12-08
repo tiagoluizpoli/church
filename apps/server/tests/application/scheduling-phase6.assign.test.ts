@@ -202,6 +202,9 @@ function createHarness() {
   volunteerRepository.hasMembershipInMinistry.mockResolvedValue(true);
   volunteerRepository.hasRoleQualification.mockResolvedValue(true);
   volunteerRepository.listQualifiedForRole.mockResolvedValue([volunteer]);
+  volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+    new Map([[RoleId.from('role'), [volunteer]]]),
+  );
   volunteerRepository.listMinistryMemberships.mockResolvedValue([]);
   volunteerRepository.listByIds.mockResolvedValue([volunteer]);
   assignmentRepository.listByShift.mockResolvedValue([]);
@@ -639,11 +642,9 @@ describe('Assignment and publication managers', () => {
           status: 'pending',
         },
       });
-    f.volunteerRepository.listQualifiedForRole.mockResolvedValue([
-      grace,
-      alan,
-      ada,
-    ]);
+    f.volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+      new Map([[RoleId.from('role'), [grace, alan, ada]]]),
+    );
     f.availabilityCheckRepository.listActiveMemberships.mockResolvedValue(
       [ada, grace, alan].map((person) => ({
         ministryMembershipId: person.id as string,
@@ -740,16 +741,15 @@ describe('Assignment and publication managers', () => {
       f.participation,
     ]);
     f.eventRepository.getById.mockResolvedValue(f.event);
-    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
-      event: f.event,
-      eventTimeBlocks: [],
-    });
-    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
-    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
       f.requirement,
       beta,
     ]);
-    f.assignmentRepository.listByParticipation.mockResolvedValue([
+    f.assignmentRepository.listByParticipations.mockResolvedValue([
       f.assignment,
       cancelledAlso,
     ]);
@@ -794,16 +794,27 @@ describe('Assignment and publication managers', () => {
     expect(schedule.events[0]?.rows[1]).not.toHaveProperty(
       'volunteerDisplayName',
     );
+    // The repository keeps only the asked Cycle's participations.
+    f.ministryParticipationRepository.listByMinistry.mockImplementation(
+      async ({ cycleId: asked }) =>
+        asked === cycleId ? [f.participation] : [],
+    );
+    const otherCycleId = CycleId.from('other-cycle');
     const otherCycle = await f.volunteerManager.getMinistrySchedule({
       churchId,
       ministryId,
-      cycleId: CycleId.from('other-cycle'),
+      cycleId: otherCycleId,
       volunteerId,
     });
     expect(otherCycle).toMatchObject({ published: false, events: [] });
     expect(
       f.ministryParticipationRepository.listByMinistry,
-    ).toHaveBeenCalledWith({ churchId, ministryId, state: 'published' });
+    ).toHaveBeenCalledWith({
+      churchId,
+      ministryId,
+      state: 'published',
+      cycleId: otherCycleId,
+    });
   });
 
   it('names a Shift only by its own label, leaving its time to the client', async () => {
@@ -822,14 +833,13 @@ describe('Assignment and publication managers', () => {
     f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
       f.participation,
     ]);
-    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
-      event: f.event,
-      eventTimeBlocks: [],
-    });
-    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
       f.requirement,
     ]);
-    f.assignmentRepository.listByParticipation.mockResolvedValue([]);
+    f.assignmentRepository.listByParticipations.mockResolvedValue([]);
     f.roleRepository.listByMinistry.mockResolvedValue([]);
     const read = async () =>
       (
@@ -841,10 +851,10 @@ describe('Assignment and publication managers', () => {
         })
       ).events[0]?.rows[0];
 
-    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
     expect(await read()).toMatchObject({ shiftLabel: 'Morning' });
     // No UTC clock text: the client formats shiftStart/shiftEnd in the Church Timezone.
-    f.shiftRepository.listByParticipation.mockResolvedValue([unlabelled]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([unlabelled]);
     expect(await read()).toMatchObject({
       shiftLabel: null,
       shiftStart: f.shift.startTime,
@@ -871,15 +881,14 @@ describe('Assignment and publication managers', () => {
     f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
       f.participation,
     ]);
-    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
-      event: f.event,
-      eventTimeBlocks: [],
-    });
-    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
-    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
       threePlaces,
     ]);
-    f.assignmentRepository.listByParticipation.mockResolvedValue([
+    f.assignmentRepository.listByParticipations.mockResolvedValue([
       f.assignment,
     ]);
     f.roleRepository.listByMinistry.mockResolvedValue([]);
@@ -923,16 +932,15 @@ describe('Assignment and publication managers', () => {
     f.ministryParticipationRepository.listByMinistry.mockResolvedValue([
       f.participation,
     ]);
-    f.eventRepository.getWithEventTimeBlocks.mockResolvedValue({
-      event: f.event,
-      eventTimeBlocks: [],
-    });
-    f.shiftRepository.listByParticipation.mockResolvedValue([f.shift]);
-    f.shiftRepository.listRequirementsByParticipation.mockResolvedValue([
+    f.eventRepository.listWithEventTimeBlocks.mockResolvedValue([
+      { event: f.event, eventTimeBlocks: [] },
+    ]);
+    f.shiftRepository.listByParticipations.mockResolvedValue([f.shift]);
+    f.shiftRepository.listRequirementsByParticipations.mockResolvedValue([
       f.requirement,
       beta,
     ]);
-    f.assignmentRepository.listByParticipation.mockResolvedValue([
+    f.assignmentRepository.listByParticipations.mockResolvedValue([
       f.assignment,
     ]);
     f.roleRepository.listByMinistry.mockResolvedValue([]);
@@ -1028,7 +1036,9 @@ describe('Assignment and publication managers', () => {
       id: VolunteerId.from('amy'),
       props: { churchId, userId: UserId.from('amy-user'), name: 'Amy' },
     });
-    f.volunteerRepository.listQualifiedForRole.mockResolvedValue([zoe, amy]);
+    f.volunteerRepository.listQualifiedForRoles.mockResolvedValue(
+      new Map([[RoleId.from('role'), [zoe, amy]]]),
+    );
     const eligible =
       await f.participationModules.scheduleBuilderReader.listEligibleVolunteers(
         {

@@ -3159,11 +3159,17 @@ describe('Roles changed while a Schedule asks for availability', () => {
     expect(await checkRow(kimCheck?.id ?? '')).toMatchObject({
       withdrawnAt: new Date(NOW),
     });
-    expect(await auditDetails()).toMatchObject([
-      {
-        withdrawnAvailabilityCheckIds: [],
-        reopenedAvailabilityCheckIds: [],
-      },
+    // Both edits share the clock's instant: find each audit by its subject.
+    const rows = await audits();
+    const detailsOf = (subjectId: string) =>
+      rows
+        .filter((row) => row.subjectId === subjectId)
+        .map((row) => row.details);
+    expect(rows).toHaveLength(2);
+    expect(detailsOf('lea')).toMatchObject([
+      { withdrawnAvailabilityCheckIds: [], reopenedAvailabilityCheckIds: [] },
+    ]);
+    expect(detailsOf('kim')).toMatchObject([
       {
         withdrawnAvailabilityCheckIds: [kimCheck?.id],
         reopenedAvailabilityCheckIds: [],

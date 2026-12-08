@@ -106,6 +106,10 @@ class MockEventRepository implements EventRepository {
     return [];
   }
 
+  async listWithEventTimeBlocks(): Promise<EventWithEventTimeBlocks[]> {
+    return [];
+  }
+
   async getWithEventTimeBlocks({
     churchId,
     eventId: id,

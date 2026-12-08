@@ -25,6 +25,7 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
+  toDate,
 } from '@church/time';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -287,6 +288,113 @@ class FlakyEmailSender extends CaptureEmailSender {
     return super.deliver(input);
   }
 }
+
+describe('DbOutboxDrainer — sent row retention (#1487 P21, integration)', () => {
+  const at = '2026-11-02T12:00:00.000Z' as Instant;
+  const { sentRetentionMs } = appConfig.outbox;
+  const ago = (ms: number) =>
+    toDate({ instant: addMilliseconds({ instant: at, milliseconds: -ms }) });
+
+  beforeEach(() => {
+    setTestClock({ instant: at });
+  });
+
+  afterEach(() => {
+    resetClock();
+  });
+
+  interface SeedRowInput {
+    status: 'sent' | 'failed';
+    sentAt: Date;
+    kind?: 'notification' | 'invitation.chained';
+    payload?: Record<string, unknown>;
+  }
+
+  async function seedRow({
+    status,
+    sentAt,
+    kind = 'notification',
+    payload = { kind: 'schedule_published' },
+  }: SeedRowInput): Promise<string> {
+    const [row] = await testDb
+      .insert(outboxMessage)
+      .values({
+        churchId: fixture.churchA.id,
+        kind,
+        payload,
+        status,
+        sentAt,
+        scheduledFor: sentAt,
+        correlationId: 'retention',
+      })
+      .returning({ id: outboxMessage.id });
+    if (!row) throw new Error('outbox insert failed');
+    return row.id;
+  }
+
+  async function remainingIds(): Promise<string[]> {
+    const rows = await testDb
+      .select({ id: outboxMessage.id })
+      .from(outboxMessage);
+    return rows.map(({ id }) => id).sort();
+  }
+
+  it('deletes sent rows past the retention that no notification or invitation needs', async () => {
+    const old = ago(sentRetentionMs + 1);
+    const expired = await seedRow({ status: 'sent', sentAt: old });
+    const inInbox = await seedRow({ status: 'sent', sentAt: old });
+    await testDb.insert(notification).values({
+      userId: fixture.adminA,
+      churchId: fixture.churchA.id,
+      kind: 'schedule_published',
+      data: {},
+      sourceOutboxId: inInbox,
+    });
+    const recent = await seedRow({
+      status: 'sent',
+      sentAt: ago(sentRetentionMs - 1),
+    });
+    const failed = await seedRow({ status: 'failed', sentAt: old });
+    // The invitation lists read an offer's delivery from its outbox rows.
+    const invitationEmail = await seedRow({
+      status: 'sent',
+      sentAt: old,
+      kind: 'invitation.chained',
+      payload: { ministryInvitationId: crypto.randomUUID() },
+    });
+
+    await buildDrainer({
+      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    }).drainOnce({
+      limit: 10,
+    });
+
+    expect(await remainingIds()).toEqual(
+      [inInbox, recent, failed, invitationEmail].sort(),
+    );
+    expect(await remainingIds()).not.toContain(expired);
+  });
+
+  it('prunes at most once an hour, not on every poll', async () => {
+    const drainer = buildDrainer({
+      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    });
+    await drainer.drainOnce({ limit: 10 });
+    const expired = await seedRow({
+      status: 'sent',
+      sentAt: ago(sentRetentionMs + 1),
+    });
+
+    await drainer.drainOnce({ limit: 10 });
+    expect(await remainingIds()).toEqual([expired]);
+
+    setTestClock({
+      instant: addMilliseconds({ instant: at, milliseconds: 60 * 60 * 1000 }),
+    });
+    await drainer.drainOnce({ limit: 10 });
+    expect(await remainingIds()).toEqual([]);
+  });
+});
 
 describe('DbOutboxDrainer — invitation email retry safety (issue #619, integration)', () => {
   const firstAttempt = '2026-11-02T12:00:00.000Z' as Instant;

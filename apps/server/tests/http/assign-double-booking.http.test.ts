@@ -54,6 +54,7 @@ import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -617,6 +618,60 @@ describe('Assignment proposal preview', () => {
       .from(ministryParticipation)
       .where(eq(ministryParticipation.id, seed.targetParticipationId));
     expect(participation?.state).toBe('assigning');
+  });
+
+  it('costs the same statements for one and several Events', async () => {
+    const seed = await seedCrossMinistryOverlap();
+    await setScheduleState({
+      participationId: seed.targetParticipationId,
+      state: 'availability_requested',
+    });
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [
+        {
+          method: 'GET',
+          url: `/api/v1/assign/cycles/${seed.cycleId}/assignment-proposal?ministryId=${seed.ministryId}`,
+        },
+      ],
+      grow: async () => {
+        for (const day of [14, 21, 28]) {
+          const start = new Date(`2026-09-${day}T09:00:00.000Z`);
+          const end = new Date(`2026-09-${day}T11:00:00.000Z`);
+          const graph = await createSchedulingPhase3EventGraph({
+            churchId: seed.churchId,
+            cycleId: seed.cycleId,
+            ministryId: seed.ministryId,
+            title: `Service ${day}`,
+            start,
+            end,
+            status: 'scheduled',
+          });
+          await setScheduleState({
+            participationId: graph.participation.id,
+            state: 'availability_requested',
+          });
+          const shift = await seedShift({
+            churchId: seed.churchId,
+            participationId: graph.participation.id,
+            eventTimeBlockId: graph.eventTimeBlock.id,
+            startTime: start,
+            endTime: end,
+            label: `Service ${day}`,
+          });
+          await seedRequirement({
+            churchId: seed.churchId,
+            participationId: graph.participation.id,
+            shiftId: shift.id,
+            roleId: seed.targetRoleId,
+            peopleNeeded: 1,
+          });
+        }
+      },
+    });
+
+    expect(large[0]?.response.statusCode).toBe(200);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
   });
 
   it('explains an empty proposal when nobody has confirmed', async () => {

@@ -340,6 +340,23 @@ describe('the row-actions guard (tests/setup/row-actions-standard)', () => {
     cleanup();
   });
 
+  it('accepts text actions only under a named exception it lists', () => {
+    const { container } = renderWith(
+      <>
+        <div data-row-actions-exception="schedules">
+          <a href="/alpha">Horários</a>
+        </div>
+        <div data-row-actions-exception="unlisted">
+          <a href="/alpha/edit">Editar</a>
+        </div>
+      </>,
+    );
+    expect(rowActionsViolations(container)).toEqual([
+      `a text a "Editar" in a row's actions: use RowViewAction or RowActionsMenu`,
+    ]);
+    cleanup();
+  });
+
   it('accepts icon buttons named for screen readers only', () => {
     const { container } = renderWith(
       <button type="button" aria-label="Ver Alpha">

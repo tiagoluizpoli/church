@@ -17,6 +17,7 @@ import type {
   ListMemberMinistryIdsInput,
   ListMinistryMembershipsInput,
   ListQualifiedVolunteersForRoleInput,
+  ListQualifiedVolunteersForRolesInput,
   ListVolunteersByIdsInput,
   ListVolunteersByMinistryInput,
   MinistryMembership,
@@ -122,6 +123,16 @@ class MockVolunteerRepository implements VolunteerRepository {
       this.memberships.has(`${volunteerId}:${ministryId}`) &&
       this.qualifications.has(`${volunteerId}:${roleId}`)
     );
+  }
+
+  async listQualifiedForRoles({
+    roleIds,
+    ...input
+  }: ListQualifiedVolunteersForRolesInput): Promise<Map<string, Volunteer[]>> {
+    const byRole = new Map<string, Volunteer[]>();
+    for (const roleId of roleIds)
+      byRole.set(roleId, await this.listQualifiedForRole({ ...input, roleId }));
+    return byRole;
   }
 
   async listQualifiedForRole({

@@ -181,7 +181,7 @@ async function seedSchedule() {
       { roleId: sound.id, sectorId: stage.id },
     ],
   });
-  await servedShift({
+  const nextCycleShift = await servedShift({
     cycleId: nextCycle.id,
     ministryId,
     day: '2026-09-06',
@@ -245,6 +245,7 @@ async function seedSchedule() {
     evening,
     cancelled,
     cancelledBlock,
+    nextCycleShift,
     memberships: { ana, bia, caio, davi },
   };
 }
@@ -389,6 +390,27 @@ describe('Schedule reads of the availability repository', () => {
 
       expect(await repo().listCheckMarkCounts(scope)).toEqual([
         { availabilityCheckId: anaCheck.id, unavailableShiftCount: 0 },
+      ]);
+    });
+
+    it("ignores a mark on another Cycle's Shift needing the holder's Role", async () => {
+      const { scope, seed, cycleId, nextCycleShift, memberships } =
+        await seedSchedule();
+      const caioCheck = await buildAvailabilityCheck({
+        db,
+        churchId: seed.churchAId,
+        cycleId,
+        ministryMembershipId: memberships.caio,
+      });
+      await buildUnavailableShift({
+        db,
+        churchId: seed.churchAId,
+        availabilityCheckId: caioCheck.id,
+        shiftId: nextCycleShift.id,
+      });
+
+      expect(await repo().listCheckMarkCounts(scope)).toEqual([
+        { availabilityCheckId: caioCheck.id, unavailableShiftCount: 0 },
       ]);
     });
 

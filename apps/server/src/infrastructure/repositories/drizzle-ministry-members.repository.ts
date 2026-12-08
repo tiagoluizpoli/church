@@ -4,6 +4,7 @@ import {
   ministryMembership,
   ministryMembershipRole,
   role,
+  sector,
   user,
   volunteer,
 } from '@church/db';
@@ -26,11 +27,13 @@ import type {
   ListMinistryCandidatesInput,
   ListMinistryMembersInput,
   MinistryMembersRepository,
+  SummarizeMinistryInput,
 } from '../../domain/contracts/infrastructure/ministry-members.repository';
 import type {
   MinistryCandidatesPage,
   MinistryMembersCounts,
   MinistryMembersPage,
+  MinistrySummaryCounts,
 } from '../../domain/entities/ministry-member';
 import type { PersonDetailRole } from '../../domain/entities/people-list-item';
 import {
@@ -68,6 +71,77 @@ export class DrizzleMinistryMembersRepository
 
   constructor({ db }: DrizzleMinistryMembersRepositoryInput) {
     this.db = db;
+  }
+
+  async summarize({
+    churchId,
+    ministryId,
+  }: SummarizeMinistryInput): Promise<MinistrySummaryCounts | undefined> {
+    if (!(await this.isLive({ churchId, ministryId }))) return undefined;
+    const client = getClient({ db: this.db });
+    const servable = exists(
+      client
+        .select({ one: sql`1` })
+        .from(ministryMembershipRole)
+        .innerJoin(
+          ministryMembership,
+          eq(
+            ministryMembership.id,
+            ministryMembershipRole.ministryMembershipId,
+          ),
+        )
+        .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+        .innerJoin(
+          churchMember,
+          and(
+            eq(churchMember.userId, volunteer.userId),
+            eq(churchMember.organizationId, churchId),
+          ),
+        )
+        .where(
+          and(
+            eq(ministryMembershipRole.roleId, role.id),
+            ...activeMembership({ churchId, ministryId }),
+          ),
+        ),
+    );
+    // list-order: aggregate counts: one row each
+    const [members, [roles], [sectors]] = await Promise.all([
+      this.countMinistry({ churchId, ministryId }),
+      client
+        .select({
+          total: count(),
+          withoutMembers:
+            sql<number>`count(*) filter (where not ${servable})`.mapWith(
+              Number,
+            ),
+        })
+        .from(role)
+        .where(
+          and(
+            eq(role.ministryId, ministryId),
+            eq(role.churchId, churchId),
+            isNull(role.archivedAt),
+          ),
+        ),
+      client
+        .select({ total: count() })
+        .from(sector)
+        .where(
+          and(
+            eq(sector.ministryId, ministryId),
+            eq(sector.churchId, churchId),
+            isNull(sector.archivedAt),
+          ),
+        ),
+    ]);
+    return {
+      leaders: members.leaders,
+      volunteers: members.volunteers,
+      sectors: sectors?.total ?? 0,
+      roles: roles?.total ?? 0,
+      rolesWithoutMembers: roles?.withoutMembers ?? 0,
+    };
   }
 
   async list({

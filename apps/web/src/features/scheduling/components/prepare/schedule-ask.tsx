@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -173,7 +174,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
             </>
           }
         >
-          <div className="md:scroll-fade-y flex flex-col gap-4 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
+          <div className="dialog-list-fade flex flex-col gap-4 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
             {ask.isError ? (
               <Alert variant="destructive" id={`${deadlineId}-error`}>
                 <AlertDescription>

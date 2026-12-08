@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -47,7 +48,7 @@ export function TemplatePrecedenceList({
             {m.event_templates_precedences_empty()}
           </p>
         ) : (
-          <ul className="md:scroll-fade-y space-y-3 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
+          <ul className="dialog-list-fade space-y-3 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
             {query.data.precedences.map((precedence) => (
               <li
                 key={precedence.otherTemplateId}

@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import type { Instant } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -132,7 +133,7 @@ export function EventMovePreview({
               {m.event_move_preview_description()}
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="md:scroll-fade-y grid gap-4 md:max-h-96">
+          <DialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
             <div className="space-y-1">
               <Label
                 id="event-move-start-label"

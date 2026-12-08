@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -154,7 +155,7 @@ export function ApplyTemplatesDialog({
         </DialogHeader>
 
         {/* The body is the one scroll area: its lists grow inside it. */}
-        <DialogBody className="md:scroll-fade-y grid gap-4">
+        <DialogBody className="dialog-list-fade grid gap-4">
           {leftovers.length > 0 ? (
             <div className="space-y-2" data-testid="apply-leftovers">
               <h3 className="font-medium text-sm">

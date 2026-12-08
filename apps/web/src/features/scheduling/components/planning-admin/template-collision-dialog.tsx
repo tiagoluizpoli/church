@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { PrecedenceAnswerRadios } from './precedence-answer-radios';
 import type { TemplateCollisionDialogProps } from './template-collision-dialog.types';
@@ -48,7 +49,7 @@ export function TemplateCollisionDialog({
             {m.event_templates_collision_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogBody className="md:scroll-fade-y space-y-4 md:max-h-96">
+        <AlertDialogBody className="dialog-list-fade space-y-4 md:max-h-96">
           {collisions.map(({ templateId, name }) => (
             <fieldset
               key={templateId}

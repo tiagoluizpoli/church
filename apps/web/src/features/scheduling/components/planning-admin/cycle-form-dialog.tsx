@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { type FormEvent, useEffect, useId, useState } from 'react';
@@ -217,7 +218,7 @@ export function CycleFormDialog({
             {failure.outsideEvents.length > 0 ? (
               <>
                 {` ${m.cycles_form_outside_events()}`}
-                <ul className="md:scroll-fade-y list-disc ps-5 md:max-h-40 md:overflow-y-auto">
+                <ul className="dialog-list-fade list-disc ps-5 md:max-h-40 md:overflow-y-auto">
                   {failure.outsideEvents.map((outside, index) => (
                     // Two Events may share a title and time; order is stable.
                     <li key={index}>{outside}</li>

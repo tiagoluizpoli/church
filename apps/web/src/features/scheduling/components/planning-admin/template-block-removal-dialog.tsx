@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import type { RemovedBlockUsage } from './use-edit-template';
 import {
@@ -47,7 +48,7 @@ export function TemplateBlockRemovalDialog({
             {m.event_templates_remove_blocks_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <ul className="md:scroll-fade-y list-disc space-y-1 ps-5 text-sm md:max-h-40 md:overflow-y-auto">
+        <ul className="dialog-list-fade list-disc space-y-1 ps-5 text-sm md:max-h-40 md:overflow-y-auto">
           {blocks.map((block) => (
             <li key={block.blockId}>
               {pluralMessage({

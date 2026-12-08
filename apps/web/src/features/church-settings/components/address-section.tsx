@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import {
   ArrowDown,
@@ -734,7 +735,7 @@ function DeleteInUseDialog({
             {m.church_settings_address_in_use_description()}
           </DialogDescription>
         </DialogHeader>
-        <ul className="md:scroll-fade-y list-disc space-y-1 pl-5 text-sm md:grid md:max-h-40 md:grid-cols-2 md:gap-x-8 md:gap-y-1 md:space-y-0 md:overflow-y-auto">
+        <ul className="dialog-list-fade list-disc space-y-1 pl-5 text-sm md:grid md:max-h-40 md:grid-cols-2 md:gap-x-8 md:gap-y-1 md:space-y-0 md:overflow-y-auto">
           {usage.templates.map((template) => (
             <li key={template.id}>
               {m.church_settings_address_in_use_template({

@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -183,7 +184,7 @@ export function CycleSendDialog({
             {m.cycle_send_irreversible()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogBody className="md:scroll-fade-y grid gap-4 md:max-h-96">
+        <AlertDialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
           {summary.isPending ? (
             <Pending
               label={m.cycle_send_summary_loading()}

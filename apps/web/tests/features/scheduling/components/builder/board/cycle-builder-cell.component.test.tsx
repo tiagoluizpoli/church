@@ -626,6 +626,29 @@ describe('CycleBuilderCell', () => {
     );
   });
 
+  it('leaves focus where an outside click put it when a chip picker closes', async () => {
+    const user = userEvent.setup();
+    renderCell({ assignments: [assignments[0]] });
+    await user.click(screen.getByTestId('assignment-chip'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search volunteers')).toHaveFocus(),
+    );
+    const roleButton = screen.getByTestId(
+      'cycle-requirement-focus-requirement-role-1',
+    );
+
+    await user.click(roleButton);
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('assignment-picker')).not.toBeInTheDocument(),
+    );
+    expect(roleButton).toHaveFocus();
+    expect(screen.getByTestId('assignment-chip')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
   describe('Leader badge (issue #49 end-to-end)', () => {
     it('badges a ministry Leader assignee', () => {
       const leaderAssignment: CycleBuilderAssignment = {

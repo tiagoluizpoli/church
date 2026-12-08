@@ -61,3 +61,10 @@ export interface AssignmentPickerBaseProps {
   moveTargets?: MoveTarget[];
   onMove?: (shiftRequirementId: string) => void;
 }
+/** What a closed picker's trigger carries, so it reads as the trigger it becomes. */
+export interface ClosedPickerTriggerProps {
+  id: string;
+  'aria-haspopup': 'dialog';
+  'aria-expanded': false;
+  onClick: () => void;
+}

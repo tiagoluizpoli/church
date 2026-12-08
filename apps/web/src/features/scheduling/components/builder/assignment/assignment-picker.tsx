@@ -1,6 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { TriangleAlertIcon, UnlinkIcon } from 'lucide-react';
-import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  cloneElement,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { AvailabilityStatus } from '../../../hooks/use-volunteer-pool';
 import { answerStateRank } from '../../../utils/builder/cycle-builder-answer-state.utils';
 import {
@@ -11,6 +19,7 @@ import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-ca
 import type {
   AssignmentPickerBodyProps,
   AssignmentPickerProps,
+  ClosedPickerTriggerProps,
   DeduplicateSuggestionGroupsInput,
   GivenPickerRows,
   PickerRows,
@@ -73,6 +82,15 @@ export function AssignmentPicker({
   const [search, setSearch] = useState('');
   const [moving, setMoving] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  // The board holds a picker per chip and per cell: each mounts its popover
+  // only from the moment it opens until its closing animation ends.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+  // One id for the trigger, closed or open: the popover associates with it,
+  // and focus can find it again after the popover unmounts.
+  const triggerId = useId();
+  const refocusTrigger = useRef(false);
+  const popupRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -82,10 +100,41 @@ export function AssignmentPicker({
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
+  // The trigger that had focus, or would have got it back, was replaced on unmount.
+  useLayoutEffect(() => {
+    if (mounted || !refocusTrigger.current) return;
+    refocusTrigger.current = false;
+    document.getElementById(triggerId)?.focus({ preventScroll: true });
+  }, [mounted, triggerId]);
+
+  if (!mounted) {
+    const closedTrigger: ClosedPickerTriggerProps = {
+      id: triggerId,
+      'aria-haspopup': 'dialog',
+      'aria-expanded': false,
+      onClick: () => actions.onOpenChange(true),
+    };
+    return cloneElement(trigger, closedTrigger);
+  }
+
   return (
-    <Popover open={open} onOpenChange={actions.onOpenChange}>
-      <PopoverTrigger render={trigger} />
+    <Popover
+      open={open}
+      triggerId={triggerId}
+      onOpenChange={actions.onOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (isOpen) return;
+        // Focus still in the popup would be lost with it, as on the trigger it replaces.
+        const { activeElement } = document;
+        refocusTrigger.current =
+          activeElement?.id === triggerId ||
+          Boolean(popupRef.current?.contains(activeElement));
+        setMounted(false);
+      }}
+    >
+      <PopoverTrigger id={triggerId} render={trigger} />
       <PopoverContent
+        ref={popupRef}
         className="w-80 max-w-[calc(100vw-2rem)] p-3"
         data-testid="assignment-picker"
         initialFocus={false}

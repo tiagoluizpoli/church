@@ -16,6 +16,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import * as popover from '@/components/ui/popover';
 import * as assignmentChip from '@/features/scheduling/components/builder/assignment/assignment-chip';
 import * as picker from '@/features/scheduling/components/builder/assignment/assignment-picker';
 import * as cellParts from '@/features/scheduling/components/builder/board/cycle-builder-cell-parts';
@@ -2208,6 +2209,23 @@ describe('Board stability', () => {
 
     expect(screen.getByTestId('cycle-assignment-assignment-2')).toBeVisible();
     expect(screen.getByTestId('assignment-picker')).toBeVisible();
+  });
+  it("mounts a picker's popover only while it is open", async () => {
+    const contents = vi.spyOn(popover, 'PopoverContent');
+    const pickerContents = () =>
+      contents.mock.calls.filter(
+        ([props]) =>
+          (props as Record<string, unknown>)['data-testid'] ===
+          'assignment-picker',
+      );
+    renderBuilder({ data: boardData({}) });
+    expect(screen.getByTestId('assignment-chip')).toBeVisible();
+    expect(pickerContents()).toEqual([]);
+
+    await userEvent.click(screen.getByTestId('assignment-chip'));
+
+    expect(await screen.findByTestId('assignment-picker')).toBeVisible();
+    expect(pickerContents().length).toBeGreaterThan(0);
   });
   it('re-renders only the picked cell when a chip opens its picker', async () => {
     const data = boardData({});

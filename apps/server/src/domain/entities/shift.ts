@@ -105,7 +105,7 @@ export class Shift extends Entity<ShiftProps, ShiftId> {
 
   /** From its start on, a Shift's Assignments are fixed. */
   hasStarted({ now }: ShiftStartedInput): boolean {
-    return this.#startMs <= epochMsOf(now);
+    return this.#startMs <= nowMsOf(now);
   }
 
   updateBounds({
@@ -129,6 +129,18 @@ export class Shift extends Entity<ShiftProps, ShiftId> {
 
 function epochMsOf(instant: Instant): number {
   return toDate({ instant }).getTime();
+}
+
+// The last `now` parsed: a caller checks many Shifts against the same one (#1487).
+let lastNow: Instant | undefined;
+let lastNowMs = Number.NaN;
+
+function nowMsOf(now: Instant): number {
+  if (now !== lastNow) {
+    lastNow = now;
+    lastNowMs = epochMsOf(now);
+  }
+  return lastNowMs;
 }
 
 interface AssertShiftWithinBoundsInput {

@@ -3,6 +3,8 @@ import type { ReactElement, ReactNode } from 'react';
 export interface RowActionsProps {
   children: ReactNode;
   className?: string;
+  /** A named DESIGN.md exception that shows text actions (listed in tests/setup/row-actions-standard). */
+  exception?: 'schedules';
 }
 
 export interface RowViewActionProps {

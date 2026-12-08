@@ -1281,6 +1281,8 @@
   "schedules_period_current": "Current",
   "schedules_period_all": "All",
   "schedules_column_cycle": "Cycle",
+  "schedules_open_prepare_label": "Time blocks of {name}",
+  "schedules_open_assign_label": "Build the schedule of {name}",
   "schedules_stat_published": "Published",
   "schedules_empty_filtered": "No schedules match the filters.",
   "prepare_block_saved": "Time block preparation saved.",

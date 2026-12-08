@@ -1281,6 +1281,8 @@
   "schedules_period_current": "Atuais",
   "schedules_period_all": "Todos",
   "schedules_column_cycle": "Ciclo",
+  "schedules_open_prepare_label": "Horários de {name}",
+  "schedules_open_assign_label": "Montar escala de {name}",
   "schedules_stat_published": "Publicadas",
   "schedules_empty_filtered": "Nenhuma escala corresponde aos filtros.",
   "prepare_block_saved": "Preparação do horário salva.",

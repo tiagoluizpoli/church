@@ -23,10 +23,15 @@ import { cn } from '@/lib/utils';
 const ICON_BUTTON = 'max-md:size-11';
 
 /** The trailing actions of a table row or a phone card. */
-export function RowActions({ children, className }: RowActionsProps) {
+export function RowActions({
+  children,
+  className,
+  exception,
+}: RowActionsProps) {
   return (
     <div
       data-slot="row-actions"
+      data-row-actions-exception={exception}
       className={cn('flex shrink-0 items-center justify-end gap-1', className)}
     >
       {children}

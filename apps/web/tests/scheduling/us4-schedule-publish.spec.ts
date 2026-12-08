@@ -103,18 +103,13 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   // The Schedules list opens either screen; the leader goes to Montar escala.
   await page.goto('/app/schedules');
   await page
-    .getByRole('button', {
-      name: m.row_actions_menu_label(
+    .getByRole('link', {
+      name: m.schedules_open_assign_label(
         { name: `${journey.ministries.worship.name} · ${journey.cycle.name}` },
         { locale: 'pt-BR' },
       ),
     })
     .filter({ visible: true })
-    .click();
-  await page
-    .getByRole('menuitem', {
-      name: m.schedule_switch_assign({}, { locale: 'pt-BR' }),
-    })
     .click();
   await expect(page).toHaveURL(
     `/app/schedules/${worshipMinistryId}/${cycleId}/assign`,

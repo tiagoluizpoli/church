@@ -1,47 +1,24 @@
 import { m } from '@church/i18n/messages';
 import { useEffect, useRef, useState } from 'react';
-import type { ConfirmDeleteEventTimeBlockInput } from './calendar-row';
 import { HiddenBadge } from './cancelled-visibility';
 import { BlockRowActions, EventRowActions } from './cycle-review-row-actions';
-import type { CycleCalendarTableRow } from './planning-admin.types';
 import {
   canCancelEventTimeBlock,
   eventStatusBadgeVariant,
   eventStatusLabel,
   timeBlockCountLabel,
 } from './planning-admin.utils';
+import type {
+  ConfirmState,
+  PlanningEventCardProps,
+} from './planning-event-card.types';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 
-export interface PlanningEventCardProps {
-  row: CycleCalendarTableRow;
-  /** The reviewed Cycle, for the nested Edit Event link. */
-  cycleId: string;
-  isReadOnly: boolean;
-  /** A scheduled Event of a Sent Cycle can be previewed for a move. */
-  canPreviewMove?: boolean;
-  /** A scheduled Event of a Sent Cycle can be edited until it ends. */
-  canEdit?: boolean;
-  /** A future scheduled Event of a Sent Cycle can be cancelled. */
-  canCancel?: boolean;
-  /** The Event's blocks can be cancelled (Sent Cycle, scheduled Event). */
-  canCancelBlocks?: boolean;
-  deleteEventTimeBlockPending: boolean;
-  onDeleteEventTimeBlockConfirm: (
-    input: ConfirmDeleteEventTimeBlockInput,
-  ) => void;
-}
-
-/** Which delete-confirm dialog (if any) is open on this card — kept local
- * rather than shared with the desktop table's `dialogState`, since both
- * surfaces render unconditionally (only CSS-hidden per breakpoint) and a
- * shared boolean would pop both surfaces' confirm dialogs open at once. */
-type ConfirmState =
-  | { kind: 'none' }
-  | { kind: 'event-time-block'; eventTimeBlockId: string };
+export type { PlanningEventCardProps } from './planning-event-card.types';
 
 export function PlanningEventCard({
   row,

@@ -2,6 +2,14 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  ArchiveRoleDialogProps,
+  MinistryRole,
+  MinistryRolesProps,
+  NameDialog,
+  RoleActionsProps,
+  SaveInput,
+} from './ministry-roles.types';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import {
   AlertDialog,
@@ -34,28 +42,8 @@ import {
   invalidateRoleReads,
   useMinistryRoles,
 } from '@/features/ministries/role-queries';
-import type { ListMinistryRoles200RolesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
-
-type MinistryRole = ListMinistryRoles200RolesItem;
-
-interface MinistryRolesProps {
-  ministryId: string;
-}
-
-interface RoleActionsProps {
-  role: MinistryRole;
-  onRename: () => void;
-  onArchive: () => void;
-}
-
-interface SaveInput {
-  name: string;
-}
-
-/** Which name dialog is open: a new Role, or renaming an existing one. */
-type NameDialog = { mode: 'add' } | { mode: 'rename'; role: MinistryRole };
 
 /** The Ministry's active Role registry, for ChurchAdmins and its leaders. */
 /** No page of its own, so no eye: the ⋯ menu alone, Arquivar last. */
@@ -228,13 +216,6 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
       ) : null}
     </section>
   );
-}
-
-interface ArchiveRoleDialogProps {
-  ministryId: string;
-  role: MinistryRole;
-  onArchived: () => Promise<void>;
-  onClose: () => void;
 }
 
 /** Confirms the archive; a refusal stays open with its blocking locations. */

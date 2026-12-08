@@ -33,10 +33,7 @@ import {
   MY_SCHEDULE_SEARCH_MAX_LENGTH,
   type MyScheduleFilters,
 } from '../lib/my-schedule-filters';
-import {
-  type CachedMySchedule,
-  cachedMyScheduleSchema,
-} from '../lib/my-schedule-schemas';
+import { cachedMyScheduleSchema } from '../lib/my-schedule-schemas';
 import {
   AssignmentBadges,
   assignmentRoleLine,
@@ -44,6 +41,24 @@ import {
 } from './assignment-link';
 import { BackgroundRefreshIndicator } from './background-refresh-indicator';
 import { MyScheduleOfflineBanner } from './my-schedule-offline-banner';
+import type {
+  DayNameProps,
+  DayRow,
+  FilterBarProps,
+  FilteredEmptyProps,
+  GroupLabelProps,
+  ListRow,
+  MinistrySchedulesProps,
+  MyScheduleIntroProps,
+  MySchedulePageProps,
+  MyScheduleProps,
+  NextAssignmentProps,
+  OpenAssignmentProps,
+  RowContext,
+  ToListRowsInput,
+  ToRowsInput,
+  UpcomingTableProps,
+} from './my-schedule-page.types';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -53,8 +68,6 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import {
   GROUP_INDENT,
-  type GroupedGroupRow,
-  type GroupedRow,
   GroupRowLabel,
   groupedRowProps,
   groupLeaves,
@@ -78,11 +91,6 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import type {
-  GetPublishedVolunteerSchedule200,
-  GetPublishedVolunteerSchedule200SchedulesItem as MinistrySchedule,
-  GetPublishedVolunteerSchedule200AssignmentsItem as ScheduleAssignment,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -93,20 +101,6 @@ import { volunteerApi } from '@/utils/api-instances';
 
 const ACTION_SIZE = 'min-h-11 min-w-11 md:min-h-0 md:min-w-0';
 const ANY = 'any';
-
-interface DayRow {
-  assignment: ScheduleAssignment;
-  /** `Today` / `Tomorrow`, or null for any other day. */
-  relative: string | null;
-  date: string;
-  /** Group keys of the Church day: `yyyy-MM`, its week's Sunday, the day. */
-  month: string;
-  week: string;
-  day: string;
-}
-
-type ListRow = GroupedRow<DayRow>;
-type GroupRow = GroupedGroupRow<DayRow>;
 
 /** `Novembro 2026` for a `yyyy-MM` month. */
 function monthLabel(month: string): string {
@@ -129,11 +123,6 @@ function weekLabel(week: string): string {
   });
 }
 
-interface ToRowsInput {
-  assignments: ScheduleAssignment[];
-  timeZone: string;
-}
-
 function toDayRows({ assignments, timeZone }: ToRowsInput): DayRow[] {
   return assignments.map((assignment) => {
     const day = dayOf({ value: assignment.startTime, timeZone });
@@ -148,11 +137,6 @@ function toDayRows({ assignments, timeZone }: ToRowsInput): DayRow[] {
   });
 }
 
-interface ToListRowsInput {
-  rows: DayRow[];
-  levels: GroupLevel[];
-}
-
 // The read is already ordered by start, so a group starts wherever its key changes.
 function toListRows({ rows, levels }: ToListRowsInput): ListRow[] {
   return groupLeaves({
@@ -160,15 +144,6 @@ function toListRows({ rows, levels }: ToListRowsInput): ListRow[] {
     levels: levels.map((level) => (row: DayRow) => row[level]),
     leafKey: (row) => row.assignment.assignmentId,
   });
-}
-
-interface RowContext {
-  timeZone: string;
-  showMinistry: boolean;
-}
-
-interface NextAssignmentProps extends RowContext {
-  row: DayRow;
 }
 
 /**
@@ -238,12 +213,6 @@ function NextAssignment({ row, timeZone, showMinistry }: NextAssignmentProps) {
   );
 }
 
-interface DayNameProps {
-  row: DayRow;
-  /** In the table below xl the date beside `Today` is read, not shown, so the row fits. */
-  compact?: boolean;
-}
-
 /** `Today` strong with the date muted beside it, or the date alone. */
 function DayName({ row, compact = false }: DayNameProps) {
   return row.relative ? (
@@ -261,10 +230,6 @@ function DayName({ row, compact = false }: DayNameProps) {
   ) : (
     row.date
   );
-}
-
-interface OpenAssignmentProps extends RowContext {
-  row: DayRow;
 }
 
 function OpenAssignment({ row, timeZone }: OpenAssignmentProps) {
@@ -288,22 +253,12 @@ function OpenAssignment({ row, timeZone }: OpenAssignmentProps) {
   );
 }
 
-interface UpcomingTableProps extends RowContext {
-  rows: ListRow[];
-  levels: GroupLevel[];
-}
-
 /** Mobile group headings, weight stepping down with depth. */
 const MOBILE_GROUP_CLASS: Record<GroupLevel, string> = {
   month: 'font-semibold text-base',
   week: 'font-medium text-sm',
   day: 'font-medium text-sm',
 };
-
-interface GroupLabelProps {
-  item: GroupRow;
-  level: GroupLevel;
-}
 
 function GroupLabel({ item, level }: GroupLabelProps) {
   if (level === 'month') return monthLabel(item.leaf.month);
@@ -542,13 +497,6 @@ function groupLevelName(level: GroupLevel): string {
   return m.my_schedule_column_day();
 }
 
-interface FilterBarProps {
-  filters: MyScheduleFilters;
-  options: NonNullable<CachedMySchedule['options']>;
-  disabled: boolean;
-  onChange: (filters: MyScheduleFilters) => void;
-}
-
 /** Narrows the list only; the counters and the next shift always cover everything. */
 function FilterBar({ filters, options, disabled, onChange }: FilterBarProps) {
   const { search, setSearch, commitNow } = useDebouncedSearch({
@@ -725,10 +673,6 @@ function FilterBar({ filters, options, disabled, onChange }: FilterBarProps) {
   );
 }
 
-interface MinistrySchedulesProps {
-  schedules: MinistrySchedule[];
-}
-
 function MinistrySchedules({ schedules }: MinistrySchedulesProps) {
   return (
     <Card className="surface-panel">
@@ -764,10 +708,6 @@ function MinistrySchedules({ schedules }: MinistrySchedulesProps) {
       </CardContent>
     </Card>
   );
-}
-
-interface MyScheduleIntroProps {
-  counts?: GetPublishedVolunteerSchedule200['counts'];
 }
 
 function MyScheduleIntro({ counts }: MyScheduleIntroProps) {
@@ -818,10 +758,6 @@ function EmptySchedule() {
   );
 }
 
-interface FilteredEmptyProps {
-  onClear: () => void;
-}
-
 function FilteredEmpty({ onClear }: FilteredEmptyProps) {
   return (
     <div className="space-y-2" role="status">
@@ -841,18 +777,6 @@ function FilteredEmpty({ onClear }: FilteredEmptyProps) {
 /** The filters the server applies; grouping is the page's own. */
 function listFilters({ search, month, ministryId }: MyScheduleFilters) {
   return { search, month, ministryId };
-}
-
-interface MyScheduleProps {
-  data: CachedMySchedule;
-  filters: MyScheduleFilters;
-  onFiltersChange: (filters: MyScheduleFilters) => void;
-  /** The list on screen is the previous filters', kept while the new one loads. */
-  isStale: boolean;
-  lastUpdatedAt: string;
-  isCached: boolean;
-  isRefreshError: boolean;
-  onRefresh: () => Promise<void>;
 }
 
 function MySchedule({
@@ -955,12 +879,6 @@ function MySchedule({
       </div>
     </WorkspacePage>
   );
-}
-
-interface MySchedulePageProps {
-  /** The route's search params; the page never keeps its own copy. */
-  filters: MyScheduleFilters;
-  onFiltersChange: (filters: MyScheduleFilters) => void;
 }
 
 export function MySchedulePage({

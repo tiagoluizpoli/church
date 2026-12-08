@@ -1,11 +1,18 @@
 import { m } from '@church/i18n/messages';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import type {
+  BuildVisibleCalendarRowsInput,
+  CalendarRowEventIdInput,
+  CalendarRowKeyInput,
+  CalendarVisibleRow,
+  EventTimeBlockRowCellProps,
+  ParentRowCellProps,
+  RenderCalendarCellInput,
+  VisibleRowIdInput,
+  WeekLabelInput,
+} from './calendar-row.types';
 import { HiddenBadge } from './cancelled-visibility';
 import { BlockRowActions, EventRowActions } from './cycle-review-row-actions';
-import type {
-  CycleCalendarTableRow,
-  CycleCalendarWeek,
-} from './planning-admin.types';
 import {
   canCancelEventTimeBlock,
   eventStatusBadgeVariant,
@@ -23,6 +30,18 @@ import {
   formatInstantRangeOf,
 } from '@/shared/utils/church-time';
 
+export type {
+  BuildVisibleCalendarRowsInput,
+  CalendarRowEventIdInput,
+  CalendarRowKeyInput,
+  CalendarVisibleRow,
+  ConfirmDeleteEventTimeBlockInput,
+  ConfirmDeleteEventTimeBlockOpenChangeInput,
+  RenderCalendarCellInput,
+  ToggleEventExpandedInput,
+  VisibleRowIdInput,
+} from './calendar-row.types';
+
 /** Built per render so the headers follow the active locale. */
 export function calendarTableColumns(): DataTableColumn[] {
   return [
@@ -32,28 +51,6 @@ export function calendarTableColumns(): DataTableColumn[] {
     { id: 'status', name: m.cycle_review_column_status() },
     { id: 'actions', name: m.cycle_review_column_actions() },
   ];
-}
-
-export type CalendarVisibleRow =
-  | { kind: 'week'; weekStart: string; weekEnd: string }
-  | { kind: 'parent'; row: CycleCalendarTableRow }
-  | {
-      kind: 'event-time-block';
-      parentId: string;
-      parentStatus: string;
-      parentIsHidden: boolean;
-      eventTimeBlockId: string;
-      label: string;
-      startTime: string;
-      endTime: string;
-      status: 'active' | 'cancelled';
-      isHidden: boolean;
-      isOnlyEventTimeBlockInEvent: boolean;
-    };
-
-export interface BuildVisibleCalendarRowsInput {
-  weeks: CycleCalendarWeek[];
-  expandedEventIds: ReadonlySet<string>;
 }
 
 export function buildVisibleCalendarRows({
@@ -92,20 +89,12 @@ export function buildVisibleCalendarRows({
   ]);
 }
 
-export interface VisibleRowIdInput {
-  visibleRow: CalendarVisibleRow;
-}
-
 export function visibleRowId({ visibleRow }: VisibleRowIdInput): string {
   if (visibleRow.kind === 'week') return `week-${visibleRow.weekStart}`;
 
   return visibleRow.kind === 'parent'
     ? `event-${visibleRow.row.eventId}`
     : `event-time-block-${visibleRow.parentId}-${visibleRow.eventTimeBlockId}`;
-}
-
-export interface CalendarRowEventIdInput {
-  visibleRow: CalendarVisibleRow;
 }
 
 export function calendarRowEventId({
@@ -116,13 +105,6 @@ export function calendarRowEventId({
   return visibleRow.kind === 'parent'
     ? visibleRow.row.eventId
     : visibleRow.parentId;
-}
-
-export interface CalendarRowKeyInput {
-  visibleRow: CalendarVisibleRow;
-  isExpanded: boolean;
-  isConfirmingDeleteEventTimeBlock: boolean;
-  deleteEventTimeBlockPending: boolean;
 }
 
 /** `DataTable` keys and identifies each react-aria row by this wrapper's
@@ -150,57 +132,12 @@ export function calendarRowKey({
   return `${id}-${dataFingerprint}-${isExpanded ? 'expanded' : 'collapsed'}-${isConfirmingDeleteEventTimeBlock ? 'deleting-event-time-block' : 'normal'}-${deleteEventTimeBlockPending ? 'event-time-block-pending' : 'event-time-block-idle'}`;
 }
 
-interface WeekLabelInput {
-  weekStart: string;
-  weekEnd: string;
-}
-
 /** `Week of 04/01/2027 – 10/01/2027` */
 export function weekLabel({ weekStart, weekEnd }: WeekLabelInput): string {
   return m.cycle_review_week({
     start: formatCalendarDateOnly({ value: weekStart }),
     end: formatCalendarDateOnly({ value: weekEnd }),
   });
-}
-
-export interface ToggleEventExpandedInput {
-  eventId: string;
-}
-
-export interface ConfirmDeleteEventTimeBlockOpenChangeInput {
-  eventTimeBlockId: string;
-  open: boolean;
-}
-
-export interface ConfirmDeleteEventTimeBlockInput {
-  eventId: string;
-  eventTimeBlockId: string;
-}
-
-export interface RenderCalendarCellInput {
-  item: CalendarVisibleRow;
-  column: DataTableColumn;
-  /** The reviewed Cycle, for the nested Edit Event link. */
-  cycleId: string;
-  isExpanded: boolean;
-  isReadOnly: boolean;
-  canPreviewMove?: boolean;
-  /** A scheduled Event of a Sent Cycle can be edited until it ends. */
-  canEdit?: boolean;
-  /** A future scheduled Event of a Sent Cycle can be cancelled. */
-  canCancel?: boolean;
-  /** The Event's blocks can be cancelled (Sent Cycle, scheduled Event). */
-  canCancelBlocks?: boolean;
-  isConfirmingDeleteEventTimeBlock: boolean;
-  deleteEventTimeBlockPending: boolean;
-  timeZone: string;
-  onToggleExpand: (input: ToggleEventExpandedInput) => void;
-  onDeleteEventTimeBlockOpenChange: (
-    input: ConfirmDeleteEventTimeBlockOpenChangeInput,
-  ) => void;
-  onDeleteEventTimeBlockConfirm: (
-    input: ConfirmDeleteEventTimeBlockInput,
-  ) => void;
 }
 
 /** Cell content for one calendar `DataTable` row: either a day/event parent
@@ -262,19 +199,6 @@ export function renderCalendarCell({
       onDeleteConfirm={onDeleteEventTimeBlockConfirm}
     />
   );
-}
-
-interface ParentRowCellProps {
-  column: DataTableColumn;
-  row: CycleCalendarTableRow;
-  cycleId: string;
-  isExpanded: boolean;
-  isReadOnly: boolean;
-  canPreviewMove: boolean;
-  canEdit: boolean;
-  canCancel: boolean;
-  timeZone: string;
-  onToggleExpand: (input: ToggleEventExpandedInput) => void;
 }
 
 function ParentRowCell({
@@ -349,22 +273,6 @@ function ParentRowCell({
       ) : null}
     </>
   );
-}
-
-interface EventTimeBlockRowCellProps {
-  column: DataTableColumn;
-  visibleRow: Extract<CalendarVisibleRow, { kind: 'event-time-block' }>;
-  cycleId: string;
-  canPreviewMove: boolean;
-  canCancelBlock: boolean;
-  isReadOnly: boolean;
-  isConfirmingDelete: boolean;
-  deletePending: boolean;
-  timeZone: string;
-  onDeleteOpenChange: (
-    input: ConfirmDeleteEventTimeBlockOpenChangeInput,
-  ) => void;
-  onDeleteConfirm: (input: ConfirmDeleteEventTimeBlockInput) => void;
 }
 
 function EventTimeBlockRowCell({

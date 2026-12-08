@@ -1,8 +1,14 @@
 import { m } from '@church/i18n/messages';
-import { type CalendarDay, now, today } from '@church/time';
+import { now, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { CircleCheck } from 'lucide-react';
+import type {
+  AvailabilityListPageProps,
+  CheckOnDayProps,
+  CheckProps,
+  CheckTableProps,
+} from './availability-list-page.types';
 import { CheckDeadline } from './check-deadline';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { RowActions, RowViewAction } from '@/components/row-actions';
@@ -23,14 +29,7 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { shouldRetry } from '@/utils/api';
 import { volunteerApi } from '@/utils/api-instances';
 
-interface CheckProps {
-  check: Check;
-}
-
-export interface AvailabilityListPageProps {
-  /** The check the volunteer just answered, acknowledged until they leave the list. */
-  answeredCheckId?: string;
-}
+export type { AvailabilityListPageProps } from './availability-list-page.types';
 
 /** Marks the row the volunteer just sent, so they see where their answer landed. */
 function SentNow() {
@@ -40,10 +39,6 @@ function SentNow() {
       {m.availability_list_sent_now()}
     </span>
   );
-}
-
-interface CheckOnDayProps extends CheckProps {
-  churchDay: CalendarDay;
 }
 
 function titleOf(check: Check): string {
@@ -131,12 +126,6 @@ function checkColumns(): DataTableColumn[] {
     { id: 'detail', name: m.availability_list_column_detail() },
     { id: 'actions', name: m.availability_list_column_actions() },
   ];
-}
-
-interface CheckTableProps {
-  checks: Check[];
-  churchDay: CalendarDay;
-  answeredCheckId?: string;
 }
 
 function CheckTable({ checks, churchDay, answeredCheckId }: CheckTableProps) {

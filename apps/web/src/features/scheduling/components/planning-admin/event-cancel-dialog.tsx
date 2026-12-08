@@ -3,6 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Ban } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type {
+  EventCancelDialogProps,
+  RefusalBody,
+} from './event-cancel-dialog.types';
 import { refreshPlanning } from './refresh-planning';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -26,6 +30,8 @@ import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
+export type { EventCancelDialogProps } from './event-cancel-dialog.types';
+
 /** The reads a cancellation changes beyond planning and Schedules: notices and Volunteer reads. */
 export const CANCELLATION_READERS = [
   ['notifications'],
@@ -36,22 +42,6 @@ export const CANCELLATION_READERS = [
   ['availability-checks'],
   ['availability-check'],
 ] as const;
-
-interface RefusalBody {
-  error?: string;
-}
-
-export interface EventCancelDialogProps {
-  cycleId: string;
-  eventId: string;
-  /** Cancels only this block through the nested endpoints. */
-  eventTimeBlockId?: string;
-  title: string;
-  size?: 'touch' | 'icon-xs';
-  /** Controlled from a row's ⋯ menu: the dialog opens with this and renders no trigger of its own. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
 
 /**
  * Irreversibly cancels a future scheduled Event of a Sent Cycle. Opening the

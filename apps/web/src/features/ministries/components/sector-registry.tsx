@@ -3,6 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  ArchiveSectorDialogProps,
+  Dialogs,
+  Refusal,
+  SaveInput,
+  Sector,
+  SectorActionsProps,
+  SectorRegistryProps,
+} from './sector-registry.types';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -26,7 +35,6 @@ import {
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
-  type ArchiveBlocker,
   ArchiveBlockerList,
   archiveBlockersOf,
 } from '@/features/ministries/components/archive-blockers';
@@ -35,34 +43,8 @@ import {
   invalidateSectorReads,
   useSectorList,
 } from '@/features/ministries/ministry-queries';
-import type {
-  ArchiveSector409,
-  ListSectors200SectorsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { ArchiveSector409 } from '@/infrastructure/api/churchAPI.schemas';
 import { adminApi } from '@/utils/api-instances';
-
-type Sector = ListSectors200SectorsItem;
-
-interface SectorRegistryProps {
-  ministryId: string;
-}
-
-interface SaveInput {
-  name: string;
-}
-
-/** Which dialog is open; `alternative` archives and then opens Add. */
-type Dialogs =
-  | { kind: 'none' }
-  | { kind: 'add' }
-  | { kind: 'rename'; sector: Sector }
-  | { kind: 'archive'; sector: Sector; alternative: boolean };
-
-/** A Ministry's active Sectors, for ChurchAdmins and its own leaders. */
-interface SectorActionsProps {
-  sector: Sector;
-  onAction: (dialog: Dialogs) => void;
-}
 
 /** No page of its own, so no eye: the ⋯ menu alone, Arquivar last. */
 function SectorActions({ sector, onAction }: SectorActionsProps) {
@@ -277,19 +259,6 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
       ) : null}
     </section>
   );
-}
-
-interface ArchiveSectorDialogProps {
-  ministryId: string;
-  sector: Sector;
-  alternative: boolean;
-  onClose: () => void;
-  onArchived: () => void;
-}
-
-interface Refusal {
-  message: string;
-  blockers: ArchiveBlocker[];
 }
 
 /** Confirmation, then the guarded archive; a blocker keeps the Sector as it is. */

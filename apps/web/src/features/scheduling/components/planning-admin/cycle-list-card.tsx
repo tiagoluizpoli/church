@@ -4,6 +4,15 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronDownIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type {
+  CycleListCardProps,
+  CycleStatusFilter,
+  EventCountInput,
+  FilterBarProps,
+  StatusNameInput,
+  StatusOption,
+  ToListParamsInput,
+} from './cycle-list-card.types';
 import { CycleStateBadge } from './cycle-state-badge';
 import { NewCycleDialog } from './new-cycle-dialog';
 import type { CyclesTableRow } from './planning-admin.types';
@@ -35,29 +44,13 @@ import { cn } from '@/lib/utils';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { adminApi } from '@/utils/api-instances';
 
-/** No status means the current and upcoming Cycles: Draft and Sent. */
-export type CycleStatusFilter = 'draft' | 'sent' | 'past' | 'all';
-
-export interface CycleFilters {
-  status?: CycleStatusFilter;
-  search?: string;
-  /** `yyyy-MM-dd`: only Cycles overlapping [from, to]. */
-  from?: string;
-  to?: string;
-}
+export type { CycleFilters, CycleStatusFilter } from './cycle-list-card.types';
 
 const CURRENT = 'current';
-const SCOPE_OPTIONS = [CURRENT, 'all'] as const;
-const STATE_OPTIONS = ['draft', 'sent', 'past'] as const;
-type StatusOption =
-  | (typeof SCOPE_OPTIONS)[number]
-  | (typeof STATE_OPTIONS)[number];
+export const SCOPE_OPTIONS = [CURRENT, 'all'] as const;
+export const STATE_OPTIONS = ['draft', 'sent', 'past'] as const;
 const ACTION_SIZE = 'min-h-11 min-w-11 md:min-h-0 md:min-w-0';
 const SKELETON_ROWS = [0, 1, 2];
-
-interface StatusNameInput {
-  status: StatusOption;
-}
 
 function statusName({ status }: StatusNameInput): string {
   if (status === CURRENT) return m.cycles_status_current();
@@ -67,20 +60,12 @@ function statusName({ status }: StatusNameInput): string {
   return m.cycles_chip_past();
 }
 
-interface ToListParamsInput {
-  filters: CycleFilters;
-}
-
 /** No status asks for the current period; `all` asks for every state. */
 function toListParams({ filters }: ToListParamsInput): ListCyclesParams {
   const { status, ...rest } = filters;
   if (!status) return { ...rest, period: 'current' };
   if (status === 'all') return rest;
   return { ...rest, state: status };
-}
-
-interface EventCountInput {
-  count: number;
 }
 
 function eventCountLabel({ count }: EventCountInput): string {
@@ -112,11 +97,6 @@ function OpenAction({ id, name }: CyclesTableRow) {
       />
     </RowActions>
   );
-}
-
-interface FilterBarProps {
-  filters: CycleFilters;
-  onChange: (filters: CycleFilters) => void;
 }
 
 function FilterBar({ filters, onChange }: FilterBarProps) {
@@ -250,11 +230,6 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
       </form>
     </FormControlSizeProvider>
   );
-}
-
-interface CycleListCardProps {
-  filters: CycleFilters;
-  onFiltersChange: (filters: CycleFilters) => void;
 }
 
 /** The Church's Cycles the server filters, in its order: newest start first. */

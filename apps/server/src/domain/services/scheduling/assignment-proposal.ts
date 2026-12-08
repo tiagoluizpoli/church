@@ -32,6 +32,7 @@ import type {
   RankInput,
   RankingRule,
   ReviewedAddition,
+  UpdatePlacementsInput,
   VolunteerDecidingRule,
   VolunteerStanding,
 } from './assignment-proposal.types';
@@ -49,7 +50,9 @@ import type {
  * Organization: the shared Assignment eligibility module
  * (`assignment-eligibility.ts`) decides whether a Volunteer may fill a need at
  * all; the two ranking lists below decide who goes first and where. Change
- * policy by editing those lists, not the loop.
+ * policy by editing those lists, not the loop. The loop keeps the eligible
+ * pairs incrementally (ADR 0025): a new eligibility rule must read only the
+ * Volunteer's own bookings, the need's own fill or facts fixed for the run.
  */
 
 export const VOLUNTEER_DECIDING_RULE_OPTIONS = [
@@ -221,7 +224,8 @@ function openNeedsOf({ input }: OpenNeedsInput): OpenNeed[] {
   });
 }
 
-function eligiblePlacements({
+/** Every eligible (Volunteer, need) pair: the full check, run once per proposal. */
+export function eligiblePlacements({
   candidates,
   needs,
   now,
@@ -231,6 +235,32 @@ function eligiblePlacements({
       .filter((need) => isEligible({ candidate, need, now }))
       .map((need) => ({ candidate, need })),
   );
+}
+
+/**
+ * The eligible pairs after `placed` was booked, without a full recheck (ADR
+ * 0025): every eligibility rule reads only the Volunteer's own bookings, the
+ * need's own fill and facts fixed for the run, so only the placed Volunteer's
+ * pairs and, once full, the placed need's pairs can change. A rule that reads
+ * another Volunteer's Assignments breaks this; the equivalence test catches it.
+ */
+export function updatePlacements({
+  placements,
+  placed,
+  needs,
+  now,
+}: UpdatePlacementsInput): Placement[] {
+  const { candidate, need } = placed;
+  const full = need.remaining === 0;
+  return [
+    ...placements.filter(
+      (placement) =>
+        placement.candidate !== candidate && !(full && placement.need === need),
+    ),
+    ...needs
+      .filter((open) => isEligible({ candidate, need: open, now }))
+      .map((open) => ({ candidate, need: open })),
+  ];
 }
 
 /** Null when no eligible placement remains. */
@@ -298,8 +328,9 @@ function explainEmpty({
 
 /**
  * Repeat until no eligible placement remains: pick the scarcest Volunteer,
- * place them on their scarcest need, then recompute everything. Greedy and
- * deterministic; it does not guarantee maximum coverage.
+ * place them on their scarcest need, then update the eligible pairs that
+ * placement can change (`updatePlacements`). Greedy and deterministic; it
+ * does not guarantee maximum coverage.
  */
 export function proposeAssignments(
   input: ProposeAssignmentsInput,
@@ -308,12 +339,8 @@ export function proposeAssignments(
   const candidates = candidatesOf(input);
   const additions: ProposedAddition[] = [];
 
+  let placements = eligiblePlacements({ candidates, needs, now: input.now });
   for (;;) {
-    const placements = eligiblePlacements({
-      candidates,
-      needs,
-      now: input.now,
-    });
     const choice = choosePlacement({ placements });
     if (!choice) break;
     const { candidate, need } = choice.placement;
@@ -325,6 +352,12 @@ export function proposeAssignments(
       shiftRequirementId: need.requirement.id,
       shiftId: need.shift.id,
       reason,
+    });
+    placements = updatePlacements({
+      placements,
+      placed: choice.placement,
+      needs,
+      now: input.now,
     });
   }
 

@@ -169,6 +169,14 @@ export interface PlacementsInput {
   now: Instant;
 }
 
+export interface UpdatePlacementsInput {
+  placements: Placement[];
+  /** The pair just placed: its Volunteer has one more booking, its need one fewer place. */
+  placed: Placement;
+  needs: OpenNeed[];
+  now: Instant;
+}
+
 export interface ChooseInput {
   placements: Placement[];
 }

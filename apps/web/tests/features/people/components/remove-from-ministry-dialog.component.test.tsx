@@ -8,6 +8,10 @@ import type {
   GetPerson200,
   GetPerson200MinistriesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  openPersonMinistryMenu,
+  pickPersonMinistryAction,
+} from '@/tests/features/people/components/person-ministry-menu';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -119,11 +123,11 @@ async function openDialog() {
     initialPath: '/app/people/mem-1',
     churchTimezone: 'America/Sao_Paulo',
   });
-  await user.click(
-    await screen.findByRole('button', {
-      name: m.people_remove_from_ministry_label(names),
-    }),
-  );
+  await pickPersonMinistryAction({
+    user,
+    ministry: 'Worship',
+    action: m.ministry_members_remove(),
+  });
   const dialog = await screen.findByRole('alertdialog', {
     name: m.people_remove_from_ministry_title(names),
   });
@@ -154,19 +158,19 @@ describe('Remove from Ministry', () => {
         }),
       ]),
     );
+    const user = userEvent.setup();
     renderRoute({
       initialPath: '/app/people/mem-1',
       churchTimezone: 'America/Sao_Paulo',
     });
 
-    expect(
-      await screen.findByRole('button', {
-        name: m.people_remove_from_ministry_label(names),
-      }),
-    ).toHaveTextContent(m.people_remove_from_ministry({ ministry: 'Worship' }));
+    expect(await openPersonMinistryMenu({ user, ministry: 'Worship' })).toEqual(
+      [m.ministry_members_remove()],
+    );
+    // Kids allows nothing, so its row has no menu at all.
     expect(
       screen.queryByRole('button', {
-        name: m.people_remove_from_ministry_label({
+        name: m.person_ministry_actions_label({
           name: 'Ana Souza',
           ministry: 'Kids',
         }),

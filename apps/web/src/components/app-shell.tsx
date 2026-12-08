@@ -278,6 +278,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   'usual-setup': () => m.ministry_tab_usual_setup(),
   'event-groups': () => m.ministry_tab_event_groups(),
   settings: () => m.ministry_tab_settings(),
+  access: () => m.person_tab_access(),
 };
 
 // The router's prefix matching would mark Início current on every child

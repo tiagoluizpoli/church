@@ -52,11 +52,14 @@ test.describe('J2 — maintain People after joining', () => {
 
     await page
       .getByRole('button', {
-        name: m.people_edit_roles_label(
+        name: m.person_ministry_actions_label(
           { name: volunteer.name, ministry: worship.name },
           PT,
         ),
       })
+      .click();
+    await page
+      .getByRole('menuitem', { name: m.people_edit_roles({}, PT) })
       .click();
     const dialog = page.getByRole('dialog');
     await expect(
@@ -74,8 +77,10 @@ test.describe('J2 — maintain People after joining', () => {
 
     await page.reload();
     const card = page
-      .getByRole('heading', { name: worship.name })
-      .locator('xpath=ancestor::li[1]');
+      .getByRole('grid', {
+        name: m.person_ministries_list_label({ name: volunteer.name }, PT),
+      })
+      .getByRole('row', { name: new RegExp(worship.name) });
     await expect(card).toContainText(worship.roles.vocals.name);
     await expect(card).toContainText(worship.roles.guitar.name);
 
@@ -89,6 +94,9 @@ test.describe('J2 — maintain People after joining', () => {
       expect(before.isChurchAdmin).toBe(false);
 
       await openPerson({ page, name: leader.name });
+      await page
+        .getByRole('link', { name: m.person_tab_access({}, PT) })
+        .click();
       await page
         .getByRole('button', { name: m.people_make_admin({}, PT) })
         .click();

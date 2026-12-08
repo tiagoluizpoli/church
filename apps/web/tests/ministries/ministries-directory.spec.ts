@@ -29,7 +29,7 @@ test('a ChurchAdmin searches and filters the Ministries page, then opens a Minis
   await page.goto('/app/ministries');
 
   const openLink = (name: string) =>
-    page.getByRole('link', { name: m.ministries_open_label({ name }, PT) });
+    page.getByRole('link', { name: m.people_view_label({ name }, PT) });
   for (const name of [care.name, worship.name, missions]) {
     await expect(openLink(name)).toBeVisible();
   }

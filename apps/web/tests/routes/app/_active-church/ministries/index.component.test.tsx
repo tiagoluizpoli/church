@@ -175,9 +175,29 @@ describe('/app/ministries', () => {
     expect(
       within(screen.getByRole('list', { name: m.nav_ministries() })).getByRole(
         'link',
-        { name: 'Abrir kids' },
+        { name: m.people_view_label({ name: 'kids' }) },
       ),
     ).toHaveAttribute('href', '/app/ministries/m-kids');
+    expect(screen.queryByText(m.ministries_open())).toBeNull();
+  });
+
+  it('puts the filters and Novo ministério on one toolbar, the action after the filters', async () => {
+    signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
+
+    renderList();
+    await rowNames();
+
+    const filters = screen.getByRole('form', {
+      name: m.ministries_filters_label(),
+    });
+    const create = screen.getByRole('button', { name: m.ministries_new() });
+    const toolbar = filters.closest('[data-slot="filter-toolbar"]');
+    expect(toolbar).toContainElement(create);
+    expect(filters).not.toContainElement(create);
+    expect(
+      filters.compareDocumentPosition(create) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('shows the counts, the zero-Sector hint and a Revisar action on a needs-review Ministry', async () => {
@@ -203,15 +223,29 @@ describe('/app/ministries', () => {
     ).getAllByRole('listitem');
     const [kids, empty, worship] = items;
     expect(kids).toHaveTextContent('1 setor · 1 função');
+    // Revisar is the row's other action, so it lives in the ⋯ menu after the eye.
+    await userEvent.setup().click(
+      within(kids as HTMLElement).getByRole('button', {
+        name: m.ministry_members_actions_label({ name: 'kids' }),
+      }),
+    );
     expect(
-      within(kids as HTMLElement).getByRole('link', {
+      await screen.findByRole('menuitem', {
         name: m.ministries_review_label({ name: 'kids' }),
       }),
     ).toHaveAttribute('href', '/app/ministries/m-kids/usual-setup');
     expect(empty).toHaveTextContent(m.ministries_no_sectors());
-    expect(empty).not.toHaveTextContent(m.ministries_review());
+    expect(
+      within(empty as HTMLElement).queryByRole('button', {
+        name: m.ministry_members_actions_label({ name: 'Empty' }),
+      }),
+    ).toBeNull();
     expect(worship).toHaveTextContent('3 setores · 5 funções');
-    expect(worship).not.toHaveTextContent(m.ministries_review());
+    expect(
+      within(worship as HTMLElement).queryByRole('button', {
+        name: m.ministry_members_actions_label({ name: 'Worship' }),
+      }),
+    ).toBeNull();
   });
 
   it('sends search and status to the server, keeps them in the URL and shows the server counts', async () => {
@@ -241,8 +275,6 @@ describe('/app/ministries', () => {
     expect(screen.getByTestId('ministries-no-sectors-chip')).toHaveTextContent(
       '2',
     );
-    const create = screen.getByRole('button', { name: m.ministries_new() });
-    expect(create.parentElement).toHaveClass('justify-end');
     const search = screen.getByRole('searchbox', {
       name: m.ministries_name_label(),
     });

@@ -1,4 +1,5 @@
 import { type QueryClient, useQuery } from '@tanstack/react-query';
+import { ministrySummaryQueryKey } from '@/features/ministries/ministry-members-queries';
 import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
@@ -41,8 +42,11 @@ export async function invalidateRoleReads({
   ministryId,
 }: InvalidateRoleReadsInput): Promise<void> {
   await Promise.all(
-    [ministryRolesQueryKey({ churchId, ministryId }), ...ROLE_READERS].map(
-      (queryKey) => queryClient.invalidateQueries({ queryKey }),
-    ),
+    [
+      ministryRolesQueryKey({ churchId, ministryId }),
+      // The workspace header counts the Roles.
+      ministrySummaryQueryKey({ churchId, ministryId }),
+      ...ROLE_READERS,
+    ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );
 }

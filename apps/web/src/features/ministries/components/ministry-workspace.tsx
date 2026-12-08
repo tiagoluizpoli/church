@@ -18,7 +18,7 @@ import type {
   MinistryTab,
   MinistryWorkspaceProps,
 } from '@/features/ministries/components/ministry-workspace.types';
-import { useMinistryMembers } from '@/features/ministries/ministry-members-queries';
+import { useMinistrySummary } from '@/features/ministries/ministry-members-queries';
 import { classifyMinistryReadError } from '@/features/ministries/ministry-name';
 import {
   useMinistry,
@@ -60,9 +60,7 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const [dismissedOpen, setGuideOpen, dismissGuide] = useMinistrySetupGuide();
   const sectors = useSectorList({ ministryId });
   const roles = useMinistryRoles({ ministryId });
-  // The Membros list's unfiltered first page carries the whole Ministry's counts; no read of its own.
-  const counts = useMinistryMembers({ ministryId, filters: {} }).data?.pages[0]
-    ?.counts;
+  const counts = useMinistrySummary({ ministryId }).data;
   // A Ministry with a Sector and a Role is already set up: nothing to guide.
   const isConfigured =
     (sectors.data?.sectors.length ?? 0) > 0 &&
@@ -150,16 +148,9 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
         aside={
           counts ? (
             <ul
-              aria-label={m.ministry_members_counts_label()}
+              aria-label={m.ministry_summary_label()}
               className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end"
             >
-              <li>
-                <HeaderStatChip
-                  testId="ministry-members-total-chip"
-                  label={m.people_stat_total()}
-                  value={counts.total}
-                />
-              </li>
               <li>
                 <HeaderStatChip
                   testId="ministry-members-leaders-chip"
@@ -174,6 +165,30 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
                   value={counts.volunteers}
                 />
               </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-sectors-chip"
+                  label={m.ministry_summary_sectors()}
+                  value={counts.sectors}
+                />
+              </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-roles-chip"
+                  label={m.ministry_summary_roles()}
+                  value={counts.roles}
+                />
+              </li>
+              {/* Only a gap worth a glance: a Role nobody can be scheduled in. */}
+              {counts.rolesWithoutMembers > 0 && (
+                <li>
+                  <HeaderStatChip
+                    testId="ministry-roles-without-members-chip"
+                    label={m.ministry_summary_roles_without_members()}
+                    value={counts.rolesWithoutMembers}
+                  />
+                </li>
+              )}
             </ul>
           ) : undefined
         }

@@ -1,9 +1,10 @@
 /* The invite dialog (DESIGN.md, Sheets & Overlays): loaded with the dialog, out of the entry
    stylesheet's budget. Unlayered, so it wins over the shared components' utilities. */
 
-/* On a desktop the E-mail takes the left column's width, lined up with the Ministry below it. */
+/* On a desktop the E-mail takes the place fields' left column (1 of 2.2 parts, past their 2rem gap),
+   lined up with the Ministry below it. */
 @media (min-width: 48rem) {
   .invite-email {
-    max-width: calc((100% - 2rem) / 2);
+    max-width: calc((100% - 2rem) / 2.2);
   }
 }

@@ -52,6 +52,9 @@ export interface EventEditPreviewProps {
   /** Every block of the Event; only the active ones are edited. */
   eventTimeBlocks: CycleCalendarEventTimeBlockRow[];
   size?: 'touch' | 'icon-xs';
+  /** Controlled from a row's ⋯ menu: the dialog opens with this and renders no trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** One editable block: `id` is absent for a block this edit adds. */
@@ -199,9 +202,16 @@ export function EventEditPreview({
   end,
   eventTimeBlocks,
   size = 'touch',
+  open: openProp,
+  onOpenChange,
 }: EventEditPreviewProps) {
   const { churchTimezone } = useTimezone();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [draft, setDraft] = useState<Draft>(() =>
     draftOf({ start, end, eventTimeBlocks }),
   );
@@ -247,12 +257,17 @@ export function EventEditPreview({
       resultRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [result, edited]);
 
-  const changeOpen = (next: boolean) => {
-    setOpen(next);
-    if (next) {
+  // Every opening starts from the Event as it is now, whether the trigger or a row's menu opened it.
+  const [shownOpen, setShownOpen] = useState(open);
+  if (open !== shownOpen) {
+    setShownOpen(open);
+    if (open) {
       setDraft(draftOf({ start, end, eventTimeBlocks }));
       setDatesShown(new Set());
     }
+  }
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
     if (!next) {
       preview.reset();
       apply.reset();
@@ -319,16 +334,18 @@ export function EventEditPreview({
 
   return (
     <>
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label={m.event_edit_preview_action_label({ title })}
-        onClick={() => changeOpen(true)}
-      >
-        <Pencil className="size-3.5" />
-        {size === 'touch' ? m.event_edit_preview_action() : null}
-      </Button>
+      {openProp === undefined ? (
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          aria-label={m.event_edit_preview_action_label({ title })}
+          onClick={() => changeOpen(true)}
+        >
+          <Pencil className="size-3.5" />
+          {size === 'touch' ? m.event_edit_preview_action() : null}
+        </Button>
+      ) : null}
       <ResponsiveFormSurface
         open={open}
         onOpenChange={changeOpen}

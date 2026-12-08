@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -22,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
   type ArchiveBlocker,
@@ -57,6 +59,36 @@ type Dialogs =
   | { kind: 'archive'; sector: Sector; alternative: boolean };
 
 /** A Ministry's active Sectors, for ChurchAdmins and its own leaders. */
+interface SectorActionsProps {
+  sector: Sector;
+  onAction: (dialog: Dialogs) => void;
+}
+
+/** No page of its own, so no eye: the ⋯ menu alone, Arquivar last. */
+function SectorActions({ sector, onAction }: SectorActionsProps) {
+  return (
+    <RowActions>
+      <RowActionsMenu label={m.row_actions_menu_label({ name: sector.name })}>
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0"
+          onClick={() => onAction({ kind: 'rename', sector })}
+        >
+          {m.sectors_rename()}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0"
+          variant="destructive"
+          onClick={() =>
+            onAction({ kind: 'archive', sector, alternative: false })
+          }
+        >
+          {m.sectors_archive()}
+        </DropdownMenuItem>
+      </RowActionsMenu>
+    </RowActions>
+  );
+}
+
 export function SectorRegistry({ ministryId }: SectorRegistryProps) {
   const queryClient = useQueryClient();
   const sectors = useSectorList({ ministryId });
@@ -115,68 +147,19 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
           items={sectors.data?.sectors ?? []}
           isLoading={sectors.isPending}
           rowId={({ item }) => item.id}
-          renderCell={({ item }) => (
-            <span data-testid="sector-name">{item.name}</span>
-          )}
+          renderCell={({ item, column }) =>
+            column.id === 'actions' ? (
+              <SectorActions sector={item} onAction={setDialog} />
+            ) : (
+              <span data-testid="sector-name">{item.name}</span>
+            )
+          }
           renderMobileCard={({ item }) => (
             <div className="flex items-center justify-between gap-2">
               <span data-testid="sector-name" className="text-sm">
                 {item.name}
               </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={m.sectors_rename_label({ name: item.name })}
-                  onClick={() => setDialog({ kind: 'rename', sector: item })}
-                >
-                  {m.sectors_rename()}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={m.sectors_archive_label({ name: item.name })}
-                  onClick={() =>
-                    setDialog({
-                      kind: 'archive',
-                      sector: item,
-                      alternative: false,
-                    })
-                  }
-                >
-                  {m.sectors_archive()}
-                </Button>
-              </div>
-            </div>
-          )}
-          rowActions={({ item }) => (
-            <div className="flex w-full justify-end gap-2 max-md:hidden">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={m.sectors_rename_label({ name: item.name })}
-                onClick={() => setDialog({ kind: 'rename', sector: item })}
-              >
-                {m.sectors_rename()}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={m.sectors_archive_label({ name: item.name })}
-                onClick={() =>
-                  setDialog({
-                    kind: 'archive',
-                    sector: item,
-                    alternative: false,
-                  })
-                }
-              >
-                {m.sectors_archive()}
-              </Button>
+              <SectorActions sector={item} onAction={setDialog} />
             </div>
           )}
           emptyContent={

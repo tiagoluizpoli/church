@@ -239,8 +239,8 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
     .getByTestId('planning-events-list')
     .getByTestId('revealed-event-row')
     .getByRole('link', {
-      name: m.cycle_review_edit_day(
-        { title: 'Three-day retreat' },
+      name: m.row_actions_view_label(
+        { name: 'Three-day retreat' },
         { locale: 'pt-BR' },
       ),
     })
@@ -269,8 +269,8 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
     .getByTestId('planning-events-list')
     .getByTestId('revealed-event-row')
     .getByRole('link', {
-      name: m.cycle_review_edit_day(
-        { title: 'Discarded draft' },
+      name: m.row_actions_view_label(
+        { name: 'Discarded draft' },
         { locale: 'pt-BR' },
       ),
     })
@@ -325,7 +325,7 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
   // Closing the failed overlap attempt returns to the cycles list (the
   // dialog's own URL is /new); re-select the original cycle to send it.
   await expect(page).toHaveURL(/\/cycles\/?$/);
-  await page.getByRole('link', { name: `Abrir ${month.cycleName}` }).click();
+  await page.getByRole('link', { name: `Ver ${month.cycleName}` }).click();
   await expect(page.getByTestId('selected-cycle-name')).toHaveText(
     month.cycleName,
   );
@@ -363,8 +363,8 @@ test('church admin can plan, review, and send a cycle while volunteers stay hidd
   await expect(page.getByTestId('open-template-library-button')).toHaveCount(0);
   await expect(
     page.getByRole('link', {
-      name: m.cycle_review_edit_day(
-        { title: 'Three-day retreat' },
+      name: m.row_actions_view_label(
+        { name: 'Three-day retreat' },
         { locale: 'pt-BR' },
       ),
     }),

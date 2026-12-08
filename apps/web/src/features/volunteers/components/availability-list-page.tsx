@@ -5,9 +5,10 @@ import { Link } from '@tanstack/react-router';
 import { CircleCheck } from 'lucide-react';
 import { CheckDeadline } from './check-deadline';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Pending } from '@/components/ui/pending';
@@ -44,8 +45,6 @@ function SentNow() {
 interface CheckOnDayProps extends CheckProps {
   churchDay: CalendarDay;
 }
-
-const ACTION_SIZE = 'min-h-11 min-w-11 md:min-h-0 md:min-w-0';
 
 function titleOf(check: Check): string {
   return `${check.ministryName} · ${check.cycleName}`;
@@ -89,30 +88,25 @@ function StateBadge({ check }: CheckProps) {
   );
 }
 
+/** The eye opens the check; its name says whether it is to answer or to review, the Pendente badge flags it. */
 function CheckAction({ check }: CheckProps) {
-  const confirmed = check.state === 'confirmed';
   const name = titleOf(check);
   return (
-    <div className="flex justify-end max-md:ml-auto md:w-full">
-      <Link
-        to="/app/availability/$checkId"
-        params={{ checkId: check.id }}
-        aria-label={
-          confirmed
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={
+          check.state === 'confirmed'
             ? m.availability_list_review_label({ name })
             : m.availability_list_answer_label({ name })
         }
-        className={buttonVariants({
-          variant: confirmed ? 'outline' : 'default',
-          size: 'xs',
-          className: ACTION_SIZE,
-        })}
-      >
-        {confirmed
-          ? m.availability_list_review()
-          : m.availability_list_answer()}
-      </Link>
-    </div>
+        render={
+          <Link
+            to="/app/availability/$checkId"
+            params={{ checkId: check.id }}
+          />
+        }
+      />
+    </RowActions>
   );
 }
 

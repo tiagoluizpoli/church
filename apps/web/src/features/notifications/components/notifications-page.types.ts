@@ -20,14 +20,14 @@ export interface NotificationItemProps {
 
 export interface NotificationRowButtonsProps extends NotificationItemProps {
   expanded: boolean;
-  isMarkingRead: boolean;
   onToggle: () => void;
-  /** Gets the clicked button, so focus can move once it goes away. */
-  onMarkRead: (button: HTMLElement) => void;
+  /** Opens the target and marks the row read: the eye. */
+  onOpen: () => void;
+  /** Gets the row's actions, so focus can move to the eye once the menu goes away. */
+  onMarkRead: (actions: HTMLElement) => void;
 }
 
-export interface NotificationOpenAreaProps extends NotificationItemProps {
-  onOpen: () => void;
+export interface NotificationTextProps extends NotificationItemProps {
   className?: string;
   children: ReactNode;
 }
@@ -48,8 +48,8 @@ export interface NotificationLoadStateProps {
 
 export interface MarkReadFromInput {
   item: NotificationInboxItem;
-  /** The "Marcar como lida" button pressed; focus leaves it once the row is read. */
-  button: HTMLElement;
+  /** The row's actions; once the row is read and its ⋯ menu goes, focus moves to the eye. */
+  actions: HTMLElement;
 }
 
 /** A row whose open action takes focus once the server has marked it read. */

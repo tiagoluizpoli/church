@@ -7,6 +7,7 @@ import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.sc
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
+import { chooseRowAction } from '@/tests/setup/row-actions-menu';
 
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
@@ -203,11 +204,11 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
     renderRoles();
     await roleRows();
 
-    await user.click(
-      screen.getAllByRole('button', {
-        name: m.ministry_roles_rename_named({ name: 'Singer' }),
-      })[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'Singer',
+      action: m.ministry_roles_rename(),
+    });
     const dialog = await screen.findByRole('dialog');
     const input = within(dialog).getByLabelText(m.ministries_name_label());
     expect(input).toHaveValue('Singer');
@@ -233,11 +234,11 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
     renderRoles();
     await roleRows();
 
-    await user.click(
-      screen.getAllByRole('button', {
-        name: m.ministry_roles_archive_named({ name: 'Singer' }),
-      })[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'Singer',
+      action: m.ministry_roles_archive(),
+    });
     const dialog = await screen.findByRole('alertdialog');
     expect(
       within(dialog).getByText(m.ministry_roles_archive_description()),
@@ -284,11 +285,11 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
     renderRoles();
     await roleRows();
 
-    await user.click(
-      screen.getAllByRole('button', {
-        name: m.ministry_roles_archive_named({ name: 'Singer' }),
-      })[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'Singer',
+      action: m.ministry_roles_archive(),
+    });
     const dialog = await screen.findByRole('alertdialog');
     await user.click(
       within(dialog).getByRole('button', {

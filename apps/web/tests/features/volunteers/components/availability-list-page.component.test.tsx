@@ -213,7 +213,7 @@ describe('Availability checks list', () => {
           name: 'Infantil · Outubro 2026',
         }),
       }),
-    ).toHaveTextContent(m.availability_list_answer());
+    ).toHaveTextContent('');
     expect(
       within(rows[2]).getByText(m.availability_list_available_all()),
     ).toHaveClass('text-muted-foreground');
@@ -223,7 +223,7 @@ describe('Availability checks list', () => {
           name: 'Louvor · Outubro 2026',
         }),
       }),
-    ).toHaveTextContent(m.availability_list_review());
+    ).toHaveTextContent('');
   });
 
   it.each([

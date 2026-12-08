@@ -168,6 +168,18 @@ async function desktopRow(title: string) {
   return row;
 }
 
+/** Opens a desktop row's ⋯ menu and picks "Marcar como lida". */
+async function markReadFromMenu(row: HTMLElement, title: string) {
+  await userEvent.click(
+    within(row).getByRole('button', {
+      name: m.row_actions_menu_label({ name: title }),
+    }),
+  );
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: m.notification_mark_read() }),
+  );
+}
+
 describe('Notifications page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -210,14 +222,16 @@ describe('Notifications page', () => {
     expect(getNotifications).toHaveBeenCalledWith();
   });
 
-  it('marks a row read and goes to its target on a click', async () => {
+  it('marks a row read and goes to its target with the eye', async () => {
     getNotifications.mockResolvedValue(page([updated, invitation]));
     const { router } = renderPage();
 
     const row = await desktopRow('Você foi convidado para Recepção');
     await userEvent.click(
       within(row).getByRole('button', {
-        name: /Você foi convidado para Recepção/,
+        name: m.row_actions_view_label({
+          name: 'Você foi convidado para Recepção',
+        }),
       }),
     );
 
@@ -289,19 +303,20 @@ describe('Notifications page', () => {
     getNotifications.mockResolvedValue(page([updated, added]));
     renderPage();
 
+    // A read row has nothing for the menu: the eye alone.
     expect(
       within(await desktopRow('Você agora faz parte de Mídia')).queryByRole(
         'button',
-        { name: m.notification_mark_read() },
-      ),
-    ).not.toBeInTheDocument();
-    await userEvent.click(
-      within(await desktopRow('Escala de Louvor atualizada')).getByRole(
-        'button',
         {
-          name: m.notification_mark_read(),
+          name: m.row_actions_menu_label({
+            name: 'Você agora faz parte de Mídia',
+          }),
         },
       ),
+    ).not.toBeInTheDocument();
+    await markReadFromMenu(
+      await desktopRow('Escala de Louvor atualizada'),
+      'Escala de Louvor atualizada',
     );
 
     expect(markNotificationRead).toHaveBeenCalledWith('updated');
@@ -309,7 +324,11 @@ describe('Notifications page', () => {
       expect(
         within(
           screen.getByRole('grid', { name: m.notification_inbox_title() }),
-        ).queryByRole('button', { name: m.notification_mark_read() }),
+        ).queryByRole('button', {
+          name: m.row_actions_menu_label({
+            name: 'Escala de Louvor atualizada',
+          }),
+        }),
       ).not.toBeInTheDocument(),
     );
   });
@@ -399,9 +418,22 @@ describe('Notifications page', () => {
       .find((item) =>
         within(item).queryByText('Você agora faz parte de Mídia'),
       );
+    // A read card keeps its eye, without the ⋯ menu.
+    const readFooter = within(readCard as HTMLElement).getByRole('group', {
+      name: m.notification_column_actions(),
+    });
     expect(
-      within(readCard as HTMLElement).queryByRole('group', {
-        name: m.notification_column_actions(),
+      within(readFooter).getByRole('button', {
+        name: m.row_actions_view_label({
+          name: 'Você agora faz parte de Mídia',
+        }),
+      }),
+    ).toBeVisible();
+    expect(
+      within(readFooter).queryByRole('button', {
+        name: m.row_actions_menu_label({
+          name: 'Você agora faz parte de Mídia',
+        }),
       }),
     ).not.toBeInTheDocument();
   });
@@ -423,30 +455,28 @@ describe('Notifications page', () => {
     expect(markNotificationRead).toHaveBeenCalledWith('updated');
   });
 
-  it('moves focus to the row\'s open action once "Marcar como lida" goes away', async () => {
+  it('moves focus to the row\'s eye once its ⋯ menu goes with "Marcar como lida"', async () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderPage();
 
-    const markRead = within(
+    await markReadFromMenu(
       await desktopRow('Você foi convidado para Recepção'),
-    ).getByRole('button', { name: m.notification_mark_read() });
-    await userEvent.click(markRead);
+      'Você foi convidado para Recepção',
+    );
 
     await waitFor(() =>
       expect(document.activeElement).toHaveAccessibleName(
-        /Você foi convidado para Recepção/,
+        m.row_actions_view_label({ name: 'Você foi convidado para Recepção' }),
       ),
     );
   });
 
-  it('separates the title, summary and tag in what the open action says', async () => {
+  it('separates the title, summary and tag in what the row says', async () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderPage();
 
     const row = await desktopRow('Você foi convidado para Recepção');
-    expect(
-      within(row).getByRole('button', { name: /Você foi convidado/ }),
-    ).toHaveAccessibleName(
+    expect(within(row).getByRole('rowheader')).toHaveAccessibleName(
       `${m.notification_unread_badge()}: Você foi convidado para Recepção. ${m.notification_ministry_invitation_body({ ministryName: 'Recepção' })} ${m.notification_action_accept()}`,
     );
   });
@@ -620,11 +650,9 @@ describe('Notifications page', () => {
       getNotifications.mockResolvedValue(page([updated, invitation]));
       const { queryClient } = renderPage('?unread=true');
 
-      await userEvent.click(
-        within(await desktopRow('Escala de Louvor atualizada')).getByRole(
-          'button',
-          { name: m.notification_mark_read() },
-        ),
+      await markReadFromMenu(
+        await desktopRow('Escala de Louvor atualizada'),
+        'Escala de Louvor atualizada',
       );
       expect(markNotificationRead).toHaveBeenCalledWith('updated');
 
@@ -638,7 +666,9 @@ describe('Notifications page', () => {
       expect(kept).toHaveClass('opacity-60');
       expect(
         within(kept).queryByRole('button', {
-          name: m.notification_mark_read(),
+          name: m.row_actions_menu_label({
+            name: 'Escala de Louvor atualizada',
+          }),
         }),
       ).not.toBeInTheDocument();
       expect(

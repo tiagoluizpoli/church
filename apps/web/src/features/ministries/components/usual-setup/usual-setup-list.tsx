@@ -7,8 +7,9 @@ import {
   formatWeekday,
   type UsualSetupBlock,
 } from './usual-setup.utils';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
   GROUP_INDENT,
@@ -218,21 +219,20 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
           rowActions={({ item }) => {
             if (item.kind === 'group') return null;
             return (
-              <div className="flex w-full justify-end gap-2 max-md:hidden">
-                <Link
-                  to="/app/ministries/$ministryId/usual-setup/$blockId"
-                  params={{
-                    ministryId,
-                    blockId: item.leaf.sourceTemplateTimeBlockId,
-                  }}
-                  aria-label={m.ministries_open_label({
-                    name: item.leaf.label,
-                  })}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  {m.ministries_open()}
-                </Link>
-              </div>
+              <RowActions className="max-md:hidden md:w-full">
+                <RowViewAction
+                  label={m.row_actions_view_label({ name: item.leaf.label })}
+                  render={
+                    <Link
+                      to="/app/ministries/$ministryId/usual-setup/$blockId"
+                      params={{
+                        ministryId,
+                        blockId: item.leaf.sourceTemplateTimeBlockId,
+                      }}
+                    />
+                  }
+                />
+              </RowActions>
             );
           }}
         />

@@ -11,8 +11,9 @@ import { suggestCycleName, toCyclesTableRow } from './planning-admin.utils';
 import { useCycleListNext } from './planning-admin-context';
 import { RetryAlert } from './retry-alert';
 import { DatePickerField } from '@/components/date-picker-field';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
@@ -104,18 +105,12 @@ function CycleStatus({ state, isRunning }: CyclesTableRow) {
 
 function OpenAction({ id, name }: CyclesTableRow) {
   return (
-    <Link
-      to="/app/cycles/$cycleId"
-      params={{ cycleId: id }}
-      aria-label={m.cycles_open_label({ name })}
-      className={buttonVariants({
-        variant: 'outline',
-        size: 'xs',
-        className: ACTION_SIZE,
-      })}
-    >
-      {m.cycles_open()}
-    </Link>
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={m.row_actions_view_label({ name })}
+        render={<Link to="/app/cycles/$cycleId" params={{ cycleId: id }} />}
+      />
+    </RowActions>
   );
 }
 
@@ -433,9 +428,7 @@ export function CycleListCard({
                     </p>
                     <CycleStatus {...item} />
                   </div>
-                  <div className="ml-auto">
-                    <OpenAction {...item} />
-                  </div>
+                  <OpenAction {...item} />
                 </div>
               )}
             />

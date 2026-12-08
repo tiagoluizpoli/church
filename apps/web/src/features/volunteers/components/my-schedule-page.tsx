@@ -45,6 +45,7 @@ import {
 import { BackgroundRefreshIndicator } from './background-refresh-indicator';
 import { MyScheduleOfflineBanner } from './my-schedule-offline-banner';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -269,24 +270,21 @@ interface OpenAssignmentProps extends RowContext {
 function OpenAssignment({ row, timeZone }: OpenAssignmentProps) {
   const { assignment } = row;
   return (
-    <div className="flex justify-end max-md:ml-auto md:w-full">
-      <Link
-        to="/app/my-schedule/$assignmentId"
-        params={{ assignmentId: assignment.assignmentId }}
-        aria-label={m.my_schedule_open_label({
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={m.my_schedule_open_label({
           event: assignment.eventTitle,
           day: row.date,
           time: assignmentTimeRange({ assignment, timeZone }),
         })}
-        className={buttonVariants({
-          variant: 'outline',
-          size: 'xs',
-          className: ACTION_SIZE,
-        })}
-      >
-        {m.schedules_open()}
-      </Link>
-    </div>
+        render={
+          <Link
+            to="/app/my-schedule/$assignmentId"
+            params={{ assignmentId: assignment.assignmentId }}
+          />
+        }
+      />
+    </RowActions>
   );
 }
 

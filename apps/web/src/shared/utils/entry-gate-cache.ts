@@ -18,15 +18,14 @@ export const ACTIVE_CHURCH_STATUS_QUERY_KEY = [
   'status',
 ] as const;
 
-/** The session, reused within the window. A failed call says nothing about who
- * is signed in, so it throws instead of looking like "no session"; a missing
- * session is never kept, so signing in is seen at once. */
-export async function getCachedSession({
-  queryClient,
-}: EntryGateInput): Promise<Session> {
-  const session = await queryClient.fetchQuery({
+/** How the entry gate reads the session. The account menu reads it through
+ * this too, so a page load asks the server once, not once per reader. A failed
+ * call says nothing about who is signed in, so it throws instead of looking
+ * like "no session". */
+export function sessionQuery() {
+  return queryOptions({
     queryKey: SESSION_QUERY_KEY,
-    queryFn: async () => {
+    queryFn: async (): Promise<Session> => {
       const fresh = await authClient.getSession().catch((error: unknown) => {
         throw new OutageError({ cause: error });
       });
@@ -39,6 +38,14 @@ export async function getCachedSession({
     // Fail fast: an outage must reach the reconnecting state, not retry behind the guard.
     retry: false,
   });
+}
+
+/** The session, reused within the window. A missing session is never kept, so
+ * signing in is seen at once. */
+export async function getCachedSession({
+  queryClient,
+}: EntryGateInput): Promise<Session> {
+  const session = await queryClient.fetchQuery(sessionQuery());
   if (!session.data) queryClient.removeQueries({ queryKey: SESSION_QUERY_KEY });
   return session;
 }

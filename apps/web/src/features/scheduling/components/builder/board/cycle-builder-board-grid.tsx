@@ -9,10 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import type {
-  PickerVolunteer,
-  SuggestedVolunteer,
-} from '../../../utils/builder/cycle-builder-candidate.types';
 import {
   dateLabel,
   eventTimeBlocksOnDay,
@@ -75,9 +71,6 @@ function BoardEmptyState({ isFiltered, onClearFilters }: BoardEmptyStateProps) {
   );
 }
 
-const NO_SUGGESTIONS: SuggestedVolunteer[] = [];
-const NO_CANDIDATES: PickerVolunteer[] = [];
-
 /**
  * One role cell, memoised: a focus, a picker or a write re-renders only the
  * cells whose props changed, never the whole board.
@@ -90,7 +83,6 @@ const BoardCell = memo(function BoardCell({
   eventTitle,
   date,
   timeZone,
-  cellDerived,
   failedWrites,
   selectedVolunteerId,
   selectedVolunteerName,
@@ -136,11 +128,6 @@ const BoardCell = memo(function BoardCell({
       displayRoleLabel={roleName}
       peopleNeeded={requirement.peopleNeeded}
       assignments={assignments}
-      pickerVolunteers={cellDerived?.candidates ?? NO_CANDIDATES}
-      suggestions={cellDerived?.recommendations.safe ?? NO_SUGGESTIONS}
-      needsResponseSuggestions={
-        cellDerived?.recommendations.needsResponse ?? NO_SUGGESTIONS
-      }
       eventTimeBlockLabel={eventTimeBlockLabel}
       selectedVolunteerId={selectedVolunteerId}
       selectedVolunteerName={selectedVolunteerName}
@@ -173,7 +160,6 @@ export function CycleBuilderBoardGrid({
   timeZone,
   columns,
   eventsForDate,
-  cellDerivedByKey,
   failedWritesByCell,
   selectedVolunteerId,
   selectedVolunteerName,
@@ -449,9 +435,6 @@ export function CycleBuilderBoardGrid({
                                                   eventTitle={event.title}
                                                   date={date}
                                                   timeZone={timeZone}
-                                                  cellDerived={cellDerivedByKey.get(
-                                                    key,
-                                                  )}
                                                   failedWrites={failedWritesByCell.get(
                                                     key,
                                                   )}

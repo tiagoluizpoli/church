@@ -11,16 +11,14 @@ import type {
 import {
   assignableFits,
   assignedVolunteerIdsForShift,
-  buildCellDerivedIndex,
   buildShiftAssignmentIndex,
   candidates,
   recommendations,
 } from '@/features/scheduling/utils/builder/cycle-builder-assignment-index.utils';
-import { focusKey } from '@/features/scheduling/utils/builder/cycle-builder-shift-lookup.utils';
 
 /**
- * The four functions that decide *who a leader is offered* — `candidates()`,
- * `recommendations()`, `assignableFits()` and `buildCellDerivedIndex()` — had
+ * The three functions that decide *who a leader is offered* — `candidates()`,
+ * `recommendations()` and `assignableFits()` — had
  * no direct coverage: they were only ever exercised by mounting the whole
  * board. That is exactly the arrangement that let B-2's qualification
  * regression ship twice, because the picker and dialog tests hand-built
@@ -619,8 +617,8 @@ describe('assignableFits', () => {
   });
 });
 
-describe('buildCellDerivedIndex', () => {
-  it('derives one entry per shift×role requirement, keyed the way cells look them up', () => {
+describe('ranking per shift×role', () => {
+  it('ranks each Role of one shift on its own', () => {
     const eligibleVolunteers = [
       makeEligible({
         volunteerId: 'ana',
@@ -633,72 +631,47 @@ describe('buildCellDerivedIndex', () => {
         qualifiedRoleIds: ['role-2'],
       }),
     ];
+    const shift = makeShift({
+      shiftId: 'shift-1',
+      requirements: [
+        {
+          id: 'requirement-role-1',
+          roleId: 'role-1',
+          sectorName: 'Main',
+          peopleNeeded: 1,
+        },
+        {
+          id: 'requirement-role-2',
+          roleId: 'role-2',
+          sectorName: 'Main',
+          peopleNeeded: 1,
+        },
+      ],
+      eligibleVolunteers,
+    });
     const data = makeData({
       events: [
         makeEvent({
-          eventTimeBlocks: [
-            makeEventTimeBlock({
-              shifts: [
-                makeShift({
-                  shiftId: 'shift-1',
-                  requirements: [
-                    {
-                      id: 'requirement-role-1',
-                      roleId: 'role-1',
-                      sectorName: 'Main',
-                      peopleNeeded: 1,
-                    },
-                    {
-                      id: 'requirement-role-2',
-                      roleId: 'role-2',
-                      sectorName: 'Main',
-                      peopleNeeded: 1,
-                    },
-                  ],
-                  eligibleVolunteers,
-                }),
-              ],
-            }),
-          ],
+          eventTimeBlocks: [makeEventTimeBlock({ shifts: [shift] })],
         }),
       ],
     });
+    const index = indexFor(data);
 
-    const derived = buildCellDerivedIndex({ data, index: indexFor(data) });
-
-    expect([...derived.keys()].sort()).toEqual(
-      [
-        focusKey({ shiftRequirementId: 'requirement-role-1' }),
-        focusKey({ shiftRequirementId: 'requirement-role-2' }),
-      ].sort(),
-    );
     // Per-role, not per-shift: Diego is unqualified for Sound so he is listed
     // but never recommended there, while for Vocals he is a safe pick.
-    const sound = derived.get(
-      focusKey({ shiftRequirementId: 'requirement-role-1' }),
-    );
-    const vocals = derived.get(
-      focusKey({ shiftRequirementId: 'requirement-role-2' }),
-    );
-    expect(sound?.candidates.map((row) => row.id)).toEqual(['ana']);
-    expect(sound?.recommendations.safe.map((row) => row.id)).toEqual(['ana']);
-    expect(vocals?.recommendations.safe.map((row) => row.id)).toEqual([
-      'ana',
-      'diego',
-    ]);
-  });
-
-  it('skips shifts that declare no requirements', () => {
-    const data = makeData({
-      events: [
-        makeEvent({
-          eventTimeBlocks: [
-            makeEventTimeBlock({ shifts: [makeShift({ requirements: [] })] }),
-          ],
-        }),
-      ],
-    });
-
-    expect(buildCellDerivedIndex({ data, index: indexFor(data) }).size).toBe(0);
+    expect(
+      candidates({ shift, roleId: 'role-1', index }).map((row) => row.id),
+    ).toEqual(['ana']);
+    expect(
+      recommendations({ shift, roleId: 'role-1', index }).safe.map(
+        (row) => row.id,
+      ),
+    ).toEqual(['ana']);
+    expect(
+      recommendations({ shift, roleId: 'role-2', index }).safe.map(
+        (row) => row.id,
+      ),
+    ).toEqual(['ana', 'diego']);
   });
 });

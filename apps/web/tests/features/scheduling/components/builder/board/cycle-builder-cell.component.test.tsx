@@ -12,11 +12,13 @@ import {
   it,
   vi,
 } from 'vitest';
+import { BoardPickerIndexContext } from '@/features/scheduling/components/builder/assignment/assignment-picker-index';
 import { CycleBuilderCell } from '@/features/scheduling/components/builder/board/cycle-builder-cell';
 import type {
   CycleBuilderAssignment,
   CycleBuilderShiftSummary,
 } from '@/features/scheduling/hooks/use-cycle-builder';
+import type { ShiftAssignmentIndex } from '@/features/scheduling/utils/builder/cycle-builder-assignment-index.utils';
 import { renderWithProviders } from '@/tests/setup/render';
 
 beforeEachLocale(() => {
@@ -93,43 +95,35 @@ const assignments: CycleBuilderAssignment[] = [
   },
 ];
 
+/** Nobody serves anywhere else yet: the pickers rank from the Shift's own rows. */
+const NO_WORKLOAD: ShiftAssignmentIndex = {
+  workload: new Map(),
+  activeAssignmentsByVolunteerId: new Map(),
+  timeZone: 'UTC',
+};
+
 function renderCell(
   overrides: Partial<ComponentProps<typeof CycleBuilderCell>> = {},
 ) {
   return renderWithProviders(
     <DndContext>
-      <CycleBuilderCell
-        shift={shift}
-        shiftRequirementId="requirement-role-1"
-        roleId="role-1"
-        roleLabel="Greeter"
-        peopleNeeded={2}
-        assignments={[]}
-        pickerVolunteers={[
-          {
-            id: 'volunteer-1',
-            name: 'Grace Hopper',
-            availabilityStatus: 'available',
-            alreadyAssignedCount: 0,
-          },
-        ]}
-        suggestions={[
-          {
-            id: 'volunteer-1',
-            name: 'Grace Hopper',
-            status: 'available',
-            workloadCount: 0,
-          },
-        ]}
-        needsResponseSuggestions={[]}
-        eventTimeBlockLabel="Morning service"
-        railIsBeside
-        onFocus={vi.fn()}
-        onToggleFocus={vi.fn()}
-        onSelect={vi.fn()}
-        onRemove={vi.fn()}
-        {...overrides}
-      />
+      <BoardPickerIndexContext.Provider value={NO_WORKLOAD}>
+        <CycleBuilderCell
+          shift={shift}
+          shiftRequirementId="requirement-role-1"
+          roleId="role-1"
+          roleLabel="Greeter"
+          peopleNeeded={2}
+          assignments={[]}
+          eventTimeBlockLabel="Morning service"
+          railIsBeside
+          onFocus={vi.fn()}
+          onToggleFocus={vi.fn()}
+          onSelect={vi.fn()}
+          onRemove={vi.fn()}
+          {...overrides}
+        />
+      </BoardPickerIndexContext.Provider>
     </DndContext>,
   );
 }
@@ -287,7 +281,6 @@ describe('CycleBuilderCell', () => {
       shift: { ...shift, eligibleVolunteers: [] },
       roleLabel: 'Main · Greeter',
       displayRoleLabel: 'Greeter',
-      pickerVolunteers: [],
     });
 
     expect(screen.getByText('No one holds Greeter')).toBeVisible();
@@ -358,7 +351,15 @@ describe('CycleBuilderCell', () => {
   it('shows prototype-style recommendations only after Add is clicked', async () => {
     const user = userEvent.setup();
     const focus = vi.spyOn(HTMLInputElement.prototype, 'focus');
-    renderCell();
+    renderCell({
+      shift: {
+        ...shift,
+        eligibleVolunteers: [
+          { ...shift.eligibleVolunteers[0], qualifiedRoleIds: ['role-1'] },
+          shift.eligibleVolunteers[1],
+        ],
+      },
+    });
 
     expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add' }));
@@ -590,6 +591,62 @@ describe('CycleBuilderCell', () => {
     const unassign = screen.getByRole('button', { name: 'Unassign' });
     expect(unassign).toHaveClass('border-destructive/40');
     expect(unassign).not.toHaveClass('w-full');
+  });
+
+  it("announces a chip's picker and returns focus to the chip when it closes", async () => {
+    const user = userEvent.setup();
+    renderCell({ assignments: [assignments[0]] });
+    const chip = screen.getByTestId('assignment-chip');
+    expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(chip);
+
+    const picker = await screen.findByRole('dialog');
+    expect(picker).toHaveAttribute('data-testid', 'assignment-picker');
+    expect(screen.getByTestId('assignment-chip')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search volunteers')).toHaveFocus(),
+    );
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('assignment-picker')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('assignment-chip')).toHaveFocus(),
+    );
+    expect(screen.getByTestId('assignment-chip')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('leaves focus where an outside click put it when a chip picker closes', async () => {
+    const user = userEvent.setup();
+    renderCell({ assignments: [assignments[0]] });
+    await user.click(screen.getByTestId('assignment-chip'));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search volunteers')).toHaveFocus(),
+    );
+    const roleButton = screen.getByTestId(
+      'cycle-requirement-focus-requirement-role-1',
+    );
+
+    await user.click(roleButton);
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('assignment-picker')).not.toBeInTheDocument(),
+    );
+    expect(roleButton).toHaveFocus();
+    expect(screen.getByTestId('assignment-chip')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 
   describe('Leader badge (issue #49 end-to-end)', () => {

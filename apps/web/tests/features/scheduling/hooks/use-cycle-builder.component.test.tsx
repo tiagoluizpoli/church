@@ -63,6 +63,20 @@ function makeCycleBuilderData(): GetCycleBuilderData200 {
       endDate: '2026-08-31',
     },
     roles: [{ id: 'role-1', name: 'Sound' }],
+    volunteers: [
+      {
+        volunteerId: 'ana',
+        volunteerName: 'Ana',
+        qualifiedRoleIds: ['role-1'],
+        ministryAccessLevel: 'volunteer',
+      },
+      {
+        volunteerId: 'bruno',
+        volunteerName: 'Bruno',
+        qualifiedRoleIds: ['role-1'],
+        ministryAccessLevel: 'leader',
+      },
+    ],
     events: [
       {
         participation: {
@@ -123,19 +137,13 @@ function makeCycleBuilderData(): GetCycleBuilderData200 {
                 eligibleVolunteers: [
                   {
                     volunteerId: 'ana',
-                    volunteerName: 'Ana',
                     answerState: 'available',
                     conflict: null,
-                    qualifiedRoleIds: ['role-1'],
-                    ministryAccessLevel: 'volunteer',
                   },
                   {
                     volunteerId: 'bruno',
-                    volunteerName: 'Bruno',
                     answerState: 'available',
                     conflict: null,
-                    qualifiedRoleIds: ['role-1'],
-                    ministryAccessLevel: 'volunteer',
                   },
                 ],
               },
@@ -199,6 +207,51 @@ function StaffingBoard() {
     </>
   );
 }
+
+describe('useCycleBuilder read model', () => {
+  it("joins each Shift's eligible rows with the board's Volunteer table", async () => {
+    const data = makeCycleBuilderData();
+    const shift = data.events[0]?.eventTimeBlocks[0]?.shifts[0];
+    if (!shift) throw new Error('fixture has no shift');
+    shift.eligibleVolunteers[1] = {
+      volunteerId: 'bruno',
+      answerState: 'unavailable',
+      conflict: null,
+      lastServedAt: '2026-06-28T09:00:00.000Z',
+    };
+    adminApiMock.getCycleBuilderData.mockResolvedValue(data);
+    const { result } = renderCycleBuilder();
+
+    await waitFor(() => expect(result.current.data).toBeDefined());
+
+    const mapped =
+      result.current.data?.events[0]?.eventTimeBlocks[0]?.shifts[0];
+    expect(mapped?.eligibleVolunteers).toEqual([
+      {
+        volunteerId: 'ana',
+        volunteerName: 'Ana',
+        answerState: 'available',
+        conflict: null,
+        qualifiedRoleIds: ['role-1'],
+        ministryAccessLevel: 'volunteer',
+      },
+      {
+        volunteerId: 'bruno',
+        volunteerName: 'Bruno',
+        answerState: 'unavailable',
+        conflict: null,
+        lastServedAt: '2026-06-28T09:00:00.000Z',
+        qualifiedRoleIds: ['role-1'],
+        ministryAccessLevel: 'leader',
+      },
+    ]);
+    expect(mapped?.eligibleVolunteerCount).toBe(2);
+    expect(mapped?.assignments[0]).toMatchObject({
+      volunteerName: 'Ana',
+      membership: { ministryAccessLevel: 'volunteer' },
+    });
+  });
+});
 
 describe('useCycleBuilder optimistic assignments', () => {
   it('updates the Vagas meter as soon as an Assignment is made', async () => {

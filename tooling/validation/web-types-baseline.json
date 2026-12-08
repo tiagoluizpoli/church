@@ -91,7 +91,6 @@
   "apps/web/src/features/scheduling/hooks/use-cycle-builder.optimistic.ts": 10,
   "apps/web/src/features/scheduling/hooks/use-volunteer-pool.ts": 5,
   "apps/web/src/features/scheduling/utils/builder/assignment-proposal.utils.ts": 13,
-  "apps/web/src/features/scheduling/utils/builder/cycle-builder-assignment-index.utils.ts": 9,
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-date.utils.ts": 15,
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-dnd.utils.ts": 5,
   "apps/web/src/features/scheduling/utils/builder/cycle-builder-fit.utils.ts": 6,

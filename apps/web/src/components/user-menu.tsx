@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -13,13 +14,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { authClient } from '@/lib/auth-client';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
+import { sessionQuery } from '@/shared/utils/entry-gate-cache';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
 export default function UserMenu() {
-  const { data: session, isPending } = authClient.useSession();
+  // The entry gate's own read: the shell never asks the server for the session again.
+  const { data: session, isPending } = useQuery(sessionQuery());
   const signOut = useSignOut();
+  const user = session?.data?.user;
 
   if (isPending) {
     return (
@@ -29,7 +32,7 @@ export default function UserMenu() {
     );
   }
 
-  if (!session) {
+  if (!user) {
     return (
       <Link to="/login">
         <Button variant="outline">{m.user_menu_sign_in()}</Button>
@@ -43,14 +46,14 @@ export default function UserMenu() {
         render={
           <button
             type="button"
-            aria-label={m.user_menu_account_label({ name: session.user.name })}
+            aria-label={m.user_menu_account_label({ name: user.name })}
             className="radius-icon flex h-9 w-9 shrink-0 items-center justify-center transition-opacity hover:opacity-80"
           />
         }
       >
         <Avatar className="size-9 rounded-md after:rounded-md">
           <AvatarFallback className="rounded-md bg-primary/12 font-medium text-primary">
-            {formatVolunteerInitials({ volunteerName: session.user.name })}
+            {formatVolunteerInitials({ volunteerName: user.name })}
           </AvatarFallback>
         </Avatar>
       </DropdownMenuTrigger>
@@ -58,10 +61,10 @@ export default function UserMenu() {
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
             <span className="font-semibold text-foreground text-sm">
-              {session.user.name}
+              {user.name}
             </span>
             <span className="font-normal text-muted-foreground text-xs">
-              {session.user.email}
+              {user.email}
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />

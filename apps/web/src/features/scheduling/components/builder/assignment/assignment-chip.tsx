@@ -24,15 +24,14 @@ export function AssignmentChip({
   volunteerMembership,
   conflictStatus,
   syncState = 'saved',
-  onClick,
   readOnly = false,
+  ...buttonProps
 }: AssignmentChipProps) {
   const isTouch = useFormControlSize() === 'touch';
   const Tag = readOnly ? 'span' : 'button';
   return (
     <Tag
-      type={readOnly ? undefined : 'button'}
-      onClick={onClick}
+      {...(readOnly ? {} : { type: 'button', ...buttonProps })}
       className={cn(
         'radius-control builder-chip inline-flex max-w-full items-center justify-between gap-1 border px-2 py-1 text-left text-xs transition-colors',
         isTouch && 'min-h-11 px-3 py-2 text-sm',

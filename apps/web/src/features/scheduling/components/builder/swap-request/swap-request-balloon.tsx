@@ -9,10 +9,11 @@ import type {
   SwapRequestNextButtonProps,
   SwapRequestSheetFlowProps,
   SwapRequestSheetProps,
+  SwapRequestTagForProps,
   SwapRequestTagProps,
   UseStepFocusInput,
 } from './swap-request-balloon.types';
-import { useSwapRequestBoard } from './swap-request-context';
+import { useSwapRequestBoard, useSwapRequests } from './swap-request-context';
 import {
   CoveringStrip,
   SwapRequestFlow,
@@ -166,8 +167,14 @@ function BalloonContent({ request, board }: BalloonContentProps) {
 
 /** The tag right after the name; above the breakpoint it anchors the request's balloon. */
 export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
+  const request = useSwapRequests().openRequestByAssignment.get(assignmentId);
+  // Only a chip with an open request follows the flow: the others stay still as a balloon moves.
+  if (!request) return null;
+  return <SwapRequestTagFor assignmentId={assignmentId} request={request} />;
+}
+
+function SwapRequestTagFor({ assignmentId, request }: SwapRequestTagForProps) {
   const {
-    openRequestByAssignment,
     selectedSwapRequestId,
     onOpenSwapRequest,
     onCloseSwapRequest,
@@ -177,20 +184,14 @@ export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
   } = useSwapRequestBoard();
   const isDesktop = useMediaQuery(SWAP_BALLOON_QUERY);
   const tagRef = useRef<HTMLButtonElement>(null);
-  const request = openRequestByAssignment.get(assignmentId);
-  const hasRequest = request !== undefined;
   // A filter can hide the chip: the board then opens the request in the sheet.
-  useEffect(
-    () => (hasRequest ? onAnchor(assignmentId) : undefined),
-    [hasRequest, assignmentId, onAnchor],
-  );
-  const isOpen = Boolean(request) && selectedSwapRequestId === request?.id;
+  useEffect(() => onAnchor(assignmentId), [assignmentId, onAnchor]);
+  const isOpen = selectedSwapRequestId === request.id;
   useEffect(() => {
     // Only as far as needed: never sideways past the cell.
     if (isOpen)
       tagRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [isOpen]);
-  if (!request) return null;
   const open = () => onOpenSwapRequest(request.id);
   if (!isDesktop) {
     return (

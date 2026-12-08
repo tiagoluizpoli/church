@@ -1,10 +1,15 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import type {
-  CycleBuilderData,
-  CycleBuilderShiftSummary,
-} from '../../hooks/use-cycle-builder';
 import { isActiveAssignment } from '../scheduling-rules';
+import type {
+  AssignableFitsInput,
+  AssignedVolunteerIdsForShiftInput,
+  BuildShiftAssignmentIndexInput,
+  ShiftAssignmentIndex,
+  ShiftRoleCandidatesInput,
+  ShiftRoleRecommendationsInput,
+  ToSuggestionInput,
+} from './cycle-builder-assignment-index.utils.types';
 import type {
   PickerVolunteer,
   ServingAssignmentContext,
@@ -24,27 +29,7 @@ import {
   shiftRoleFitForEligibleVolunteer,
 } from './cycle-builder-fit.utils';
 
-export interface ShiftAssignmentIndex {
-  /** Active assignments per volunteer across the whole cycle (FR-017). */
-  workload: Map<string, number>;
-  timeZone: string;
-  /**
-   * Every active, shift-bound assignment grouped by volunteer, each carrying the
-   * label of the shift×role it stands in. A cell only reads this for candidates
-   * it has already excluded from its own shift, so "all of this volunteer's
-   * assignments" and "their assignments *elsewhere*" are the same list there.
-   */
-  activeAssignmentsByVolunteerId: Map<string, ServingAssignmentContext[]>;
-}
-
-interface BuildShiftAssignmentIndexInput {
-  data: CycleBuilderData;
-  timeZone: string;
-}
-
-interface AssignedVolunteerIdsForShiftInput {
-  shift: CycleBuilderShiftSummary;
-}
+export type { ShiftAssignmentIndex } from './cycle-builder-assignment-index.utils.types';
 
 /**
  * The one scan of `data.assignments` the board used to run per role per shift
@@ -132,12 +117,6 @@ export function assignedVolunteerIdsForShift({
   return assignedVolunteerIds;
 }
 
-interface ShiftRoleCandidatesInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  index: ShiftAssignmentIndex;
-}
-
 export function candidates({
   shift,
   roleId,
@@ -174,17 +153,6 @@ export function candidates({
         volunteer.volunteerId,
       ),
     }));
-}
-
-interface ShiftRoleRecommendationsInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  index: ShiftAssignmentIndex;
-}
-
-interface ToSuggestionInput {
-  volunteer: CycleBuilderShiftSummary['eligibleVolunteers'][number];
-  status: SuggestedVolunteer['status'];
 }
 
 /**
@@ -242,12 +210,6 @@ export function recommendations({
         toSuggestion({ volunteer, status: volunteer.answerState }),
       ),
   };
-}
-
-interface AssignableFitsInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  excludedVolunteerIds: Set<string> | null;
 }
 
 /**

@@ -10,6 +10,8 @@ import { join } from 'node:path';
 // biome-ignore lint/style/noRestrictedImports: throwaway prototype; it must feed the templates exactly what the server builds.
 import { scheduleExportRenderPayload } from '../../apps/server/src/api/utils/schedule-export-render';
 
+// busts the CDN cache: Cloudflare keeps images for hours under one URL
+const STAMP = crypto.randomUUID().slice(0, 8);
 const ROOT = join(import.meta.dir, '../..');
 const HERE = 'prototypes/schedule-export-landscape';
 const OUT = join(ROOT, HERE, 'out');
@@ -485,7 +487,7 @@ for (const m of MINISTRIES) {
         ministry: m.id,
         layout: layout.id,
         names,
-        images: images.map((f) => `out/${f}`),
+        images: images.map((f) => `out/${f}?v=${STAMP}`),
         dims,
         namePx: Math.round(namePx * 10) / 10,
       });

@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -150,6 +151,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
           }}
           title={m.prepare_ask()}
           description={askCounts(preview.data)}
+          medium
           footer={
             <>
               <Button
@@ -172,7 +174,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
             </>
           }
         >
-          <div className="flex flex-col gap-4">
+          <div className="dialog-list-fade flex flex-col gap-4 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
             {ask.isError ? (
               <Alert variant="destructive" id={`${deadlineId}-error`}>
                 <AlertDescription>
@@ -181,7 +183,9 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
               </Alert>
             ) : null}
             {flaggedLinks.length > 0 ? (
-              <div className="flex flex-col gap-1 text-sm">{flaggedLinks}</div>
+              <div className="flex flex-col gap-1 text-sm md:grid md:grid-cols-4 md:justify-items-start md:gap-x-6">
+                {flaggedLinks}
+              </div>
             ) : null}
             {preview.data.eligibleVolunteerCount === 0 ? (
               <p role="status">{m.prepare_ask_zero_eligible()}</p>

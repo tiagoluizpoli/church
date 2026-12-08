@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -145,7 +146,7 @@ export function ApplyTemplatesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-[min(64rem,calc(100%-2rem))]">
         <DialogHeader>
           <DialogTitle>{m.cycle_apply_title()}</DialogTitle>
           <DialogDescription>
@@ -154,7 +155,7 @@ export function ApplyTemplatesDialog({
         </DialogHeader>
 
         {/* The body is the one scroll area: its lists grow inside it. */}
-        <DialogBody className="grid gap-4">
+        <DialogBody className="dialog-list-fade grid gap-4">
           {leftovers.length > 0 ? (
             <div className="space-y-2" data-testid="apply-leftovers">
               <h3 className="font-medium text-sm">
@@ -163,7 +164,7 @@ export function ApplyTemplatesDialog({
               <p className="text-muted-foreground text-sm">
                 {m.cycle_apply_leftover_description()}
               </p>
-              <ul className="space-y-2 text-sm">
+              <ul className="space-y-2 text-sm md:grid md:grid-cols-2 md:gap-2 md:space-y-0">
                 {leftovers.map((leftover) => (
                   <li
                     key={leftover.eventTimeBlockId}
@@ -225,7 +226,7 @@ export function ApplyTemplatesDialog({
               </a>
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
               {templates.map((template) => (
                 <Label
                   key={template.id}

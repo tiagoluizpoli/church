@@ -7,6 +7,7 @@ import {
   newPersonaContext,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
+import { expectLandscapeDialog } from '@/tests/fixtures/journeys/dialog-shape';
 
 const SERVER_URL = requiredE2eUrl({ variable: 'VITE_SERVER_URL' });
 const locale = { locale: 'pt-BR' } as const;
@@ -87,6 +88,7 @@ test('J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest
   await expect(impact).toContainText(
     m.event_cancel_swap_requests_one({}, locale),
   );
+  await expectLandscapeDialog({ dialog });
   const confirm = dialog.getByRole('button', {
     name: m.event_cancel_confirm({}, locale),
   });

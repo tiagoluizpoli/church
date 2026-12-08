@@ -97,6 +97,7 @@ export function AddToMinistryDialog({
         onOpenChange={(next) => (next ? setOpen(true) : close())}
         title={m.people_add_to_ministry_title({ name: personName })}
         description={m.ministry_add_member_description()}
+        wide
         closeDisabled={add.isPending}
         footer={
           <>

@@ -91,6 +91,7 @@ export function EditRolesDialog({
       onOpenChange={onOpenChange}
       title={m.people_edit_roles_title(names)}
       description={m.people_edit_roles_description({ name: personName })}
+      medium
       closeDisabled={pending}
       footer={
         <>

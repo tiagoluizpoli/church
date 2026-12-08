@@ -1,0 +1,9 @@
+/* The upcoming Assignments that block a change (DESIGN.md, Dialog): loaded with the alert, out of
+   the entry stylesheet's budget. A long list scrolls inside a fixed height on a desktop, so the
+   dialog it sits in stays landscape. */
+@media (min-width: 48rem) {
+  .upcoming-assignments {
+    max-height: 10rem;
+    overflow-y: auto;
+  }
+}

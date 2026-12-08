@@ -4,6 +4,7 @@ import {
   newPersonaContext,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
+import { expectLandscapeDialog } from '@/tests/fixtures/journeys/dialog-shape';
 import { fetchJson } from '@/tests/fixtures/journeys/identity-actions';
 import { loadPeopleJourney } from '@/tests/fixtures/journeys/people-journey';
 
@@ -65,6 +66,7 @@ test.describe('J2 — maintain People after joining', () => {
     await expect(
       dialog.getByRole('checkbox', { name: worship.roles.vocals.name }),
     ).toBeChecked();
+    await expectLandscapeDialog({ dialog });
     await dialog
       .getByRole('checkbox', { name: worship.roles.guitar.name })
       .check();
@@ -140,6 +142,7 @@ test.describe('J2 — maintain People after joining', () => {
     await expect(
       dialog.getByRole('radio', { name: newcomer.name }),
     ).toBeChecked();
+    await expectLandscapeDialog({ dialog });
     await dialog
       .getByRole('checkbox', { name: worship.roles.guitar.name, exact: true })
       .click();

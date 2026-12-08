@@ -119,7 +119,8 @@ export function ChangeMinistryAccessDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <DialogContent showCloseButton={false}>
+      {/* As wide as Editar funções: the Roles a demotion asks for wrap landscape. */}
+      <DialogContent showCloseButton={false} className="sm:max-w-2xl">
         <form onSubmit={save} className="space-y-4">
           <DialogHeader>
             <DialogTitle>

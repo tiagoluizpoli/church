@@ -62,7 +62,11 @@ function RootComponent() {
       </ThemeProvider>
       {devtools ? (
         <>
-          <TanStackRouterDevtools position="bottom-left" />
+          {/* Bottom-right, left of the Query logo: bottom-left would cover the sidebar's collapse toggle. */}
+          <TanStackRouterDevtools
+            position="bottom-right"
+            toggleButtonProps={{ style: { right: '4.5rem' } }}
+          />
           <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         </>
       ) : null}

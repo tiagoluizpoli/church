@@ -1,6 +1,23 @@
-import { ministryInvitation, outboxMessage } from '@church/db';
+import {
+  ministryInvitation,
+  notification,
+  outboxInvitationSubject,
+  outboxMessage,
+} from '@church/db';
 import { fromDate, toDate } from '@church/time';
-import { and, asc, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { ChurchId } from '../../domain/branded-ids';
 import type {
   EmailDestination,
@@ -11,6 +28,7 @@ import type {
   ChannelOutcomes,
   ChurchBootstrapOutboxMessage,
   ClaimPendingOutboxMessagesInput,
+  DeleteSentOutboxMessagesInput,
   EnqueueNotificationOutboxMessageInput,
   FindLatestOutboxStatusForMinistryInvitationInput,
   FindOutboxEmailDeliveryInput,
@@ -200,6 +218,28 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .where(eq(outboxMessage.undoKey, undoKey))
       .for('update');
     return rows;
+  }
+
+  async deleteSentBefore({
+    sentBefore,
+  }: DeleteSentOutboxMessagesInput): Promise<void> {
+    const db = getClient({ db: this.db });
+    // Platform maintenance across every Church, like the drain's claim.
+    await db
+      .delete(outboxMessage)
+      .where(
+        and(
+          eq(outboxMessage.status, 'sent'),
+          lt(outboxMessage.sentAt, sentBefore),
+          isNull(outboxInvitationSubject(outboxMessage.payload)),
+          notExists(
+            db
+              .select({ id: notification.id })
+              .from(notification)
+              .where(eq(notification.sourceOutboxId, outboxMessage.id)),
+          ),
+        ),
+      );
   }
 
   async deletePendingByUndoKey(input: UndoKeyRowsInput): Promise<void> {

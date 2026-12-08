@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { now } from '@church/time';
 import { useDroppable } from '@dnd-kit/core';
 import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
 import { timeLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import {
@@ -30,7 +30,7 @@ export type {
   MoveAssignmentInput,
 } from './cycle-builder-cell.types';
 
-import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import { useSwapCover } from '../swap-request/swap-request-context';
 import { SwapRequestOutcomeAnchor } from '../swap-request/swap-request-outcome';
 import {
   AssignmentButton,
@@ -75,9 +75,6 @@ export function CycleBuilderCell({
   displayRoleLabel,
   peopleNeeded,
   assignments,
-  pickerVolunteers,
-  suggestions,
-  needsResponseSuggestions,
   eventTimeBlockLabel,
   selectedVolunteerId,
   selectedVolunteerName,
@@ -94,7 +91,7 @@ export function CycleBuilderCell({
   onDismissFailedWrite,
 }: CycleBuilderCellProps) {
   const hasRoom = assignments.length < peopleNeeded;
-  const { covered, coveringAssignmentId } = useSwapRequestBoard();
+  const { covered, coveringAssignmentId } = useSwapCover();
   const coveredHere = covered.get(shiftRequirementId);
   const openSpotLeft = Boolean(
     coveredHere && !coveredHere.volunteerId && hasRoom,
@@ -180,10 +177,6 @@ export function CycleBuilderCell({
         }).tier === 'unavailable',
     });
   };
-  const pickerSuggestions = useMemo(
-    () => ({ safe: suggestions, needsResponse: needsResponseSuggestions }),
-    [suggestions, needsResponseSuggestions],
-  );
   const selectSuggestion = (suggestion: SuggestedVolunteer) =>
     commit({ volunteerId: suggestion.id, volunteerName: suggestion.name });
 
@@ -319,7 +312,7 @@ export function CycleBuilderCell({
             // One active spot per person per Shift: a reassign's new id keeps the chip and its open picker.
             key={assignment.volunteerId}
             assignment={assignment}
-            shiftId={shift.shiftId}
+            shift={shift}
             shiftLabel={shiftLabel}
             shiftRequirementId={shiftRequirementId}
             roleId={roleId}
@@ -330,7 +323,6 @@ export function CycleBuilderCell({
             )}
             isEditable={isEditable}
             onFocus={onFocus}
-            pickerVolunteers={pickerVolunteers}
             onRemove={() => onRemove(assignment.id)}
             moveTargets={shift.requirements.filter(
               (requirement) =>
@@ -391,8 +383,7 @@ export function CycleBuilderCell({
                 {m.builder_ui_add()}
               </Button>
             }
-            volunteers={pickerVolunteers}
-            suggestions={pickerSuggestions}
+            rankFor={{ shift, roleId, withSuggestions: true }}
             onSelectSuggestion={selectSuggestion}
             onSelect={(volunteerId) => commit({ volunteerId })}
           />

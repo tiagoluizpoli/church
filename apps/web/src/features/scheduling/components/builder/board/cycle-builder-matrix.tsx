@@ -8,8 +8,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { replaceEqualDeep } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useBoardDragScroll,
@@ -18,9 +17,7 @@ import {
 import type { CycleBuilderData } from '../../../hooks/use-cycle-builder';
 import {
   assignableFits,
-  buildCellDerivedIndex,
   buildShiftAssignmentIndex,
-  type CellDerived,
 } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
   churchDayOf,
@@ -63,7 +60,11 @@ import {
   isStaffedEventTimeBlock,
   shiftVerdict,
 } from '../../../utils/shift-verdict';
-import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import { BoardPickerIndexContext } from '../assignment/assignment-picker-index';
+import {
+  useSwapCover,
+  useSwapRequests,
+} from '../swap-request/swap-request-context';
 import { SwapRequestRailHeading } from '../swap-request/swap-request-rail-heading';
 import { VolunteerCard } from '../volunteer-rail/volunteer-card';
 import { VolunteerPoolSidebar } from '../volunteer-rail/volunteer-pool-sidebar';
@@ -144,32 +145,12 @@ export function CycleBuilderMatrix(props: Props) {
       deriveEventDates({ events: props.data.events, timeZone: churchTimezone }),
     [props.data.events, churchTimezone],
   );
-  // Built once per query payload and read by every cell's picker; see
-  // `buildShiftAssignmentIndex` for why this used to run per role per column.
+  // Built once per query payload; only an open picker reads it (see `BoardPickerIndexContext`).
   const shiftAssignmentIndex = useMemo(
     () =>
       buildShiftAssignmentIndex({ data: props.data, timeZone: churchTimezone }),
     [props.data, churchTimezone],
   );
-  // `candidates()`/`recommendations()` are pure functions of a shift×role plus
-  // this index, so — like the index itself — they only need recomputing when
-  // the query payload changes, not on every render (a rail selection, a date
-  // filter, or opening the filter Collapsible used to re-run them for every
-  // visible cell for no reason).
-  // A cell whose candidates did not change keeps the same entry, so its
-  // memoised cell skips the render.
-  const previousCellDerived = useRef<Map<string, CellDerived>>(new Map());
-  const cellDerivedByKey = useMemo(() => {
-    const previous = previousCellDerived.current;
-    const next = buildCellDerivedIndex({
-      data: props.data,
-      index: shiftAssignmentIndex,
-    });
-    for (const [key, derived] of next)
-      next.set(key, replaceEqualDeep(previous.get(key), derived));
-    previousCellDerived.current = next;
-    return next;
-  }, [props.data, shiftAssignmentIndex]);
   const cycleStartDate = props.cycleStartDate
     ? toCycleDayKey(props.cycleStartDate)
     : (eventDates[0] ?? '');
@@ -307,8 +288,8 @@ export function CycleBuilderMatrix(props: Props) {
     }
     return byCell;
   }, [props.failedWrites]);
-  const { coveringAssignmentId, openRequestByAssignment, sheetRail } =
-    useSwapRequestBoard();
+  const { coveringAssignmentId, sheetRail } = useSwapCover();
+  const { openRequestByAssignment } = useSwapRequests();
   const coveringRequest = coveringAssignmentId
     ? openRequestByAssignment.get(coveringAssignmentId)
     : undefined;
@@ -634,30 +615,31 @@ export function CycleBuilderMatrix(props: Props) {
               the recency block fighting for the same width. */}
           <BoardDragIdentityContext.Provider value={dragIdentity}>
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
-              <CycleBuilderBoardGrid
-                currentInstant={currentInstant}
-                blockAvailability={props.blockAvailability}
-                data={props.data}
-                timeZone={churchTimezone}
-                columns={columns}
-                eventsForDate={eventsForDate}
-                cellDerivedByKey={cellDerivedByKey}
-                failedWritesByCell={failedWritesByCell}
-                selectedVolunteerId={props.selectedVolunteerId}
-                selectedVolunteerName={selectedName}
-                // One outline while covering: the covered chip's own.
-                focusedKey={covering ? undefined : focused?.key}
-                onFocusRequirement={setFocused}
-                onClearFocus={() => setFocused(null)}
-                onSelectAssignment={props.onSelectAssignment}
-                onRemoveAssignment={props.onRemoveAssignment}
-                onMoveAssignment={props.onMoveAssignment}
-                onRetryFailedWrite={props.onRetryFailedWrite}
-                onDismissFailedWrite={props.onDismissFailedWrite}
-                filtersAreDefault={filtersAreDefault}
-                onClearFilters={clearFilters}
-                dragScroll={boardDragScroll}
-              />
+              <BoardPickerIndexContext.Provider value={shiftAssignmentIndex}>
+                <CycleBuilderBoardGrid
+                  currentInstant={currentInstant}
+                  blockAvailability={props.blockAvailability}
+                  data={props.data}
+                  timeZone={churchTimezone}
+                  columns={columns}
+                  eventsForDate={eventsForDate}
+                  failedWritesByCell={failedWritesByCell}
+                  selectedVolunteerId={props.selectedVolunteerId}
+                  selectedVolunteerName={selectedName}
+                  // One outline while covering: the covered chip's own.
+                  focusedKey={covering ? undefined : focused?.key}
+                  onFocusRequirement={setFocused}
+                  onClearFocus={() => setFocused(null)}
+                  onSelectAssignment={props.onSelectAssignment}
+                  onRemoveAssignment={props.onRemoveAssignment}
+                  onMoveAssignment={props.onMoveAssignment}
+                  onRetryFailedWrite={props.onRetryFailedWrite}
+                  onDismissFailedWrite={props.onDismissFailedWrite}
+                  filtersAreDefault={filtersAreDefault}
+                  onClearFilters={clearFilters}
+                  dragScroll={boardDragScroll}
+                />
+              </BoardPickerIndexContext.Provider>
               {/* On a phone, while covering, the sheet holds the rail: no list far below. */}
               {covering && sheetRail ? createPortal(rail, sheetRail) : rail}
             </div>

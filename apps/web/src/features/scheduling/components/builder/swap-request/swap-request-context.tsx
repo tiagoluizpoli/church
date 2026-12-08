@@ -7,11 +7,12 @@ import {
   useState,
 } from 'react';
 import type {
-  LeaderSwapRequest,
-  SwapRequestOutcome,
-} from './swap-request-balloon.types';
+  SwapCoverValue,
+  SwapRequestBoardContextValue,
+  SwapRequestBoardProviderProps,
+  SwapRequestsValue,
+} from './swap-request-context.types';
 import type {
-  CoveredInput,
   CoveredSpot,
   CoverPick,
   SwapRequestCoverState,
@@ -19,32 +20,7 @@ import type {
   SwapRequestStep,
 } from './swap-request-flow.types';
 
-interface SwapRequestBoardContextValue extends SwapRequestCoverState {
-  ministryId: string;
-  /** Assignment id → its genuinely open, not-started Swap request. */
-  openRequestByAssignment: ReadonlyMap<string, LeaderSwapRequest>;
-  /** The request whose balloon is open. */
-  selectedSwapRequestId?: string;
-  /** The Assignment whose cell picker chooses who covers it, while covering. */
-  coveringAssignmentId?: string;
-  onOpenSwapRequest: (swapRequestId: string) => void;
-  onCloseSwapRequest: () => void;
-  /** Marks the spot a confirmed cover changed. */
-  onCovered: (input: CoveredInput) => void;
-  /** An action found the request no longer open: show its outcome instead. */
-  onStale: (swapRequestId: string) => void;
-  /** The selected request when it is no longer open, read for its outcome. */
-  outcome?: SwapRequestOutcome;
-  /** The requirement (cell) the outcome anchors on, when its spot is on the board. */
-  outcomeAnchor?: string;
-  /** That cell is on screen, not hidden by a filter. */
-  outcomeOnBoard?: boolean;
-  /** On a phone, while covering: where the sheet holds the board's rail. */
-  sheetRail?: HTMLElement | null;
-  setSheetRail: (element: HTMLElement | null) => void;
-  /** A request's tag says it is on screen; returns the call that says it left. */
-  onAnchor: (assignmentId: string) => () => void;
-}
+export type { SwapRequestBoardContextValue } from './swap-request-context.types';
 
 const EMPTY: SwapRequestBoardContextValue = {
   ministryId: '',
@@ -66,11 +42,58 @@ const EMPTY: SwapRequestBoardContextValue = {
 };
 
 const SwapRequestBoardContext = createContext(EMPTY);
+const SwapCoverContext = createContext<SwapCoverValue>(EMPTY);
+const SwapRequestsContext = createContext<SwapRequestsValue>(EMPTY);
 
-export const SwapRequestBoardProvider = SwapRequestBoardContext.Provider;
+/**
+ * The board's Swap request state, split by how often it changes. A balloon
+ * opening or moving step changes only the whole-flow value, so the cells and
+ * chips, which read the cover and the requests, do not re-render for it.
+ */
+export function SwapRequestBoardProvider({
+  value,
+  children,
+}: SwapRequestBoardProviderProps) {
+  const {
+    covered,
+    coveringAssignmentId,
+    sheetRail,
+    openRequestByAssignment,
+    onOpenSwapRequest,
+    onAnchor,
+  } = value;
+  const cover = useMemo(
+    () => ({ covered, coveringAssignmentId, sheetRail }),
+    [covered, coveringAssignmentId, sheetRail],
+  );
+  const requests = useMemo(
+    () => ({ openRequestByAssignment, onOpenSwapRequest, onAnchor }),
+    [openRequestByAssignment, onOpenSwapRequest, onAnchor],
+  );
+  return (
+    <SwapRequestBoardContext.Provider value={value}>
+      <SwapCoverContext.Provider value={cover}>
+        <SwapRequestsContext.Provider value={requests}>
+          {children}
+        </SwapRequestsContext.Provider>
+      </SwapCoverContext.Provider>
+    </SwapRequestBoardContext.Provider>
+  );
+}
 
+/** The whole flow: for the balloon, the sheet and the open request's own tag. */
 export function useSwapRequestBoard() {
   return useContext(SwapRequestBoardContext);
+}
+
+/** The spot being covered and the spots a cover changed: for cells, chips and the rail. */
+export function useSwapCover() {
+  return useContext(SwapCoverContext);
+}
+
+/** Which Assignments have an open request: for the tags. */
+export function useSwapRequests() {
+  return useContext(SwapRequestsContext);
 }
 
 /** The cover flow's state for the board; a newly opened request starts at its request step. */

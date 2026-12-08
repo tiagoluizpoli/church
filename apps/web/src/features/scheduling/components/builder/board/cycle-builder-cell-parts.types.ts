@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
-import type { CycleBuilderAssignment } from '../../../hooks/use-cycle-builder';
-import type { PickerVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
+import type {
+  CycleBuilderAssignment,
+  CycleBuilderShiftSummary,
+} from '../../../hooks/use-cycle-builder';
 import type { MoveTarget } from '../assignment/assignment-picker';
 
 export interface AssignmentButtonProps {
   assignment: CycleBuilderAssignment;
-  shiftId: string;
+  /** Its picker ranks this Shift's people once opened. */
+  shift: CycleBuilderShiftSummary;
   shiftLabel: string;
   shiftRequirementId: string;
   roleId: string;
@@ -13,7 +16,6 @@ export interface AssignmentButtonProps {
   isEditable?: boolean;
   onRemove: () => void;
   onSelect: (input: AssignmentButtonSelectInput) => void;
-  pickerVolunteers: PickerVolunteer[];
   onFocus: () => void;
   moveTargets?: MoveTarget[];
   onMove?: (shiftRequirementId: string) => void;

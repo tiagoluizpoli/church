@@ -1,10 +1,15 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import type {
-  CycleBuilderData,
-  CycleBuilderShiftSummary,
-} from '../../hooks/use-cycle-builder';
 import { isActiveAssignment } from '../scheduling-rules';
+import type {
+  AssignableFitsInput,
+  AssignedVolunteerIdsForShiftInput,
+  BuildShiftAssignmentIndexInput,
+  ShiftAssignmentIndex,
+  ShiftRoleCandidatesInput,
+  ShiftRoleRecommendationsInput,
+  ToSuggestionInput,
+} from './cycle-builder-assignment-index.utils.types';
 import type {
   PickerVolunteer,
   ServingAssignmentContext,
@@ -23,29 +28,8 @@ import {
   isRecommendableFit,
   shiftRoleFitForEligibleVolunteer,
 } from './cycle-builder-fit.utils';
-import { focusKey } from './cycle-builder-shift-lookup.utils';
 
-export interface ShiftAssignmentIndex {
-  /** Active assignments per volunteer across the whole cycle (FR-017). */
-  workload: Map<string, number>;
-  timeZone: string;
-  /**
-   * Every active, shift-bound assignment grouped by volunteer, each carrying the
-   * label of the shift×role it stands in. A cell only reads this for candidates
-   * it has already excluded from its own shift, so "all of this volunteer's
-   * assignments" and "their assignments *elsewhere*" are the same list there.
-   */
-  activeAssignmentsByVolunteerId: Map<string, ServingAssignmentContext[]>;
-}
-
-interface BuildShiftAssignmentIndexInput {
-  data: CycleBuilderData;
-  timeZone: string;
-}
-
-interface AssignedVolunteerIdsForShiftInput {
-  shift: CycleBuilderShiftSummary;
-}
+export type { ShiftAssignmentIndex } from './cycle-builder-assignment-index.utils.types';
 
 /**
  * The one scan of `data.assignments` the board used to run per role per shift
@@ -133,12 +117,6 @@ export function assignedVolunteerIdsForShift({
   return assignedVolunteerIds;
 }
 
-interface ShiftRoleCandidatesInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  index: ShiftAssignmentIndex;
-}
-
 export function candidates({
   shift,
   roleId,
@@ -175,17 +153,6 @@ export function candidates({
         volunteer.volunteerId,
       ),
     }));
-}
-
-interface ShiftRoleRecommendationsInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  index: ShiftAssignmentIndex;
-}
-
-interface ToSuggestionInput {
-  volunteer: CycleBuilderShiftSummary['eligibleVolunteers'][number];
-  status: SuggestedVolunteer['status'];
 }
 
 /**
@@ -245,12 +212,6 @@ export function recommendations({
   };
 }
 
-interface AssignableFitsInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  excludedVolunteerIds: Set<string> | null;
-}
-
 /**
  * Who the rail may commit to one shift×role, and at what tier. The rail cannot
  * see the board's assignment state, so the tier has to travel with the id —
@@ -274,53 +235,4 @@ export function assignableFits({
     }
   }
   return fits;
-}
-
-export interface CellDerived {
-  candidates: PickerVolunteer[];
-  recommendations: ReturnType<typeof recommendations>;
-}
-
-interface BuildCellDerivedIndexInput {
-  data: CycleBuilderData;
-  index: ShiftAssignmentIndex;
-}
-
-/**
- * `candidates()`/`recommendations()` for every shift×role in the payload,
- * computed once here instead of inline in the render's JSX map. Both are pure
- * functions of a shift, a roleId and `shiftAssignmentIndex` — none of which
- * change on a rail selection, a date filter, or opening the filter toolbar —
- * so calling them straight from JSX on every render redid this work for every
- * visible cell regardless of what actually changed.
- */
-export function buildCellDerivedIndex({
-  data,
-  index,
-}: BuildCellDerivedIndexInput): Map<string, CellDerived> {
-  const byKey = new Map<string, CellDerived>();
-  for (const event of data.events) {
-    for (const eventTimeBlock of event.eventTimeBlocks) {
-      for (const shift of eventTimeBlock.shifts) {
-        for (const requirement of shift.requirements) {
-          const key = focusKey({ shiftRequirementId: requirement.id });
-          const cellCandidates = candidates({
-            shift,
-            roleId: requirement.roleId,
-            index,
-          });
-          const cellRecommendations = recommendations({
-            shift,
-            roleId: requirement.roleId,
-            index,
-          });
-          byKey.set(key, {
-            candidates: cellCandidates,
-            recommendations: cellRecommendations,
-          });
-        }
-      }
-    }
-  }
-  return byKey;
 }

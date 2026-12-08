@@ -308,6 +308,24 @@ async function seedTargetAssignment(input: SeedTargetAssignmentInput) {
   });
 }
 
+interface EligibleOnShiftInput {
+  body: CycleBuilderResponse;
+  shiftId: string;
+}
+
+/** A Shift's eligible rows joined with the board's Volunteer table, as the board reads them. */
+function eligibleOnShift({ body, shiftId }: EligibleOnShiftInput) {
+  const volunteers = new Map(
+    body.volunteers.map((volunteer) => [volunteer.volunteerId, volunteer]),
+  );
+  const rows =
+    body.events
+      .flatMap((event) => event.eventTimeBlocks)
+      .flatMap((block) => block.shifts)
+      .find((row) => row.shift.id === shiftId)?.eligibleVolunteers ?? [];
+  return rows.map((row) => ({ ...volunteers.get(row.volunteerId), ...row }));
+}
+
 describe('builder eligibility contract', () => {
   it('returns the answer state and cross-Ministry overlap details', async () => {
     const seed = await seedCrossMinistryOverlap();
@@ -366,12 +384,7 @@ describe('builder eligibility contract', () => {
     });
     expect(response.statusCode).toBe(200);
     const body: CycleBuilderResponse = response.json();
-    const shifts = body.events.flatMap((event) =>
-      event.eventTimeBlocks.flatMap((block) => block.shifts),
-    );
-    const eligible =
-      shifts.find((row) => row.shift.id === seed.targetShiftId)
-        ?.eligibleVolunteers ?? [];
+    const eligible = eligibleOnShift({ body, shiftId: seed.targetShiftId });
     expect(eligible.map((person) => person.volunteerName)).toEqual([
       'Available',
       'Unanswered',
@@ -404,6 +417,63 @@ describe('builder eligibility contract', () => {
         endTime: '2026-09-07T10:30:00.000Z',
       },
     });
+  });
+
+  it('lists each Volunteer once, and per Shift only what depends on that Shift', async () => {
+    const seed = await seedCrossMinistryOverlap();
+    const laterShift = await seedShift({
+      churchId: seed.churchId,
+      participationId: seed.targetParticipationId,
+      eventTimeBlockId: seed.targetBlockId,
+      startTime: new Date('2026-09-07T10:00:00.000Z'),
+      endTime: new Date('2026-09-07T11:00:00.000Z'),
+      label: 'Later',
+    });
+    await seedRequirement({
+      churchId: seed.churchId,
+      participationId: seed.targetParticipationId,
+      shiftId: laterShift.id,
+      roleId: seed.targetRoleId,
+      peopleNeeded: 1,
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/assign/cycles/${seed.cycleId}/builder?ministryId=${seed.ministryId}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body: CycleBuilderResponse = response.json();
+    expect(body.volunteers).toEqual([
+      {
+        volunteerId: seed.freeVolunteerId,
+        volunteerName: 'Free Volunteer',
+        qualifiedRoleIds: [seed.targetRoleId],
+        ministryAccessLevel: 'volunteer',
+      },
+      {
+        volunteerId: seed.doubleBookedVolunteerId,
+        volunteerName: 'Double Booked',
+        qualifiedRoleIds: [seed.targetRoleId],
+        ministryAccessLevel: 'volunteer',
+      },
+    ]);
+    for (const shiftId of [seed.targetShiftId, laterShift.id]) {
+      const rows = body.events
+        .flatMap((event) => event.eventTimeBlocks)
+        .flatMap((block) => block.shifts)
+        .find((row) => row.shift.id === shiftId)?.eligibleVolunteers;
+      expect(rows?.map((row) => row.volunteerId)).toEqual([
+        seed.freeVolunteerId,
+        seed.doubleBookedVolunteerId,
+      ]);
+      for (const row of rows ?? [])
+        expect(Object.keys(row).sort()).toEqual(
+          ['answerState', 'conflict', 'volunteerId']
+            .concat('lastServedAt' in row ? ['lastServedAt'] : [])
+            .sort(),
+        );
+    }
   });
 });
 

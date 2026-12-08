@@ -53,6 +53,11 @@ export interface SwapRequestMarkerProps {
   assignmentId: string;
 }
 
+export interface SwapRequestTagForProps {
+  assignmentId: string;
+  request: LeaderSwapRequest;
+}
+
 export interface SwapRequestSheetProps {
   request?: LeaderSwapRequest;
   /** Whether the request's Assignment is drawn on the board to anchor a balloon. */

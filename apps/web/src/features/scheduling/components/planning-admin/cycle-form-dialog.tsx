@@ -1,7 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { type FormEvent, useEffect, useId, useState } from 'react';
-import type { CycleFormState } from './planning-admin.types';
+import type {
+  CycleFormDialogProps,
+  CycleFormValues,
+  FormState,
+  InitialFormInput,
+  SubmitFailure,
+} from './cycle-form-dialog.types';
 import {
   CYCLE_NAME_MAX_LENGTH,
   canCreateCycle,
@@ -23,41 +29,11 @@ import {
 } from '@/shared/utils/church-time';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 
-export type CycleFormValues = CycleFormState;
-
-export interface CycleFormSubmitInput {
-  /** The name is already trimmed. */
-  values: CycleFormValues;
-}
-
-export interface CycleFormDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  description: string;
-  submitLabel: string;
-  /** Pre-fills the form; a given name counts as authored, never re-suggested. */
-  initialValues?: CycleFormValues;
-  /** Resolve to finish; reject to keep the dialog open with the error shown.
-   * The caller closes the dialog and owns navigation and cache refresh. */
-  onSubmit: (input: CycleFormSubmitInput) => Promise<void>;
-}
-
-interface FormState {
-  values: CycleFormValues;
-  nameAuthored: boolean;
-}
-
-interface SubmitFailure {
-  message: string;
-  conflicts: string[];
-  /** Every Event an edited range would exclude, each one named. */
-  outsideEvents: string[];
-}
-
-interface InitialFormInput {
-  initialValues: CycleFormValues | undefined;
-}
+export type {
+  CycleFormDialogProps,
+  CycleFormSubmitInput,
+  CycleFormValues,
+} from './cycle-form-dialog.types';
 
 function initialForm({ initialValues }: InitialFormInput): FormState {
   return {

@@ -1,9 +1,15 @@
 import { m } from '@church/i18n/messages';
+import type {
+  PrecedenceAnswer,
+  PrecedenceAnswerRadiosProps,
+} from './precedence-answer-radios.types';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import type { ChangeTemplatePrecedenceBodyAnswer } from '@/infrastructure/api/churchAPI.schemas';
 
-export type PrecedenceAnswer = ChangeTemplatePrecedenceBodyAnswer;
+export type {
+  PrecedenceAnswer,
+  PrecedenceAnswerRadiosProps,
+} from './precedence-answer-radios.types';
 
 const ANSWERS: readonly PrecedenceAnswer[] = ['both', 'thisWins', 'otherWins'];
 
@@ -13,15 +19,6 @@ function answerLabel(answer: PrecedenceAnswer) {
     thisWins: m.event_templates_precedence_this_wins(),
     otherWins: m.event_templates_precedence_other_wins(),
   }[answer];
-}
-
-export interface PrecedenceAnswerRadiosProps {
-  /** Unique per pair, so radio ids never clash across rows. */
-  idPrefix: string;
-  name: string;
-  value: PrecedenceAnswer | null;
-  disabled?: boolean;
-  onChange: (answer: PrecedenceAnswer) => void;
 }
 
 /** The three answers for one colliding pair, as seen from the saving template. */

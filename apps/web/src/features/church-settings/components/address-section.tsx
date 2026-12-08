@@ -12,6 +12,25 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
+import type {
+  AddressDialogProps,
+  AddressSearchProps,
+  AddressSectionProps,
+  DeleteInUseDialogProps,
+  DraftFields,
+  FieldErrors,
+  FieldsToDraftInput,
+  FocusTarget,
+  MoveInput,
+  PendingDeletion,
+  ProposePinInput,
+  RowErrorsInput,
+  SearchStatus,
+  SetPinInput,
+  StillPickedInput,
+  ToFieldsInput,
+  UpdateInput,
+} from './address-section.types';
 import { IconInput, IconInputField } from '@/components/icon-input-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Badge } from '@/components/ui/badge';
@@ -41,7 +60,6 @@ import {
 } from '@/features/church-settings/cep-client';
 import {
   type AddressDraft,
-  type AddressReplacement,
   addressSummary,
 } from '@/features/church-settings/church-settings-form';
 import {
@@ -54,7 +72,6 @@ import {
   type PlaceSuggestion,
 } from '@/features/church-settings/google-maps';
 import { useControlSizes } from '@/features/church-settings/use-control-sizes';
-import type { GetChurchAddressUsage200 } from '@/infrastructure/api/churchAPI.schemas';
 import { churchSettingsApi } from '@/utils/api-instances';
 
 export const BRAZILIAN_UFS = [
@@ -89,44 +106,6 @@ export const BRAZILIAN_UFS = [
 
 const NO_NUMBER = 's/n';
 
-type FieldErrors = Record<string, string>;
-
-interface DraftFields {
-  label: string;
-  street: string;
-  number: string;
-  noNumber: boolean;
-  complement: string;
-  bairro: string;
-  city: string;
-  uf: string;
-  cep: string;
-  isPublic: boolean;
-  latitude: number | null;
-  longitude: number | null;
-  pinSource: AddressDraft['pinSource'];
-  /** The Google place the fields came from; kept only while street, number and city stay as picked. */
-  picked: PickedOrigin | null;
-}
-
-/** What a Google pick filled, to tell whether the admin changed it since. */
-interface PickedOrigin {
-  placeId: string;
-  street: string;
-  number: string;
-  city: string;
-}
-
-/** An address the admin asked to delete, with where it is still used. */
-interface PendingDeletion {
-  address: AddressDraft;
-  usage: GetChurchAddressUsage200;
-}
-
-interface ToFieldsInput {
-  address: AddressDraft | null;
-}
-
 function toFields({ address }: ToFieldsInput): DraftFields {
   return {
     label: address?.label ?? '',
@@ -153,37 +132,10 @@ function toFields({ address }: ToFieldsInput): DraftFields {
   };
 }
 
-interface ProposePinInput {
-  proposed: LatLng;
-  pinSource: 'google' | 'cep';
-}
-
-interface SetPinInput {
-  moved: LatLng | null;
-  pinSource: 'admin' | null;
-}
-
 /** Digits, dots, dashes and spaces only: the admin is typing a CEP, not a street. */
 const CEP_LIKE = /^[\d.\-\s]+$/;
 const SEARCH_DELAY_MS = 300;
 const MIN_SEARCH_LENGTH = 3;
-
-type SearchStatus =
-  | 'idle'
-  | 'loading'
-  | 'invalid'
-  | 'cepOnly'
-  | 'notFound'
-  | 'failed'
-  | 'none'
-  | 'mapsFailed';
-
-interface AddressSearchProps {
-  mapsEnabled: boolean;
-  onCep: (found: CepAddress) => void;
-  onPlace: (place: PickedPlace) => void;
-  onManual: () => void;
-}
 
 /** One field for both: 8 digits look up the CEP, text asks Google (when the environment has a key). */
 function AddressSearch({
@@ -364,18 +316,6 @@ function AddressSearch({
     </div>
   );
 }
-
-interface AddressDialogProps {
-  /** `undefined` closed, `null` adding, a draft editing it. */
-  editing: AddressDraft | null | undefined;
-  /** This row's refusals from the last save, by field name. */
-  errors: FieldErrors;
-  onCancel: () => void;
-  onConfirm: (fields: DraftFields) => void;
-}
-
-/** Which field takes focus when the structured fields appear. */
-type FocusTarget = 'street' | 'number' | 'complement' | null;
 
 function AddressDialog({
   editing,
@@ -764,15 +704,6 @@ function AddressDialog({
 
 const NO_PLACE = 'none';
 
-interface DeleteInUseDialogProps {
-  address: AddressDraft;
-  usage: GetChurchAddressUsage200;
-  /** Saved addresses that stay, the possible replacements. */
-  options: AddressDraft[];
-  onCancel: () => void;
-  onConfirm: (replacementId: string | null) => void;
-}
-
 /** Lists where an address is used and proposes a replacement: the Main Address by default, another address, or *Sem local*. */
 function DeleteInUseDialog({
   address,
@@ -859,10 +790,6 @@ function DeleteInUseDialog({
   );
 }
 
-interface StillPickedInput {
-  fields: DraftFields;
-}
-
 /** The Google `place_id` only describes the address while street, number and city stay as picked. */
 function stillPicked({ fields }: StillPickedInput): boolean {
   const { picked } = fields;
@@ -872,12 +799,6 @@ function stillPicked({ fields }: StillPickedInput): boolean {
     picked.number === (fields.noNumber ? NO_NUMBER : fields.number.trim()) &&
     picked.city === fields.city.trim()
   );
-}
-
-interface FieldsToDraftInput {
-  fields: DraftFields;
-  previous: AddressDraft | null;
-  key: string;
 }
 
 function toDraft({ fields, previous, key }: FieldsToDraftInput): AddressDraft {
@@ -901,11 +822,6 @@ function toDraft({ fields, previous, key }: FieldsToDraftInput): AddressDraft {
   };
 }
 
-interface RowErrorsInput {
-  errors: FieldErrors;
-  index: number;
-}
-
 /** The refusals of one row, keyed by field name (`addresses.2.street` → `street`). */
 function rowErrors({ errors, index }: RowErrorsInput): FieldErrors {
   const prefix = `addresses.${index}.`;
@@ -914,30 +830,6 @@ function rowErrors({ errors, index }: RowErrorsInput): FieldErrors {
       .filter(([field]) => field.startsWith(prefix))
       .map(([field, message]) => [field.slice(prefix.length), message]),
   );
-}
-
-interface UpdateInput {
-  key: string;
-  changes: Partial<AddressDraft>;
-}
-
-interface MoveInput {
-  index: number;
-  by: -1 | 1;
-}
-
-interface AddressDeletion {
-  addresses: AddressDraft[];
-  replacements?: AddressReplacement[];
-}
-
-interface AddressSectionProps {
-  addresses: AddressDraft[];
-  errors: FieldErrors;
-  replacements: AddressReplacement[];
-  onChange: (addresses: AddressDraft[]) => void;
-  /** A saved address deleted with its replacement; both stage into the save bar together. */
-  onDelete: (change: AddressDeletion) => void;
 }
 
 /** The Church's addresses: a list staged into the screen's save bar, added and edited in a dialog. */

@@ -6,15 +6,17 @@ import {
   LocateFixed,
 } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
-import type { VolunteerPoolItem } from '../../../hooks/use-volunteer-pool';
-import type { AssignableFitTier } from '../../../utils/builder/cycle-builder-fit.utils';
 import { volunteerDisplayNames } from '../../../utils/builder/volunteer-display-names';
-import type { GroupMode } from '../../../utils/builder/volunteer-pool-groups';
 import {
   flattenPoolRows,
   type PoolRow,
 } from '../../../utils/builder/volunteer-pool-rows';
 import { VolunteerCard } from './volunteer-card';
+import type {
+  GroupHeaderProps,
+  VirtualPoolRowsProps,
+  VolunteerPoolListProps,
+} from './volunteer-pool-list.types';
 
 /**
  * Above this many rows the rail windows instead of mounting every card. Short
@@ -29,28 +31,6 @@ const VIRTUALIZE_THRESHOLD = 48;
  * the 10px ScrollArea bar, which overlays the viewport — as padding so it is
  * inside each measured row (a virtualized item's margin is not measured). */
 const ROW_SPACING = 'pb-2 pr-4';
-
-interface VolunteerPoolListProps {
-  groupMode: GroupMode;
-  /**
-   * People ranked for the focused shift×role, best first, or null when nothing
-   * is focused. They are promoted above the rest of the pool rather than
-   * replacing it — an unranked volunteer is still assignable as an override.
-   */
-  focusedVolunteers: VolunteerPoolItem[] | null;
-  otherVolunteers: VolunteerPoolItem[];
-  selectedVolunteerId?: string;
-  idealVolunteerId?: string;
-  onSelectVolunteer?: (volunteerId: string) => void;
-  /**
-   * When focus assignment is live: who may be committed and at what tier, plus
-   * the handler that commits a card straight to the focused shift×role.
-   */
-  assignableVolunteerFits?: Map<string, AssignableFitTier> | null;
-  onAssignVolunteer?: (volunteerId: string) => void;
-  /** The rail's scroll viewport — the element the windowing measures against. */
-  scrollElement: HTMLDivElement | null;
-}
 
 /**
  * The rail body. Focus and grouping are independent: focused people keep their
@@ -150,12 +130,6 @@ export function VolunteerPoolList({
   );
 }
 
-interface VirtualPoolRowsProps {
-  rows: PoolRow[];
-  renderRow: (row: PoolRow) => ReactNode;
-  scrollElement: HTMLDivElement | null;
-}
-
 /**
  * Windows the flat row list against the rail's scroll viewport. Rows are
  * measured live (`measureElement`) rather than assumed a fixed height — a card
@@ -197,14 +171,6 @@ function VirtualPoolRows({
       })}
     </div>
   );
-}
-
-interface GroupHeaderProps {
-  label: string;
-  count: number;
-  icon?: 'role' | 'focus';
-  open?: boolean;
-  onToggle?: () => void;
 }
 
 function GroupHeader({ label, count, icon, open, onToggle }: GroupHeaderProps) {

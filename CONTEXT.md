@@ -317,6 +317,17 @@ _Avoid_: VolunteerNotification, Notice, Alert, message, ping
 An email sent to an address, whoever owns it, member or not: an Invitation to someone new, a verification code, a password reset. It has no bell entry and is never a Notification.
 _Avoid_: Public notification, system email
 
+**Broadcast** (pt-BR: Transmissão):
+A short live item a Module puts on Broadcast Destinations, such as a Kids Big-screen message, and withdraws later; it also ends by itself when its time block ends. It goes to a place, not to a person, so it is never a Notification: it has no bell entry, no read state and no history of its own, and the Module that publishes it keeps whatever record it needs. Broadcast is a Supporting Module: it carries the items and knows nothing about what they say or which Church they belong to.
+_Avoid_: Notification, announcement, alert, message
+
+**Broadcast kind** (pt-BR: Tipo de transmissão):
+One sort of Broadcast a Module publishes, such as Kids' Big-screen message (a Call number and a Child's first name). The publishing Module decides what it holds and how it looks on a Broadcast Destination, and whether its arrival alerts people.
+
+**Broadcast Destination** (pt-BR: Destino de transmissão):
+A place in the app, named by a ChurchAdmin (such as "Telão"), where the live Broadcasts of the kinds it receives show side by side, each in its own kind's format. One Ministry runs it: that Ministry's Volunteers and leaders, and ChurchAdmins, can see it on any signed-in device; its leaders, its Volunteers assigned in the current time block, and ChurchAdmins can act on what it shows (such as marking a message as put on the screen), and every action is recorded under the person who took it and reported back to the publishing Module. When a Broadcast that alerts arrives, the people who can act are told by phone push. Whether a device where it is open shows a pop-up or plays a sound is set per device, because one device may be wired to the church's sound system.
+_Avoid_: Screen, channel, board, Destination on its own
+
 ## Example Dialogue
 
 **Developer**: "Are volunteers assigned directly to an Event or to a specific EventTimeBlock within the Event?"

@@ -3,6 +3,7 @@ import type {
   MinistryCandidatesPage,
   MinistryMembersFilters,
   MinistryMembersPage,
+  MinistrySummaryCounts,
 } from '../../entities/ministry-member';
 
 export interface ListMinistryMembersInput {
@@ -26,7 +27,16 @@ export interface ListMinistryCandidatesInput {
   limit: number;
 }
 
+export interface SummarizeMinistryInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+}
+
 export interface MinistryMembersRepository {
+  /** The workspace header counts; undefined for a missing, archived or foreign Ministry. */
+  summarize(
+    input: SummarizeMinistryInput,
+  ): Promise<MinistrySummaryCounts | undefined>;
   /**
    * Church Members with no active Ministry Membership in a live Ministry of
    * the Church, ordered by name then member id; undefined for a missing,

@@ -3,11 +3,13 @@ import type {
   IMinistryMembersListManager,
   ListMinistryCandidatesRequest,
   ListMinistryMembersRequest,
+  SummarizeMinistryRequest,
 } from '../domain/contracts/application/ministry-members-list-manager';
 import type { MinistryMembersRepository } from '../domain/contracts/infrastructure/ministry-members.repository';
 import type {
   MinistryCandidatesPage,
   MinistryMembersPage,
+  MinistrySummaryCounts,
 } from '../domain/entities/ministry-member';
 
 /** A Ministry's Membros tab: who serves there, with the same page size as the people list. */
@@ -23,6 +25,12 @@ export class DbMinistryMembersListManager
   }: DbMinistryMembersListManagerDependencies) {
     this.ministryMembersRepository = ministryMembersRepository;
     this.defaultPageSize = config.people.pageSize;
+  }
+
+  summarize(
+    request: SummarizeMinistryRequest,
+  ): Promise<MinistrySummaryCounts | undefined> {
+    return this.ministryMembersRepository.summarize(request);
   }
 
   list({

@@ -15,6 +15,7 @@ import type {
   CreateSectorBody,
   GetEventGroups200,
   GetMinistry200,
+  GetMinistrySummary200,
   ListMinistries200,
   ListMinistryAddCandidates200,
   ListMinistryAddCandidatesParams,
@@ -223,6 +224,18 @@ const archiveMinistryRole = (
       );
     }
   /**
+ * The Ministry workspace header: its active leaders and volunteers (as the members list counts them), its active Sectors and Roles, and the active Roles no active member holds. A ChurchAdmin reads any Ministry, a Ministry leader the ones they lead; a caller who manages no Ministry is 403, and a Ministry outside the caller's reach, archived or unknown is 404.
+ * @summary Count what a Ministry holds
+ */
+const getMinistrySummary = (
+    ministryId: string,
+ ) => {
+      return apiClient<GetMinistrySummary200>(
+      {url: `/api/v1/ministries/${ministryId}/summary`, method: 'GET'
+    },
+      );
+    }
+  /**
  * The active Ministry Memberships of a managed Ministry, each with the person's Church Membership id, name, email, whether it is the caller, the Ministry Access Level and the Roles held there (archived ones flagged, ordered by name then id). Ordered by name then Church Membership id. Search (trimmed, case-insensitive literal name/email substring), `level` and `roleId` (holds that Role) combine before pagination. `counts` covers the whole Ministry: it ignores the filters and the cursor. A ChurchAdmin reads any Ministry, a Ministry leader the ones they lead; a caller who manages no Ministry is 403, and a Ministry outside the caller's reach, archived or unknown is 404.
  * @summary List a Ministry's members
  */
@@ -392,7 +405,7 @@ const saveEventGroups = (
     },
       );
     }
-  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getEventGroups,saveEventGroups}};
+  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,getMinistrySummary,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getEventGroups,saveEventGroups}};
 export type ListMinistriesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistries']>>>
 export type CreateMinistryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createMinistry']>>>
 export type ListMinistryDirectoryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryDirectory']>>>
@@ -406,6 +419,7 @@ export type ListMinistryRolesResult = NonNullable<Awaited<ReturnType<ReturnType<
 export type CreateMinistryRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createMinistryRole']>>>
 export type RenameMinistryRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['renameMinistryRole']>>>
 export type ArchiveMinistryRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['archiveMinistryRole']>>>
+export type GetMinistrySummaryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['getMinistrySummary']>>>
 export type ListMinistryMembersResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryMembers']>>>
 export type AddMinistryMemberResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['addMinistryMember']>>>
 export type ListMinistryAddCandidatesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryAddCandidates']>>>

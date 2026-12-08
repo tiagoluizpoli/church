@@ -11,7 +11,7 @@ import { isOptimisticAssignmentId } from '../../../hooks/use-cycle-builder.optim
 import { AssignmentChip } from '../assignment/assignment-chip';
 import { AssignmentPicker } from '../assignment/assignment-picker';
 import { SwapRequestMarker } from '../swap-request/swap-request-balloon';
-import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import { useSwapCover } from '../swap-request/swap-request-context';
 import { useBoardDragIdentity } from './board-drag-identity';
 import type {
   AssignmentButtonProps,
@@ -50,7 +50,7 @@ export function AssignmentButton({
   // this is the sync state, not a domain status.
   const isPending = isOptimisticAssignmentId({ assignmentId: assignment.id });
   const moving = useBoardDragIdentity()?.assignment;
-  const { coveringAssignmentId, covered } = useSwapRequestBoard();
+  const { coveringAssignmentId, covered } = useSwapCover();
   const covering = coveringAssignmentId === assignment.id;
   const swappedNow =
     covered.get(shiftRequirementId)?.volunteerId === assignment.volunteerId;

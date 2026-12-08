@@ -69,12 +69,15 @@ vi.mock(
       value,
       children,
     }: React.ComponentProps<typeof actual.SwapRequestBoardProvider>) =>
-      React.createElement(
-        actual.SwapRequestBoardProvider,
-        { value },
-        children,
-        React.createElement(Consumer),
-      );
+      React.createElement(actual.SwapRequestBoardProvider, {
+        value,
+        children: React.createElement(
+          React.Fragment,
+          null,
+          children,
+          React.createElement(Consumer),
+        ),
+      });
     return { ...actual, SwapRequestBoardProvider: Provider };
   },
 );
@@ -1963,6 +1966,45 @@ describe('Swap requests on the board', () => {
         'assignment-1',
       ),
     ).toBe(false);
+  });
+
+  it("re-renders no cell or chip while a request's balloon opens and moves step", async () => {
+    const mutation = { isPending: false, mutateAsync: vi.fn() };
+    const renderTree = (selectedSwapRequestId?: string) => (
+      <CycleBuilder
+        data={data}
+        selectedDates={[]}
+        onSelectedDatesChange={vi.fn()}
+        cycleId="cycle-1"
+        ministryId="ministry-1"
+        createAssignment={mutation}
+        deleteAssignment={mutation}
+        reassignAssignment={mutation}
+        swapRequests={[request]}
+        selectedSwapRequestId={selectedSwapRequestId}
+        onSelectSwapRequest={vi.fn()}
+      />
+    );
+    const { rerender } = renderWithProviders(renderTree());
+    expect(screen.getByTestId('assignment-chip')).toBeVisible();
+    const roleButtons = vi.spyOn(cellParts, 'RoleFocusButton');
+    const chips = vi.spyOn(assignmentChip, 'AssignmentChip');
+    roleButtons.mockClear();
+    chips.mockClear();
+
+    rerender(renderTree('request-1'));
+    await waitForDialogFocus();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: m.swap_board_keep_action({ name: 'Grace' }),
+      }),
+    );
+
+    expect(
+      screen.getByLabelText(m.swap_board_message_label({ name: 'Grace' })),
+    ).toBeVisible();
+    expect(roleButtons).not.toHaveBeenCalled();
+    expect(chips).not.toHaveBeenCalled();
   });
 
   it('tags an open request right after the name, in the warning tone, and opens it from the tag', async () => {

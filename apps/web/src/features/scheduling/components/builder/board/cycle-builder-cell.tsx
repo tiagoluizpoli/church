@@ -30,7 +30,7 @@ export type {
   MoveAssignmentInput,
 } from './cycle-builder-cell.types';
 
-import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import { useSwapCover } from '../swap-request/swap-request-context';
 import { SwapRequestOutcomeAnchor } from '../swap-request/swap-request-outcome';
 import {
   AssignmentButton,
@@ -91,7 +91,7 @@ export function CycleBuilderCell({
   onDismissFailedWrite,
 }: CycleBuilderCellProps) {
   const hasRoom = assignments.length < peopleNeeded;
-  const { covered, coveringAssignmentId } = useSwapRequestBoard();
+  const { covered, coveringAssignmentId } = useSwapCover();
   const coveredHere = covered.get(shiftRequirementId);
   const openSpotLeft = Boolean(
     coveredHere && !coveredHere.volunteerId && hasRoom,

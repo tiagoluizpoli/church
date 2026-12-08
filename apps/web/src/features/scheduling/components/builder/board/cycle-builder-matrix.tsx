@@ -61,7 +61,10 @@ import {
   shiftVerdict,
 } from '../../../utils/shift-verdict';
 import { BoardPickerIndexContext } from '../assignment/assignment-picker-index';
-import { useSwapRequestBoard } from '../swap-request/swap-request-context';
+import {
+  useSwapCover,
+  useSwapRequests,
+} from '../swap-request/swap-request-context';
 import { SwapRequestRailHeading } from '../swap-request/swap-request-rail-heading';
 import { VolunteerCard } from '../volunteer-rail/volunteer-card';
 import { VolunteerPoolSidebar } from '../volunteer-rail/volunteer-pool-sidebar';
@@ -285,8 +288,8 @@ export function CycleBuilderMatrix(props: Props) {
     }
     return byCell;
   }, [props.failedWrites]);
-  const { coveringAssignmentId, openRequestByAssignment, sheetRail } =
-    useSwapRequestBoard();
+  const { coveringAssignmentId, sheetRail } = useSwapCover();
+  const { openRequestByAssignment } = useSwapRequests();
   const coveringRequest = coveringAssignmentId
     ? openRequestByAssignment.get(coveringAssignmentId)
     : undefined;

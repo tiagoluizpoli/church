@@ -82,7 +82,15 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
 
   const eventRow = page
     .locator('[data-testid^="prepare-event-time-block-row-"]')
-    .filter({ hasText: eventTitle })
+    // The row's way in is the eye, named after the block: "Ver <title>".
+    .and(
+      page.getByRole('link', {
+        name: m.row_actions_view_label(
+          { name: eventTitle },
+          { locale: 'pt-BR' },
+        ),
+      }),
+    )
     .first();
   await expect(eventRow).toBeVisible();
   // Schedule rows now summarize Time blocks. Check the journey's initial

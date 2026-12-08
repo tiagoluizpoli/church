@@ -166,6 +166,36 @@ describe('TemplateManagerCard table view (US1)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('moves keyboard focus between the eye and the ⋯ menu in a desktop row', async () => {
+    listEventTemplates.mockResolvedValue({
+      templates: [
+        {
+          id: 'template-1',
+          name: 'Sunday Service',
+          recurrence: { kind: 'weekly', weekdays: [0] },
+          blocks: [],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render();
+    const table = await screen.findByRole('grid');
+    const row = within(table).getByRole('row', { name: /Sunday Service/ });
+    const view = within(row).getByRole('link', {
+      name: 'Ver Sunday Service',
+    });
+    const menu = within(row).getByRole('button', {
+      name: 'Ações de Sunday Service',
+    });
+    row.focus();
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(view).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(menu).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(view).toHaveFocus();
+  });
+
   it('opens a confirmation from the table row action without deleting', async () => {
     listEventTemplates.mockResolvedValue({
       templates: [

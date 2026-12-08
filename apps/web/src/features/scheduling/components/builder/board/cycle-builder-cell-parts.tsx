@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
 
 export function AssignmentButton({
   assignment,
-  shiftId,
+  shift,
   shiftLabel,
   shiftRequirementId,
   roleId,
@@ -40,12 +40,12 @@ export function AssignmentButton({
   isEditable = true,
   onRemove,
   onSelect,
-  pickerVolunteers,
   onFocus,
   moveTargets,
   onMove,
 }: AssignmentButtonProps) {
   const [open, setOpen] = useState(false);
+  const { shiftId } = shift;
   // The row only carries a client-invented id while the create is in flight, so
   // this is the sync state, not a domain status.
   const isPending = isOptimisticAssignmentId({ assignmentId: assignment.id });
@@ -104,7 +104,7 @@ export function AssignmentButton({
             if (nextOpen && !covering) onFocus();
           }}
           trigger={chip}
-          volunteers={pickerVolunteers}
+          rankFor={{ shift, roleId, withSuggestions: false }}
           hasAssignment
           onSelect={(volunteerId) => onSelect({ volunteerId })}
           // While covering, only the cover takes the requester off: Só tirar, not a bare removal or move.

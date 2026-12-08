@@ -23,7 +23,6 @@ import {
   isRecommendableFit,
   shiftRoleFitForEligibleVolunteer,
 } from './cycle-builder-fit.utils';
-import { focusKey } from './cycle-builder-shift-lookup.utils';
 
 export interface ShiftAssignmentIndex {
   /** Active assignments per volunteer across the whole cycle (FR-017). */
@@ -274,53 +273,4 @@ export function assignableFits({
     }
   }
   return fits;
-}
-
-export interface CellDerived {
-  candidates: PickerVolunteer[];
-  recommendations: ReturnType<typeof recommendations>;
-}
-
-interface BuildCellDerivedIndexInput {
-  data: CycleBuilderData;
-  index: ShiftAssignmentIndex;
-}
-
-/**
- * `candidates()`/`recommendations()` for every shift×role in the payload,
- * computed once here instead of inline in the render's JSX map. Both are pure
- * functions of a shift, a roleId and `shiftAssignmentIndex` — none of which
- * change on a rail selection, a date filter, or opening the filter toolbar —
- * so calling them straight from JSX on every render redid this work for every
- * visible cell regardless of what actually changed.
- */
-export function buildCellDerivedIndex({
-  data,
-  index,
-}: BuildCellDerivedIndexInput): Map<string, CellDerived> {
-  const byKey = new Map<string, CellDerived>();
-  for (const event of data.events) {
-    for (const eventTimeBlock of event.eventTimeBlocks) {
-      for (const shift of eventTimeBlock.shifts) {
-        for (const requirement of shift.requirements) {
-          const key = focusKey({ shiftRequirementId: requirement.id });
-          const cellCandidates = candidates({
-            shift,
-            roleId: requirement.roleId,
-            index,
-          });
-          const cellRecommendations = recommendations({
-            shift,
-            roleId: requirement.roleId,
-            index,
-          });
-          byKey.set(key, {
-            candidates: cellCandidates,
-            recommendations: cellRecommendations,
-          });
-        }
-      }
-    }
-  }
-  return byKey;
 }

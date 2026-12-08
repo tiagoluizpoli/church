@@ -4,10 +4,6 @@ import type {
   CycleBuilderAssignment,
   CycleBuilderShiftSummary,
 } from '../../../hooks/use-cycle-builder';
-import type {
-  PickerVolunteer,
-  SuggestedVolunteer,
-} from '../../../utils/builder/cycle-builder-candidate.types';
 import type { FailedAssignmentWrite } from './cycle-builder-cell-parts';
 
 export interface MoveAssignmentInput {
@@ -24,9 +20,6 @@ export interface CycleBuilderCellProps {
   displayRoleLabel?: string;
   peopleNeeded: number;
   assignments: CycleBuilderAssignment[];
-  pickerVolunteers: PickerVolunteer[];
-  suggestions: SuggestedVolunteer[];
-  needsResponseSuggestions: SuggestedVolunteer[];
   eventTimeBlockLabel: string;
   selectedVolunteerId?: string;
   selectedVolunteerName?: string;

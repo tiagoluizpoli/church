@@ -13,6 +13,8 @@ import {
   vi,
 } from 'vitest';
 import * as cellParts from '@/features/scheduling/components/builder/board/cycle-builder-cell-parts';
+import * as assignmentIndex from '@/features/scheduling/utils/builder/cycle-builder-assignment-index.utils';
+import * as fitUtils from '@/features/scheduling/utils/builder/cycle-builder-fit.utils';
 import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
 import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import {
@@ -3190,6 +3192,23 @@ describe('Assign board route: swap request tags and balloon', () => {
   });
 });
 
+/** One Volunteer, free and holding the Role, that every Shift on the board could take. */
+function eligibleEverywhere(board: ReturnType<typeof twoShiftBoard>) {
+  (board as { volunteers: object[] }).volunteers = [
+    {
+      volunteerId: 'volunteer-1',
+      volunteerName: 'Volunteer One',
+      qualifiedRoleIds: ['role-1'],
+      ministryAccessLevel: 'volunteer',
+    },
+  ];
+  for (const shift of board.events[0].eventTimeBlocks[0].shifts)
+    (shift as { eligibleVolunteers: object[] }).eligibleVolunteers = [
+      { volunteerId: 'volunteer-1', answerState: 'available', conflict: null },
+    ];
+  return board;
+}
+
 /** publishableBoard with a second Shift beside the first, each asking for one person. */
 function twoShiftBoard({ assignedVolunteerIds }: PublishableBoardInput) {
   const board = publishableBoard({ assignedVolunteerIds });
@@ -3246,6 +3265,74 @@ describe('Assign board route: rendering and reads', () => {
         roleButtons.mock.calls.map(([props]) => props.shiftRequirementId),
       ),
     ).toEqual(new Set(['requirement-1']));
+  });
+
+  it('re-renders only the written Shift when its Volunteer could serve elsewhere too', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      eligibleEverywhere(twoShiftBoard({ assignedVolunteerIds: [] })),
+    );
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    await screen.findByTestId('cycle-requirement-requirement-2');
+    const roleButtons = vi.spyOn(cellParts, 'RoleFocusButton');
+    roleButtons.mockClear();
+    getCycleBuilderData.mockResolvedValue(
+      eligibleEverywhere(
+        twoShiftBoard({ assignedVolunteerIds: ['volunteer-1'] }),
+      ),
+    );
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('cycle-assignment-assignment-volunteer-1'),
+      ).toBeVisible(),
+    );
+    focusManager.setFocused(undefined);
+
+    expect(
+      new Set(
+        roleButtons.mock.calls.map(([props]) => props.shiftRequirementId),
+      ),
+    ).toEqual(new Set(['requirement-1']));
+  });
+
+  it("ranks a picker's people only when that picker opens", async () => {
+    const ranked = vi.spyOn(assignmentIndex, 'candidates');
+    const recommended = vi.spyOn(assignmentIndex, 'recommendations');
+    // Every ranking weighs each person's fit; calls inside one module escape a spy, this does not.
+    const fits = vi.spyOn(fitUtils, 'shiftRoleFitForEligibleVolunteer');
+    getCycleBuilderData.mockResolvedValue(
+      eligibleEverywhere(twoShiftBoard({ assignedVolunteerIds: [] })),
+    );
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    const cell = await screen.findByTestId('cycle-requirement-requirement-2');
+    expect(fits).not.toHaveBeenCalled();
+
+    await user.click(
+      within(cell).getByRole('button', { name: m.builder_ui_add() }),
+    );
+
+    const picker = await screen.findByTestId('assignment-picker');
+    expect(
+      within(picker).getByRole('button', { name: /Volunteer One/ }),
+    ).toBeVisible();
+    expect(fits).toHaveBeenCalled();
+    expect(
+      new Set(ranked.mock.calls.map(([input]) => input.shift.shiftId)),
+    ).toEqual(new Set(['shift-2']));
+    expect(
+      new Set(recommended.mock.calls.map(([input]) => input.shift.shiftId)),
+    ).toEqual(new Set(['shift-2']));
   });
 
   it('reads the Schedule summary once when the board opens', async () => {

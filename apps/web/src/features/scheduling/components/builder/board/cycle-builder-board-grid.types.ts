@@ -6,7 +6,6 @@ import type {
   CycleBuilderRequirementSummary,
   CycleBuilderShiftSummary,
 } from '../../../hooks/use-cycle-builder';
-import type { CellDerived } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import type { FocusedShift } from '../../../utils/builder/cycle-builder-shift-lookup.utils';
 import type {
   CycleBuilderCellSelectInput,
@@ -27,7 +26,6 @@ export interface CycleBuilderBoardGridProps {
   timeZone: string;
   columns: string[];
   eventsForDate: Map<string, CycleBuilderEventSummary[]>;
-  cellDerivedByKey: Map<string, CellDerived>;
   failedWritesByCell: Map<string, FailedAssignmentWrite[]>;
   selectedVolunteerId?: string;
   selectedVolunteerName?: string;
@@ -66,7 +64,6 @@ export interface BoardCellProps {
   /** The column's church day. */
   date: string;
   timeZone: string;
-  cellDerived?: CellDerived;
   failedWrites?: FailedAssignmentWrite[];
   selectedVolunteerId?: string;
   selectedVolunteerName?: string;

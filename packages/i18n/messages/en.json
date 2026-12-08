@@ -730,6 +730,7 @@
   "ministry_setup_guide_step_usual_setup": "Configure Usual Setup — set your default service structure. Requires Event Templates.",
   "ministry_setup_guide_dismiss": "Dismiss",
   "ministry_setup_guide_open": "Setup guide",
+  "ministry_workspace_description": "Who serves here, the Sectors and Roles, and how schedules are built.",
   "ministry_not_found": "This Ministry isn't available.",
   "ministry_back_to_list": "Back to Ministries",
   "ministry_sectors_empty": "Add a Sector, then Roles.",

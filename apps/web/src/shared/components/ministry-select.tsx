@@ -1,4 +1,6 @@
+import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { m } from '@church/i18n/messages';
+import { useState } from 'react';
 import type {
   MinistrySelectGroup,
   MinistrySelectOption,
@@ -8,7 +10,6 @@ import {
   Combobox,
   ComboboxCollection,
   ComboboxContent,
-  ComboboxEmpty,
   ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
@@ -17,6 +18,7 @@ import {
   ComboboxSeparator,
   ComboboxTrigger,
 } from '@/components/ui/combobox';
+import { cn } from '@/lib/utils';
 
 function optionLabel(option: MinistrySelectOption): string {
   return option.label;
@@ -33,7 +35,8 @@ function sameOption(
 /**
  * The house picker for one Ministry from a long list: a Select-looking trigger whose list searches by name,
  * accent- and case-insensitive. Broad choices ("Todos os ministérios", "Sem ministério") sit in their own group
- * above the Ministries, set apart by a separator, and stay searchable like the rest.
+ * above the Ministries, set apart by a separator, and stay listed whatever is typed: the search filters only the
+ * Ministries, and "no results" speaks for that group alone.
  */
 export function MinistrySelect({
   id,
@@ -49,6 +52,15 @@ export function MinistrySelect({
   disabled,
   className,
 }: MinistrySelectProps) {
+  const { contains } = ComboboxPrimitive.useFilter();
+  const [query, setQuery] = useState('');
+  const broadValues = new Set(broadOptions.map((option) => option.value));
+  // named-parameters-ignore: Base UI's filter(item, query) signature
+  const keepBroad = (option: MinistrySelectOption, text: string) =>
+    broadValues.has(option.value) || contains(option, text, optionLabel);
+  const noMinistryMatches = !ministries.some((ministry) =>
+    contains(ministry.name, query),
+  );
   const all: MinistrySelectGroup[] = [
     { value: 'broad', items: [...broadOptions] },
     {
@@ -90,6 +102,8 @@ export function MinistrySelect({
         if (option) onValueChange(option.value);
       }}
       itemToStringLabel={optionLabel}
+      filter={keepBroad}
+      onInputValueChange={setQuery}
       isItemEqualToValue={sameOption}
       disabled={disabled}
     >
@@ -109,8 +123,18 @@ export function MinistrySelect({
           aria-label={m.ministry_select_search()}
           placeholder={m.ministry_select_search()}
         />
-        <ComboboxEmpty>{m.ministry_select_empty()}</ComboboxEmpty>
         <ComboboxList>{renderGroup}</ComboboxList>
+        {noMinistryMatches ? (
+          <p
+            role="status"
+            className={cn(
+              'px-2.5 py-3 text-muted-foreground text-xs',
+              broadValues.size > 0 && 'mx-1 border-t',
+            )}
+          >
+            {m.ministry_select_empty()}
+          </p>
+        ) : null}
       </ComboboxContent>
     </Combobox>
   );

@@ -96,7 +96,10 @@ export interface Booking {
 
 export interface Candidate {
   volunteer: ProposalVolunteer;
-  bookings: Booking[];
+  /** Shifts of their active Assignments in any Ministry, proposed ones included. */
+  bookedShifts: Shift[];
+  /** How many of those are in the target Cycle (workload). */
+  cycleAssignmentCount: number;
 }
 
 export interface Placement {
@@ -144,6 +147,16 @@ export interface DecidingRuleInput {
 
 export interface BookingsInput {
   assignments: ProposalAssignment[];
+}
+
+export interface CandidatesInput {
+  volunteers: ProposalVolunteer[];
+  assignments: ProposalAssignment[];
+}
+
+export interface BookInput {
+  candidate: Candidate;
+  shift: Shift;
 }
 
 export interface OpenNeedsInput {

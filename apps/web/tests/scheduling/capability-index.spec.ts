@@ -58,14 +58,10 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
       name: m.schedules_title({}, { locale: 'pt-BR' }),
     }),
   ).toBeVisible();
-  // Each row links both screens of its Schedule: Horários and Montar escala.
+  // Each row's eye opens Horários; its ⋯ menu holds Montar escala.
   const name = `${worship.name} · ${cycleName}`;
   const worshipSchedule = page.getByRole('link', {
-    name: m.schedules_open_prepare_label({ name }, { locale: 'pt-BR' }),
-    exact: true,
-  });
-  const worshipAssign = page.getByRole('link', {
-    name: m.schedules_open_assign_label({ name }, { locale: 'pt-BR' }),
+    name: m.row_actions_view_label({ name }, { locale: 'pt-BR' }),
     exact: true,
   });
   const carePath = assignPreparePath({
@@ -73,11 +69,21 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
     cycleId: cycle.id,
   });
   await expect(worshipSchedule).toHaveCount(1);
-  await expect(worshipAssign).toHaveCount(1);
-  await expect(worshipAssign).toHaveAttribute(
+  await page
+    .getByRole('button', {
+      name: m.row_actions_menu_label({ name }, { locale: 'pt-BR' }),
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole('menuitem', {
+      name: m.schedule_switch_assign({}, { locale: 'pt-BR' }),
+    }),
+  ).toHaveAttribute(
     'href',
     `${assignPreparePath({ ministryId: worship.id, cycleId: cycle.id })}/assign`,
   );
+  await page.keyboard.press('Escape');
   await expect(page.locator(`a[href^="${carePath}"]`)).toHaveCount(0);
   await worshipSchedule.click();
   await expect(page).toHaveURL(

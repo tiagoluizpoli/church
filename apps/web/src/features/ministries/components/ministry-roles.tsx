@@ -2,6 +2,15 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import type {
+  ArchiveRoleDialogProps,
+  MinistryRole,
+  MinistryRolesProps,
+  NameDialog,
+  RoleActionsProps,
+  SaveInput,
+} from './ministry-roles.types';
+import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -21,6 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
   type ArchiveBlocker,
@@ -32,24 +42,30 @@ import {
   invalidateRoleReads,
   useMinistryRoles,
 } from '@/features/ministries/role-queries';
-import type { ListMinistryRoles200RolesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
 
-type MinistryRole = ListMinistryRoles200RolesItem;
-
-interface MinistryRolesProps {
-  ministryId: string;
-}
-
-interface SaveInput {
-  name: string;
-}
-
-/** Which name dialog is open: a new Role, or renaming an existing one. */
-type NameDialog = { mode: 'add' } | { mode: 'rename'; role: MinistryRole };
-
 /** The Ministry's active Role registry, for ChurchAdmins and its leaders. */
+/** No page of its own, so no eye: the ⋯ menu alone, Arquivar last. */
+function RoleActions({ role, onRename, onArchive }: RoleActionsProps) {
+  return (
+    <RowActions>
+      <RowActionsMenu label={m.row_actions_menu_label({ name: role.name })}>
+        <DropdownMenuItem className="min-h-11 md:min-h-0" onClick={onRename}>
+          {m.ministry_roles_rename()}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0"
+          variant="destructive"
+          onClick={onArchive}
+        >
+          {m.ministry_roles_archive()}
+        </DropdownMenuItem>
+      </RowActionsMenu>
+    </RowActions>
+  );
+}
+
 export function MinistryRoles({ ministryId }: MinistryRolesProps) {
   const queryClient = useQueryClient();
   const churchId = useCallerCapabilitiesScope()?.churchId;
@@ -112,66 +128,29 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
           items={roles.data?.roles ?? []}
           isLoading={roles.isLoading}
           rowId={({ item }) => item.id}
-          renderCell={({ item }) => (
-            <span data-testid="role-name">{item.name}</span>
-          )}
           renderMobileCard={({ item }) => (
             <div className="flex items-center justify-between gap-2">
               <span data-testid="role-name" className="text-sm">
                 {item.name}
               </span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={m.ministry_roles_rename_named({
-                    name: item.name,
-                  })}
-                  onClick={() => setNameDialog({ mode: 'rename', role: item })}
-                >
-                  {m.ministry_roles_rename()}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={m.ministry_roles_archive_named({
-                    name: item.name,
-                  })}
-                  onClick={() => setArchiving(item)}
-                >
-                  {m.ministry_roles_archive()}
-                </Button>
-              </div>
+              <RoleActions
+                role={item}
+                onRename={() => setNameDialog({ mode: 'rename', role: item })}
+                onArchive={() => setArchiving(item)}
+              />
             </div>
           )}
-          rowActions={({ item }) => (
-            <div className="flex w-full justify-end gap-2 max-md:hidden">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={m.ministry_roles_rename_named({
-                  name: item.name,
-                })}
-                onClick={() => setNameDialog({ mode: 'rename', role: item })}
-              >
-                {m.ministry_roles_rename()}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={m.ministry_roles_archive_named({
-                  name: item.name,
-                })}
-                onClick={() => setArchiving(item)}
-              >
-                {m.ministry_roles_archive()}
-              </Button>
-            </div>
-          )}
+          renderCell={({ item, column }) =>
+            column.id === 'actions' ? (
+              <RoleActions
+                role={item}
+                onRename={() => setNameDialog({ mode: 'rename', role: item })}
+                onArchive={() => setArchiving(item)}
+              />
+            ) : (
+              <span data-testid="role-name">{item.name}</span>
+            )
+          }
           emptyContent={
             <p className="text-muted-foreground text-sm">
               {m.ministry_roles_empty()}
@@ -237,13 +216,6 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
       ) : null}
     </section>
   );
-}
-
-interface ArchiveRoleDialogProps {
-  ministryId: string;
-  role: MinistryRole;
-  onArchived: () => Promise<void>;
-  onClose: () => void;
 }
 
 /** Confirms the archive; a refusal stays open with its blocking locations. */

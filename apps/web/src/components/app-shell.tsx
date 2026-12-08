@@ -7,8 +7,6 @@ import {
   CalendarCheck,
   CalendarRange,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Church,
   ClipboardList,
   Clock,
@@ -17,6 +15,8 @@ import {
   LayoutGrid,
   LayoutTemplate,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Users,
 } from 'lucide-react';
@@ -252,6 +252,10 @@ const SETTLED_AFTER_MS = 150;
 const SWITCH_TRIGGER_CLASS =
   'radius-surface transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+// The sidebar's collapse toggle reads as one of its rows: a nav row when open, a rail icon when collapsed.
+const SIDEBAR_TOGGLE_CLASS =
+  'flex items-center text-sidebar-foreground/78 transition-colors hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
 // Pages that light up an entry besides its own path.
 const EXTRA_ACTIVE_PATHS: Record<string, string[]> = {};
 
@@ -278,6 +282,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   'usual-setup': () => m.ministry_tab_usual_setup(),
   'event-groups': () => m.ministry_tab_event_groups(),
   settings: () => m.ministry_tab_settings(),
+  access: () => m.person_tab_access(),
 };
 
 // The router's prefix matching would mark Início current on every child
@@ -727,6 +732,9 @@ export function AppShell({
     setNavMemory(next);
     writeNavMemory(next);
   };
+  const toggleLabel = isCollapsed
+    ? m.nav_expand_sidebar()
+    : m.nav_collapse_sidebar();
   const handleToggle = () =>
     remember({ ...navMemory, collapsed: !navMemory.collapsed });
   const toggleId = ({ ids, id }: ToggleIdInput) =>
@@ -940,65 +948,88 @@ export function AppShell({
             folded={navMemory.folded}
             onToggleGroup={handleToggleGroup}
           />
+          {/* Sidebar foot: the toggle belongs to the sidebar and keeps one place in both states. */}
+          <div
+            className={`shrink-0 border-sidebar-border border-t py-3 ${isCollapsed ? 'px-2' : 'px-3'}`}
+          >
+            {/* One element in both states, so focus stays on it across a toggle. */}
+            <Tooltip disabled={!isCollapsed}>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    data-testid="sidebar-toggle"
+                    onClick={handleToggle}
+                    aria-label={isCollapsed ? toggleLabel : undefined}
+                    className={
+                      isCollapsed
+                        ? `${SIDEBAR_TOGGLE_CLASS} radius-icon mx-auto h-10 w-10 justify-center hover:bg-sidebar-accent`
+                        : `${SIDEBAR_TOGGLE_CLASS} radius-surface nav-item w-full gap-2.5 px-2 py-1 text-left font-medium text-sm`
+                    }
+                  />
+                }
+              >
+                {isCollapsed ? (
+                  <PanelLeftOpen className="nav-rail-icon shrink-0" />
+                ) : (
+                  <>
+                    <span className="flex size-7 shrink-0 items-center justify-center">
+                      <PanelLeftClose className="size-4 shrink-0" />
+                    </span>
+                    <span className="overflow-hidden whitespace-nowrap">
+                      {toggleLabel}
+                    </span>
+                  </>
+                )}
+              </TooltipTrigger>
+              <TooltipContent side="right">{toggleLabel}</TooltipContent>
+            </Tooltip>
+          </div>
         </TooltipProvider>
       </motion.aside>
 
       {/* 3. Main Content Container */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Desktop Topbar */}
-        <header className="relative hidden h-(--app-topbar-h) shrink-0 items-center justify-between border-border/70 border-b bg-background/92 px-(--workspace-pad-x) backdrop-blur md:flex">
-          {/* Sidebar toggle + Breadcrumbs */}
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              data-testid="sidebar-toggle"
-              onClick={handleToggle}
-              className="radius-icon flex h-8 w-8 shrink-0 items-center justify-center border border-border bg-card/88 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              aria-label={
-                isCollapsed ? m.nav_expand_sidebar() : m.nav_collapse_sidebar()
-              }
-            >
-              {isCollapsed ? (
-                <ChevronRight className="h-4 w-4" />
-              ) : (
-                <ChevronLeft className="h-4 w-4" />
-              )}
-            </button>
-            <Breadcrumb data-testid="breadcrumbs">
-              <BreadcrumbList className="flex-nowrap text-sm">
-                {breadcrumbs.map((crumb, index) => {
-                  const isLast = crumb.isLast;
-                  return (
-                    <React.Fragment key={crumb.key}>
-                      {index > 0 && <BreadcrumbSeparator />}
-                      <BreadcrumbItem>
-                        {isLast ? (
-                          <BreadcrumbPage className="font-semibold">
-                            {crumb.label}
-                          </BreadcrumbPage>
-                        ) : !crumb.linked ? (
-                          <span className="text-muted-foreground">
-                            {crumb.label}
-                          </span>
-                        ) : (
-                          <BreadcrumbLink
-                            render={
-                              <Link
-                                to={crumb.to}
-                                activeOptions={{ exact: true }}
-                              />
-                            }
-                          >
-                            {crumb.label}
-                          </BreadcrumbLink>
-                        )}
-                      </BreadcrumbItem>
-                    </React.Fragment>
-                  );
-                })}
-              </BreadcrumbList>
-            </Breadcrumb>
-          </div>
+        <header
+          data-testid="desktop-topbar"
+          className="relative hidden h-(--app-topbar-h) shrink-0 items-center justify-between border-border/70 border-b bg-background/92 px-(--workspace-pad-x) backdrop-blur md:flex"
+        >
+          {/* Breadcrumbs start at the left edge: the sidebar owns its toggle. */}
+          <Breadcrumb data-testid="breadcrumbs" className="min-w-0">
+            <BreadcrumbList className="flex-nowrap text-sm">
+              {breadcrumbs.map((crumb, index) => {
+                const isLast = crumb.isLast;
+                return (
+                  <React.Fragment key={crumb.key}>
+                    {index > 0 && <BreadcrumbSeparator />}
+                    <BreadcrumbItem>
+                      {isLast ? (
+                        <BreadcrumbPage className="font-semibold">
+                          {crumb.label}
+                        </BreadcrumbPage>
+                      ) : !crumb.linked ? (
+                        <span className="text-muted-foreground">
+                          {crumb.label}
+                        </span>
+                      ) : (
+                        <BreadcrumbLink
+                          render={
+                            <Link
+                              to={crumb.to}
+                              activeOptions={{ exact: true }}
+                            />
+                          }
+                        >
+                          {crumb.label}
+                        </BreadcrumbLink>
+                      )}
+                    </BreadcrumbItem>
+                  </React.Fragment>
+                );
+              })}
+            </BreadcrumbList>
+          </Breadcrumb>
 
           {/* Right side controls */}
           <div className="flex items-center gap-2">

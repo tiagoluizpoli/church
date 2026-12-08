@@ -14,6 +14,9 @@ export interface EventMovePreviewProps {
   /** The scope's current start, the field's initial value. */
   start: Instant;
   size?: 'touch' | 'icon-xs';
+  /** Controlled from a row's ⋯ menu: the dialog opens with this and renders no trigger of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export interface MoveClashRow {

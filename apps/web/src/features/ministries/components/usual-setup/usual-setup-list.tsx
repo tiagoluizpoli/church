@@ -7,8 +7,13 @@ import {
   formatWeekday,
   type UsualSetupBlock,
 } from './usual-setup.utils';
+import type {
+  TemplateLabelProps,
+  UsualSetupListProps,
+} from './usual-setup-list.types';
+import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
   GROUP_INDENT,
@@ -24,20 +29,12 @@ import { useUsualSetup } from '@/features/ministries/usual-setup-queries';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
-interface UsualSetupListProps {
-  ministryId: string;
-}
-
 const USUAL_SETUP_COLUMNS: DataTableColumn[] = [
   { id: 'name', name: m.usual_setup_col_block(), isRowHeader: true },
   { id: 'time', name: m.usual_setup_col_time() },
   { id: 'assignment', name: m.usual_setup_col_assignment() },
   { id: 'actions', name: m.people_column_actions() },
 ];
-
-interface TemplateLabelProps {
-  block: UsualSetupBlock;
-}
 
 /** `Culto de Domingo · Domingo`: the template, its weekday muted. */
 function TemplateLabel({ block }: TemplateLabelProps) {
@@ -218,21 +215,20 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
           rowActions={({ item }) => {
             if (item.kind === 'group') return null;
             return (
-              <div className="flex w-full justify-end gap-2 max-md:hidden">
-                <Link
-                  to="/app/ministries/$ministryId/usual-setup/$blockId"
-                  params={{
-                    ministryId,
-                    blockId: item.leaf.sourceTemplateTimeBlockId,
-                  }}
-                  aria-label={m.ministries_open_label({
-                    name: item.leaf.label,
-                  })}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  {m.ministries_open()}
-                </Link>
-              </div>
+              <RowActions className="max-md:hidden md:w-full">
+                <RowViewAction
+                  label={m.row_actions_view_label({ name: item.leaf.label })}
+                  render={
+                    <Link
+                      to="/app/ministries/$ministryId/usual-setup/$blockId"
+                      params={{
+                        ministryId,
+                        blockId: item.leaf.sourceTemplateTimeBlockId,
+                      }}
+                    />
+                  }
+                />
+              </RowActions>
             );
           }}
         />

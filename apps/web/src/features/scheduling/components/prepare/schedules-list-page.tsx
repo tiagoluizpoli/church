@@ -2,10 +2,16 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import {
+  RowActions,
+  RowActionsMenu,
+  RowViewAction,
+} from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -83,35 +89,32 @@ function CycleCell({ cycle }: ListSchedules200SchedulesItem) {
   );
 }
 
-const screenLink = buttonVariants({
-  variant: 'outline',
-  size: 'xs',
-  className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
-});
-
-/** Both screens of the Schedule, as its switch names them: pick blocks, or place people. */
+/** The eye opens the Schedule's first screen (Horários); the ⋯ menu holds the other, Montar escala. */
 function OpenAction(row: ListSchedules200SchedulesItem) {
   const params = { ministryId: row.ministry.id, cycleId: row.cycle.id };
   const name = titleOf(row);
   return (
-    <span className="flex justify-end gap-2">
-      <Link
-        to="/app/schedules/$ministryId/$cycleId"
-        params={params}
-        aria-label={m.schedules_open_prepare_label({ name })}
-        className={screenLink}
-      >
-        {m.schedule_switch_prepare()}
-      </Link>
-      <Link
-        to="/app/schedules/$ministryId/$cycleId/assign"
-        params={params}
-        aria-label={m.schedules_open_assign_label({ name })}
-        className={screenLink}
-      >
-        {m.schedule_switch_assign()}
-      </Link>
-    </span>
+    <RowActions className="max-md:ml-auto md:w-full">
+      <RowViewAction
+        label={m.row_actions_view_label({ name })}
+        render={
+          <Link to="/app/schedules/$ministryId/$cycleId" params={params} />
+        }
+      />
+      <RowActionsMenu label={m.row_actions_menu_label({ name })}>
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0"
+          render={
+            <Link
+              to="/app/schedules/$ministryId/$cycleId/assign"
+              params={params}
+            />
+          }
+        >
+          {m.schedule_switch_assign()}
+        </DropdownMenuItem>
+      </RowActionsMenu>
+    </RowActions>
   );
 }
 
@@ -430,9 +433,7 @@ export function SchedulesListPage({
                         </p>
                         <ScheduleStatus row={item} showOutstanding={false} />
                       </div>
-                      <div className="ml-auto">
-                        <OpenAction {...item} />
-                      </div>
+                      <OpenAction {...item} />
                     </div>
                   )}
                 />

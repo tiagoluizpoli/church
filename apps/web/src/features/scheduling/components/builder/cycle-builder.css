@@ -111,16 +111,21 @@
   }
 }
 
-/* Volunteer rail. */
+/* Volunteer rail. Beside the board it stays in view while <main> scrolls under the top bar,
+   one viewport tall in both modes, and its list takes whatever height the card has left. */
 @media (width >= 80rem) {
   .builder-rail {
+    /* top 0 pins it at <main>'s own padding: sticky offsets count from inside it. */
+    position: sticky;
+    top: 0;
+    align-self: start;
     width: calc(var(--spacing) * 95);
-  }
-  .builder-rail-covering {
-    height: auto;
+    height: calc(100dvh - var(--app-topbar-h) - var(--workspace-pad-y) * 2);
   }
   .builder-rail-list {
-    height: calc(100vh - 16rem);
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
   }
 }
 .builder-rail-count {

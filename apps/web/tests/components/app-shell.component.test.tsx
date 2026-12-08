@@ -1158,6 +1158,57 @@ describe('AppShell desktop sidebar collapse', () => {
     );
     expect(await within(sidebar).findByText(CHURCH_A.name)).toBeVisible();
   });
+
+  it('keeps the toggle inside the sidebar, after its nav, in both states (#1487 P23)', async () => {
+    asPersona();
+
+    renderShell();
+    const sidebar = screen.getByTestId('sidebar');
+    const toggle = screen.getByTestId('sidebar-toggle');
+    const nav = within(sidebar).getByRole('navigation');
+
+    expect(sidebar).toContainElement(toggle);
+    expect(
+      nav.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.setup().click(toggle);
+
+    expect(sidebar).toContainElement(screen.getByTestId('sidebar-toggle'));
+  });
+
+  it('starts the desktop top bar with the breadcrumbs, not a control (#1487 P23)', () => {
+    asPersona();
+
+    renderShell();
+    const topbar = screen.getByTestId('desktop-topbar');
+
+    expect(within(topbar).queryByTestId('sidebar-toggle')).toBeNull();
+    expect(topbar.firstElementChild).toBe(screen.getByTestId('breadcrumbs'));
+  });
+
+  it('toggles from the keyboard, keeping focus on the toggle (#1487 P23)', async () => {
+    asPersona();
+
+    renderShell();
+    const user = userEvent.setup();
+    const toggle = screen.getByTestId('sidebar-toggle');
+    toggle.focus();
+
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('sidebar-toggle')).toHaveFocus();
+    expect(screen.getByTestId('sidebar-toggle')).toHaveAccessibleName(
+      m.nav_expand_sidebar(),
+    );
+
+    await user.keyboard(' ');
+
+    expect(screen.getByTestId('sidebar-toggle')).toHaveFocus();
+    expect(screen.getByTestId('sidebar-toggle')).toHaveAccessibleName(
+      m.nav_collapse_sidebar(),
+    );
+  });
 });
 
 describe('AppShell responsive visibility contract', () => {

@@ -35,6 +35,9 @@ export interface ResponsiveFormSurfaceProps {
   /** With `reviewSummary`, a near-full-width review. Without it, a wide
    * form dialog whose body scrolls between a fixed header and footer. */
   wide?: boolean;
+  /** A 42rem form dialog, for one group that wraps (such as Roles chips), so
+   * it stays landscape on a desktop. Ignored with `wide` or `reviewSummary`. */
+  medium?: boolean;
   /** With `wide`, a preview dialog as large as the screen allows, at a fixed
    * height, so it never resizes while its content reloads. */
   fill?: boolean;
@@ -58,6 +61,7 @@ export function ResponsiveFormSurface({
   reviewSummary,
   reviewBodyLabel,
   wide = false,
+  medium = false,
   fill = false,
   closeDisabled = false,
   closeLabel,
@@ -92,7 +96,9 @@ export function ResponsiveFormSurface({
                 ? fill
                   ? 'flex h-[calc(100dvh-4rem)] flex-col gap-0 p-0 sm:max-w-[min(96rem,calc(100%-2rem))]'
                   : 'flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-[min(64rem,calc(100%-2rem))]'
-                : undefined
+                : medium
+                  ? 'sm:max-w-2xl'
+                  : undefined
           }
         >
           <DialogHeader

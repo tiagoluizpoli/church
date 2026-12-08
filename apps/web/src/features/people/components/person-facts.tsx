@@ -1,0 +1,65 @@
+import { m } from '@church/i18n/messages';
+import { HeaderStatChip } from '@/components/header-stat-chip';
+import type { MemberDetailProps } from '@/features/people/components/member-detail-page.types';
+
+const NAMED_LEADS = 2;
+
+/** The intro panel's facts: how many Ministries, which ones they lead (two names, then +N), and Church access. */
+export function PersonFacts({ person }: MemberDetailProps) {
+  const led = person.ministries
+    .filter((card) => card.ministryAccessLevel === 'leader')
+    .map((card) => card.ministryName);
+  const rest = led.slice(NAMED_LEADS);
+  const access = person.churchAccess;
+  return (
+    <ul
+      aria-label={m.person_facts_label({ name: person.name })}
+      className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end"
+    >
+      <li>
+        <HeaderStatChip
+          testId="person-ministries-chip"
+          label={m.person_fact_ministries()}
+          value={person.ministries.length}
+        />
+      </li>
+      <li>
+        <HeaderStatChip
+          testId="person-leads-chip"
+          label={m.person_fact_leads()}
+          value={
+            led.length === 0 ? (
+              m.person_fact_leads_none()
+            ) : (
+              <>
+                {led.slice(0, NAMED_LEADS).join(', ')}
+                {rest.length > 0 ? (
+                  <>
+                    {' '}
+                    <span aria-hidden="true">
+                      {m.person_fact_leads_more({ count: rest.length })}
+                    </span>
+                    <span className="sr-only">, {rest.join(', ')}</span>
+                  </>
+                ) : null}
+              </>
+            )
+          }
+        />
+      </li>
+      {access ? (
+        <li>
+          <HeaderStatChip
+            testId="person-access-chip"
+            label={m.person_fact_access()}
+            value={
+              access.accessLevel === 'admin'
+                ? m.people_church_access_admin()
+                : m.people_church_access_member()
+            }
+          />
+        </li>
+      ) : null}
+    </ul>
+  );
+}

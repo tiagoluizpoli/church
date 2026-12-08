@@ -141,8 +141,34 @@ beforeEach(() => {
 
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
-const open = (id = 'mem-1') =>
-  renderRoute({ initialPath: `/app/people/${id}`, churchTimezone: 'UTC' });
+const open = (id = 'mem-1', tab = '') =>
+  renderRoute({
+    initialPath: `/app/people/${id}${tab}`,
+    churchTimezone: 'UTC',
+  });
+
+const ministriesTable = (name = 'Ana Souza') =>
+  screen.findByRole('grid', { name: m.person_ministries_list_label({ name }) });
+
+async function ministryRow(ministry: string) {
+  return within(await ministriesTable()).getByRole('row', {
+    name: new RegExp(ministry),
+  });
+}
+
+const kidsVolunteer = (
+  hints: Partial<GetPerson200['ministries'][number]> = {},
+): GetPerson200['ministries'][number] => ({
+  membershipId: 'mm-kids',
+  ministryId: 'm-kids',
+  ministryName: 'Kids',
+  ministryAccessLevel: 'volunteer',
+  roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
+  canEditRoles: true,
+  canEndMembership: true,
+  canChangeMinistryAccess: true,
+  ...hints,
+});
 
 describe('Member detail', () => {
   it('shows a skeleton on first load, then keeps the data during a refetch', async () => {
@@ -177,7 +203,7 @@ describe('Member detail', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
-  it('shows an admin the Ministry cards with levels, Roles, archived Roles and Church access', async () => {
+  it('opens on the intro panel: name, email, and the Ministérios, Lidera and Acesso facts', async () => {
     getPerson.mockResolvedValue(detail());
 
     open();
@@ -186,17 +212,197 @@ describe('Member detail', () => {
       await screen.findByRole('heading', { name: 'Ana Souza', level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText('ana@example.com')).toBeInTheDocument();
-    const card = screen.getByRole('heading', { name: 'Worship' }).closest('li');
+    const facts = screen.getByRole('list', {
+      name: m.person_facts_label({ name: 'Ana Souza' }),
+    });
     expect(
-      within(card as HTMLElement).getByText('Líder do ministério'),
-    ).toBeVisible();
-    expect(card).toHaveTextContent('Singer');
-    expect(card).toHaveTextContent(`Drummer · ${m.people_role_archived()}`);
-    expect(
-      screen.getByRole('heading', { name: m.people_church_access() }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(m.people_church_access_member())).toBeVisible();
+      within(facts)
+        .getAllByRole('listitem')
+        .map((fact) => fact.textContent),
+    ).toEqual([
+      `${m.person_fact_ministries()}1`,
+      `${m.person_fact_leads()}Worship`,
+      `${m.person_fact_access()}${m.people_church_access_member()}`,
+    ]);
     expect(getPerson).toHaveBeenCalledWith('mem-1');
+  });
+
+  it('lists up to two led Ministries in Lidera, then +N, and says Nenhum for none', async () => {
+    const leads = (name: string) =>
+      kidsVolunteer({
+        membershipId: `mm-${name}`,
+        ministryId: `m-${name}`,
+        ministryName: name,
+        ministryAccessLevel: 'leader',
+      });
+    getPerson.mockResolvedValue(
+      detail({
+        ministries: [
+          leads('Louvor'),
+          kidsVolunteer(),
+          leads('Mídia'),
+          leads('Diaconia'),
+          leads('Recepção'),
+        ],
+      }),
+    );
+
+    open();
+
+    const facts = await screen.findByRole('list', {
+      name: m.person_facts_label({ name: 'Ana Souza' }),
+    });
+    const [ministries, led] = within(facts).getAllByRole('listitem');
+    expect(ministries).toHaveTextContent(`${m.person_fact_ministries()}5`);
+    expect(led).toHaveTextContent(
+      `${m.person_fact_leads()}Louvor, Mídia ${m.person_fact_leads_more({ count: 2 })}`,
+    );
+    // The names the +N stands for are read out.
+    expect(
+      within(led as HTMLElement).getByText(', Diaconia, Recepção'),
+    ).toHaveClass('sr-only');
+  });
+
+  it('says the person leads no Ministry', async () => {
+    getPerson.mockResolvedValue(detail({ ministries: [kidsVolunteer()] }));
+
+    open();
+
+    const facts = await screen.findByRole('list', {
+      name: m.person_facts_label({ name: 'Ana Souza' }),
+    });
+    expect(within(facts).getAllByRole('listitem')[1]).toHaveTextContent(
+      `${m.person_fact_leads()}${m.person_fact_leads_none()}`,
+    );
+  });
+
+  it('gives each section its own URL: Ministérios N by default, then Acesso e configurações', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail());
+
+    open();
+
+    const tabs = await screen.findByRole('navigation', {
+      name: m.person_tabs_label(),
+    });
+    const ministries = within(tabs).getByRole('link', {
+      name: `${m.person_tab_ministries()} 1`,
+    });
+    const access = within(tabs).getByRole('link', {
+      name: m.person_tab_access(),
+    });
+    expect(ministries).toHaveAttribute('href', '/app/people/mem-1');
+    expect(ministries).toHaveAttribute('data-status', 'active');
+    expect(access).toHaveAttribute('href', '/app/people/mem-1/access');
+    await ministriesTable();
+
+    await user.click(access);
+
+    expect(
+      await screen.findByRole('heading', { name: m.people_church_access() }),
+    ).toBeVisible();
+    expect(access).toHaveAttribute('data-status', 'active');
+    expect(screen.queryByRole('grid')).toBeNull();
+  });
+
+  it('lists one row per Ministry: name, level, Role badges with archived ones, then the eye and the menu', async () => {
+    getPerson.mockResolvedValue(
+      detail({
+        ministries: [
+          { ...detail().ministries[0], canEditRoles: true },
+          kidsVolunteer(),
+        ],
+      }),
+    );
+
+    open();
+
+    const worship = await ministryRow('Worship');
+    const cells = within(worship).getAllByRole('gridcell');
+    expect(within(worship).getByRole('rowheader')).toHaveTextContent('Worship');
+    expect(cells[0]).toHaveTextContent('Líder do ministério');
+    expect(cells[1]).toHaveTextContent(
+      `SingerDrummer · ${m.people_role_archived()}`,
+    );
+    const actions = cells.at(-1) as HTMLElement;
+    const view = within(actions).getByRole('link', {
+      name: m.person_ministry_view_label({ ministry: 'Worship' }),
+    });
+    expect(view).toHaveAttribute('href', '/app/ministries/m-worship/members');
+    const menu = within(actions).getByRole('button', {
+      name: m.person_ministry_actions_label({
+        name: 'Ana Souza',
+        ministry: 'Worship',
+      }),
+    });
+    expect(
+      view.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("offers in the menu only what the server allows, Remover last and destructive, and opens that page's dialogs", async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail({ ministries: [kidsVolunteer()] }));
+
+    open();
+
+    const kids = await ministryRow('Kids');
+    await user.click(
+      within(kids).getByRole('button', {
+        name: m.person_ministry_actions_label({
+          name: 'Ana Souza',
+          ministry: 'Kids',
+        }),
+      }),
+    );
+    const items = await within(await screen.findByRole('menu')).findAllByRole(
+      'menuitem',
+    );
+    expect(items.map((item) => item.textContent)).toEqual([
+      m.people_edit_roles(),
+      m.people_make_leader(),
+      m.ministry_members_remove(),
+    ]);
+    expect(items[2]).toHaveAttribute('data-variant', 'destructive');
+
+    await user.click(items[0] as HTMLElement);
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: m.people_edit_roles_title({
+          name: 'Ana Souza',
+          ministry: 'Kids',
+        }),
+      }),
+    ).toBeVisible();
+  });
+
+  it('shows only the eye on a row the caller cannot change', async () => {
+    getPerson.mockResolvedValue(detail());
+
+    open();
+
+    const worship = await ministryRow('Worship');
+    expect(within(worship).queryByRole('button')).toBeNull();
+  });
+
+  it('shows Church access on its tab with what it means and the change action', async () => {
+    getPerson.mockResolvedValue(detail());
+
+    open('mem-1', '/access');
+
+    const access = await screen.findByRole('region', {
+      name: m.people_church_access(),
+    });
+    expect(
+      within(access).getByText(m.people_church_access_member()),
+    ).toBeVisible();
+    expect(
+      within(access).getByText(m.person_access_help_member()),
+    ).toBeVisible();
+    expect(
+      within(access).getByRole('button', { name: m.people_make_admin() }),
+    ).toBeVisible();
   });
 
   it('flags the last admin and shows no Ministries state for a Ministry-less member', async () => {
@@ -211,16 +417,18 @@ describe('Member detail', () => {
       }),
     );
 
-    open();
-
+    const { unmount } = open();
     expect(
       await screen.findByText(m.people_detail_no_ministries()),
     ).toBeInTheDocument();
-    expect(screen.getByText(m.people_church_access_admin())).toBeVisible();
-    expect(screen.getByText(m.people_last_admin_note())).toBeVisible();
+    unmount();
+
+    open('mem-1', '/access');
+    expect(await screen.findByText(m.people_last_admin_note())).toBeVisible();
+    expect(screen.getByText(m.person_access_help_admin())).toBeVisible();
   });
 
-  it('hides the Church access section for a leader and renders only the add action', async () => {
+  it('hides Church access and its tab for a leader and renders only the add action', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
     );
@@ -230,19 +438,37 @@ describe('Member detail', () => {
 
     open();
 
-    await screen.findByRole('heading', { name: 'Worship' });
+    await ministryRow('Worship');
     expect(screen.queryByText(m.people_church_access())).toBeNull();
+    expect(screen.queryByText(m.person_fact_access())).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: m.person_tab_access() }),
+    ).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: m.people_add_to_ministry_open() }),
     ).toBeVisible();
   });
 
+  it('sends a leader who opens the Acesso URL to Ministérios, since the server sends them no Church access', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ ledMinistries: 1 }),
+    );
+    getPerson.mockResolvedValue(
+      detail({ churchAccess: undefined, canChangeChurchAccess: false }),
+    );
+
+    const { router } = open('mem-1', '/access');
+
+    await ministryRow('Worship');
+    expect(router.state.location.pathname).toBe('/app/people/mem-1');
+  });
+
   it('no longer offers an invitation into a Ministry', async () => {
     getPerson.mockResolvedValue(detail());
     open();
 
-    await screen.findByRole('heading', { name: 'Worship' });
+    await ministryRow('Worship');
     expect(
       screen.queryByRole('button', { name: 'Convidar para um Ministério' }),
     ).toBeNull();
@@ -322,10 +548,7 @@ describe('Member detail', () => {
       ministryAccessLevel: 'volunteer',
       roleIds: ['r-singer'],
     });
-    const card = (await screen.findByRole('heading', { name: 'Kids' })).closest(
-      'li',
-    );
-    expect(card).toHaveTextContent('Singer');
+    expect(await ministryRow('Kids')).toHaveTextContent('Singer');
   });
 
   it('shows the Desfazer toast after adding someone else, and Desfazer takes the add back', async () => {
@@ -606,9 +829,7 @@ describe('Member detail', () => {
     await user.click(
       screen.getByRole('button', { name: m.invitations_retry() }),
     );
-    expect(
-      await screen.findByRole('heading', { name: 'Worship' }),
-    ).toBeVisible();
+    expect(await ministryRow('Worship')).toBeVisible();
   });
 
   it('opens from a directory row to the member detail', async () => {
@@ -661,12 +882,8 @@ describe('Member detail', () => {
 
     open();
 
-    const worship = (
-      await screen.findByRole('heading', { name: 'Worship' })
-    ).closest('li') as HTMLElement;
-    const kids = screen
-      .getByRole('heading', { name: 'Kids' })
-      .closest('li') as HTMLElement;
+    const worship = await ministryRow('Worship');
+    const kids = await ministryRow('Kids');
     expect(within(worship).getByText('Líder do ministério')).toBeVisible();
     expect(within(kids).getByText('Voluntário')).toBeVisible();
     expect(screen.queryByText('Líder')).toBeNull();
@@ -678,9 +895,11 @@ describe('Member detail', () => {
 
     open();
 
-    const worship = (
-      await screen.findByRole('heading', { name: 'Worship' })
-    ).closest('li') as HTMLElement;
+    const worship = within(
+      await screen.findByRole('grid', {
+        name: m.person_ministries_list_label({ name: 'Ana Souza' }),
+      }),
+    ).getByRole('row', { name: /Worship/ });
     expect(within(worship).getByText('Ministry leader')).toBeVisible();
   });
 
@@ -693,7 +912,9 @@ describe('Member detail', () => {
     expect(
       await screen.findByText('Not serving in any Ministry you can see.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Church access')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Access and settings' }),
+    ).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Add to a ministry' }),
     ).toBeVisible();

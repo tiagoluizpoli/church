@@ -7,6 +7,7 @@ import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.sc
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
+import { chooseRowAction } from '@/tests/setup/row-actions-menu';
 
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
@@ -184,13 +185,11 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     renameSector.mockResolvedValue({ id: STAGE.id, name: 'Platform' });
     renderSectors();
 
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: m.sectors_rename_label({ name: 'stage' }),
-        })
-      )[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_rename(),
+    });
     const dialog = await screen.findByRole('dialog');
     expect(
       within(dialog).getByText(m.sectors_rename_warning_title()),
@@ -213,13 +212,11 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     archiveSector.mockResolvedValue(undefined);
     renderSectors();
 
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: m.sectors_archive_label({ name: 'stage' }),
-        })
-      )[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_archive(),
+    });
     const dialog = await screen.findByRole('alertdialog');
     expect(
       within(dialog).getByText(m.sectors_archive_title({ name: 'stage' })),
@@ -259,13 +256,11 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     );
     renderSectors();
 
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: m.sectors_archive_label({ name: 'stage' }),
-        })
-      )[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_archive(),
+    });
     const dialog = await screen.findByRole('alertdialog');
     await user.click(
       within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
@@ -309,13 +304,11 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     archiveSector.mockResolvedValue(undefined);
     renderSectors();
 
-    await user.click(
-      (
-        await screen.findAllByRole('button', {
-          name: m.sectors_rename_label({ name: 'stage' }),
-        })
-      )[0] as HTMLElement,
-    );
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_rename(),
+    });
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: m.sectors_archive_instead(),
@@ -345,13 +338,11 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     renderSectors();
 
     for (const outcome of ['blocked', 'cancelled'] as const) {
-      await user.click(
-        (
-          await screen.findAllByRole('button', {
-            name: m.sectors_rename_label({ name: 'stage' }),
-          })
-        )[0] as HTMLElement,
-      );
+      await chooseRowAction({
+        user,
+        record: 'stage',
+        action: m.sectors_rename(),
+      });
       await user.click(
         within(await screen.findByRole('dialog')).getByRole('button', {
           name: m.sectors_archive_instead(),

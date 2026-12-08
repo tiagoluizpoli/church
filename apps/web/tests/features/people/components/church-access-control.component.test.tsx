@@ -110,7 +110,10 @@ beforeEach(() => {
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
 const open = () =>
-  renderRoute({ initialPath: '/app/people/mem-1', churchTimezone: 'UTC' });
+  renderRoute({
+    initialPath: '/app/people/mem-1/access',
+    churchTimezone: 'UTC',
+  });
 
 const accessSection = async () =>
   (

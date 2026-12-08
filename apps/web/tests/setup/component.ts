@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { mswServer } from '@/tests/setup/msw';
+import { assertRowActionsStandard } from '@/tests/setup/row-actions-standard';
 
 // The real `useSession` subscribes a nanostores atom whose cleanup timer fires
 // after jsdom teardown ("window is not defined … broadcast-channel.mjs"),
@@ -37,8 +38,13 @@ configure({ asyncUtilTimeout: 5000 });
 // Component-project setup: jest-dom matchers, RTL cleanup, and MSW lifecycle.
 beforeAll(() => mswServer.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
-  cleanup();
-  mswServer.resetHandlers();
+  // Before cleanup, while the test's tables are still in the document.
+  try {
+    assertRowActionsStandard(document.body);
+  } finally {
+    cleanup();
+    mswServer.resetHandlers();
+  }
 });
 afterAll(() => mswServer.close());
 

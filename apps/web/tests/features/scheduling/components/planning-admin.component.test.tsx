@@ -106,7 +106,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     expect(screen.queryByText('Selected cycle review')).not.toBeInTheDocument();
 
     const cycleOption = (
-      await screen.findAllByRole('link', { name: /^Abrir / })
+      await screen.findAllByRole('link', { name: /^Ver / })
     )[0];
     await user.click(cycleOption);
 
@@ -148,7 +148,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     renderCycles();
 
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
 
     expect(await screen.findByTestId('selected-cycle-state')).toHaveTextContent(
@@ -328,7 +328,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     renderCycles();
 
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
     await user.click(screen.getByTestId('open-apply-templates-dialog-button'));
 
@@ -381,7 +381,7 @@ describe('CyclesActions (US4)', () => {
     renderCycles();
 
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
 
     const actionsRow = await screen.findByTestId('cycles-actions-row');
@@ -428,7 +428,7 @@ describe('CyclesActions (US4)', () => {
     renderCycles();
 
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
     await screen.findByText(m.cycle_review_title());
 
@@ -458,7 +458,7 @@ describe('Cycle deletion', () => {
     const user = userEvent.setup();
     renderCycles();
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
 
     await user.click(await screen.findByTestId('delete-cycle-button'));
@@ -476,7 +476,7 @@ describe('Cycle deletion', () => {
     const user = userEvent.setup();
     renderCycles();
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
 
     await screen.findByTestId('selected-cycle-state');
@@ -490,7 +490,7 @@ describe('Cycle deletion', () => {
     const user = userEvent.setup();
     renderCycles();
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
     await user.click(await screen.findByTestId('delete-cycle-button'));
     listCycles.mockResolvedValue({ cycles: [] });
@@ -663,7 +663,7 @@ describe('Cycle edit', () => {
     const user = userEvent.setup();
     renderCycles();
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
 
     await user.click(await screen.findByTestId('edit-cycle-button'));
@@ -697,7 +697,7 @@ describe('Cycle edit', () => {
     const user = userEvent.setup();
     renderCycles();
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
 
     await screen.findByTestId('selected-cycle-state');
@@ -759,7 +759,7 @@ describe('Cycle header visibility (chip-leak fix)', () => {
     const { router } = renderCycles();
 
     await user.click(
-      (await screen.findAllByRole('link', { name: /^Abrir / }))[0],
+      (await screen.findAllByRole('link', { name: /^Ver / }))[0],
     );
     expect(await screen.findByTestId('cycle-period-chip')).toBeInTheDocument();
 
@@ -822,10 +822,10 @@ describe('Cycles list rows', () => {
     renderCycles();
 
     const [open] = await screen.findAllByRole('link', {
-      name: m.cycles_open_label({ name: 'August 2026' }),
+      name: m.row_actions_view_label({ name: 'August 2026' }),
     });
     expect(open).toHaveAttribute('href', '/app/cycles/cycle-1');
-    expect(open).toHaveTextContent(m.cycles_open());
+    expect(open).toHaveTextContent('');
   });
 });
 

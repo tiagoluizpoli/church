@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { useId } from 'react';
+import { Children, useId } from 'react';
 import './ministry-place-fields.css';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,10 @@ function MinistryField({ ministryId, ministry }: MinistryFieldProps) {
   const id = useId();
   return (
     <div className="space-y-2">
-      <Label id={`${id}-label`} className="font-medium text-sm">
+      <Label
+        id={`${id}-label`}
+        className="place-field-head font-medium text-sm"
+      >
         {ministry.label}
       </Label>
       <MinistrySelect
@@ -191,7 +194,7 @@ function RoleField({ ministryId, roles, optional }: RoleFieldProps) {
           {roles.emptyAction ? <> {roles.emptyAction}</> : null}
         </p>
       ) : (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="place-role-list flex flex-wrap gap-2">
           {shown.map((role) => {
             const checked = roles.value.includes(role.id);
             return (
@@ -243,37 +246,48 @@ export function MinistryPlaceFields({
   roles,
   children,
 }: MinistryPlaceFieldsProps) {
-  return (
-    <div className="space-y-5">
-      {ministry ? (
-        <MinistryField ministryId={ministryId} ministry={ministry} />
-      ) : null}
-      {level.mode === 'choose' ? (
-        <LevelChoice value={level.value} onChange={level.onChange} />
-      ) : level.mode === 'announce' ? (
-        <p className="font-medium text-sm">
-          {level.value === 'leader'
-            ? m.ministry_access_level_leader()
-            : m.ministry_add_member_as_volunteer()}
-        </p>
-      ) : null}
-      {ministryId ? (
-        <RoleField
-          ministryId={ministryId}
-          roles={roles}
-          optional={level.value === 'leader'}
-        />
-      ) : (
-        <fieldset className="space-y-2">
-          <legend className="mb-2 font-medium text-sm">
-            {m.ministry_add_member_roles_legend()}
-          </legend>
-          <p className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
-            {m.people_add_to_ministry_pick_ministry()}
+  const placement =
+    ministry || level.mode !== 'held' ? (
+      <div className="place-fields-placement space-y-5">
+        {ministry ? (
+          <MinistryField ministryId={ministryId} ministry={ministry} />
+        ) : null}
+        {level.mode === 'choose' ? (
+          <LevelChoice value={level.value} onChange={level.onChange} />
+        ) : level.mode === 'announce' ? (
+          <p className="font-medium text-sm">
+            {level.value === 'leader'
+              ? m.ministry_access_level_leader()
+              : m.ministry_add_member_as_volunteer()}
           </p>
-        </fieldset>
-      )}
-      {children}
+        ) : null}
+      </div>
+    ) : null;
+  // A wide column puts where and how beside the Roles (`.place-fields-split`), so a dialog stays landscape.
+  return (
+    <div className="place-fields">
+      <div className={cn('space-y-5', placement && 'place-fields-split')}>
+        {placement}
+        {ministryId ? (
+          <RoleField
+            ministryId={ministryId}
+            roles={roles}
+            optional={level.value === 'leader'}
+          />
+        ) : (
+          <fieldset className="space-y-2">
+            <legend className="place-field-head mb-2 flex items-center font-medium text-sm">
+              {m.ministry_add_member_roles_legend()}
+            </legend>
+            <p className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
+              {m.people_add_to_ministry_pick_ministry()}
+            </p>
+          </fieldset>
+        )}
+        {Children.toArray(children).length > 0 ? (
+          <div className="place-fields-after space-y-5">{children}</div>
+        ) : null}
+      </div>
     </div>
   );
 }

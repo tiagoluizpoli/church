@@ -61,6 +61,9 @@
       text(size: 14pt, weight: "bold", data.ministry.name)
       h(7pt)
       text(size: 11pt, fill: mfg, [#data.cycle.name · #t.range])
+      // a split export's part: the Event group, week or Sector it holds
+      let pn = t.parts.first().name
+      if pn != none { h(7pt); box(fill: pri, inset: (x: 6pt, y: 2pt), radius: 3pt, baseline: 2pt, text(size: 10.5pt, weight: "bold", fill: on-pri, pn)) }
       if data.isDraft {
         h(7pt)
         box(stroke: 1pt + des, inset: (x: 5pt, y: 2pt), radius: 3pt, baseline: 2pt, text(size: 9.5pt, weight: "bold", fill: des, t.draft))

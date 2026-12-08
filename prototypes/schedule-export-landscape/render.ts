@@ -312,7 +312,7 @@ function buildData(m: Ministry) {
     },
     {
       kind: 'catchAll',
-      name: null,
+      name: null as string | null,
       events: [
         event(SPECIAL, 'Culto da Virada', [
           { key: 'v', start: '20:00', end: '22:00' },
@@ -335,10 +335,10 @@ function buildData(m: Ministry) {
     duplicateNames: [],
     parts: [
       {
-        kind: 'all',
-        name: null,
-        week: null,
-        path: [],
+        kind: 'all' as string,
+        name: null as string | null,
+        week: null as { from: string; to: string } | null,
+        path: [] as { kind: string; name: string | null; week: unknown }[],
         singleSector,
         singleRole,
         groups,
@@ -457,75 +457,206 @@ const LAYOUTS: Layout[] = [
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'payloads'), { recursive: true });
 
+// ---- Separar ------------------------------------------------------------
+// The export's split, done here on the built data the way the server cuts its
+// rows: one part per Event group, per week (Monday to Sunday, inside March) or
+// per Sector. Each part is its own render, as the image export sends it.
+type Data = ReturnType<typeof buildData>;
+type Part = Data['parts'][number];
+type Group = Part['groups'][number];
+type Event = Group['events'][number];
+const SPLITS = [
+  { id: 'none', label: 'No split' },
+  { id: 'group', label: 'By Event group' },
+  { id: 'week', label: 'By week' },
+  { id: 'sector', label: 'By Sector' },
+] as const;
+const WEEKS = [
+  ['2026-03-01', '2026-03-01'],
+  ['2026-03-02', '2026-03-08'],
+  ['2026-03-09', '2026-03-15'],
+  ['2026-03-16', '2026-03-22'],
+  ['2026-03-23', '2026-03-29'],
+  ['2026-03-30', '2026-03-31'],
+] as const;
+
+const withEvents = (groups: Group[], keep: (e: Event) => Event | null) =>
+  groups.flatMap((g) => {
+    const events = g.events.flatMap((e) => keep(e) ?? []);
+    return events.length > 0 ? [{ ...g, events }] : [];
+  });
+
+function splitData(
+  data: Data,
+  by: (typeof SPLITS)[number]['id'],
+): Data[] | null {
+  const [whole] = data.parts;
+  if (!whole) throw new Error('no part');
+  const as = (part: Omit<Part, 'path'>): Data => ({
+    ...data,
+    parts: [
+      {
+        ...part,
+        path: [{ kind: part.kind, name: part.name, week: part.week }],
+      },
+    ],
+  });
+  if (by === 'none') return [data];
+  if (by === 'group')
+    return whole.groups.map((g) =>
+      as({
+        ...whole,
+        kind: g.kind === 'catchAll' ? 'catchAll' : 'group',
+        name: g.name,
+        groups: [g],
+      }),
+    );
+  if (by === 'week')
+    return WEEKS.flatMap(([from, to]) => {
+      const groups = withEvents(whole.groups, (e) =>
+        e.startDay >= from && e.startDay <= to ? e : null,
+      );
+      return groups.length > 0
+        ? [
+            as({
+              ...whole,
+              kind: 'week',
+              name: null,
+              week: { from, to },
+              groups,
+            }),
+          ]
+        : [];
+    });
+  if (whole.singleSector) return null; // one Sector: nothing to cut
+  const sectors = [
+    ...new Set(
+      whole.groups.flatMap((g) =>
+        g.events.flatMap((e) =>
+          e.timeBlocks.flatMap((b) =>
+            b.shifts.flatMap((sh) => sh.sectors.map((x) => x.name)),
+          ),
+        ),
+      ),
+    ),
+  ];
+  return sectors.map((name) => {
+    const groups = withEvents(whole.groups, (e) => ({
+      ...e,
+      timeBlocks: e.timeBlocks.map((b) => ({
+        ...b,
+        shifts: b.shifts.map((sh) => ({
+          ...sh,
+          sectors: sh.sectors.filter((x) => x.name === name),
+        })),
+      })),
+    }));
+    const roles = new Set(
+      groups.flatMap((g) =>
+        g.events.flatMap((e) =>
+          e.timeBlocks.flatMap((b) =>
+            b.shifts.flatMap((sh) =>
+              sh.sectors.flatMap((x) => x.people.map((p) => p.role)),
+            ),
+          ),
+        ),
+      ),
+    );
+    return as({
+      ...whole,
+      kind: 'sector',
+      name,
+      singleSector: name,
+      singleRole: roles.size === 1 ? ([...roles][0] ?? null) : null,
+      groups,
+    });
+  });
+}
+
+function render(id: string, layout: Layout, data: unknown) {
+  const payload = scheduleExportRenderPayload({
+    media: layout.media,
+    data: data as never,
+    locale: 'pt-BR' as never,
+  });
+  const payloadPath = `/${HERE}/out/payloads/${id}.json`;
+  writeFileSync(join(ROOT, payloadPath), JSON.stringify(payload));
+  const pdf = join(OUT, `${id}.pdf`);
+  execFileSync(TYPST, [
+    'compile',
+    '--root',
+    ROOT,
+    '--font-path',
+    FONTS,
+    '--ignore-system-fonts',
+    '--creation-timestamp',
+    '1767225600',
+    '--input',
+    `payload_file=${payloadPath}`,
+    '--input',
+    `logo=/${HERE}/logo.png`,
+    join(ROOT, layout.template),
+    pdf,
+  ]);
+  // every page scaled to 1600 px on its longest side
+  execFileSync('pdftoppm', ['-png', '-scale-to', '1600', pdf, join(OUT, id)]);
+  const sizes = [
+    ...execFileSync('pdfinfo', ['-f', '1', '-l', '999', pdf])
+      .toString()
+      .matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/g),
+  ].map((x) => [Number(x[1]), Number(x[2])] as const);
+  const images = readdirSync(OUT)
+    .filter((f) => new RegExp(`^${id}-\\d+\\.png$`).test(f))
+    .sort(
+      (a, b) =>
+        Number(a.match(/(\d+)\.png$/)?.[1]) -
+        Number(b.match(/(\d+)\.png$/)?.[1]),
+    );
+  return { images, sizes, partName: payload.text.parts[0]?.name ?? null };
+}
+
 const results: Record<string, unknown>[] = [];
 for (const m of MINISTRIES) {
   const full = buildData(m);
-  for (const layout of LAYOUTS) {
-    for (const names of layout.names) {
-      const data = names === 'full' ? full : shortNames(full);
-      const id = `${m.id}-${layout.id}-${names}`;
-      const payload = scheduleExportRenderPayload({
-        media: layout.media,
-        data: data as never,
-        locale: 'pt-BR' as never,
-      });
-      const payloadPath = `/${HERE}/out/payloads/${id}.json`;
-      writeFileSync(join(ROOT, payloadPath), JSON.stringify(payload));
-      const pdf = join(OUT, `${id}.pdf`);
-      execFileSync(TYPST, [
-        'compile',
-        '--root',
-        ROOT,
-        '--font-path',
-        FONTS,
-        '--ignore-system-fonts',
-        '--creation-timestamp',
-        '1767225600',
-        '--input',
-        `payload_file=${payloadPath}`,
-        '--input',
-        `logo=/${HERE}/logo.png`,
-        join(ROOT, layout.template),
-        pdf,
-      ]);
-      // every page scaled to 1600 px on its longest side
-      execFileSync('pdftoppm', [
-        '-png',
-        '-scale-to',
-        '1600',
-        pdf,
-        join(OUT, id),
-      ]);
-      const sizes = [
-        ...execFileSync('pdfinfo', ['-f', '1', '-l', '999', pdf])
-          .toString()
-          .matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/g),
-      ].map((x) => [Number(x[1]), Number(x[2])] as const);
-      const images = readdirSync(OUT)
-        .filter((f) => new RegExp(`^${id}-\\d+\\.png$`).test(f))
-        .sort(
-          (a, b) =>
-            Number(a.match(/(\d+)\.png$/)?.[1]) -
-            Number(b.match(/(\d+)\.png$/)?.[1]),
+  for (const split of SPLITS) {
+    const parts = splitData(full, split.id);
+    if (!parts) continue;
+    for (const layout of LAYOUTS) {
+      for (const names of layout.names) {
+        const id = `${m.id}-${split.id}-${layout.id}-${names}`;
+        const images: string[] = [];
+        const labels: (string | null)[] = [];
+        const sizes: (readonly [number, number])[] = [];
+        parts.forEach((part, pi) => {
+          const r = render(
+            `${id}-p${String(pi + 1).padStart(2, '0')}`,
+            layout,
+            names === 'full' ? part : shortNames(part),
+          );
+          images.push(...r.images);
+          sizes.push(...r.sizes);
+          labels.push(...r.images.map(() => r.partName));
+        });
+        const namePx = Math.min(
+          ...sizes.map(([w, h]) => (layout.namePt * 1600) / Math.max(w, h)),
         );
-      const namePx = Math.min(
-        ...sizes.map(([w, h]) => (layout.namePt * 1600) / Math.max(w, h)),
-      );
-      const dims = sizes.map(([w, h]) => {
-        const s = 1600 / Math.max(w, h);
-        return `${Math.round(w * s)}×${Math.round(h * s)}`;
-      });
-      results.push({
-        ministry: m.id,
-        layout: layout.id,
-        names,
-        images: images.map((f) => `out/${f}?v=${STAMP}`),
-        dims,
-        namePx: Math.round(namePx * 10) / 10,
-      });
-      console.log(
-        `${id}: ${images.length} image(s), names ${namePx.toFixed(1)} px`,
-      );
+        results.push({
+          ministry: m.id,
+          split: split.id,
+          layout: layout.id,
+          names,
+          images: images.map((f) => `out/${f}?v=${STAMP}`),
+          labels,
+          dims: sizes.map(([w, h]) => {
+            const k = 1600 / Math.max(w, h);
+            return `${Math.round(w * k)}×${Math.round(h * k)}`;
+          }),
+          namePx: Math.round(namePx * 10) / 10,
+        });
+        console.log(
+          `${id}: ${parts.length} part(s), ${images.length} image(s), names ${namePx.toFixed(1)} px`,
+        );
+      }
     }
   }
 }
@@ -533,6 +664,7 @@ for (const m of MINISTRIES) {
 const sizes = results.map((r) =>
   [
     r.ministry,
+    r.split,
     r.layout,
     r.names,
     (r.images as string[]).length,
@@ -542,8 +674,9 @@ const sizes = results.map((r) =>
 );
 writeFileSync(
   join(ROOT, HERE, 'sizes.tsv'),
-  ['ministry\tlayout\tnames\timages\tname_px\tdims', ...sizes].join('\n') +
+  ['ministry\tsplit\tlayout\tnames\timages\tname_px\tdims', ...sizes].join(
     '\n',
+  ) + '\n',
 );
 const html = (await Bun.file(join(ROOT, HERE, 'gallery.html')).text()).replace(
   '/*DATA*/',
@@ -554,6 +687,7 @@ const html = (await Bun.file(join(ROOT, HERE, 'gallery.html')).text()).replace(
       facts: facts(m),
     })),
     layouts: LAYOUTS.map(({ id, label }) => ({ id, label })),
+    splits: SPLITS,
     results,
   }),
 );

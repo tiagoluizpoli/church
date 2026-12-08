@@ -34,7 +34,7 @@ import {
 } from '@/features/ministries/ministry-members-queries';
 import { useMinistry } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
-import { cn } from '@/lib/utils';
+import { RoleBadges } from '@/features/people/components/role-badges';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 
 const ANY = 'any';
@@ -42,7 +42,6 @@ const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
 const LEVELS = ['volunteer', 'leader'] as const;
-const ONE_LINE_ROLES = 2;
 
 function levelLabel(level: string): string {
   return level === 'leader'
@@ -70,49 +69,13 @@ function MemberName({ member }: MinistryMemberProps) {
   );
 }
 
-function roleLabel(role: MinistryMemberProps['member']['roles'][number]) {
-  return role.archived
-    ? `${role.name} · ${m.people_role_archived()}`
-    : role.name;
-}
-
 function MemberRoles({ member, oneLine = false }: MinistryMemberRolesProps) {
-  if (member.roles.length === 0) {
-    return (
-      <span className="text-muted-foreground text-sm">
-        {m.ministry_members_no_roles()}
-      </span>
-    );
-  }
-  const shown = oneLine ? member.roles.slice(0, ONE_LINE_ROLES) : member.roles;
-  const rest = member.roles.slice(shown.length);
   return (
-    <span
-      className={
-        oneLine ? 'flex min-w-0 items-center gap-1.5' : 'flex flex-wrap gap-1.5'
-      }
-    >
-      {shown.map((role) => (
-        <Badge
-          key={role.id}
-          variant="outline"
-          className={cn(
-            oneLine && 'min-w-0 truncate',
-            role.archived && 'text-muted-foreground',
-          )}
-        >
-          {roleLabel(role)}
-        </Badge>
-      ))}
-      {rest.length > 0 ? (
-        <Badge variant="secondary" className="shrink-0">
-          <span aria-hidden="true">
-            {m.ministry_members_more_roles({ count: rest.length })}
-          </span>
-          <span className="sr-only">{rest.map(roleLabel).join(', ')}</span>
-        </Badge>
-      ) : null}
-    </span>
+    <RoleBadges
+      roles={member.roles}
+      empty={m.ministry_members_no_roles()}
+      oneLine={oneLine}
+    />
   );
 }
 

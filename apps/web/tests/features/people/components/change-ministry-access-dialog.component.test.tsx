@@ -9,6 +9,10 @@ import type {
   GetPerson200,
   GetPerson200MinistriesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  openPersonMinistryMenu,
+  pickPersonMinistryAction,
+} from '@/tests/features/people/components/person-ministry-menu';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -142,14 +146,12 @@ const seedSchedulingReads = (queryClient: QueryClient) => {
 async function openDialog(kind: 'leader' | 'volunteer') {
   const user = userEvent.setup();
   const { queryClient } = open();
-  await user.click(
-    await screen.findByRole('button', {
-      name:
-        kind === 'leader'
-          ? m.people_make_leader_label(names)
-          : m.people_make_volunteer_label(names),
-    }),
-  );
+  await pickPersonMinistryAction({
+    user,
+    ministry: 'Worship',
+    action:
+      kind === 'leader' ? m.people_make_leader() : m.people_make_volunteer(),
+  });
   return { user, dialog: await screen.findByRole('dialog'), queryClient };
 }
 
@@ -175,25 +177,27 @@ describe('Make leader / Make volunteer', () => {
         }),
       ]),
     );
+    const user = userEvent.setup();
     open();
 
+    expect(await openPersonMinistryMenu({ user, ministry: 'Worship' })).toEqual(
+      [m.people_make_leader()],
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(await openPersonMinistryMenu({ user, ministry: 'Kids' })).toEqual([
+      m.people_make_volunteer(),
+    ]);
+    // AV allows nothing, so its row has no menu at all.
+    expect(screen.getAllByRole('row', { name: /AV/ })).toHaveLength(1);
     expect(
-      await screen.findByRole('button', {
-        name: m.people_make_leader_label(names),
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', {
-        name: m.people_make_volunteer_label({
+      screen.queryByRole('button', {
+        name: m.person_ministry_actions_label({
           name: 'Ana Souza',
-          ministry: 'Kids',
+          ministry: 'AV',
         }),
       }),
-    ).toBeVisible();
-    expect(screen.queryByText('AV')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /Tornar|Make/ })).toHaveLength(
-      2,
-    );
+    ).not.toBeInTheDocument();
   });
 
   it('confirms naming the Person and Ministry, shows pending, then refreshes reads and capabilities', async () => {

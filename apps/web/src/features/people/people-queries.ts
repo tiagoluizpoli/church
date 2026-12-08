@@ -56,12 +56,17 @@ export function peopleDetailQueryKey({ churchId, memberId }: DetailKeyInput) {
 }
 
 /** The member's scoped detail; a refusal is a result, not a retry. */
-export function usePerson({ memberId, enabled = true }: UsePersonInput) {
+export function usePerson({
+  memberId,
+  enabled = true,
+  refetchOnMount = true,
+}: UsePersonInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   return useQuery({
     queryKey: peopleDetailQueryKey({ churchId, memberId }),
     queryFn: () => peopleApi.getPerson(memberId),
     enabled,
+    refetchOnMount,
   });
 }
 

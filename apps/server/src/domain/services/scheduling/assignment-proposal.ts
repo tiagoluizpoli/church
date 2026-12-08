@@ -5,12 +5,14 @@ import type {
   ShiftRequirementId,
   VolunteerId,
 } from '../../branded-ids';
-import { findAssignmentRefusal, isShiftOpen } from './assignment-eligibility';
+import { isAssignmentAllowed, isShiftOpen } from './assignment-eligibility';
 import type {
   AssignmentProposal,
+  BookInput,
   Booking,
   BookingsInput,
   Candidate,
+  CandidatesInput,
   Choice,
   ChooseInput,
   CompareInput,
@@ -67,29 +69,27 @@ export const EMPTY_PROPOSAL_REASON_OPTIONS = [
 
 /** The proposal's rule list of the shared Assignment eligibility module. */
 function isEligible({ candidate, need, now }: EligibilityInput): boolean {
-  const { volunteer, bookings } = candidate;
+  const { volunteer, bookedShifts } = candidate;
   const { requirement, shift } = need;
-  return (
-    findAssignmentRefusal({
-      check: 'proposal',
-      eligibility: {
-        now,
-        shift,
-        requirement,
-        bookings: bookings.map((booking) => booking.shift),
-        facts: {
-          // Open needs only: their Shifts are not cancelled.
-          cancelledBy: null,
-          // Candidates are the Ministry's active, asked members.
-          isMember: true,
-          roleIds: volunteer.roleIds,
-          availability: volunteer.availability,
-          unavailableShiftIds: volunteer.unavailableShiftIds,
-          filled: requirement.peopleNeeded - need.remaining,
-        },
+  return isAssignmentAllowed({
+    check: 'proposal',
+    eligibility: {
+      now,
+      shift,
+      requirement,
+      bookings: bookedShifts,
+      facts: {
+        // Open needs only: their Shifts are not cancelled.
+        cancelledBy: null,
+        // Candidates are the Ministry's active, asked members.
+        isMember: true,
+        roleIds: volunteer.roleIds,
+        availability: volunteer.availability,
+        unavailableShiftIds: volunteer.unavailableShiftIds,
+        filled: requirement.peopleNeeded - need.remaining,
       },
-    }) === null
-  );
+    },
+  });
 }
 
 // ── Ranking (policy; edit these lists to change priority) ───────────────────
@@ -179,6 +179,28 @@ function bookingsOf({
   return byVolunteer;
 }
 
+/** Each Volunteer with the Shifts they already serve and their Cycle workload. */
+function candidatesOf({
+  volunteers,
+  assignments,
+}: CandidatesInput): Candidate[] {
+  const bookings = bookingsOf({ assignments });
+  return volunteers.map((volunteer) => {
+    const own = bookings.get(volunteer.volunteerId) ?? [];
+    return {
+      volunteer,
+      bookedShifts: own.map(({ shift }) => shift),
+      cycleAssignmentCount: own.filter(({ inCycle }) => inCycle).length,
+    };
+  });
+}
+
+/** A proposed or reviewed addition: one more Shift, in the target Cycle. */
+function book({ candidate, shift }: BookInput): void {
+  candidate.bookedShifts.push(shift);
+  candidate.cycleAssignmentCount += 1;
+}
+
 function openNeedsOf({ input }: OpenNeedsInput): OpenNeed[] {
   const { now, shifts, cancelledShiftIds, needs, assignments } = input;
   const shiftById = new Map(shifts.map((shift) => [shift.id, shift]));
@@ -230,11 +252,11 @@ function choosePlacement({ placements }: ChooseInput): Choice | null {
     ]),
   );
   const standings: VolunteerStanding[] = [...candidates.values()].map(
-    ({ volunteer, bookings }) => ({
+    ({ volunteer, cycleAssignmentCount }) => ({
       volunteerId: volunteer.volunteerId,
       eligibleShiftCount:
         shiftsByVolunteer.get(volunteer.volunteerId)?.size ?? 0,
-      cycleAssignmentCount: bookings.filter(({ inCycle }) => inCycle).length,
+      cycleAssignmentCount,
     }),
   );
   const rankedVolunteers = rank({ items: standings, rules: VOLUNTEER_RANKING });
@@ -283,12 +305,7 @@ export function proposeAssignments(
   input: ProposeAssignmentsInput,
 ): AssignmentProposal {
   const needs = openNeedsOf({ input });
-  const { assignments } = input;
-  const bookings = bookingsOf({ assignments });
-  const candidates: Candidate[] = input.volunteers.map((volunteer) => ({
-    volunteer,
-    bookings: bookings.get(volunteer.volunteerId) ?? [],
-  }));
+  const candidates = candidatesOf(input);
   const additions: ProposedAddition[] = [];
 
   for (;;) {
@@ -302,7 +319,7 @@ export function proposeAssignments(
     const { candidate, need } = choice.placement;
     const { reason } = choice;
     need.remaining -= 1;
-    candidate.bookings.push({ shift: need.shift, inCycle: true });
+    book({ candidate, shift: need.shift });
     additions.push({
       volunteerId: candidate.volunteer.volunteerId,
       shiftRequirementId: need.requirement.id,
@@ -340,11 +357,10 @@ export function findStaleAdditions({
   const needs = new Map(
     openNeedsOf({ input: facts }).map((need) => [need.requirement.id, need]),
   );
-  const bookings = bookingsOf({ assignments: facts.assignments });
   const candidates = new Map(
-    facts.volunteers.map((volunteer): [VolunteerId, Candidate] => [
-      volunteer.volunteerId,
-      { volunteer, bookings: bookings.get(volunteer.volunteerId) ?? [] },
+    candidatesOf(facts).map((candidate): [VolunteerId, Candidate] => [
+      candidate.volunteer.volunteerId,
+      candidate,
     ]),
   );
   return additions.filter(({ volunteerId, shiftRequirementId }) => {
@@ -353,7 +369,7 @@ export function findStaleAdditions({
     if (!(need && candidate && isEligible({ candidate, need, now: facts.now })))
       return true;
     need.remaining -= 1;
-    candidate.bookings.push({ shift: need.shift, inCycle: true });
+    book({ candidate, shift: need.shift });
     return false;
   });
 }

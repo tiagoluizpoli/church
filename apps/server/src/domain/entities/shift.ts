@@ -47,6 +47,10 @@ export interface ShiftStartedInput {
 }
 
 export class Shift extends Entity<ShiftProps, ShiftId> {
+  // Epoch ms of the bounds, parsed once: the proposal compares them millions of times (#1487).
+  #startMs: number;
+  #endMs: number;
+
   constructor({
     props,
     eventTimeBlockBounds,
@@ -66,6 +70,8 @@ export class Shift extends Entity<ShiftProps, ShiftId> {
       createdAt,
       updatedAt,
     });
+    this.#startMs = epochMsOf(this._props.startTime);
+    this.#endMs = epochMsOf(this._props.endTime);
   }
 
   get churchId(): ChurchId {
@@ -94,15 +100,12 @@ export class Shift extends Entity<ShiftProps, ShiftId> {
 
   /** True when the two share time; back-to-back Shifts do not overlap. */
   overlaps({ other }: ShiftOverlapInput): boolean {
-    return (
-      compareInstants({ left: this.startTime, right: other.endTime }) < 0 &&
-      compareInstants({ left: this.endTime, right: other.startTime }) > 0
-    );
+    return this.#startMs < other.#endMs && this.#endMs > other.#startMs;
   }
 
   /** From its start on, a Shift's Assignments are fixed. */
   hasStarted({ now }: ShiftStartedInput): boolean {
-    return compareInstants({ left: this.startTime, right: now }) <= 0;
+    return this.#startMs <= nowMsOf(now);
   }
 
   updateBounds({
@@ -113,6 +116,8 @@ export class Shift extends Entity<ShiftProps, ShiftId> {
     assertShiftWithinBounds({ startTime, endTime, eventTimeBlockBounds });
     this._props.startTime = startTime;
     this._props.endTime = endTime;
+    this.#startMs = epochMsOf(startTime);
+    this.#endMs = epochMsOf(endTime);
     this._updatedAt = toDate({ instant: now() });
   }
 
@@ -120,6 +125,22 @@ export class Shift extends Entity<ShiftProps, ShiftId> {
     this._props.label = label;
     this._updatedAt = toDate({ instant: now() });
   }
+}
+
+function epochMsOf(instant: Instant): number {
+  return toDate({ instant }).getTime();
+}
+
+// The last `now` parsed: a caller checks many Shifts against the same one (#1487).
+let lastNow: Instant | undefined;
+let lastNowMs = Number.NaN;
+
+function nowMsOf(now: Instant): number {
+  if (now !== lastNow) {
+    lastNow = now;
+    lastNowMs = epochMsOf(now);
+  }
+  return lastNowMs;
 }
 
 interface AssertShiftWithinBoundsInput {

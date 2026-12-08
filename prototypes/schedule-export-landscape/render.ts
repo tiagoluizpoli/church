@@ -347,6 +347,38 @@ function buildData(m: Ministry) {
   };
 }
 
+// The size of each fake Ministry, shown above its layouts. Mirrors buildData.
+function facts(m: Ministry): [string, string | number][] {
+  const perService = m.slots.reduce((n, s) => n + s.count, 0);
+  const people = Math.max(4, Math.ceil(perService * 2.6));
+  const shifts = (xs: Service[]) =>
+    xs.reduce((n, s) => n + (s.shifts?.length ?? 1), 0);
+  const sundays = SUNDAYS.filter((d) => d !== CANCELLED).length;
+  const staffed =
+    sundays * shifts(m.sunday) + WEDNESDAYS.length * shifts(m.wednesday) + 1;
+  const times = (xs: Service[]) =>
+    xs
+      .map((s) => s.start + (s.shifts ? ` (${s.shifts.length} Shifts)` : ''))
+      .join(', ');
+  return [
+    ['Sectors', new Set(m.slots.map((s) => s.sector)).size],
+    ['Roles', new Set(m.slots.map((s) => s.role)).size],
+    ['Rows per service (Sector × Role)', m.slots.length],
+    ['People per service', perService],
+    ['Sunday services', times(m.sunday)],
+    ['Wednesday services', times(m.wednesday)],
+    [
+      'Services in March',
+      `${sundays * m.sunday.length + WEDNESDAYS.length * m.wednesday.length + 1} (+1 cancelled Sunday)`,
+    ],
+    ['Spots in March', perService * staffed],
+    ['Different volunteers', people],
+    ...(m.draft
+      ? [['Status', 'Draft, 2 spots left empty'] as [string, string]]
+      : []),
+  ];
+}
+
 const firstLast = (n: string) => {
   const p = n.split(' ');
   return p.length <= 2 ? n : `${p[0]} ${p.at(-1)}`;
@@ -516,7 +548,11 @@ writeFileSync(
 const html = (await Bun.file(join(ROOT, HERE, 'gallery.html')).text()).replace(
   '/*DATA*/',
   JSON.stringify({
-    ministries: MINISTRIES.map(({ id, label }) => ({ id, label })),
+    ministries: MINISTRIES.map((m) => ({
+      id: m.id,
+      label: m.label,
+      facts: facts(m),
+    })),
     layouts: LAYOUTS.map(({ id, label }) => ({ id, label })),
     results,
   }),

@@ -20,6 +20,8 @@
   h2 { font-size: 16px; margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
   .badge { font-size: 13px; padding: 1px 8px; border-radius: 99px; font-weight: 600; }
   .ok { background: #dcf3e3; color: #17663a; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 4px; padding: 10px 14px; background: #fff; border: 1px solid #d8dee6; border-radius: 10px; }
+  .facts div { display: flex; flex-direction: column; } .facts dt { font-size: 12px; color: #5b6878; } .facts dd { margin: 0; font-weight: 600; }
   .bad { background: #fde3e0; color: #a3261a; }
   .get { margin-left: auto; display: flex; gap: 6px; }
   .get button { font: inherit; font-size: 13px; padding: 4px 10px; min-height: 32px; border-radius: 6px; border: 1px solid #1f3f6b; background: #fff; color: #1f3f6b; cursor: pointer; }
@@ -70,7 +72,7 @@ function draw() {
   const m = DATA.ministries.find((x) => x.id === state.ministry);
   document.body.className = state.view;
   flat = [];
-  document.getElementById('list').innerHTML = `<h2>${m.label}</h2>` + DATA.layouts.map((l) => {
+  document.getElementById('list').innerHTML = `<h2>${m.label}</h2><dl class="facts">${m.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` + DATA.layouts.map((l) => {
     const r = DATA.results.find((x) => x.ministry === m.id && x.layout === l.id && x.names === state.names)
       ?? DATA.results.find((x) => x.ministry === m.id && x.layout === l.id);
     const n = r.images.length;

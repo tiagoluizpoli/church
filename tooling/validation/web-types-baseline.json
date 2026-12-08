@@ -38,7 +38,6 @@
   "apps/web/src/features/ministries/components/usual-setup/usual-setup.utils.ts": 8,
   "apps/web/src/features/ministries/ministry-name.ts": 5,
   "apps/web/src/features/ministries/ministry-queries.ts": 8,
-  "apps/web/src/features/ministries/role-queries.ts": 3,
   "apps/web/src/features/ministries/usual-setup-queries.ts": 3,
   "apps/web/src/features/people/authority-refresh.ts": 2,
   "apps/web/src/features/people/components/church-access-control.tsx": 2,

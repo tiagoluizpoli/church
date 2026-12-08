@@ -1,23 +1,19 @@
-import { type QueryClient, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ministrySummaryQueryKey } from '@/features/ministries/ministry-members-queries';
 import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
+import type {
+  InvalidateRoleReadsInput,
+  MinistryRolesScopeInput,
+  UseMinistryRolesInput,
+} from '@/features/ministries/role-queries.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { adminApi } from '@/utils/api-instances';
-
-interface MinistryRolesScopeInput {
-  churchId: string | undefined;
-  ministryId: string;
-}
 
 export function ministryRolesQueryKey({
   churchId,
   ministryId,
 }: MinistryRolesScopeInput) {
   return [...MINISTRIES_QUERY_KEY, churchId, 'roles', ministryId] as const;
-}
-
-interface UseMinistryRolesInput {
-  ministryId: string;
 }
 
 /** The Ministry's active Roles: the active-choice read for new use. */
@@ -31,10 +27,6 @@ export function useMinistryRoles({ ministryId }: UseMinistryRolesInput) {
 
 /** Planning reads whose Role choices or names change with the registry. */
 const ROLE_READERS = [['prepare-role-catalog'], ['cycle-builder']] as const;
-
-interface InvalidateRoleReadsInput extends MinistryRolesScopeInput {
-  queryClient: QueryClient;
-}
 
 export async function invalidateRoleReads({
   queryClient,

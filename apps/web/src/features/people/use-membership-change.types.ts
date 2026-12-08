@@ -1,4 +1,4 @@
-import type { UpcomingAssignment } from '@/features/people/components/upcoming-assignments-alert';
+import type { UpcomingAssignment } from '@/features/people/components/upcoming-assignments-alert.types';
 import type { SetMinistryRoles409 } from '@/infrastructure/api/churchAPI.schemas';
 
 /** What a refused Ministry Membership change shows in its dialog. */

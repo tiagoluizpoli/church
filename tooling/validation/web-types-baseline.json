@@ -43,7 +43,6 @@
   "apps/web/src/features/ministries/usual-setup-queries.ts": 3,
   "apps/web/src/features/people/authority-refresh.ts": 2,
   "apps/web/src/features/people/components/church-access-control.tsx": 2,
-  "apps/web/src/features/people/components/upcoming-assignments-alert.tsx": 2,
   "apps/web/src/features/public-church/components/public-addresses-section.tsx": 3,
   "apps/web/src/features/public-church/components/public-contacts-section.tsx": 4,
   "apps/web/src/features/public-church/components/public-events-section.tsx": 3,

@@ -475,6 +475,84 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
     expect([small[0]?.statements, large[0]?.statements]).toEqual([16, 16]);
   });
 
+  it("reads a Ministry schedule from the asked Cycle's published work only", async () => {
+    const { ministryId, cycle, serve } = await seedWorld();
+    const yearId = await cycle(YEAR);
+    const lastYearId = await cycle(LAST_YEAR);
+    const emptyId = await cycle({
+      name: 'Empty',
+      start: '2031-01-01T00:00:00Z',
+      end: '2031-01-31T00:00:00Z',
+    });
+    await serve({
+      ministryId,
+      cycleId: yearId,
+      title: 'This year',
+      start: '2030-07-20T12:00:00.000Z',
+    });
+    await serve({
+      ministryId,
+      cycleId: lastYearId,
+      title: 'Last year',
+      start: '2029-07-20T12:00:00.000Z',
+    });
+
+    const lastYear = await readMinistrySchedule(ministryId, lastYearId);
+    const empty = await readMinistrySchedule(ministryId, emptyId);
+
+    expect(lastYear.statusCode, lastYear.body).toBe(200);
+    expect(lastYear.json()).toMatchObject({
+      cycleId: lastYearId,
+      published: true,
+    });
+    expect(
+      lastYear.json().events.map(({ title }: { title: string }) => title),
+    ).toEqual(['Last year']);
+    expect(empty.statusCode, empty.body).toBe(200);
+    expect(empty.json()).toMatchObject({
+      cycleId: emptyId,
+      published: false,
+      events: [],
+    });
+  });
+
+  it('costs the same Ministry schedule statements for one and several Events, and long history', async () => {
+    const { ministryId, cycle, serve } = await seedWorld();
+    const yearId = await cycle(YEAR);
+    const mine = { ministryId, cycleId: yearId };
+    await serve({ ...mine, title: 'Next', start: '2030-07-20T12:00:00.000Z' });
+    const ministrySchedule = {
+      method: 'GET',
+      url: `/api/v1/volunteer/ministries/${ministryId}/schedule?cycleId=${yearId}`,
+    } as const;
+
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [ministrySchedule],
+      grow: async () => {
+        const lastYearId = await cycle(LAST_YEAR);
+        for (const day of [21, 22, 23]) {
+          await serve({
+            ...mine,
+            title: `Ahead ${day}`,
+            start: `2030-07-${day}T12:00:00.000Z`,
+            roleName: `Role ${day}`,
+          });
+          await serve({
+            ministryId,
+            cycleId: lastYearId,
+            title: `Past ${day}`,
+            start: `2029-07-${day}T12:00:00.000Z`,
+          });
+        }
+      },
+    });
+
+    expect(large[0]?.response.statusCode).toBe(200);
+    expect(large[0]?.response.json().events).toHaveLength(4);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
+  });
+
   it('costs the same statements for one and several member Ministries', async () => {
     const { ministryId, joinMinistry, cycle, serve } = await seedWorld();
     const yearId = await cycle(YEAR);

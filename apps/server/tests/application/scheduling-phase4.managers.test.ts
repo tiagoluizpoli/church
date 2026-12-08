@@ -117,6 +117,9 @@ function createParticipationHarness({
   repositories.ministryParticipationRepository.listInclusions.mockResolvedValue(
     [],
   );
+  repositories.ministryParticipationRepository.listInclusionsByParticipations.mockResolvedValue(
+    [],
+  );
   repositories.eventTimeBlockRepository.getById.mockResolvedValue(block);
   repositories.shiftRepository.listByEventTimeBlock.mockResolvedValue([]);
   repositories.shiftRepository.getById.mockResolvedValue(shift);
@@ -358,8 +361,8 @@ it('flags an eligible volunteer with an overlapping active assignment', async ()
     }),
   ]);
   vi.mocked(
-    repositories.volunteerRepository.listQualifiedForRole,
-  ).mockResolvedValue([volunteer]);
+    repositories.volunteerRepository.listQualifiedForRoles,
+  ).mockResolvedValue(new Map([['role', [volunteer]]]));
   vi.mocked(
     repositories.volunteerRepository.listMinistryMemberships,
   ).mockResolvedValue([]);
@@ -410,22 +413,22 @@ it('creates a missing participation and returns its unincluded event block', asy
     repositories.planningEventRepository.listCycleEvents,
   ).mockResolvedValue([{ event, eventTimeBlocks: [block] }]);
   vi.mocked(
-    repositories.ministryParticipationRepository.findByMinistryEvent,
-  ).mockResolvedValue(null);
-  vi.mocked(
-    repositories.ministryParticipationRepository.create,
-  ).mockResolvedValue(participation);
-  vi.mocked(repositories.shiftRepository.listByParticipation).mockResolvedValue(
-    [],
-  );
-  vi.mocked(
-    repositories.shiftRepository.listRequirementsByParticipation,
+    repositories.ministryParticipationRepository.listByMinistryEvents,
   ).mockResolvedValue([]);
   vi.mocked(
-    repositories.unavailableShiftRepository.listByParticipation,
+    repositories.ministryParticipationRepository.createMany,
+  ).mockResolvedValue([participation]);
+  vi.mocked(
+    repositories.shiftRepository.listByParticipations,
   ).mockResolvedValue([]);
   vi.mocked(
-    repositories.assignmentRepository.listByParticipation,
+    repositories.shiftRepository.listRequirementsByParticipations,
+  ).mockResolvedValue([]);
+  vi.mocked(
+    repositories.unavailableShiftRepository.listByParticipations,
+  ).mockResolvedValue([]);
+  vi.mocked(
+    repositories.assignmentRepository.listByParticipations,
   ).mockResolvedValue([]);
   vi.mocked(
     repositories.ministryParticipationRepository.findAvailabilityRequestedAt,
@@ -449,11 +452,11 @@ it('creates a missing participation and returns its unincluded event block', asy
   ]);
   expect(view.events[0]?.generatedFromTemplate).toBe(false);
   expect(
-    repositories.ministryParticipationRepository.create,
-  ).toHaveBeenCalledWith({ churchId, ministryId, eventId, tx });
+    repositories.ministryParticipationRepository.createMany,
+  ).toHaveBeenCalledWith({ churchId, ministryId, eventIds: [eventId], tx });
   vi.mocked(
-    repositories.ministryParticipationRepository.findByMinistryEvent,
-  ).mockResolvedValue(participation);
+    repositories.ministryParticipationRepository.listByMinistryEvents,
+  ).mockResolvedValue([participation]);
   const again = await manager.prepareManager.getCycleParticipation({
     churchId,
     ministryId,
@@ -461,7 +464,7 @@ it('creates a missing participation and returns its unincluded event block', asy
   });
   expect(again.events[0]?.participation.id).toBe(participationId);
   expect(
-    repositories.ministryParticipationRepository.create,
+    repositories.ministryParticipationRepository.createMany,
   ).toHaveBeenCalledTimes(1);
 });
 

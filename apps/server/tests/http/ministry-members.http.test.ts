@@ -1,4 +1,4 @@
-import { ministry, role } from '@church/db';
+import { ministry, role, sector } from '@church/db';
 import { parseInstant } from '@church/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -22,7 +22,11 @@ import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
-import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
+import {
+  buildMinistry,
+  buildRole,
+  buildSector,
+} from '@/seeds/builders/ministry';
 import {
   buildMinistryMembership,
   buildVolunteer,
@@ -527,5 +531,109 @@ describe('GET /ministries/:ministryId/members', () => {
     expect((await members({ query: '?level=admin' })).res.statusCode).toBe(422);
     expect((await members({ query: '?roleId=nope' })).res.statusCode).toBe(422);
     expect((await members({ query: '?limit=51' })).res.statusCode).toBe(422);
+  });
+});
+
+describe('GET /ministries/:ministryId/summary', () => {
+  async function summary(ministryId = worshipId) {
+    const res = await app.inject({
+      method: 'GET',
+      url: `/api/v1/ministries/${ministryId}/summary`,
+    });
+    return { res, body: res.json() };
+  }
+
+  beforeEach(async () => {
+    const sectorOf = async (name: string) =>
+      (
+        await buildSector({
+          db,
+          churchId: CHURCH_A,
+          ministryId: worshipId,
+          name,
+        })
+      ).id;
+    await sectorOf('Stage');
+    await sectorOf('Sound');
+    const retired = await sectorOf('Old stage');
+    await db
+      .update(sector)
+      .set({ archivedAt: new Date('2026-03-01T00:00:00.000Z') })
+      .where(eq(sector.id, retired));
+    // Held only by an ended membership: nobody can serve it.
+    const guitarId = (
+      await buildRole({
+        db,
+        churchId: CHURCH_A,
+        ministryId: worshipId,
+        name: 'Guitar',
+      })
+    ).id;
+    await person({
+      key: 'gus',
+      name: 'Gus Gone',
+      memberships: [
+        {
+          ministryId: worshipId,
+          level: 'volunteer',
+          roleIds: [guitarId],
+          ended: true,
+        },
+      ],
+    });
+    await buildRole({
+      db,
+      churchId: CHURCH_A,
+      ministryId: worshipId,
+      name: 'Piano',
+    });
+  });
+
+  it("counts the Ministry's leaders, volunteers, active Sectors and Roles, and Roles nobody can serve", async () => {
+    signIn('admin');
+    const { res, body } = await summary();
+    expect(res.statusCode).toBe(200);
+    // Roles: Bass, Vocals, Drums, Guitar, Piano (Keys is archived); Guitar and Piano have no active member.
+    expect(body).toEqual({
+      leaders: 1,
+      volunteers: 4,
+      sectors: 2,
+      roles: 5,
+      rolesWithoutMembers: 2,
+    });
+  });
+
+  it('answers an empty Ministry with zeros', async () => {
+    signIn('admin');
+    const { res, body } = await summary(emptyId);
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({
+      leaders: 0,
+      volunteers: 0,
+      sectors: 0,
+      roles: 0,
+      rolesWithoutMembers: 0,
+    });
+  });
+
+  it("lets the Ministry's own leader read it and refuses everyone else", async () => {
+    signIn('wl');
+    expect((await summary()).res.statusCode).toBe(200);
+    signIn('kl');
+    expect((await summary()).res.statusCode).toBe(404);
+    for (const key of ['val', 'plain']) {
+      signIn(key);
+      expect((await summary()).res.statusCode, key).toBe(403);
+    }
+    mockGetSession.mockResolvedValue(null as never);
+    expect((await summary()).res.statusCode).toBe(401);
+  });
+
+  it('answers 404 for an archived, unknown or foreign Ministry', async () => {
+    signIn('admin');
+    expect((await summary(archivedId)).res.statusCode).toBe(404);
+    expect(
+      (await summary('0e9b3a52-8a0c-4c55-9d43-8f2f0a8b1c11')).res.statusCode,
+    ).toBe(404);
   });
 });

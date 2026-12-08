@@ -28,6 +28,18 @@ export interface MinistryMembersCounts {
   volunteers: number;
 }
 
+/** The Ministry workspace header: who serves there and its active structure. */
+export interface MinistrySummaryCounts {
+  leaders: number;
+  volunteers: number;
+  /** Active (not archived) Sectors. */
+  sectors: number;
+  /** Active (not archived) Roles. */
+  roles: number;
+  /** Active Roles no active member holds, so nobody can be scheduled in them. */
+  rolesWithoutMembers: number;
+}
+
 export interface MinistryMembersPage {
   items: MinistryMember[];
   nextCursor?: string;

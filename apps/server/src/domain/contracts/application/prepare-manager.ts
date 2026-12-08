@@ -180,10 +180,15 @@ export interface DesiredRequirement extends RequirementPlace {
   peopleNeeded: number;
 }
 
-export interface LoadEventViewInput {
-  churchId: ChurchId;
+export interface EventParticipation {
   eventGroup: EventWithEventTimeBlocks;
   participation: MinistryParticipation;
+}
+
+export interface LoadEventViewsInput {
+  churchId: ChurchId;
+  /** Read together: five statements however many Events. */
+  entries: EventParticipation[];
   availabilityRequestedAt: Date | null;
   /** Volunteers who confirmed their answers to this Cycle's Ask. */
   confirmedVolunteerIds: Set<string>;

@@ -26,6 +26,15 @@ export const ministryMembersQuerystringSchema = z.object({
     .optional(),
 });
 
+/** The Ministry workspace header counts. */
+export const ministrySummaryResponseSchema = z.object({
+  leaders: z.number().int().nonnegative(),
+  volunteers: z.number().int().nonnegative(),
+  sectors: z.number().int().nonnegative(),
+  roles: z.number().int().nonnegative(),
+  rolesWithoutMembers: z.number().int().nonnegative(),
+});
+
 export const ministryMembersResponseSchema = z.object({
   items: z.array(
     z.object({

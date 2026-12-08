@@ -1,10 +1,16 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import type {
   MinistryCandidatesKeyInput,
   MinistryMembersKeyInput,
   MinistryMembersRootKeyInput,
+  MinistrySummaryKeyInput,
   UseMinistryCandidatesInput,
   UseMinistryMembersInput,
+  UseMinistrySummaryInput,
 } from '@/features/ministries/ministry-members-queries.types';
 import { MINISTRIES_QUERY_KEY } from '@/features/ministries/ministry-queries';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -47,6 +53,23 @@ export function useMinistryMembers({
       ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+/** The workspace header counts, beneath the members key so a membership change refreshes them. */
+export function ministrySummaryQueryKey({
+  churchId,
+  ministryId,
+}: MinistrySummaryKeyInput) {
+  return [...ministryMembersQueryKey({ churchId, ministryId }), 'summary'];
+}
+
+/** What the Ministry holds, counted on the server: leaders, volunteers, Sectors, Roles. */
+export function useMinistrySummary({ ministryId }: UseMinistrySummaryInput) {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    queryKey: ministrySummaryQueryKey({ churchId, ministryId }),
+    queryFn: () => adminApi.getMinistrySummary(ministryId),
   });
 }
 

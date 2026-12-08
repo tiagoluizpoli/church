@@ -3,11 +3,13 @@ import type {
   AssertMinistryHeadcountsInput,
   CandidateFacts,
   DbParticipationReaderDependencies,
-  GetOrCreateParticipationInput,
+  GetOrCreateParticipationsInput,
   IParticipationReader,
   ListVolunteerMembershipInfoInput,
   LoadCandidateFactsInput,
   LoadCheckStatesInput,
+  LoadParticipationContentsInput,
+  ParticipationContents,
   VolunteerMembershipInfo,
 } from '../domain/contracts/application/participation-reader';
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
@@ -95,33 +97,87 @@ export class DbParticipationReader implements IParticipationReader {
     }
   }
 
-  async getOrCreateParticipation(
-    input: GetOrCreateParticipationInput,
-  ): Promise<MinistryParticipation> {
-    const existing = await this.participationRepository.findByMinistryEvent({
-      churchId: input.churchId,
-      ministryId: input.ministryId,
-      eventId: input.eventId,
-      tx: input.tx,
+  async getOrCreateParticipations({
+    churchId,
+    ministryId,
+    eventIds,
+    tx,
+  }: GetOrCreateParticipationsInput): Promise<MinistryParticipation[]> {
+    const existing = await this.participationRepository.listByMinistryEvents({
+      churchId,
+      ministryId,
+      eventIds,
+      tx,
     });
-
-    if (existing) {
-      return existing;
+    const byEvent = new Map<string, MinistryParticipation>(
+      existing.map((participation) => [participation.eventId, participation]),
+    );
+    const missing = eventIds.filter((eventId) => !byEvent.has(eventId));
+    if (missing.length > 0) {
+      // A new participation is new use: refused for an archived Ministry.
+      await this.ministryRepository.lockActive({
+        churchId,
+        ministryId,
+        strength: 'share',
+        tx,
+      });
+      const created = await this.participationRepository.createMany({
+        churchId,
+        ministryId,
+        eventIds: missing,
+        tx,
+      });
+      for (const participation of created)
+        byEvent.set(participation.eventId, participation);
     }
+    return eventIds.flatMap((eventId) => byEvent.get(eventId) ?? []);
+  }
 
-    // A new participation is new use: refused for an archived Ministry.
-    await this.ministryRepository.lockActive({
-      churchId: input.churchId,
-      ministryId: input.ministryId,
-      strength: 'share',
-      tx: input.tx,
-    });
-    return this.participationRepository.create({
-      churchId: input.churchId,
-      ministryId: input.ministryId,
-      eventId: input.eventId,
-      tx: input.tx,
-    });
+  async loadParticipationContents({
+    churchId,
+    participations,
+    tx,
+  }: LoadParticipationContentsInput): Promise<
+    Map<string, ParticipationContents>
+  > {
+    const participationIds = participations.map(({ id }) => id);
+    const scope = { churchId, participationIds, tx };
+    const [inclusions, shifts, requirements, marks, assignments] =
+      await Promise.all([
+        this.participationRepository.listInclusionsByParticipations(scope),
+        this.shiftRepository.listByParticipations(scope),
+        this.shiftRepository.listRequirementsByParticipations(scope),
+        this.unavailableShiftRepository.listByParticipations(scope),
+        this.assignmentRepository.listByParticipations(scope),
+      ]);
+    const contents = new Map<string, ParticipationContents>(
+      participationIds.map((id) => [
+        id,
+        {
+          inclusions: [],
+          shifts: [],
+          requirements: [],
+          marks: [],
+          assignments: [],
+        },
+      ]),
+    );
+    const of = (participationId: string | undefined) =>
+      contents.get(participationId ?? '');
+    for (const inclusion of inclusions)
+      of(inclusion.participationId)?.inclusions.push(inclusion);
+    for (const shift of shifts) of(shift.participationId)?.shifts.push(shift);
+    for (const requirement of requirements)
+      of(requirement.participationId)?.requirements.push(requirement);
+    for (const assignment of assignments)
+      of(assignment.participationId)?.assignments.push(assignment);
+    // A mark carries no participation; its Shift, read above, does.
+    const participationByShift = new Map<string, string>(
+      shifts.map(({ id, participationId }) => [id, participationId]),
+    );
+    for (const mark of marks)
+      of(participationByShift.get(mark.shiftId))?.marks.push(mark);
+    return contents;
   }
 
   /**

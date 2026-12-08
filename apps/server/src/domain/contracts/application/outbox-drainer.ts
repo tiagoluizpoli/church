@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { Instant } from '@church/time';
 import type { ChurchId } from '../../branded-ids';
 import type { NotificationRequest } from '../../notification-kinds';
 import type { ChurchRecipient } from './church-notifications';
@@ -72,6 +73,10 @@ export interface ReportFailureInput {
 
 export interface LocaleForInput {
   email: string;
+}
+
+export interface PruneSentInput {
+  at: Instant;
 }
 
 export interface ProcessOneInput {

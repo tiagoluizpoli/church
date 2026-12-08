@@ -7,7 +7,7 @@ export interface WorkspaceIntroPanelProps {
   autoFocusTitle?: boolean;
   children?: React.ReactNode;
   className?: string;
-  description?: string;
+  description?: React.ReactNode;
   title: string;
   titleTestId?: string;
   /** Lets another page's element morph into this title (same-document View Transition). */

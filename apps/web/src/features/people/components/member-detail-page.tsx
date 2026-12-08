@@ -23,7 +23,7 @@ export function MemberDetail({ person }: MemberDetailProps) {
     <WorkspacePage>
       <WorkspaceIntroPanel
         title={person.name}
-        description={person.email}
+        description={<span className="break-all">{person.email}</span>}
         aside={<PersonFacts person={person} />}
       />
       <PersonTabs person={person} />

@@ -86,8 +86,16 @@
   body
 }
 
-#let names(people) = stack(spacing: 3.5pt, ..people.map(p =>
-  if p.name == none { text(fill: mfg, t.emptySpot) } else { text(weight: "bold", p.name) }))
+// One bullet per person with a hanging indent, the lines of a wrapped name
+// tight and the gap between people wider, so where each name starts is plain.
+#let names(people) = {
+  set par(leading: 0.3em)
+  stack(spacing: 6pt, ..people.map(p => grid(
+    columns: (8pt, 1fr),
+    text(weight: "bold", fill: pri, "•"),
+    if p.name == none { text(fill: mfg, t.emptySpot) } else { text(weight: "bold", p.name) },
+  )))
+}
 #let role-caption(r) = text(size: 9pt, fill: mfg, r)
 #let bar(body) = text(size: 13pt, weight: "bold", fill: on-pri, body)
 #let shift-label(s) = (if s.label != none { s.label + " · " }) + time(s.startTime) + "–" + time(s.endTime)

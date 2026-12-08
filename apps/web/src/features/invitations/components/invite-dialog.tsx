@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import './invite-dialog.css';
 import type {
   AccessLevel,
   FieldErrors,
@@ -299,6 +300,7 @@ export function InviteDialog({
         }}
         title={m.invitations_invite_title()}
         description={m.invitations_invite_description()}
+        wide
         footer={
           <>
             <Button
@@ -330,7 +332,7 @@ export function InviteDialog({
           noValidate
           onSubmit={submit}
         >
-          <div className="space-y-2">
+          <div className="invite-email space-y-2">
             <Label htmlFor={emailId} className="font-medium text-sm">
               {m.invitations_invite_email_label()}
             </Label>

@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { expect, type Page, test } from '@playwright/test';
 import { requiredE2eUrl } from '@/tests/fixtures/e2e-urls';
 import { signInPersonaPage } from '@/tests/fixtures/journeys/assign-church';
+import { expectLandscapeDialog } from '@/tests/fixtures/journeys/dialog-shape';
 import {
   fetchEmailedJoiningPath,
   fetchJson,
@@ -63,6 +64,11 @@ async function invite({
   for (const role of roles) {
     await dialog.getByRole('checkbox', { name: role }).check();
   }
+  await expectLandscapeDialog({
+    dialog: page.getByRole('dialog', {
+      name: m.invitations_invite_title({}, PT),
+    }),
+  });
   await dialog
     .getByRole('button', { name: m.invitations_invite_submit({}, PT) })
     .click();

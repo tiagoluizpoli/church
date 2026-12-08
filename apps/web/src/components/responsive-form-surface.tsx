@@ -19,6 +19,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/use-media-query';
 
 export interface ResponsiveFormSurfaceProps {
@@ -143,19 +144,30 @@ export function ResponsiveFormSurface({
           </DialogHeader>
           {reviewSummary ? (
             <section
-              data-testid="proposal-scroll-body"
               aria-label={reviewBodyLabel}
-              // Not a tab stop of its own: its controls scroll it into view.
-              // `relative`: absolute children (sr-only labels) stay inside this
-              // scroll box instead of stretching the dialog into a second scroll.
-              className="relative min-h-0 flex-1 overflow-y-auto border-y px-6 pb-4"
+              className="min-h-0 flex-1 border-y"
             >
-              {children}
+              <ScrollArea
+                className="h-full"
+                viewportTestId="proposal-scroll-body"
+                observeContent
+                // Not a tab stop of its own: its controls scroll it into view.
+                viewportTabIndex={-1}
+                // `relative`: absolute children (sr-only labels) stay inside the
+                // scroller instead of stretching the dialog into a second scroll.
+                viewportClassName="relative px-6 pb-4"
+              >
+                {children}
+              </ScrollArea>
             </section>
           ) : wideForm ? (
-            <div className="relative min-h-0 flex-1 overflow-y-auto border-y px-6 py-4">
+            <ScrollArea
+              observeContent
+              className="min-h-0 flex-1 border-y"
+              viewportClassName="relative px-6 py-4"
+            >
               {children}
-            </div>
+            </ScrollArea>
           ) : (
             children
           )}

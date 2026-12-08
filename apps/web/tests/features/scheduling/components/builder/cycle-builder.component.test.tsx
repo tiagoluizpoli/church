@@ -1050,9 +1050,10 @@ describe('Assignment proposal preview', () => {
     );
 
     const preview = await screen.findByTestId('assignment-proposal-preview');
-    expect(screen.getByTestId('proposal-scroll-body')).toHaveClass(
-      'overflow-y-auto',
-    );
+    // The body is the ScrollArea's viewport: it scrolls, not the dialog.
+    const scrollBody = screen.getByTestId('proposal-scroll-body');
+    expect(scrollBody).toHaveAttribute('data-slot', 'scroll-area-viewport');
+    expect(scrollBody).toHaveStyle({ overflow: 'scroll' });
     expect(
       screen.getByRole('button', {
         name: m.builder_proposal_apply_count({ selected: 1, total: 1 }),

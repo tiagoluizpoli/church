@@ -2,12 +2,10 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { CircleHelp } from 'lucide-react';
 import { type KeyboardEvent, useState } from 'react';
-import {
-  type ProposalCoverage,
-  percentOf,
-} from '../../../utils/builder/assignment-proposal.utils';
+import { percentOf } from '../../../utils/builder/assignment-proposal.utils';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { staffingStatusClasses } from '../../../utils/builder/cycle-builder-staffing.utils';
+import type { DayStripProps, HowWeSuggestProps } from './proposal-header.types';
 import { AttentionTag, LoadOrdinal } from './proposal-parts';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,13 +16,7 @@ import {
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
-interface HowWeSuggestProps {
-  heavyLoad: number;
-  severeLoad: number;
-  /** Only the tags this proposal actually shows get a legend entry. */
-  showsOnlyOption: boolean;
-  showsLoad: boolean;
-}
+export type { DayStripDay } from './proposal-header.types';
 
 /** The selection rule and the tag legend, on demand rather than taking
  * header height on every visit. */
@@ -90,21 +82,6 @@ export function HowWeSuggest({
   );
 }
 
-export interface DayStripDay {
-  day: string;
-  /** Present when the proposal touches the day. */
-  coverage?: ProposalCoverage;
-  /** The board has the day but this ministry serves no shift on it. */
-  noShifts: boolean;
-}
-
-interface DayStripProps {
-  days: DayStripDay[];
-  /** Wrap (in the rail) instead of scrolling one row (in the header). */
-  wrap?: boolean;
-  onJump: (day: string) => void;
-}
-
 /** Every board day with its coverage after applying; one tab stop, arrow
  * keys move between days, and a day the proposal doesn't touch says why. */
 export function DayStrip({ days, wrap = false, onJump }: DayStripProps) {
@@ -137,9 +114,10 @@ export function DayStrip({ days, wrap = false, onJump }: DayStripProps) {
       aria-label={m.builder_proposal_day_strip_label()}
       onKeyDown={onKeyDown}
       className={cn(
-        '-mx-1 gap-1.5 px-1 pb-1',
-        // In the rail: two even columns; in the header: one scrolling row.
-        wrap ? 'grid grid-cols-2' : 'flex overflow-x-auto',
+        'gap-1.5 pb-1',
+        // In the rail: two even columns; in the header: one scrolling row,
+        // padded out so the overflow box keeps focus rings whole.
+        wrap ? 'grid grid-cols-2' : '-mx-1 flex overflow-x-auto px-1',
       )}
     >
       {days.map(({ day, coverage, noShifts }) => {
@@ -149,7 +127,7 @@ export function DayStrip({ days, wrap = false, onJump }: DayStripProps) {
             <span
               key={day}
               className={cn(
-                'radius-control flex h-8 shrink-0 items-center gap-2 whitespace-nowrap border border-dashed px-2.5 text-muted-foreground text-sm',
+                'radius-control flex h-7 shrink-0 items-center gap-2 whitespace-nowrap border border-dashed px-2.5 text-muted-foreground text-sm',
                 wrap && 'col-span-2',
               )}
             >
@@ -178,7 +156,7 @@ export function DayStrip({ days, wrap = false, onJump }: DayStripProps) {
             onFocus={() => setActive(day)}
             onClick={() => onJump(day)}
             className={cn(
-              'radius-control flex h-8 shrink-0 items-center gap-2 whitespace-nowrap border bg-background px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+              'radius-control flex h-7 shrink-0 items-center gap-2 whitespace-nowrap border bg-background px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
               // One line even in a narrow rail cell: the label gives way first.
               wrap && 'min-w-0 gap-1.5 px-2',
             )}

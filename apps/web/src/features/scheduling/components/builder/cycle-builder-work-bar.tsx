@@ -120,6 +120,8 @@ export function CycleBuilderWorkBar({
                 <Button
                   type="button"
                   size="icon-touch"
+                  // Dense for a mouse; a finger keeps 44px.
+                  className="md:pointer-fine:size-8"
                   variant="outline"
                   aria-label={m.builder_more_actions()}
                 >

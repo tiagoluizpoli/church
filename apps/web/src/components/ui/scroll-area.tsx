@@ -1,24 +1,15 @@
 import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area';
 import type { Ref } from 'react';
+import type { ScrollAreaProps } from './scroll-area.types';
 import { cn } from '@/lib/utils';
-
-type ScrollbarOrientation = NonNullable<
-  ScrollAreaPrimitive.Scrollbar.Props['orientation']
->;
-
-interface ScrollAreaProps extends ScrollAreaPrimitive.Root.Props {
-  viewportClassName?: string;
-  viewportRef?: Ref<HTMLDivElement>;
-  viewportTestId?: string;
-  scrollbarOrientation?: ScrollbarOrientation;
-  scrollbarClassName?: string;
-}
 
 function ScrollArea({
   className,
   viewportClassName,
   viewportRef,
   viewportTestId,
+  viewportTabIndex,
+  observeContent = false,
   scrollbarOrientation,
   scrollbarClassName,
   children,
@@ -34,12 +25,20 @@ function ScrollArea({
         ref={viewportRef}
         data-slot="scroll-area-viewport"
         data-testid={viewportTestId}
+        tabIndex={viewportTabIndex}
         className={cn(
           'size-full rounded-[inherit] outline-none transition-[color,box-shadow] focus-visible:outline-1 focus-visible:ring-[3px] focus-visible:ring-ring/50',
           viewportClassName,
         )}
       >
-        {children}
+        {observeContent ? (
+          // Base UI sets `min-width: fit-content` here; a vertical body keeps its width.
+          <ScrollAreaPrimitive.Content style={{ minWidth: 0 }}>
+            {children}
+          </ScrollAreaPrimitive.Content>
+        ) : (
+          children
+        )}
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar
         orientation={scrollbarOrientation}

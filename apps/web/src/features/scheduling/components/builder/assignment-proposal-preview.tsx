@@ -1,6 +1,5 @@
 import { m } from '@church/i18n/messages';
 import {
-  type MutableRefObject,
   useCallback,
   useDeferredValue,
   useEffect,
@@ -8,7 +7,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { CycleBuilderData } from '../../hooks/use-cycle-builder';
 import {
   coverageOf,
   groupProposalByDay,
@@ -18,6 +16,15 @@ import {
 } from '../../utils/builder/assignment-proposal.utils';
 import { churchDayOf } from '../../utils/builder/cycle-builder-date.utils';
 import { isStaffedEventTimeBlock } from '../../utils/shift-verdict';
+import type {
+  Addition,
+  ApplyActionProps,
+  AssignmentProposalPreviewProps,
+  EmptyReasonInput,
+  ProposalLoadingProps,
+  RecapButtonProps,
+  VolunteerGroupsInput,
+} from './assignment-proposal-preview.types';
 import {
   type AttentionPerson,
   ProposalAttention,
@@ -53,55 +60,22 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
-import type {
-  GetAssignmentProposal200,
-  GetAssignmentProposal200AdditionsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
-export type AssignmentProposal = GetAssignmentProposal200;
+export type {
+  AssignmentProposal,
+  ProposalApplyState,
+  ProposalSelection,
+} from './assignment-proposal-preview.types';
 
 // The underline sits inside the trigger: the list scrolls sideways on
 // phones, and an overflow box would clip the default -5px offset.
 const TAB_TRIGGER =
   'h-11 flex-none px-0 text-sm group-data-horizontal/tabs:after:bottom-0';
-type Addition = GetAssignmentProposal200AdditionsItem;
-
-/** `unknown`: the request failed without an answer, so it may have committed. */
-export type ProposalApplyState =
-  | { status: 'idle' }
-  | { status: 'pending' }
-  | { status: 'unknown' }
-  | { status: 'refused'; message: string };
-
-/** The reviewed proposal and the picks left out of it. */
-export interface ProposalSelection {
-  proposal: AssignmentProposal;
-  excluded: Addition[];
-}
-
-interface AssignmentProposalPreviewProps {
-  data: CycleBuilderData;
-  proposal: AssignmentProposal;
-  applyState: ProposalApplyState;
-  /** Keys of the picks left out (`proposalAdditionKey`): the review starts
-   * from it and keeps it current, without re-rendering its owner. */
-  exclusions: MutableRefObject<ReadonlySet<string>>;
-  onApply: (selection: ProposalSelection) => void;
-  onReviewNew: () => void;
-  onDiscard: () => void;
-}
-
-interface ApplyActionProps {
-  proposal: AssignmentProposal;
-  excluded: Addition[];
-  applyState: ProposalApplyState;
-  onApply: (selection: ProposalSelection) => void;
-  onReviewNew: () => void;
-}
 
 function ApplyAction({
   proposal,
@@ -115,13 +89,12 @@ function ApplyAction({
   if (proposal.additions.length === 0) return null;
   if (status === 'refused')
     return (
-      <Button size="touch" className="max-md:flex-1" onClick={onReviewNew}>
+      <Button className="max-md:flex-1" onClick={onReviewNew}>
         {m.builder_proposal_refresh()}
       </Button>
     );
   return (
     <Button
-      size="touch"
       className="max-md:flex-1"
       disabled={status === 'pending' || selectedCount === 0}
       onClick={() => onApply({ proposal, excluded })}
@@ -138,10 +111,6 @@ function ApplyAction({
   );
 }
 
-interface EmptyReasonInput {
-  emptyReason: AssignmentProposal['emptyReason'];
-}
-
 function emptyReasonText({ emptyReason }: EmptyReasonInput): string | null {
   if (emptyReason === 'no_open_needs')
     return m.builder_proposal_empty_no_open_needs();
@@ -150,10 +119,6 @@ function emptyReasonText({ emptyReason }: EmptyReasonInput): string | null {
   if (emptyReason === 'no_eligible_placements')
     return m.builder_proposal_empty_no_eligible();
   return null;
-}
-
-interface VolunteerGroupsInput {
-  additions: readonly Addition[];
 }
 
 /** Busiest first; equal loads by name, so the order never shuffles. */
@@ -175,11 +140,6 @@ function volunteerGroups({
       right.additions.length - left.additions.length ||
       left.name.localeCompare(right.name),
   );
-}
-
-interface RecapButtonProps {
-  onClick: () => void;
-  children: string;
 }
 
 /** A footer count that takes the leader to the list it counts. */
@@ -647,7 +607,6 @@ export function AssignmentProposalPreview({
             )}
             <Button
               variant="outline"
-              size="touch"
               className="max-md:flex-none"
               disabled={isApplying}
               onClick={requestDiscard}
@@ -690,20 +649,27 @@ export function AssignmentProposalPreview({
               >
                 <div className="xl:grid xl:grid-cols-[minmax(0,60rem)_minmax(20rem,1fr)] xl:items-start xl:gap-10">
                   <ProposalShiftTable {...tableProps} />
-                  <aside className="sticky top-0 max-xl:hidden xl:max-h-[calc(var(--proposal-viewport,60vh)-3rem)] xl:overflow-y-auto">
-                    <ProposalRail
-                      days={isWide && strip}
-                      people={railPeople}
-                      openPlaces={openPlaceRows}
-                      excluded={excluded}
-                      severeLoad={severeLoad}
-                      locked={locked}
-                      timeZone={timeZone}
-                      onSetIncluded={setIncluded}
-                      onJumpToDay={jumpToDay}
-                      onShowVolunteers={() => changeTab('volunteers')}
-                      onShowGaps={() => changeTab('gaps')}
-                    />
+                  <aside className="sticky top-0 max-xl:hidden">
+                    <ScrollArea
+                      viewportTabIndex={-1}
+                      // Padded out so the scroll box keeps edge focus rings whole.
+                      className="-mx-1"
+                      viewportClassName="relative px-1 xl:max-h-[calc(var(--proposal-viewport,60vh)-3rem)]"
+                    >
+                      <ProposalRail
+                        days={isWide && strip}
+                        people={railPeople}
+                        openPlaces={openPlaceRows}
+                        excluded={excluded}
+                        severeLoad={severeLoad}
+                        locked={locked}
+                        timeZone={timeZone}
+                        onSetIncluded={setIncluded}
+                        onJumpToDay={jumpToDay}
+                        onShowVolunteers={() => changeTab('volunteers')}
+                        onShowGaps={() => changeTab('gaps')}
+                      />
+                    </ScrollArea>
                   </aside>
                 </div>
               </TabsContent>
@@ -806,10 +772,6 @@ export function AssignmentProposalPreview({
   );
 }
 
-interface ProposalLoadingProps {
-  onCancel: () => void;
-}
-
 /** The review's own frame while the proposal is computed, so the leader
  * sees where it will appear instead of only a busy button. */
 export function ProposalLoading({ onCancel }: ProposalLoadingProps) {
@@ -828,7 +790,7 @@ export function ProposalLoading({ onCancel }: ProposalLoadingProps) {
         </div>
       }
       footer={
-        <Button variant="outline" size="touch" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel}>
           {m.shell_close()}
         </Button>
       }

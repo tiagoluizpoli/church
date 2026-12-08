@@ -137,6 +137,7 @@ beforeEach(() => {
       startDate: '2026-07-10',
       endDate: '2026-07-12',
     },
+    volunteers: [],
     roles: [],
     events: [],
   });
@@ -274,6 +275,7 @@ describe('Assign board route', () => {
           startDate: '2026-07-10',
           endDate: '2026-07-12',
         },
+        volunteers: [],
         roles: [],
         events: [],
       });
@@ -447,6 +449,7 @@ describe('date strip selection in the URL', () => {
         startDate: '2026-07-10',
         endDate: '2026-07-12',
       },
+      volunteers: [],
       roles: [],
       events: DAYS.map((day, index) => ({
         participation: {
@@ -716,6 +719,7 @@ function publishableBoard({
       startDate: '2030-08-01',
       endDate,
     },
+    volunteers: [],
     roles: [{ id: 'role-1', name: 'Greeter' }],
     events: [
       {
@@ -2175,15 +2179,16 @@ describe('Assign board route: swap request tags and balloon', () => {
         state: 'published',
       });
       const [shift] = board.events[0]?.eventTimeBlocks[0]?.shifts ?? [];
-      (shift as { eligibleVolunteers: object[] }).eligibleVolunteers = [
+      (board as { volunteers: object[] }).volunteers = [
         {
           volunteerId: 'carla',
           volunteerName: 'Carla Dias',
-          answerState: 'available',
-          conflict: null,
           qualifiedRoleIds: ['role-1'],
           ministryAccessLevel: 'volunteer',
         },
+      ];
+      (shift as { eligibleVolunteers: object[] }).eligibleVolunteers = [
+        { volunteerId: 'carla', answerState: 'available', conflict: null },
       ];
       return board;
     };
@@ -2229,18 +2234,22 @@ describe('Assign board route: swap request tags and balloon', () => {
       const [shift] = board.events[0]?.eventTimeBlocks[0]?.shifts ?? [];
       const eligible = (shift as { eligibleVolunteers: object[] })
         .eligibleVolunteers;
+      const volunteers = (board as { volunteers: object[] }).volunteers;
+      const [carla] = volunteers;
+      volunteers.push(
+        { ...carla, volunteerId: 'dani', volunteerName: 'Dani Reis' },
+        { ...carla, volunteerId: 'edu', volunteerName: 'Edu Prado' },
+      );
       const base = eligible[0];
       eligible.push(
         {
           ...base,
           volunteerId: 'dani',
-          volunteerName: 'Dani Reis',
           answerState: 'unavailable',
         },
         {
           ...base,
           volunteerId: 'edu',
-          volunteerName: 'Edu Prado',
           conflict: {
             assignmentId: 'elsewhere',
             ministryName: 'Worship',

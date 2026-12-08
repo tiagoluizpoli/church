@@ -32,6 +32,7 @@ const assignments = ['draft', 'pending', 'cancelled'].map((status) => ({
 function wire() {
   return {
     affectedVolunteerCount: 0,
+    volunteers: [],
     roles: [{ id: 'role-1', name: 'Sound' }],
     events: [
       {

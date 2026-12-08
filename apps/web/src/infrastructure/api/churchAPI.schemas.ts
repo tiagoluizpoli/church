@@ -9248,24 +9248,13 @@ export type GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibl
   endTime: string;
 } | null;
 
-export type GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemMinistryAccessLevel = typeof GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemMinistryAccessLevel[keyof typeof GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemMinistryAccessLevel];
-
-
-export const GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemMinistryAccessLevel = {
-  leader: 'leader',
-  volunteer: 'volunteer',
-} as const;
-
 export type GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItem = {
   volunteerId: string;
-  volunteerName: string;
   answerState: GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemAnswerState;
   /** @nullable */
   conflict: GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemConflict;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   lastServedAt?: string;
-  qualifiedRoleIds: string[];
-  ministryAccessLevel: GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemEligibleVolunteersItemMinistryAccessLevel;
 };
 
 export type GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItem = {
@@ -9288,6 +9277,21 @@ export type GetCycleBuilderData200EventsItem = {
   eventTimeBlocks: GetCycleBuilderData200EventsItemEventTimeBlocksItem[];
 };
 
+export type GetCycleBuilderData200VolunteersItemMinistryAccessLevel = typeof GetCycleBuilderData200VolunteersItemMinistryAccessLevel[keyof typeof GetCycleBuilderData200VolunteersItemMinistryAccessLevel];
+
+
+export const GetCycleBuilderData200VolunteersItemMinistryAccessLevel = {
+  leader: 'leader',
+  volunteer: 'volunteer',
+} as const;
+
+export type GetCycleBuilderData200VolunteersItem = {
+  volunteerId: string;
+  volunteerName: string;
+  qualifiedRoleIds: string[];
+  ministryAccessLevel: GetCycleBuilderData200VolunteersItemMinistryAccessLevel;
+};
+
 export type GetCycleBuilderData200RolesItem = {
   id: string;
   name: string;
@@ -9297,6 +9301,7 @@ export type GetCycleBuilderData200 = {
   affectedVolunteerCount: number;
   cycle: GetCycleBuilderData200Cycle;
   events: GetCycleBuilderData200EventsItem[];
+  volunteers: GetCycleBuilderData200VolunteersItem[];
   roles: GetCycleBuilderData200RolesItem[];
 };
 

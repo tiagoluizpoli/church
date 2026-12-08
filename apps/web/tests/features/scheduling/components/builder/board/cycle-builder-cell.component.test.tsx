@@ -593,6 +593,39 @@ describe('CycleBuilderCell', () => {
     expect(unassign).not.toHaveClass('w-full');
   });
 
+  it("announces a chip's picker and returns focus to the chip when it closes", async () => {
+    const user = userEvent.setup();
+    renderCell({ assignments: [assignments[0]] });
+    const chip = screen.getByTestId('assignment-chip');
+    expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(chip);
+
+    const picker = await screen.findByRole('dialog');
+    expect(picker).toHaveAttribute('data-testid', 'assignment-picker');
+    expect(screen.getByTestId('assignment-chip')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search volunteers')).toHaveFocus(),
+    );
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('assignment-picker')).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('assignment-chip')).toHaveFocus(),
+    );
+    expect(screen.getByTestId('assignment-chip')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
   describe('Leader badge (issue #49 end-to-end)', () => {
     it('badges a ministry Leader assignee', () => {
       const leaderAssignment: CycleBuilderAssignment = {

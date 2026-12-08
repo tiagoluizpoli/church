@@ -1,3 +1,4 @@
+import type { ComponentPropsWithRef } from 'react';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
 export type ConflictStatus = 'double_booked' | 'unavailable';
@@ -7,11 +8,15 @@ export type ConflictStatus = 'double_booked' | 'unavailable';
  * same pixels.
  */
 export type AssignmentSyncState = 'pending' | 'saved' | 'failed';
-export interface AssignmentChipProps {
+/**
+ * A chip that opens a picker is that picker's trigger: the popup's ref, id and
+ * aria state reach its button through these props.
+ */
+export interface AssignmentChipProps
+  extends Omit<ComponentPropsWithRef<'button'>, 'children' | 'className'> {
   volunteerName: string;
   volunteerMembership?: AssigneeMembership;
   conflictStatus?: ConflictStatus;
   syncState?: AssignmentSyncState;
-  onClick?: () => void;
   readOnly?: boolean;
 }

@@ -141,7 +141,7 @@ const kidsSlots = (sectors: string[], prof: number, aux: number): Slot[] =>
 const MINISTRIES: Ministry[] = [
   {
     id: 'xl',
-    label: 'Extra large (Kids × 4, ~50 per service, 16 Sectors)',
+    label: 'Extra grande (Kids × 4, ~50 por culto, 16 Setores)',
     name: 'Kids Vida Nova',
     draft: false,
     slots: kidsSlots(
@@ -176,7 +176,7 @@ const MINISTRIES: Ministry[] = [
   {
     id: 'l',
     label:
-      'Large (Kids-sized, 4 Sectors, ~13 per service, one service in 2 Shifts)',
+      'Grande (tamanho Kids, 4 Setores, ~13 por culto, um culto em 2 turnos)',
     name: 'Kids',
     draft: false,
     slots: [
@@ -200,7 +200,7 @@ const MINISTRIES: Ministry[] = [
   },
   {
     id: 'm',
-    label: 'Medium (Apoio-sized, 3 Roles, 4–6 per service, draft)',
+    label: 'Médio (tamanho Apoio, 3 Funções, 4–6 por culto, rascunho)',
     name: 'Apoio',
     draft: true,
     slots: [
@@ -216,7 +216,7 @@ const MINISTRIES: Ministry[] = [
   },
   {
     id: 's',
-    label: 'Small (Mídia-sized, 2 Roles, 1 each)',
+    label: 'Pequeno (tamanho Mídia, 2 Funções, 1 em cada)',
     name: 'Mídia',
     draft: false,
     slots: [
@@ -358,23 +358,23 @@ function facts(m: Ministry): [string, string | number][] {
     sundays * shifts(m.sunday) + WEDNESDAYS.length * shifts(m.wednesday) + 1;
   const times = (xs: Service[]) =>
     xs
-      .map((s) => s.start + (s.shifts ? ` (${s.shifts.length} Shifts)` : ''))
+      .map((s) => s.start + (s.shifts ? ` (${s.shifts.length} turnos)` : ''))
       .join(', ');
   return [
-    ['Sectors', new Set(m.slots.map((s) => s.sector)).size],
-    ['Roles', new Set(m.slots.map((s) => s.role)).size],
-    ['Rows per service (Sector × Role)', m.slots.length],
-    ['People per service', perService],
-    ['Sunday services', times(m.sunday)],
-    ['Wednesday services', times(m.wednesday)],
+    ['Setores', new Set(m.slots.map((s) => s.sector)).size],
+    ['Funções', new Set(m.slots.map((s) => s.role)).size],
+    ['Linhas por culto (Setor × Função)', m.slots.length],
+    ['Pessoas por culto', perService],
+    ['Cultos de domingo', times(m.sunday)],
+    ['Cultos de quarta', times(m.wednesday)],
     [
-      'Services in March',
-      `${sundays * m.sunday.length + WEDNESDAYS.length * m.wednesday.length + 1} (+1 cancelled Sunday)`,
+      'Cultos em março',
+      `${sundays * m.sunday.length + WEDNESDAYS.length * m.wednesday.length + 1} (+1 domingo cancelado)`,
     ],
-    ['Spots in March', perService * staffed],
-    ['Different volunteers', people],
+    ['Vagas em março', perService * staffed],
+    ['Voluntários diferentes', people],
     ...(m.draft
-      ? [['Status', 'Draft, 2 spots left empty'] as [string, string]]
+      ? [['Situação', 'Rascunho, 2 vagas sem ninguém'] as [string, string]]
       : []),
   ];
 }
@@ -406,7 +406,7 @@ interface Layout {
 const LAYOUTS: Layout[] = [
   {
     id: 'across',
-    label: '1 · Dates across (Datas nas colunas)',
+    label: '1 · Datas nas colunas',
     template: `${HERE}/templates/dates-across.typ`,
     media: 'print',
     namePt: 11,
@@ -414,7 +414,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     id: 'down',
-    label: '2 · Dates down (Datas nas linhas)',
+    label: '2 · Datas nas linhas',
     template: `${HERE}/templates/dates-down.typ`,
     media: 'print',
     namePt: 11,
@@ -422,7 +422,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     id: 'wall',
-    label: '3 · Card wall',
+    label: '3 · Mural de cartões',
     template: `${HERE}/templates/card-wall.typ`,
     media: 'print',
     namePt: 11,
@@ -430,7 +430,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     id: 'grid-png',
-    label: '4 · Current grid, as it ships (table image)',
+    label: '4 · Grade atual, como está hoje (imagem da tabela)',
     template: 'apps/server/typst/templates/schedule-grid/main.typ',
     media: 'image',
     namePt: 9,
@@ -438,7 +438,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     id: 'grid-pdf',
-    label: '4b · Current grid, as it ships (PDF pages as images)',
+    label: '4b · Grade atual, como está hoje (páginas do PDF como imagens)',
     template: 'apps/server/typst/templates/schedule-grid/main.typ',
     media: 'print',
     namePt: 9,
@@ -446,7 +446,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     id: 'cards',
-    label: '5 · Current cards, as they ship',
+    label: '5 · Cartões atuais, como estão hoje',
     template: 'apps/server/typst/templates/schedule-cards/main.typ',
     media: 'cards',
     namePt: 14.5,
@@ -466,10 +466,10 @@ type Part = Data['parts'][number];
 type Group = Part['groups'][number];
 type Event = Group['events'][number];
 const SPLITS = [
-  { id: 'none', label: 'No split' },
-  { id: 'group', label: 'By Event group' },
-  { id: 'week', label: 'By week' },
-  { id: 'sector', label: 'By Sector' },
+  { id: 'none', label: 'Sem separar' },
+  { id: 'group', label: 'Por grupo de eventos' },
+  { id: 'week', label: 'Por semana' },
+  { id: 'sector', label: 'Por Setor' },
 ] as const;
 const WEEKS = [
   ['2026-03-01', '2026-03-01'],

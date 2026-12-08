@@ -31,7 +31,10 @@
   #lb { position: fixed; inset: 0; background: rgba(10,15,25,.92); display: none; overflow: auto; z-index: 5; }
   #lb.open { display: block; }
   #lb img { display: block; margin: 20px auto; }
-  #lb .bar { position: fixed; top: 8px; right: 14px; color: #fff; font-size: 13px; }
+  #lb .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center; align-items: center; padding: 10px; background: rgba(10,15,25,.85); color: #fff; font-size: 13px; }
+  #lb .bar button { font: inherit; font-size: 18px; min-width: 52px; min-height: 44px; border-radius: 8px; border: 1px solid #fff6; background: #ffffff1a; color: #fff; }
+  #lb img { margin-bottom: 80px; }
+  @media (max-width: 700px) { header { padding: 8px 10px; gap: 8px; } main { padding: 10px 10px 40px; } .phone .strip img { width: 260px; } }
 </style>
 </head>
 <body>
@@ -42,10 +45,10 @@
   <span class="seg" id="view"><button type="button" data-v="phone" class="on">Chat size</button><button type="button" data-v="real">1:1 (1600 px)</button></span>
 </header>
 <main>
-  <p class="note">Every image is the file WhatsApp would send: 1600 px on its longest side. <b>Chat size</b> shows each about as wide as in a phone chat; click any image to open it at 1:1, then use ← → to step and Esc to close. Badges: image count against the 1–3 target, and name height at 1600 px against about 20 px. March 2026: five Sundays (29 mar cancelled), four Wednesdays, "Culto da Virada" on Sat 21 mar. The current grid and cards ship with full names only.</p>
+  <p class="note">Every image is the file WhatsApp would send: 1600 px on its longest side. <b>Chat size</b> shows each about as wide as in a phone chat; tap any image to open it at 1:1 (scroll to pan), then step with ‹ › or the arrow keys. Badges: image count against the 1–3 target, and name height at 1600 px against about 20 px. March 2026: five Sundays (29 mar cancelled), four Wednesdays, "Culto da Virada" on Sat 21 mar. The current grid and cards ship with full names only.</p>
   <div id="list"></div>
 </main>
-<div id="lb"><span class="bar">← → step · Esc close · <span id="lbname"></span></span><img id="lbimg" alt=""></div>
+<div id="lb"><img id="lbimg" alt=""><div class="bar"><button type="button" id="prev" aria-label="Previous">‹</button><span id="lbname"></span><button type="button" id="next" aria-label="Next">›</button><button type="button" id="close" aria-label="Close">✕</button></div></div>
 <script>
 const DATA = /*DATA*/;
 const state = { ministry: DATA.ministries[0].id, names: 'full', view: 'phone' };
@@ -83,9 +86,12 @@ function draw() {
 }
 const lb = document.getElementById('lb'), lbimg = document.getElementById('lbimg');
 let at = 0;
-const show = (i) => { at = (i + flat.length) % flat.length; lbimg.src = flat[at]; document.getElementById('lbname').textContent = flat[at]; lb.classList.add('open'); lb.scrollTo(0, 0); };
+const show = (i) => { at = (i + flat.length) % flat.length; lbimg.src = flat[at]; document.getElementById('lbname').textContent = `${at + 1} / ${flat.length}`; lb.classList.add('open'); lb.scrollTo(0, 0); };
 document.getElementById('list').onclick = (e) => { if (e.target.dataset.i) show(Number(e.target.dataset.i)); };
 lb.onclick = (e) => { if (e.target === lb) lb.classList.remove('open'); };
+document.getElementById('prev').onclick = () => show(at - 1);
+document.getElementById('next').onclick = () => show(at + 1);
+document.getElementById('close').onclick = () => lb.classList.remove('open');
 document.onkeydown = (e) => {
   if (!lb.classList.contains('open')) return;
   if (e.key === 'Escape') lb.classList.remove('open');

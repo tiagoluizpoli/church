@@ -1,0 +1,8 @@
+# PROTOTYPE, temporary: serves this gallery with Caddy (Dokploy compose, VPS).
+services:
+  gallery:
+    image: caddy:2-alpine
+    command: caddy file-server --root /srv --listen :80
+    volumes:
+      - ./:/srv:ro
+    restart: unless-stopped

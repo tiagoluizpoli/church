@@ -28,14 +28,24 @@ import {
   buildChurchSettings,
   buildChurchSlugHistory,
   buildChurchSocialLinks,
+  buildNewChurchMemberships,
   buildProvisionedChurch,
   redeemChurchInvitation,
 } from '../builders/church';
 import { deriveSeedId } from '../builders/derived-id';
-import { buildAuthenticatableUser } from '../builders/identity';
+import {
+  buildAuthenticatableUser,
+  buildAuthenticatableUsers,
+} from '../builders/identity';
 import { buildMinistry, buildRole, buildSector } from '../builders/ministry';
 import { buildNotification } from '../builders/notification';
-import { buildMinistryMembership, buildVolunteer } from '../builders/volunteer';
+import {
+  buildMinistryMembership,
+  buildMinistryMemberships,
+  buildVolunteer,
+  buildVolunteers,
+  type MinistryMembershipSeed,
+} from '../builders/volunteer';
 import type { SeededChurchSummary, SeedRecipe, SeedWriter } from '../recipe';
 import {
   loadGatherings,
@@ -101,6 +111,40 @@ async function buildPersonUser({
   return seededUser.id;
 }
 
+interface PeopleInput {
+  context: ChurchDirectoryContext;
+  people: readonly Person[];
+}
+
+/** `buildPersonUser` for many people at once, ids in the order given. */
+async function buildPeopleUsers({
+  context,
+  people,
+}: PeopleInput): Promise<string[]> {
+  const seededUsers = await buildAuthenticatableUsers({
+    db: context.db,
+    passwordHash: context.passwordHash,
+    users: people.map((person) => ({
+      id: deriveSeedId({ kind: 'user', parentIds: [person.email] }),
+      name: person.name,
+      email: person.email,
+    })),
+  });
+  for (const seededUser of seededUsers) {
+    context.userIdByEmail.set(seededUser.email, seededUser.id);
+  }
+  return seededUsers.map((seededUser) => seededUser.id);
+}
+
+/** The User `buildPeopleUsers` created for a person. */
+function userIdOf({ context, person }: PersonInput): string {
+  return requireId({
+    ids: context.userIdByEmail,
+    key: person.email.toLowerCase(),
+    description: `User ${person.email}`,
+  });
+}
+
 interface BuildMinistryStructureInput {
   context: ChurchDirectoryContext;
   ministry: MinistryBlueprint;
@@ -147,6 +191,13 @@ async function buildMinistryStructure({
   return { ministryId: seeded.id, roleIdByName, sectorIdByName };
 }
 
+/** A blueprint seat, planned before its Volunteer exists. */
+interface PlannedSeat {
+  ministry: SeededMinistryIds;
+  email: string;
+  seat: MinistrySeat<string>;
+}
+
 interface SeatVolunteerInput {
   context: ChurchDirectoryContext;
   ministry: SeededMinistryIds;
@@ -168,15 +219,19 @@ function requireId({ ids, key, description }: RequireIdInput): string {
   return id;
 }
 
-async function seatVolunteer({
-  context: { db, churchId },
+interface MembershipSeedInput {
+  ministry: SeededMinistryIds;
+  volunteerId: string;
+  seat: MinistrySeat<string>;
+}
+
+/** The Ministry Membership a blueprint seat gives a Volunteer. */
+function membershipSeedOf({
   ministry,
   volunteerId,
   seat,
-}: SeatVolunteerInput): Promise<void> {
-  await buildMinistryMembership({
-    db,
-    churchId,
+}: MembershipSeedInput): MinistryMembershipSeed {
+  return {
     volunteerId,
     ministryId: ministry.ministryId,
     id: deriveSeedId({
@@ -191,6 +246,19 @@ async function seatVolunteer({
         description: `Role ${name}`,
       }),
     ),
+  };
+}
+
+async function seatVolunteer({
+  context: { db, churchId },
+  ministry,
+  volunteerId,
+  seat,
+}: SeatVolunteerInput): Promise<void> {
+  await buildMinistryMembership({
+    db,
+    churchId,
+    ...membershipSeedOf({ ministry, volunteerId, seat }),
   });
 }
 
@@ -323,30 +391,20 @@ async function loadChurchDirectory({
     }),
   });
 
+  // Planned first and written a table at a time: one statement per table,
+  // not per person, keeps the load fast against a distant database.
   const ministryIdsByName = new Map<string, SeededMinistryIds>();
-  const volunteerIdByEmail = new Map<string, string>();
+  const people: Person[] = [];
+  const seats: PlannedSeat[] = [];
   for (const ministry of blueprint.ministries) {
     const ministryIds = await buildMinistryStructure({ context, ministry });
     ministryIdsByName.set(ministry.name, ministryIds);
-
     for (const group of ministry.schedule) {
       for (const person of group.people) {
-        const userId = await buildPersonUser({ context, person });
-        await addPlainChurchMembership({ db, churchId: church.id, userId });
-        const seededVolunteer = await buildVolunteer({
-          db,
-          churchId: church.id,
-          userId,
-          id: deriveSeedId({
-            kind: 'volunteer',
-            parentIds: [church.id, userId],
-          }),
-        });
-        volunteerIdByEmail.set(person.email, seededVolunteer.id);
-        await seatVolunteer({
-          context,
+        people.push(person);
+        seats.push({
           ministry: ministryIds,
-          volunteerId: seededVolunteer.id,
+          email: person.email,
           seat: group.seat,
         });
       }
@@ -361,18 +419,59 @@ async function loadChurchDirectory({
       );
     }
     for (const email of group.emails) {
-      await seatVolunteer({
-        context,
-        ministry: ministryIds,
+      seats.push({ ministry: ministryIds, email, seat: group.seat });
+    }
+  }
+
+  const userIds = await buildPeopleUsers({ context, people });
+  await buildNewChurchMemberships({
+    db,
+    churchId: church.id,
+    accessLevel: 'member',
+    memberships: userIds.map((userId) => ({
+      userId,
+      id: deriveSeedId({
+        kind: 'church-membership',
+        parentIds: [church.id, userId],
+      }),
+    })),
+  });
+  const volunteerIdByEmail = new Map(
+    people.map((person) => [
+      person.email,
+      deriveSeedId({
+        kind: 'volunteer',
+        parentIds: [church.id, userIdOf({ context, person })],
+      }),
+    ]),
+  );
+  await buildVolunteers({
+    db,
+    churchId: church.id,
+    volunteers: people.map((person) => ({
+      userId: userIdOf({ context, person }),
+      id: requireId({
+        ids: volunteerIdByEmail,
+        key: person.email,
+        description: `Volunteer ${person.email}`,
+      }),
+    })),
+  });
+  await buildMinistryMemberships({
+    db,
+    churchId: church.id,
+    memberships: seats.map(({ ministry, email, seat }) =>
+      membershipSeedOf({
+        ministry,
         volunteerId: requireId({
           ids: volunteerIdByEmail,
           key: email,
           description: `Volunteer ${email}`,
         }),
-        seat: group.seat,
-      });
-    }
-  }
+        seat,
+      }),
+    ),
+  });
 
   return {
     church: { id: church.id, slug: church.slug },

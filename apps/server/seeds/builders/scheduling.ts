@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   assignment,
   assignmentAudit,
@@ -17,11 +18,14 @@ import {
   parseInstant,
   toDate,
 } from '@church/time';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
 import { buildSector } from './ministry';
-import { requireInsertedRow } from './require-inserted-row';
+import {
+  requireInsertedRow,
+  requireInsertedRows,
+} from './require-inserted-row';
 
 /**
  * Direct-state builders for fixture graphs (ADR 0006): they write the rows a
@@ -180,35 +184,59 @@ export interface BuildEventTimeBlockInput {
 export async function buildEventTimeBlock({
   db,
   churchId,
-  eventId,
-  id,
-  start,
-  end,
-  label,
-  isPublic,
-  place,
-  placeAddressId,
-  status,
-  sourceTemplateTimeBlockId,
+  ...block
 }: BuildEventTimeBlockInput): Promise<SeededEventTimeBlock> {
+  const [seeded] = await buildEventTimeBlocks({
+    db,
+    churchId,
+    blocks: [block],
+  });
   return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Event Time Block ${block.id}`,
+  });
+}
+
+/** One Event Time Block of a set, without the writer and Church they share. */
+export type EventTimeBlockSeed = Omit<
+  BuildEventTimeBlockInput,
+  'db' | 'churchId'
+>;
+
+export interface BuildEventTimeBlocksInput {
+  db: SeedWriter;
+  churchId: string;
+  blocks: readonly EventTimeBlockSeed[];
+}
+
+/** Event Time Blocks in one statement, returned in the order given. */
+export async function buildEventTimeBlocks({
+  db,
+  churchId,
+  blocks,
+}: BuildEventTimeBlocksInput): Promise<SeededEventTimeBlock[]> {
+  if (blocks.length === 0) return [];
+  return requireInsertedRows({
     rows: await db
       .insert(eventTimeBlock)
-      .values({
-        id,
-        churchId,
-        eventId,
-        startTime: toDate({ instant: start }),
-        endTime: toDate({ instant: end }),
-        label,
-        isPublic,
-        place,
-        placeAddressId,
-        status,
-        sourceTemplateTimeBlockId,
-      })
+      .values(
+        blocks.map((block) => ({
+          id: block.id,
+          churchId,
+          eventId: block.eventId,
+          startTime: toDate({ instant: block.start }),
+          endTime: toDate({ instant: block.end }),
+          label: block.label,
+          isPublic: block.isPublic,
+          place: block.place,
+          placeAddressId: block.placeAddressId,
+          status: block.status,
+          sourceTemplateTimeBlockId: block.sourceTemplateTimeBlockId,
+        })),
+      )
       .returning(),
-    description: `Event Time Block ${id}`,
+    expected: blocks.length,
+    description: 'Event Time Blocks',
   });
 }
 
@@ -264,28 +292,79 @@ export interface BuildMinistryParticipationInput {
 export async function buildMinistryParticipation({
   db,
   churchId,
-  ministryId,
-  eventId,
-  id,
-  state,
-  eventTimeBlockIds,
+  ...participation
 }: BuildMinistryParticipationInput): Promise<SeededMinistryParticipation> {
-  const participation = requireInsertedRow({
-    rows: await db
-      .insert(ministryParticipation)
-      .values({ id, churchId, ministryId, eventId, state })
-      .returning(),
-    description: `Ministry Participation ${id}`,
-  });
-
-  await buildParticipationInclusions({
+  const [seeded] = await buildMinistryParticipations({
     db,
     churchId,
-    participationId: participation.id,
-    eventTimeBlockIds,
+    participations: [participation],
+  });
+  return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Ministry Participation ${participation.id}`,
+  });
+}
+
+/** One Ministry Participation of a set, without the writer and Church they share. */
+export type MinistryParticipationSeed = Omit<
+  BuildMinistryParticipationInput,
+  'db' | 'churchId'
+>;
+
+export interface BuildMinistryParticipationsInput {
+  db: SeedWriter;
+  churchId: string;
+  participations: readonly MinistryParticipationSeed[];
+}
+
+/**
+ * Ministry Participations with their Event Time Block inclusions, in at most
+ * two statements, returned in the order given.
+ */
+export async function buildMinistryParticipations({
+  db,
+  churchId,
+  participations,
+}: BuildMinistryParticipationsInput): Promise<SeededMinistryParticipation[]> {
+  if (participations.length === 0) return [];
+  // Ids decided here, so inclusions never depend on the returned order.
+  const planned = participations.map((participation) => ({
+    ...participation,
+    id: participation.id ?? randomUUID(),
+  }));
+  const seeded = requireInsertedRows({
+    rows: await db
+      .insert(ministryParticipation)
+      .values(
+        planned.map(({ id, ministryId, eventId, state }) => ({
+          id,
+          churchId,
+          ministryId,
+          eventId,
+          state,
+        })),
+      )
+      .returning(),
+    expected: planned.length,
+    description: 'Ministry Participations',
   });
 
-  return participation;
+  const inclusions = planned.flatMap((participation) =>
+    participation.eventTimeBlockIds.map((eventTimeBlockId) => ({
+      id: deriveSeedId({
+        kind: 'participation-event-time-block-inclusion',
+        parentIds: [participation.id, eventTimeBlockId],
+      }),
+      churchId,
+      participationId: participation.id,
+      eventTimeBlockId,
+    })),
+  );
+  if (inclusions.length > 0) {
+    await db.insert(participationEventTimeBlockInclusion).values(inclusions);
+  }
+
+  return seeded;
 }
 
 export interface BuildParticipationInclusionsInput {
@@ -331,27 +410,48 @@ export interface BuildShiftInput {
 export async function buildShift({
   db,
   churchId,
-  participationId,
-  eventTimeBlockId,
-  id,
-  start,
-  end,
-  label,
+  ...planned
 }: BuildShiftInput): Promise<SeededShift> {
+  const [seeded] = await buildShifts({ db, churchId, shifts: [planned] });
   return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Shift ${planned.id}`,
+  });
+}
+
+/** One Shift of a set, without the writer and Church they share. */
+export type ShiftSeed = Omit<BuildShiftInput, 'db' | 'churchId'>;
+
+export interface BuildShiftsInput {
+  db: SeedWriter;
+  churchId: string;
+  shifts: readonly ShiftSeed[];
+}
+
+/** Shifts in one statement, returned in the order given. */
+export async function buildShifts({
+  db,
+  churchId,
+  shifts,
+}: BuildShiftsInput): Promise<SeededShift[]> {
+  if (shifts.length === 0) return [];
+  return requireInsertedRows({
     rows: await db
       .insert(shift)
-      .values({
-        id,
-        churchId,
-        participationId,
-        eventTimeBlockId,
-        startTime: toDate({ instant: start }),
-        endTime: toDate({ instant: end }),
-        label,
-      })
+      .values(
+        shifts.map((planned) => ({
+          id: planned.id,
+          churchId,
+          participationId: planned.participationId,
+          eventTimeBlockId: planned.eventTimeBlockId,
+          startTime: toDate({ instant: planned.start }),
+          endTime: toDate({ instant: planned.end }),
+          label: planned.label,
+        })),
+      )
       .returning(),
-    description: `Shift ${id}`,
+    expected: shifts.length,
+    description: 'Shifts',
   });
 }
 
@@ -370,29 +470,56 @@ export interface BuildShiftRequirementInput {
 export async function buildShiftRequirement({
   db,
   churchId,
-  participationId,
-  shiftId,
-  roleId,
-  id,
-  peopleNeeded,
-  sectorId,
-  notes,
+  ...requirement
 }: BuildShiftRequirementInput): Promise<SeededShiftRequirement> {
+  const [seeded] = await buildShiftRequirements({
+    db,
+    churchId,
+    requirements: [requirement],
+  });
   return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Shift Requirement ${requirement.id}`,
+  });
+}
+
+/** One Shift Requirement of a set, without the writer and Church they share. */
+export type ShiftRequirementSeed = Omit<
+  BuildShiftRequirementInput,
+  'db' | 'churchId'
+>;
+
+export interface BuildShiftRequirementsInput {
+  db: SeedWriter;
+  churchId: string;
+  requirements: readonly ShiftRequirementSeed[];
+}
+
+/** Shift Requirements in one statement, returned in the order given. */
+export async function buildShiftRequirements({
+  db,
+  churchId,
+  requirements,
+}: BuildShiftRequirementsInput): Promise<SeededShiftRequirement[]> {
+  if (requirements.length === 0) return [];
+  return requireInsertedRows({
     rows: await db
       .insert(shiftRequirement)
-      .values({
-        id,
-        churchId,
-        participationId,
-        shiftId,
-        roleId,
-        peopleNeeded,
-        sectorId,
-        notes,
-      })
+      .values(
+        requirements.map((requirement) => ({
+          id: requirement.id,
+          churchId,
+          participationId: requirement.participationId,
+          shiftId: requirement.shiftId,
+          roleId: requirement.roleId,
+          peopleNeeded: requirement.peopleNeeded,
+          sectorId: requirement.sectorId,
+          notes: requirement.notes,
+        })),
+      )
       .returning(),
-    description: `Shift Requirement ${id}`,
+    expected: requirements.length,
+    description: 'Shift Requirements',
   });
 }
 
@@ -417,20 +544,44 @@ export interface BuildAssignmentInput {
 export async function buildAssignment({
   db,
   churchId,
-  participationId,
-  shiftId,
-  volunteerId,
-  roleId,
-  shiftRequirementId,
-  id,
-  status,
-  reason,
-  assignedAt,
-  assignedBy,
+  ...seed
 }: BuildAssignmentInput): Promise<SeededAssignment> {
-  if (!shiftRequirementId)
-    throw new Error('Assignment requires an explicit ShiftRequirement');
-  const [requirementRow] = await db
+  const [seeded] = await buildAssignments({
+    db,
+    churchId,
+    assignments: [seed],
+  });
+  return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Assignment ${seed.id}`,
+  });
+}
+
+/** One Assignment of a set, without the writer and Church they share. */
+export type AssignmentSeed = Omit<BuildAssignmentInput, 'db' | 'churchId'>;
+
+export interface BuildAssignmentsInput {
+  db: SeedWriter;
+  churchId: string;
+  assignments: readonly AssignmentSeed[];
+}
+
+/**
+ * Assignments in two statements, returned in the order given: each must name
+ * a sectored ShiftRequirement of its Church that agrees on Participation,
+ * Shift and Role, and takes those three from it.
+ */
+export async function buildAssignments({
+  db,
+  churchId,
+  assignments,
+}: BuildAssignmentsInput): Promise<SeededAssignment[]> {
+  if (assignments.length === 0) return [];
+  for (const seed of assignments) {
+    if (!seed.shiftRequirementId)
+      throw new Error('Assignment requires an explicit ShiftRequirement');
+  }
+  const requirementRows = await db
     .select({
       id: shiftRequirement.id,
       participationId: shiftRequirement.participationId,
@@ -441,43 +592,47 @@ export async function buildAssignment({
     .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
     .where(
       and(
-        eq(shiftRequirement.id, shiftRequirementId),
+        inArray(
+          shiftRequirement.id,
+          assignments.map((seed) => seed.shiftRequirementId),
+        ),
         eq(shiftRequirement.churchId, churchId),
-        eq(shiftRequirement.shiftId, shiftId),
       ),
-    )
-    .limit(1);
-  if (
-    !requirementRow ||
-    requirementRow.participationId !== participationId ||
-    requirementRow.shiftId !== shiftId ||
-    requirementRow.roleId !== roleId
-  ) {
-    throw new Error(
-      `No matching ShiftRequirement for assignment on shift ${shiftId} and role ${roleId}`,
     );
-  }
-  return requireInsertedRow({
-    rows: await db
-      .insert(assignment)
-      .values({
-        id,
-        churchId,
-        participationId: requirementRow.participationId,
-        shiftId: requirementRow.shiftId,
-        volunteerId,
-        roleId: requirementRow.roleId,
-        shiftRequirementId: requirementRow.id,
-        status,
-        reason,
-        assignedAt:
-          assignedAt === undefined
-            ? undefined
-            : toDate({ instant: assignedAt }),
-        assignedBy,
-      })
-      .returning(),
-    description: `Assignment ${id}`,
+  const requirementById = new Map(requirementRows.map((row) => [row.id, row]));
+  const rows = assignments.map((seed) => {
+    const requirementRow = requirementById.get(seed.shiftRequirementId);
+    if (
+      !requirementRow ||
+      requirementRow.participationId !== seed.participationId ||
+      requirementRow.shiftId !== seed.shiftId ||
+      requirementRow.roleId !== seed.roleId
+    ) {
+      throw new Error(
+        `No matching ShiftRequirement for assignment on shift ${seed.shiftId} and role ${seed.roleId}`,
+      );
+    }
+    return {
+      id: seed.id,
+      churchId,
+      participationId: requirementRow.participationId,
+      shiftId: requirementRow.shiftId,
+      volunteerId: seed.volunteerId,
+      roleId: requirementRow.roleId,
+      shiftRequirementId: requirementRow.id,
+      status: seed.status,
+      reason: seed.reason,
+      assignedAt:
+        seed.assignedAt === undefined
+          ? undefined
+          : toDate({ instant: seed.assignedAt }),
+      assignedBy: seed.assignedBy,
+    };
+  });
+  return requireInsertedRows({
+    rows: await db.insert(assignment).values(rows).returning(),
+    expected: rows.length,
+    description: 'Assignments',
   });
 }
 
@@ -500,27 +655,55 @@ export interface BuildAssignmentAuditInput {
 export async function buildAssignmentAudit({
   db,
   churchId,
-  assignmentId,
-  actorId,
-  id,
-  action,
-  reason,
-  occurredAt,
+  ...audit
 }: BuildAssignmentAuditInput): Promise<SeededAssignmentAudit> {
+  const [seeded] = await buildAssignmentAudits({
+    db,
+    churchId,
+    audits: [audit],
+  });
   return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Assignment Audit ${audit.id}`,
+  });
+}
+
+/** One Assignment Audit of a set, without the writer and Church they share. */
+export type AssignmentAuditSeed = Omit<
+  BuildAssignmentAuditInput,
+  'db' | 'churchId'
+>;
+
+export interface BuildAssignmentAuditsInput {
+  db: SeedWriter;
+  churchId: string;
+  audits: readonly AssignmentAuditSeed[];
+}
+
+/** Assignment Audits in one statement, returned in the order given. */
+export async function buildAssignmentAudits({
+  db,
+  churchId,
+  audits,
+}: BuildAssignmentAuditsInput): Promise<SeededAssignmentAudit[]> {
+  if (audits.length === 0) return [];
+  return requireInsertedRows({
     rows: await db
       .insert(assignmentAudit)
-      .values({
-        id,
-        churchId,
-        assignmentId,
-        actorId,
-        action,
-        reason,
-        timestamp: toDate({ instant: occurredAt }),
-      })
+      .values(
+        audits.map((audit) => ({
+          id: audit.id,
+          churchId,
+          assignmentId: audit.assignmentId,
+          actorId: audit.actorId,
+          action: audit.action,
+          reason: audit.reason,
+          timestamp: toDate({ instant: audit.occurredAt }),
+        })),
+      )
       .returning(),
-    description: `Assignment Audit ${id}`,
+    expected: audits.length,
+    description: 'Assignment Audits',
   });
 }
 

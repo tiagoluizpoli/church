@@ -69,8 +69,15 @@ import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { countStatementsOf } from '@/tests/test-support/statement-count';
 
 const ANCHOR = parseCalendarDay({ value: '2026-03-15' });
+/**
+ * Statements the development recipe may send, its transaction and `analyze`
+ * included (511 when set). Its per-person and per-Assignment rows are written
+ * a table at a time, so a new per-row loop (~290 people) breaks the budget.
+ */
+const SEED_STATEMENT_BUDGET = 600;
 /** Kids' own scheduled seats, each asked and confirmed on the swap board. */
 const SWAP_BOARD_KIDS_SEATS = 140;
 /** One per (published Schedule, Volunteer assigned when it was published). */
@@ -292,15 +299,25 @@ async function queryCount({ query }: QueryCountInput): Promise<number> {
  */
 describe('development seed recipe', () => {
   let seeded: DevelopmentRecipeResult;
+  let loadStatements: number;
   const objectStorage = new InMemoryObjectStorage();
 
   beforeAll(async () => {
     await truncateAll();
-    seeded = await runSeedRecipe({
-      db: testDb,
-      recipe: createDevelopmentRecipe({ anchor: ANCHOR, objectStorage }),
-    });
+    ({ result: seeded, statements: loadStatements } = await countStatementsOf({
+      work: () =>
+        runSeedRecipe({
+          db: testDb,
+          recipe: createDevelopmentRecipe({ anchor: ANCHOR, objectStorage }),
+        }),
+    }));
   }, 120_000);
+
+  it('loads the whole graph in a bounded number of statements', () => {
+    // Each statement is one sequential round trip: 5,603 of them took 168 s
+    // against the shared Postgres at ~26 ms, past this file's 120 s hook.
+    expect(loadStatements).toBeLessThanOrEqual(SEED_STATEMENT_BUDGET);
+  });
 
   it('provisions the primary Church in America/Sao_Paulo and a second Church', async () => {
     const churches = await testDb

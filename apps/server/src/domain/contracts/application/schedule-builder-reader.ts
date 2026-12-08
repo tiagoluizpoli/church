@@ -23,7 +23,6 @@ import type {
   VolunteerMembershipInfo,
 } from './participation-reader';
 import type { IScheduleChangeReader } from './schedule-change-reader';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
 import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
@@ -31,7 +30,6 @@ import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/
 import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
 import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
 import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
 import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
 import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
 
@@ -150,13 +148,12 @@ export interface SortEligibleVolunteersInput {
 
 export interface ListEligibleForShiftsInput {
   candidateFacts: CandidateFacts;
-  churchId: ChurchId;
-  participation: MinistryParticipation;
   shifts: Shift[];
   requirements: ShiftRequirement[];
+  /** Qualified Volunteers per Role id, read once for the whole Cycle. */
+  volunteersByRole: Map<string, QualifiedVolunteerRef[]>;
   membershipInfoByVolunteerId: Map<string, VolunteerMembershipInfo>;
   checkStates: Map<string, 'pending' | 'confirmed'>;
-  tx?: TransactionContext;
 }
 
 export interface ListQualifiedVolunteersForShiftInput {
@@ -185,14 +182,12 @@ export interface RangesOverlapInput {
 }
 
 export interface DbScheduleBuilderReaderDependencies {
-  assignmentRepository: AssignmentRepository;
   cycleRepository: CycleRepository;
   eventRepository: PlanningEventRepository;
   ministryRepository: MinistryRepository;
   participationRepository: MinistryParticipationRepository;
   roleRepository: RoleRepository;
   shiftRepository: ShiftRepository;
-  unavailableShiftRepository: UnavailableShiftRepository;
   unitOfWork: UnitOfWork;
   volunteerRepository: VolunteerRepository;
   participationReader: IParticipationReader;

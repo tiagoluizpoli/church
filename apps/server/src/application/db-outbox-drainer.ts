@@ -3,6 +3,7 @@ import { NotFoundError } from '@church/core';
 import {
   addMilliseconds,
   fromDate,
+  type Instant,
   millisecondsBetween,
   now,
   nowAsDate,
@@ -32,6 +33,7 @@ import type {
   ProcessInvitationMessageInput,
   ProcessNotificationMessageInput,
   ProcessOneInput,
+  PruneSentInput,
   ReportFailureInput,
   RetryOrFailInput,
   SkipDeliveryInput,
@@ -78,6 +80,9 @@ import { webLink } from '../domain/services/notifications/web-link';
 import { CHURCH_SINK_NAMES } from './church-notifier';
 import { emailRoutingFor } from './email-routing';
 
+/** Sent-row pruning runs hourly, not on every poll: its delete scans the sent history. */
+const PRUNE_SENT_INTERVAL_MS = 60 * 60 * 1000;
+
 /** The tracker sees the row id and kind; the reason may quote an email. */
 class OutboxDeliveryFailedError extends Error {
   override name = 'OutboxDeliveryFailedError';
@@ -101,6 +106,7 @@ export class DbOutboxDrainer implements IOutboxDrainer {
   private readonly emailIdempotencyRetentionMs: number;
   private readonly webBaseUrl: string;
   private readonly defaultLocale: AppConfig['defaultLocale'];
+  private lastPrunedAt: Instant | undefined;
 
   constructor({
     outboxRepository,
@@ -156,6 +162,8 @@ export class DbOutboxDrainer implements IOutboxDrainer {
       }),
     );
 
+    await this.pruneSent({ at: claimedAt });
+
     let sent = 0;
     let failed = 0;
     for (const message of claimed) {
@@ -169,6 +177,25 @@ export class DbOutboxDrainer implements IOutboxDrainer {
     }
 
     return { claimed: claimed.length, sent, failed };
+  }
+
+  private async pruneSent({ at }: PruneSentInput): Promise<void> {
+    if (
+      this.lastPrunedAt &&
+      millisecondsBetween({ start: this.lastPrunedAt, end: at }) <
+        PRUNE_SENT_INTERVAL_MS
+    ) {
+      return;
+    }
+    this.lastPrunedAt = at;
+    await this.outboxRepository.deleteSentBefore({
+      sentBefore: toDate({
+        instant: addMilliseconds({
+          instant: at,
+          milliseconds: -this.outboxPolicy.sentRetentionMs,
+        }),
+      }),
+    });
   }
 
   /**

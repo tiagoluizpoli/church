@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
-import { event, eventTimeBlock } from '@church/db';
+import { event, eventTimeBlock, ministryParticipation } from '@church/db';
+import { fromDate } from '@church/time';
 import { eq, inArray } from 'drizzle-orm';
 import {
   afterAll,
@@ -13,6 +14,7 @@ import {
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildSector } from '@/seeds/builders/ministry';
+import { buildEvent, buildEventTimeBlock } from '@/seeds/builders/scheduling';
 import {
   createSchedulingManagers,
   seedInclusion,
@@ -31,6 +33,7 @@ import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -182,7 +185,7 @@ async function seedCycle() {
     included: false,
     headcount: false,
   });
-  return { cycleId: cycle.id, ministryId };
+  return { churchId, cycleId: cycle.id, ministryId, seedBlock };
 }
 
 interface FilteredViewInput {
@@ -326,5 +329,79 @@ describe('GET /prepare/cycles/:cycleId/participation filters', () => {
       query: '&day=2026-09-06&needsAttention=true&q=sunday',
     });
     expect(titles(view)).toEqual(['Sunday Worship']);
+  });
+});
+
+describe('GET /prepare/cycles/:cycleId/participation statements', () => {
+  function viewRequest(scope: Awaited<ReturnType<typeof seedCycle>>) {
+    return {
+      method: 'GET',
+      url: `/api/v1/prepare/cycles/${scope.cycleId}/participation?ministryId=${scope.ministryId}`,
+    } as const;
+  }
+
+  it('costs the same statements for one and several Events', async () => {
+    const scope = await seedCycle();
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [viewRequest(scope)],
+      grow: async () => {
+        for (const day of [13, 20, 27]) {
+          await scope.seedBlock({
+            title: `Sunday ${day}`,
+            start: `2026-09-${day}T12:00:00.000Z`,
+            end: `2026-09-${day}T14:00:00.000Z`,
+            included: true,
+            headcount: true,
+          });
+        }
+      },
+    });
+
+    expect(titles(large[0]?.response.json() ?? { events: [] })).toHaveLength(6);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
+  });
+
+  it('creates every missing participation in one insert, on the read', async () => {
+    const scope = await seedCycle();
+    const addUnplannedEvent = async (day: number) => {
+      const start = fromDate({
+        date: new Date(`2026-09-${day}T12:00:00.000Z`),
+      });
+      const end = fromDate({ date: new Date(`2026-09-${day}T14:00:00.000Z`) });
+      const unplanned = await buildEvent({
+        db: schedulingTestDb,
+        churchId: scope.churchId,
+        cycleId: scope.cycleId,
+        title: `Unplanned ${day}`,
+        start,
+        end,
+        status: 'scheduled',
+      });
+      await buildEventTimeBlock({
+        db: schedulingTestDb,
+        churchId: scope.churchId,
+        eventId: unplanned.id,
+        start,
+        end,
+      });
+    };
+    await addUnplannedEvent(13);
+
+    const { small, large } = await compareStatementCounts({
+      app,
+      requests: [viewRequest(scope)],
+      grow: async () => {
+        for (const day of [20, 27]) await addUnplannedEvent(day);
+      },
+    });
+
+    expect(titles(large[0]?.response.json() ?? { events: [] })).toHaveLength(6);
+    expect(large[0]?.statements).toBe(small[0]?.statements);
+    const participations = await schedulingTestDb
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(eq(ministryParticipation.ministryId, scope.ministryId));
+    expect(participations).toHaveLength(6);
   });
 });

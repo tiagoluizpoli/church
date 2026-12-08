@@ -54,6 +54,20 @@ export interface FindParticipationByMinistryEventInput {
   tx?: TransactionContext;
 }
 
+export interface ListParticipationsByMinistryEventsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  eventIds: EventId[];
+  tx?: TransactionContext;
+}
+
+export interface CreateParticipationsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  eventIds: EventId[];
+  tx?: TransactionContext;
+}
+
 export interface CreateParticipationInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -71,6 +85,8 @@ export interface ListParticipationsByMinistryInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   state?: ParticipationState;
+  /** Only the participations in this Cycle's Events. */
+  cycleId?: CycleId;
   tx?: TransactionContext;
 }
 
@@ -103,6 +119,12 @@ export interface HasCycleStaffingInput {
 export interface ListInclusionsInput {
   churchId: ChurchId;
   participationId: MinistryParticipationId;
+  tx?: TransactionContext;
+}
+
+export interface ListInclusionsByParticipationsInput {
+  churchId: ChurchId;
+  participationIds: MinistryParticipationId[];
   tx?: TransactionContext;
 }
 
@@ -363,7 +385,15 @@ export interface MinistryParticipationRepository {
   findByMinistryEvent(
     input: FindParticipationByMinistryEventInput,
   ): Promise<MinistryParticipation | null>;
+  /** The Ministry's participations in these Events, in one read. */
+  listByMinistryEvents(
+    input: ListParticipationsByMinistryEventsInput,
+  ): Promise<MinistryParticipation[]>;
   create(input: CreateParticipationInput): Promise<MinistryParticipation>;
+  /** One insert for every Event; returns the rows in the order of `eventIds`. */
+  createMany(
+    input: CreateParticipationsInput,
+  ): Promise<MinistryParticipation[]>;
   listByEvent(
     input: ListParticipationsByEventInput,
   ): Promise<MinistryParticipation[]>;
@@ -387,6 +417,10 @@ export interface MinistryParticipationRepository {
   ): Promise<MinistryParticipation>;
   listInclusions(
     input: ListInclusionsInput,
+  ): Promise<ParticipationEventTimeBlockInclusion[]>;
+  /** Every listed participation's inclusions in one read, in `listInclusions`'s order. */
+  listInclusionsByParticipations(
+    input: ListInclusionsByParticipationsInput,
   ): Promise<ParticipationEventTimeBlockInclusion[]>;
   addInclusion(input: AddInclusionInput): Promise<void>;
   removeInclusion(input: RemoveInclusionInput): Promise<void>;

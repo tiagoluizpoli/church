@@ -452,14 +452,12 @@ export function buildManagers({
   const scheduleBuilderReader =
     overrides.scheduleBuilderReader ??
     new DbScheduleBuilderReader({
-      assignmentRepository,
       cycleRepository,
       eventRepository: planningEventRepository,
       ministryRepository,
       participationRepository: ministryParticipationRepository,
       roleRepository,
       shiftRepository,
-      unavailableShiftRepository,
       unitOfWork,
       volunteerRepository,
       scheduleChangeReader,

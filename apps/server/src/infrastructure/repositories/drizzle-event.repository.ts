@@ -87,6 +87,38 @@ export class DrizzleEventRepository implements EventRepository {
     return rows.map(mapEvent);
   }
 
+  async listWithEventTimeBlocks(
+    input: ListEventsByIdsInput,
+  ): Promise<EventWithEventTimeBlocks[]> {
+    const { churchId, tx } = input;
+    const events = await this.listByIds(input);
+    if (events.length === 0) return [];
+    const db = getClient({ db: this.db, tx });
+    const eventTimeBlockRows = await db
+      .select()
+      .from(eventTimeBlock)
+      .where(
+        and(
+          inArray(
+            eventTimeBlock.eventId,
+            events.map(({ id }) => id),
+          ),
+          withChurchIsolation({ table: eventTimeBlock, churchId }),
+        ),
+      )
+      .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
+    const eventTimeBlocks = await withRequirements({
+      db,
+      rows: eventTimeBlockRows,
+    });
+    return events.map((ev) => ({
+      event: ev,
+      eventTimeBlocks: eventTimeBlocks.filter(
+        (block) => block.eventId === ev.id,
+      ),
+    }));
+  }
+
   async getWithEventTimeBlocks({
     churchId,
     eventId,

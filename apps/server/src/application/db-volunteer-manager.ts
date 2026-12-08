@@ -711,29 +711,45 @@ export class DbVolunteerManager implements IVolunteerManager {
         churchId,
         ministryId,
         state: 'published',
+        cycleId,
       }),
       this.roleRepo.listByMinistry({ churchId, ministryId }),
     ]);
-    const allEventData = await Promise.all(
-      participations.map(async (participation) => {
-        const { id: participationId, eventId } = participation;
-        const [group, shifts, requirements, assignments] = await Promise.all([
-          this.eventRepo.getWithEventTimeBlocks({ churchId, eventId }),
-          // Hidden cancelled work is out of every Volunteer read.
-          this.shiftRepo.listByParticipation({
-            churchId,
-            participationId,
-            shownOnly: true,
-          }),
-          this.shiftRepo.listRequirementsByParticipation({
-            churchId,
-            participationId,
-          }),
-          this.assignmentRepo.listByParticipation({
-            churchId,
-            participationId,
-          }),
-        ]);
+    const participationIds = participations.map(({ id }) => id);
+    const [groups, allShifts, allRequirements, allAssignments] =
+      await Promise.all([
+        this.eventRepo.listWithEventTimeBlocks({
+          churchId,
+          eventIds: participations.map(({ eventId }) => eventId),
+        }),
+        // Hidden cancelled work is out of every Volunteer read.
+        this.shiftRepo.listByParticipations({
+          churchId,
+          participationIds,
+          shownOnly: true,
+        }),
+        this.shiftRepo.listRequirementsByParticipations({
+          churchId,
+          participationIds,
+        }),
+        this.assignmentRepo.listByParticipations({
+          churchId,
+          participationIds,
+        }),
+      ]);
+    const groupByEvent = new Map(
+      groups.map((group) => [group.event.id, group]),
+    );
+    const cycleEventData = participations.flatMap(
+      ({ id: participationId, eventId }) => {
+        const group = groupByEvent.get(eventId);
+        if (!group) return [];
+        const ofParticipation = <T extends { participationId?: string }>(
+          rows: T[],
+        ) => rows.filter((row) => row.participationId === participationId);
+        const shifts = ofParticipation(allShifts);
+        const requirements = ofParticipation(allRequirements);
+        const assignments = ofParticipation(allAssignments);
         // Cancelled work stays, marked, until its Shift would have started.
         const cancelledShiftIds = new Set(
           shifts
@@ -748,26 +764,27 @@ export class DbVolunteerManager implements IVolunteerManager {
             !hasStarted({ startTime, at: now }),
         );
         const shownIds = new Set(shownShifts.map(({ id }) => id as string));
-        return {
-          event: group.event,
-          cancelledShiftIds,
-          shifts: shownShifts,
-          requirements: requirements.filter(({ shiftId }) =>
-            shownIds.has(shiftId as string),
-          ),
-          assignments: assignments.filter(
-            (assignment) =>
-              shownIds.has(assignment.shiftId as string) &&
-              isListedAssignment({
-                assignment,
-                cancelled: cancelledShiftIds.has(assignment.shiftId as string),
-              }),
-          ),
-        };
-      }),
-    );
-    const cycleEventData = allEventData.filter(
-      (item) => item.event.cycleId === cycleId,
+        return [
+          {
+            event: group.event,
+            cancelledShiftIds,
+            shifts: shownShifts,
+            requirements: requirements.filter(({ shiftId }) =>
+              shownIds.has(shiftId as string),
+            ),
+            assignments: assignments.filter(
+              (assignment) =>
+                shownIds.has(assignment.shiftId as string) &&
+                isListedAssignment({
+                  assignment,
+                  cancelled: cancelledShiftIds.has(
+                    assignment.shiftId as string,
+                  ),
+                }),
+            ),
+          },
+        ];
+      },
     );
     const eventData = cycleEventData.filter(
       ({ event, shifts }) =>

@@ -120,14 +120,12 @@ export function buildParticipationModules(
     participationReader,
   });
   const scheduleBuilderReader = new DbScheduleBuilderReader({
-    assignmentRepository: repositories.assignmentRepository,
     cycleRepository: repositories.cycleRepository,
     eventRepository: repositories.eventRepository,
     ministryRepository: repositories.ministryRepository,
     participationRepository: repositories.participationRepository,
     roleRepository: repositories.roleRepository,
     shiftRepository: repositories.shiftRepository,
-    unavailableShiftRepository: repositories.unavailableShiftRepository,
     unitOfWork: repositories.unitOfWork,
     volunteerRepository: repositories.volunteerRepository,
     scheduleChangeReader,

@@ -140,8 +140,9 @@ export class DrizzleAvailabilityCheckRepository
     cycleId,
     tx,
   }: ScheduleScopeInput) {
+    // Distinct (Shift, Role) pairs: the planner builds the set once instead of per join row.
     return getClient({ db: this.db, tx })
-      .select({
+      .selectDistinct({
         shiftId: shiftRequirement.shiftId,
         roleId: shiftRequirement.roleId,
       })
@@ -414,48 +415,69 @@ export class DrizzleAvailabilityCheckRepository
     cycleId,
     tx,
   }: ScheduleScopeInput): Promise<CheckMarkCountRow[]> {
+    const db = getClient({ db: this.db, tx });
     const served = this.servedRequirements({
       churchId,
       ministryId,
       cycleId,
       tx,
     });
-    const rows = await getClient({ db: this.db, tx })
+    const inCycle = and(
+      withChurchIsolation({ table: availabilityCheck, churchId }),
+      eq(availabilityCheck.cycleId, cycleId),
+    );
+    // Starts from the marks, so each mark meets only its own Shift's served Roles.
+    const marks = db
+      .select({
+        availabilityCheckId: unavailableShift.availabilityCheckId,
+        markCount: countDistinct(unavailableShift.shiftId).as('mark_count'),
+      })
+      .from(unavailableShift)
+      .innerJoin(
+        availabilityCheck,
+        eq(availabilityCheck.id, unavailableShift.availabilityCheckId),
+      )
+      .innerJoin(
+        ministryMembershipRole,
+        eq(
+          ministryMembershipRole.ministryMembershipId,
+          availabilityCheck.ministryMembershipId,
+        ),
+      )
+      .innerJoin(
+        served,
+        and(
+          eq(served.shiftId, unavailableShift.shiftId),
+          eq(served.roleId, ministryMembershipRole.roleId),
+        ),
+      )
+      .where(inCycle)
+      .groupBy(unavailableShift.availabilityCheckId)
+      .as('check_marks');
+
+    const rows = await db
       .select({
         availabilityCheckId: availabilityCheck.id,
-        unavailableShiftCount: countDistinct(unavailableShift.shiftId),
+        unavailableShiftCount: sql<number>`coalesce(${marks.markCount}, 0)`,
       })
       .from(availabilityCheck)
       .innerJoin(
         ministryMembership,
         eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
       )
-      .leftJoin(
-        ministryMembershipRole,
-        eq(ministryMembershipRole.ministryMembershipId, ministryMembership.id),
-      )
-      .leftJoin(served, eq(served.roleId, ministryMembershipRole.roleId))
-      .leftJoin(
-        unavailableShift,
-        and(
-          eq(unavailableShift.availabilityCheckId, availabilityCheck.id),
-          eq(unavailableShift.shiftId, served.shiftId),
-        ),
-      )
+      .leftJoin(marks, eq(marks.availabilityCheckId, availabilityCheck.id))
       .where(
         and(
-          withChurchIsolation({ table: availabilityCheck, churchId }),
-          eq(availabilityCheck.cycleId, cycleId),
+          inCycle,
           eq(ministryMembership.ministryId, ministryId),
           isNull(availabilityCheck.withdrawnAt),
         ),
       )
-      .groupBy(availabilityCheck.id)
       .orderBy(asc(availabilityCheck.id));
 
     return rows.map((row) => ({
       availabilityCheckId: row.availabilityCheckId as AvailabilityCheckId,
-      unavailableShiftCount: row.unavailableShiftCount,
+      unavailableShiftCount: Number(row.unavailableShiftCount),
     }));
   }
 

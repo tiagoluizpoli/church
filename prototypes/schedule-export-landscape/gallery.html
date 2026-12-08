@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway (#1499). render.ts fills DATA and writes index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Schedule export landscape gallery</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; background: #f3f5f8; color: #1d2a3a; }
+  header { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid #d8dee6; padding: 10px 20px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+  header b { margin-right: 4px; }
+  .seg button { border: 1px solid #c3ccd7; background: #fff; padding: 5px 10px; cursor: pointer; font: inherit; }
+  .seg button:first-of-type { border-radius: 6px 0 0 6px; }
+  .seg button:last-of-type { border-radius: 0 6px 6px 0; }
+  .seg button + button { border-left: none; }
+  .seg button.on { background: #1f3f6b; color: #fff; border-color: #1f3f6b; }
+  main { padding: 16px 20px 60px; }
+  .note { color: #5b6878; max-width: 70em; }
+  section { background: #fff; border: 1px solid #d8dee6; border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+  h2 { font-size: 16px; margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .badge { font-size: 13px; padding: 1px 8px; border-radius: 99px; font-weight: 600; }
+  .ok { background: #dcf3e3; color: #17663a; }
+  .bad { background: #fde3e0; color: #a3261a; }
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; align-items: flex-start; }
+  .strip figure { margin: 0; flex: none; }
+  .strip img { display: block; border: 1px solid #c9d1db; cursor: zoom-in; background: #fff; }
+  .strip figcaption { font-size: 12px; color: #5b6878; }
+  .phone .strip img { width: 300px; }
+  .phone .strip img.tall { width: auto; height: 420px; }
+  .real .strip img { width: auto; }
+  #lb { position: fixed; inset: 0; background: rgba(10,15,25,.92); display: none; overflow: auto; z-index: 5; }
+  #lb.open { display: block; }
+  #lb img { display: block; margin: 20px auto; }
+  #lb .bar { position: fixed; top: 8px; right: 14px; color: #fff; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <span><b>PROTOTYPE</b> Schedule export, landscape gallery (#1499)</span>
+  <span class="seg" id="ministry"></span>
+  <span class="seg" id="names"><button type="button" data-v="full" class="on">Full names</button><button type="button" data-v="short">First + last</button></span>
+  <span class="seg" id="view"><button type="button" data-v="phone" class="on">Chat size</button><button type="button" data-v="real">1:1 (1600 px)</button></span>
+</header>
+<main>
+  <p class="note">Every image is the file WhatsApp would send: 1600 px on its longest side. <b>Chat size</b> shows each about as wide as in a phone chat; click any image to open it at 1:1, then use ← → to step and Esc to close. Badges: image count against the 1–3 target, and name height at 1600 px against about 20 px. March 2026: five Sundays (29 mar cancelled), four Wednesdays, "Culto da Virada" on Sat 21 mar. The current grid and cards ship with full names only.</p>
+  <div id="list"></div>
+</main>
+<div id="lb"><span class="bar">← → step · Esc close · <span id="lbname"></span></span><img id="lbimg" alt=""></div>
+<script>
+const DATA = /*DATA*/;
+const state = { ministry: DATA.ministries[0].id, names: 'full', view: 'phone' };
+let flat = [];
+const seg = (id, items) => {
+  const el = document.getElementById(id);
+  if (items) el.innerHTML = items.map((x, i) => `<button type="button" data-v="${x.id}" class="${i ? '' : 'on'}" title="${x.label}">${x.id.toUpperCase()}</button>`).join('');
+  el.onclick = (e) => {
+    const v = e.target.dataset.v; if (!v) return;
+    state[id] = v;
+    el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    draw();
+  };
+};
+seg('ministry', DATA.ministries); seg('names'); seg('view');
+function draw() {
+  const m = DATA.ministries.find((x) => x.id === state.ministry);
+  document.body.className = state.view;
+  flat = [];
+  document.getElementById('list').innerHTML = `<h2>${m.label}</h2>` + DATA.layouts.map((l) => {
+    const r = DATA.results.find((x) => x.ministry === m.id && x.layout === l.id && x.names === state.names)
+      ?? DATA.results.find((x) => x.ministry === m.id && x.layout === l.id);
+    const n = r.images.length;
+    const imgs = r.images.map((src, i) => {
+      flat.push(src);
+      const [w, h] = r.dims[i].split('×').map(Number);
+      return `<figure><img src="${src}" data-i="${flat.length - 1}" class="${h > w ? 'tall' : ''}" loading="lazy"><figcaption>${i + 1}/${n} · ${r.dims[i]}</figcaption></figure>`;
+    }).join('');
+    return `<section><h2>${l.label}
+      <span class="badge ${n <= 3 ? 'ok' : 'bad'}">${n} image${n > 1 ? 's' : ''}</span>
+      <span class="badge ${r.namePx >= 19.5 ? 'ok' : 'bad'}">names ${r.namePx} px</span>
+      ${r.names !== state.names ? '<span class="badge">full names only</span>' : ''}</h2>
+      <div class="strip">${imgs}</div></section>`;
+  }).join('');
+}
+const lb = document.getElementById('lb'), lbimg = document.getElementById('lbimg');
+let at = 0;
+const show = (i) => { at = (i + flat.length) % flat.length; lbimg.src = flat[at]; document.getElementById('lbname').textContent = flat[at]; lb.classList.add('open'); lb.scrollTo(0, 0); };
+document.getElementById('list').onclick = (e) => { if (e.target.dataset.i) show(Number(e.target.dataset.i)); };
+lb.onclick = (e) => { if (e.target === lb) lb.classList.remove('open'); };
+document.onkeydown = (e) => {
+  if (!lb.classList.contains('open')) return;
+  if (e.key === 'Escape') lb.classList.remove('open');
+  if (e.key === 'ArrowRight') show(at + 1);
+  if (e.key === 'ArrowLeft') show(at - 1);
+};
+draw();
+</script>
+</body>
+</html>

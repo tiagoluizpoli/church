@@ -1,0 +1,523 @@
+// PROTOTYPE, throwaway (wayfinder #1499 on map #1101). Renders every export
+// layout for four made-up Ministries through the pinned Typst, scales each
+// image to 1600 px on its longest side (what WhatsApp sends) and writes
+// index.html, the gallery. Run from the repo root:
+//   bun run typst:install && bun prototypes/schedule-export-landscape/render.ts
+// then open prototypes/schedule-export-landscape/index.html.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+// biome-ignore lint/style/noRestrictedImports: throwaway prototype; it must feed the templates exactly what the server builds.
+import { scheduleExportRenderPayload } from '../../apps/server/src/api/utils/schedule-export-render';
+
+const ROOT = join(import.meta.dir, '../..');
+const HERE = 'prototypes/schedule-export-landscape';
+const OUT = join(ROOT, HERE, 'out');
+const TYPST = join(ROOT, '.tools/bin/typst');
+const FONTS = join(ROOT, 'apps/server/typst/fonts');
+
+// ---- fake people -----------------------------------------------------------
+let seed = 7;
+const rnd = () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
+const pick = <T>(xs: T[]) => xs[Math.floor(rnd() * xs.length)] as T;
+const FIRST = [
+  'Ana',
+  'Beatriz',
+  'Carlos',
+  'Daniela',
+  'Eduardo',
+  'Fernanda',
+  'Gabriel',
+  'Helena',
+  'Isabela',
+  'João',
+  'Larissa',
+  'Lucas',
+  'Mariana',
+  'Mateus',
+  'Natália',
+  'Otávio',
+  'Paula',
+  'Rafael',
+  'Sabrina',
+  'Thiago',
+  'Vitória',
+  'Felipe',
+  'Camila',
+  'Rodrigo',
+  'Juliana',
+  'André',
+  'Letícia',
+  'Bruno',
+  'Priscila',
+  'Gustavo',
+];
+const MIDDLE = [
+  'Beatriz',
+  'Luiz',
+  'Cristina',
+  'Henrique',
+  'Vitória',
+  'Eduardo',
+  'Clara',
+  'Augusto',
+  'Luíza',
+  'Miguel',
+];
+const LAST = [
+  'Carvalho',
+  'Mendes',
+  'Oliveira',
+  'Santos',
+  'Ferreira',
+  'Rodrigues',
+  'Almeida',
+  'Nascimento',
+  'Lima',
+  'Araújo',
+  'Ribeiro',
+  'Gonçalves',
+  'Barbosa',
+  'Cardoso',
+  'Monteiro',
+  'Teixeira',
+  'Moreira',
+  'Cavalcanti',
+  'Vasconcelos',
+  'Albuquerque',
+];
+const used = new Set<string>();
+function fullName(): string {
+  for (;;) {
+    const parts = [pick(FIRST)];
+    if (rnd() < 0.45) parts.push(pick(MIDDLE));
+    parts.push(pick(LAST));
+    if (rnd() < 0.55) parts.push(pick(LAST));
+    const n = [...new Set(parts)].join(' ');
+    if (!used.has(n)) {
+      used.add(n);
+      return n;
+    }
+  }
+}
+
+// ---- four Ministries -------------------------------------------------------
+interface Slot {
+  sector: string;
+  role: string;
+  count: number;
+}
+interface Service {
+  key: string;
+  start: string;
+  end: string;
+  shifts?: { label: string; start: string; end: string }[];
+}
+interface Ministry {
+  id: string;
+  label: string;
+  name: string;
+  draft: boolean;
+  slots: Slot[];
+  sunday: Service[];
+  wednesday: Service[];
+}
+
+const kidsSlots = (sectors: string[], prof: number, aux: number): Slot[] =>
+  sectors.flatMap((sector) =>
+    sector.startsWith('Recepção') || sector === 'Check-in'
+      ? [{ sector, role: 'Recepcionista', count: prof + aux }]
+      : [
+          { sector, role: 'Professor', count: prof },
+          { sector, role: 'Auxiliar', count: aux },
+        ],
+  );
+
+const MINISTRIES: Ministry[] = [
+  {
+    id: 'xl',
+    label: 'Extra large (Kids × 4, ~50 per service, 16 Sectors)',
+    name: 'Kids Vida Nova',
+    draft: false,
+    slots: kidsSlots(
+      [
+        'Berçário 1',
+        'Berçário 2',
+        'Maternal 1',
+        'Maternal 2',
+        'Jardim 1',
+        'Jardim 2',
+        'Primários 1',
+        'Primários 2',
+        'Juniores 1',
+        'Juniores 2',
+        'Pré-adolescentes',
+        'Adolescentes',
+        'Inclusão',
+        'Louvor Kids',
+        'Check-in',
+        'Recepção',
+      ],
+      1,
+      2,
+    ),
+    sunday: [
+      { key: 'a', start: '09:00', end: '10:30' },
+      { key: 'b', start: '11:00', end: '12:30' },
+      { key: 'c', start: '18:30', end: '20:00' },
+    ],
+    wednesday: [{ key: 'w', start: '19:30', end: '21:00' }],
+  },
+  {
+    id: 'l',
+    label:
+      'Large (Kids-sized, 4 Sectors, ~13 per service, one service in 2 Shifts)',
+    name: 'Kids',
+    draft: false,
+    slots: [
+      ...kidsSlots(['Berçário'], 1, 3),
+      ...kidsSlots(['Maternal', 'Juniores'], 1, 2),
+      { sector: 'Recepção', role: 'Recepcionista', count: 3 },
+    ],
+    sunday: [
+      { key: 'a', start: '10:30', end: '12:00' },
+      {
+        key: 'b',
+        start: '18:00',
+        end: '21:00',
+        shifts: [
+          { label: '1º turno', start: '18:00', end: '19:30' },
+          { label: '2º turno', start: '19:30', end: '21:00' },
+        ],
+      },
+    ],
+    wednesday: [{ key: 'w', start: '19:30', end: '21:00' }],
+  },
+  {
+    id: 'm',
+    label: 'Medium (Apoio-sized, 3 Roles, 4–6 per service, draft)',
+    name: 'Apoio',
+    draft: true,
+    slots: [
+      { sector: 'Templo', role: 'Recepção', count: 2 },
+      { sector: 'Templo', role: 'Introdução', count: 2 },
+      { sector: 'Templo', role: 'Oferta', count: 1 },
+    ],
+    sunday: [
+      { key: 'a', start: '10:30', end: '12:00' },
+      { key: 'b', start: '18:30', end: '20:00' },
+    ],
+    wednesday: [{ key: 'w', start: '19:30', end: '21:00' }],
+  },
+  {
+    id: 's',
+    label: 'Small (Mídia-sized, 2 Roles, 1 each)',
+    name: 'Mídia',
+    draft: false,
+    slots: [
+      { sector: 'Templo', role: 'Projeção', count: 1 },
+      { sector: 'Templo', role: 'Som', count: 1 },
+    ],
+    sunday: [
+      { key: 'a', start: '10:30', end: '12:00' },
+      { key: 'b', start: '18:30', end: '20:00' },
+    ],
+    wednesday: [{ key: 'w', start: '19:30', end: '21:00' }],
+  },
+];
+
+// March 2026: five Sundays (the last cancelled), four Wednesdays, and the
+// special Event on Saturday the 21st.
+const SUNDAYS = [
+  '2026-03-01',
+  '2026-03-08',
+  '2026-03-15',
+  '2026-03-22',
+  '2026-03-29',
+];
+const CANCELLED = '2026-03-29';
+const WEDNESDAYS = ['2026-03-04', '2026-03-11', '2026-03-18', '2026-03-25'];
+const SPECIAL = '2026-03-21';
+
+function buildData(m: Ministry) {
+  const sectors = [...new Set(m.slots.map((s) => s.sector))].sort((a, b) =>
+    a.localeCompare(b, 'pt-BR'),
+  );
+  const single = (xs: string[]) =>
+    new Set(xs).size === 1 ? (xs[0] ?? null) : null;
+  const singleSector = single(m.slots.map((s) => s.sector));
+  const singleRole = single(m.slots.map((s) => s.role));
+  const perService = m.slots.reduce((n, s) => n + s.count, 0);
+  const pool = Array.from(
+    { length: Math.max(4, Math.ceil(perService * 2.6)) },
+    fullName,
+  );
+  let emptyLeft = m.draft ? 2 : 0;
+  const sectorsFor = () => {
+    const free = [...pool].sort(() => rnd() - 0.5);
+    return sectors.map((name) => ({
+      name,
+      paletteIndex: sectors.indexOf(name),
+      people: m.slots
+        .filter((s) => s.sector === name)
+        .flatMap((s) =>
+          Array.from({ length: s.count }, () => {
+            if (emptyLeft > 0 && rnd() < 0.08) {
+              emptyLeft--;
+              return { name: null, role: s.role };
+            }
+            return { name: free.pop() ?? fullName(), role: s.role };
+          }),
+        ),
+    }));
+  };
+  const block = (s: Service) => ({
+    label: null,
+    cancelled: false,
+    shifts: (s.shifts ?? [{ label: null, start: s.start, end: s.end }]).map(
+      (sh) => ({
+        label: sh.label,
+        day: null,
+        startTime: sh.start,
+        endTime: sh.end,
+        sectors: sectorsFor(),
+      }),
+    ),
+  });
+  const event = (day: string, title: string, services: Service[]) =>
+    day === CANCELLED
+      ? { startDay: day, endDay: day, title, cancelled: true, timeBlocks: [] }
+      : {
+          startDay: day,
+          endDay: day,
+          title,
+          cancelled: false,
+          timeBlocks: services.map(block),
+        };
+  const groups = [
+    {
+      kind: 'group',
+      name: 'Domingos',
+      events: SUNDAYS.map((d) => event(d, 'Culto de Domingo', m.sunday)),
+    },
+    {
+      kind: 'group',
+      name: 'Quartas',
+      events: WEDNESDAYS.map((d) => event(d, 'Culto de Quarta', m.wednesday)),
+    },
+    {
+      kind: 'catchAll',
+      name: null,
+      events: [
+        event(SPECIAL, 'Culto da Virada', [
+          { key: 'v', start: '20:00', end: '22:00' },
+        ]),
+      ],
+    },
+  ];
+  return {
+    ministry: { name: m.name },
+    cycle: {
+      name: 'Março 2026',
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+    },
+    range: { from: '2026-03-01', to: '2026-03-31' },
+    isDraft: m.draft,
+    hasUnsentChanges: false,
+    singleSector,
+    singleRole,
+    duplicateNames: [],
+    parts: [
+      {
+        kind: 'all',
+        name: null,
+        week: null,
+        path: [],
+        singleSector,
+        singleRole,
+        groups,
+      },
+    ],
+  };
+}
+
+const firstLast = (n: string) => {
+  const p = n.split(' ');
+  return p.length <= 2 ? n : `${p[0]} ${p.at(-1)}`;
+};
+// deep copy with every name cut to first + last
+const shortNames = (data: unknown) =>
+  JSON.parse(JSON.stringify(data), (k, v) =>
+    k === 'name' &&
+    typeof v === 'string' &&
+    v.split(' ').length > 2 &&
+    !/^(Kids|Março)/.test(v)
+      ? firstLast(v)
+      : v,
+  );
+
+// ---- layouts -------------------------------------------------------------
+interface Layout {
+  id: string;
+  label: string;
+  template: string;
+  media: 'print' | 'image' | 'cards';
+  namePt: number;
+  names: ('full' | 'short')[];
+}
+const LAYOUTS: Layout[] = [
+  {
+    id: 'across',
+    label: '1 · Dates across (Datas nas colunas)',
+    template: `${HERE}/templates/dates-across.typ`,
+    media: 'print',
+    namePt: 11,
+    names: ['full', 'short'],
+  },
+  {
+    id: 'down',
+    label: '2 · Dates down (Datas nas linhas)',
+    template: `${HERE}/templates/dates-down.typ`,
+    media: 'print',
+    namePt: 11,
+    names: ['full', 'short'],
+  },
+  {
+    id: 'wall',
+    label: '3 · Card wall',
+    template: `${HERE}/templates/card-wall.typ`,
+    media: 'print',
+    namePt: 11,
+    names: ['full', 'short'],
+  },
+  {
+    id: 'grid-png',
+    label: '4 · Current grid, as it ships (table image)',
+    template: 'apps/server/typst/templates/schedule-grid/main.typ',
+    media: 'image',
+    namePt: 9,
+    names: ['full'],
+  },
+  {
+    id: 'grid-pdf',
+    label: '4b · Current grid, as it ships (PDF pages as images)',
+    template: 'apps/server/typst/templates/schedule-grid/main.typ',
+    media: 'print',
+    namePt: 9,
+    names: ['full'],
+  },
+  {
+    id: 'cards',
+    label: '5 · Current cards, as they ship',
+    template: 'apps/server/typst/templates/schedule-cards/main.typ',
+    media: 'cards',
+    namePt: 14.5,
+    names: ['full'],
+  },
+];
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(join(OUT, 'payloads'), { recursive: true });
+
+const results: Record<string, unknown>[] = [];
+for (const m of MINISTRIES) {
+  const full = buildData(m);
+  for (const layout of LAYOUTS) {
+    for (const names of layout.names) {
+      const data = names === 'full' ? full : shortNames(full);
+      const id = `${m.id}-${layout.id}-${names}`;
+      const payload = scheduleExportRenderPayload({
+        media: layout.media,
+        data: data as never,
+        locale: 'pt-BR' as never,
+      });
+      const payloadPath = `/${HERE}/out/payloads/${id}.json`;
+      writeFileSync(join(ROOT, payloadPath), JSON.stringify(payload));
+      const pdf = join(OUT, `${id}.pdf`);
+      execFileSync(TYPST, [
+        'compile',
+        '--root',
+        ROOT,
+        '--font-path',
+        FONTS,
+        '--ignore-system-fonts',
+        '--creation-timestamp',
+        '1767225600',
+        '--input',
+        `payload_file=${payloadPath}`,
+        '--input',
+        `logo=/${HERE}/logo.png`,
+        join(ROOT, layout.template),
+        pdf,
+      ]);
+      // every page scaled to 1600 px on its longest side
+      execFileSync('pdftoppm', [
+        '-png',
+        '-scale-to',
+        '1600',
+        pdf,
+        join(OUT, id),
+      ]);
+      const sizes = [
+        ...execFileSync('pdfinfo', ['-f', '1', '-l', '999', pdf])
+          .toString()
+          .matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+)/g),
+      ].map((x) => [Number(x[1]), Number(x[2])] as const);
+      const images = readdirSync(OUT)
+        .filter((f) => new RegExp(`^${id}-\\d+\\.png$`).test(f))
+        .sort(
+          (a, b) =>
+            Number(a.match(/(\d+)\.png$/)?.[1]) -
+            Number(b.match(/(\d+)\.png$/)?.[1]),
+        );
+      const namePx = Math.min(
+        ...sizes.map(([w, h]) => (layout.namePt * 1600) / Math.max(w, h)),
+      );
+      const dims = sizes.map(([w, h]) => {
+        const s = 1600 / Math.max(w, h);
+        return `${Math.round(w * s)}×${Math.round(h * s)}`;
+      });
+      results.push({
+        ministry: m.id,
+        layout: layout.id,
+        names,
+        images: images.map((f) => `out/${f}`),
+        dims,
+        namePx: Math.round(namePx * 10) / 10,
+      });
+      console.log(
+        `${id}: ${images.length} image(s), names ${namePx.toFixed(1)} px`,
+      );
+    }
+  }
+}
+
+const sizes = results.map((r) =>
+  [
+    r.ministry,
+    r.layout,
+    r.names,
+    (r.images as string[]).length,
+    r.namePx,
+    (r.dims as string[]).join(' '),
+  ].join('\t'),
+);
+writeFileSync(
+  join(ROOT, HERE, 'sizes.tsv'),
+  ['ministry\tlayout\tnames\timages\tname_px\tdims', ...sizes].join('\n') +
+    '\n',
+);
+const html = (await Bun.file(join(ROOT, HERE, 'gallery.html')).text()).replace(
+  '/*DATA*/',
+  JSON.stringify({
+    ministries: MINISTRIES.map(({ id, label }) => ({ id, label })),
+    layouts: LAYOUTS.map(({ id, label }) => ({ id, label })),
+    results,
+  }),
+);
+writeFileSync(join(ROOT, HERE, 'index.html'), html);
+console.log('wrote index.html');

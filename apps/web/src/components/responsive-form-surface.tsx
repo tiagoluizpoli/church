@@ -146,12 +146,14 @@ export function ResponsiveFormSurface({
               data-testid="proposal-scroll-body"
               aria-label={reviewBodyLabel}
               // Not a tab stop of its own: its controls scroll it into view.
-              className="min-h-0 flex-1 overflow-y-auto border-y px-6 pb-4"
+              // `relative`: absolute children (sr-only labels) stay inside this
+              // scroll box instead of stretching the dialog into a second scroll.
+              className="relative min-h-0 flex-1 overflow-y-auto border-y px-6 pb-4"
             >
               {children}
             </section>
           ) : wideForm ? (
-            <div className="min-h-0 flex-1 overflow-y-auto border-y px-6 py-4">
+            <div className="relative min-h-0 flex-1 overflow-y-auto border-y px-6 py-4">
               {children}
             </div>
           ) : (

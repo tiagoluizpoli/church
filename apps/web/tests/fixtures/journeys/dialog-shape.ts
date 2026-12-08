@@ -16,3 +16,19 @@ export async function expectLandscapeDialog({
     })
     .toBeGreaterThan(0);
 }
+
+interface ExpectOnlyBodyScrollsInput {
+  /** The open dialog, whose body is longer than the space it gets. */
+  dialog: Locator;
+}
+
+/** Header and footer stay put: only the dialog's body scrolls, never the dialog itself. */
+export async function expectOnlyBodyScrolls({
+  dialog,
+}: ExpectOnlyBodyScrollsInput): Promise<void> {
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => element.scrollHeight - element.clientHeight),
+    )
+    .toBe(0);
+}

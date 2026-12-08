@@ -12,6 +12,7 @@ import {
   requirementCellTestId,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
+import { expectOnlyBodyScrolls } from '@/tests/fixtures/journeys/dialog-shape';
 import { loadSchedulePublishJourney } from '@/tests/fixtures/journeys/schedule-publish';
 
 const SERVER_URL = requiredE2eUrl({ variable: 'VITE_SERVER_URL' });
@@ -161,6 +162,13 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     );
   };
   await openProposal();
+  // A short window makes even three rows scroll: the list scrolls, not the dialog.
+  const viewport = page.viewportSize();
+  if (viewport) {
+    await page.setViewportSize({ width: viewport.width, height: 420 });
+    await expectOnlyBodyScrolls({ dialog: proposalDialog });
+    await page.setViewportSize(viewport);
+  }
   // Every tab stays mounted; read the one on screen.
   const shiftsTab = proposalDialog.getByRole('tabpanel');
   await expect(shiftsTab.getByText(volunteerName)).toHaveCount(2);

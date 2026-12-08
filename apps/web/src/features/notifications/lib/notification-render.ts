@@ -1,12 +1,3 @@
-interface ScheduleUpdateShift {
-  startsAt: string;
-  endsAt: string;
-  /** An anonymised line puts the Ministry here, or nothing. */
-  eventTitle?: string;
-  roleName: string;
-  sectorName?: string;
-}
-
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
@@ -18,18 +9,30 @@ import {
   today,
   toTimeOfDay,
 } from '@church/time';
+import { resolveNotificationLinks } from '@/features/notifications/lib/notification-navigation';
+import type {
+  AvailabilityBodyInput,
+  CycleReadyToPrepareData,
+  EventCancelledTitleInput,
+  EventChangedData,
+  EventMoveImpact,
+  EventWhenInput,
+  FormatShiftLineInput,
+  MessageLine,
+  MinistryAddedData,
+  MinistryInvitationData,
+  NotificationDetailLine,
+  NotificationWords,
+  RenderedNotification,
+  ScheduleUpdateShift,
+  WeekdayOfStartInput,
+} from '@/features/notifications/lib/notification-render.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import {
   formatCalendarDateOnly,
   formatInstantOf,
 } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
-
-interface FormatShiftLineInput {
-  shift: ScheduleUpdateShift;
-  timeZone: string;
-  locale: ReturnType<typeof getLocale>;
-}
 
 function formatShiftLine({ shift, timeZone, locale }: FormatShiftLineInput) {
   const startsAt = parseInstant({ value: shift.startsAt });
@@ -55,12 +58,21 @@ function formatShiftLine({ shift, timeZone, locale }: FormatShiftLineInput) {
     .join(' · ');
 }
 
-export interface RenderedNotification {
-  title: string;
-  body: string;
-  kindLabel: string;
-  /** The detail action's words when the kind names its own. */
-  actionLabel?: string;
+/** The four kinds that need the person, each with its fixed verb. */
+function actionOf(kind: string): string | undefined {
+  switch (kind) {
+    case 'cycle_ready_to_prepare':
+      return m.notification_action_prepare();
+    case 'availability_opened':
+    case 'availability_reminder':
+      return m.notification_action_answer();
+    case 'swap_request':
+      return m.notification_action_resolve();
+    case 'ministry_invitation':
+      return m.notification_action_accept();
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -71,66 +83,54 @@ export interface RenderedNotification {
 export function renderNotification(
   item: GetNotifications200ItemsItem,
 ): RenderedNotification {
+  const words = notificationWords(item);
+  const action = actionOf(item.kind);
+  return action ? { ...words, action } : words;
+}
+
+const plain = (text: string): NotificationDetailLine => ({ text });
+
+function notificationWords(
+  item: GetNotifications200ItemsItem,
+): NotificationWords {
   switch (item.kind) {
     case 'ministry_invitation':
       return {
         ...ministryInvitationWords(item.data),
-        kindLabel: m.notification_kind_ministry_invitation(),
-        actionLabel: m.notification_ministry_invitation_action(),
       };
     case 'availability_opened':
       return {
         title: m.notification_availability_opened_title(item.data),
-        body: availabilityBody({ data: item.data, isReminder: false }),
-        kindLabel: m.notification_kind_availability_opened(),
-        actionLabel: m.email_availability_action(),
+        ...availabilityWords({ data: item.data, isReminder: false }),
       };
     case 'availability_reminder':
       return {
         title: m.notification_availability_reminder_title(item.data),
-        body: availabilityBody({ data: item.data, isReminder: true }),
-        kindLabel: m.notification_kind_availability_reminder(),
-        actionLabel: m.email_availability_action(),
+        ...availabilityWords({ data: item.data, isReminder: true }),
       };
     case 'schedule_updated': {
       const { data } = item;
       const timeZone = data.churchTimezone;
       const format = (shift: ScheduleUpdateShift) =>
         formatShiftLine({ shift, timeZone, locale: getLocale() });
-      const lines = data.changes.map((change) => {
+      const details = data.changes.map((change): NotificationDetailLine => {
         if (change.kind === 'moved') {
-          const before =
-            format(change.before) +
-            (change.before.swapRequestCovered
-              ? m.notification_schedule_updated_covered()
-              : '');
-          return m.notification_schedule_updated_moved({
-            before,
-            after: format(change.after),
-          });
+          return {
+            change: 'changed',
+            text: `${format(change.before)} → ${format(change.after)}`,
+          };
         }
-        const shift =
-          format(change.assignment) +
-          (change.kind === 'removed' && change.assignment.swapRequestCovered
-            ? m.notification_schedule_updated_covered()
-            : '');
-        return change.kind === 'added'
-          ? m.notification_schedule_updated_added({ shift })
-          : m.notification_schedule_updated_removed({ shift });
+        return { change: change.kind, text: format(change.assignment) };
       });
       return {
         title: m.notification_schedule_updated_title({
           ministryName: data.ministryName,
         }),
-        body: [
-          m.notification_schedule_updated_body({
-            cycleName: data.cycleName,
-            ministryName: data.ministryName,
-          }),
-          ...lines,
-        ].join('\n'),
-        kindLabel: m.notification_kind_schedule_updated(),
-        actionLabel: m.email_schedule_published_action(),
+        summary: m.notification_schedule_updated_body({
+          cycleName: data.cycleName,
+          ministryName: data.ministryName,
+        }),
+        details,
       };
     }
     case 'schedule_published': {
@@ -143,15 +143,11 @@ export function renderNotification(
         title: m.notification_schedule_published_title({
           ministryName: data.ministryName,
         }),
-        body: [
-          m.notification_schedule_published_body({
-            cycleName: data.cycleName,
-            ministryName: data.ministryName,
-          }),
-          ...shifts,
-        ].join('\n'),
-        kindLabel: m.notification_kind_schedule_published(),
-        actionLabel: m.email_schedule_published_action(),
+        summary: m.notification_schedule_published_body({
+          cycleName: data.cycleName,
+          ministryName: data.ministryName,
+        }),
+        details: shifts.map(plain),
       };
     }
     case 'swap_request': {
@@ -163,102 +159,188 @@ export function renderNotification(
       });
       return {
         title: m.notification_swap_request_title(data),
-        body: [
-          m.notification_swap_request_body({
-            ministryName: data.ministryName,
-            shift,
-          }),
-          ...(data.note
-            ? [m.notification_swap_request_note({ note: data.note })]
-            : []),
-        ].join('\n'),
-        kindLabel: m.notification_kind_swap_request(),
-        actionLabel: m.notification_swap_request_action(),
+        summary: m.notification_swap_request_body({
+          ministryName: data.ministryName,
+          shift,
+        }),
+        details: [],
+        ...(data.note
+          ? { message: m.notification_swap_request_note({ note: data.note }) }
+          : {}),
       };
     }
     case 'cycle_ready_to_prepare':
       return {
         ...cycleReadyToPrepareWords(item.data),
-        kindLabel: m.notification_kind_cycle_ready_to_prepare(),
-        actionLabel: m.notification_cycle_ready_to_prepare_action(),
       };
     case 'event_cancelled': {
       const { data } = item;
       const locale = getLocale();
       return {
         title: eventCancelledTitle({ ...data, timeZone: data.churchTimezone }),
-        body: [
-          m.notification_event_cancelled_body(),
-          ...data.shifts.map((shift) =>
-            formatShiftLine({
-              // Hidden: the Volunteer's own Ministry and Role, nothing of the Event.
-              shift: data.hidden
-                ? {
-                    ...shift,
-                    eventTitle: shift.ministryName,
-                    sectorName: undefined,
-                  }
-                : shift,
-              timeZone: data.churchTimezone,
-              locale,
-            }),
-          ),
-        ].join('\n'),
-        kindLabel: m.notification_kind_event_cancelled(),
-        actionLabel: m.notification_event_cancelled_action(),
+        summary: m.notification_event_cancelled_body(),
+        details: data.shifts.map((shift) => ({
+          change: 'removed' as const,
+          text: formatShiftLine({
+            // Hidden: the Volunteer's own Ministry and Role, nothing of the Event.
+            shift: data.hidden
+              ? {
+                  ...shift,
+                  eventTitle: shift.ministryName,
+                  sectorName: undefined,
+                }
+              : shift,
+            timeZone: data.churchTimezone,
+            locale,
+          }),
+        })),
       };
     }
     case 'event_changed':
       return {
         ...eventChangedWords(item.data),
-        kindLabel: m.notification_kind_event_changed(),
-        actionLabel: m.notification_event_changed_action(),
       };
     case 'swap_request_answered': {
       const { data } = item;
+      const shift = formatShiftLine({
+        shift: data.shift,
+        timeZone: data.churchTimezone,
+        locale: getLocale(),
+      });
+      const kept = m.notification_swap_request_answered_body({
+        leaderName: data.leaderName,
+      });
       return {
         title: m.notification_swap_request_answered_title(),
-        body: [
-          m.notification_swap_request_answered_body({
-            leaderName: data.leaderName,
-          }),
-          formatShiftLine({
-            shift: data.shift,
-            timeZone: data.churchTimezone,
-            locale: getLocale(),
-          }),
-          ...(data.reply
-            ? [
-                m.notification_swap_request_answered_reply({
-                  reply: data.reply,
-                }),
-              ]
-            : []),
-          m.notification_swap_request_answered_ask_again(),
-        ].join('\n'),
-        kindLabel: m.notification_kind_swap_request_answered(),
-        actionLabel: m.notification_swap_request_answered_action(),
+        summary: `${kept} ${shift}`,
+        details: [plain(m.notification_swap_request_answered_ask_again())],
+        ...(data.reply
+          ? {
+              message: m.notification_swap_request_answered_reply({
+                reply: data.reply,
+              }),
+            }
+          : {}),
+      };
+    }
+    case 'swap_request_covered': {
+      const { data } = item;
+      const shift = formatShiftLine({
+        shift: data.shift,
+        timeZone: data.churchTimezone,
+        locale: getLocale(),
+      });
+      return {
+        title: m.notification_swap_request_covered_title(),
+        summary: m.notification_swap_request_covered_body({
+          leaderName: data.leaderName,
+          shift,
+        }),
+        details: [],
+        ...messageOf(data.message),
+      };
+    }
+    case 'swap_request_placed': {
+      const { data } = item;
+      return {
+        title: m.notification_swap_request_placed_title({
+          ministryName: data.ministryName,
+        }),
+        summary: formatShiftLine({
+          shift: data.shift,
+          timeZone: data.churchTimezone,
+          locale: getLocale(),
+        }),
+        details: [],
+        ...messageOf(data.message),
+      };
+    }
+    case 'ministry_added': {
+      const { data } = item;
+      return {
+        title: m.notification_ministry_added_title({
+          ministryName: data.ministryName,
+        }),
+        summary: ministryAddedLine(data),
+        details: resolveNotificationLinks(item).map(({ label }) =>
+          plain(label),
+        ),
+      };
+    }
+    case 'ministry_removed': {
+      const { data } = item;
+      return {
+        title: m.notification_ministry_removed_title({
+          ministryName: data.ministryName,
+        }),
+        summary: m.notification_ministry_removed_body({
+          actorName: data.actorName,
+        }),
+        details: [],
+        ...(data.message
+          ? {
+              message: m.notification_ministry_removed_message({
+                message: data.message,
+              }),
+            }
+          : {}),
+      };
+    }
+    case 'ministry_leader_level_changed': {
+      const { data } = item;
+      const names = { ministryName: data.ministryName };
+      const leader = data.ministryAccessLevel === 'leader';
+      return {
+        title: leader
+          ? m.notification_ministry_leader_level_leader_title(names)
+          : m.notification_ministry_leader_level_volunteer_title(names),
+        summary: leader
+          ? m.notification_ministry_leader_level_leader_body()
+          : m.notification_ministry_leader_level_volunteer_body(),
+        details: [],
       };
     }
     default:
       return {
         title: m.notification_unknown_title(),
-        body: m.notification_unknown_body(),
-        kindLabel: m.notification_unknown_kind(),
+        summary: m.notification_unknown_body(),
+        details: [],
+        unknownKind: true,
       };
   }
 }
 
-type MinistryInvitationData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'ministry_invitation' }
->['data'];
+/** Who added the person, as leader or with which Roles held now. */
+function ministryAddedLine(data: MinistryAddedData): string {
+  const { actorName, roleNames } = data;
+  if (data.ministryAccessLevel === 'leader') {
+    return m.notification_ministry_added_body_leader({ actorName });
+  }
+  if (roleNames.length === 0) {
+    return m.notification_ministry_added_body_volunteer({ actorName });
+  }
+  return m.notification_ministry_added_body_roles({
+    actorName,
+    roleNames: new Intl.ListFormat(getLocale(), {
+      type: 'conjunction',
+    }).format(roleNames),
+  });
+}
+
+/** The leader's optional message to a cover's people, as its own line. */
+function messageOf(message: string | undefined): MessageLine {
+  return message
+    ? { message: m.notification_swap_request_message({ message }) }
+    : {};
+}
 
 /**
  * T1's inviter-led offer from the frozen facts. A row stored before those
  * facts existed keeps its original words rather than guessing them.
  */
-function ministryInvitationWords(data: MinistryInvitationData) {
+function ministryInvitationWords(
+  data: MinistryInvitationData,
+): NotificationWords {
   const { ministryName, churchName, churchTimezone, inviterName } = data;
   const { ministryAccessLevel, roleNames, expiresAt } = data;
   if (
@@ -271,7 +353,8 @@ function ministryInvitationWords(data: MinistryInvitationData) {
   ) {
     return {
       title: m.notification_ministry_invitation_title({ ministryName }),
-      body: m.notification_ministry_invitation_body({ ministryName }),
+      summary: m.notification_ministry_invitation_body({ ministryName }),
+      details: [],
     };
   }
   const names = { inviterName, ministryName, churchName };
@@ -283,31 +366,16 @@ function ministryInvitationWords(data: MinistryInvitationData) {
     title: isLeader
       ? m.email_invitation_lead_title(names)
       : m.email_invitation_serve_title(names),
-    body: [
-      isLeader
-        ? m.email_invitation_lead_body_inviter(names)
-        : m.email_invitation_serve_body_inviter(names),
+    summary: isLeader
+      ? m.email_invitation_lead_body_inviter(names)
+      : m.email_invitation_serve_body_inviter(names),
+    details: [
       ...(roleNames.length > 0
-        ? [m.email_invitation_roles({ roles: roleNames.join(', ') })]
+        ? [plain(m.email_invitation_roles({ roles: roleNames.join(', ') }))]
         : []),
-      expires,
-    ].join('\n'),
+      plain(expires),
+    ],
   };
-}
-
-interface AvailabilityData {
-  ministryName: string;
-  cycleName: string;
-  cycleStartDate: string;
-  cycleEndDate: string;
-  shiftCount?: number;
-  answerBy?: string;
-  deadlinePassed?: boolean;
-}
-
-interface AvailabilityBodyInput {
-  data: AvailabilityData;
-  isReminder: boolean;
 }
 
 /**
@@ -315,7 +383,7 @@ interface AvailabilityBodyInput {
  * Only N4 says the Deadline was missed; N3 always says Answer by. Cycle bounds
  * and the Deadline name days, so no timezone applies.
  */
-function availabilityBody({ data, isReminder }: AvailabilityBodyInput) {
+function availabilityWords({ data, isReminder }: AvailabilityBodyInput) {
   const { shiftCount, answerBy, deadlinePassed } = data;
   const days = {
     startDate: formatCalendarDateOnly({ value: data.cycleStartDate }),
@@ -336,23 +404,20 @@ function availabilityBody({ data, isReminder }: AvailabilityBodyInput) {
               m.notification_availability_shifts_other({ count: shiftCount }),
           }),
         );
-  const markOnly = m.notification_availability_mark_only();
-  if (answerBy === undefined) return `${shifts}\n${markOnly}`;
+  const markOnly = plain(m.notification_availability_mark_only());
+  if (answerBy === undefined) return { summary: shifts, details: [markOnly] };
   const deadline = formatCalendarDateOnly({ value: answerBy });
   const answerLine =
     isReminder && deadlinePassed
       ? m.notification_availability_deadline_passed({ deadline })
       : m.notification_availability_answer_by({ deadline });
-  return `${shifts}\n${answerLine}\n${markOnly}`;
+  return { summary: shifts, details: [plain(answerLine), markOnly] };
 }
 
-type CycleReadyToPrepareData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'cycle_ready_to_prepare' }
->['data'];
-
 /** N2: the sent Cycle, its days and Events, and the recipient's Ministries. */
-function cycleReadyToPrepareWords(data: CycleReadyToPrepareData) {
+function cycleReadyToPrepareWords(
+  data: CycleReadyToPrepareData,
+): NotificationWords {
   const { cycleName, eventCount, ministries } = data;
   const events = pluralMessage({
     count: eventCount,
@@ -365,31 +430,30 @@ function cycleReadyToPrepareWords(data: CycleReadyToPrepareData) {
   };
   return {
     title: m.notification_cycle_ready_to_prepare_title({ cycleName }),
-    body: [
-      m.notification_cycle_ready_to_prepare_body({
-        cycleName,
-        startDate: formatCalendarDateOnly({ value: data.cycleStartDate }),
-        endDate: formatCalendarDateOnly({ value: data.cycleEndDate }),
-        events,
-      }),
-      pluralMessage({
-        count: ministries.length,
-        one: () =>
-          m.notification_cycle_ready_to_prepare_ministries_one(ministryList),
-        other: () =>
-          m.notification_cycle_ready_to_prepare_ministries_other(ministryList),
-      }),
-    ].join('\n'),
+    summary: m.notification_cycle_ready_to_prepare_body({
+      cycleName,
+      startDate: formatCalendarDateOnly({ value: data.cycleStartDate }),
+      endDate: formatCalendarDateOnly({ value: data.cycleEndDate }),
+      events,
+    }),
+    details: [
+      plain(
+        pluralMessage({
+          count: ministries.length,
+          one: () =>
+            m.notification_cycle_ready_to_prepare_ministries_one(ministryList),
+          other: () =>
+            m.notification_cycle_ready_to_prepare_ministries_other(
+              ministryList,
+            ),
+        }),
+      ),
+    ],
   };
 }
 
-type EventChangedData = Extract<
-  GetNotifications200ItemsItem,
-  { kind: 'event_changed' }
->['data'];
-
 /** N10: the Event, who changed it and the recipient's affected Ministries. */
-function eventChangedWords(data: EventChangedData) {
+function eventChangedWords(data: EventChangedData): NotificationWords {
   const { cycleName, ministries, change, churchTimezone } = data;
   const { adminName, hidden, eventTimeBlockId } = data;
   const eventTitle = hidden
@@ -405,10 +469,11 @@ function eventChangedWords(data: EventChangedData) {
         start: change.start,
         timeZone: churchTimezone,
       }),
-      body: [
-        when,
-        ...change.impacts.map(({ ministryName, volunteerCount: count }) =>
-          pluralMessage({
+      summary: when,
+      details: change.impacts.map(
+        ({ ministryName, volunteerCount: count }) => ({
+          change: 'removed' as const,
+          text: pluralMessage({
             count,
             one: () =>
               m.notification_event_changed_cancel_ministry_one({
@@ -422,8 +487,8 @@ function eventChangedWords(data: EventChangedData) {
                 count,
               }),
           }),
-        ),
-      ].join('\n'),
+        }),
+      ),
     };
   }
   if (change.kind === 'move') {
@@ -435,20 +500,21 @@ function eventChangedWords(data: EventChangedData) {
     const { volunteerCount: count } = change;
     return {
       title: m.notification_event_changed_move_title({ eventTitle, when }),
-      body: [
-        pluralMessage({
-          count,
-          one: () =>
-            m.notification_event_changed_move_body_one({ adminName, previous }),
-          other: () =>
-            m.notification_event_changed_move_body_other({
-              adminName,
-              previous,
-              count,
-            }),
-        }),
-        ...change.impacts.map(eventMoveImpactLine),
-      ].join('\n'),
+      summary: pluralMessage({
+        count,
+        one: () =>
+          m.notification_event_changed_move_body_one({ adminName, previous }),
+        other: () =>
+          m.notification_event_changed_move_body_other({
+            adminName,
+            previous,
+            count,
+          }),
+      }),
+      details: change.impacts.map((impact) => ({
+        change: 'changed' as const,
+        text: eventMoveImpactLine(impact),
+      })),
     };
   }
   const ministryList = {
@@ -456,22 +522,20 @@ function eventChangedWords(data: EventChangedData) {
   };
   return {
     title: m.notification_event_changed_add_title({ cycleName, eventTitle }),
-    body: [
-      m.notification_event_changed_add_body({ adminName, when }),
-      pluralMessage({
-        count: ministries.length,
-        one: () => m.notification_event_changed_ministries_one(ministryList),
-        other: () =>
-          m.notification_event_changed_ministries_other(ministryList),
-      }),
-    ].join('\n'),
+    summary: m.notification_event_changed_add_body({ adminName, when }),
+    details: [
+      {
+        change: 'added',
+        text: pluralMessage({
+          count: ministries.length,
+          one: () => m.notification_event_changed_ministries_one(ministryList),
+          other: () =>
+            m.notification_event_changed_ministries_other(ministryList),
+        }),
+      },
+    ],
   };
 }
-
-type EventMoveImpact = Extract<
-  EventChangedData['change'],
-  { kind: 'move' }
->['impacts'][number];
 
 /** One Ministry's affected count, noting answers given for the old time. */
 function eventMoveImpactLine({
@@ -488,11 +552,6 @@ function eventMoveImpactLine({
   return answersGiven ? `${line} · ${m.prepare_answers_coverage_note()}` : line;
 }
 
-interface WeekdayOfStartInput {
-  start: string;
-  timeZone: string;
-}
-
 /** The start's Church-Timezone weekday as it reads mid-sentence. */
 function weekdayOfStart({ start, timeZone }: WeekdayOfStartInput): string {
   const startInstant = parseInstant({ value: start });
@@ -505,14 +564,6 @@ function weekdayOfStart({ start, timeZone }: WeekdayOfStartInput): string {
 function hiddenEventName(input: WeekdayOfStartInput): string {
   const weekday = weekdayOfStart(input);
   return m.notification_hidden_event_name({ weekday });
-}
-
-interface EventCancelledTitleInput {
-  eventTitle: string;
-  hidden?: boolean;
-  eventTimeBlockId?: string;
-  start: string;
-  timeZone: string;
 }
 
 /**
@@ -544,12 +595,6 @@ function eventCancelledTitle({
   }
   const day = formatDayLabel({ day: startDay, locale });
   return m.notification_event_cancelled_title({ eventTitle, day });
-}
-
-interface EventWhenInput {
-  start: string;
-  end: string;
-  timeZone: string;
 }
 
 /** The Church-Timezone day and time range of an Event. */

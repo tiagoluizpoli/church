@@ -2,14 +2,10 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import type { NextShiftTeamProps } from '@/features/home/components/my-serving-section.types';
 import { fetchAssignmentDetail } from '@/features/volunteers/lib/assignment-detail-read';
+import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
 /** Faces shown before the rest fold into "+N". */
 const VISIBLE_PEOPLE = 4;
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return `${parts[0]?.[0] ?? ''}${parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : ''}`.toUpperCase();
-}
 
 /**
  * Who else serves in the next shift, and the ministry leader to talk to: the
@@ -45,7 +41,7 @@ export function NextShiftTeam({
                 key={`${index}-${name}`}
                 className="radius-control flex size-8 items-center justify-center bg-primary/12 font-semibold text-primary text-xs ring-2 ring-card"
               >
-                {initials(name)}
+                {formatVolunteerInitials({ volunteerName: name })}
               </span>
             ))}
             {people.length > VISIBLE_PEOPLE ? (

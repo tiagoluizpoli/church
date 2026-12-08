@@ -13,9 +13,13 @@ import { renderRoute } from '@/tests/setup/render-route';
 
 const getCallerCapabilities = vi.fn();
 const listPeople = vi.fn();
+const listInvitations = vi.fn();
 
 vi.mock('@/utils/api-instances', async () => ({
   peopleApi: { listPeople: (...args: unknown[]) => listPeople(...args) },
+  invitationsApi: {
+    listInvitations: (...args: unknown[]) => listInvitations(...args),
+  },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
       getCallerCapabilities(...args),
@@ -93,6 +97,11 @@ beforeEach(() => {
   getCallerCapabilities.mockResolvedValue(
     callerCapabilitiesFixture({ isChurchAdmin: true }),
   );
+  listInvitations.mockResolvedValue({
+    items: [],
+    options: { ministries: [], invitedAs: [] },
+    counts: { pending: 4, expired: 6, closed: 0 },
+  });
 });
 
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
@@ -148,21 +157,24 @@ describe('People directory', () => {
 
     const [first, second] = await rows();
     expect(first).toHaveTextContent('Ana Souza');
-    expect(
-      within(first).getByRole('link', { name: 'Ver Ana Souza' }),
-    ).toHaveAttribute('href', '/app/people/mem-1');
+    const view = within(first).getByRole('link', { name: 'Ver Ana Souza' });
+    expect(view).toHaveAttribute('href', '/app/people/mem-1');
+    // The eye icon button replaces the "Ver" text button, on the phone card and the desktop row.
+    expect(view).toHaveTextContent('');
+    expect(view.closest('[data-slot="row-actions"]')).not.toBeNull();
+    const desktopView = screen
+      .getAllByRole('link', { name: 'Ver Ana Souza' })
+      .find((link) => link.closest('[role="row"]')) as HTMLElement;
+    expect(desktopView).toHaveTextContent('');
+    expect(desktopView.closest('[data-slot="row-actions"]')).not.toBeNull();
     expect(
       within(first).queryByRole('link', { name: 'Ana Souza' }),
     ).not.toBeInTheDocument();
     expect(first).toHaveTextContent('ana@example.com');
     expect(first).toHaveTextContent(m.join_church_access_admin());
-    expect(first).toHaveTextContent(
-      `Kids · ${m.ministry_invitation_access_leader()}`,
-    );
+    expect(first).toHaveTextContent('Kids · Líder do ministério');
     expect(first).toHaveTextContent('Worship');
-    expect(first).not.toHaveTextContent(
-      `Worship · ${m.ministry_invitation_access_volunteer()}`,
-    );
+    expect(first).not.toHaveTextContent('Worship · Voluntário');
     expect(second).toHaveTextContent(m.people_no_ministries());
     expect(second).not.toHaveTextContent(m.join_church_access_admin());
     expect(listPeople).toHaveBeenCalledWith({});
@@ -241,7 +253,7 @@ describe('People directory', () => {
     await user.click(screen.getByLabelText(m.people_filter_access()));
     await user.click(
       await screen.findByRole('option', {
-        name: m.ministry_invitation_access_leader(),
+        name: 'Líder do ministério',
       }),
     );
 
@@ -287,7 +299,7 @@ describe('People directory', () => {
     await user.click(screen.getByLabelText(m.people_filter_access()));
     await user.click(
       await screen.findByRole('option', {
-        name: m.ministry_invitation_access_leader(),
+        name: 'Líder do ministério',
       }),
     );
     await waitFor(() =>
@@ -314,38 +326,145 @@ describe('People directory', () => {
     );
   });
 
-  it('round-trips the without-Ministry filter through the URL and the select', async () => {
+  it('round-trips the one Ministry select in its three forms through the URL', async () => {
     const user = userEvent.setup();
     listPeople.mockResolvedValue(page([person({})]));
 
-    renderPeople('/app/people?withoutMinistry=true&access=owner');
+    const { router } = renderPeople('/app/people?ministryId=none');
 
     await rows();
-    expect(listPeople).toHaveBeenCalledWith({ withoutMinistry: 'true' });
+    expect(listPeople).toHaveBeenCalledWith({ ministryId: 'none' });
+    const filters = screen.getByRole('form', {
+      name: m.people_filters_label(),
+    });
     expect(
-      screen.getByLabelText(m.people_filter_membership()),
-    ).toHaveTextContent(m.people_stat_without_ministry());
+      within(filters)
+        .getAllByRole('combobox')
+        .map((select) => select.id),
+    ).toEqual(['people-filter-ministry', 'people-filter-access']);
+    const ministry = () => screen.getByLabelText(m.people_filter_ministry());
+    expect(ministry()).toHaveTextContent('Sem ministério');
 
-    await user.click(screen.getByLabelText(m.people_filter_membership()));
+    await user.click(ministry());
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual(['Todos os ministérios', 'Sem ministério', 'Kids', 'Worship']);
+    await user.click(screen.getByRole('option', { name: 'Kids' }));
+    await waitFor(() =>
+      expect(listPeople).toHaveBeenLastCalledWith({ ministryId: KIDS_ID }),
+    );
+    expect(router.state.location.search).toEqual({ ministryId: KIDS_ID });
+    expect(ministry()).toHaveTextContent('Kids');
+
+    await user.click(ministry());
     await user.click(
-      await screen.findByRole('option', { name: m.invitations_filter_any() }),
+      await screen.findByRole('option', { name: 'Todos os ministérios' }),
     );
     await waitFor(() => expect(listPeople).toHaveBeenLastCalledWith({}));
+    expect(router.state.location.search).toEqual({});
+    expect(ministry()).toHaveTextContent('Todos os ministérios');
 
-    await user.click(screen.getByLabelText(m.people_filter_membership()));
+    await user.click(ministry());
     await user.click(
-      await screen.findByRole('option', {
-        name: m.people_stat_without_ministry(),
-      }),
+      await screen.findByRole('option', { name: 'Sem ministério' }),
     );
     await waitFor(() =>
-      expect(listPeople).toHaveBeenLastCalledWith({ withoutMinistry: 'true' }),
+      expect(listPeople).toHaveBeenLastCalledWith({ ministryId: 'none' }),
+    );
+    expect(router.state.location.search).toEqual({ ministryId: 'none' });
+  });
+
+  it('searches the Ministry filter among the loaded Ministries, the two broad choices set apart', async () => {
+    const user = userEvent.setup();
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+    await rows();
+    await user.click(
+      screen.getByRole('combobox', { name: m.people_filter_ministry() }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    const texts = (scope: HTMLElement) =>
+      within(scope)
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    const [broad, ministries] = within(listbox).getAllByRole('group');
+    expect(texts(broad)).toEqual(['Todos os ministérios', 'Sem ministério']);
+    expect(texts(ministries)).toEqual(['Kids', 'Worship']);
+    expect(within(listbox).getAllByRole('separator')).toHaveLength(1);
+
+    const search = screen.getByRole('combobox', {
+      name: m.ministry_select_search(),
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await user.type(search, 'wor');
+    // The broad choices stay listed whatever is typed; the search filters only the Ministries.
+    await waitFor(() =>
+      expect(texts(listbox)).toEqual([
+        'Todos os ministérios',
+        'Sem ministério',
+        'Worship',
+      ]),
+    );
+    await user.clear(search);
+    await user.type(search, 'zzz');
+    expect(
+      await screen.findByText(m.ministry_select_empty()),
+    ).toBeInTheDocument();
+    expect(texts(listbox)).toEqual(['Todos os ministérios', 'Sem ministério']);
+    await user.clear(search);
+    await user.type(search, 'kid');
+    await user.click(await screen.findByRole('option', { name: 'Kids' }));
+
+    await waitFor(() =>
+      expect(listPeople).toHaveBeenLastCalledWith({ ministryId: KIDS_ID }),
+    );
+    // The typed text filters the loaded options only; it never reaches the server.
+    expect(listPeople).toHaveBeenCalledTimes(2);
+    expect(
+      screen.getByRole('combobox', { name: m.people_filter_ministry() }),
+    ).toHaveTextContent('Kids');
+  });
+
+  it('never offers a Ministry leader Sem ministério', async () => {
+    const user = userEvent.setup();
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ ledMinistries: 2 }),
+    );
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+    await rows();
+    await user.click(screen.getByLabelText(m.people_filter_ministry()));
+    expect(
+      (await screen.findAllByRole('option')).map((o) => o.textContent),
+    ).toEqual(['Todos os ministérios', 'Kids', 'Worship']);
+  });
+
+  it('ignores a stale withoutMinistry param and loads unfiltered', async () => {
+    listPeople.mockResolvedValue(page([person({})]));
+
+    const { router } = renderPeople('/app/people?withoutMinistry=true');
+
+    await rows();
+    expect(listPeople).toHaveBeenCalledWith({});
+    expect(listPeople).not.toHaveBeenCalledWith(
+      expect.objectContaining({ withoutMinistry: expect.anything() }),
+    );
+    expect(screen.getByLabelText(m.people_filter_ministry())).toHaveTextContent(
+      'Todos os ministérios',
+    );
+    await userEvent
+      .setup()
+      .type(screen.getByLabelText(m.people_filter_search()), 'ana');
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ search: 'ana' }),
     );
   });
 
-  it('drops a malformed without-Ministry value', async () => {
+  it('drops a malformed Ministry value', async () => {
     listPeople.mockResolvedValue(page([person({})]));
-    renderPeople('/app/people?withoutMinistry=maybe');
+    renderPeople('/app/people?ministryId=None');
     await rows();
     expect(listPeople).toHaveBeenCalledWith({});
   });
@@ -412,5 +531,83 @@ describe('People directory', () => {
     const [englishRow] = await rows();
     expect(englishRow).toHaveTextContent('Admin');
     expect(screen.getByLabelText('Name or email')).toBeInTheDocument();
+  });
+});
+
+describe('Membros tab under Pessoas', () => {
+  it('marks Membros active from the URL, keeping its filters, and badges Convites with the pending count', async () => {
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople('/app/people?access=leader');
+
+    const nav = await screen.findByRole('navigation', {
+      name: m.people_tabs_label(),
+    });
+    const members = within(nav).getByRole('link', {
+      name: m.people_tab_members(),
+    });
+    expect(members).toHaveAttribute('href', '/app/people');
+    expect(members).toHaveAttribute('aria-current', 'page');
+    const invitations = await within(nav).findByRole('link', {
+      name: `${m.people_tab_invitations()} ${m.people_tab_invitations_pending_other({ count: 4 })}`,
+    });
+    expect(invitations).toHaveAttribute('href', '/app/people/invitations');
+    expect(invitations).not.toHaveAttribute('aria-current');
+    expect(listInvitations).toHaveBeenCalledWith({});
+  });
+
+  it('titles the intro Pessoas with the member chips and keeps Convidar pessoa in the body', async () => {
+    listPeople.mockResolvedValue(
+      page([person({})], { counts: { ...COUNTS, total: 7 } }),
+    );
+
+    renderPeople();
+
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: m.nav_people(),
+    });
+    const intro = title.closest('section') as HTMLElement;
+    expect(within(intro).getByText(m.people_description())).toBeVisible();
+    expect(
+      await within(intro).findByTestId('people-total-chip'),
+    ).toHaveTextContent('7');
+    expect(within(intro).queryByTestId('invitations-pending-chip')).toBeNull();
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    expect(intro).not.toContainElement(invite);
+  });
+
+  it('puts the filters and Convidar pessoa on one toolbar, the action after the filters', async () => {
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+    await rows();
+
+    const filters = screen.getByRole('form', {
+      name: m.people_filters_label(),
+    });
+    const invite = screen.getByRole('button', {
+      name: m.invitations_invite_open(),
+    });
+    const toolbar = filters.closest('[data-slot="filter-toolbar"]');
+    expect(toolbar).toContainElement(invite);
+    expect(filters).not.toContainElement(invite);
+    expect(
+      filters.compareDocumentPosition(invite) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('gives a Volunteer no-access without reading invitations', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ hasVolunteerMembership: true }),
+    );
+
+    renderPeople();
+
+    expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(listInvitations).not.toHaveBeenCalled();
   });
 });

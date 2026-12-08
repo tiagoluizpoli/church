@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { notification } from '@church/db';
 import { type Instant, toDate } from '@church/time';
-import type { NotificationPayload } from '../../src/domain/notification-kinds';
+import {
+  type NotificationPayload,
+  notificationMinistryIds,
+} from '../../src/domain/notification-kinds';
 import type { SeedWriter } from '../recipe';
-import { requireInsertedRow } from './require-inserted-row';
+import {
+  requireInsertedRow,
+  requireInsertedRows,
+} from './require-inserted-row';
 
 export type SeededNotification = typeof notification.$inferSelect;
 
@@ -21,31 +27,57 @@ export interface BuildNotificationInput {
   readAt?: Instant;
 }
 
-/** Direct state by purpose (ADR 0006): a member's inbox Notification as the inbox sink leaves it; unread unless `readAt` is given. */
+/**
+ * Direct state by purpose (ADR 0006): a member's inbox Notification as the
+ * inbox sink leaves it, naming the Ministries its data names; unread unless
+ * `readAt` is given.
+ */
 export async function buildNotification({
   db,
-  userId,
-  churchId,
-  createdAt,
-  payload,
-  id,
-  sourceOutboxId,
-  readAt,
+  ...seed
 }: BuildNotificationInput): Promise<SeededNotification> {
+  const [seeded] = await buildNotifications({ db, notifications: [seed] });
   return requireInsertedRow({
+    rows: seeded ? [seeded] : [],
+    description: `Notification of ${seed.userId} in ${seed.churchId}`,
+  });
+}
+
+/** One Notification of a set, without the writer they share. */
+export type NotificationSeed = Omit<BuildNotificationInput, 'db'>;
+
+export interface BuildNotificationsInput {
+  db: SeedWriter;
+  notifications: readonly NotificationSeed[];
+}
+
+/** Inbox Notifications in one statement, returned in the order given. */
+export async function buildNotifications({
+  db,
+  notifications,
+}: BuildNotificationsInput): Promise<SeededNotification[]> {
+  if (notifications.length === 0) return [];
+  return requireInsertedRows({
     rows: await db
       .insert(notification)
-      .values({
-        id,
-        userId,
-        churchId,
-        kind: payload.kind,
-        data: payload.data,
-        sourceOutboxId: sourceOutboxId ?? randomUUID(),
-        createdAt: toDate({ instant: createdAt }),
-        readAt: readAt === undefined ? undefined : toDate({ instant: readAt }),
-      })
+      .values(
+        notifications.map((seed) => ({
+          id: seed.id,
+          userId: seed.userId,
+          churchId: seed.churchId,
+          kind: seed.payload.kind,
+          data: seed.payload.data,
+          ministryIds: notificationMinistryIds({ payload: seed.payload }),
+          sourceOutboxId: seed.sourceOutboxId ?? randomUUID(),
+          createdAt: toDate({ instant: seed.createdAt }),
+          readAt:
+            seed.readAt === undefined
+              ? undefined
+              : toDate({ instant: seed.readAt }),
+        })),
+      )
       .returning(),
-    description: `Notification of ${userId} in ${churchId}`,
+    expected: notifications.length,
+    description: 'Notifications',
   });
 }

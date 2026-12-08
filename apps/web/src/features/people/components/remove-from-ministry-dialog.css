@@ -1,0 +1,7 @@
+/* Remover do ministério (DESIGN.md, Dialog): as wide as Editar funções, so the upcoming Assignments
+   that can block it wrap landscape. Unlayered, so it wins over the alert dialog's own width. */
+@media (min-width: 40rem) {
+  .remove-from-ministry {
+    max-width: 42rem;
+  }
+}

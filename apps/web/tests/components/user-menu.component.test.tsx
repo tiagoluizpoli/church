@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import UserMenu from '@/components/user-menu';
 import { authClient } from '@/lib/auth-client';
+import { getCachedSession } from '@/shared/utils/entry-gate-cache';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
@@ -18,19 +19,38 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
-    useSession: vi.fn(),
+    getSession: vi.fn(),
     signOut: vi.fn(),
   },
 }));
 
-const mockedUseSession = vi.mocked(authClient.useSession);
+const mockedGetSession = vi.mocked(authClient.getSession);
 
-function renderUserMenu() {
+interface SessionUser {
+  name: string;
+  email: string;
+}
+
+/** What the server answers for the signed-in person, or for nobody. */
+function answerSession(user: SessionUser | null) {
+  mockedGetSession.mockResolvedValue({
+    data: user ? { user, session: {} } : null,
+    error: null,
+  } as never);
+}
+
+function renderUserMenu(queryClient = new QueryClient()) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <UserMenu />
     </QueryClientProvider>,
   );
+}
+
+/** The entry gate's own read, as `/app` makes it before the shell mounts. */
+function entryGateClient(queryClient: QueryClient) {
+  answerSession({ name: 'Ana Admin', email: 'ana@example.com' });
+  return queryClient;
 }
 
 describe('UserMenu (F8)', () => {
@@ -38,8 +58,23 @@ describe('UserMenu (F8)', () => {
     vi.clearAllMocks();
   });
 
+  it('reads the session the entry gate already holds, without asking the server again', async () => {
+    const queryClient = new QueryClient();
+    await getCachedSession({ queryClient: entryGateClient(queryClient) });
+    expect(mockedGetSession).toHaveBeenCalledTimes(1);
+
+    renderUserMenu(queryClient);
+
+    expect(
+      screen.getByRole('button', {
+        name: m.user_menu_account_label({ name: 'Ana Admin' }),
+      }),
+    ).toBeVisible();
+    expect(mockedGetSession).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a loading skeleton while the session is pending', async () => {
-    mockedUseSession.mockReturnValue({ data: null, isPending: true } as never);
+    mockedGetSession.mockReturnValue(new Promise(() => {}) as never);
 
     renderUserMenu();
 
@@ -52,30 +87,24 @@ describe('UserMenu (F8)', () => {
     });
   });
 
-  it('shows a Sign In link when there is no session', () => {
-    mockedUseSession.mockReturnValue({
-      data: null,
-      isPending: false,
-    } as never);
+  it('shows a Sign In link when there is no session', async () => {
+    answerSession(null);
 
     renderUserMenu();
 
     expect(
-      screen.getByRole('link', { name: m.user_menu_sign_in() }),
+      await screen.findByRole('link', { name: m.user_menu_sign_in() }),
     ).toHaveAttribute('href', '/login');
   });
 
   it('shows name and email in the menu label', async () => {
-    mockedUseSession.mockReturnValue({
-      data: { user: { name: 'Ana Admin', email: 'ana@example.com' } },
-      isPending: false,
-    } as never);
+    answerSession({ name: 'Ana Admin', email: 'ana@example.com' });
 
     renderUserMenu();
 
     const user = userEvent.setup();
     await user.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: m.user_menu_account_label({ name: 'Ana Admin' }),
       }),
     );
@@ -85,16 +114,13 @@ describe('UserMenu (F8)', () => {
   });
 
   it('renders exactly one menu item — Sign Out — with no Church/Local Time control', async () => {
-    mockedUseSession.mockReturnValue({
-      data: { user: { name: 'Ana Church Admin', email: 'ana@example.com' } },
-      isPending: false,
-    } as never);
+    answerSession({ name: 'Ana Church Admin', email: 'ana@example.com' });
 
     renderUserMenu();
 
     const user = userEvent.setup();
     await user.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: m.user_menu_account_label({ name: 'Ana Church Admin' }),
       }),
     );
@@ -109,16 +135,13 @@ describe('UserMenu (F8)', () => {
   });
 
   it('calls sign out when the Sign Out menu item is clicked', async () => {
-    mockedUseSession.mockReturnValue({
-      data: { user: { name: 'Leo Leader', email: 'leo@example.com' } },
-      isPending: false,
-    } as never);
+    answerSession({ name: 'Leo Leader', email: 'leo@example.com' });
 
     renderUserMenu();
 
     const user = userEvent.setup();
     await user.click(
-      screen.getByRole('button', {
+      await screen.findByRole('button', {
         name: m.user_menu_account_label({ name: 'Leo Leader' }),
       }),
     );

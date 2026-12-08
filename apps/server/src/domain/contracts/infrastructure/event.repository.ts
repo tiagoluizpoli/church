@@ -80,6 +80,10 @@ export interface EventRepository {
   getWithEventTimeBlocks(
     input: GetEventInput,
   ): Promise<EventWithEventTimeBlocks>;
+  /** `getWithEventTimeBlocks` for several Events in one read each, earliest first. */
+  listWithEventTimeBlocks(
+    input: ListEventsByIdsInput,
+  ): Promise<EventWithEventTimeBlocks[]>;
   listByMinistry(input: ListEventsByMinistryInput): Promise<Event[]>;
   create(input: CreateEventRepositoryInput): Promise<Event>;
   updateStatus(input: UpdateEventStatusRepositoryInput): Promise<void>;

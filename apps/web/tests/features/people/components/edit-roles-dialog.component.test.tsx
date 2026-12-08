@@ -9,6 +9,10 @@ import type {
   GetPerson200,
   GetPerson200MinistriesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  openPersonMinistryMenu,
+  pickPersonMinistryAction,
+} from '@/tests/features/people/components/person-ministry-menu';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -88,7 +92,8 @@ function detail(ministries = [card()]): GetPerson200 {
     name: 'Ana Souza',
     email: 'ana@example.com',
     canChangeChurchAccess: false,
-    canInviteToMinistry: false,
+    addableMinistries: [],
+    volunteersInAnotherChurch: false,
     ministries,
   };
 }
@@ -122,9 +127,6 @@ const open = () =>
     churchTimezone: 'America/Sao_Paulo',
   });
 
-const editLabel = () =>
-  m.people_edit_roles_label({ name: 'Ana Souza', ministry: 'Worship' });
-
 /** Scheduling and availability reads that follow a member's Roles and level. */
 const SCHEDULING_READS = [
   ['cycle-builder', 'c-1'],
@@ -145,7 +147,11 @@ const seedSchedulingReads = (queryClient: QueryClient) => {
 async function openDialog() {
   const user = userEvent.setup();
   const { queryClient } = open();
-  await user.click(await screen.findByRole('button', { name: editLabel() }));
+  await pickPersonMinistryAction({
+    user,
+    ministry: 'Worship',
+    action: m.people_edit_roles(),
+  });
   const dialog = await screen.findByRole('dialog', {
     name: m.people_edit_roles_title({ name: 'Ana Souza', ministry: 'Worship' }),
   });
@@ -173,14 +179,16 @@ describe('Edit Roles', () => {
       ]),
     );
 
+    const user = userEvent.setup();
     open();
 
-    expect(
-      await screen.findByRole('button', { name: editLabel() }),
-    ).toBeVisible();
+    expect(await openPersonMinistryMenu({ user, ministry: 'Worship' })).toEqual(
+      [m.people_edit_roles()],
+    );
+    // Kids allows nothing, so its row has no menu at all.
     expect(
       screen.queryByRole('button', {
-        name: m.people_edit_roles_label({
+        name: m.person_ministry_actions_label({
           name: 'Ana Souza',
           ministry: 'Kids',
         }),
@@ -398,7 +406,11 @@ describe('Edit Roles', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    await user.click(screen.getByRole('button', { name: editLabel() }));
+    await pickPersonMinistryAction({
+      user,
+      ministry: 'Worship',
+      action: m.people_edit_roles(),
+    });
     const reopened = await screen.findByRole('dialog');
     expect(
       await within(reopened).findByRole('checkbox', { name: 'Guitar' }),

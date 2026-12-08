@@ -3,7 +3,12 @@ import { compareInstants, now, parseInstant, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { ArrowLeftRight, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  ChevronRight,
+  Circle,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useOnlineState } from '../hooks/use-online-state';
 import {
@@ -26,6 +31,8 @@ import type {
   RosterRowProps,
   ShiftTiming,
   SwapActionProps,
+  SwapBannerProps,
+  SwapProgressProps,
   SwapStatusProps,
   WhenInput,
   WhenValueProps,
@@ -57,18 +64,9 @@ import {
 /** Volunteer controls: 44px to the thumb, the 32px desktop density from md. */
 const TOUCH_TO_DESKTOP = 'min-h-11 md:min-h-0';
 
-const swapStatusLine = {
-  open: () => m.swap_requested_waiting(),
-  withdrawn: () => '',
-  covered: () => m.swap_covered(),
-  kept: () => m.swap_kept(),
-  expired: () => m.swap_expired(),
-};
-
 /** Open needs attention (amber), covered is settled (green); the rest are neutral. */
 const swapTone = {
   open: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100',
-  withdrawn: '',
   covered:
     'border-green-600/30 bg-green-600/8 text-green-800 dark:text-green-200',
   kept: 'surface-subtle',
@@ -104,6 +102,11 @@ function shiftWhen({ detail, timeZone }: WhenInput): string {
 /** One sentence that says where the Volunteer serves, naming the Ministry only when it adds something. */
 function introLine({ detail, past }: IntroLineInput) {
   const { roleName: role, sectorName: sector, ministryName: ministry } = detail;
+  // A cover took them off: name the spot, never "you serve as".
+  if (detail.leftSchedule)
+    return ministry === sector
+      ? m.assignment_intro_left({ role, sector })
+      : m.assignment_intro_left_ministry({ role, sector, ministry });
   if (ministry === sector)
     return past
       ? m.assignment_intro_past({ role, sector })
@@ -143,17 +146,21 @@ function WhenValue({ when, timing, countdown }: WhenValueProps) {
  * row with the why; on phones the same button is a fixed bar in thumb reach.
  * Fixed, not sticky: the shell's main grows with its content.
  */
-function SwapAction({ disabled, onAsk }: SwapActionProps) {
+function SwapAction({ disabled, onAsk, askAgain }: SwapActionProps) {
   return (
     <section
       aria-labelledby="swap-ask-prompt"
       className="surface-subtle flex items-center justify-between gap-4 px-4 py-3 max-md:contents"
     >
+      {/* After a kept request the line stays in view on phones too: it says they may ask again. */}
       <p
         id="swap-ask-prompt"
-        className="text-muted-foreground text-sm max-md:sr-only"
+        className={cn(
+          'text-muted-foreground text-sm',
+          askAgain ? 'max-md:-mt-2' : 'max-md:sr-only',
+        )}
       >
-        {m.swap_ask_prompt()}
+        {askAgain ? m.swap_ask_again_prompt() : m.swap_ask_prompt()}
       </p>
       <div className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:border-t max-md:bg-background max-md:px-(--workspace-pad-x) max-md:pt-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Button
@@ -169,43 +176,133 @@ function SwapAction({ disabled, onAsk }: SwapActionProps) {
   );
 }
 
-function SwapStatus({ detail }: SwapStatusProps) {
-  const { swapRequest } = detail;
-  if (!swapRequest || swapRequest.status === 'withdrawn') return null;
-  const Icon = swapRequest.status === 'covered' ? CheckCircle2 : ArrowLeftRight;
+/** Sent, then the outcome: never a step the Volunteer cannot see (nobody is told a leader looked). */
+function SwapProgress({ outcome }: SwapProgressProps) {
+  const steps = [
+    { label: m.swap_progress_sent(), done: true },
+    outcome === 'kept'
+      ? { label: m.swap_progress_kept(), done: true }
+      : outcome === 'covered'
+        ? { label: m.swap_progress_covered(), done: true }
+        : { label: m.swap_progress_decision(), done: false },
+  ];
+  return (
+    <ol
+      aria-label={m.swap_progress_label()}
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+    >
+      {steps.map((step, index) => {
+        const Icon = step.done ? CheckCircle2 : Circle;
+        return (
+          <li
+            key={step.label}
+            aria-current={step.done ? undefined : 'step'}
+            className="flex items-center gap-1.5"
+          >
+            {index > 0 ? (
+              <ChevronRight aria-hidden="true" className="size-4 opacity-60" />
+            ) : null}
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <span className={cn(!step.done && 'font-medium')}>
+              {step.label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function SwapBanner({ tone, title, icon: Icon, children }: SwapBannerProps) {
   return (
     <section
       aria-labelledby="swap-requested"
-      className={cn(
-        'radius-surface flex gap-3 border p-3',
-        swapTone[swapRequest.status],
-      )}
+      className={cn('radius-surface flex gap-3 border p-4', tone)}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-2">
         <p id="swap-requested" className="font-semibold">
-          {swapStatusLine[swapRequest.status]()}
+          {title}
         </p>
-        {swapRequest.status === 'open' ? (
-          <p className="text-sm">{m.swap_still_scheduled()}</p>
-        ) : null}
-        {swapRequest.status === 'open' && swapRequest.note ? (
-          <p className="text-sm opacity-90">
-            {m.swap_requested_note({ note: swapRequest.note })}
-          </p>
-        ) : null}
-        {swapRequest.status === 'kept' && swapRequest.reply ? (
-          <p className="text-muted-foreground text-sm">
-            {m.swap_kept_reply({ reply: swapRequest.reply })}
-          </p>
-        ) : null}
-        {swapRequest.status === 'open' ? (
-          <div className="pt-2">
-            <SwapWithdrawButton assignmentId={detail.assignmentId} />
-          </div>
-        ) : null}
+        {children}
       </div>
     </section>
+  );
+}
+
+function SwapStatus({ detail, timeZone }: SwapStatusProps) {
+  const { swapRequest, leaderName: leader } = detail;
+  if (!swapRequest || swapRequest.status === 'withdrawn') return null;
+  const { status, note: reason, reply, keptAt } = swapRequest;
+  if (status === 'open')
+    return (
+      <SwapBanner
+        tone={swapTone.open}
+        title={m.swap_sent_title()}
+        icon={ArrowLeftRight}
+      >
+        <SwapProgress outcome={null} />
+        <p className="text-sm">
+          {leader
+            ? m.swap_still_scheduled_leader({ leader })
+            : m.swap_still_scheduled()}
+        </p>
+        {keptAt ? (
+          <p className="text-sm">
+            {m.swap_earlier_kept({
+              date: assignmentDayLabel({ startTime: keptAt, timeZone }),
+            })}
+          </p>
+        ) : null}
+        {reason ? (
+          <blockquote className="radius-control whitespace-pre-line break-words border border-current/20 bg-background/70 px-3 py-2 text-sm">
+            {reason}
+          </blockquote>
+        ) : null}
+        {/* Read-only once a cover took them off, even while it is still untold. */}
+        {detail.leftSchedule ? null : (
+          <div className="pt-1">
+            <SwapWithdrawButton assignmentId={detail.assignmentId} />
+          </div>
+        )}
+      </SwapBanner>
+    );
+  if (status === 'kept')
+    return (
+      <SwapBanner
+        tone={swapTone.kept}
+        title={leader ? m.swap_kept_leader({ leader }) : m.swap_kept()}
+        icon={CheckCircle2}
+      >
+        <SwapProgress outcome="kept" />
+        {reply ? (
+          <p className="whitespace-pre-line break-words text-sm">
+            {m.swap_kept_reply({ reply })}
+          </p>
+        ) : null}
+      </SwapBanner>
+    );
+  if (status === 'covered' && detail.leftSchedule)
+    return (
+      <SwapBanner
+        tone={swapTone.covered}
+        title={m.swap_left_title()}
+        icon={CheckCircle2}
+      >
+        <SwapProgress outcome="covered" />
+        {reply ? (
+          <p className="whitespace-pre-line break-words text-sm">
+            {m.swap_kept_reply({ reply })}
+          </p>
+        ) : null}
+      </SwapBanner>
+    );
+  return (
+    <SwapBanner
+      tone={swapTone[status]}
+      title={status === 'covered' ? m.swap_covered() : m.swap_expired()}
+      icon={status === 'covered' ? CheckCircle2 : ArrowLeftRight}
+    />
   );
 }
 
@@ -276,7 +373,9 @@ function AssignmentView({
   const timing = shiftTiming(detail);
   // A Swap request is for upcoming Assignments without one already open.
   const canSwap =
-    timing === 'upcoming' && detail.swapRequest?.status !== 'open';
+    timing === 'upcoming' &&
+    !detail.leftSchedule &&
+    detail.swapRequest?.status !== 'open';
   const past = timing === 'past';
   return (
     <WorkspacePage className={cn(canSwap && 'max-md:pb-20')}>
@@ -323,16 +422,25 @@ function AssignmentView({
           </div>
         }
       />
-      <SwapStatus detail={detail} />
+      <SwapStatus detail={detail} timeZone={timeZone} />
       {canSwap ? (
         // Offline the request cannot be sent; the banner says why.
-        <SwapAction disabled={!isOnline} onAsk={() => setSwapOpen(true)} />
+        <SwapAction
+          disabled={!isOnline}
+          onAsk={() => setSwapOpen(true)}
+          askAgain={detail.swapRequest?.status === 'kept'}
+        />
       ) : null}
       <Roster detail={detail} past={past} />
       <SwapRequestSheet
         assignmentId={detail.assignmentId}
         open={swapOpen}
         onOpenChange={setSwapOpen}
+        context={m.swap_sheet_context({
+          event: detail.eventTitle,
+          when: shiftWhen({ detail, timeZone }),
+        })}
+        leaderName={detail.leaderName}
       />
     </WorkspacePage>
   );

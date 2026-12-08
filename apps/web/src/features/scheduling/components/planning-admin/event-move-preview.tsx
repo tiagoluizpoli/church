@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import type { Instant } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -49,9 +50,16 @@ export function EventMovePreview({
   eventTimeBlockId,
   start,
   size = 'touch',
+  open: openProp,
+  onOpenChange,
 }: EventMovePreviewProps) {
   const { churchTimezone } = useTimezone();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [target, setTarget] = useState<Instant>(start);
   const queryClient = useQueryClient();
   const preview = useMutation({
@@ -100,18 +108,21 @@ export function EventMovePreview({
 
   return (
     <>
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label={m.event_move_preview_action_label({ title })}
-        onClick={() => setOpen(true)}
-      >
-        <CalendarClock className="size-3.5" />
-        {size === 'touch' ? m.event_move_preview_action() : null}
-      </Button>
+      {openProp === undefined ? (
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          aria-label={m.event_move_preview_action_label({ title })}
+          onClick={() => setOpen(true)}
+        >
+          <CalendarClock className="size-3.5" />
+          {size === 'touch' ? m.event_move_preview_action() : null}
+        </Button>
+      ) : null}
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
+          className="sm:max-w-2xl"
           data-testid={
             eventTimeBlockId ? 'block-move-preview' : 'event-move-preview'
           }
@@ -122,7 +133,7 @@ export function EventMovePreview({
               {m.event_move_preview_description()}
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="grid gap-4">
+          <DialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
             <div className="space-y-1">
               <Label
                 id="event-move-start-label"

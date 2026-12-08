@@ -15,11 +15,19 @@ interface ShiftOptions {
   start: string;
   end: string;
   published?: boolean;
+  openSpot?: boolean;
 }
 
-const shift = ({ id, start, end, published = false }: ShiftOptions) => ({
+const shift = ({
+  id,
+  start,
+  end,
+  published = false,
+  openSpot = false,
+}: ShiftOptions) => ({
   id,
   published,
+  openSpot,
   startTime: instant(start),
   endTime: instant(end),
 });
@@ -32,18 +40,29 @@ describe('isShiftAnswerable', () => {
   });
 
   it('answers an unpublished Shift that has not ended in an open check', () => {
-    expect(isShiftAnswerable({ readOnly: false, shift: open, now: NOW })).toBe(
-      true,
-    );
-  });
-
-  it('locks a read-only check, a published Shift and a Shift ending exactly now', () => {
-    expect(isShiftAnswerable({ readOnly: true, shift: open, now: NOW })).toBe(
-      false,
-    );
     expect(
       isShiftAnswerable({
         readOnly: false,
+        checkState: 'pending',
+        shift: open,
+        now: NOW,
+      }),
+    ).toBe(true);
+  });
+
+  it('locks a read-only check, a published Shift and a Shift ending exactly now', () => {
+    expect(
+      isShiftAnswerable({
+        readOnly: true,
+        checkState: 'pending',
+        shift: open,
+        now: NOW,
+      }),
+    ).toBe(false);
+    expect(
+      isShiftAnswerable({
+        readOnly: false,
+        checkState: 'pending',
         shift: { ...open, published: true },
         now: NOW,
       }),
@@ -51,10 +70,113 @@ describe('isShiftAnswerable', () => {
     expect(
       isShiftAnswerable({
         readOnly: false,
+        checkState: 'pending',
         shift: { ...open, endTime: NOW },
         now: NOW,
       }),
     ).toBe(false);
+  });
+});
+
+describe('isShiftAnswerable after publishing', () => {
+  const openSpot = shift({
+    id: 'open-spot',
+    start: '2026-09-10T16:00:00.000Z',
+    end: '2026-09-10T18:00:00.000Z',
+    published: true,
+    openSpot: true,
+  });
+
+  it('keeps an open-spot published Shift answerable for a not-confirmed check', () => {
+    expect(
+      isShiftAnswerable({
+        readOnly: false,
+        checkState: 'pending',
+        shift: openSpot,
+        now: NOW,
+      }),
+    ).toBe(true);
+  });
+
+  it('closes a filled published Shift, a confirmed check and a read-only check', () => {
+    expect(
+      isShiftAnswerable({
+        readOnly: false,
+        checkState: 'pending',
+        shift: { ...openSpot, openSpot: false },
+        now: NOW,
+      }),
+    ).toBe(false);
+    expect(
+      isShiftAnswerable({
+        readOnly: false,
+        checkState: 'confirmed',
+        shift: openSpot,
+        now: NOW,
+      }),
+    ).toBe(false);
+    expect(
+      isShiftAnswerable({
+        readOnly: true,
+        checkState: 'pending',
+        shift: openSpot,
+        now: NOW,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps an unpublished Shift answerable once the check is confirmed', () => {
+    expect(
+      isShiftAnswerable({
+        readOnly: false,
+        checkState: 'confirmed',
+        shift: { ...openSpot, published: false, openSpot: false },
+        now: NOW,
+      }),
+    ).toBe(true);
+  });
+
+  it('opens a published day holding an open spot for a not-confirmed check only', () => {
+    const shifts = [
+      openSpot,
+      shift({
+        id: 'filled',
+        start: '2026-09-10T19:00:00.000Z',
+        end: '2026-09-10T21:00:00.000Z',
+        published: true,
+      }),
+    ];
+    const pending = groupCheckDays({
+      readOnly: false,
+      checkState: 'pending',
+      shifts,
+      now: NOW,
+      timeZone: TIME_ZONE,
+    });
+    expect(
+      pending.days.map((entry) => ({
+        state: entry.state,
+        shifts: entry.shifts.map(({ id, answerable }) => ({ id, answerable })),
+      })),
+    ).toEqual([
+      {
+        state: 'open',
+        shifts: [
+          { id: 'open-spot', answerable: true },
+          { id: 'filled', answerable: false },
+        ],
+      },
+    ]);
+    expect(pending.counts).toMatchObject({ openDays: 1, openShifts: 1 });
+    const confirmed = groupCheckDays({
+      readOnly: false,
+      checkState: 'confirmed',
+      shifts,
+      now: NOW,
+      timeZone: TIME_ZONE,
+    });
+    expect(confirmed.days.map((entry) => entry.state)).toEqual(['published']);
+    expect(confirmed.counts).toMatchObject({ openDays: 0, openShifts: 0 });
   });
 });
 
@@ -95,6 +217,7 @@ describe('groupCheckDays', () => {
 
     const { days, counts } = groupCheckDays({
       readOnly: false,
+      checkState: 'pending',
       shifts,
       now: NOW,
       timeZone: TIME_ZONE,
@@ -141,6 +264,7 @@ describe('groupCheckDays', () => {
     // 01:00Z on 2026-09-11 is 22:00 on 2026-09-10 in São Paulo (UTC-3).
     const { days } = groupCheckDays({
       readOnly: false,
+      checkState: 'pending',
       shifts: [
         shift({
           id: 'late',
@@ -168,6 +292,7 @@ describe('groupCheckDays', () => {
   it('shows a read-only check’s unended days as published, with nothing open', () => {
     const { days, counts } = groupCheckDays({
       readOnly: true,
+      checkState: 'pending',
       shifts: [
         shift({
           id: 'ahead',

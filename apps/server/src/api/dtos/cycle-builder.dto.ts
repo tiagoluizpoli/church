@@ -18,13 +18,39 @@ import {
 // Cycle builder read (R1) — composes existing atomic schemas; no new leaf shapes.
 // Nesting: cycle -> events -> event time blocks -> shifts.
 
+/**
+ * Who a Shift could take, with only the facts that depend on that Shift. The
+ * Volunteer's own facts sit once in the board's `volunteers` table: sent per
+ * Shift they made up most of the payload.
+ */
+export const cycleBuilderShiftEligibilitySchema =
+  eligibleVolunteerResponseSchema.pick({
+    volunteerId: true,
+    answerState: true,
+    conflict: true,
+    lastServedAt: true,
+  });
+
+/** Each Volunteer some Shift on the board lists, once. */
+export const cycleBuilderVolunteerSchema = eligibleVolunteerResponseSchema.pick(
+  {
+    volunteerId: true,
+    volunteerName: true,
+    qualifiedRoleIds: true,
+    ministryAccessLevel: true,
+  },
+);
+export type CycleBuilderVolunteerResponse = z.infer<
+  typeof cycleBuilderVolunteerSchema
+>;
+
 export const cycleBuilderShiftViewSchema = z.object({
   shift: shiftResponseSchema,
   requirements: z.array(shiftRequirementResponseSchema),
   assignments: z.array(
     assignmentResponseSchema.extend({ lateMark: z.boolean() }),
   ), // [] when none
-  eligibleVolunteers: z.array(eligibleVolunteerResponseSchema),
+  eligibleVolunteers: z.array(cycleBuilderShiftEligibilitySchema),
 });
 export type CycleBuilderShiftViewResponse = z.infer<
   typeof cycleBuilderShiftViewSchema
@@ -59,6 +85,8 @@ export const cycleBuilderResponseSchema = z.object({
     endDate: z.string().date(),
   }),
   events: z.array(cycleBuilderEventViewSchema),
+  /** In the order the Shifts first list them. */
+  volunteers: z.array(cycleBuilderVolunteerSchema),
   roles: z.array(
     z.object({
       id: z.string(),
@@ -118,6 +146,7 @@ export const publishCycleMapper = {
 
 export const cycleBuilderMapper = {
   toResponse(view: CycleBuilderView): CycleBuilderResponse {
+    const volunteers = new Map<string, CycleBuilderVolunteerResponse>();
     return {
       affectedVolunteerCount: view.affectedVolunteerCount,
       cycle: {
@@ -148,13 +177,31 @@ export const cycleBuilderMapper = {
                 lateMark: assignment.lateMark,
               })),
               eligibleVolunteers: shiftView.eligibleVolunteers.map(
-                (volunteer) =>
-                  assignMapper.eligibleVolunteerToResponse(volunteer),
+                (volunteer) => {
+                  const {
+                    volunteerId,
+                    volunteerName,
+                    qualifiedRoleIds,
+                    ministryAccessLevel,
+                    answerState,
+                    conflict,
+                    lastServedAt,
+                  } = assignMapper.eligibleVolunteerToResponse(volunteer);
+                  if (!volunteers.has(volunteerId))
+                    volunteers.set(volunteerId, {
+                      volunteerId,
+                      volunteerName,
+                      qualifiedRoleIds,
+                      ministryAccessLevel,
+                    });
+                  return { volunteerId, answerState, conflict, lastServedAt };
+                },
               ),
             })),
           }),
         ),
       })),
+      volunteers: [...volunteers.values()],
       roles: view.roles.map((role) => ({
         id: role.id as string,
         name: role.name,

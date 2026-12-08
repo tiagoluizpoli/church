@@ -7,6 +7,7 @@ import {
   assignPreparePath,
   signInPersonaPage,
 } from '@/tests/fixtures/journeys/assign-church';
+import { expectLandscapeDialog } from '@/tests/fixtures/journeys/dialog-shape';
 import { loadLeaderPrepareJourney } from '@/tests/fixtures/journeys/leader-prepare';
 
 const SERVER_URL = requiredE2eUrl({ variable: 'VITE_SERVER_URL' });
@@ -186,6 +187,7 @@ for (const viewport of [
         LOCALE,
       ),
     );
+    if (viewport.name === 'desktop') await expectLandscapeDialog({ dialog });
     const answerBy = journey.cycleWindow.startDate;
     await fillDatePickerField({
       page,

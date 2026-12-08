@@ -39,7 +39,7 @@ const PUBLIC_PROFILE = 'tests/public-church/public-church-profile.spec.ts';
 const USUAL_SETUP = [MINISTRIES, ...specs(...PREPARE_SET)].sort();
 const CRITICAL_AND_LISTS = [
   'tests/identity/active-church-switching.spec.ts',
-  'tests/identity/redemption-existing-member.spec.ts',
+  'tests/identity/redemption-church-offer.spec.ts',
   'tests/identity/redemption-new-user.spec.ts',
   ...unique(...SCHEDULE_LIST, ...PREPARE_SET, AVAILABILITY),
 ];

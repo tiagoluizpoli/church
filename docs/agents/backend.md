@@ -106,6 +106,29 @@ Owner rules: the backend owns ordering and filtering.
   (grouped by its keys, `DISTINCT` over its keys, a table with no `id`) names
   its unique key the same way.
 
+## Migrations come from drizzle
+
+Change the schema in `packages/db/src/schema`, then run `bun run db:generate`
+(`-- --custom --name=<slug>` for a data migration, which drizzle cannot write).
+Never write or edit a generated migration's SQL by hand. The one sanctioned
+addition is the `-- rollback-compatible:` line below, added when the file is
+created.
+
+A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
+making one, exhaust the drizzle path: split the change across releases, reorder
+the schema change, or make it a custom migration. If none works, stop and ask
+the owner (a worker asks its coordinator, which asks the owner) with the file,
+the generated SQL, the replacement, and why drizzle cannot do it. The owner
+decides. Record an approved edit in a comment at the top of the file and in
+the PR's decisions.
+
+Example: 0079 recreates `invitation_revocation_reason` instead of drizzle's
+`ALTER TYPE … ADD VALUE`. drizzle's migrator (drizzle-orm 0.45) runs every
+pending migration in one transaction, Postgres refuses a new enum value before
+its transaction commits, and 0080 uses the value in the same rollout. The
+drizzle-only alternative was shipping 0080 a release later. The owner approved
+the rewrite for #1427 on 2026-12-06, as an exception.
+
 ## Rollback-compatible migrations
 
 Prefer migrations the previous application still runs against (add nullable

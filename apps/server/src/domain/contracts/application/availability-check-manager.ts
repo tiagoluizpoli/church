@@ -4,9 +4,15 @@ import type { ChurchId, CycleId, MinistryId, RoleId } from '../../branded-ids';
 import type { AvailabilityCheckState } from '../../entities/availability-check';
 import type { Cycle } from '../../entities/cycle';
 import type { FlaggedBlock } from '../../errors/ask-blocked-flagged-shifts';
+import type {
+  IAvailabilityOpener,
+  LockAskingScheduleInput,
+  OpenedCheck,
+} from './availability-opener';
 import type { IChurchNotifications } from './church-notifications';
 import type {
   ActiveMinistryMembership,
+  AskRecordRow,
   AvailabilityCheckRepository,
   ScheduleScopeInput,
   ServedShiftRow,
@@ -85,6 +91,8 @@ export interface CheckStatusRow {
 export interface CycleCheckStatuses {
   asked: number;
   confirmed: number;
+  /** Who Remind would reach now: every not-confirmed check while asking; once published, only those with an open-spot Shift. */
+  remindable: number;
   answerBy: CalendarDay | null;
   /** When Remind is next allowed; `null` while it is allowed now. */
   remindAvailableAt: Instant | null;
@@ -134,6 +142,7 @@ export interface DbAvailabilityCheckManagerDependencies {
   cycleRepository: CycleRepository;
   ministryRepository: MinistryRepository;
   churchRepository: ChurchRepository;
+  availabilityOpener: IAvailabilityOpener;
   notifications: IChurchNotifications;
   unitOfWork: UnitOfWork;
   config: AppConfig;
@@ -149,15 +158,27 @@ export interface EnsureCycleAskableInput {
   transition: string;
 }
 
-export interface LockUnpublishedScheduleInput extends ScheduleScopeInput {
-  tx: TransactionContext;
-  timeZone: string;
+export interface LockAskingOrRefuseInput extends LockAskingScheduleInput {
   transition: string;
+  /** Lets an asked, published Schedule through instead of refusing it. */
+  allowPublished?: boolean;
+}
+
+export interface LockedSchedule {
+  askRecord: AskRecordRow;
+  /** The asked Schedule is published (only with `allowPublished`). */
+  published: boolean;
 }
 
 export interface OpenChecksInput extends ScheduleScopeInput {
   tx: TransactionContext;
   eligible: ActiveMinistryMembership[];
+}
+
+export interface NotifyOpenedInput extends ScheduleScopeInput {
+  tx: TransactionContext;
+  eligible: ActiveMinistryMembership[];
+  created: OpenedCheck[];
 }
 
 export interface OpenChecksResult {

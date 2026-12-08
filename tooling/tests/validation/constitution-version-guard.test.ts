@@ -45,12 +45,13 @@ describe('getFileAtRef', () => {
   });
 });
 
+// Git's empty tree: a base that holds no constitution, on every clone.
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
 describe('checkConstitutionVersionBump', () => {
   test('passes when constitution unchanged from base', () => {
-    // On today's code, constitution hasn't changed on this branch
-    const result = checkConstitutionVersionBump({
-      baseRef: 'origin/spec/1208-ticket-batch',
-    });
+    // HEAD against itself: unchanged on any clone, with no remote ref to go stale.
+    const result = checkConstitutionVersionBump({ baseRef: 'HEAD' });
 
     expect(result.valid).toBe(true);
     expect(result.failure).toBeNull();
@@ -58,9 +59,7 @@ describe('checkConstitutionVersionBump', () => {
   });
 
   test('detects when both constitution and version unchanged', () => {
-    const result = checkConstitutionVersionBump({
-      baseRef: 'origin/spec/1208-ticket-batch',
-    });
+    const result = checkConstitutionVersionBump({ baseRef: 'HEAD' });
 
     expect(result.constitutionChanged).toBe(false);
     expect(result.versionChanged).toBe(false);
@@ -85,11 +84,11 @@ describe('error cases', () => {
   test('passes when constitution missing at base (new file)', () => {
     // When constitution doesn't exist at base but exists at HEAD, it's a new file
     // This should be valid (not a version bump violation)
-    const result = checkConstitutionVersionBump({
-      baseRef: 'origin/spec/1208-ticket-batch',
-    });
+    const result = checkConstitutionVersionBump({ baseRef: EMPTY_TREE });
 
     expect(result.valid).toBe(true);
+    expect(result.baseVersion).toBeNull();
+    expect(result.constitutionChanged).toBe(false);
   });
 });
 

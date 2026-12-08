@@ -15,7 +15,7 @@ import {
   volunteer,
 } from '@church/db';
 import { verifyPassword } from 'better-auth/crypto';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runSeedRecipe } from '@/seeds/recipe';
 import {
@@ -216,6 +216,21 @@ describe('minimal Church seed recipe', () => {
     });
 
     expect(rebuilt).toEqual(seeded);
+  });
+
+  it('leaves planner statistics that describe the graph it loaded', async () => {
+    // Emptied and analyzed, as an earlier spec leaves it: the statistics read zero rows.
+    await truncateAll();
+    await testDb.execute(sql`analyze ${user}`);
+
+    await runSeedRecipe({ db: testDb, recipe: minimalChurchRecipe });
+
+    const result = await testDb.execute<{ planned: number }>(sql`
+      select reltuples::int as planned from pg_class
+      where relname = 'user' and relnamespace = 'public'::regnamespace`);
+    const users = await countRows({ table: user });
+    expect(users).toBeGreaterThan(0);
+    expect(result.rows[0]?.planned).toBe(users);
   });
 
   it('rolls back the whole graph when a recipe fails part-way', async () => {

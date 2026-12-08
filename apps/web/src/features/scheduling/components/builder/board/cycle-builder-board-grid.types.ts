@@ -3,8 +3,9 @@ import type { useBoardDragScroll } from '../../../hooks/use-cycle-board-drag-scr
 import type {
   CycleBuilderData,
   CycleBuilderEventSummary,
+  CycleBuilderRequirementSummary,
+  CycleBuilderShiftSummary,
 } from '../../../hooks/use-cycle-builder';
-import type { CellDerived } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import type { FocusedShift } from '../../../utils/builder/cycle-builder-shift-lookup.utils';
 import type {
   CycleBuilderCellSelectInput,
@@ -25,7 +26,6 @@ export interface CycleBuilderBoardGridProps {
   timeZone: string;
   columns: string[];
   eventsForDate: Map<string, CycleBuilderEventSummary[]>;
-  cellDerivedByKey: Map<string, CellDerived>;
   failedWritesByCell: Map<string, FailedAssignmentWrite[]>;
   selectedVolunteerId?: string;
   selectedVolunteerName?: string;
@@ -42,4 +42,32 @@ export interface CycleBuilderBoardGridProps {
   dragScroll: ReturnType<typeof useBoardDragScroll>;
   /** Who answered available per block; absent before asking, so only placed shows. */
   blockAvailability?: BlockAvailability;
+}
+
+/** The board's actions, stable for its whole life, as the cells receive them. */
+export interface BoardCellHandlers {
+  onFocusRequirement: (focused: FocusedShift) => void;
+  onClearFocus: () => void;
+  onSelectAssignment: (input: CycleBuilderCellSelectInput) => void;
+  onRemoveAssignment: (id: string) => void;
+  onMoveAssignment?: (input: MoveAssignmentInput) => void;
+  onRetryFailedWrite?: (failedWriteId: string) => void;
+  onDismissFailedWrite?: (failedWriteId: string) => void;
+}
+
+export interface BoardCellProps {
+  currentInstant: ReturnType<typeof now>;
+  shift: CycleBuilderShiftSummary;
+  requirement: CycleBuilderRequirementSummary;
+  roleName: string;
+  eventTitle: string;
+  /** The column's church day. */
+  date: string;
+  timeZone: string;
+  failedWrites?: FailedAssignmentWrite[];
+  selectedVolunteerId?: string;
+  selectedVolunteerName?: string;
+  isFocused: boolean;
+  railIsBeside: boolean;
+  handlers: BoardCellHandlers;
 }

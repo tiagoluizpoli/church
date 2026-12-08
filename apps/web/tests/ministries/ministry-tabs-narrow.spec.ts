@@ -23,6 +23,8 @@ for (const theme of ['light', 'dark'] as const) {
     const list = page.getByRole('navigation').getByRole('list').first();
     const active = list.locator('[data-status="active"]');
     await expect(active).toBeVisible();
+    // The intro panel sits above the bar: bring the page (never the bar itself) down to it.
+    await list.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expect(active).toBeInViewport({ ratio: 1 });
 
     const box = await list.evaluate((el) => ({
@@ -59,7 +61,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 // The tabs that already fit: pinned so a change to the bar's scrolling keeps them.
-for (const tab of ['operational', 'usual-setup'] as const) {
+for (const tab of ['operational', 'members'] as const) {
   test(`the ${tab} tab is on screen at 320px with the bar unscrolled`, async ({
     page,
   }, testInfo) => {
@@ -70,6 +72,9 @@ for (const tab of ['operational', 'usual-setup'] as const) {
 
     const list = page.getByRole('navigation').getByRole('list').first();
     const active = list.locator('[data-status="active"]');
+    await expect(active).toBeVisible();
+    // The intro panel sits above the bar: bring the page (never the bar itself) down to it.
+    await list.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expect(active).toBeInViewport({ ratio: 1 });
     expect(await list.evaluate((el) => el.scrollLeft)).toBe(0);
   });

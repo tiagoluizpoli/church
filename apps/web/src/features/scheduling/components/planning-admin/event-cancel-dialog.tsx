@@ -2,7 +2,11 @@ import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Ban } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type {
+  EventCancelDialogProps,
+  RefusalBody,
+} from './event-cancel-dialog.types';
 import { refreshPlanning } from './refresh-planning';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -26,6 +30,8 @@ import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
+export type { EventCancelDialogProps } from './event-cancel-dialog.types';
+
 /** The reads a cancellation changes beyond planning and Schedules: notices and Volunteer reads. */
 export const CANCELLATION_READERS = [
   ['notifications'],
@@ -36,19 +42,6 @@ export const CANCELLATION_READERS = [
   ['availability-checks'],
   ['availability-check'],
 ] as const;
-
-interface RefusalBody {
-  error?: string;
-}
-
-export interface EventCancelDialogProps {
-  cycleId: string;
-  eventId: string;
-  /** Cancels only this block through the nested endpoints. */
-  eventTimeBlockId?: string;
-  title: string;
-  size?: 'touch' | 'icon-xs';
-}
 
 /**
  * Irreversibly cancels a future scheduled Event of a Sent Cycle. Opening the
@@ -62,9 +55,16 @@ export function EventCancelDialog({
   eventTimeBlockId,
   title,
   size = 'touch',
+  open: openProp,
+  onOpenChange,
 }: EventCancelDialogProps) {
   const { churchTimezone } = useTimezone();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean) => {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [typed, setTyped] = useState('');
   const [hide, setHide] = useState(false);
   const queryClient = useQueryClient();
@@ -111,10 +111,10 @@ export function EventCancelDialog({
   const typedMatches = typed.trim().toLowerCase() === word.toLowerCase();
   const error = cancel.error ?? preview.error;
 
-  const openDialog = () => {
-    setOpen(true);
-    preview.mutate();
-  };
+  // Opening previews the impact, whether the trigger or a row's menu opened it.
+  useEffect(() => {
+    if (open && preview.isIdle) preview.mutate();
+  }, [open, preview]);
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
@@ -137,20 +137,22 @@ export function EventCancelDialog({
 
   return (
     <>
-      <Button
-        type="button"
-        size={size}
-        variant="ghost"
-        aria-label={m.event_cancel_action_label({ title })}
-        onClick={openDialog}
-      >
-        <Ban className="size-3.5" />
-        {size === 'touch'
-          ? eventTimeBlockId
-            ? m.event_cancel_block_action()
-            : m.event_cancel_action()
-          : null}
-      </Button>
+      {openProp === undefined ? (
+        <Button
+          type="button"
+          size={size}
+          variant="ghost"
+          aria-label={m.event_cancel_action_label({ title })}
+          onClick={() => setOpen(true)}
+        >
+          <Ban className="size-3.5" />
+          {size === 'touch'
+            ? eventTimeBlockId
+              ? m.event_cancel_block_action()
+              : m.event_cancel_action()
+            : null}
+        </Button>
+      ) : null}
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent data-testid="event-cancel-dialog">
           <DialogHeader>

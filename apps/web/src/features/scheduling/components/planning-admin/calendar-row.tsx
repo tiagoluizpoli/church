@@ -1,15 +1,18 @@
 import { m } from '@church/i18n/messages';
-import type { Instant } from '@church/time';
-import { Link } from '@tanstack/react-router';
-import { ChevronDown, ChevronRight, Pencil, Trash2 } from 'lucide-react';
-import { CancelledVisibilityAction, HiddenBadge } from './cancelled-visibility';
-import { EventCancelDialog } from './event-cancel-dialog';
-import { EventEditPreview } from './event-edit-preview';
-import { EventMovePreview } from './event-move-preview';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type {
-  CycleCalendarTableRow,
-  CycleCalendarWeek,
-} from './planning-admin.types';
+  BuildVisibleCalendarRowsInput,
+  CalendarRowEventIdInput,
+  CalendarRowKeyInput,
+  CalendarVisibleRow,
+  EventTimeBlockRowCellProps,
+  ParentRowCellProps,
+  RenderCalendarCellInput,
+  VisibleRowIdInput,
+  WeekLabelInput,
+} from './calendar-row.types';
+import { HiddenBadge } from './cancelled-visibility';
+import { BlockRowActions, EventRowActions } from './cycle-review-row-actions';
 import {
   canCancelEventTimeBlock,
   eventStatusBadgeVariant,
@@ -17,19 +20,8 @@ import {
   timeBlockCountLabel,
 } from './planning-admin.utils';
 import { CancelledBadge } from '@/components/cancelled-badge';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
@@ -37,6 +29,18 @@ import {
   formatCalendarDateOnly,
   formatInstantRangeOf,
 } from '@/shared/utils/church-time';
+
+export type {
+  BuildVisibleCalendarRowsInput,
+  CalendarRowEventIdInput,
+  CalendarRowKeyInput,
+  CalendarVisibleRow,
+  ConfirmDeleteEventTimeBlockInput,
+  ConfirmDeleteEventTimeBlockOpenChangeInput,
+  RenderCalendarCellInput,
+  ToggleEventExpandedInput,
+  VisibleRowIdInput,
+} from './calendar-row.types';
 
 /** Built per render so the headers follow the active locale. */
 export function calendarTableColumns(): DataTableColumn[] {
@@ -47,28 +51,6 @@ export function calendarTableColumns(): DataTableColumn[] {
     { id: 'status', name: m.cycle_review_column_status() },
     { id: 'actions', name: m.cycle_review_column_actions() },
   ];
-}
-
-export type CalendarVisibleRow =
-  | { kind: 'week'; weekStart: string; weekEnd: string }
-  | { kind: 'parent'; row: CycleCalendarTableRow }
-  | {
-      kind: 'event-time-block';
-      parentId: string;
-      parentStatus: string;
-      parentIsHidden: boolean;
-      eventTimeBlockId: string;
-      label: string;
-      startTime: string;
-      endTime: string;
-      status: 'active' | 'cancelled';
-      isHidden: boolean;
-      isOnlyEventTimeBlockInEvent: boolean;
-    };
-
-export interface BuildVisibleCalendarRowsInput {
-  weeks: CycleCalendarWeek[];
-  expandedEventIds: ReadonlySet<string>;
 }
 
 export function buildVisibleCalendarRows({
@@ -107,20 +89,12 @@ export function buildVisibleCalendarRows({
   ]);
 }
 
-export interface VisibleRowIdInput {
-  visibleRow: CalendarVisibleRow;
-}
-
 export function visibleRowId({ visibleRow }: VisibleRowIdInput): string {
   if (visibleRow.kind === 'week') return `week-${visibleRow.weekStart}`;
 
   return visibleRow.kind === 'parent'
     ? `event-${visibleRow.row.eventId}`
     : `event-time-block-${visibleRow.parentId}-${visibleRow.eventTimeBlockId}`;
-}
-
-export interface CalendarRowEventIdInput {
-  visibleRow: CalendarVisibleRow;
 }
 
 export function calendarRowEventId({
@@ -131,13 +105,6 @@ export function calendarRowEventId({
   return visibleRow.kind === 'parent'
     ? visibleRow.row.eventId
     : visibleRow.parentId;
-}
-
-export interface CalendarRowKeyInput {
-  visibleRow: CalendarVisibleRow;
-  isExpanded: boolean;
-  isConfirmingDeleteEventTimeBlock: boolean;
-  deleteEventTimeBlockPending: boolean;
 }
 
 /** `DataTable` keys and identifies each react-aria row by this wrapper's
@@ -165,94 +132,12 @@ export function calendarRowKey({
   return `${id}-${dataFingerprint}-${isExpanded ? 'expanded' : 'collapsed'}-${isConfirmingDeleteEventTimeBlock ? 'deleting-event-time-block' : 'normal'}-${deleteEventTimeBlockPending ? 'event-time-block-pending' : 'event-time-block-idle'}`;
 }
 
-interface ConfirmDeleteDialogContentProps {
-  title: string;
-  description: string;
-  actionLabel: string;
-  disabled: boolean;
-  onConfirm: () => void;
-}
-
-function ConfirmDeleteDialogContent({
-  title,
-  description,
-  actionLabel,
-  disabled,
-  onConfirm,
-}: ConfirmDeleteDialogContentProps) {
-  return (
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{title}</AlertDialogTitle>
-        <AlertDialogDescription>{description}</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel disabled={disabled}>
-          {m.cycle_review_cancel()}
-        </AlertDialogCancel>
-        <AlertDialogAction
-          variant="destructive"
-          disabled={disabled}
-          onClick={onConfirm}
-        >
-          {actionLabel}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  );
-}
-
-interface WeekLabelInput {
-  weekStart: string;
-  weekEnd: string;
-}
-
 /** `Week of 04/01/2027 – 10/01/2027` */
 export function weekLabel({ weekStart, weekEnd }: WeekLabelInput): string {
   return m.cycle_review_week({
     start: formatCalendarDateOnly({ value: weekStart }),
     end: formatCalendarDateOnly({ value: weekEnd }),
   });
-}
-
-export interface ToggleEventExpandedInput {
-  eventId: string;
-}
-
-export interface ConfirmDeleteEventTimeBlockOpenChangeInput {
-  eventTimeBlockId: string;
-  open: boolean;
-}
-
-export interface ConfirmDeleteEventTimeBlockInput {
-  eventId: string;
-  eventTimeBlockId: string;
-}
-
-export interface RenderCalendarCellInput {
-  item: CalendarVisibleRow;
-  column: DataTableColumn;
-  /** The reviewed Cycle, for the nested Edit Event link. */
-  cycleId: string;
-  isExpanded: boolean;
-  isReadOnly: boolean;
-  canPreviewMove?: boolean;
-  /** A scheduled Event of a Sent Cycle can be edited until it ends. */
-  canEdit?: boolean;
-  /** A future scheduled Event of a Sent Cycle can be cancelled. */
-  canCancel?: boolean;
-  /** The Event's blocks can be cancelled (Sent Cycle, scheduled Event). */
-  canCancelBlocks?: boolean;
-  isConfirmingDeleteEventTimeBlock: boolean;
-  deleteEventTimeBlockPending: boolean;
-  timeZone: string;
-  onToggleExpand: (input: ToggleEventExpandedInput) => void;
-  onDeleteEventTimeBlockOpenChange: (
-    input: ConfirmDeleteEventTimeBlockOpenChangeInput,
-  ) => void;
-  onDeleteEventTimeBlockConfirm: (
-    input: ConfirmDeleteEventTimeBlockInput,
-  ) => void;
 }
 
 /** Cell content for one calendar `DataTable` row: either a day/event parent
@@ -316,19 +201,6 @@ export function renderCalendarCell({
   );
 }
 
-interface ParentRowCellProps {
-  column: DataTableColumn;
-  row: CycleCalendarTableRow;
-  cycleId: string;
-  isExpanded: boolean;
-  isReadOnly: boolean;
-  canPreviewMove: boolean;
-  canEdit: boolean;
-  canCancel: boolean;
-  timeZone: string;
-  onToggleExpand: (input: ToggleEventExpandedInput) => void;
-}
-
 function ParentRowCell({
   column,
   row,
@@ -389,73 +261,18 @@ function ParentRowCell({
           {row.isHidden ? <HiddenBadge /> : null}
         </span>
       ) : null}
-      {column.id === 'actions' && !isReadOnly ? (
-        <span className="flex items-center gap-1">
-          <Link
-            to="/app/cycles/$cycleId/events/$eventId"
-            params={{ cycleId, eventId: row.eventId }}
-            className={buttonVariants({ size: 'icon-xs', variant: 'ghost' })}
-            aria-label={m.cycle_review_edit_day({ title: row.title })}
-          >
-            <Pencil className="size-3.5" />
-          </Link>
-        </span>
-      ) : null}
-      {column.id === 'actions' && canPreviewMove ? (
-        <EventMovePreview
+      {column.id === 'actions' ? (
+        <EventRowActions
           cycleId={cycleId}
-          eventId={row.eventId}
-          title={row.title}
-          start={row.start as Instant}
-          size="icon-xs"
-        />
-      ) : null}
-      {column.id === 'actions' && canEdit ? (
-        <EventEditPreview
-          cycleId={cycleId}
-          eventId={row.eventId}
-          title={row.title}
-          start={row.start as Instant}
-          end={row.end as Instant}
-          eventTimeBlocks={row.eventTimeBlocks}
-          size="icon-xs"
-        />
-      ) : null}
-      {column.id === 'actions' && canCancel ? (
-        <EventCancelDialog
-          cycleId={cycleId}
-          eventId={row.eventId}
-          title={row.title}
-          size="icon-xs"
-        />
-      ) : null}
-      {column.id === 'actions' && row.status === 'cancelled' ? (
-        <CancelledVisibilityAction
-          cycleId={cycleId}
-          eventId={row.eventId}
-          title={row.title}
-          isHidden={row.isHidden}
-          size="icon-xs"
+          row={row}
+          isReadOnly={isReadOnly}
+          canPreviewMove={canPreviewMove}
+          canEdit={canEdit}
+          canCancel={canCancel}
         />
       ) : null}
     </>
   );
-}
-
-interface EventTimeBlockRowCellProps {
-  column: DataTableColumn;
-  visibleRow: Extract<CalendarVisibleRow, { kind: 'event-time-block' }>;
-  cycleId: string;
-  canPreviewMove: boolean;
-  canCancelBlock: boolean;
-  isReadOnly: boolean;
-  isConfirmingDelete: boolean;
-  deletePending: boolean;
-  timeZone: string;
-  onDeleteOpenChange: (
-    input: ConfirmDeleteEventTimeBlockOpenChangeInput,
-  ) => void;
-  onDeleteConfirm: (input: ConfirmDeleteEventTimeBlockInput) => void;
 }
 
 function EventTimeBlockRowCell({
@@ -499,98 +316,37 @@ function EventTimeBlockRowCell({
           {visibleRow.isHidden ? <HiddenBadge /> : null}
         </span>
       ) : null}
-      {column.id === 'actions' && canPreviewMove ? (
-        <EventMovePreview
+      {column.id === 'actions' ? (
+        <BlockRowActions
           cycleId={cycleId}
           eventId={visibleRow.parentId}
           eventTimeBlockId={visibleRow.eventTimeBlockId}
           title={visibleRow.label}
-          start={visibleRow.startTime as Instant}
-          size="icon-xs"
-        />
-      ) : null}
-      {column.id === 'actions' &&
-      visibleRow.status === 'cancelled' &&
-      !visibleRow.parentIsHidden ? (
-        <CancelledVisibilityAction
-          cycleId={cycleId}
-          eventId={visibleRow.parentId}
-          eventTimeBlockId={visibleRow.eventTimeBlockId}
-          title={visibleRow.label}
+          label={visibleRow.label}
+          start={visibleRow.startTime}
           isHidden={visibleRow.isHidden}
-          size="icon-xs"
+          canPreviewMove={canPreviewMove}
+          canToggleVisibility={
+            visibleRow.status === 'cancelled' && !visibleRow.parentIsHidden
+          }
+          canCancel={canCancelBlock}
+          canDelete={!isReadOnly && visibleRow.status === 'active'}
+          deleteDisabled={visibleRow.isOnlyEventTimeBlockInEvent}
+          isConfirmingDelete={isConfirmingDelete}
+          deletePending={deletePending}
+          onDeleteOpenChange={(open) =>
+            onDeleteOpenChange({
+              eventTimeBlockId: visibleRow.eventTimeBlockId,
+              open,
+            })
+          }
+          onDeleteConfirm={() =>
+            onDeleteConfirm({
+              eventId: visibleRow.parentId,
+              eventTimeBlockId: visibleRow.eventTimeBlockId,
+            })
+          }
         />
-      ) : null}
-      {column.id === 'actions' && canCancelBlock ? (
-        <EventCancelDialog
-          cycleId={cycleId}
-          eventId={visibleRow.parentId}
-          eventTimeBlockId={visibleRow.eventTimeBlockId}
-          title={visibleRow.label}
-          size="icon-xs"
-        />
-      ) : null}
-      {column.id === 'actions' &&
-      !isReadOnly &&
-      visibleRow.status === 'active' ? (
-        <span className="flex items-center gap-1">
-          {visibleRow.isOnlyEventTimeBlockInEvent ? (
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="destructive"
-              disabled
-              aria-label={m.cycle_review_delete_time_block({
-                label: visibleRow.label,
-              })}
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          ) : (
-            <AlertDialog
-              open={isConfirmingDelete}
-              onOpenChange={(open) =>
-                onDeleteOpenChange({
-                  eventTimeBlockId: visibleRow.eventTimeBlockId,
-                  open,
-                })
-              }
-            >
-              <AlertDialogTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="destructive"
-                    aria-label={m.cycle_review_delete_time_block({
-                      label: visibleRow.label,
-                    })}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                }
-              />
-              <ConfirmDeleteDialogContent
-                title={m.cycle_review_delete_time_block_title()}
-                description={m.cycle_review_delete_time_block_description({
-                  label: visibleRow.label,
-                })}
-                actionLabel={
-                  deletePending
-                    ? m.cycle_review_deleting()
-                    : m.cycle_review_delete_time_block_confirm()
-                }
-                disabled={deletePending}
-                onConfirm={() =>
-                  onDeleteConfirm({
-                    eventId: visibleRow.parentId,
-                    eventTimeBlockId: visibleRow.eventTimeBlockId,
-                  })
-                }
-              />
-            </AlertDialog>
-          )}
-        </span>
       ) : null}
     </>
   );

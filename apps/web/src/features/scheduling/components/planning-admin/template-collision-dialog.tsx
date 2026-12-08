@@ -1,3 +1,4 @@
+import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { PrecedenceAnswerRadios } from './precedence-answer-radios';
 import type { TemplateCollisionDialogProps } from './template-collision-dialog.types';
@@ -36,7 +37,10 @@ export function TemplateCollisionDialog({
         if (!nextOpen) onCancel();
       }}
     >
-      <AlertDialogContent data-testid="template-collision-dialog">
+      <AlertDialogContent
+        data-testid="template-collision-dialog"
+        className="data-[size=default]:sm:max-w-2xl"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {m.event_templates_collision_title()}
@@ -45,7 +49,7 @@ export function TemplateCollisionDialog({
             {m.event_templates_collision_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogBody className="space-y-4">
+        <AlertDialogBody className="dialog-list-fade space-y-4 md:max-h-96">
           {collisions.map(({ templateId, name }) => (
             <fieldset
               key={templateId}

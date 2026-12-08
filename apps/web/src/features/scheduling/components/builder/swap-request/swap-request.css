@@ -1,0 +1,71 @@
+/* The leader's Swap request tag, count and balloon (DESIGN.md). Loaded with the cycle builder's route
+   chunk, out of the entry stylesheet's budget. Same values Tailwind's `meter-warning/60`, `/15` and
+   `muted/50` utilities produce; unlayered, so the tag's hover is restated here. */
+.meter-warning-tint {
+  background-color: color-mix(
+    in oklab,
+    var(--color-meter-warning) 15%,
+    transparent
+  );
+}
+.meter-warning-tag-border {
+  border-color: color-mix(
+    in oklab,
+    var(--color-meter-warning) 60%,
+    transparent
+  );
+}
+.swap-request-tag:hover {
+  background-color: color-mix(in oklab, var(--color-muted) 50%, transparent);
+}
+.swap-request-tag:focus-visible {
+  outline-offset: 2px;
+}
+/* Sits the small info icon on the first line of its text. */
+.swap-request-info-icon {
+  margin-top: 1px;
+}
+/* The covering strip on the chip: as wide as its one line needs, never past the viewport. It and
+   the rail's covering heading share one primary tint, so the eye goes from the hint to the list. */
+.swap-request-strip {
+  max-width: min(32rem, 100vw - 2rem);
+  --tw-ring-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+}
+.swap-request-strip,
+.swap-request-cover-heading {
+  background-color: color-mix(
+    in oklab,
+    var(--color-primary) 8%,
+    var(--color-popover)
+  );
+}
+.swap-request-cover-heading {
+  border-radius: var(--radius-lg);
+  padding: 0.75rem;
+}
+/* While covering, the rail is where to pick: a primary frame with a soft halo, and its best
+   candidate shows the focus ring even after a mouse click moved focus there. */
+.builder-rail-covering {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklab, var(--color-primary) 15%, transparent);
+}
+.builder-rail-covering [data-assign-fit]:focus {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+/* On a phone the sheet holds the board's rail: no card inside the sheet, a list only as tall as
+   its people, and no drag grip (nothing to drag onto from a sheet). */
+.swap-request-sheet-rail .builder-rail {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.swap-request-sheet-rail .builder-rail-list {
+  height: auto;
+  max-height: 20rem;
+}
+.swap-request-sheet-rail .builder-rail-grip-touch {
+  display: none;
+}

@@ -1,36 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { toast } from 'sonner';
+import type {
+  NotificationDestination,
+  NotificationLink,
+  OpenNotificationInput,
+} from '@/features/notifications/lib/notification-navigation.types';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
-
-export type NotificationNavigationTarget =
-  | { to: '/app/notifications' }
-  | { to: '/app/my-schedule' }
-  | { to: '/app/my-schedule/$assignmentId'; params: { assignmentId: string } }
-  | { to: '/app/availability' }
-  | { to: '/app/availability/$checkId'; params: { checkId: string } }
-  | {
-      to: '/app/invitations/ministry/$invitationId';
-      params: { invitationId: string };
-    }
-  | {
-      to: '/app/schedules/$ministryId/$cycleId';
-      params: { ministryId: string; cycleId: string };
-    }
-  | {
-      to: '/app/schedules/$ministryId/$cycleId/assign';
-      params: { ministryId: string; cycleId: string };
-      search: { swapRequest: string };
-    }
-  | {
-      to: '/app/schedules';
-      search: { cycleId: string; ministryIds: string };
-    };
-
-export interface NotificationDestination {
-  target: NotificationNavigationTarget;
-  /** The notification had no destination this build can resolve. */
-  isFallback: boolean;
-}
 
 /**
  * Resolves a Notification to its destination from its kind and identifiers.
@@ -65,6 +40,7 @@ export function resolveNotificationDestination(
     case 'schedule_published':
     case 'schedule_updated':
     case 'event_cancelled':
+    case 'swap_request_covered':
       return { target: { to: '/app/my-schedule' }, isFallback: false };
     case 'swap_request': {
       const { ministryId, cycleId, swapRequestId } = item.data;
@@ -101,6 +77,7 @@ export function resolveNotificationDestination(
       };
     }
     case 'swap_request_answered':
+    case 'swap_request_placed':
       return {
         target: {
           to: '/app/my-schedule/$assignmentId',
@@ -108,21 +85,53 @@ export function resolveNotificationDestination(
         },
         isFallback: false,
       };
+    case 'ministry_added':
+    case 'ministry_removed':
+    case 'ministry_leader_level_changed':
+      return { target: { to: '/app' }, isFallback: false };
     default:
       return { target: { to: '/app/notifications' }, isFallback: true };
   }
 }
 
-export interface OpenNotificationDestinationInput {
-  item: GetNotifications200ItemsItem;
-  navigate: (target: NotificationNavigationTarget) => void;
+/**
+ * The lines of a Notification that each open a place of their own: for
+ * "added", one per open check and one per published Schedule. A row stored
+ * before the lists existed has none.
+ */
+export function resolveNotificationLinks(
+  item: GetNotifications200ItemsItem,
+): NotificationLink[] {
+  if (item.kind !== 'ministry_added') return [];
+  const { ministryId, openChecks = [], publishedSchedules = [] } = item.data;
+  return [
+    ...openChecks.map(({ cycleName, checkId }) => ({
+      label: m.notification_ministry_added_open_check({ cycleName }),
+      target: {
+        to: '/app/availability/$checkId' as const,
+        params: { checkId },
+      },
+    })),
+    ...publishedSchedules.map(({ cycleName, cycleId }) => ({
+      label: m.notification_ministry_added_published_schedule({ cycleName }),
+      target: {
+        to: '/app/my-schedule/$ministryId/$cycleId' as const,
+        params: { ministryId, cycleId },
+      },
+    })),
+  ];
 }
 
-/** Follows a Notification to its destination, or says why it could not. */
-export function openNotificationDestination({
+/**
+ * Opens a Notification from a list (bell, Home, the Notifications page): marks
+ * it read if unread, then goes to its destination, or says why it could not.
+ */
+export function openNotification({
   item,
+  markRead,
   navigate,
-}: OpenNotificationDestinationInput): void {
+}: OpenNotificationInput): void {
+  if (item.readAt == null) markRead(item.id);
   const { target, isFallback } = resolveNotificationDestination(item);
   navigate(target);
   if (isFallback) toast.info(m.notification_open_unavailable());

@@ -75,7 +75,8 @@ function detail(churchAccess: Partial<ChurchAccess> = {}): GetPerson200 {
     name: 'Ana Souza',
     email: 'ana@example.com',
     canChangeChurchAccess: true,
-    canInviteToMinistry: false,
+    addableMinistries: [],
+    volunteersInAnotherChurch: false,
     churchAccess: {
       accessLevel: 'member',
       isLastAdmin: false,
@@ -109,7 +110,10 @@ beforeEach(() => {
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
 const open = () =>
-  renderRoute({ initialPath: '/app/people/mem-1', churchTimezone: 'UTC' });
+  renderRoute({
+    initialPath: '/app/people/mem-1/access',
+    churchTimezone: 'UTC',
+  });
 
 const accessSection = async () =>
   (

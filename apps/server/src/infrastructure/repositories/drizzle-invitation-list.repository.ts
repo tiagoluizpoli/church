@@ -17,27 +17,29 @@ import {
   ilike,
   inArray,
   isNull,
-  lt,
-  lte,
-  ne,
   or,
   type SQL,
   sql,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { alias, unionAll } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import type {
+  GetInvitationInput,
   InvitationListRepository,
   ListInvitationsInput,
 } from '../../domain/contracts/infrastructure/invitation-list.repository';
 import type {
   InvitationClosure,
+  InvitationDetailRow,
   InvitationEmailDelivery,
   InvitationListCounts,
+  InvitationListKind,
   InvitationListOptions,
   InvitationListRole,
   InvitationListRow,
   InvitationListRowsPage,
 } from '../../domain/entities/invitation-list-item';
+import type { MinistryAccessLevel } from '../../domain/entities/ministry-membership';
 import { MinistryInvitationNotFoundError } from '../../domain/errors/ministry-invitation-not-found';
 import {
   decodeInvitationListCursor,
@@ -46,78 +48,84 @@ import {
 import { projectInvitationEmailDelivery } from '../../domain/services/invitations/invitation-email-delivery';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
-  AfterCursorInput,
   ChurchStatus,
-  ClosureFacts,
   ClosuresInput,
   CountScopeInput,
+  DecorateInput,
   DeliveryFacts,
   DeliveryLookupInput,
   DrizzleInvitationListRepositoryInput,
   FilterOptionsInput,
-  IsBeforeInput,
-  KindQueryInput,
-  MinistryQueryInput,
+  MatchesStatusInput,
+  OffersPageInput,
+  OrderKeyInput,
   RolesByInvitationInput,
-  TallyInput,
+  StateConditionsInput,
 } from './drizzle-invitation-list.repository.types';
 import { containsPattern, getClient } from './helpers';
 
-const NO_OFFERS: InvitationListCounts = {
-  pending: 0,
-  expired: 0,
-  accepted: 0,
-  declined: 0,
-  revoked: 0,
-};
+const NO_OFFERS: InvitationListCounts = { pending: 0, expired: 0, closed: 0 };
 
-/** Filter words onto the storage words of both tables; `expired` is stored pending, narrowed by the clock. */
-const STORED_STATUS = {
-  pending: 'pending',
-  expired: 'pending',
-  accepted: 'accepted',
-  declined: 'rejected',
-  revoked: 'canceled',
-} as const;
+/** Each display word as a condition on either offer table; accepted offers match none. */
+function stateConditions({
+  status,
+  expiresAt,
+  now,
+  outstanding,
+}: StateConditionsInput): Record<keyof InvitationListCounts, SQL> {
+  return {
+    pending: and(
+      sql`${status} = 'pending'`,
+      sql`${expiresAt} > ${now}`,
+      outstanding,
+    ) as SQL,
+    expired: and(
+      sql`${status} = 'pending'`,
+      sql`${expiresAt} <= ${now}`,
+      outstanding,
+    ) as SQL,
+    closed: sql`${status} in ('rejected', 'canceled')`,
+  };
+}
 
+const inviter = alias(user, 'inviter');
+const invitee = alias(user, 'invitee');
+
+/** A row in any of the wanted display words. */
+function matchesStatus({
+  statuses,
+  ...input
+}: MatchesStatusInput): SQL | undefined {
+  const states = stateConditions(input);
+  return or(...statuses.map((word) => states[word]));
+}
+
+/** Closed storage words onto one invitation's own status words. */
 const DISPLAY_STATUS = {
   accepted: 'accepted',
   rejected: 'declined',
   canceled: 'revoked',
 } as const;
 
-const inviter = alias(user, 'inviter');
-const invitee = alias(user, 'invitee');
+/** An exact instant for the order key: microseconds, as Postgres stores it. */
+const micros = (instant: SQL) =>
+  sql`(extract(epoch from ${instant}) * 1000000)::bigint`;
 
-/** Newest first; equal Instants fall back to kind then id, compared byte-wise like the SQL `COLLATE "C"`. */
-function isBefore({ a, b }: IsBeforeInput): boolean {
-  const time = b.createdAt.getTime() - a.createdAt.getTime();
-  if (time !== 0) return time < 0;
-  if (a.kind !== b.kind) return a.kind > b.kind;
-  return a.id > b.id;
-}
-
-/** Rows strictly after the cursor in the newest-first order, for one kind. */
-function afterCursor({
-  kind,
-  position,
-  createdAt,
-  id,
-}: AfterCursorInput): SQL | undefined {
-  if (!position) return undefined;
-  // Same-Instant rows of a later-sorting kind were already served.
-  if (kind > position.kind) return lt(createdAt, position.createdAt);
-  if (kind < position.kind) return lte(createdAt, position.createdAt);
-  return or(
-    lt(createdAt, position.createdAt),
-    and(
-      eq(createdAt, position.createdAt),
-      // Better Auth ids are text and must compare byte-wise, like `isBefore`; UUIDs already do.
-      kind === 'church'
-        ? sql`${id} COLLATE "C" < ${position.id} COLLATE "C"`
-        : sql`${id} < ${position.id}`,
-    ),
-  );
+/**
+ * The list order as ascending columns: open rows (stored pending, expired included) by expiry,
+ * then closed rows newest-closed first (the key negates the stamp), then unstamped closed rows.
+ */
+function orderKey({ status, expiresAt, closedAt }: OrderKeyInput) {
+  return {
+    group:
+      sql<number>`CASE WHEN ${status} = 'pending' THEN 0 WHEN ${closedAt} IS NOT NULL THEN 1 ELSE 2 END`
+        .mapWith(Number)
+        .as('sort_group'),
+    sortKey:
+      sql<string>`CASE WHEN ${status} = 'pending' THEN ${micros(expiresAt)} WHEN ${closedAt} IS NOT NULL THEN -${micros(closedAt)} ELSE 0 END`
+        .mapWith(String)
+        .as('sort_key'),
+  };
 }
 
 export class DrizzleInvitationListRepository
@@ -157,31 +165,101 @@ export class DrizzleInvitationListRepository
     }
     const countsPromise = this.countScope({ churchId, scope, now });
 
-    const query = { churchId, limit: limit + 1, position, filters, now };
-    const wantsMinistryRows = filters.invitedAs !== 'admin';
-    // Standalone admin grants are never visible to a Ministry leader, and carry no Ministry.
-    const wantsChurchRows =
-      isAdmin &&
-      !filters.ministryId &&
-      (!filters.invitedAs || filters.invitedAs === 'admin');
-    const [ministryRows, churchRows] = await Promise.all([
-      wantsMinistryRows ? this.ministryOffers({ ...query, ministryIds }) : [],
-      wantsChurchRows ? this.adminChurchGrants(query) : [],
-    ]);
-
-    const merged = [...ministryRows, ...churchRows]
-      .sort((a, b) => (isBefore({ a, b }) ? -1 : 1))
-      .slice(0, limit + 1);
+    const merged = await this.offersPage({
+      churchId,
+      limit: limit + 1,
+      position,
+      filters,
+      now,
+      ministryIds,
+      wantsMinistryRows: filters.invitedAs !== 'admin',
+      // Standalone admin grants are never visible to a Ministry leader, and carry no Ministry.
+      wantsChurchRows:
+        isAdmin &&
+        !filters.ministryId &&
+        (!filters.invitedAs || filters.invitedAs === 'admin'),
+    });
     const page = merged.slice(0, limit);
 
-    const ministryPage = page.filter((row) => row.kind === 'ministry');
-    const [roles, { latest: deliveries, lastSent }, closures] =
+    const detailed = await this.decorate({
+      churchId,
+      isAdmin,
+      now,
+      rows: page.map(({ group: _group, sortKey: _key, ...row }) => row),
+    });
+    // The list's words: declined and revoked are one `closed`, and accepted never lists.
+    const items: InvitationListRow[] = detailed.map((row) => ({
+      ...row,
+      displayStatus:
+        row.displayStatus === 'pending' || row.displayStatus === 'expired'
+          ? row.displayStatus
+          : 'closed',
+    }));
+    const last = page.at(-1);
+    return {
+      items,
+      options,
+      counts: await countsPromise,
+      nextCursor:
+        merged.length > limit && last
+          ? encodeInvitationListCursor({
+              group: last.group,
+              sortKey: last.sortKey,
+              kind: last.kind,
+              id: last.id,
+            })
+          : undefined,
+    };
+  }
+
+  async get({
+    churchId,
+    scope,
+    kind,
+    id,
+    now,
+  }: GetInvitationInput): Promise<InvitationDetailRow | undefined> {
+    const isAdmin = scope.kind === 'church';
+    // Ministry ids are UUIDs; anything else cannot exist, and must not reach the query.
+    if (kind === 'ministry' && !z.uuid().safeParse(id).success) return;
+    // Standalone admin grants are never visible to a Ministry leader.
+    if (kind === 'church' && !isAdmin) return;
+    const [row] = await this.offersPage({
+      churchId,
+      limit: 1,
+      filters: { status: [] },
+      now,
+      id,
+      ministryIds: isAdmin ? undefined : scope.ministryIds,
+      wantsMinistryRows: kind === 'ministry',
+      wantsChurchRows: kind === 'church',
+    });
+    if (!row) return;
+    const { group: _group, sortKey: _key, ...offer } = row;
+    const [item] = await this.decorate({
+      churchId,
+      isAdmin,
+      now,
+      rows: [offer],
+    });
+    return item;
+  }
+
+  /** Adds each row's roles, deliveries and closure, hiding Church-wide facts from a leader. */
+  private async decorate({
+    churchId,
+    isAdmin,
+    now,
+    rows,
+  }: DecorateInput): Promise<InvitationDetailRow[]> {
+    const ministryPage = rows.filter((row) => row.kind === 'ministry');
+    const [roles, { latest: deliveries, lastSent, lastResent }, closures] =
       await Promise.all([
         this.rolesByInvitation({ ids: ministryPage.map((r) => r.id) }),
         this.latestDeliveries({
           churchId,
           ministryInvitationIds: ministryPage.map((row) => row.id),
-          churchInvitationIds: page
+          churchInvitationIds: rows
             .filter((row) => row.kind === 'church')
             .map((row) => row.id),
           pairedParents: new Map(
@@ -190,43 +268,28 @@ export class DrizzleInvitationListRepository
             ),
           ),
         }),
-        this.closures({ churchId, rows: page }),
+        this.closures({ churchId, rows }),
       ]);
 
-    const items: InvitationListRow[] = page.map(
-      ({ closureFacts: _facts, ...row }) => ({
-        ...row,
-        // A leader must not learn the Church-wide grant behind a paired offer.
-        churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
-        churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
-        roles: roles.get(row.id) ?? [],
-        displayStatus:
-          row.status === 'pending'
-            ? row.expiresAt.getTime() <= now.getTime()
-              ? 'expired'
-              : 'pending'
-            : DISPLAY_STATUS[row.status],
-        closure: closures.get(`${row.kind}:${row.id}`),
-        emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
-          state: 'unavailable',
-        },
-        lastSentAt: lastSent.get(`${row.kind}:${row.id}`),
-      }),
-    );
-    const last = items.at(-1);
-    return {
-      items,
-      options,
-      counts: await countsPromise,
-      nextCursor:
-        merged.length > limit && last
-          ? encodeInvitationListCursor({
-              createdAt: last.createdAt,
-              kind: last.kind,
-              id: last.id,
-            })
-          : undefined,
-    };
+    return rows.map(({ closureFacts: _facts, ...row }) => ({
+      ...row,
+      // A leader must not learn the Church-wide grant behind a paired offer.
+      churchInvitationId: isAdmin ? row.churchInvitationId : undefined,
+      churchAccessLevel: isAdmin ? row.churchAccessLevel : undefined,
+      roles: roles.get(row.id) ?? [],
+      displayStatus:
+        row.status === 'pending'
+          ? row.expiresAt.getTime() <= now.getTime()
+            ? 'expired'
+            : 'pending'
+          : DISPLAY_STATUS[row.status],
+      closure: closures.get(`${row.kind}:${row.id}`),
+      emailDelivery: deliveries.get(`${row.kind}:${row.id}`) ?? {
+        state: 'unavailable',
+      },
+      lastSentAt: lastSent.get(`${row.kind}:${row.id}`),
+      lastResentAt: lastResent.get(`${row.kind}:${row.id}`),
+    }));
   }
 
   /** Per-status totals for the whole scope in one aggregate per offer table; the filters and cursor never apply. */
@@ -235,29 +298,14 @@ export class DrizzleInvitationListRepository
     scope,
     now,
   }: CountScopeInput): Promise<InvitationListCounts> {
-    const tally = ({ status, expiresAt, outstanding }: TallyInput) => {
-      const when = (condition: SQL | undefined) =>
-        sql<number>`count(*) filter (where ${condition ?? sql`true`})`.mapWith(
-          Number,
-        );
+    const tally = (input: Omit<StateConditionsInput, 'now'>) => {
+      const states = stateConditions({ ...input, now });
+      const when = (condition: SQL) =>
+        sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
       return {
-        pending: when(
-          and(
-            sql`${status} = 'pending'`,
-            sql`${expiresAt} > ${now}`,
-            outstanding,
-          ),
-        ),
-        expired: when(
-          and(
-            sql`${status} = 'pending'`,
-            sql`${expiresAt} <= ${now}`,
-            outstanding,
-          ),
-        ),
-        accepted: when(sql`${status} = 'accepted'`),
-        declined: when(sql`${status} = 'rejected'`),
-        revoked: when(sql`${status} = 'canceled'`),
+        pending: when(states.pending),
+        expired: when(states.expired),
+        closed: when(states.closed),
       };
     };
     const client = getClient({ db: this.db });
@@ -306,9 +354,7 @@ export class DrizzleInvitationListRepository
     return {
       pending: a.pending + b.pending,
       expired: a.expired + b.expired,
-      accepted: a.accepted + b.accepted,
-      declined: a.declined + b.declined,
-      revoked: a.revoked + b.revoked,
+      closed: a.closed + b.closed,
     };
   }
 
@@ -417,35 +463,75 @@ export class DrizzleInvitationListRepository
     return result;
   }
 
-  private async ministryOffers({
+  /** One page of both kinds in the list's total order, filtered, ordered and limited in one statement. */
+  private async offersPage({
     churchId,
     limit,
     position,
-    ministryIds,
     filters,
     now,
-  }: MinistryQueryInput) {
-    const rows = await getClient({ db: this.db })
+    ministryIds,
+    wantsMinistryRows,
+    wantsChurchRows,
+    id,
+  }: OffersPageInput) {
+    const client = getClient({ db: this.db });
+    const ministryClosedAt = sql`CASE ${ministryInvitation.status} WHEN 'accepted' THEN ${ministryInvitation.acceptedAt} WHEN 'rejected' THEN ${ministryInvitation.declinedAt} WHEN 'canceled' THEN ${ministryInvitation.canceledAt} END`;
+    const ministryRows = client
       .select({
-        id: ministryInvitation.id,
-        churchInvitationId: ministryInvitation.churchInvitationId,
-        ministryId: ministryInvitation.ministryId,
-        ministryName: ministry.name,
-        ministryAccessLevel: ministryInvitation.ministryAccessLevel,
-        inviteeEmail: invitee.email,
-        churchEmail: churchInvitation.email,
-        churchRole: churchInvitation.role,
-        churchStatus: churchInvitation.status,
-        inviterId: inviter.id,
-        inviterName: inviter.name,
-        createdAt: ministryInvitation.createdAt,
-        expiresAt: ministryInvitation.expiresAt,
-        status: ministryInvitation.status,
-        acceptedAt: ministryInvitation.acceptedAt,
-        declinedAt: ministryInvitation.declinedAt,
-        canceledAt: ministryInvitation.canceledAt,
-        canceledById: ministryInvitation.canceledById,
-        cancelReason: ministryInvitation.cancelReason,
+        kind: sql<InvitationListKind>`'ministry'`.as('kind'),
+        id: sql<string>`${ministryInvitation.id}::text`.as('id'),
+        churchInvitationId: sql<
+          string | null
+        >`${ministryInvitation.churchInvitationId}`.as('church_invitation_id'),
+        ministryId: sql<string | null>`${ministryInvitation.ministryId}`.as(
+          'ministry_id',
+        ),
+        ministryName: sql<string | null>`${ministry.name}`.as('ministry_name'),
+        ministryAccessLevel:
+          sql<MinistryAccessLevel | null>`${ministryInvitation.ministryAccessLevel}::text`.as(
+            'ministry_access_level',
+          ),
+        email:
+          sql<string>`COALESCE(${invitee.email}, ${churchInvitation.email}, '')`.as(
+            'email',
+          ),
+        churchRole: sql<string | null>`${churchInvitation.role}`.as(
+          'church_role',
+        ),
+        churchStatus: sql<string | null>`${churchInvitation.status}`.as(
+          'church_status',
+        ),
+        inviterId: sql<string>`${inviter.id}`.as('inviter_id'),
+        inviterName: sql<string>`${inviter.name}`.as('inviter_name'),
+        createdAt: sql<Date>`${ministryInvitation.createdAt}`
+          .mapWith(ministryInvitation.createdAt)
+          .as('created_at'),
+        expiresAt: sql<Date>`${ministryInvitation.expiresAt}`
+          .mapWith(ministryInvitation.expiresAt)
+          .as('expires_at'),
+        status: sql<ChurchStatus>`${ministryInvitation.status}::text`.as(
+          'status',
+        ),
+        closedAt: sql<Date | null>`${ministryClosedAt}`
+          .mapWith(ministryInvitation.canceledAt)
+          .as('closed_at'),
+        // The decliner of a Ministry offer comes from the audit trail.
+        closedById: sql<
+          string | null
+        >`CASE WHEN ${ministryInvitation.status} = 'canceled' THEN ${ministryInvitation.canceledById} END`.as(
+          'closed_by_id',
+        ),
+        closeReason: sql<
+          string | null
+        >`CASE WHEN ${ministryInvitation.status} = 'canceled' THEN ${ministryInvitation.cancelReason}::text END`.as(
+          'close_reason',
+        ),
+        ...orderKey({
+          status: sql`${ministryInvitation.status}`,
+          expiresAt: sql`${ministryInvitation.expiresAt}`,
+          closedAt: ministryClosedAt,
+        }),
       })
       .from(ministryInvitation)
       .innerJoin(ministry, eq(ministry.id, ministryInvitation.ministryId))
@@ -457,22 +543,21 @@ export class DrizzleInvitationListRepository
       )
       .where(
         and(
+          wantsMinistryRows ? undefined : sql`false`,
           eq(ministryInvitation.churchId, churchId),
-          filters.status === 'any'
-            ? undefined
-            : eq(ministryInvitation.status, STORED_STATUS[filters.status]),
-          filters.status === 'expired'
-            ? lte(ministryInvitation.expiresAt, now)
-            : undefined,
-          // Outstanding offers die with their Ministry; its history stays readable.
-          filters.status === 'pending' || filters.status === 'expired'
-            ? isNull(ministry.deletedAt)
-            : filters.status === 'any'
-              ? or(
-                  ne(ministryInvitation.status, 'pending'),
-                  isNull(ministry.deletedAt),
-                )
-              : undefined,
+          // One offer by id reads in any status, accepted included; a Church id is not a UUID.
+          id
+            ? wantsMinistryRows
+              ? eq(ministryInvitation.id, id)
+              : undefined
+            : matchesStatus({
+                statuses: filters.status,
+                status: sql`${ministryInvitation.status}`,
+                expiresAt: sql`${ministryInvitation.expiresAt}`,
+                now,
+                // Outstanding offers die with their Ministry; its history stays readable.
+                outstanding: isNull(ministry.deletedAt),
+              }),
           ministryIds
             ? inArray(ministryInvitation.ministryId, ministryIds)
             : undefined,
@@ -488,85 +573,69 @@ export class DrizzleInvitationListRepository
                 containsPattern({ value: filters.email }),
               )
             : undefined,
-          afterCursor({
-            kind: 'ministry',
-            position,
-            createdAt: ministryInvitation.createdAt,
-            id: ministryInvitation.id,
-          }),
         ),
-      )
-      .orderBy(desc(ministryInvitation.createdAt), desc(ministryInvitation.id))
-      .limit(limit);
+      );
 
-    return rows.map((row) => ({
-      kind: 'ministry' as const,
-      id: row.id,
-      churchInvitationId: row.churchInvitationId ?? undefined,
-      ministryId: row.ministryId,
-      ministryName: row.ministryName,
-      email: row.inviteeEmail ?? row.churchEmail ?? '',
-      churchAccessLevel:
-        row.churchRole === 'admin' ? ('admin' as const) : undefined,
-      parentPending:
-        row.churchStatus === null || row.churchStatus === 'pending',
-      ministryAccessLevel: row.ministryAccessLevel,
-      invitedBy: { id: row.inviterId, name: row.inviterName },
-      createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
-      status: row.status,
-      closureFacts: {
-        status: row.status,
-        at:
-          (row.status === 'accepted' && row.acceptedAt) ||
-          (row.status === 'rejected' && row.declinedAt) ||
-          (row.status === 'canceled' && row.canceledAt) ||
-          undefined,
-        ...(row.status === 'canceled'
-          ? {
-              actorId: row.canceledById ?? undefined,
-              reason: row.cancelReason ?? undefined,
-            }
-          : {}),
-      } satisfies ClosureFacts,
-    }));
-  }
-
-  private async adminChurchGrants({
-    churchId,
-    limit,
-    position,
-    filters,
-    now,
-  }: KindQueryInput) {
-    const rows = await getClient({ db: this.db })
+    const churchClosedAt = sql`CASE ${churchInvitation.status} WHEN 'accepted' THEN ${churchInvitation.acceptedAt} WHEN 'rejected' THEN ${churchInvitation.declinedAt} WHEN 'canceled' THEN ${churchInvitation.canceledAt} END`;
+    const churchRows = client
       .select({
-        id: churchInvitation.id,
-        email: churchInvitation.email,
-        inviterId: inviter.id,
-        inviterName: inviter.name,
-        createdAt: churchInvitation.createdAt,
-        expiresAt: churchInvitation.expiresAt,
-        status: churchInvitation.status,
-        acceptedAt: churchInvitation.acceptedAt,
-        acceptedById: churchInvitation.acceptedById,
-        declinedAt: churchInvitation.declinedAt,
-        declinedById: churchInvitation.declinedById,
-        canceledAt: churchInvitation.canceledAt,
-        canceledById: churchInvitation.canceledById,
-        cancelReason: churchInvitation.cancelReason,
+        kind: sql<InvitationListKind>`'church'`.as('kind'),
+        id: sql<string>`${churchInvitation.id}`.as('id'),
+        churchInvitationId: sql<string | null>`${churchInvitation.id}`.as(
+          'church_invitation_id',
+        ),
+        ministryId: sql<string | null>`NULL::uuid`.as('ministry_id'),
+        ministryName: sql<string | null>`NULL::text`.as('ministry_name'),
+        ministryAccessLevel: sql<MinistryAccessLevel | null>`NULL::text`.as(
+          'ministry_access_level',
+        ),
+        email: sql<string>`${churchInvitation.email}`.as('email'),
+        churchRole: sql<string | null>`'admin'`.as('church_role'),
+        churchStatus: sql<string | null>`NULL::text`.as('church_status'),
+        inviterId: sql<string>`${inviter.id}`.as('inviter_id'),
+        inviterName: sql<string>`${inviter.name}`.as('inviter_name'),
+        createdAt: sql<Date>`${churchInvitation.createdAt}`
+          .mapWith(churchInvitation.createdAt)
+          .as('created_at'),
+        expiresAt: sql<Date>`${churchInvitation.expiresAt}`
+          .mapWith(churchInvitation.expiresAt)
+          .as('expires_at'),
+        status: sql<ChurchStatus>`${churchInvitation.status}`.as('status'),
+        closedAt: sql<Date | null>`${churchClosedAt}`
+          .mapWith(churchInvitation.canceledAt)
+          .as('closed_at'),
+        closedById: sql<
+          string | null
+        >`CASE ${churchInvitation.status} WHEN 'accepted' THEN ${churchInvitation.acceptedById} WHEN 'rejected' THEN ${churchInvitation.declinedById} WHEN 'canceled' THEN ${churchInvitation.canceledById} END`.as(
+          'closed_by_id',
+        ),
+        closeReason: sql<
+          string | null
+        >`CASE WHEN ${churchInvitation.status} = 'canceled' THEN ${churchInvitation.cancelReason}::text END`.as(
+          'close_reason',
+        ),
+        ...orderKey({
+          status: sql`${churchInvitation.status}`,
+          expiresAt: sql`${churchInvitation.expiresAt}`,
+          closedAt: churchClosedAt,
+        }),
       })
       .from(churchInvitation)
       .innerJoin(inviter, eq(inviter.id, churchInvitation.inviterId))
       .where(
         and(
+          wantsChurchRows ? undefined : sql`false`,
           eq(churchInvitation.organizationId, churchId),
-          filters.status === 'any'
-            ? undefined
-            : eq(churchInvitation.status, STORED_STATUS[filters.status]),
-          filters.status === 'expired'
-            ? lte(churchInvitation.expiresAt, now)
-            : undefined,
+          id
+            ? wantsChurchRows
+              ? eq(churchInvitation.id, id)
+              : undefined
+            : matchesStatus({
+                statuses: filters.status,
+                status: sql`${churchInvitation.status}`,
+                expiresAt: sql`${churchInvitation.expiresAt}`,
+                now,
+              }),
           eq(churchInvitation.role, 'admin'),
           filters.email
             ? ilike(
@@ -574,54 +643,47 @@ export class DrizzleInvitationListRepository
                 containsPattern({ value: filters.email }),
               )
             : undefined,
-          afterCursor({
-            kind: 'church',
-            position,
-            createdAt: churchInvitation.createdAt,
-            id: churchInvitation.id,
-          }),
         ),
+      );
+
+    const offers = unionAll(ministryRows, churchRows).as('offers');
+    // Better Auth ids are text and must compare byte-wise; UUID text already does.
+    const byteId = sql`${offers.id} COLLATE "C"`;
+    const rows = await client
+      .select()
+      .from(offers)
+      .where(
+        position
+          ? sql`(${offers.group}, ${offers.sortKey}, ${offers.kind}, ${byteId}) > (${position.group}::int, ${position.sortKey}::bigint, ${position.kind}::text, ${position.id}::text COLLATE "C")`
+          : undefined,
       )
-      .orderBy(
-        desc(churchInvitation.createdAt),
-        sql`${churchInvitation.id} COLLATE "C" DESC`,
-      )
+      .orderBy(offers.group, offers.sortKey, offers.kind, byteId)
       .limit(limit);
 
     return rows.map((row) => ({
-      kind: 'church' as const,
+      kind: row.kind,
       id: row.id,
-      churchInvitationId: row.id,
-      ministryId: undefined,
-      ministryName: undefined,
+      churchInvitationId: row.churchInvitationId ?? undefined,
+      ministryId: row.ministryId ?? undefined,
+      ministryName: row.ministryName ?? undefined,
       email: row.email,
-      churchAccessLevel: 'admin' as const,
-      parentPending: true,
-      ministryAccessLevel: undefined,
+      churchAccessLevel:
+        row.churchRole === 'admin' ? ('admin' as const) : undefined,
+      parentPending:
+        row.churchStatus === null || row.churchStatus === 'pending',
+      ministryAccessLevel: row.ministryAccessLevel ?? undefined,
       invitedBy: { id: row.inviterId, name: row.inviterName },
       createdAt: row.createdAt,
       expiresAt: row.expiresAt,
-      status: row.status as ChurchStatus,
+      status: row.status,
+      group: row.group,
+      sortKey: row.sortKey,
       closureFacts: {
-        status: row.status as ChurchStatus,
-        ...(row.status === 'accepted'
-          ? {
-              at: row.acceptedAt ?? undefined,
-              actorId: row.acceptedById ?? undefined,
-            }
-          : row.status === 'rejected'
-            ? {
-                at: row.declinedAt ?? undefined,
-                actorId: row.declinedById ?? undefined,
-              }
-            : row.status === 'canceled'
-              ? {
-                  at: row.canceledAt ?? undefined,
-                  actorId: row.canceledById ?? undefined,
-                  reason: row.cancelReason ?? undefined,
-                }
-              : {}),
-      } satisfies ClosureFacts,
+        status: row.status,
+        at: row.closedAt ?? undefined,
+        actorId: row.closedById ?? undefined,
+        reason: row.closeReason ?? undefined,
+      },
     }));
   }
 
@@ -662,11 +724,12 @@ export class DrizzleInvitationListRepository
   }: DeliveryLookupInput): Promise<DeliveryFacts> {
     const latest = new Map<string, InvitationEmailDelivery>();
     const lastSent = new Map<string, Date>();
+    const lastResent = new Map<string, Date>();
     const offerIds = [
       ...new Set([...churchInvitationIds, ...pairedParents.values()]),
     ];
     const subjectIds = [...ministryInvitationIds, ...offerIds];
-    if (subjectIds.length === 0) return { latest, lastSent };
+    if (subjectIds.length === 0) return { latest, lastSent, lastResent };
 
     const subject = outboxInvitationSubject(outboxMessage.payload);
     // Mirrors the rows `projectInvitationEmailDelivery` reads as sent with a time.
@@ -687,6 +750,11 @@ export class DrizzleInvitationListRepository
         rank: sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${newestFirst})`.as(
           'rank',
         ),
+        // 1 only for a subject's first email; any later row is a resend.
+        firstRank:
+          sql<number>`row_number() OVER (PARTITION BY ${subject} ORDER BY ${outboxMessage.createdAt} ASC, ${outboxMessage.id} ASC)`.as(
+            'first_rank',
+          ),
         sentRank:
           sql<number>`row_number() OVER (PARTITION BY ${subject}, ${isSent} ORDER BY ${newestFirst})`.as(
             'sent_rank',
@@ -743,10 +811,13 @@ export class DrizzleInvitationListRepository
           delivery.state === 'sent' &&
           delivery.sentAt &&
           !lastSent.has(subject)
-        )
+        ) {
           lastSent.set(subject, delivery.sentAt);
+          if (Number(row.firstRank) > 1)
+            lastResent.set(subject, delivery.sentAt);
+        }
       }
     }
-    return { latest, lastSent };
+    return { latest, lastSent, lastResent };
   }
 }

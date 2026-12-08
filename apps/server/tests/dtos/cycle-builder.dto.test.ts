@@ -75,6 +75,7 @@ describe('cycleBuilderResponseSchema', () => {
           ],
         },
       ],
+      volunteers: [],
       roles: [{ id: 'role-1', name: 'Greeter' }],
     };
 

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/tooltip';
 import type {
   CycleBuilderWorkBarProps,
-  EscalaMeterProps,
+  StaffingMeterProps,
   WorkBarAction,
 } from '@/features/scheduling/components/builder/cycle-builder-work-bar.types';
 import {
@@ -98,7 +98,7 @@ export function CycleBuilderWorkBar({
         <div className="flex items-center gap-2 max-lg:contents lg:ml-auto">
           {meterActions}
           {meters ? (
-            <div className="grid w-full grid-cols-[auto_minmax(4rem,1fr)_auto_auto] gap-y-1 max-lg:order-first lg:w-72">
+            <div className="builder-work-bar-meter grid w-full gap-y-1 lg:w-72">
               {meters}
             </div>
           ) : null}
@@ -120,6 +120,8 @@ export function CycleBuilderWorkBar({
                 <Button
                   type="button"
                   size="icon-touch"
+                  // Dense for a mouse; a finger keeps 44px.
+                  className="md:pointer-fine:size-8"
                   variant="outline"
                   aria-label={m.builder_more_actions()}
                 >
@@ -164,7 +166,7 @@ export function CycleBuilderWorkBar({
 }
 
 /** "Vagas ━━ 0/168", under Respostas; the colour carries the staffing state, the sentence the bar's accessible value. */
-export function EscalaMeter({ staffing }: EscalaMeterProps) {
+export function StaffingMeter({ staffing }: StaffingMeterProps) {
   const titleId = useId();
   const statusBarClass = staffingStatusClasses({
     percent: staffing.percent,

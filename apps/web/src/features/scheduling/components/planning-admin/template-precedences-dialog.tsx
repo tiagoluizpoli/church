@@ -23,6 +23,7 @@ export function TemplatePrecedencesDialog({
       title={m.event_templates_precedences_dialog_title({ name: templateName })}
       description={m.event_templates_precedences_description()}
       data-testid="template-precedences-dialog"
+      medium
     >
       <TemplatePrecedenceList templateId={templateId} />
     </ResponsiveFormSurface>

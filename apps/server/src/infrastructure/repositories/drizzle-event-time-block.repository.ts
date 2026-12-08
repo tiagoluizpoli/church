@@ -3,12 +3,9 @@ import {
   assignment,
   eventTimeBlock,
   ministryParticipation,
-  role,
-  sector,
   shift,
-  shiftRequirement,
 } from '@church/db';
-import { and, asc, count, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, lt, ne } from 'drizzle-orm';
 import type {
   CountActiveAssignmentsInput,
   CreateEventTimeBlockRepositoryInput,
@@ -20,12 +17,12 @@ import type {
 } from '../../domain/contracts/infrastructure/event-time-block.repository';
 import type { EventTimeBlock } from '../../domain/entities/event-time-block';
 import { mapEventTimeBlock } from '../mappers/event-time-block.mapper';
-import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { AnyDrizzleDb } from './drizzle-db.types';
 import type {
   DrizzleEventTimeBlockRepositoryInput,
   FetchWithRequirementsInput,
 } from './drizzle-event-time-block.repository.types';
+import { withRequirements } from './event-time-block-requirements';
 import {
   assertPlaceAddresses,
   getClient,
@@ -42,32 +39,13 @@ export class DrizzleEventTimeBlockRepository
 
   private readonly db: AnyDrizzleDb;
 
+  /** One block with its requirements, through the batched read. */
   private async fetchWithRequirements({
     db,
     eventTimeBlockRow,
   }: FetchWithRequirementsInput): Promise<EventTimeBlock> {
-    const reqRows = await db
-      .select({ requirement: shiftRequirement, sectorName: sector.name })
-      .from(shiftRequirement)
-      .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
-      .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
-      .innerJoin(role, eq(role.id, shiftRequirement.roleId))
-      .where(eq(shift.eventTimeBlockId, eventTimeBlockRow.id))
-      .orderBy(
-        asc(sql`lower(${sector.name})`),
-        asc(sql`lower(${role.name})`),
-        asc(shiftRequirement.id),
-      );
-    return mapEventTimeBlock({
-      row: eventTimeBlockRow,
-      requirements: reqRows.map(({ requirement, sectorName }) =>
-        mapShiftRequirement({
-          row: requirement,
-          sectorName,
-          eventTimeBlockId: eventTimeBlockRow.id,
-        }),
-      ),
-    });
+    const [block] = await withRequirements({ db, rows: [eventTimeBlockRow] });
+    return block ?? mapEventTimeBlock({ row: eventTimeBlockRow });
   }
 
   async getById({
@@ -110,9 +88,7 @@ export class DrizzleEventTimeBlockRepository
         ),
       )
       .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
-    return Promise.all(
-      rows.map((r) => this.fetchWithRequirements({ db, eventTimeBlockRow: r })),
-    );
+    return withRequirements({ db, rows });
   }
 
   async create({

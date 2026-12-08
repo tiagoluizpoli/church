@@ -5,12 +5,14 @@ import type {
   ShiftRequirementId,
   VolunteerId,
 } from '../../branded-ids';
-import { findAssignmentRefusal, isShiftOpen } from './assignment-eligibility';
+import { isAssignmentAllowed, isShiftOpen } from './assignment-eligibility';
 import type {
   AssignmentProposal,
+  BookInput,
   Booking,
   BookingsInput,
   Candidate,
+  CandidatesInput,
   Choice,
   ChooseInput,
   CompareInput,
@@ -30,6 +32,7 @@ import type {
   RankInput,
   RankingRule,
   ReviewedAddition,
+  UpdatePlacementsInput,
   VolunteerDecidingRule,
   VolunteerStanding,
 } from './assignment-proposal.types';
@@ -47,7 +50,9 @@ import type {
  * Organization: the shared Assignment eligibility module
  * (`assignment-eligibility.ts`) decides whether a Volunteer may fill a need at
  * all; the two ranking lists below decide who goes first and where. Change
- * policy by editing those lists, not the loop.
+ * policy by editing those lists, not the loop. The loop keeps the eligible
+ * pairs incrementally (ADR 0021): a new eligibility rule must read only the
+ * Volunteer's own bookings, the need's own fill or facts fixed for the run.
  */
 
 export const VOLUNTEER_DECIDING_RULE_OPTIONS = [
@@ -67,29 +72,27 @@ export const EMPTY_PROPOSAL_REASON_OPTIONS = [
 
 /** The proposal's rule list of the shared Assignment eligibility module. */
 function isEligible({ candidate, need, now }: EligibilityInput): boolean {
-  const { volunteer, bookings } = candidate;
+  const { volunteer, bookedShifts } = candidate;
   const { requirement, shift } = need;
-  return (
-    findAssignmentRefusal({
-      check: 'proposal',
-      eligibility: {
-        now,
-        shift,
-        requirement,
-        bookings: bookings.map((booking) => booking.shift),
-        facts: {
-          // Open needs only: their Shifts are not cancelled.
-          cancelledBy: null,
-          // Candidates are the Ministry's active, asked members.
-          isMember: true,
-          roleIds: volunteer.roleIds,
-          availability: volunteer.availability,
-          unavailableShiftIds: volunteer.unavailableShiftIds,
-          filled: requirement.peopleNeeded - need.remaining,
-        },
+  return isAssignmentAllowed({
+    check: 'proposal',
+    eligibility: {
+      now,
+      shift,
+      requirement,
+      bookings: bookedShifts,
+      facts: {
+        // Open needs only: their Shifts are not cancelled.
+        cancelledBy: null,
+        // Candidates are the Ministry's active, asked members.
+        isMember: true,
+        roleIds: volunteer.roleIds,
+        availability: volunteer.availability,
+        unavailableShiftIds: volunteer.unavailableShiftIds,
+        filled: requirement.peopleNeeded - need.remaining,
       },
-    }) === null
-  );
+    },
+  });
 }
 
 // ── Ranking (policy; edit these lists to change priority) ───────────────────
@@ -179,6 +182,28 @@ function bookingsOf({
   return byVolunteer;
 }
 
+/** Each Volunteer with the Shifts they already serve and their Cycle workload. */
+function candidatesOf({
+  volunteers,
+  assignments,
+}: CandidatesInput): Candidate[] {
+  const bookings = bookingsOf({ assignments });
+  return volunteers.map((volunteer) => {
+    const own = bookings.get(volunteer.volunteerId) ?? [];
+    return {
+      volunteer,
+      bookedShifts: own.map(({ shift }) => shift),
+      cycleAssignmentCount: own.filter(({ inCycle }) => inCycle).length,
+    };
+  });
+}
+
+/** A proposed or reviewed addition: one more Shift, in the target Cycle. */
+function book({ candidate, shift }: BookInput): void {
+  candidate.bookedShifts.push(shift);
+  candidate.cycleAssignmentCount += 1;
+}
+
 function openNeedsOf({ input }: OpenNeedsInput): OpenNeed[] {
   const { now, shifts, cancelledShiftIds, needs, assignments } = input;
   const shiftById = new Map(shifts.map((shift) => [shift.id, shift]));
@@ -199,7 +224,8 @@ function openNeedsOf({ input }: OpenNeedsInput): OpenNeed[] {
   });
 }
 
-function eligiblePlacements({
+/** Every eligible (Volunteer, need) pair: the full check, run once per proposal. */
+export function eligiblePlacements({
   candidates,
   needs,
   now,
@@ -209,6 +235,32 @@ function eligiblePlacements({
       .filter((need) => isEligible({ candidate, need, now }))
       .map((need) => ({ candidate, need })),
   );
+}
+
+/**
+ * The eligible pairs after `placed` was booked, without a full recheck (ADR
+ * 0021): every eligibility rule reads only the Volunteer's own bookings, the
+ * need's own fill and facts fixed for the run, so only the placed Volunteer's
+ * pairs and, once full, the placed need's pairs can change. A rule that reads
+ * another Volunteer's Assignments breaks this (not covered yet, see the ADR).
+ */
+export function updatePlacements({
+  placements,
+  placed,
+  needs,
+  now,
+}: UpdatePlacementsInput): Placement[] {
+  const { candidate, need } = placed;
+  const full = need.remaining === 0;
+  return [
+    ...placements.filter(
+      (placement) =>
+        placement.candidate !== candidate && !(full && placement.need === need),
+    ),
+    ...needs
+      .filter((open) => isEligible({ candidate, need: open, now }))
+      .map((open) => ({ candidate, need: open })),
+  ];
 }
 
 /** Null when no eligible placement remains. */
@@ -230,11 +282,11 @@ function choosePlacement({ placements }: ChooseInput): Choice | null {
     ]),
   );
   const standings: VolunteerStanding[] = [...candidates.values()].map(
-    ({ volunteer, bookings }) => ({
+    ({ volunteer, cycleAssignmentCount }) => ({
       volunteerId: volunteer.volunteerId,
       eligibleShiftCount:
         shiftsByVolunteer.get(volunteer.volunteerId)?.size ?? 0,
-      cycleAssignmentCount: bookings.filter(({ inCycle }) => inCycle).length,
+      cycleAssignmentCount,
     }),
   );
   const rankedVolunteers = rank({ items: standings, rules: VOLUNTEER_RANKING });
@@ -276,38 +328,36 @@ function explainEmpty({
 
 /**
  * Repeat until no eligible placement remains: pick the scarcest Volunteer,
- * place them on their scarcest need, then recompute everything. Greedy and
- * deterministic; it does not guarantee maximum coverage.
+ * place them on their scarcest need, then update the eligible pairs that
+ * placement can change (`updatePlacements`). Greedy and deterministic; it
+ * does not guarantee maximum coverage.
  */
 export function proposeAssignments(
   input: ProposeAssignmentsInput,
 ): AssignmentProposal {
   const needs = openNeedsOf({ input });
-  const { assignments } = input;
-  const bookings = bookingsOf({ assignments });
-  const candidates: Candidate[] = input.volunteers.map((volunteer) => ({
-    volunteer,
-    bookings: bookings.get(volunteer.volunteerId) ?? [],
-  }));
+  const candidates = candidatesOf(input);
   const additions: ProposedAddition[] = [];
 
+  let placements = eligiblePlacements({ candidates, needs, now: input.now });
   for (;;) {
-    const placements = eligiblePlacements({
-      candidates,
-      needs,
-      now: input.now,
-    });
     const choice = choosePlacement({ placements });
     if (!choice) break;
     const { candidate, need } = choice.placement;
     const { reason } = choice;
     need.remaining -= 1;
-    candidate.bookings.push({ shift: need.shift, inCycle: true });
+    book({ candidate, shift: need.shift });
     additions.push({
       volunteerId: candidate.volunteer.volunteerId,
       shiftRequirementId: need.requirement.id,
       shiftId: need.shift.id,
       reason,
+    });
+    placements = updatePlacements({
+      placements,
+      placed: choice.placement,
+      needs,
+      now: input.now,
     });
   }
 
@@ -340,11 +390,10 @@ export function findStaleAdditions({
   const needs = new Map(
     openNeedsOf({ input: facts }).map((need) => [need.requirement.id, need]),
   );
-  const bookings = bookingsOf({ assignments: facts.assignments });
   const candidates = new Map(
-    facts.volunteers.map((volunteer): [VolunteerId, Candidate] => [
-      volunteer.volunteerId,
-      { volunteer, bookings: bookings.get(volunteer.volunteerId) ?? [] },
+    candidatesOf(facts).map((candidate): [VolunteerId, Candidate] => [
+      candidate.volunteer.volunteerId,
+      candidate,
     ]),
   );
   return additions.filter(({ volunteerId, shiftRequirementId }) => {
@@ -353,7 +402,7 @@ export function findStaleAdditions({
     if (!(need && candidate && isEligible({ candidate, need, now: facts.now })))
       return true;
     need.remaining -= 1;
-    candidate.bookings.push({ shift: need.shift, inCycle: true });
+    book({ candidate, shift: need.shift });
     return false;
   });
 }

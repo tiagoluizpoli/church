@@ -124,10 +124,10 @@ describe('TemplateManagerCard table view (US1)', () => {
     expect(row).toHaveTextContent('Todo domingo');
     expect(row).toHaveTextContent('2');
     expect(
-      within(row).getByRole('link', { name: 'Editar Sunday Service' }),
+      within(row).getByRole('link', { name: 'Ver Sunday Service' }),
     ).toHaveAttribute('href', '/app/event-templates/template-1');
     expect(
-      within(row).getByRole('button', { name: 'Excluir Sunday Service' }),
+      within(row).getByRole('button', { name: 'Ações de Sunday Service' }),
     ).toBeInTheDocument();
   });
 
@@ -166,7 +166,7 @@ describe('TemplateManagerCard table view (US1)', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('moves keyboard focus between the actions in a desktop row', async () => {
+  it('moves keyboard focus between the eye and the ⋯ menu in a desktop row', async () => {
     listEventTemplates.mockResolvedValue({
       templates: [
         {
@@ -181,26 +181,19 @@ describe('TemplateManagerCard table view (US1)', () => {
     render();
     const table = await screen.findByRole('grid');
     const row = within(table).getByRole('row', { name: /Sunday Service/ });
-    const edit = within(row).getByRole('link', {
-      name: 'Editar Sunday Service',
+    const view = within(row).getByRole('link', {
+      name: 'Ver Sunday Service',
     });
-    const precedences = within(row).getByRole('button', {
-      name: 'Precedências de Sunday Service',
-    });
-    const deleteButton = within(row).getByRole('button', {
-      name: 'Excluir Sunday Service',
+    const menu = within(row).getByRole('button', {
+      name: 'Ações de Sunday Service',
     });
     row.focus();
     await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
-    expect(edit).toHaveFocus();
+    expect(view).toHaveFocus();
     await user.keyboard('{ArrowRight}');
-    expect(precedences).toHaveFocus();
-    await user.keyboard('{ArrowRight}');
-    expect(deleteButton).toHaveFocus();
+    expect(menu).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
-    expect(precedences).toHaveFocus();
-    await user.keyboard('{ArrowLeft}');
-    expect(edit).toHaveFocus();
+    expect(view).toHaveFocus();
   });
 
   it('opens a confirmation from the table row action without deleting', async () => {
@@ -222,8 +215,9 @@ describe('TemplateManagerCard table view (US1)', () => {
     const row = within(table).getByRole('row', { name: /Sunday Service/ });
 
     await user.click(
-      within(row).getByRole('button', { name: 'Excluir Sunday Service' }),
+      within(row).getByRole('button', { name: 'Ações de Sunday Service' }),
     );
+    await user.click(await screen.findByRole('menuitem', { name: 'Excluir' }));
 
     expect(
       await screen.findByRole('alertdialog', { name: 'Excluir este modelo?' }),
@@ -231,7 +225,7 @@ describe('TemplateManagerCard table view (US1)', () => {
     expect(deleteEventTemplate).not.toHaveBeenCalled();
   });
 
-  it('renders the Delete action with destructive styling, distinct from Edit', async () => {
+  it('puts Excluir last in the ⋯ menu, styled destructive, after Precedências', async () => {
     listEventTemplates.mockResolvedValue({
       templates: [
         {
@@ -243,17 +237,22 @@ describe('TemplateManagerCard table view (US1)', () => {
       ],
     });
 
+    const user = userEvent.setup();
     render();
 
     const table = await screen.findByRole('grid');
     const row = within(table).getByRole('row', { name: /Sunday Service/ });
+    await user.click(
+      within(row).getByRole('button', { name: 'Ações de Sunday Service' }),
+    );
 
-    expect(
-      within(row).getByRole('button', { name: 'Excluir Sunday Service' }),
-    ).toHaveClass('text-destructive');
-    expect(
-      within(row).getByRole('link', { name: 'Editar Sunday Service' }),
-    ).not.toHaveClass('text-destructive');
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Precedências',
+      'Excluir',
+    ]);
+    expect(items[1]).toHaveAttribute('data-variant', 'destructive');
+    expect(items[0]).toHaveAttribute('data-variant', 'default');
   });
 
   it('renders the mobile card with the same name, description, and reachable actions as the table row', async () => {
@@ -278,23 +277,25 @@ describe('TemplateManagerCard table view (US1)', () => {
 
     render();
 
+    const user = userEvent.setup();
+    render();
+
     const mobileRow = await screen.findByTestId('saved-template-row');
     expect(mobileRow).toHaveTextContent('Sunday Service');
     expect(within(mobileRow).getByTestId('edit-template-button')).toHaveClass(
+      'max-md:size-11',
+    );
+    const menu = within(mobileRow).getByRole('button', {
+      name: 'Ações de Sunday Service',
+    });
+    expect(menu).toHaveClass('max-md:size-11');
+    await user.click(menu);
+    expect(await screen.findByTestId('delete-template-button')).toHaveClass(
       'min-h-11',
     );
-    expect(within(mobileRow).getByTestId('delete-template-button')).toHaveClass(
+    expect(screen.getByTestId('template-precedences-button')).toHaveClass(
       'min-h-11',
     );
-    expect(
-      within(mobileRow).getByTestId('template-precedences-button'),
-    ).toHaveClass('min-h-11');
-    expect(
-      within(mobileRow).getByTestId('edit-template-button'),
-    ).toBeInTheDocument();
-    expect(
-      within(mobileRow).getByTestId('delete-template-button'),
-    ).toBeInTheDocument();
   });
 
   it('opens a confirmation from the mobile card action without deleting', async () => {
@@ -313,7 +314,12 @@ describe('TemplateManagerCard table view (US1)', () => {
     render();
 
     const mobileRow = await screen.findByTestId('saved-template-row');
-    await user.click(within(mobileRow).getByTestId('delete-template-button'));
+    await user.click(
+      within(mobileRow).getByRole('button', {
+        name: 'Ações de Sunday Service',
+      }),
+    );
+    await user.click(await screen.findByTestId('delete-template-button'));
 
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(deleteEventTemplate).not.toHaveBeenCalled();
@@ -414,8 +420,11 @@ describe('TemplateManagerCard precedences', () => {
     render();
     const mobileRow = await screen.findByTestId('saved-template-row');
     await user.click(
-      within(mobileRow).getByTestId('template-precedences-button'),
+      within(mobileRow).getByRole('button', {
+        name: 'Ações de Sunday Service',
+      }),
     );
+    await user.click(await screen.findByTestId('template-precedences-button'));
     const dialog = await screen.findByRole('dialog', {
       name: 'Precedências de Sunday Service',
     });

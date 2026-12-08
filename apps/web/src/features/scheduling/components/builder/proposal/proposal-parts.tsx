@@ -1,11 +1,18 @@
 import { m } from '@church/i18n/messages';
 import { Info, TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
-import {
-  type ProposalCoverage,
-  percentOf,
-} from '../../../utils/builder/assignment-proposal.utils';
+import { percentOf } from '../../../utils/builder/assignment-proposal.utils';
 import { staffingStatusClasses } from '../../../utils/builder/cycle-builder-staffing.utils';
+import type {
+  AttentionTagProps,
+  CoverageMeterProps,
+  InformativeReasonInput,
+  LoadOrdinalProps,
+  LoadTagProps,
+  PersonToggleProps,
+  PickNotesProps,
+  ReasonLinesInput,
+  ReasonPopoverProps,
+} from './proposal-parts.types';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import {
@@ -14,18 +21,9 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import type {
-  GetAssignmentProposal200AdditionsItem,
-  GetAssignmentProposal200AdditionsItemReason,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 
-interface CoverageMeterProps {
-  coverage: ProposalCoverage;
-  /** Numbers only below md, so a day heading stays one line. */
-  compactOnPhone?: boolean;
-  className?: string;
-}
+export type { RovingProps } from './proposal-parts.types';
 
 /** The Staffing Meter read as a change: filled to the result, with a notch
  * where the board stands today. The fill token keeps 3:1 against the
@@ -81,12 +79,6 @@ export function CoverageMeter({
   );
 }
 
-interface AttentionTagProps {
-  /** Twice the usual load: louder, with an icon, so it can't blend in. */
-  strong?: boolean;
-  children: ReactNode;
-}
-
 /** Needs-attention amber (DESIGN.md): a pick worth a second look. */
 export function AttentionTag({ strong = false, children }: AttentionTagProps) {
   return (
@@ -104,12 +96,6 @@ export function AttentionTag({ strong = false, children }: AttentionTagProps) {
   );
 }
 
-interface LoadTagProps {
-  /** Everything the volunteer would serve in this Schedule. */
-  total: number;
-  severeLoad: number;
-}
-
 /** One load wording everywhere: rows, the volunteers tab and the legend. */
 export function LoadTag({ total, severeLoad }: LoadTagProps) {
   return (
@@ -117,10 +103,6 @@ export function LoadTag({ total, severeLoad }: LoadTagProps) {
       {m.builder_proposal_tag_total({ count: total })}
     </AttentionTag>
   );
-}
-
-interface InformativeReasonInput {
-  reason: GetAssignmentProposal200AdditionsItemReason;
 }
 
 /** The reason in a few words, only when it tells the leader something:
@@ -133,13 +115,6 @@ function informativeReason({
   if (eligibleShiftCount === 2)
     return m.builder_proposal_reason_short_few_shifts({ count: 2 });
   return null;
-}
-
-interface LoadOrdinalProps {
-  ordinal: number;
-  total: number;
-  heavyLoad: number;
-  severeLoad: number;
 }
 
 /** "3ª de 14" on every pick of a heavy-load person: muted before the
@@ -167,14 +142,6 @@ export function LoadOrdinal({
       </span>
     );
   return <AttentionTag strong={total >= severeLoad}>{text}</AttentionTag>;
-}
-
-interface PickNotesProps {
-  addition: GetAssignmentProposal200AdditionsItem;
-  ordinal: number | undefined;
-  total: number;
-  heavyLoad: number;
-  severeLoad: number;
 }
 
 /** What is worth a look about a pick, in one cell: the amber tags, then a
@@ -210,13 +177,6 @@ export function PickNotes({
   );
 }
 
-interface ReasonLinesInput {
-  reason: GetAssignmentProposal200AdditionsItemReason;
-  ordinal: number | undefined;
-  total: number;
-  heavyLoad: number;
-}
-
 function reasonLines({
   reason: { eligibleShiftCount, needCandidateCount, decidedBy },
   ordinal,
@@ -241,18 +201,6 @@ function reasonLines({
       ? [m.builder_proposal_reason_load({ ordinal, total })]
       : []),
   ];
-}
-
-/** One roving tab stop in a grid of row controls. */
-export interface RovingProps {
-  tabIndex: number;
-  'data-roving': string;
-  onFocus: () => void;
-}
-
-interface ReasonPopoverProps extends ReasonLinesInput {
-  name: string;
-  roving?: RovingProps;
 }
 
 /** The full reason on click (never hover-only), so the row keeps one line. */
@@ -286,15 +234,6 @@ export function ReasonPopover({ name, roving, ...input }: ReasonPopoverProps) {
   );
 }
 
-interface PersonToggleProps {
-  name: string;
-  /** Every pick of the person is left out. */
-  allOut: boolean;
-  locked: boolean;
-  onToggle: () => void;
-  className?: string;
-}
-
 /** Remove (or put back) all of one person's picks: a short visible label,
  * the full sentence for assistive tech, and the control's default size. */
 export function PersonToggle({
@@ -304,9 +243,12 @@ export function PersonToggle({
   onToggle,
   className,
 }: PersonToggleProps) {
+  // Compact in a row on a desktop; 44px in the phone drawer.
+  const size = useFormControlSize() === 'touch' ? 'touch' : 'sm';
   return (
     <Button
       variant="outline"
+      size={size}
       disabled={locked}
       aria-label={
         allOut

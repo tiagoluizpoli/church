@@ -1,3 +1,4 @@
+import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { now } from '@church/time';
 import {
@@ -8,6 +9,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   useBoardDragScroll,
   useDateStripDragScroll,
@@ -15,7 +17,6 @@ import {
 import type { CycleBuilderData } from '../../../hooks/use-cycle-builder';
 import {
   assignableFits,
-  buildCellDerivedIndex,
   buildShiftAssignmentIndex,
 } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
@@ -59,6 +60,12 @@ import {
   isStaffedEventTimeBlock,
   shiftVerdict,
 } from '../../../utils/shift-verdict';
+import { BoardPickerIndexContext } from '../assignment/assignment-picker-index';
+import {
+  useSwapCover,
+  useSwapRequests,
+} from '../swap-request/swap-request-context';
+import { SwapRequestRailHeading } from '../swap-request/swap-request-rail-heading';
 import { VolunteerCard } from '../volunteer-rail/volunteer-card';
 import { VolunteerPoolSidebar } from '../volunteer-rail/volunteer-pool-sidebar';
 import {
@@ -80,6 +87,9 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
 
 const SHIFT_CLOCK_REFRESH_INTERVAL_MS = 30_000;
+// Module-level: fresh options each render give dnd-kit new sensors, which
+// re-renders every draggable and droppable on the board.
+const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
 
 interface Props {
   data: CycleBuilderData;
@@ -112,9 +122,7 @@ export function CycleBuilderMatrix(props: Props) {
   }, []);
   const isMobile = useMediaQuery('(max-width: 767px)');
   const { churchTimezone } = useTimezone();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const boardDragScroll = useBoardDragScroll();
   const dateStripDragScroll = useDateStripDragScroll();
   const [dateMode, setDateMode] = useState<DateMode>('event_dates');
@@ -137,22 +145,11 @@ export function CycleBuilderMatrix(props: Props) {
       deriveEventDates({ events: props.data.events, timeZone: churchTimezone }),
     [props.data.events, churchTimezone],
   );
-  // Built once per query payload and read by every cell's picker; see
-  // `buildShiftAssignmentIndex` for why this used to run per role per column.
+  // Built once per query payload; only an open picker reads it (see `BoardPickerIndexContext`).
   const shiftAssignmentIndex = useMemo(
     () =>
       buildShiftAssignmentIndex({ data: props.data, timeZone: churchTimezone }),
     [props.data, churchTimezone],
-  );
-  // `candidates()`/`recommendations()` are pure functions of a shift×role plus
-  // this index, so — like the index itself — they only need recomputing when
-  // the query payload changes, not on every render (a rail selection, a date
-  // filter, or opening the filter Collapsible used to re-run them for every
-  // visible cell for no reason).
-  const cellDerivedByKey = useMemo(
-    () =>
-      buildCellDerivedIndex({ data: props.data, index: shiftAssignmentIndex }),
-    [props.data, shiftAssignmentIndex],
   );
   const cycleStartDate = props.cycleStartDate
     ? toCycleDayKey(props.cycleStartDate)
@@ -291,24 +288,51 @@ export function CycleBuilderMatrix(props: Props) {
     }
     return byCell;
   }, [props.failedWrites]);
+  const { coveringAssignmentId, sheetRail } = useSwapCover();
+  const { openRequestByAssignment } = useSwapRequests();
+  const coveringRequest = coveringAssignmentId
+    ? openRequestByAssignment.get(coveringAssignmentId)
+    : undefined;
+  const coveringAssignment = props.data.assignments.find(
+    ({ id }) => id === coveringAssignmentId,
+  );
+  // While covering, the rail ranks for the covered spot, through the same focus it ranks any cell by.
+  const railFocus = useMemo<FocusedShift | null>(
+    () =>
+      coveringAssignment?.shiftId && coveringRequest
+        ? {
+            key: focusKey({
+              shiftRequirementId: coveringAssignment.shiftRequirementId,
+            }),
+            label: '',
+            shiftId: coveringAssignment.shiftId,
+            shiftRequirementId: coveringAssignment.shiftRequirementId,
+            roleId: coveringAssignment.roleId,
+            roleLabel: `${coveringRequest.sectorName} · ${coveringRequest.roleName}`,
+            eventTimeBlockLabel: m.builder_ui_this_shift(),
+          }
+        : focused,
+    [coveringAssignment, coveringRequest, focused],
+  );
+  const covering = railFocus !== focused;
   const focusedShift = useMemo(
     () =>
-      focused
-        ? findShiftContextById({ data: props.data, shiftId: focused.shiftId })
+      railFocus
+        ? findShiftContextById({ data: props.data, shiftId: railFocus.shiftId })
             ?.shift
         : undefined,
-    [focused, props.data],
+    [railFocus, props.data],
   );
   const focusedRanking = useMemo(
     () =>
-      focused && focusedShift
+      railFocus && focusedShift
         ? rankVolunteersForShiftRole({
             shift: focusedShift,
-            roleId: focused.roleId,
+            roleId: railFocus.roleId,
             assignments: props.data.assignments,
           })
         : undefined,
-    [focused, focusedShift, props.data.assignments],
+    [railFocus, focusedShift, props.data.assignments],
   );
   const volunteers = useMemo(
     () =>
@@ -349,17 +373,17 @@ export function CycleBuilderMatrix(props: Props) {
   // Use the same assignment path for focused picks and board actions. A full
   // role can still be focused, so the rail asks for room as the cell does.
   const focusedRoleCanTakeAssignment = Boolean(
-    focused &&
+    railFocus &&
       focusedShift &&
-      allowsAdding({
+      (covering ? allowsChanges : allowsAdding)({
         verdict: shiftVerdict({
           shift: focusedShift,
           currentInstant,
           requirement: {
-            roleId: focused.roleId,
+            roleId: railFocus.roleId,
             hasRoom: requirementHasRoom({
               shift: focusedShift,
-              shiftRequirementId: focused.shiftRequirementId,
+              shiftRequirementId: railFocus.shiftRequirementId,
             }),
           },
         }),
@@ -384,22 +408,22 @@ export function CycleBuilderMatrix(props: Props) {
   );
   const assignableFocusedVolunteerFits = useMemo(
     () =>
-      focused && focusedShift && focusedRoleCanTakeAssignment
+      railFocus && focusedShift && focusedRoleCanTakeAssignment
         ? assignableFits({
             shift: focusedShift,
-            roleId: focused.roleId,
+            roleId: railFocus.roleId,
             excludedVolunteerIds: focusedShiftAssigneeIds,
           })
         : undefined,
     [
-      focused,
+      railFocus,
       focusedShift,
       focusedRoleCanTakeAssignment,
       focusedShiftAssigneeIds,
     ],
   );
   const assignFocusedVolunteer = (volunteerId: string) => {
-    if (!focused || !focusedShift || !focusedRoleCanTakeAssignment) return;
+    if (!railFocus || !focusedShift || !focusedRoleCanTakeAssignment) return;
     // The Shift may have started since the last clock refresh.
     const verdict = shiftVerdict({
       shift: focusedShift,
@@ -409,19 +433,21 @@ export function CycleBuilderMatrix(props: Props) {
     if (focusedShiftAssigneeIds?.has(volunteerId)) return;
     const fit = volunteerFitForShiftRole({
       shift: focusedShift,
-      roleId: focused.roleId,
+      roleId: railFocus.roleId,
       volunteerId,
     });
     if (!isAssignableFit({ fit })) return;
     props.onSelectAssignment({
       volunteerId,
-      shiftId: focused.shiftId,
-      shiftRequirementId: focused.shiftRequirementId,
-      roleId: focused.roleId,
+      shiftId: railFocus.shiftId,
+      shiftRequirementId: railFocus.shiftRequirementId,
+      roleId: railFocus.roleId,
+      // While covering, the pick replaces the covered Assignment.
+      assignmentId: covering ? coveringAssignmentId : undefined,
       volunteerName: volunteers.find(
         (volunteer) => volunteer.volunteerId === volunteerId,
       )?.volunteerName,
-      eventTimeBlockLabel: focused.eventTimeBlockLabel,
+      eventTimeBlockLabel: railFocus.eventTimeBlockLabel,
       // Whatever this pick has to justify — currently unavailability —
       // comes from the shared predicate, never from this call
       // site's own reading of the tier (FR-016).
@@ -429,6 +455,34 @@ export function CycleBuilderMatrix(props: Props) {
     });
     setFocused(null);
   };
+  const rail = (
+    <fieldset disabled={!canManageAnyRequirement} className="contents">
+      <VolunteerPoolSidebar
+        volunteers={volunteers}
+        assignments={activeAssignments}
+        roles={props.data.roles}
+        selectedVolunteerId={props.selectedVolunteerId}
+        onSelectVolunteer={
+          canManageAnyRequirement ? props.onSelectVolunteer : undefined
+        }
+        focusedVolunteerIds={focusedRanking?.ids}
+        focusLabel={railFocus?.label}
+        idealVolunteerId={focusedRanking?.idealVolunteerId}
+        assignableVolunteerFits={assignableFocusedVolunteerFits}
+        onAssignFocusedVolunteer={
+          railFocus && focusedRoleCanTakeAssignment
+            ? assignFocusedVolunteer
+            : undefined
+        }
+        onClearFocus={focused ? () => setFocused(null) : undefined}
+        coverHeading={
+          covering && coveringRequest ? (
+            <SwapRequestRailHeading request={coveringRequest} />
+          ) : undefined
+        }
+      />
+    </fieldset>
+  );
   return (
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <div className="surface-panel space-y-4 p-4">
@@ -561,55 +615,33 @@ export function CycleBuilderMatrix(props: Props) {
               the recency block fighting for the same width. */}
           <BoardDragIdentityContext.Provider value={dragIdentity}>
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
-              <CycleBuilderBoardGrid
-                currentInstant={currentInstant}
-                blockAvailability={props.blockAvailability}
-                data={props.data}
-                timeZone={churchTimezone}
-                columns={columns}
-                eventsForDate={eventsForDate}
-                cellDerivedByKey={cellDerivedByKey}
-                failedWritesByCell={failedWritesByCell}
-                selectedVolunteerId={props.selectedVolunteerId}
-                selectedVolunteerName={selectedName}
-                focusedKey={focused?.key}
-                onFocusRequirement={setFocused}
-                onClearFocus={() => setFocused(null)}
-                onSelectAssignment={props.onSelectAssignment}
-                onRemoveAssignment={props.onRemoveAssignment}
-                onMoveAssignment={props.onMoveAssignment}
-                onRetryFailedWrite={props.onRetryFailedWrite}
-                onDismissFailedWrite={props.onDismissFailedWrite}
-                filtersAreDefault={filtersAreDefault}
-                onClearFilters={clearFilters}
-                dragScroll={boardDragScroll}
-              />
-              <fieldset
-                disabled={!canManageAnyRequirement}
-                className="contents"
-              >
-                <VolunteerPoolSidebar
-                  volunteers={volunteers}
-                  assignments={activeAssignments}
-                  roles={props.data.roles}
+              <BoardPickerIndexContext.Provider value={shiftAssignmentIndex}>
+                <CycleBuilderBoardGrid
+                  currentInstant={currentInstant}
+                  blockAvailability={props.blockAvailability}
+                  data={props.data}
+                  timeZone={churchTimezone}
+                  columns={columns}
+                  eventsForDate={eventsForDate}
+                  failedWritesByCell={failedWritesByCell}
                   selectedVolunteerId={props.selectedVolunteerId}
-                  onSelectVolunteer={
-                    canManageAnyRequirement
-                      ? props.onSelectVolunteer
-                      : undefined
-                  }
-                  focusedVolunteerIds={focusedRanking?.ids}
-                  focusLabel={focused?.label}
-                  idealVolunteerId={focusedRanking?.idealVolunteerId}
-                  assignableVolunteerFits={assignableFocusedVolunteerFits}
-                  onAssignFocusedVolunteer={
-                    focused && focusedRoleCanTakeAssignment
-                      ? assignFocusedVolunteer
-                      : undefined
-                  }
-                  onClearFocus={focused ? () => setFocused(null) : undefined}
+                  selectedVolunteerName={selectedName}
+                  // One outline while covering: the covered chip's own.
+                  focusedKey={covering ? undefined : focused?.key}
+                  onFocusRequirement={setFocused}
+                  onClearFocus={() => setFocused(null)}
+                  onSelectAssignment={props.onSelectAssignment}
+                  onRemoveAssignment={props.onRemoveAssignment}
+                  onMoveAssignment={props.onMoveAssignment}
+                  onRetryFailedWrite={props.onRetryFailedWrite}
+                  onDismissFailedWrite={props.onDismissFailedWrite}
+                  filtersAreDefault={filtersAreDefault}
+                  onClearFilters={clearFilters}
+                  dragScroll={boardDragScroll}
                 />
-              </fieldset>
+              </BoardPickerIndexContext.Provider>
+              {/* On a phone, while covering, the sheet holds the rail: no list far below. */}
+              {covering && sheetRail ? createPortal(rail, sheetRail) : rail}
             </div>
           </BoardDragIdentityContext.Provider>
           {/* The drag ghost lives in a portal above the whole layout, so it

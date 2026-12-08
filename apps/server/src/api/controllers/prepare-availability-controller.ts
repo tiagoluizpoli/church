@@ -172,7 +172,7 @@ export class PrepareAvailabilityController implements FastifyController {
           params: cycleParamsSchema,
           summary: 'Remind a Schedule',
           description:
-            'In one transaction, create checks and enqueue availability_opened for newly eligible Volunteers, enqueue availability_reminder for every not-confirmed check and stamp the cooldown, even with zero recipients. Refused before the Ask, after publish, on a Past Cycle and inside the cooldown.',
+            'In one transaction, create checks and enqueue availability_opened for newly eligible Volunteers, enqueue availability_reminder for every not-confirmed check and stamp the cooldown, even with zero recipients. On a published Schedule it opens no check and reminds only the not-confirmed checks with a Shift that still has an unfilled spot and has not started. Refused before the Ask, on a Past Cycle and inside the cooldown.',
           body: remindScheduleBodySchema,
           response: {
             200: remindScheduleResponseSchema,

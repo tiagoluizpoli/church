@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UndoKey, VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
@@ -14,11 +15,20 @@ import {
 } from '../dtos/error-response.dto';
 import { ministryIdSchema, swapRequestIdSchema } from '../dtos/id.dto';
 import {
+  coverSwapRequestBodySchema,
+  coverSwapRequestConflictSchema,
   keepSwapRequestBodySchema,
+  leaderSwapRequestReadSchema,
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
+  undoSwapRequestBodySchema,
 } from '../dtos/swap-request.dto';
-import type { SwapRequestListControllerDependencies } from './swap-request-list-controller.types';
+import { undoWindowResponseSchema } from '../dtos/undo-window.dto';
+import type {
+  MarkRouteDocs,
+  SetMarkInput,
+  SwapRequestListControllerDependencies,
+} from './swap-request-list-controller.types';
 
 /** The leader-facing Swap request read (Spec 28 consumes it). */
 export class SwapRequestListController implements FastifyController {
@@ -75,8 +85,8 @@ export class SwapRequestListController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId } = request.params;
-        const { cycleId } = request.query;
-        const { churchId } = request;
+        const { cycleId, status } = request.query;
+        const { churchId, userId } = request;
         // Concealed: no 403 first, so a caller cannot tell a foreign Ministry from a missing one.
         await assertManagedMinistry({
           authorityGuard: this.authorityGuard,
@@ -88,8 +98,45 @@ export class SwapRequestListController implements FastifyController {
             churchId,
             ministryId,
             cycleId,
+            status,
+            userId,
           }),
         );
+      },
+    );
+
+    app.get(
+      '/:ministryId/swap-requests/:swapRequestId',
+      {
+        schema: {
+          tags: ['swap-requests'],
+          operationId: 'getMinistrySwapRequest',
+          summary: 'Read one of a Ministry’s Swap requests, in any status',
+          description:
+            'Any request of the Ministry, resolved ones included: the spot it was raised on (named even after its Assignment is gone), its status (`expired` also once a still-open request’s Shift started), who covered it (absent when the spot was left open), who resolved it and when, the reason and the leader’s messages. Only the Ministry’s leaders and ChurchAdmins may read it; anyone else, another Ministry’s request or an unknown one gets 404.',
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
+          response: {
+            200: leaderSwapRequestReadSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request) => {
+        const { ministryId, swapRequestId } = request.params;
+        await assertManagedMinistry({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        return this.swapRequestListManager.readForLeader({
+          churchId: request.churchId,
+          ministryId,
+          swapRequestId,
+        });
       },
     );
 
@@ -102,12 +149,99 @@ export class SwapRequestListController implements FastifyController {
           summary:
             'Keep the Volunteer on the Assignment and answer the request',
           description:
-            'Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.',
+            'Close an open, not-started Swap request as kept, with an optional reply, and tell the Volunteer once its undo window ends; answers that window. The Assignment is not changed. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is already closed or its Shift has started.',
           params: z.object({
             ministryId: ministryIdSchema,
             swapRequestId: swapRequestIdSchema,
           }),
           body: keepSwapRequestBodySchema,
+          response: {
+            200: undoWindowResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+          },
+        },
+      },
+      async (request) => {
+        const { ministryId, swapRequestId } = request.params;
+        const body = request.body;
+        const { churchId, userId } = request;
+        await assertManagedMinistry({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        return this.swapRequestManager.keep({
+          churchId,
+          userId,
+          ministryId,
+          swapRequestId,
+          reply: body.reply,
+        });
+      },
+    );
+
+    app.post(
+      '/:ministryId/swap-requests/:swapRequestId/cover',
+      {
+        schema: {
+          tags: ['swap-requests'],
+          operationId: 'coverSwapRequest',
+          summary:
+            'Cover a Swap request: replace the Volunteer or leave the spot open',
+          description:
+            'In one transaction: replaces the requester on the Assignment with `replacementVolunteerId`, or removes them and leaves the spot open when it is absent, under the board’s rules (a Ministry member with the Role, not double-booked, Shift not started); closes the request as covered with the messages and who took the spot; and tells the requester (and the new person) once its undo window ends, leaving the change out of the next schedule updated. Answers that window. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 SWAP_REQUEST_NOT_OPEN when the request is closed (another resolver won) or its Shift has started; 409 HARD_CONSTRAINT_VIOLATION when the replacement breaks a board rule.',
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
+          body: coverSwapRequestBodySchema,
+          response: {
+            200: undoWindowResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: coverSwapRequestConflictSchema,
+          },
+        },
+      },
+      async (request) => {
+        const { ministryId, swapRequestId } = request.params;
+        const { replacementVolunteerId, reply, placedMessage } = request.body;
+        const { churchId, userId } = request;
+        await assertManagedMinistry({
+          authorityGuard: this.authorityGuard,
+          request,
+          ministryId,
+        });
+        return this.swapRequestManager.cover({
+          churchId,
+          userId,
+          ministryId,
+          swapRequestId,
+          replacementVolunteerId: replacementVolunteerId
+            ? VolunteerId.from(replacementVolunteerId)
+            : undefined,
+          reply,
+          placedMessage,
+        });
+      },
+    );
+
+    app.post(
+      '/:ministryId/swap-requests/:swapRequestId/undo',
+      {
+        schema: {
+          tags: ['swap-requests'],
+          operationId: 'undoSwapRequest',
+          summary: 'Undo the caller’s keep or cover of a Swap request',
+          description:
+            'Within the undo window a keep or cover answered, reopens the request as it was (reason, raise time and mark kept; outcome and messages cleared) and cancels its held Notifications, so nobody is ever told. Undoing a cover also restores the requester’s Assignment under its original id, removes the replacement’s and reverts both people’s last-told baseline, under the board’s rules. Only the person who kept it (403 otherwise). Only the Ministry’s leaders and ChurchAdmins may call it; anyone else, or an unknown request, gets 404. 409 UNDO_WINDOW_CLOSED once the window has ended or for another window’s key; 409 SWAP_REQUEST_CHANGED when the Assignment was moved, removed or asked about again since, or, for a cover, when the spot or either person’s Shifts changed so the board’s rules no longer allow the restore. A refusal changes nothing.',
+          params: z.object({
+            ministryId: ministryIdSchema,
+            swapRequestId: swapRequestIdSchema,
+          }),
+          body: undoSwapRequestBodySchema,
           response: {
             204: z.null(),
             ...authErrorResponses,
@@ -118,22 +252,92 @@ export class SwapRequestListController implements FastifyController {
       },
       async (request, reply) => {
         const { ministryId, swapRequestId } = request.params;
-        const body = request.body;
         const { churchId, userId } = request;
         await assertManagedMinistry({
           authorityGuard: this.authorityGuard,
           request,
           ministryId,
         });
-        await this.swapRequestManager.keep({
+        await this.swapRequestManager.undo({
           churchId,
           userId,
           ministryId,
           swapRequestId,
-          reply: body.reply,
+          undoKey: UndoKey.from(request.body.undoKey),
         });
         return reply.status(204).send(null);
       },
     );
+
+    const markSchema = ({
+      operationId,
+      summary,
+      description,
+    }: MarkRouteDocs) => ({
+      tags: ['swap-requests'],
+      operationId,
+      summary,
+      description,
+      params: z.object({
+        ministryId: ministryIdSchema,
+        swapRequestId: swapRequestIdSchema,
+      }),
+      response: {
+        204: z.null(),
+        ...authErrorResponses,
+        404: errorResponseSchema,
+        409: errorResponseSchema,
+      },
+    });
+
+    app.put(
+      '/:ministryId/swap-requests/:swapRequestId/mark',
+      {
+        schema: markSchema({
+          operationId: 'markSwapRequest',
+          summary: 'Mark a Swap request as being looked into by the caller',
+          description:
+            'Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
+        }),
+      },
+      async (request, reply) => {
+        await this.setMark({ request, ...request.params, set: true });
+        return reply.status(204).send(null);
+      },
+    );
+
+    app.delete(
+      '/:ministryId/swap-requests/:swapRequestId/mark',
+      {
+        schema: markSchema({
+          operationId: 'unmarkSwapRequest',
+          summary: 'Clear the caller’s “looking into it” mark',
+          description:
+            'Clears the mark when the caller holds it; another person’s mark is left as is. Sends nothing. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
+        }),
+      },
+      async (request, reply) => {
+        await this.setMark({ request, ...request.params, set: false });
+        return reply.status(204).send(null);
+      },
+    );
+  }
+
+  private async setMark({
+    request,
+    ministryId,
+    swapRequestId,
+    set,
+  }: SetMarkInput): Promise<void> {
+    const { churchId, userId } = request;
+    await assertManagedMinistry({
+      authorityGuard: this.authorityGuard,
+      request,
+      ministryId,
+    });
+    const command = { churchId, userId, ministryId, swapRequestId };
+    await (set
+      ? this.swapRequestManager.mark(command)
+      : this.swapRequestManager.unmark(command));
   }
 }

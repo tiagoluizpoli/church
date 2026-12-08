@@ -1,0 +1,312 @@
+import { parseCalendarDay, parseInstant } from '@church/time';
+import type {
+  NotificationCategory,
+  NotificationKind,
+  NotificationPayload,
+} from '@/domain/notification-kinds';
+
+/** One inbox row of a kind, with the category and Ministry ids it should carry. */
+export interface NotificationKindCase {
+  payload: NotificationPayload;
+  category: NotificationCategory;
+  ministryIds: string[];
+}
+
+export const WORSHIP_ID = '5a000000-0000-4000-8000-000000000001';
+export const KIDS_ID = '5a000000-0000-4000-8000-000000000002';
+export const MEDIA_ID = '5a000000-0000-4000-8000-000000000003';
+
+const CYCLE_ID = '5c000000-0000-4000-8000-000000000001';
+const EVENT_ID = '5e000000-0000-4000-8000-000000000001';
+const TIMEZONE = 'America/Sao_Paulo';
+
+const shift = {
+  eventTitle: 'Culto',
+  roleName: 'Violão',
+  sectorName: 'Palco',
+  startsAt: parseInstant({ value: '2026-12-13T13:30:00.000Z' }),
+  endsAt: parseInstant({ value: '2026-12-13T15:00:00.000Z' }),
+};
+
+const availability = {
+  checkId: '5d000000-0000-4000-8000-000000000001',
+  cycleId: CYCLE_ID,
+  ministryId: WORSHIP_ID,
+  ministryName: 'Louvor',
+  cycleName: 'Dezembro',
+  cycleStartDate: parseCalendarDay({ value: '2026-12-01' }),
+  cycleEndDate: parseCalendarDay({ value: '2026-12-31' }),
+};
+
+/**
+ * One case per inbox kind, as the inbox stores it: exhaustive over kinds, so a
+ * new kind cannot be added without saying what it is filed under.
+ */
+export const notificationKindCases: Record<
+  NotificationKind,
+  NotificationKindCase
+> = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_published: {
+    payload: {
+      kind: 'schedule_published',
+      data: {
+        cycleId: CYCLE_ID,
+        cycleName: 'Dezembro',
+        ministryId: WORSHIP_ID,
+        ministryName: 'Louvor',
+        churchTimezone: TIMEZONE,
+        shifts: [shift],
+      },
+    },
+    category: 'schedules',
+    ministryIds: [WORSHIP_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  schedule_updated: {
+    payload: {
+      kind: 'schedule_updated',
+      data: {
+        cycleId: CYCLE_ID,
+        cycleName: 'Dezembro',
+        ministryId: KIDS_ID,
+        ministryName: 'Kids',
+        churchTimezone: TIMEZONE,
+        changes: [{ kind: 'added', assignment: shift }],
+      },
+    },
+    category: 'schedules',
+    ministryIds: [KIDS_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: {
+    payload: {
+      kind: 'swap_request_covered',
+      data: {
+        swapRequestId: '5f000000-0000-4000-8000-000000000001',
+        ministryId: WORSHIP_ID,
+        ministryName: 'Louvor',
+        leaderName: 'Lídia',
+        churchTimezone: TIMEZONE,
+        shift,
+      },
+    },
+    category: 'schedules',
+    ministryIds: [WORSHIP_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: {
+    payload: {
+      kind: 'swap_request_placed',
+      data: {
+        assignmentId: '5b000000-0000-4000-8000-000000000001',
+        ministryId: MEDIA_ID,
+        ministryName: 'Mídia',
+        churchTimezone: TIMEZONE,
+        shift,
+      },
+    },
+    category: 'schedules',
+    ministryIds: [MEDIA_ID],
+  },
+  // A Cycle ready names every Ministry the recipient leads in it.
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  cycle_ready_to_prepare: {
+    payload: {
+      kind: 'cycle_ready_to_prepare',
+      data: {
+        cycleId: CYCLE_ID,
+        cycleName: 'Dezembro',
+        cycleStartDate: parseCalendarDay({ value: '2026-12-01' }),
+        cycleEndDate: parseCalendarDay({ value: '2026-12-31' }),
+        eventCount: 4,
+        ministries: [
+          { id: KIDS_ID, name: 'Kids' },
+          { id: WORSHIP_ID, name: 'Louvor' },
+        ],
+      },
+    },
+    category: 'schedules',
+    ministryIds: [KIDS_ID, WORSHIP_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_opened: {
+    payload: { kind: 'availability_opened', data: availability },
+    category: 'availability',
+    ministryIds: [WORSHIP_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  availability_reminder: {
+    payload: {
+      kind: 'availability_reminder',
+      data: { ...availability, ministryId: KIDS_ID, ministryName: 'Kids' },
+    },
+    category: 'availability',
+    ministryIds: [KIDS_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request: {
+    payload: {
+      kind: 'swap_request',
+      data: {
+        swapRequestId: '5f000000-0000-4000-8000-000000000002',
+        cycleId: CYCLE_ID,
+        ministryId: WORSHIP_ID,
+        ministryName: 'Louvor',
+        churchTimezone: TIMEZONE,
+        volunteerName: 'Ana',
+        shift,
+      },
+    },
+    category: 'swaps',
+    ministryIds: [WORSHIP_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_answered: {
+    payload: {
+      kind: 'swap_request_answered',
+      data: {
+        assignmentId: '5b000000-0000-4000-8000-000000000002',
+        ministryId: MEDIA_ID,
+        ministryName: 'Mídia',
+        leaderName: 'Lídia',
+        churchTimezone: TIMEZONE,
+        shift,
+        reply: 'Conto com você',
+      },
+    },
+    category: 'swaps',
+    ministryIds: [MEDIA_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_invitation: {
+    payload: {
+      kind: 'ministry_invitation',
+      data: {
+        ministryInvitationId: '51000000-0000-4000-8000-000000000001',
+        ministryId: KIDS_ID,
+        ministryName: 'Kids',
+      },
+    },
+    category: 'ministries',
+    ministryIds: [KIDS_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: {
+    payload: {
+      kind: 'ministry_added',
+      data: {
+        membershipId: '52000000-0000-4000-8000-000000000001',
+        ministryId: WORSHIP_ID,
+        ministryName: 'Louvor',
+        actorName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Violão'],
+        openChecks: [
+          {
+            cycleId: CYCLE_ID,
+            cycleName: 'Dezembro',
+            checkId: '5d000000-0000-4000-8000-000000000002',
+          },
+        ],
+        publishedSchedules: [{ cycleId: CYCLE_ID, cycleName: 'Dezembro' }],
+      },
+    },
+    category: 'ministries',
+    ministryIds: [WORSHIP_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_removed: {
+    payload: {
+      kind: 'ministry_removed',
+      data: {
+        membershipId: '52000000-0000-4000-8000-000000000002',
+        ministryId: MEDIA_ID,
+        ministryName: 'Mídia',
+        actorName: 'Lídia',
+        message: 'Obrigada por tudo',
+      },
+    },
+    category: 'ministries',
+    ministryIds: [MEDIA_ID],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_leader_level_changed: {
+    payload: {
+      kind: 'ministry_leader_level_changed',
+      data: {
+        membershipId: '52000000-0000-4000-8000-000000000003',
+        ministryId: KIDS_ID,
+        ministryName: 'Kids',
+        ministryAccessLevel: 'leader',
+      },
+    },
+    category: 'ministries',
+    ministryIds: [KIDS_ID],
+  },
+  // An Event changed names every Ministry of the recipient it affects.
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_changed: {
+    payload: {
+      kind: 'event_changed',
+      data: {
+        cycleId: CYCLE_ID,
+        cycleName: 'Dezembro',
+        eventId: EVENT_ID,
+        eventTitle: 'Culto',
+        adminName: 'Admin',
+        churchTimezone: TIMEZONE,
+        ministries: [
+          { id: MEDIA_ID, name: 'Mídia' },
+          { id: KIDS_ID, name: 'Kids' },
+          { id: WORSHIP_ID, name: 'Louvor' },
+        ],
+        change: {
+          kind: 'add',
+          start: parseInstant({ value: '2026-12-13T13:00:00.000Z' }),
+          end: parseInstant({ value: '2026-12-13T15:00:00.000Z' }),
+        },
+      },
+    },
+    category: 'events',
+    ministryIds: [MEDIA_ID, KIDS_ID, WORSHIP_ID],
+  },
+  // Each cancelled Shift names its Ministry once, in the order they come.
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_cancelled: {
+    payload: {
+      kind: 'event_cancelled',
+      data: {
+        cycleId: CYCLE_ID,
+        eventId: EVENT_ID,
+        eventTitle: 'Culto',
+        start: parseInstant({ value: '2026-12-13T13:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+        shifts: [
+          { ...shift, ministryId: WORSHIP_ID, ministryName: 'Louvor' },
+          { ...shift, ministryId: MEDIA_ID, ministryName: 'Mídia' },
+          { ...shift, ministryId: WORSHIP_ID, ministryName: 'Louvor' },
+        ],
+      },
+    },
+    category: 'events',
+    ministryIds: [WORSHIP_ID, MEDIA_ID],
+  },
+};
+
+/** An Event cancelled row queued before Shifts carried their Ministry: it names none. */
+export const legacyEventCancelledCase: NotificationKindCase = {
+  payload: {
+    kind: 'event_cancelled',
+    data: {
+      cycleId: CYCLE_ID,
+      eventId: EVENT_ID,
+      eventTitle: 'Culto',
+      start: parseInstant({ value: '2026-12-13T13:00:00.000Z' }),
+      churchTimezone: TIMEZONE,
+      shifts: [{ ...shift, ministryName: 'Louvor' }],
+    },
+  },
+  category: 'events',
+  ministryIds: [],
+};

@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import { RowActions } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,10 +28,8 @@ import type {
   FilterBarProps,
   SchedulesListPageProps,
 } from '@/features/scheduling/components/prepare/schedules-list-page.types';
-import {
-  type ScheduleFilters,
-  useScheduleList,
-} from '@/features/scheduling/hooks/use-schedule';
+import { useScheduleList } from '@/features/scheduling/hooks/use-schedule';
+import type { ScheduleFilters } from '@/features/scheduling/hooks/use-schedule.types';
 import {
   type ListSchedules200SchedulesItem,
   ListSchedulesPeriod,
@@ -91,12 +90,18 @@ const screenLink = buttonVariants({
   className: 'min-h-11 min-w-11 md:min-h-0 md:min-w-0',
 });
 
-/** Both screens of the Schedule, as its switch names them: pick blocks, or place people. */
+/**
+ * Both screens of the Schedule, one click each, as its switch names them: the Escalas exception to the
+ * row-actions standard (DESIGN.md, Row actions). Text, since no icon reads as either screen at a glance.
+ */
 function OpenAction(row: ListSchedules200SchedulesItem) {
   const params = { ministryId: row.ministry.id, cycleId: row.cycle.id };
   const name = titleOf(row);
   return (
-    <span className="flex justify-end gap-2">
+    <RowActions
+      className="gap-2 max-md:ml-auto md:w-full"
+      exception="schedules"
+    >
       <Link
         to="/app/schedules/$ministryId/$cycleId"
         params={params}
@@ -113,7 +118,7 @@ function OpenAction(row: ListSchedules200SchedulesItem) {
       >
         {m.schedule_switch_assign()}
       </Link>
-    </span>
+    </RowActions>
   );
 }
 
@@ -432,9 +437,7 @@ export function SchedulesListPage({
                         </p>
                         <ScheduleStatus row={item} showOutstanding={false} />
                       </div>
-                      <div className="ml-auto">
-                        <OpenAction {...item} />
-                      </div>
+                      <OpenAction {...item} />
                     </div>
                   )}
                 />

@@ -16,6 +16,7 @@ import {
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storeMemberInvitation } from '@/tests/test-support/stored-member-invitation';
 
 const { outboxRepository, unitOfWork, manager } =
   createMinistryInvitationTestHarness({ db: testDb });
@@ -28,7 +29,8 @@ beforeEach(async () => {
 });
 
 async function mintOne() {
-  return manager.mint({
+  return storeMemberInvitation({
+    db: testDb,
     churchId: ChurchId.from(fixture.churchA.id),
     ministryId: MinistryId.from(fixture.ministryOneA),
     inviterId: UserId.from(fixture.adminA),
@@ -39,7 +41,7 @@ async function mintOne() {
 }
 
 describe('DrizzleOutboxRepository', () => {
-  it('claims a due pending row enqueued by minting', async () => {
+  it('claims a due pending row enqueued for a stored invitation', async () => {
     const invitation = await mintOne();
 
     const claimed = await unitOfWork.run((tx) =>

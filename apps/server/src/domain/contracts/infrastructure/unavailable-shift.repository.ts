@@ -27,6 +27,12 @@ export interface ListUnavailableShiftsByParticipationInput {
   tx?: TransactionContext;
 }
 
+export interface ListUnavailableShiftsByParticipationsInput {
+  churchId: ChurchId;
+  participationIds: MinistryParticipationId[];
+  tx?: TransactionContext;
+}
+
 export interface ReplaceUnavailableShiftsForCheckInput {
   churchId: ChurchId;
   availabilityCheckId: AvailabilityCheckId;
@@ -61,6 +67,11 @@ export interface UnavailableShiftRepository {
   /** The actionable marks on every Shift of the Participation. */
   listByParticipation(
     input: ListUnavailableShiftsByParticipationInput,
+  ): Promise<UnavailableShift[]>;
+
+  /** Every listed participation's marks in one read, in `listByParticipation`'s order. */
+  listByParticipations(
+    input: ListUnavailableShiftsByParticipationsInput,
   ): Promise<UnavailableShift[]>;
 
   listUnavailableShiftsByCheck(

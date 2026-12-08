@@ -31,6 +31,7 @@ import { HomeWidget } from '@/features/home/components/home-widget';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import { notificationQueryKey } from '@/features/notifications/lib/notification-cache';
 import { notificationUnreadLabel } from '@/features/notifications/lib/notification-unread-label';
+import { NO_MINISTRY } from '@/features/people/people-queries';
 import {
   adminApi,
   invitationsApi,
@@ -148,7 +149,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             count: people.data.counts.withoutMinistry,
             link: linkOptions({
               to: '/app/people',
-              search: { withoutMinistry: true },
+              search: { ministryId: NO_MINISTRY },
             }),
             Icon: UserX,
           },
@@ -156,7 +157,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             label: m.home_invites_pending(),
             count: invitations.data.counts.pending,
             link: linkOptions({
-              to: '/app/invitations',
+              to: '/app/people/invitations',
               search: { status: 'pending' },
             }),
             Icon: Mail,
@@ -165,7 +166,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             label: m.home_invites_expired(),
             count: invitations.data.counts.expired,
             link: linkOptions({
-              to: '/app/invitations',
+              to: '/app/people/invitations',
               search: { status: 'expired' },
             }),
             Icon: MailX,

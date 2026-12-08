@@ -13,6 +13,7 @@ export { InvitationController } from './invitation-controller';
 export { MinistryAdminController } from './ministry-admin-controller';
 export { MinistryController } from './ministry-controller';
 export { MinistryInvitationRedemptionController } from './ministry-invitation-redemption-controller';
+export { MinistryMembersController } from './ministry-members-controller';
 export { MinistryRoleController } from './ministry-role-controller';
 export { NotificationController } from './notification-controller';
 export { PeopleController } from './people-controller';

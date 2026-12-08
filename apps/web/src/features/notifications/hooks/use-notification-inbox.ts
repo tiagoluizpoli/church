@@ -1,28 +1,39 @@
 import { appConfig } from '@church/app-config';
-import { getLocale } from '@church/i18n/runtime';
 import { now } from '@church/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOnlineState } from '../../volunteers/hooks/use-online-state';
-import type {
-  NotificationItemViewModel,
-  NotificationPageViewModel,
-} from '../components/notifications-inbox-section';
 import {
-  type CachedNotificationInbox,
   notificationQueryKey,
   readCachedNotificationInbox,
   removeLegacyNotificationCache,
+  unreadNotificationQueryKey,
   writeCachedNotificationInbox,
 } from '../lib/notification-cache';
-import { renderNotification } from '../lib/notification-render';
+import type {
+  ApplyReadInput,
+  ExtraPages,
+  KeptRows,
+  MapNotificationItemInput,
+  MarkReadInput,
+  MarkReadVariables,
+  MergeKeptInput,
+  NotificationInboxItem,
+  UseNotificationInboxInput,
+} from '@/features/notifications/hooks/use-notification-inbox.types';
+import type { CachedNotificationInbox } from '@/features/notifications/lib/notification-cache.types';
+import {
+  isNotificationFiltered,
+  notificationFilterParams,
+} from '@/features/notifications/lib/notification-filters';
+import { newestFirst } from '@/features/notifications/lib/notification-order';
 import type {
   GetNotifications200,
   GetNotifications200ItemsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import { formatDayOf, formatInstantOf } from '@/shared/utils/church-time';
+import { dayOf } from '@/shared/utils/church-time';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import { notificationsApi } from '@/utils/api-instances';
 
@@ -30,77 +41,16 @@ const { pollIntervalMs } = appConfig.notifications;
 const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 30 * 60 * 1000;
 
-export interface NotificationInboxItem extends NotificationItemViewModel {
-  createdAt: string;
-  /** The stored kind and frozen data; words and links are derived from it. */
-  source: GetNotifications200ItemsItem;
-  actionLabel?: string;
-}
-
-interface MapNotificationItemInput {
-  item: GetNotifications200ItemsItem;
-  timeZone: string;
-}
-
-function mapNotificationItem({
+function toInboxItem({
   item,
   timeZone,
 }: MapNotificationItemInput): NotificationInboxItem {
-  const { title, body, kindLabel, actionLabel } = renderNotification(item);
   return {
     id: item.id,
-    title,
-    body,
-    type: kindLabel,
-    createdAt: item.createdAt,
-    createdAtLabel: formatInstantOf({ value: item.createdAt, timeZone }),
+    day: dayOf({ value: item.createdAt, timeZone }),
     isUnread: item.readAt == null,
     source: item,
-    actionLabel,
   };
-}
-
-interface BuildViewPagesInput {
-  items: NotificationInboxItem[];
-  timeZone: string;
-}
-
-/** Buckets notifications by the Church-Timezone day they were created on. */
-function buildViewPages({
-  items,
-  timeZone,
-}: BuildViewPagesInput): NotificationPageViewModel[] {
-  const grouped = new Map<string, NotificationInboxItem[]>();
-  for (const item of items) {
-    const key = formatDayOf({ value: item.createdAt, timeZone });
-    const bucket = grouped.get(key);
-    if (bucket) bucket.push(item);
-    else grouped.set(key, [item]);
-  }
-  return Array.from(grouped, ([dateBucketLabel, items]) => ({
-    dateBucketLabel,
-    items,
-  }));
-}
-
-/** Pages loaded after the first, valid only for the scope and first page they followed. */
-interface ExtraPages {
-  scopeKey: string;
-  /** The first page's cursor when these were loaded; a poll that moves it drops them. */
-  afterCursor: string | undefined;
-  pages: GetNotifications200ItemsItem[][];
-  nextCursor: string | undefined;
-}
-
-interface SelectedNotification {
-  scopeKey: string;
-  id: string;
-}
-
-interface MarkReadInput {
-  items: GetNotifications200ItemsItem[];
-  ids: ReadonlySet<string> | 'all';
-  readAt: string;
 }
 
 function markItemsRead({ items, ids, readAt }: MarkReadInput) {
@@ -111,14 +61,30 @@ function markItemsRead({ items, ids, readAt }: MarkReadInput) {
   );
 }
 
+/** Rows read here under "Só não lidas" stay where they were, though the server no longer lists them. */
+function mergeKept({ items, kept }: MergeKeptInput) {
+  const listed = new Set(items.map(({ id }) => id));
+  const missing = kept.filter(({ id }) => !listed.has(id));
+  return missing.length === 0
+    ? items
+    : [...items, ...missing].sort((left, right) =>
+        newestFirst({ left, right }),
+      );
+}
+
 /**
  * A Church Member's own inbox in the Active Church. Every cache — query key,
- * stored copy, loaded pages and the selected detail — is scoped to the
+ * stored copy and loaded pages — is scoped to the
  * signed-in User and Active Church, so switching either shows none of the
- * other's rows. Only kind and data are cached; words are rendered on every
- * pass, so a locale change rewrites the whole history.
+ * other's rows. Only kind and data are cached; the page renders the words,
+ * so a locale change rewrites the whole history. Rows keep the server's
+ * order: newest first.
+ *
+ * Filters go to the server as query params, never applied here; only the
+ * unfiltered inbox is stored offline. Under "Só não lidas", a row read on
+ * the page stays until the filters change or the page reloads.
  */
-export function useNotificationInbox() {
+export function useNotificationInbox({ filters }: UseNotificationInboxInput) {
   const { churchTimezone } = useTimezone();
   const isOnline = useOnlineState();
   const queryClient = useQueryClient();
@@ -129,18 +95,35 @@ export function useNotificationInbox() {
     () => (userId && churchId ? { userId, churchId } : undefined),
     [userId, churchId],
   );
-  const scopeKey = scope ? `${scope.userId}:${scope.churchId}` : '';
-  const queryKey = scope
+  const isFiltered = isNotificationFiltered(filters);
+  const { unread, category, ministryId, from, to } = filters;
+  // Memoised on the fields: a fresh filters object with the same values keeps the params.
+  const params = useMemo(
+    () => notificationFilterParams({ unread, category, ministryId, from, to }),
+    [unread, category, ministryId, from, to],
+  );
+  const filterKey = JSON.stringify(params);
+  const scopeKey = scope
+    ? `${scope.userId}:${scope.churchId}:${filterKey}`
+    : '';
+  const inboxKey = scope
     ? notificationQueryKey(scope)
     : (['notifications'] as const);
+  const queryKey = isFiltered ? [...inboxKey, 'filtered', params] : inboxKey;
   const cached = useMemo(
-    () => (scope ? readCachedNotificationInbox(scope) : undefined),
-    [scope],
+    () =>
+      scope && !isFiltered ? readCachedNotificationInbox(scope) : undefined,
+    [scope, isFiltered],
   );
 
   const firstPageQuery = useQuery({
     queryKey,
-    queryFn: () => notificationsApi.getNotifications(),
+    queryFn: () =>
+      isFiltered
+        ? notificationsApi.getNotifications(params)
+        : notificationsApi.getNotifications(),
+    // The page shows its own error and retry.
+    meta: { showsOwnError: true },
     enabled: scope !== undefined,
     gcTime: GC_TIME_MS,
     placeholderData: cached?.pages[0]
@@ -158,7 +141,7 @@ export function useNotificationInbox() {
   const firstPage = firstPageQuery.data;
 
   const [extra, setExtra] = useState<ExtraPages | undefined>();
-  const [selected, setSelected] = useState<SelectedNotification | undefined>();
+  const [kept, setKept] = useState<KeptRows | undefined>();
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const activeExtra =
     extra?.scopeKey === scopeKey && extra.afterCursor === firstPage?.nextCursor
@@ -169,19 +152,38 @@ export function useNotificationInbox() {
     removeLegacyNotificationCache();
   }, []);
 
-  // A scope change starts from nothing: no rows, paging or detail carry over.
+  // A scope or filter change starts from nothing: no rows or paging carry over.
   const previousScopeKey = useRef(scopeKey);
   useEffect(() => {
     if (previousScopeKey.current === scopeKey) return;
     previousScopeKey.current = scopeKey;
     setExtra(undefined);
-    setSelected(undefined);
     setIsLoadingMore(false);
+    setKept(undefined);
   }, [scopeKey]);
+  const keptItems = kept?.scopeKey === scopeKey ? kept.items : undefined;
+  const keep = (rows: GetNotifications200ItemsItem[]) => {
+    if (!filters.unread || rows.length === 0) return;
+    const readAt = now();
+    setKept((current) => ({
+      scopeKey,
+      items: [
+        ...(current?.scopeKey === scopeKey ? current.items : []),
+        ...rows.map((row) => ({ ...row, readAt: row.readAt ?? readAt })),
+      ],
+    }));
+  };
 
-  const sourceItems = useMemo(
+  const listedItems = useMemo(
     () => [...(firstPage?.items ?? []), ...(activeExtra?.pages.flat() ?? [])],
     [firstPage?.items, activeExtra?.pages],
+  );
+  const sourceItems = useMemo(
+    () =>
+      keptItems
+        ? mergeKept({ items: listedItems, kept: keptItems })
+        : listedItems,
+    [listedItems, keptItems],
   );
   const nextCursor = activeExtra
     ? activeExtra.nextCursor
@@ -189,20 +191,21 @@ export function useNotificationInbox() {
   const unreadCount = firstPage?.unreadCount ?? 0;
 
   useEffect(() => {
-    if (!scope || !firstPage || firstPageQuery.isPlaceholderData) return;
+    if (!scope || isFiltered || !firstPage || firstPageQuery.isPlaceholderData)
+      return;
     const inbox: CachedNotificationInbox = {
       pages: [firstPage.items, ...(activeExtra?.pages ?? [])],
       nextCursor: activeExtra ? activeExtra.nextCursor : firstPage.nextCursor,
       unreadCount: firstPage.unreadCount,
     };
     writeCachedNotificationInbox({ scope, inbox });
-  }, [scope, firstPage, firstPageQuery.isPlaceholderData, activeExtra]);
-
-  interface ApplyReadInput {
-    ids: ReadonlySet<string> | 'all';
-    /** Unread rows this action turned read; the server count is whole-inbox. */
-    unreadDelta: number;
-  }
+  }, [
+    scope,
+    isFiltered,
+    firstPage,
+    firstPageQuery.isPlaceholderData,
+    activeExtra,
+  ]);
 
   const applyRead = ({ ids, unreadDelta }: ApplyReadInput) => {
     const readAt = now();
@@ -230,11 +233,23 @@ export function useNotificationInbox() {
     );
   };
 
-  interface MarkReadVariables {
-    notificationId: string;
-    wasUnread: boolean;
-    scopeKey: string;
-  }
+  // The bell's and Home's unread rows and the dashboard follow the server;
+  // the inbox's other filtered views refetch when next shown.
+  const refreshAfterRead = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['volunteer-dashboard'] }),
+      scope
+        ? queryClient.invalidateQueries({
+            queryKey: notificationQueryKey(scope),
+            refetchType: 'none',
+          })
+        : undefined,
+      scope
+        ? queryClient.invalidateQueries({
+            queryKey: unreadNotificationQueryKey(scope),
+          })
+        : undefined,
+    ]);
 
   const markRead = useMutation({
     mutationFn: ({ notificationId }: MarkReadVariables) =>
@@ -245,13 +260,12 @@ export function useNotificationInbox() {
     ) => {
       // The inbox changed owner while this was in flight: nothing here to update.
       if (markedIn !== previousScopeKey.current) return;
+      keep(sourceItems.filter(({ id }) => id === notificationId));
       applyRead({
         ids: new Set([notificationId]),
         unreadDelta: wasUnread ? 1 : 0,
       });
-      await queryClient.invalidateQueries({
-        queryKey: ['volunteer-dashboard'],
-      });
+      await refreshAfterRead();
     },
     onError: (error) => {
       toastRequestError({ error });
@@ -263,10 +277,9 @@ export function useNotificationInbox() {
       notificationsApi.markAllNotificationsRead(),
     onSuccess: async (_result, markedIn) => {
       if (markedIn !== previousScopeKey.current) return;
+      keep(sourceItems.filter(({ readAt }) => readAt == null));
       applyRead({ ids: 'all', unreadDelta: 0 });
-      await queryClient.invalidateQueries({
-        queryKey: ['volunteer-dashboard'],
-      });
+      await refreshAfterRead();
     },
     onError: (error) => {
       toastRequestError({ error });
@@ -279,6 +292,7 @@ export function useNotificationInbox() {
     setIsLoadingMore(true);
     try {
       const page = await notificationsApi.getNotifications({
+        ...params,
         cursor: nextCursor,
       });
       setExtra((current) => {
@@ -297,26 +311,13 @@ export function useNotificationInbox() {
     }
   };
 
-  const locale = getLocale();
   const items = useMemo(
     () =>
       sourceItems.map((item) =>
-        mapNotificationItem({ item, timeZone: churchTimezone }),
+        toInboxItem({ item, timeZone: churchTimezone }),
       ),
-    [sourceItems, churchTimezone, locale],
+    [sourceItems, churchTimezone],
   );
-  const pages = useMemo(
-    () => buildViewPages({ items, timeZone: churchTimezone }),
-    [items, churchTimezone],
-  );
-  const selectedNotification =
-    selected?.scopeKey === scopeKey
-      ? items.find((item) => item.id === selected.id)
-      : undefined;
-
-  const setSelectedNotificationId = (id: string | undefined) =>
-    setSelected(id === undefined ? undefined : { scopeKey, id });
-
   return {
     hasMore: nextCursor != null,
     isError: firstPageQuery.isError && items.length === 0,
@@ -336,18 +337,7 @@ export function useNotificationInbox() {
           items.find((item) => item.id === notificationId)?.isUnread ?? false,
         scopeKey,
       }),
-    /** Opens the detail sheet and marks the item read; it never navigates. */
-    openNotification: (notificationId: string) => {
-      const notification = items.find((item) => item.id === notificationId);
-      if (notification?.isUnread) {
-        markRead.mutate({ notificationId, wasUnread: true, scopeKey });
-      }
-      setSelectedNotificationId(notificationId);
-    },
-    pages,
     refresh: () => firstPageQuery.refetch(),
-    selectedNotification,
-    setSelectedNotificationId,
     unreadCount,
   };
 }

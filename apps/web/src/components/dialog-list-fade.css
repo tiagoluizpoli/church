@@ -1,0 +1,41 @@
+/* A list that scrolls inside a fixed height in a desktop dialog (DESIGN.md, Dialog): an edge fades
+   while there is more past it, so a cut row reads as "the list goes on". A list that fits has no
+   scroll timeline and never fades. Loaded with the dialogs that use it, out of the entry CSS budget. */
+@property --dialog-list-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --dialog-list-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes dialog-list-more {
+  from {
+    --dialog-list-fade-top: 0px;
+    --dialog-list-fade-bottom: 2.5rem;
+  }
+  8%,
+  92% {
+    --dialog-list-fade-top: 1.5rem;
+    --dialog-list-fade-bottom: 2.5rem;
+  }
+  to {
+    --dialog-list-fade-top: 1.5rem;
+    --dialog-list-fade-bottom: 0px;
+  }
+}
+@media (min-width: 48rem) {
+  .dialog-list-fade {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--dialog-list-fade-top),
+      #000 calc(100% - var(--dialog-list-fade-bottom)),
+      transparent
+    );
+    animation: dialog-list-more linear both;
+    animation-timeline: scroll(self);
+  }
+}

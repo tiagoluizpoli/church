@@ -154,7 +154,7 @@ describe('MySchedulePage', () => {
     expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(2);
     // Each row's action names what it opens, once per layout.
     for (const link of screen.getAllByRole('link', {
-      name: 'Open Sunday, Mon 12 Oct 14:00–15:00',
+      name: 'View Sunday, Mon 12 Oct 14:00–15:00',
     })) {
       expect(link).toHaveAttribute('href', '/app/my-schedule/a-2');
       expect(link.closest('[role="listitem"], [role="row"]')).toHaveTextContent(
@@ -163,7 +163,7 @@ describe('MySchedulePage', () => {
     }
     expect(
       screen.getAllByRole('link', {
-        name: 'Open Sunday, Mon 19 Oct 10:30–12:00',
+        name: 'View Sunday, Mon 19 Oct 10:30–12:00',
       }),
     ).toHaveLength(2);
     expect(

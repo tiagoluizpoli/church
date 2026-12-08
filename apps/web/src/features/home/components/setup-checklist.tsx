@@ -18,7 +18,7 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
     {
       done: progress.hasInvitedLeader,
       label: m.home_setup_leader(),
-      href: '/app/invitations',
+      href: '/app/people/invitations',
     },
     {
       done: progress.hasEventTemplate,

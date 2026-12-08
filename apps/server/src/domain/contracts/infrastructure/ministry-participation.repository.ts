@@ -41,10 +41,30 @@ export interface LockScheduleParticipationsInput {
   tx: TransactionContext;
 }
 
+export interface LockMinistrySchedulesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
 export interface FindParticipationByMinistryEventInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   eventId: EventId;
+  tx?: TransactionContext;
+}
+
+export interface ListParticipationsByMinistryEventsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  eventIds: EventId[];
+  tx?: TransactionContext;
+}
+
+export interface CreateParticipationsInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  eventIds: EventId[];
   tx?: TransactionContext;
 }
 
@@ -65,6 +85,8 @@ export interface ListParticipationsByMinistryInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   state?: ParticipationState;
+  /** Only the participations in this Cycle's Events. */
+  cycleId?: CycleId;
   tx?: TransactionContext;
 }
 
@@ -97,6 +119,12 @@ export interface HasCycleStaffingInput {
 export interface ListInclusionsInput {
   churchId: ChurchId;
   participationId: MinistryParticipationId;
+  tx?: TransactionContext;
+}
+
+export interface ListInclusionsByParticipationsInput {
+  churchId: ChurchId;
+  participationIds: MinistryParticipationId[];
   tx?: TransactionContext;
 }
 
@@ -216,6 +244,20 @@ export interface ListSchedulePairFactsInput {
 }
 
 /** One distinct MinistryParticipation state serving a block of a Schedule. */
+export interface ListPublishedScheduleCyclesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  /** Only Cycles whose last day is on or after this day. */
+  from: Date;
+  tx?: TransactionContext;
+}
+
+/** A Cycle whose Schedule of the Ministry is published. */
+export interface PublishedScheduleCycleRow {
+  cycleId: CycleId;
+  cycleName: string;
+}
+
 export interface ScheduleServingStateRow {
   ministryId: string;
   cycleId: string;
@@ -330,6 +372,12 @@ export interface MinistryParticipationRepository {
   getById(input: GetParticipationInput): Promise<MinistryParticipation>;
   /** Holds the row until `tx` ends, so its state cannot change under the caller. */
   lockById(input: LockParticipationInput): Promise<MinistryParticipation>;
+  /**
+   * The Schedule lock of every Cycle of the Ministry that is not past, taken
+   * in Cycle id then participation id order: the same rows and order as
+   * `lockSchedule` per Cycle in Cycle id order.
+   */
+  lockMinistrySchedules(input: LockMinistrySchedulesInput): Promise<void>;
   /** Every participation of the (Ministry, Cycle), locked until commit. */
   lockSchedule(
     input: LockScheduleParticipationsInput,
@@ -337,7 +385,16 @@ export interface MinistryParticipationRepository {
   findByMinistryEvent(
     input: FindParticipationByMinistryEventInput,
   ): Promise<MinistryParticipation | null>;
+  /** The Ministry's participations in these Events, in one read. */
+  listByMinistryEvents(
+    input: ListParticipationsByMinistryEventsInput,
+  ): Promise<MinistryParticipation[]>;
   create(input: CreateParticipationInput): Promise<MinistryParticipation>;
+  /** One insert for every Event, in the order of `eventIds`; an Event whose participation
+   * already exists (created concurrently) is skipped and left out of the result. */
+  createMany(
+    input: CreateParticipationsInput,
+  ): Promise<MinistryParticipation[]>;
   listByEvent(
     input: ListParticipationsByEventInput,
   ): Promise<MinistryParticipation[]>;
@@ -362,6 +419,10 @@ export interface MinistryParticipationRepository {
   listInclusions(
     input: ListInclusionsInput,
   ): Promise<ParticipationEventTimeBlockInclusion[]>;
+  /** Every listed participation's inclusions in one read, in `listInclusions`'s order. */
+  listInclusionsByParticipations(
+    input: ListInclusionsByParticipationsInput,
+  ): Promise<ParticipationEventTimeBlockInclusion[]>;
   addInclusion(input: AddInclusionInput): Promise<void>;
   removeInclusion(input: RemoveInclusionInput): Promise<void>;
   touch(input: TouchParticipationInput): Promise<void>;
@@ -385,6 +446,10 @@ export interface MinistryParticipationRepository {
   listScheduleServingStates(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleServingStateRow[]>;
+  /** Cycles where every serving MinistryParticipation of the Ministry is published, earliest Cycle first, then id. */
+  listPublishedScheduleCycles(
+    input: ListPublishedScheduleCyclesInput,
+  ): Promise<PublishedScheduleCycleRow[]>;
   countScheduleLateMarks(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleCountRow[]>;

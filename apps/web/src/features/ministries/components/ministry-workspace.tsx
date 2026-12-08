@@ -1,15 +1,24 @@
 import { m } from '@church/i18n/messages';
-import { Link, Outlet, useRouterState } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { Link, Outlet } from '@tanstack/react-router';
+import { useRef } from 'react';
 import {
   MinistrySetupGuide,
   useMinistrySetupGuide,
 } from './ministry-setup-guide';
+import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { WorkspacePage } from '@/components/workspace-page';
+import {
+  WorkspaceIntroPanel,
+  WorkspacePage,
+} from '@/components/workspace-page';
+import type {
+  MinistryTab,
+  MinistryWorkspaceProps,
+} from '@/features/ministries/components/ministry-workspace.types';
+import { useMinistrySummary } from '@/features/ministries/ministry-members-queries';
 import { classifyMinistryReadError } from '@/features/ministries/ministry-name';
 import {
   useMinistry,
@@ -17,25 +26,18 @@ import {
 } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { cn } from '@/lib/utils';
+import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-
-type MinistryTabPath =
-  | '/app/ministries/$ministryId/operational'
-  | '/app/ministries/$ministryId/usual-setup'
-  | '/app/ministries/$ministryId/event-groups'
-  | '/app/ministries/$ministryId/settings';
-
-interface MinistryTab {
-  to: MinistryTabPath;
-  label: () => string;
-  adminOnly?: boolean;
-}
 
 /** Routed tabs, in the order #385 fixes; Settings is ChurchAdmin-only. */
 const MINISTRY_TABS: MinistryTab[] = [
   {
     to: '/app/ministries/$ministryId/operational',
     label: m.ministry_tab_structure,
+  },
+  {
+    to: '/app/ministries/$ministryId/members',
+    label: m.ministry_tab_members,
   },
   {
     to: '/app/ministries/$ministryId/usual-setup',
@@ -52,10 +54,6 @@ const MINISTRY_TABS: MinistryTab[] = [
   },
 ];
 
-interface MinistryWorkspaceProps {
-  ministryId: string;
-}
-
 /** Resolves the Ministry once for every tab; refusals replace the whole workspace. */
 export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const { isChurchAdmin } = useCallerCapabilities();
@@ -63,6 +61,7 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const [dismissedOpen, setGuideOpen, dismissGuide] = useMinistrySetupGuide();
   const sectors = useSectorList({ ministryId });
   const roles = useMinistryRoles({ ministryId });
+  const counts = useMinistrySummary({ ministryId }).data;
   // A Ministry with a Sector and a Role is already set up: nothing to guide.
   const isConfigured =
     (sectors.data?.sectors.length ?? 0) > 0 &&
@@ -72,14 +71,10 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const canGuide = !isConfigured && !isUndecided;
   const guideOpen = dismissedOpen && canGuide;
   const tabList = useRef<HTMLUListElement>(null);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Keeps the active tab on screen in a narrow, scrolling bar. Instant, never smooth.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on navigation and when admin-only tabs appear
-  useEffect(() => {
-    tabList.current
-      ?.querySelector('[data-status="active"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [pathname, ministryQuery.isSuccess, isChurchAdmin]);
+  useActiveTabInView({
+    tabList,
+    dependencies: [ministryQuery.isSuccess, isChurchAdmin],
+  });
 
   function reopenGuide() {
     try {
@@ -134,23 +129,70 @@ export function MinistryWorkspace({ ministryId }: MinistryWorkspaceProps) {
   const tabs = MINISTRY_TABS.filter((tab) => isChurchAdmin || !tab.adminOnly);
 
   return (
-    <WorkspacePage className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="font-semibold text-2xl tracking-[-0.02em] md:text-3xl">
-          {ministryQuery.data?.name}
-        </h1>
-        {canGuide && !guideOpen && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={reopenGuide}
-            className="mt-2 shrink-0 text-muted-foreground underline underline-offset-2 hover:text-foreground"
-          >
-            {m.ministry_setup_guide_open()}
-          </Button>
-        )}
-      </div>
+    <WorkspacePage>
+      <WorkspaceIntroPanel
+        title={ministryQuery.data?.name ?? ''}
+        description={m.ministry_workspace_description()}
+        aside={
+          counts ? (
+            <ul
+              aria-label={m.ministry_summary_label()}
+              className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end"
+            >
+              <li>
+                <HeaderStatChip
+                  testId="ministry-members-leaders-chip"
+                  label={m.people_stat_leaders()}
+                  value={counts.leaders}
+                />
+              </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-members-volunteers-chip"
+                  label={m.people_stat_volunteers()}
+                  value={counts.volunteers}
+                />
+              </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-sectors-chip"
+                  label={m.ministry_summary_sectors()}
+                  value={counts.sectors}
+                />
+              </li>
+              <li>
+                <HeaderStatChip
+                  testId="ministry-roles-chip"
+                  label={m.ministry_summary_roles()}
+                  value={counts.roles}
+                />
+              </li>
+              {/* Only a gap worth a glance: a Role nobody can be scheduled in. */}
+              {counts.rolesWithoutMembers > 0 && (
+                <li>
+                  <HeaderStatChip
+                    testId="ministry-roles-without-members-chip"
+                    label={m.ministry_summary_roles_without_members()}
+                    value={counts.rolesWithoutMembers}
+                  />
+                </li>
+              )}
+            </ul>
+          ) : undefined
+        }
+      />
+      {/* The intro panel is informational only; the guide's reopen lives in the body, above the tabs. */}
+      {canGuide && !guideOpen && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          onClick={reopenGuide}
+          className="self-start text-muted-foreground underline underline-offset-2 hover:text-foreground"
+        >
+          {m.ministry_setup_guide_open()}
+        </Button>
+      )}
       <MinistrySetupGuide open={guideOpen} onDismiss={dismissGuide} />
       <nav aria-label={m.ministry_tabs_label()}>
         <ul

@@ -76,19 +76,26 @@ describe('coming-soon placeholder routes', () => {
     expect(screen.queryByText(m.shell_not_serving())).not.toBeInTheDocument();
   });
 
-  it('keeps the public Church invitation route resolving beside the placeholder', async () => {
+  it('sends the removed /app/invitations to not-found while the recipient invitation routes still resolve', async () => {
+    signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
     const { router } = renderRoute({
       initialPath: '/app/invitations',
       churchTimezone: 'UTC',
     });
-    await screen.findByRole('status', { name: m.shell_route_loading() });
 
-    const paths = router
-      .matchRoutes('/invitations/church/abc')
-      .map((r) => r.routeId);
-    expect(paths).toContain('/invitations/church/$invitationId');
     expect(
-      router.matchRoutes('/app/invitations/ministry/abc').map((r) => r.routeId),
-    ).toContain('/app/invitations/ministry/$invitationId');
+      await screen.findByRole('heading', { name: m.shell_not_found_title() }),
+    ).toBeVisible();
+    const routeIds = (path: string) =>
+      router.matchRoutes(path).map((r) => r.routeId);
+    expect(routeIds('/invitations/church/abc')).toContain(
+      '/invitations/church/$invitationId',
+    );
+    expect(routeIds('/app/invitations/ministry/abc')).toContain(
+      '/app/invitations/ministry/$invitationId',
+    );
+    expect(routeIds('/app/invitations/church/abc/review')).toContain(
+      '/app/invitations/church/$invitationId/review',
+    );
   });
 });

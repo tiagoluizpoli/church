@@ -58,7 +58,7 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
       name: m.schedules_title({}, { locale: 'pt-BR' }),
     }),
   ).toBeVisible();
-  // Each row links both screens of its Schedule: Horários and Montar escala.
+  // Each row links both screens of its Schedule, one click each: Horários and Montar escala.
   const name = `${worship.name} · ${cycleName}`;
   const worshipSchedule = page.getByRole('link', {
     name: m.schedules_open_prepare_label({ name }, { locale: 'pt-BR' }),

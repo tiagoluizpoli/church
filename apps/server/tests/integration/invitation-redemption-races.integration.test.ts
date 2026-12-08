@@ -47,6 +47,7 @@ import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/b
 import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   seedTwoChurchIdentityFixture,
@@ -100,6 +101,7 @@ const redemptionManager = new DbRedemptionManager({
   unitOfWork: new DrizzleUnitOfWork({ db: raceDb }),
   verificationCodeRepository,
   failureLog: { record: () => {} },
+  availabilityOpener: buildDrizzleAvailabilityOpener({ db: raceDb }),
 });
 
 let fixture: TwoChurchIdentityFixture;

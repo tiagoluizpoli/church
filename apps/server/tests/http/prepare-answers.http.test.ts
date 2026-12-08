@@ -50,6 +50,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
@@ -94,6 +95,7 @@ beforeAll(async () => {
       cycleRepository: new DrizzleCycleRepository({ db }),
       ministryRepository,
       churchRepository: new DrizzleChurchRepository({ db }),
+      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: {} as never,
       unitOfWork,
       config: appConfig,
@@ -511,6 +513,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
     expect(header).toEqual({
       asked: 3,
       confirmed: 2,
+      remindable: 1,
       answerBy: '2026-08-20',
       remindAvailableAt: null,
       counts: { pending: 1, available: 1, unavailable: 1 },
@@ -627,6 +630,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
     expect(response.json()).toEqual({
       asked: 0,
       confirmed: 0,
+      remindable: 0,
       answerBy: null,
       remindAvailableAt: null,
       counts: { pending: 0, available: 0, unavailable: 0 },

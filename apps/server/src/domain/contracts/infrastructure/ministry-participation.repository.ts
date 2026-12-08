@@ -85,6 +85,8 @@ export interface ListParticipationsByMinistryInput {
   churchId: ChurchId;
   ministryId: MinistryId;
   state?: ParticipationState;
+  /** Only the participations in this Cycle's Events. */
+  cycleId?: CycleId;
   tx?: TransactionContext;
 }
 

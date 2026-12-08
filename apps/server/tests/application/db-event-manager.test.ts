@@ -120,6 +120,7 @@ function createRepos(): Repos {
     getById: vi.fn(async () => buildEvent()),
     listByIds: vi.fn(),
     getWithEventTimeBlocks: vi.fn(),
+    listWithEventTimeBlocks: vi.fn(),
     listByMinistry: vi.fn(async () => []),
     create: vi.fn(),
     updateStatus: vi.fn(async () => undefined),

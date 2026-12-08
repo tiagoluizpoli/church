@@ -169,6 +169,8 @@ export function createEventRepositoryFake() {
     getMinistryId: vi.fn<EventRepository['getMinistryId']>(),
     getById: vi.fn<EventRepository['getById']>(),
     getWithEventTimeBlocks: vi.fn<EventRepository['getWithEventTimeBlocks']>(),
+    listWithEventTimeBlocks:
+      vi.fn<EventRepository['listWithEventTimeBlocks']>(),
     listByMinistry: vi.fn<EventRepository['listByMinistry']>(),
     create: vi.fn<EventRepository['create']>(),
     updateStatus: vi.fn<EventRepository['updateStatus']>(),

@@ -531,6 +531,7 @@ export class DrizzleMinistryParticipationRepository
     if (input.state) {
       conditions.push(eq(ministryParticipation.state, input.state));
     }
+    if (input.cycleId) conditions.push(eq(event.cycleId, input.cycleId));
 
     const rows = await db
       .select(getTableColumns(ministryParticipation))

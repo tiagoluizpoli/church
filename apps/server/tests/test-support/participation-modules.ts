@@ -10,6 +10,7 @@ import { SchedulePublishedNotices } from '@/application/schedule-published-notic
 import type { IAssignmentLifecycle } from '@/domain/contracts/application/assignment-lifecycle';
 import type { IAssignmentProposalManager } from '@/domain/contracts/application/assignment-proposal-manager';
 import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
+import type { IParticipationReader } from '@/domain/contracts/application/participation-reader';
 import type { IPrepareManager } from '@/domain/contracts/application/prepare-manager';
 import type { IScheduleBuilderReader } from '@/domain/contracts/application/schedule-builder-reader';
 import type { ISchedulePublishedNotices } from '@/domain/contracts/application/schedule-published-notices';
@@ -67,6 +68,7 @@ export interface ParticipationModuleRepositories {
 }
 
 export interface ParticipationModules {
+  participationReader: IParticipationReader;
   prepareManager: IPrepareManager;
   usualSetupManager: IUsualSetupManager;
   scheduleBuilderReader: IScheduleBuilderReader;
@@ -174,6 +176,7 @@ export function buildParticipationModules(
     publishedNotices: schedulePublishedNotices,
   });
   return {
+    participationReader,
     prepareManager,
     usualSetupManager,
     scheduleBuilderReader,

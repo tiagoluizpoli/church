@@ -129,6 +129,18 @@ export class DbParticipationReader implements IParticipationReader {
       });
       for (const participation of created)
         byEvent.set(participation.eventId, participation);
+      // Created by a concurrent read between our read and our insert.
+      const raced = missing.filter((eventId) => !byEvent.has(eventId));
+      if (raced.length > 0) {
+        const others = await this.participationRepository.listByMinistryEvents({
+          churchId,
+          ministryId,
+          eventIds: raced,
+          tx,
+        });
+        for (const participation of others)
+          byEvent.set(participation.eventId, participation);
+      }
     }
     return eventIds.flatMap((eventId) => byEvent.get(eventId) ?? []);
   }

@@ -390,7 +390,8 @@ export interface MinistryParticipationRepository {
     input: ListParticipationsByMinistryEventsInput,
   ): Promise<MinistryParticipation[]>;
   create(input: CreateParticipationInput): Promise<MinistryParticipation>;
-  /** One insert for every Event; returns the rows in the order of `eventIds`. */
+  /** One insert for every Event, in the order of `eventIds`; an Event whose participation
+   * already exists (created concurrently) is skipped and left out of the result. */
   createMany(
     input: CreateParticipationsInput,
   ): Promise<MinistryParticipation[]>;

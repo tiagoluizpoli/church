@@ -1,7 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { event, eventTimeBlock, ministryParticipation } from '@church/db';
 import { fromDate } from '@church/time';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -11,6 +11,11 @@ import {
   it,
   vi,
 } from 'vitest';
+import { ChurchId, EventId, MinistryId } from '@/domain/branded-ids';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/infrastructure/repositories/drizzle-transaction-context';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildSector } from '@/seeds/builders/ministry';
@@ -47,9 +52,13 @@ const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = { decideManageMinistry: vi.fn() };
 
 let app: FastifyTypedInstance;
+let participationReader: ReturnType<
+  typeof createSchedulingManagers
+>['participationModules']['participationReader'];
 
 beforeAll(async () => {
   const managers = createSchedulingManagers();
+  participationReader = managers.participationModules.participationReader;
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -403,5 +412,73 @@ describe('GET /prepare/cycles/:cycleId/participation statements', () => {
       .from(ministryParticipation)
       .where(eq(ministryParticipation.ministryId, scope.ministryId));
     expect(participations).toHaveLength(6);
+  });
+});
+
+describe('create-on-read with two leaders at once', () => {
+  async function lockWaiters(): Promise<number> {
+    const { rows } = await schedulingTestDb.execute<{ waiting: number }>(
+      sql`select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    return rows[0]?.waiting ?? 0;
+  }
+
+  it('gives both the one participation when their reads create it at the same time', async () => {
+    const scope = await seedCycle();
+    const start = fromDate({ date: new Date('2026-09-13T12:00:00.000Z') });
+    const end = fromDate({ date: new Date('2026-09-13T14:00:00.000Z') });
+    const unplanned = await buildEvent({
+      db: schedulingTestDb,
+      churchId: scope.churchId,
+      cycleId: scope.cycleId,
+      title: 'Unplanned 13',
+      start,
+      end,
+      status: 'scheduled',
+    });
+    const input = {
+      churchId: ChurchId.from(scope.churchId),
+      ministryId: MinistryId.from(scope.ministryId),
+      eventIds: [EventId.from(unplanned.id)],
+    };
+
+    // Leader A creates it and holds the transaction open; leader B's insert
+    // then waits on the unique index until A commits.
+    let commitA = () => {};
+    let created = () => {};
+    const aCreated = new Promise<void>((resolve) => {
+      created = resolve;
+    });
+    const inTransaction = (
+      tx: Parameters<Parameters<typeof schedulingTestDb.transaction>[0]>[0],
+    ) => asTxContext(new DrizzleTransactionContext({ tx }));
+    const leaderA = schedulingTestDb.transaction(async (tx) => {
+      const rows = await participationReader.getOrCreateParticipations({
+        ...input,
+        tx: inTransaction(tx),
+      });
+      created();
+      await new Promise<void>((resolve) => {
+        commitA = resolve;
+      });
+      return rows;
+    });
+    await aCreated;
+    const leaderB = schedulingTestDb.transaction((tx) =>
+      participationReader.getOrCreateParticipations({
+        ...input,
+        tx: inTransaction(tx),
+      }),
+    );
+    await expect.poll(lockWaiters, { timeout: 10_000 }).toBeGreaterThan(0);
+    commitA();
+
+    const [rowsA, rowsB] = await Promise.all([leaderA, leaderB]);
+    expect(rowsB.map(({ id }) => id)).toEqual(rowsA.map(({ id }) => id));
+    const stored = await schedulingTestDb
+      .select({ id: ministryParticipation.id })
+      .from(ministryParticipation)
+      .where(eq(ministryParticipation.eventId, unplanned.id));
+    expect(stored).toHaveLength(1);
   });
 });

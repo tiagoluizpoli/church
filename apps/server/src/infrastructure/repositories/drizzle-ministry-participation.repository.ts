@@ -458,15 +458,22 @@ export class DrizzleMinistryParticipationRepository
     tx,
   }: CreateParticipationsInput): Promise<MinistryParticipation[]> {
     if (eventIds.length === 0) return [];
+    // Another request may create the same participation at the same moment
+    // (two leaders opening a new Schedule): skip it instead of failing.
     const rows = await getClient({ db: this.db, tx })
       .insert(ministryParticipation)
       .values(eventIds.map((eventId) => ({ churchId, ministryId, eventId })))
+      .onConflictDoNothing({
+        target: [
+          ministryParticipation.ministryId,
+          ministryParticipation.eventId,
+        ],
+      })
       .returning();
     const byEvent = new Map(rows.map((row) => [row.eventId, row]));
-    return eventIds.map((eventId) => {
+    return eventIds.flatMap((eventId) => {
       const row = byEvent.get(eventId);
-      if (!row) throw new Error('Ministry participation insert failed');
-      return mapMinistryParticipation(row);
+      return row ? [mapMinistryParticipation(row)] : [];
     });
   }
 

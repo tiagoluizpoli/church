@@ -220,7 +220,7 @@ Only 400 and 700 of Atkinson Hyperlegible are loaded, so the browser renders the
 
 The shell is a fixed sidebar plus a scrolling workspace on desktop, and a sticky header plus bottom tab bar on mobile. The switch happens at `768px` (`md`).
 
-- **Desktop sidebar:** 240px expanded, 64px collapsed, animated on a spring (`stiffness 300, damping 30`). The desktop top bar and the sidebar head are both 64px tall (`h-16`).
+- **Desktop sidebar:** 240px expanded, 64px collapsed, animated on a spring (`stiffness 300, damping 30`). The desktop top bar and the sidebar head are both 64px tall (`h-16`). The collapse toggle is the sidebar's own: a foot row under the nav, behind a top rule, with a panel icon (`PanelLeftClose` and "Recolher barra lateral" open; `PanelLeftOpen` alone on the rail, its name in a tooltip). It keeps that place in both states, and the top bar starts with the breadcrumbs at its left edge.
 - **Mobile chrome:** a 64px sticky top header (`z-40`, `sidebar/95` with backdrop blur) holding the church switcher, search and a menu button that opens the navigation in a `MobileDrawer`. There is no bottom tab bar. Toasts on mobile are offset 80px from the top so they clear the header.
 - **Workspace rhythm:** pages use `.workspace-page`, a single column whose sections are separated by `workspace-gap` (1rem). Page padding is responsive: `workspace-pad-x` is 1rem on mobile (a 16px phone gutter), 1.25rem from 768px, and 1.5rem from 1280px; `workspace-pad-y` is 1rem, then 1.25rem from 768px. Panels pad at `workspace-panel-pad` (1rem) or `workspace-panel-pad-lg` (1.25rem, then 1.5rem from 1280px).
 - **Section headers:** title and description stacked with a 0.5rem gap (`.workspace-section-header`); descriptions never run wider than 72ch.

@@ -33,6 +33,12 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import { CreateMinistryDialog } from '@/features/ministries/components/create-ministry-dialog';
+import type {
+  FilterBarProps,
+  MinistryListPageProps,
+  MinistryRow,
+  StatusFilter,
+} from '@/features/ministries/components/ministry-list-page.types';
 import {
   type MinistryDirectoryFilters,
   useMinistryDirectory,
@@ -41,16 +47,6 @@ import { cn } from '@/lib/utils';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { pluralMessage } from '@/shared/utils/plural';
-
-interface MinistryRow {
-  id: string;
-  name: string;
-  sectorCount: number;
-  roleCount: number;
-  needsReview: boolean;
-}
-
-type StatusFilter = NonNullable<MinistryDirectoryFilters['status']>;
 
 function ministryColumns(): DataTableColumn[] {
   return [
@@ -106,11 +102,6 @@ function MinistryAction({ needsReview, id, name }: MinistryRow) {
       ) : null}
     </RowActions>
   );
-}
-
-interface FilterBarProps {
-  filters: MinistryDirectoryFilters;
-  onChange: (filters: MinistryDirectoryFilters) => void;
 }
 
 function statusLabel(status: StatusFilter) {
@@ -177,11 +168,6 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
       </div>
     </form>
   );
-}
-
-interface MinistryListPageProps {
-  filters: MinistryDirectoryFilters;
-  onFiltersChange: (filters: MinistryDirectoryFilters) => void;
 }
 
 /** The caller's active Ministries, filtered, counted and paged by the server; never auto-opens a single row. */

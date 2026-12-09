@@ -1,121 +1,106 @@
-// PROTOTYPE, throwaway (#1499). Layout 3, Card wall: one card per service and
-// date, packed 4 across on a landscape page (a month of Sundays in one row),
-// left to right, row after row. A card taller
-// than a page is cut into pieces that fit.
+// PROTOTYPE, throwaway (#1499). Layout 3, Card wall: one card per service in
+// date order, packed `across` a row, left to right, row after row. A card
+// heads with its date and whole time block; a block with several Shifts
+// shows each under the same time tag. A card taller than a page is cut into
+// pieces that fit, each keeping the card's head.
 #import "common.typ": *
 #show: setup
 
-#let quiet = 0.5pt + mut
-#let across = 4
-#let gutter = 9pt
+#let across = 5
+#let gutter = 7pt
+#let gap = 6pt
 
 // `only` (si, names): just that Shift and those Sectors, a piece of a card too tall for a page.
-#let card(svc, ev, only: none) = {
-  let multi = svc.shifts.len() > 1
+#let card(s, only: none) = {
   let rows = ()
-  let b = if not ev.cancelled { ev.timeBlocks.at(svc.bi) }
-  if ev.cancelled or b.cancelled {
-    rows.push(block(width: 100%, fill: des-bg, inset: 8pt, align(center, text(size: 9pt, weight: "bold", fill: des, if ev.cancelled { t.noService } else { t.cancelled }))))
+  if s.cancelled != none {
+    rows.push(block(width: 100%, fill: des-bg, inset: 6pt, align(center, text(size: 8.5pt, weight: "bold", fill: des, s.cancelled))))
   } else {
-    for (si, s) in b.shifts.enumerate() {
+    let multi = s.shifts.len() > 1
+    for (si, sh) in s.shifts.enumerate() {
       if only != none and si != only.si { continue }
-      let secs = s.sectors.filter(sec => only == none or sec.name in only.names).map(sec => {
+      let secs = sh.sectors.filter(sec => only == none or sec.name in only.names).map(sec => {
         let roles = sec.people.map(p => p.role).dedup()
         let body = ()
         if part.singleSector == none {
-          body.push(block(width: 100%, fill: tint(sec.paletteIndex), inset: (x: 6pt, y: 3pt), text(weight: "bold", fill: colour(sec.paletteIndex), sec.name)))
+          body.push(block(width: 100%, fill: tint(sec.paletteIndex), inset: (x: 5pt, y: 2pt), text(weight: "bold", fill: colour(sec.paletteIndex), sec.name)))
         }
-        body.push(pad(x: 6pt, if part.singleRole != none { names(sec.people) } else {
-          stack(spacing: 5pt, ..roles.map(r => stack(spacing: 2.5pt, role-caption(r), names(sec.people.filter(p => p.role == r)))))
+        body.push(pad(x: 5pt, if part.singleRole != none { names(sec.people) } else {
+          stack(spacing: 4pt, ..roles.map(r => stack(spacing: 2pt, role-caption(r), names(sec.people.filter(p => p.role == r)))))
         }))
-        stack(spacing: 4pt, ..body)
+        stack(spacing: 3pt, ..body)
       })
-      let content = stack(spacing: 7pt, ..secs)
-      rows.push(if multi {
-        stack(block(width: 100%, fill: shift-fill, inset: (x: 7pt, y: 3pt), shift-text(s)), pad(y: 6pt, content))
-      } else { pad(y: 6pt, content) })
+      let content = stack(spacing: 5pt, ..secs)
+      rows.push(pad(y: 4pt, if multi { stack(spacing: 4pt, pad(x: 5pt, chip(sh)), content) } else { content }))
     }
   }
-  let when = {
-    text(size: 6.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
-    h(4pt)
-    text(size: 10pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
+  let head = {
+    when(s)
     h(1fr)
-    text(size: 7.5pt, weight: "bold", fill: pri, svc.name.split(" · ").last())
+    if s.start != "" { text(size: 7.5pt, weight: "bold", fill: pri, span(s)) }
+    if s.title != none { linebreak(); text(size: 7.5pt, weight: "bold", s.title) }
   }
-  row-mark(svc.name)
+  row-mark(s.day)
   stack(
-    block(width: 100%, fill: acc, inset: (x: 7pt, y: 5pt), stroke: (bottom: 0.75pt + bd), when),
-    ..rows.enumerate().map(((i, r)) => if i == 0 { (r,) } else { (line(length: 100%, stroke: 1.6pt + pri), r) }).flatten(),
+    block(width: 100%, fill: acc, inset: (x: 5pt, y: 4pt), stroke: (bottom: 0.75pt + bd), head),
+    ..rows.enumerate().map(((i, r)) => if i == 0 { (r,) } else { (line(length: 100%, stroke: 0.6pt + bd), r) }).flatten(),
   )
 }
 
 #let col-width = (usable-width - (across - 1) * gutter) / across
-#let gap = 8pt
 #let framed(c, breakable: false) = block(width: 100%, stroke: 0.75pt + bd, radius: 6pt, clip: true, fill: white, breakable: breakable, c)
-#let group-bar(name) = block(width: 100%, fill: pri, radius: 6pt, inset: (x: 9pt, y: 6pt), bar(name))
 
 // Packed by hand, measuring every card: cards go left to right, row after
-// row; a card that no longer fits starts a new page, the group's bar
-// repeated over it. Typst's own columns squeeze a card into a too-short
-// region at a page bottom. A card taller than a page gets pages of its own.
+// row; a card that no longer fits starts a new page. Typst's own columns
+// squeeze a card into a too-short region at a page bottom.
 #context {
-  let bar-h = measure(block(width: usable-width, group-bar("X"))).height + gap
+  let fits(c) = measure(block(width: col-width, framed(c))).height <= usable-height
+  // A card too tall for a page is cut: per Shift, then per run of Sectors that fits.
+  let pieces(s) = {
+    let whole = card(s)
+    if s.cancelled != none or fits(whole) { return (whole,) }
+    let out = ()
+    for (si, sh) in s.shifts.enumerate() {
+      let names = ()
+      for sec in sh.sectors {
+        let more = names + (sec.name,)
+        if names.len() > 0 and not fits(card(s, only: (si: si, names: more))) {
+          out.push(card(s, only: (si: si, names: names)))
+          names = (sec.name,)
+        } else { names = more }
+      }
+      out.push(card(s, only: (si: si, names: names)))
+    }
+    out
+  }
+  let cards = sittings.map(pieces).flatten()
   let pages = ()
   let page = ()
   let used = 0pt
-  for g in services.map(s => s.group).dedup() {
-    // A card too tall for a page is cut into pieces: per Shift, then per run
-    // of Sectors that fits; each piece keeps the date header.
-    let fits(c) = measure(block(width: col-width, framed(c))).height + bar-h <= usable-height
-    let pieces(svc, ev) = {
-      let whole = card(svc, ev)
-      if ev.cancelled or ev.timeBlocks.at(svc.bi).cancelled or fits(whole) { return (whole,) }
-      let out = ()
-      for (si, s) in ev.timeBlocks.at(svc.bi).shifts.enumerate() {
-        let names = ()
-        for sec in s.sectors {
-          let more = names + (sec.name,)
-          if names.len() > 0 and not fits(card(svc, ev, only: (si: si, names: more))) {
-            out.push(card(svc, ev, only: (si: si, names: names)))
-            names = (sec.name,)
-          } else { names = more }
-        }
-        out.push(card(svc, ev, only: (si: si, names: names)))
+  let cols = ((),) * across
+  let heights = (0pt,) * across
+  // `none` closes the last row
+  for c in cards + (none,) {
+    let h = if c != none { measure(block(width: col-width, framed(c))).height } else { 0pt }
+    let i = calc.rem(cols.map(col => col.len()).sum(), across)
+    let overflow = c != none and used + heights.at(i) + h > usable-height
+    if c == none or overflow {
+      if heights.any(x => x > 0pt) {
+        page.push(grid(columns: (1fr,) * across, column-gutter: gutter, ..cols.map(col => stack(spacing: gap, ..col))))
+        used += calc.max(..heights) + gap
       }
-      out
-    }
-    let cards = services.filter(s => s.group == g).map(svc => svc.events.map(ev => pieces(svc, ev))).flatten()
-    let cols = ((),) * across
-    let heights = (0pt,) * across
-    // `none` closes the group's last section
-    for c in cards + (none,) {
-      let h = if c != none { measure(block(width: col-width, framed(c))).height } else { 0pt }
-      let tall = c != none and h + bar-h > usable-height
-      // left to right, then the next row: cards keep their reading order
-      let i = calc.rem(cols.map(col => col.len()).sum(), across)
-      let overflow = c != none and not tall and used + bar-h + heights.at(i) + h > usable-height
-      if c == none or tall or overflow {
-        if heights.any(x => x > 0pt) {
-          page.push(group-bar(g))
-          page.push(grid(columns: (1fr,) * across, column-gutter: gutter, ..cols.map(col => stack(spacing: gap, ..col))))
-          used += bar-h + calc.max(..heights) + gap
-        }
-        cols = ((),) * across
-        heights = (0pt,) * across
-        i = 0
-        if tall or overflow {
-          if page.len() > 0 { pages.push(page) }
-          page = ()
-          used = 0pt
-        }
-        // too tall for any page: pages of its own, breaking between rows
-        if tall { pages.push((group-bar(g), framed(c, breakable: true))) }
-        if c == none or tall { continue }
+      cols = ((),) * across
+      heights = (0pt,) * across
+      i = 0
+      if overflow and used + h > usable-height {
+        if page.len() > 0 { pages.push(page) }
+        page = ()
+        used = 0pt
       }
-      cols.at(i).push(framed(c))
-      heights.at(i) += h + gap
+      if c == none { continue }
     }
+    cols.at(i).push(framed(c))
+    heights.at(i) += h + gap
   }
   if page.len() > 0 { pages.push(page) }
   for (pi, p) in pages.enumerate() {

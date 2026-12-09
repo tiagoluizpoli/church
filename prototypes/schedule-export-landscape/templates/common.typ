@@ -35,19 +35,14 @@
 #let weekday(v) = day(v).split(" ").first()
 #let date(v) = day(v).split(" ").slice(1).join(" ")
 
-// What this image shows: the blocks with a row on the page, "(cont.)" when
-// the block started on an earlier page. Every row carries `row-mark`.
-#let row-mark(name) = [#metadata(name) <blk-row>]
+// What this image shows: the first and last date with a row on the page.
+// Every row carries `row-mark` with its ISO date.
+#let row-mark(iso) = [#metadata(iso) <blk-row>]
 #let shows() = context {
   let pg = here().page()
-  let marks = query(<blk-row>)
-  let names = ()
-  for m in marks.filter(m => m.location().page() == pg) {
-    let first = marks.find(x => x.value == m.value).location().page()
-    let label = if first < pg { m.value + " (cont.)" } else { m.value }
-    if label not in names { names.push(label) }
-  }
-  names.join("  ·  ")
+  let days = query(<blk-row>).filter(m => m.location().page() == pg).map(m => m.value).dedup().sorted()
+  if days.len() == 0 { return }
+  if days.len() == 1 { day(days.first()) } else { day(days.first()) + " – " + day(days.last()) }
 }
 
 #let header = context {
@@ -100,44 +95,64 @@
 #let bar(body) = text(size: 10pt, weight: "bold", fill: on-pri, body)
 // Only the time span: a Shift's own name ("1º turno") adds nothing the times do not say.
 #let shift-label(s) = time(s.startTime) + "–" + time(s.endTime)
-// A Shift's own bar: where it starts is plain, and the next Shift's bar is the split.
-#let shift-fill = color.mix((pri, 16%), (white, 84%))
-#let shift-text(s) = text(weight: "bold", fill: pri, shift-label(s))
 
-// A service: one time block of the Events of a group (or one special Event),
-// with its shape, the union of every date's Shifts, Sectors and Roles.
-#let services = {
+// A sitting: one Event's time block on its date (or a cancelled Event), the
+// unit every layout lists in date and time order, whatever its Event group.
+// A one-off Event (its title used once in the export) is named; a regular
+// service is known by its day and time.
+#let sittings = {
+  let evs = part.groups.map(g => g.events).flatten()
+  let titles = evs.map(ev => ev.title)
   let out = ()
-  for g in part.groups {
-    let gname = if g.name == none { t.catchAll } else { g.name }
-    let live = g.events.filter(ev => not ev.cancelled)
-    if live.len() == 0 { continue }
-    let chunks = if g.kind == "group" { (g.events,) } else { live.map(ev => (ev,)) }
-    for evs in chunks {
-      let first = evs.filter(ev => not ev.cancelled).first()
-      for (bi, b) in first.timeBlocks.enumerate() {
-        let shifts = b.shifts.enumerate().map(((si, s)) => {
-          let secs = evs.filter(ev => not ev.cancelled and not ev.timeBlocks.at(bi).cancelled)
-            .map(ev => ev.timeBlocks.at(bi).shifts.at(si).sectors).flatten()
-          let sectors = secs.map(x => (name: x.name, paletteIndex: x.paletteIndex)).dedup(key: x => x.name).sorted(key: x => x.paletteIndex)
-          sectors = sectors.map(sec => (..sec, roles: secs.filter(x => x.name == sec.name).map(x => x.people.map(p => p.role)).flatten().dedup()))
-          (shift: s, sectors: sectors)
-        })
-        let when = if b.label != none { b.label } else if shifts.len() > 1 { time(b.shifts.first().startTime) } else { time(b.shifts.first().startTime) }
-        let name = if g.kind == "group" { gname + " · " + when } else { first.title + " · " + day(first.startDay) + " · " + when }
-        out.push((name: name, group: gname, events: evs, bi: bi, shifts: shifts, special: g.kind != "group"))
+  for ev in evs {
+    let title = if titles.filter(x => x == ev.title).len() == 1 { ev.title } else { none }
+    if ev.cancelled or ev.timeBlocks.len() == 0 {
+      out.push((day: ev.startDay, start: "", end: "", title: title, cancelled: t.noService, shifts: ()))
+    } else {
+      for b in ev.timeBlocks {
+        out.push((day: ev.startDay, start: b.shifts.first().startTime, end: b.shifts.last().endTime, title: title,
+          cancelled: if b.cancelled { t.cancelled } else { none }, shifts: if b.cancelled { () } else { b.shifts }))
       }
     }
   }
-  out
+  out.sorted(key: s => s.day + s.start)
 }
+#let span(s) = time(s.start) + "–" + time(s.end)
 
-// The people of one Sector and Role in one service on one date, or a mark.
-#let cell(svc, ev, si, sector, role) = {
-  if ev.cancelled { return (cancelled: t.noService) }
-  let b = ev.timeBlocks.at(svc.bi)
-  if b.cancelled { return (cancelled: t.cancelled) }
-  let secs = b.shifts.at(si).sectors.filter(x => x.name == sector)
-  if secs.len() == 0 { return (people: ()) }
-  (people: secs.first().people.filter(p => role == none or p.role == role))
+// Every Sector (in palette order) with the Roles seen in it, over some sittings.
+#let shape(sits) = {
+  let secs = sits.map(s => s.shifts.map(sh => sh.sectors)).flatten()
+  let found = secs.map(x => (name: x.name, paletteIndex: x.paletteIndex)).dedup(key: x => x.name).sorted(key: x => x.paletteIndex)
+  found.map(sec => (..sec, roles: secs.filter(x => x.name == sec.name).map(x => x.people.map(p => p.role)).flatten().dedup()))
+}
+#let people(sh, sector, role) = {
+  let x = sh.sectors.filter(sec => sec.name == sector)
+  if x.len() == 0 { () } else { x.first().people.filter(p => role == none or p.role == role) }
+}
+#let names-or-dash(ps) = if ps.len() == 0 { text(fill: mfg, "—") } else { names(ps) }
+
+// The date, then the whole time block (and a one-off Event's name).
+#let when(s) = {
+  let c = s.cancelled != none
+  text(size: 6.5pt, weight: "bold", fill: if c { des } else { mfg }, upper(weekday(s.day)))
+  h(3pt)
+  text(size: 10pt, weight: "bold", fill: if c { des } else { fg }, date(s.day))
+}
+#let when-detail(s) = {
+  if s.start != "" { text(size: 7.5pt, weight: "bold", fill: pri, span(s)) }
+  if s.title != none {
+    if s.start != "" { linebreak() }
+    text(size: 7.5pt, weight: "bold", s.title)
+  }
+}
+// Every Shift of a time block wears the same tag: none looks like a break.
+#let chip(sh) = box(stroke: 0.8pt + pri, radius: 3pt, inset: (x: 4pt, y: 1.5pt),
+  text(size: 6.5pt, weight: "bold", fill: pri, shift-label(sh)))
+
+// One Sector (and Role) of one sitting: the names, under each Shift's tag
+// when the time block has more than one.
+#let shift-names(s, sector, role) = {
+  if s.shifts.len() == 1 { names-or-dash(people(s.shifts.first(), sector, role)) } else {
+    stack(spacing: 4pt, ..s.shifts.map(sh => stack(spacing: 2.5pt, chip(sh), names-or-dash(people(sh, sector, role)))))
+  }
 }

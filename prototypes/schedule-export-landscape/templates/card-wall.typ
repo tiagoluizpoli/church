@@ -1,12 +1,12 @@
 // PROTOTYPE, throwaway (#1499). Layout 3, Card wall: one card per service and
-// date, packed into columns on a landscape page (4 across for a one-Sector
-// Ministry, 3 otherwise), left to right, row after row. A card taller
+// date, packed 4 across on a landscape page (a month of Sundays in one row),
+// left to right, row after row. A card taller
 // than a page is cut into pieces that fit.
 #import "common.typ": *
 #show: setup
 
 #let quiet = 0.5pt + mut
-#let across = if part.singleSector == none { 3 } else { 4 }
+#let across = 4
 #let gutter = 9pt
 
 // `only` (si, names): just that Shift and those Sectors, a piece of a card too tall for a page.

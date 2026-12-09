@@ -98,7 +98,8 @@
 }
 #let role-caption(r) = text(size: 9pt, fill: mfg, r)
 #let bar(body) = text(size: 13pt, weight: "bold", fill: on-pri, body)
-#let shift-label(s) = (if s.label != none { s.label + " · " }) + time(s.startTime) + "–" + time(s.endTime)
+// Only the time span: a Shift's own name ("1º turno") adds nothing the times do not say.
+#let shift-label(s) = time(s.startTime) + "–" + time(s.endTime)
 
 // A service: one time block of the Events of a group (or one special Event),
 // with its shape, the union of every date's Shifts, Sectors and Roles.
@@ -121,7 +122,7 @@
         })
         let when = if b.label != none { b.label } else if shifts.len() > 1 { time(b.shifts.first().startTime) } else { time(b.shifts.first().startTime) }
         let name = if g.kind == "group" { gname + " · " + when } else { first.title + " · " + day(first.startDay) + " · " + when }
-        out.push((name: name, group: gname, events: evs, bi: bi, shifts: shifts))
+        out.push((name: name, group: gname, events: evs, bi: bi, shifts: shifts, special: g.kind != "group"))
       }
     }
   }

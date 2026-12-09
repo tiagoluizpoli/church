@@ -30,8 +30,8 @@
         }))
         stack(spacing: 3pt, ..body)
       })
-      let content = stack(spacing: 5pt, ..secs)
-      rows.push(pad(y: 4pt, if multi { stack(spacing: 4pt, pad(x: 5pt, chip(sh)), content) } else { content }))
+      let content = stack(spacing: 6pt, ..secs)
+      rows.push(if multi { pad(x: 4pt, y: 4pt, shift-box(sh, content)) } else { pad(y: 5pt, content) })
     }
   }
   let head = {

@@ -33,10 +33,7 @@
 #for sits in chunks {
   let secs = shape(sits.filter(s => s.cancelled == none))
   if secs.len() == 0 { continue }
-  // `keep`: an empty 0pt column whose one cell spans a Sector's rows, so a
-  // Sector never breaks across images and loses its name
-  let keep = sectored and roled
-  let lead = (if keep { (0pt,) } else { () }) + (if sectored or roled { (86pt,) } else { () })
+  let lead = if sectored or roled { (86pt,) } else { () }
   let columns = lead + sits.map(s => if s.cancelled != none { 40pt } else { 1fr })
   let rows = secs.map(sec => if roled { sec.roles.len() } else { 1 }).sum()
   let head(s) = if s.cancelled != none {
@@ -52,12 +49,12 @@
     let roles = if roled { sec.roles } else { (none,) }
     for (ri, role) in roles.enumerate() {
       let top = if ki == 0 and ri == 0 { none } else if ri == 0 { sector-edge } else { quiet }
-      if keep and ri == 0 { cells.push(table.cell(rowspan: roles.len(), inset: 0pt, stroke: (top: top), [])) }
       if sectored or roled {
-        // Sector on its first Role's row, each Role under it, all in the Sector's tint
+        // the Sector on every one of its Role rows, so a Sector may break
+        // between images and still name every row
         cells.push(table.cell(fill: tint(sec.paletteIndex), stroke: (top: top), {
-          if sectored and ri == 0 { text(weight: "bold", fill: colour(sec.paletteIndex), sec.name) }
-          if sectored and ri == 0 and roled { linebreak() }
+          if sectored { text(weight: "bold", fill: colour(sec.paletteIndex), sec.name) }
+          if sectored and roled { linebreak() }
           if roled { role-caption(role) }
         }))
       }
@@ -76,5 +73,5 @@
     }
   }
   block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: 100%, fill: white, spacing: 9pt,
-    table(columns: columns, inset: (x: 5pt, y: 3pt), stroke: none, header, ..cells))
+    table(columns: columns, inset: (x: 5pt, y: 5pt), stroke: none, header, ..cells))
 }

@@ -85,7 +85,7 @@
 // tight and the gap between people wider, so where each name starts is plain.
 #let names(people) = {
   set par(leading: 0.3em)
-  stack(spacing: 3.5pt, ..people.map(p => grid(
+  stack(spacing: 4.5pt, ..people.map(p => grid(
     columns: (8pt, 1fr),
     text(weight: "bold", fill: pri, "•"),
     if p.name == none { text(fill: mfg, t.emptySpot) } else { text(weight: "bold", p.name) },
@@ -145,14 +145,17 @@
     text(size: 7.5pt, weight: "bold", s.title)
   }
 }
-// Every Shift of a time block wears the same tag: none looks like a break.
-#let chip(sh) = box(stroke: 0.8pt + pri, radius: 3pt, inset: (x: 4pt, y: 1.5pt),
-  text(size: 6.5pt, weight: "bold", fill: pri, shift-label(sh)))
+// A Shift's people sit in their own soft box, its time in the top corner:
+// every Shift of a time block looks the same, and where each starts and
+// ends is plain.
+#let shift-time(sh) = text(size: 7pt, weight: "bold", fill: pri, shift-label(sh))
+#let shift-box(sh, body) = block(width: 100%, fill: oklch(97.6%, 0.006, 245deg), stroke: 0.6pt + bd, radius: 4pt,
+  inset: (x: 5pt, top: 4pt, bottom: 5pt), stack(spacing: 4pt, shift-time(sh), body))
 
 // One Sector (and Role) of one sitting: the names, under each Shift's tag
 // when the time block has more than one.
 #let shift-names(s, sector, role) = {
   if s.shifts.len() == 1 { names-or-dash(people(s.shifts.first(), sector, role)) } else {
-    stack(spacing: 4pt, ..s.shifts.map(sh => stack(spacing: 2.5pt, chip(sh), names-or-dash(people(sh, sector, role)))))
+    stack(spacing: 5pt, ..s.shifts.map(sh => shift-box(sh, names-or-dash(people(sh, sector, role)))))
   }
 }

@@ -49,8 +49,9 @@
     let n = s.shifts.len()
     cells.push(date-cell(n, if multi and n == 1 { 2 } else { 1 }))
     for (si, sh) in s.shifts.enumerate() {
-      let row-top = if si == 0 { top } else { quiet }
-      if n > 1 { cells.push(table.cell(fill: acc, stroke: (top: row-top), chip(sh))) }
+      // a Shift's row is set apart from the next by a clear line
+      let row-top = if si == 0 { top } else { 0.9pt + bd }
+      if n > 1 { cells.push(table.cell(fill: oklch(97.6%, 0.006, 245deg), stroke: (top: row-top), shift-time(sh))) }
       for u in chunk {
         let body = if u.role != none or part.singleRole != none {
           names-or-dash(people(sh, u.sector.name, u.role))
@@ -65,5 +66,5 @@
     }
   }
   block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: 100%, fill: white, spacing: 9pt,
-    table(columns: columns, inset: (x: 5pt, y: 3pt), stroke: none, header, ..cells))
+    table(columns: columns, inset: (x: 5pt, y: 5pt), stroke: none, header, ..cells))
 }

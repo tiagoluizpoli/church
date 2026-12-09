@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway (#1499). Layout 1, Dates across (Datas nas colunas):
 // one block per service; Sector › Role › names down the left, dates across,
-// Shifts as time bands; a cancelled date is one narrow red strip. Sector and
+// each Shift under its own time bar, repeated on a new page; a cancelled date is one narrow red strip. Sector and
 // Role share one narrow column, so the dates get the width.
 #import "common.typ": *
 #show: setup
@@ -16,17 +16,20 @@
   // Few dates leave width to spare: Sector and Role get a column each, one
   // line a row. Otherwise they share one narrow column and the dates get the width.
   let split = sectored and roled and svc.events.len() <= 2
-  let lead = (if multi { (30pt,) } else { () }) + (if split { (112pt, 84pt) } else if sectored or roled { (92pt,) } else { () })
+  // `keep`: an empty 0pt column whose one cell spans a Sector's rows, so a
+  // Sector never breaks across images and loses its name
+  let keep = not split and sectored and roled
+  let lead = (if keep { (0pt,) } else { () }) + (if split { (112pt, 84pt) } else if sectored or roled { (92pt,) } else { () })
   let columns = lead + svc.events.map(ev => if ev.cancelled { 48pt } else { 1fr })
   let cols = columns.len()
   let rows = svc.shifts.map(s => s.sectors.map(sec => if roled { sec.roles.len() } else { 1 }).sum()).sum()
   let head-date(ev) = if ev.cancelled {
     table.cell(fill: des-bg, stroke: (left: sector-edge), inset: (x: 2pt, y: 4.5pt), align: center,
-      text(weight: "bold", fill: des, { text(size: 9pt, upper(weekday(ev.startDay))); linebreak(); text(size: 10.5pt, date(ev.startDay)) }))
+      text(weight: "bold", fill: des, { text(size: 8pt, upper(weekday(ev.startDay))); linebreak(); text(size: 9.5pt, date(ev.startDay)) }))
   } else { table.cell(fill: acc, stroke: (left: sector-edge), {
-    text(size: 9.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
+    text(size: 8.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
     h(4pt)
-    text(size: 13pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
+    text(size: 12pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
   }) }
   let header = table.header(repeat: true,
     table.cell(colspan: cols, fill: pri, inset: (x: 9pt, y: 6pt), bar(svc.name)),
@@ -42,9 +45,10 @@
       for (ri, role) in roles.enumerate() {
         let top = if ki == 0 and ri == 0 { if si > 0 { edge } else { none } } else if ri == 0 { sector-edge } else { quiet }
         if multi and ki == 0 and ri == 0 {
-          cells.push(table.cell(rowspan: shift-rows, breakable: true, fill: pri, stroke: (top: top), align: center + horizon,
-            rotate(-90deg, reflow: true, text(size: 11pt, weight: "bold", fill: on-pri, shift-label(s.shift)))))
+          cells.push(table.header(level: 2, repeat: true,
+            table.cell(colspan: cols, fill: shift-fill, stroke: (top: if si > 0 { edge } else { none }), inset: (x: 9pt, y: 4pt), shift-text(s.shift))))
         }
+        if keep and ri == 0 { cells.push(table.cell(rowspan: roles.len(), inset: 0pt, stroke: (top: top), [])) }
         if split {
           if ri == 0 {
             cells.push(table.cell(rowspan: roles.len(), fill: tint(sec.paletteIndex), stroke: (top: top),
@@ -63,10 +67,11 @@
           let c = cell(svc, ev, si, sec.name, role)
           if "cancelled" in c {
             if ev.cancelled {
-              if row == 0 {
-                cells.push(table.cell(rowspan: rows, breakable: true, fill: des-bg, stroke: (left: sector-edge), inset: 2pt, align: center + horizon,
+              // one strip per Shift: a Shift's time bar cuts across it
+              if ki == 0 and ri == 0 {
+                cells.push(table.cell(rowspan: shift-rows, breakable: true, fill: des-bg, stroke: (left: sector-edge), inset: 2pt, align: center + horizon,
                   // upright, one word a line: sideways text would set the block's height
-                  { row-mark(svc.name); text(size: 10.5pt, weight: "bold", fill: des, c.cancelled.split(" ").map(w => [#w]).join(linebreak())) }))
+                  { row-mark(svc.name); text(size: 9.5pt, weight: "bold", fill: des, c.cancelled.split(" ").map(w => [#w]).join(linebreak())) }))
               }
             } else {
               cells.push(table.cell(fill: des-bg, stroke: (top: top, left: sector-edge), { row-mark(svc.name); text(weight: "bold", fill: des, c.cancelled) }))

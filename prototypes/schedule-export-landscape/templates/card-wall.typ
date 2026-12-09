@@ -15,7 +15,7 @@
   let rows = ()
   let b = if not ev.cancelled { ev.timeBlocks.at(svc.bi) }
   if ev.cancelled or b.cancelled {
-    rows.push(block(width: 100%, fill: des-bg, inset: 8pt, align(center, text(size: 12pt, weight: "bold", fill: des, if ev.cancelled { t.noService } else { t.cancelled }))))
+    rows.push(block(width: 100%, fill: des-bg, inset: 8pt, align(center, text(size: 11pt, weight: "bold", fill: des, if ev.cancelled { t.noService } else { t.cancelled }))))
   } else {
     for (si, s) in b.shifts.enumerate() {
       if only != none and si != only.si { continue }
@@ -32,18 +32,16 @@
       })
       let content = stack(spacing: 7pt, ..secs)
       rows.push(if multi {
-        grid(columns: (24pt, 1fr), column-gutter: 0pt,
-          grid.cell(fill: pri, align: center + horizon, inset: 3pt, rotate(-90deg, reflow: true, text(size: 10.5pt, weight: "bold", fill: on-pri, shift-label(s)))),
-          pad(y: 6pt, content))
+        stack(block(width: 100%, fill: shift-fill, inset: (x: 7pt, y: 3pt), shift-text(s)), pad(y: 6pt, content))
       } else { pad(y: 6pt, content) })
     }
   }
   let when = {
-    text(size: 9.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
+    text(size: 8.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
     h(4pt)
-    text(size: 13pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
+    text(size: 12pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
     h(1fr)
-    text(size: 10.5pt, weight: "bold", fill: pri, svc.name.split(" · ").last())
+    text(size: 9.5pt, weight: "bold", fill: pri, svc.name.split(" · ").last())
   }
   row-mark(svc.name)
   stack(

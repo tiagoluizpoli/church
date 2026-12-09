@@ -25,6 +25,16 @@
       "matchManagers": ["github-actions"],
       "automerge": false,
       "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "TypeScript 7 drops the compiler API our tooling/validation guards use; hold 6 until they are ported",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "lucide-react 1.0 removed the brand icons the Social Links use; hold 0.x until they get another source",
+      "matchPackageNames": ["lucide-react"],
+      "allowedVersions": "<1"
     }
   ]
 }

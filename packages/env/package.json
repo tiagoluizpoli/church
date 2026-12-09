@@ -20,7 +20,7 @@
   "devDependencies": {
     "@church/config": "workspace:*",
     "@types/bun": "catalog:",
-    "typescript": "^7.0.0",
+    "typescript": "^5",
     "vitest": "catalog:"
   },
   "scripts": {

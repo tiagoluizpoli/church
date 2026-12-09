@@ -8,6 +8,27 @@
 #let quiet = 0.5pt + mut
 #let sector-edge = 0.9pt + bd
 #let edge = 1.6pt + pri
+// PROTOTYPE: the Shift separator's look, picked with --input shiftStyle (bar, tab, heading, band)
+#let shift-style = sys.inputs.at("shiftStyle", default: "bar")
+#let gap = 7pt + oklch(99.2%, 0.002, 220deg)
+#let shift-row(s, cols, si) = {
+  let label = shift-label(s)
+  if shift-style == "tab" {
+    // a firm accent rule across the table, the time in a tab hanging from it
+    table.cell(colspan: cols, inset: (x: 0pt, top: 0pt, bottom: 3pt), stroke: (top: if si > 0 { (2.5pt + pri) } else { 1.2pt + pri }),
+      box(fill: pri, inset: (x: 8pt, y: 3pt), radius: (bottom-right: 5pt), text(weight: "bold", fill: on-pri, label)))
+  } else if shift-style == "heading" {
+    // breathing room, then the time as a small heading over a thin accent line
+    table.cell(colspan: cols, inset: (x: 9pt, top: 6pt, bottom: 4pt), stroke: (top: if si > 0 { gap } else { none }, bottom: 1.2pt + pri),
+      text(size: 9pt, weight: "bold", fill: pri, label))
+  } else if shift-style == "band" {
+    // a mid-tone bar under the service bar: service > Shift > Sector
+    table.cell(colspan: cols, fill: color.mix((pri, 72%), (white, 28%)), inset: (x: 9pt, y: 3.5pt), stroke: (top: if si > 0 { gap } else { none }),
+      text(weight: "bold", fill: on-pri, label))
+  } else {
+    table.cell(colspan: cols, fill: shift-fill, stroke: (top: if si > 0 { edge } else { none }), inset: (x: 9pt, y: 4pt), shift-text(s))
+  }
+}
 
 #for svc in services {
   let multi = svc.shifts.len() > 1
@@ -25,11 +46,11 @@
   let rows = svc.shifts.map(s => s.sectors.map(sec => if roled { sec.roles.len() } else { 1 }).sum()).sum()
   let head-date(ev) = if ev.cancelled {
     table.cell(fill: des-bg, stroke: (left: sector-edge), inset: (x: 2pt, y: 4.5pt), align: center,
-      text(weight: "bold", fill: des, { text(size: 8pt, upper(weekday(ev.startDay))); linebreak(); text(size: 9.5pt, date(ev.startDay)) }))
+      text(weight: "bold", fill: des, { text(size: 6pt, upper(weekday(ev.startDay))); linebreak(); text(size: 7.5pt, date(ev.startDay)) }))
   } else { table.cell(fill: acc, stroke: (left: sector-edge), {
-    text(size: 8.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
+    text(size: 6.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
     h(4pt)
-    text(size: 12pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
+    text(size: 10pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
   }) }
   let header = table.header(repeat: true,
     table.cell(colspan: cols, fill: pri, inset: (x: 9pt, y: 6pt), bar(svc.name)),
@@ -45,8 +66,7 @@
       for (ri, role) in roles.enumerate() {
         let top = if ki == 0 and ri == 0 { if si > 0 { edge } else { none } } else if ri == 0 { sector-edge } else { quiet }
         if multi and ki == 0 and ri == 0 {
-          cells.push(table.header(level: 2, repeat: true,
-            table.cell(colspan: cols, fill: shift-fill, stroke: (top: if si > 0 { edge } else { none }), inset: (x: 9pt, y: 4pt), shift-text(s.shift))))
+          cells.push(table.header(level: 2, repeat: true, shift-row(s.shift, cols, si)))
         }
         if keep and ri == 0 { cells.push(table.cell(rowspan: roles.len(), inset: 0pt, stroke: (top: top), [])) }
         if split {
@@ -71,7 +91,7 @@
               if ki == 0 and ri == 0 {
                 cells.push(table.cell(rowspan: shift-rows, breakable: true, fill: des-bg, stroke: (left: sector-edge), inset: 2pt, align: center + horizon,
                   // upright, one word a line: sideways text would set the block's height
-                  { row-mark(svc.name); text(size: 9.5pt, weight: "bold", fill: des, c.cancelled.split(" ").map(w => [#w]).join(linebreak())) }))
+                  { row-mark(svc.name); text(size: 7.5pt, weight: "bold", fill: des, c.cancelled.split(" ").map(w => [#w]).join(linebreak())) }))
               }
             } else {
               cells.push(table.cell(fill: des-bg, stroke: (top: top, left: sector-edge), { row-mark(svc.name); text(weight: "bold", fill: des, c.cancelled) }))
@@ -85,5 +105,5 @@
     }
   }
   block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: 100%, fill: white, spacing: 9pt,
-    table(columns: columns, inset: (x: 6pt, y: 4.5pt), stroke: none, header, ..cells))
+    table(columns: columns, inset: (x: 6pt, y: 3pt), stroke: none, header, ..cells))
 }

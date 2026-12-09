@@ -26,7 +26,7 @@
     let columns = lead + (1fr,) * chunk.len()
     let cols = columns.len()
     let unit-head(u) = if u.role != none or not sectored {
-      table.cell(fill: acc, stroke: (left: 0.75pt + bd), text(size: 9pt, weight: "bold", fill: mfg, if u.role != none { u.role } else { t.columns.people }))
+      table.cell(fill: acc, stroke: (left: 0.75pt + bd), text(size: 7pt, weight: "bold", fill: mfg, if u.role != none { u.role } else { t.columns.people }))
     } else {
       table.cell(fill: tint(u.sector.paletteIndex), stroke: (left: 0.75pt + bd), text(weight: "bold", fill: colour(u.sector.paletteIndex), u.sector.name))
     }
@@ -40,14 +40,14 @@
       let top = if ei == 0 { none } else { edge }
       let date-cell(span) = table.cell(rowspan: span, fill: if ev.cancelled { des-bg } else { acc }, stroke: (top: top), {
         row-mark(name)
-        text(size: 8.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
+        text(size: 6.5pt, weight: "bold", fill: if ev.cancelled { des } else { mfg }, upper(weekday(ev.startDay)))
         linebreak()
-        text(size: 12pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
+        text(size: 10pt, weight: "bold", fill: if ev.cancelled { des } else { fg }, date(ev.startDay))
       })
       if ev.cancelled or ev.timeBlocks.at(svc.bi).cancelled {
         cells.push(date-cell(1))
         cells.push(table.cell(colspan: cols - 1, fill: des-bg, stroke: (top: top), align: center + horizon,
-          text(size: 11pt, weight: "bold", fill: des, if ev.cancelled { t.noService } else { t.cancelled })))
+          text(size: 9pt, weight: "bold", fill: des, if ev.cancelled { t.noService } else { t.cancelled })))
         continue
       }
       cells.push(date-cell(svc.shifts.len()))
@@ -72,6 +72,6 @@
       }
     }
     block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: 100%, fill: white, spacing: 9pt,
-      table(columns: columns, inset: (x: 6pt, y: 4.5pt), stroke: none, header, ..cells))
+      table(columns: columns, inset: (x: 6pt, y: 3pt), stroke: none, header, ..cells))
   }
 }

@@ -1,6 +1,6 @@
 // PROTOTYPE, throwaway (#1499): the shared visual standard of the landscape
-// layouts. Landscape A4 (1600×1131 px on WhatsApp: 1pt ≈ 1.9 px), so 10pt
-// names land at about 19 px. One bold sans, light background, accent bars,
+// layouts. Landscape A4 (1600×1131 px on WhatsApp: 1pt ≈ 1.9 px), so 8pt
+// names land at about 15 px. One bold sans, light background, accent bars,
 // Sector tint repeating the written name, red cancelled marks.
 #let d = if "payload" in sys.inputs { json(bytes(sys.inputs.payload)) } else { json(sys.inputs.payload_file) }
 #let data = d.data
@@ -25,7 +25,7 @@
 #let colour(i) = palette.at(calc.rem(i, palette.len()))
 #let tint(i) = color.mix((colour(i), 13%), (white, 87%))
 
-#let name-pt = 10pt
+#let name-pt = 8pt
 #let margin = (x: 22pt, top: 62pt, bottom: 18pt)
 #let usable-height = 595.28pt - margin.top - margin.bottom
 #let usable-width = 841.89pt - 2 * margin.x
@@ -58,20 +58,20 @@
     align: horizon,
     if "logo" in sys.inputs { box(image(sys.inputs.logo, width: 30pt), radius: 6pt, clip: true) },
     {
-      text(size: 13pt, weight: "bold", data.ministry.name)
+      text(size: 11pt, weight: "bold", data.ministry.name)
       h(7pt)
-      text(size: 10pt, fill: mfg, [#data.cycle.name · #t.range])
+      text(size: 8pt, fill: mfg, [#data.cycle.name · #t.range])
       // a split export's part: the Event group, week or Sector it holds
       let pn = t.parts.first().name
-      if pn != none { h(7pt); box(fill: pri, inset: (x: 6pt, y: 2pt), radius: 3pt, baseline: 2pt, text(size: 9.5pt, weight: "bold", fill: on-pri, pn)) }
+      if pn != none { h(7pt); box(fill: pri, inset: (x: 6pt, y: 2pt), radius: 3pt, baseline: 2pt, text(size: 7.5pt, weight: "bold", fill: on-pri, pn)) }
       if data.isDraft {
         h(7pt)
-        box(stroke: 1pt + des, inset: (x: 5pt, y: 2pt), radius: 3pt, baseline: 2pt, text(size: 8.5pt, weight: "bold", fill: des, t.draft))
+        box(stroke: 1pt + des, inset: (x: 5pt, y: 2pt), radius: 3pt, baseline: 2pt, text(size: 6.5pt, weight: "bold", fill: des, t.draft))
       }
       linebreak()
-      text(size: 10pt, weight: "bold", fill: pri, shows())
+      text(size: 8pt, weight: "bold", fill: pri, shows())
     },
-    if total > 1 { text(size: 10pt, weight: "bold", fill: mfg, [#counter(page).display() / #total]) },
+    if total > 1 { text(size: 8pt, weight: "bold", fill: mfg, [#counter(page).display() / #total]) },
   )
   v(-5pt)
   line(length: 100%, stroke: 0.75pt + bd)
@@ -90,14 +90,14 @@
 // tight and the gap between people wider, so where each name starts is plain.
 #let names(people) = {
   set par(leading: 0.3em)
-  stack(spacing: 6pt, ..people.map(p => grid(
+  stack(spacing: 3.5pt, ..people.map(p => grid(
     columns: (8pt, 1fr),
     text(weight: "bold", fill: pri, "•"),
     if p.name == none { text(fill: mfg, t.emptySpot) } else { text(weight: "bold", p.name) },
   )))
 }
-#let role-caption(r) = text(size: 8pt, fill: mfg, r)
-#let bar(body) = text(size: 12pt, weight: "bold", fill: on-pri, body)
+#let role-caption(r) = text(size: 6pt, fill: mfg, r)
+#let bar(body) = text(size: 10pt, weight: "bold", fill: on-pri, body)
 // Only the time span: a Shift's own name ("1º turno") adds nothing the times do not say.
 #let shift-label(s) = time(s.startTime) + "–" + time(s.endTime)
 // A Shift's own bar: where it starts is plain, and the next Shift's bar is the split.

@@ -409,7 +409,7 @@ const LAYOUTS: Layout[] = [
     label: '1 · Datas nas colunas',
     template: `${HERE}/templates/dates-across.typ`,
     media: 'print',
-    namePt: 10,
+    namePt: 8,
     names: ['full', 'short'],
   },
   {
@@ -417,7 +417,7 @@ const LAYOUTS: Layout[] = [
     label: '2 · Datas nas linhas',
     template: `${HERE}/templates/dates-down.typ`,
     media: 'print',
-    namePt: 10,
+    namePt: 8,
     names: ['full', 'short'],
   },
   {
@@ -425,7 +425,7 @@ const LAYOUTS: Layout[] = [
     label: '3 · Mural de cartões',
     template: `${HERE}/templates/card-wall.typ`,
     media: 'print',
-    namePt: 10,
+    namePt: 8,
     names: ['full', 'short'],
   },
   {

@@ -64,8 +64,11 @@
   )
   let strip-width = if named.len() > 0 { 13pt } else { 0pt }
   // A short last table keeps the width a full one gives each service.
-  let full = sits.len() == max-cols
-  let col = (body-width - strip-width - label-width - 1.5pt) / max-cols
+  // (a cancelled strip is narrow and does not count as a service).
+  let strips = sits.filter(s => s.cancelled).len()
+  let room-for = body-width - strip-width - label-width - 1.5pt
+  let col = room-for / max-cols
+  let full = (sits.len() - strips) * col + strips * 40pt >= room-for
   let columns = (strip-width, label-width) + sits.map(s => if s.cancelled { 40pt } else if full { 1fr } else { col })
   // A cancelled service says so in its repeating header, on every image.
   let head(s) = if s.cancelled {

@@ -391,6 +391,30 @@ describe('AssignmentDetailPage', () => {
     ]);
   });
 
+  it.each([
+    { status: 'kept', settled: 'Ana Leader kept you on the schedule' },
+    {
+      status: 'covered',
+      settled: 'Swap request covered · your leader made the change',
+    },
+    {
+      status: 'expired',
+      settled: 'Swap request expired · the shift has started',
+    },
+    { status: 'withdrawn', settled: 'Ask to swap' },
+  ] as const)('never says a leader is looking once the request is $status', async ({
+    status,
+    settled,
+  }) => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, status, lookingLeaderName: 'Bia Costa' },
+    });
+    renderPage();
+    expect(await screen.findByText(settled)).toBeInTheDocument();
+    expect(screen.queryByText(/is looking into it/)).toBeNull();
+  });
+
   it('says "your leader" in the sent banner when the Assignment has no leader', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,

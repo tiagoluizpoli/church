@@ -151,14 +151,24 @@ function LookingMark({ request }: SwapRequestProps) {
   });
   const first = firstName(request.volunteerName);
   const shareId = `swap-share-${request.id}`;
-  const hint = looking
-    ? looking.isMine
-      ? m.swap_board_mark_hint_mine()
-      : m.swap_board_mark_hint_other({
-          name: looking.name,
-          since: formatInstantOf({ value: looking.since, timeZone }),
-        })
-    : m.swap_board_mark_hint({ name: first });
+  // A tick in flight already reads as the new choice.
+  const shared = share.isPending ? share.variables : Boolean(looking?.shared);
+  const since = looking
+    ? formatInstantOf({ value: looking.since, timeZone })
+    : '';
+  const hint = !looking
+    ? m.swap_board_mark_hint({ name: first })
+    : looking.isMine
+      ? shared
+        ? m.swap_board_mark_hint_mine_shared({ name: first })
+        : m.swap_board_mark_hint_mine({ name: first })
+      : looking.shared
+        ? m.swap_board_mark_hint_other_shared({
+            name: looking.name,
+            since,
+            requester: first,
+          })
+        : m.swap_board_mark_hint_other({ name: looking.name, since });
   return (
     <div className="space-y-2 border-t pt-3">
       <div className="flex items-center justify-between gap-3">
@@ -182,7 +192,7 @@ function LookingMark({ request }: SwapRequestProps) {
         <div className="flex items-center gap-2">
           <Checkbox
             id={shareId}
-            checked={share.isPending ? share.variables : looking?.shared}
+            checked={shared}
             disabled={share.isPending || mark.isPending}
             onCheckedChange={(checked) => share.mutate(checked === true)}
           />

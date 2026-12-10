@@ -10263,6 +10263,7 @@ export type GetScheduleExportDataParams = {
   to?: string;
   names?: GetScheduleExportDataNames;
   split?: string;
+  order?: GetScheduleExportDataOrder;
 };
 
 export type GetScheduleExportDataNames = typeof GetScheduleExportDataNames[keyof typeof GetScheduleExportDataNames];
@@ -10271,6 +10272,14 @@ export type GetScheduleExportDataNames = typeof GetScheduleExportDataNames[keyof
 export const GetScheduleExportDataNames = {
   full: 'full',
   short: 'short',
+} as const;
+
+export type GetScheduleExportDataOrder = typeof GetScheduleExportDataOrder[keyof typeof GetScheduleExportDataOrder];
+
+
+export const GetScheduleExportDataOrder = {
+  date: 'date',
+  group: 'group',
 } as const;
 
 export type GetScheduleExportData200Ministry = {
@@ -10434,6 +10443,23 @@ export type GetScheduleExportData200PartsItemServicesItemShiftsItem = {
   sectors: GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItem[];
 };
 
+export type GetScheduleExportData200PartsItemServicesItemGroupKind = typeof GetScheduleExportData200PartsItemServicesItemGroupKind[keyof typeof GetScheduleExportData200PartsItemServicesItemGroupKind];
+
+
+export const GetScheduleExportData200PartsItemServicesItemGroupKind = {
+  group: 'group',
+  catchAll: 'catchAll',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetScheduleExportData200PartsItemServicesItemGroup = {
+  kind: GetScheduleExportData200PartsItemServicesItemGroupKind;
+  /** @nullable */
+  name: string | null;
+} | null;
+
 export type GetScheduleExportData200PartsItemServicesItem = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   startDay: string;
@@ -10447,6 +10473,9 @@ export type GetScheduleExportData200PartsItemServicesItem = {
   /** @nullable */
   endTime: string | null;
   shifts: GetScheduleExportData200PartsItemServicesItemShiftsItem[];
+  /** @nullable */
+  group: GetScheduleExportData200PartsItemServicesItemGroup;
+  groupStart: boolean;
 };
 
 export type GetScheduleExportData200PartsItem = {
@@ -10535,6 +10564,7 @@ export type GetScheduleExportFileParams = {
   to?: string;
   names?: GetScheduleExportFileNames;
   split?: string;
+  order?: GetScheduleExportFileOrder;
   format: GetScheduleExportFileFormat;
   layout?: GetScheduleExportFileLayout;
   per?: GetScheduleExportFilePer;
@@ -10556,6 +10586,14 @@ export type GetScheduleExportFileNames = typeof GetScheduleExportFileNames[keyof
 export const GetScheduleExportFileNames = {
   full: 'full',
   short: 'short',
+} as const;
+
+export type GetScheduleExportFileOrder = typeof GetScheduleExportFileOrder[keyof typeof GetScheduleExportFileOrder];
+
+
+export const GetScheduleExportFileOrder = {
+  date: 'date',
+  group: 'group',
 } as const;
 
 export type GetScheduleExportFileFormat = typeof GetScheduleExportFileFormat[keyof typeof GetScheduleExportFileFormat];
@@ -10641,6 +10679,7 @@ export type GetScheduleExportPreviewParams = {
   to?: string;
   names?: GetScheduleExportPreviewNames;
   split?: string;
+  order?: GetScheduleExportPreviewOrder;
   format: GetScheduleExportPreviewFormat;
   layout?: GetScheduleExportPreviewLayout;
   per?: GetScheduleExportPreviewPer;
@@ -10662,6 +10701,14 @@ export type GetScheduleExportPreviewNames = typeof GetScheduleExportPreviewNames
 export const GetScheduleExportPreviewNames = {
   full: 'full',
   short: 'short',
+} as const;
+
+export type GetScheduleExportPreviewOrder = typeof GetScheduleExportPreviewOrder[keyof typeof GetScheduleExportPreviewOrder];
+
+
+export const GetScheduleExportPreviewOrder = {
+  date: 'date',
+  group: 'group',
 } as const;
 
 export type GetScheduleExportPreviewFormat = typeof GetScheduleExportPreviewFormat[keyof typeof GetScheduleExportPreviewFormat];

@@ -31,10 +31,12 @@ import type {
 } from '@/features/scheduling/components/prepare/schedule-export.types';
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
+import { ScheduleExportOrderPicker } from '@/features/scheduling/components/prepare/schedule-export-order-picker';
 import { ScheduleExportPartSwitcher } from '@/features/scheduling/components/prepare/schedule-export-part-switcher';
 import {
   EXPORT_PREVIEW_PAUSE_MS,
   namesQuery,
+  orderQuery,
   previewQueryOptions,
   ScheduleExportPreview,
   splitQuery,
@@ -42,6 +44,7 @@ import {
 import type {
   ExportLayout,
   ExportNames,
+  ExportOrder,
   ExportPer,
   ExportSplitBy,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
@@ -165,7 +168,8 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
  * phone, Compartilhar (#1251). Separar (#1248) cuts the export in up to
  * two levels (#1515): Uma exportação keeps every part in one export, each
  * starting a fresh image; Uma por parte exports the part chosen in the
- * switcher above the preview. The Excel workbook (#1252) is built here from
+ * switcher above the preview. Ordenar por (#1523) orders each part by date
+ * or group by group, on the server, without cutting it. The Excel workbook (#1252) is built here from
  * the export data, one sheet per part or, with Uma por parte, the part
  * shown's one sheet, download only.
  */
@@ -195,6 +199,8 @@ export function ScheduleExport({
   const [names, setNames] = useState<ExportNames>('full');
   // Never remembered between exports: every opening starts unsplit.
   const [split, setSplit] = useState<ExportSplitBy[]>([]);
+  // Ordenar por: every opening starts on Data, the calendar's order.
+  const [order, setOrder] = useState<ExportOrder>('date');
   // Once split: Uma exportação, or Uma por parte showing its 1-based part.
   const [per, setPer] = useState<ExportPer>('export');
   const [part, setPart] = useState(1);
@@ -221,6 +227,9 @@ export function ScheduleExport({
     .filter((option) => splits.includes(option))
     .slice(0, 2);
   const perPart = chosenSplit.length > 0 && per === 'part';
+  // Grupo needs Event groups, and changes nothing on parts cut by group.
+  const splitByGroup = chosenSplit.includes('group');
+  const chosenOrder: ExportOrder = hasGroups && !splitByGroup ? order : 'date';
   const cycle = data?.cycle;
   // De hoje em diante only while the Church's today is inside the Cycle.
   const churchToday = cycle
@@ -245,6 +254,7 @@ export function ScheduleExport({
       names: format === 'xlsx' ? 'full' : names,
       range,
       split: chosenSplit,
+      order: chosenOrder,
       per: perPart ? 'part' : 'export',
       part: perPart ? part : 1,
     },
@@ -261,6 +271,7 @@ export function ScheduleExport({
       setDates('whole');
       setPicked(null);
       setSplit([]);
+      setOrder('date');
       setPer('export');
       setPart(1);
       setShown(null);
@@ -308,6 +319,7 @@ export function ScheduleExport({
     ...settled.settings.range,
     ...namesQuery({ names: settled.settings.names }),
     ...splitQuery({ split: settled.settings.split }),
+    ...orderQuery({ order: settled.settings.order }),
   };
   const { data: exported, error: refused } = useQuery({
     queryKey: [
@@ -407,6 +419,18 @@ export function ScheduleExport({
   const settledSpan = settled.settings.range
     ? exportDayRange(settled.settings.range)
     : m.export_whole_cycle({ span });
+  const settledSummary = summaryFiles
+    ? m.export_summary({
+        files: summaryFiles,
+        format: (isExcel ? fileOption : layoutOption)?.label() ?? '',
+        span: settledSpan,
+      })
+    : undefined;
+  // The order is named only when it is Grupo.
+  const footerSummary =
+    settledSummary && settled.settings.order === 'group'
+      ? m.export_summary_by_group({ summary: settledSummary })
+      : settledSummary;
   return (
     <>
       {controlledOpen === undefined ? (
@@ -444,16 +468,7 @@ export function ScheduleExport({
             isMobile={isMobile}
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
-            summary={
-              summaryFiles
-                ? m.export_summary({
-                    files: summaryFiles,
-                    format:
-                      (isExcel ? fileOption : layoutOption)?.label() ?? '',
-                    span: settledSpan,
-                  })
-                : undefined
-            }
+            summary={footerSummary}
             onDone={() => setOpen(false)}
           />
         }
@@ -519,6 +534,13 @@ export function ScheduleExport({
                 per={per}
                 onPerChange={setPer}
               />
+              {hasGroups ? (
+                <ScheduleExportOrderPicker
+                  value={chosenOrder}
+                  onChange={setOrder}
+                  splitByGroup={splitByGroup}
+                />
+              ) : null}
               <ScheduleExportGroups ministryId={ministryId} cycleId={cycleId} />
             </ExportGroup>
             <ExportGroup

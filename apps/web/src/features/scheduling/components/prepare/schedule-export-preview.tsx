@@ -11,6 +11,7 @@ import type {
   ExportPage,
   ExportPreview,
   FileQueryInput,
+  OrderQueryInput,
   PerQueryInput,
   PreviewPageProps,
   ReadExportPagesInput,
@@ -45,6 +46,11 @@ export function namesQuery({ names }: Pick<FileQueryInput, 'names'>) {
 /** Separar as a query: left out when it keeps one part, the server's default. */
 export function splitQuery({ split }: SplitQueryInput) {
   return split.length === 0 ? {} : { split: split.join(',') };
+}
+
+/** Ordenar por as a query: left out for date, the server's default. */
+export function orderQuery({ order }: OrderQueryInput) {
+  return order === 'date' ? {} : { order };
 }
 
 /**
@@ -87,6 +93,7 @@ async function readPreviewPages({
   names,
   range,
   split,
+  order,
   per,
   part,
 }: ScheduleExportSettings): Promise<ExportPreview> {
@@ -102,6 +109,7 @@ async function readPreviewPages({
         page: number,
         ...range,
         ...splitQuery({ split }),
+        ...orderQuery({ order }),
         ...perQuery({ per, part }),
       },
     );

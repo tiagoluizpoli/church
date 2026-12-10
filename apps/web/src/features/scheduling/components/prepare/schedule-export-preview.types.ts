@@ -1,5 +1,6 @@
 import type {
   GetScheduleExportData200PartsItemPathItemKind,
+  GetScheduleExportPreviewOrder,
   GetScheduleExportPreviewPer,
 } from '@/infrastructure/api/churchAPI.schemas';
 
@@ -34,6 +35,13 @@ export interface SplitQueryInput {
   split: ExportSplitBy[];
 }
 
+/** Ordenar por: date and time (`date`), or group by group (`group`). */
+export type ExportOrder = GetScheduleExportPreviewOrder;
+
+export interface OrderQueryInput {
+  order: ExportOrder;
+}
+
 /** Once split: Uma exportação (`export`) or Uma por parte (`part`). */
 export type ExportPer = GetScheduleExportPreviewPer;
 
@@ -54,6 +62,8 @@ export interface ScheduleExportSettings {
   range: PreviewRange | null;
   /** Separar's ways in priority order, at most two; empty keeps one part. */
   split: ExportSplitBy[];
+  /** Ordenar por, inside each part; never `group` while Separar uses grupo. */
+  order: ExportOrder;
   /** `export` unsplit: the files hold every part. */
   per: ExportPer;
   /** 1-based part the files hold with `per: 'part'`; 1 otherwise. */

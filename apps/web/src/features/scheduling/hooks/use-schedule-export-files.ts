@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
   fileQuery,
+  orderQuery,
   perQuery,
   previewQueryOptions,
   readExportPages,
@@ -51,6 +52,7 @@ async function readExportFiles({
   names,
   range,
   split,
+  order,
   per,
   part,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
@@ -58,6 +60,7 @@ async function readExportFiles({
     ...fileQuery({ format, layout, names }),
     ...range,
     ...splitQuery({ split }),
+    ...orderQuery({ order }),
     ...perQuery({ per, part }),
   };
   if (format === 'pdf') {

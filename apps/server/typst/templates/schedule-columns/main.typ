@@ -11,6 +11,8 @@
 #let max-cols = 6
 #let quiet = 0.5pt + mut
 #let sector-edge = 0.9pt + bd
+// Stacked, where one part ends and the next begins inside a table.
+#let part-edge = 1.4pt + pri
 #let role-pt = 7.5pt
 
 #show: landscape
@@ -69,18 +71,20 @@
   let strips = sits.filter(s => s.cancelled).len()
   let room-for = body-width - strip-width - label-width - 1.5pt
   let col = room-for / max-cols
+  // The line left of a service: firm where a stacked part begins mid-table.
+  let edge(i) = if i > 0 and sits.at(i).run-start { part-edge } else { sector-edge }
   let full = (sits.len() - strips) * col + strips * 40pt >= room-for
   let columns = (strip-width, label-width) + sits.map(s => if s.cancelled { 40pt } else if full { 1fr } else { col })
   // A cancelled service says so in its repeating header, on every image.
-  let head(s) = if s.cancelled {
-    table.cell(fill: des-bg, stroke: (left: sector-edge), inset: (x: 2pt, y: 3pt), align: center,
+  let head(i, s) = if s.cancelled {
+    table.cell(fill: des-bg, stroke: (left: edge(i)), inset: (x: 2pt, y: 3pt), align: center,
       text(weight: "bold", fill: des, {
         text(size: 6.5pt, upper(weekday(s.day))); linebreak(); text(size: 8pt, date(s.day))
         v(3pt)
         text(size: 7.5pt, t.noService.split(" ").map(w => [#w]).join(linebreak()))
       }))
   } else {
-    table.cell(fill: acc, stroke: (left: sector-edge), { when(s); linebreak(); when-detail(s) })
+    table.cell(fill: acc, stroke: (left: edge(i)), { when(s); linebreak(); when-detail(s) })
   }
   // Stacked: a slim band over the date header names the part across its
   // columns, repeating with the header on every image.
@@ -88,9 +92,9 @@
   let band = if runs.len() == 0 { () } else {
     (table.cell(colspan: 2, []),
       ..runs.enumerate().map(((i, run)) => table.cell(colspan: run.count, inset: (x: 5pt, top: 4pt, bottom: 3pt),
-        stroke: (left: if i == 0 { none } else { sector-edge }), run-label(run.label))))
+        stroke: (left: if i == 0 { none } else { edge(run.from) }), run-label(run.label))))
   }
-  let heads = (..band, table.cell(colspan: 2, fill: acc, []), ..sits.map(head))
+  let heads = (..band, table.cell(colspan: 2, fill: acc, []), ..sits.enumerate().map(((i, s)) => head(i, s)))
   // A Role row's Role; `first` names the Sector above
   // it when its strip is too short for the turned name. A later piece of a row too tall for an image says
   // "continuação". `mark` says which image the row is on.
@@ -109,7 +113,7 @@
       table.cell(stroke: (top: top), body)
     }
   }
-  let held(s, sec, role, lo, hi, top) = table.cell(stroke: (top: top, left: sector-edge), { row-mark(s); shift-names(s, sec.name, role, lo: lo, hi: hi) })
+  let held(s, sec, role, lo, hi, top, left: sector-edge) = table.cell(stroke: (top: top, left: left), { row-mark(s); shift-names(s, sec.name, role, lo: lo, hi: hi) })
   // The height of a header or Role row, as one row of this table.
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
   let room = body-height - tall(heads) - 2pt
@@ -177,25 +181,31 @@
       cells.push(strip(line.sec, spans.at(k), if n == 0 { none } else if line.top == quiet { quiet } else { sector-edge }, fits.at(k, default: false)))
     }
     cells.push(label(line.sec, line.role, line.lo, line.top, first: k in spans and not fits.at(k, default: false), mark: [#metadata((table: id, line: n)) <sector-line>]))
-    for s in sits {
+    for (i, s) in sits.enumerate() {
       if s.cancelled {
         // The strip runs down the whole table, breaking with it.
         if n == 0 {
-          cells.push(table.cell(rowspan: lines.len(), breakable: true, fill: des-bg, stroke: (left: sector-edge), row-mark(s)))
+          cells.push(table.cell(rowspan: lines.len(), breakable: true, fill: des-bg, stroke: (left: edge(i)), row-mark(s)))
         }
         continue
       }
-      cells.push(held(s, line.sec, line.role, line.lo, line.hi, line.top))
+      cells.push(held(s, line.sec, line.role, line.lo, line.hi, line.top, left: edge(i)))
     }
   }
   block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: if full { 100% } else { auto }, fill: white, spacing: 9pt,
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..heads), ..cells))
 }
 
-// Each part starts a fresh image, named in its header, or (stacked) runs on
-// under its band.
-#for (pi, part) in data.parts.enumerate() {
-  if pi > 0 and not stacked { pagebreak() }
-  part-mark(pi)
-  for (ci, sits) in chunks(sittings(part, label: part-label(pi))).enumerate() { columns-table(sits, str(pi) + "-" + str(ci)) }
+// Each part starts a fresh image, named in its header. Stacked, the parts'
+// services run on as one line of tables: a part picks up in the same table
+// where the one before it ends, under its band, behind a firm line.
+#if stacked {
+  let sits = data.parts.enumerate().map(((pi, part)) => sittings(part, label: part-label(pi))).flatten()
+  for (ci, chunk) in chunks(sits).enumerate() { columns-table(chunk, str(ci)) }
+} else {
+  for (pi, part) in data.parts.enumerate() {
+    if pi > 0 { pagebreak() }
+    part-mark(pi)
+    for (ci, sits) in chunks(sittings(part)).enumerate() { columns-table(sits, str(pi) + "-" + str(ci)) }
+  }
 }

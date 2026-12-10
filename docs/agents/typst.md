@@ -183,8 +183,11 @@ Official docs, fetched on demand. These cover everything the export uses:
   fill), and `runs-of` cuts consecutive services into runs, a run also
   starting at a table's first service so a part in progress is named again.
   A label adds height and is counted, but never forces a new image. Datas
-  em colunas draws a band row spanning the part's columns in its repeating
-  `table.header`. Datas em linhas puts a label row before the part's first
+  em colunas chunks all parts' services as one sequence, so a part picks up
+  in the table where the one before it ends (the Sector rows are the union
+  of both); a band row spans each part's columns in the repeating
+  `table.header`, and a firm `part-edge` line runs down the column where a
+  part begins mid-table. Datas em linhas puts a label row before the part's first
   service, a `table.header(level: 2, repeat: true)`, so Typst never leaves
   it last on an image and repeats it atop an image the part continues on,
   in every set of 5 columns; it takes the line the service had, a light one

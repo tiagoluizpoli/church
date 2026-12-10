@@ -176,17 +176,19 @@ function pngSize(png: Buffer) {
 }
 
 describe('Juntas in the files', () => {
-  it('runs the parts one after another in Datas em colunas, each named over its columns', async () => {
+  it('runs the parts on in one table in Datas em colunas, each named over its columns', async () => {
     await saveDomingos();
     const response = await get('file', 'format=pdf&split=group');
 
     expect(response.statusCode).toBe(200);
     const pages = rawPages(response.rawPayload);
     expect(pages).toHaveLength(1);
-    // Domingos' table under its band, then Outros' table under its own.
+    // Outros picks up in the table where Domingos ends: both bands over one
+    // header of dates, and the Role rows written once.
     expect(pages[0]).toMatch(
-      / Domingos DOM 4 out .* Outros QUA 7 out .* QUA 14 out .* SÁB 24 out/,
+      / Domingos Outros DOM 4 out \S+ DOM 11 out Não haverá culto QUA 7 out .* QUA 14 out .* SÁB 24 out/,
     );
+    expect(count(pages[0] ?? '', 'Auxiliar')).toBe(1);
     expect(count(pages[0] ?? '', 'Domingos')).toBe(1);
     expect(count(pages[0] ?? '', 'Outros')).toBe(1);
   });

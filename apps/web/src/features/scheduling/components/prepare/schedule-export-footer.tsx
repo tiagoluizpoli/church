@@ -11,22 +11,20 @@ import { EXPORT_FILE_TYPE } from '@/features/scheduling/hooks/use-schedule-expor
 import type { DownloadFormat } from '@/features/scheduling/hooks/use-schedule-export-files.types';
 
 /**
- * The files as the leader keeps or sends them: named, typed, a split's
- * after its part, and numbered inside their part when it has several.
+ * The files as the leader keeps or sends them: named, typed, after their
+ * part with Uma por parte, and numbered when there are several.
  */
 function exportFiles({
   files,
   format,
   name,
   isDraft,
-  partNames,
+  partName,
 }: ExportFilesInput) {
-  const draft = isDraft ? [m.export_draft()] : [];
-  return files.map(({ blob, part, number }) => {
-    const partName = part ? partNames[part - 1] : null;
-    const count = files.filter((file) => file.part === part).length;
+  const count = files.length;
+  return files.map(({ blob, number }) => {
     const suffixes = [
-      ...draft,
+      ...(isDraft ? [m.export_draft()] : []),
       ...(partName ? [partName] : []),
       ...(count > 1
         ? [m.export_file_part({ part: String(number), count: String(count) })]
@@ -73,14 +71,14 @@ export function ScheduleExportFooter({
   name,
   isDraft,
   files,
-  partNames,
+  partName,
   isFetching,
   error,
   summary,
   onDone,
 }: ScheduleExportFooterProps) {
   const named = files
-    ? exportFiles({ files, format, name, isDraft, partNames })
+    ? exportFiles({ files, format, name, isDraft, partName })
     : undefined;
   const share = () => {
     if (!named) return;

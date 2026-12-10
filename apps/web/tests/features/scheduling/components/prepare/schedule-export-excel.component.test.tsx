@@ -13,6 +13,7 @@ import type {
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
   chooseExportOption,
+  choosePer,
   chooseSplits,
 } from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
@@ -562,6 +563,100 @@ it('names one sheet per part, weeks as "Semana", without banned characters, at m
     'Cultos de domingo de manhã (2)',
     'Sala 12 A (2)',
     'Outros',
+  ]);
+});
+
+const JAN_WEEK = { from: '2027-01-04', to: '2027-01-10' };
+const JAN_WEEK_TWO = { from: '2027-01-11', to: '2027-01-17' };
+
+/** Setor, then Semana: each part named after both cuts. */
+function sectorWeekPart(
+  sector: string,
+  week: typeof JAN_WEEK,
+  event: ExportEvent,
+) {
+  return part({
+    kind: 'week',
+    week,
+    path: [
+      { kind: 'sector', name: sector, week: null },
+      { kind: 'week', name: null, week },
+    ],
+    singleSector: sector,
+    groups: list(event),
+  });
+}
+
+it('gives one sheet per combined part, named after both its cuts', async () => {
+  withData({
+    ...EXPORT_DATA,
+    parts: [
+      sectorWeekPart('Berçário', JAN_WEEK, SUNDAY),
+      sectorWeekPart('Berçário', JAN_WEEK_TWO, NO_SERVICE),
+      sectorWeekPart('Maternal', JAN_WEEK, SUNDAY),
+    ],
+  });
+  const dialog = await openExcel();
+  await chooseSplits({
+    dialog,
+    splits: [m.export_split_sector(), m.export_split_week()],
+  });
+
+  const { name, sheets } = await downloadWorkbook({ dialog });
+
+  expect(name).toBe('Escala - Worship - January 2027.xlsx');
+  expect(sheets.map((sheet) => sheet.name)).toEqual([
+    'Berçário · Semana 04–10 jan',
+    'Berçário · Semana 11–17 jan',
+    'Maternal · Semana 04–10 jan',
+  ]);
+});
+
+it('with Uma por parte, downloads one workbook per part, each with its one sheet', async () => {
+  withData({
+    ...EXPORT_DATA,
+    parts: [
+      part({ kind: 'week', week: JAN_WEEK, groups: list(SUNDAY) }),
+      part({ kind: 'week', week: JAN_WEEK_TWO, groups: list(NO_SERVICE) }),
+    ],
+  });
+  const dialog = await openExcel();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+
+  const first = await downloadWorkbook({ dialog });
+  expect(first.name).toBe(
+    'Escala - Worship - January 2027 - Semana 04–10 jan.xlsx',
+  );
+  expect(first.sheets.map((sheet) => sheet.name)).toEqual(['Semana 04–10 jan']);
+  const [firstSheet] = first.sheets;
+  expect(firstSheet && sheetValues(firstSheet).flat()).toContain('Carla Dias');
+
+  // Baixar closes the dialog: the next part is another export.
+  downloads.length = 0;
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: m.export_dialog_title() }),
+    ).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: m.export_open() }));
+  await waitForDialogFocus();
+  const reopened = screen.getByRole('dialog', {
+    name: m.export_dialog_title(),
+  });
+  await chooseSplits({ dialog: reopened, splits: [m.export_split_week()] });
+  await choosePer({ dialog: reopened, option: m.export_per_part() });
+  fireEvent.click(
+    within(
+      within(reopened).getByRole('group', { name: m.export_parts_label() }),
+    ).getByRole('button', { name: 'Semana 11–17 jan' }),
+  );
+  const second = await downloadWorkbook({ dialog: reopened });
+  expect(second.name).toBe(
+    'Escala - Worship - January 2027 - Semana 11–17 jan.xlsx',
+  );
+  expect(second.sheets.map((sheet) => sheet.name)).toEqual([
+    'Semana 11–17 jan',
   ]);
 });
 

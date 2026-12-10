@@ -16,13 +16,6 @@ import {
 } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
 import { RadioGroup } from '@/components/ui/radio-group';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useEventGroups } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
@@ -30,13 +23,13 @@ import type {
   ExportDates,
   ExportGroupProps,
   ExportRange,
-  ExportSelectProps,
   FileCountInput,
   FormatChoice,
   ScheduleExportProps,
 } from '@/features/scheduling/components/prepare/schedule-export.types';
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
+import { ScheduleExportPartSwitcher } from '@/features/scheduling/components/prepare/schedule-export-part-switcher';
 import {
   EXPORT_PREVIEW_PAUSE_MS,
   namesQuery,
@@ -47,8 +40,10 @@ import {
 import type {
   ExportLayout,
   ExportNames,
+  ExportPer,
   ExportSplitBy,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
+import { ExportSelect } from '@/features/scheduling/components/prepare/schedule-export-select';
 import { ScheduleExportSplitPicker } from '@/features/scheduling/components/prepare/schedule-export-split-picker';
 import { ScheduleExportWorkbookPreview } from '@/features/scheduling/components/prepare/schedule-export-workbook-preview';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
@@ -57,7 +52,6 @@ import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-sched
 import { exportPartName } from '@/features/scheduling/utils/export/schedule-export-part-name';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
-import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
@@ -102,11 +96,15 @@ function fileCount({ format, count }: FileCountInput): string | undefined {
     : m.export_count_images_other(value);
 }
 
-/** Arquivo's option: its name, then what it gives once known. */
-function fileLabel({ format, count }: FileCountInput): string {
+/** Arquivo's option: its name, then what it gives once known, "nesta parte" with Uma por parte. */
+function fileLabel({ format, count, inPart }: FileCountInput): string {
   const file = FILES.find((option) => option.format === format)?.label() ?? '';
   const gives = fileCount({ format, count });
-  return gives ? m.export_file_option({ file, count: gives }) : file;
+  if (!gives) return file;
+  return m.export_file_option({
+    file,
+    count: inPart ? m.export_count_in_part({ count: gives }) : gives,
+  });
 }
 
 /** Datas: the whole Cycle (the default), from the Church's today, or Escolher. */
@@ -122,45 +120,6 @@ const GLYPH_CELLS: Record<ExportLayout, readonly number[]> = {
 
 /** Separar's ways in the list's resting order. */
 const SPLITS: readonly ExportSplitBy[] = ['group', 'week', 'sector', 'role'];
-
-/** One setting of the strip: a label over a select of its options. */
-function ExportSelect({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-  className,
-  disabled = false,
-  hint,
-}: ExportSelectProps) {
-  return (
-    <div className={cn('min-w-0 space-y-1', className)}>
-      <Label id={id}>{label}</Label>
-      <Select
-        value={value}
-        disabled={disabled}
-        onValueChange={(next) => {
-          if (next) onChange(next);
-        }}
-      >
-        <SelectTrigger aria-labelledby={id} className="w-full">
-          <SelectValue>
-            {options.find((option) => option.value === value)?.label}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
-    </div>
-  );
-}
 
 /**
  * One group of the settings column: a titled set on a computer; on a phone a
@@ -200,9 +159,12 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
  * reachable by the Ministry's leaders and ChurchAdmins. The export data's
  * facts drive the Rascunho, unsent-changes and same-name notices (#1245).
  * The files are prefetched once the preview settles, for Baixar and, on a
- * phone, Compartilhar (#1251). Separar (#1248) splits every file into
- * parts: PDF pages per part, images per part. The Excel workbook (#1252)
- * is built here from the export data, one sheet per part, download only.
+ * phone, Compartilhar (#1251). Separar (#1248) cuts the export in up to
+ * two levels (#1515): Uma exportação keeps every part in one export, each
+ * starting a fresh image; Uma por parte exports the part chosen in the
+ * switcher above the preview. The Excel workbook (#1252) is built here from
+ * the export data, one sheet per part or, with Uma por parte, the part
+ * shown's one sheet, download only.
  */
 export function ScheduleExport({
   ministryId,
@@ -230,6 +192,9 @@ export function ScheduleExport({
   const [names, setNames] = useState<ExportNames>('full');
   // Never remembered between exports: every opening starts unsplit.
   const [split, setSplit] = useState<ExportSplitBy[]>([]);
+  // Once split: Uma exportação, or Uma por parte showing its 1-based part.
+  const [per, setPer] = useState<ExportPer>('export');
+  const [part, setPart] = useState(1);
   const online = useOnlineState();
   // The surface's own breakpoint: a phone gets the drawer.
   const isMobile = !useMediaQuery(MD_MEDIA_QUERY);
@@ -248,7 +213,11 @@ export function ScheduleExport({
       (option !== 'group' || hasGroups) &&
       (option !== 'role' || (roles?.roles.length ?? 0) > 1),
   );
-  const chosenSplit = split.filter((option) => splits.includes(option));
+  // Two levels at most.
+  const chosenSplit = split
+    .filter((option) => splits.includes(option))
+    .slice(0, 2);
+  const perPart = chosenSplit.length > 0 && per === 'part';
   const ready = open;
   const cycle = data?.cycle;
   const churchToday = today({ instant: now(), timeZone: churchTimezone });
@@ -275,6 +244,8 @@ export function ScheduleExport({
       names: format === 'xlsx' ? 'full' : names,
       range,
       split: chosenSplit,
+      per: perPart ? 'part' : 'export',
+      part: perPart ? part : 1,
     },
   };
   // The server renders the settings once they rest for the pause: no request
@@ -289,6 +260,8 @@ export function ScheduleExport({
       setDates('whole');
       setPicked(null);
       setSplit([]);
+      setPer('export');
+      setPart(1);
       setShown(null);
     }
   }
@@ -354,9 +327,22 @@ export function ScheduleExport({
     staleTime: Number.POSITIVE_INFINITY,
   });
   const isDraft = exported?.isDraft ?? false;
-  const partNames = (exported?.parts ?? []).map((part) =>
-    exportPartName({ part }),
+  const parts = exported?.parts ?? [];
+  const partNames = parts.map(
+    (item, index) =>
+      exportPartName({ part: item }) ??
+      m.export_part_position({
+        part: String(index + 1),
+        count: String(parts.length),
+      }),
   );
+  // A split that makes fewer parts starts over at the first.
+  if (perPart && exported && part > parts.length) setPart(1);
+  const settledPerPart = settled.settings.per === 'part';
+  const settledPart = settled.settings.part;
+  const shownPartName = settledPerPart
+    ? (partNames[settledPart - 1] ?? null)
+    : null;
   const isExcel = settled.choice === 'xlsx';
   const files = useScheduleExportFiles({
     settings: settled.settings,
@@ -372,8 +358,13 @@ export function ScheduleExport({
     changing || preview.isPlaceholderData
       ? undefined
       : preview.data?.imageCount;
+  // Uma por parte: a workbook of the part shown, its one sheet.
+  const shownPart = parts[settledPart - 1];
   const workbook = useScheduleExportWorkbook({
-    data: exported,
+    data:
+      exported && settledPerPart && shownPart
+        ? { ...exported, parts: [shownPart] }
+        : exported,
     enabled: isExcel,
   });
   const exportFiles = isExcel ? workbook.file : files;
@@ -386,9 +377,13 @@ export function ScheduleExport({
     (item) => item.layout === settled.settings.layout,
   );
   const fileOption = FILES.find((item) => item.format === settled.choice);
-  const summaryFiles = changing
+  const settledFiles = changing
     ? undefined
     : fileCount({ format: settled.choice, count: imageCount });
+  const summaryFiles =
+    settledFiles && shownPartName
+      ? m.export_summary_part({ files: settledFiles, part: shownPartName })
+      : settledFiles;
   const settledSpan = settled.settings.range
     ? exportDayRange(settled.settings.range)
     : m.export_whole_cycle({ span });
@@ -427,7 +422,7 @@ export function ScheduleExport({
             files={
               exported && online && !changing ? exportFiles.data : undefined
             }
-            partNames={partNames}
+            partName={shownPartName}
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
             summary={
@@ -497,8 +492,13 @@ export function ScheduleExport({
               <ScheduleExportSplitPicker
                 options={splits}
                 value={chosenSplit}
-                onChange={setSplit}
+                onChange={(next) => {
+                  setSplit(next);
+                  setPart(1);
+                }}
                 partCount={exported?.parts.length}
+                per={per}
+                onPerChange={setPer}
               />
               <ScheduleExportGroups ministryId={ministryId} cycleId={cycleId} />
             </ExportGroup>
@@ -566,7 +566,11 @@ export function ScheduleExport({
             </ExportGroup>
             <ExportGroup
               title={m.export_group_send()}
-              summary={fileLabel({ format, count: imageCount })}
+              summary={fileLabel({
+                format,
+                count: imageCount,
+                inPart: perPart,
+              })}
               folds={isMobile}
             >
               <ExportSelect
@@ -578,6 +582,7 @@ export function ScheduleExport({
                   label: fileLabel({
                     format: option.format,
                     count: imageCount,
+                    inPart: perPart,
                   }),
                 }))}
                 onChange={(value) => {
@@ -588,6 +593,13 @@ export function ScheduleExport({
             </ExportGroup>
           </div>
           <div className="min-w-0 space-y-4">
+            {perPart && partNames.length > 0 ? (
+              <ScheduleExportPartSwitcher
+                names={partNames}
+                value={Math.min(part, partNames.length)}
+                onChange={setPart}
+              />
+            ) : null}
             {format === 'png' &&
             imageCount !== undefined &&
             imageCount > MANY_IMAGES ? (
@@ -640,7 +652,7 @@ export function ScheduleExport({
             ) : (
               <ScheduleExportPreview
                 settings={settled.settings}
-                partNames={partNames}
+                partName={shownPartName}
                 outdated={changing}
               />
             )}

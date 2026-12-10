@@ -62,62 +62,67 @@ export async function exportOptions({ dialog, setting }: ExportSettingInput) {
 
 interface ExportSplitInput {
   dialog: HTMLElement;
-  /** The ways to tick, in priority order, after clearing the list. */
+  /** One or two ways, in priority order; empty keeps one part. */
   splits?: string[];
 }
 
-/** Separar's button: "Separar" and what it splits by. */
-export function splitTrigger({ dialog }: ExportSplitInput) {
-  return within(dialog).getByRole('button', {
-    name: (name) => name.startsWith(`${m.export_split_label()} `),
+/** Separar's first level. */
+export function splitSelect({ dialog }: ExportSplitInput) {
+  return exportSetting({ dialog, setting: m.export_split_label() });
+}
+
+/** Separar's second level, once added. */
+export function secondSplitSelect({ dialog }: ExportSplitInput) {
+  return within(dialog).queryByRole('combobox', {
+    name: m.export_split_second_label(),
   });
 }
 
-/** The ways the Separar list offers, in its order, each "1 Grupo" when ticked. */
-async function readSplitList() {
-  const clear = await screen.findByRole('button', {
-    name: m.export_split_clear(),
-  });
-  const list = clear.closest('[data-slot="popover-content"]') as HTMLElement;
-  return within(list)
-    .getAllByRole('button')
-    .filter((button) => button.hasAttribute('aria-pressed'));
-}
-
-async function closeSplitList({ dialog }: ExportSplitInput) {
-  const user = userEvent.setup();
-  await user.click(splitTrigger({ dialog }));
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: m.export_split_clear() }),
-    ).toBeNull(),
-  );
-}
-
-/** Clears Separar, ticks `splits` in order and previews it. */
+/** Sets Separar's levels, adding or removing the second, and previews it. */
 export async function chooseSplits({ dialog, splits = [] }: ExportSplitInput) {
   const user = userEvent.setup();
-  await user.click(splitTrigger({ dialog }));
-  const clear = await screen.findByRole('button', {
-    name: m.export_split_clear(),
+  const [first, second] = splits;
+  await chooseExportOption({
+    dialog,
+    setting: m.export_split_label(),
+    option: first ?? m.export_split_none(),
+    apply: false,
   });
-  if (!clear.hasAttribute('disabled')) await user.click(clear);
-  for (const split of splits) {
-    await user.click(
-      screen.getByRole('button', { name: split, pressed: false }),
-    );
+  const remove = within(dialog).queryByRole('button', {
+    name: m.export_split_remove_second(),
+  });
+  if (second) {
+    if (!remove) {
+      await user.click(
+        within(dialog).getByRole('button', { name: m.export_split_add() }),
+      );
+    }
+    await chooseExportOption({
+      dialog,
+      setting: m.export_split_second_label(),
+      option: second,
+      apply: false,
+    });
+  } else if (remove) {
+    await user.click(remove);
   }
-  await closeSplitList({ dialog });
   await applyExportSettings({ dialog });
 }
 
-/** The ways Separar offers, in order; leaves the list closed. */
-export async function splitOptions({ dialog }: ExportSplitInput) {
+/** The ways Separar's first level offers, in order; leaves the list closed. */
+export function splitOptions({ dialog }: ExportSplitInput) {
+  return exportOptions({ dialog, setting: m.export_split_label() });
+}
+
+interface ExportPerInput {
+  dialog: HTMLElement;
+  /** Uma exportação or Uma por parte. */
+  option: string;
+}
+
+/** Picks Uma exportação or Uma por parte and previews it. */
+export async function choosePer({ dialog, option }: ExportPerInput) {
   const user = userEvent.setup();
-  await user.click(splitTrigger({ dialog }));
-  const names = (await readSplitList()).map(
-    (button) => button.textContent ?? '',
-  );
-  await closeSplitList({ dialog });
-  return names;
+  await user.click(within(dialog).getByRole('radio', { name: option }));
+  await applyExportSettings({ dialog });
 }

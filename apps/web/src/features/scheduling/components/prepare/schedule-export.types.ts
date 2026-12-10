@@ -24,6 +24,8 @@ export interface FileCountInput {
   format: FormatChoice;
   /** The export's images; undefined until the preview reports them. */
   count: number | undefined;
+  /** Uma por parte: the count is the part's. */
+  inPart?: boolean;
 }
 
 export interface AppliedExport {

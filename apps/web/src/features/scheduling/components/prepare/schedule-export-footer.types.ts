@@ -7,8 +7,8 @@ export interface ExportFilesInput {
   /** The localized "Escala - <Ministry> - <Cycle>". */
   name: string;
   isDraft: boolean;
-  /** Each split part's name, in order. */
-  partNames: (string | null)[];
+  /** With Uma por parte, the part's name. */
+  partName: string | null;
 }
 
 export interface ScheduleExportFooterProps {
@@ -18,8 +18,8 @@ export interface ScheduleExportFooterProps {
   isDraft: boolean;
   /** The prefetched files; undefined until ready. */
   files: ExportPage[] | undefined;
-  /** Each split part's name, in order. */
-  partNames: (string | null)[];
+  /** With Uma por parte, the part's name. */
+  partName: string | null;
   isFetching: boolean;
   /** Why the files could not be fetched. */
   error: Error | null;

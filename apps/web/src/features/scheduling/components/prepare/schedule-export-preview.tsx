@@ -20,9 +20,21 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { exportApi } from '@/utils/api-instances';
 
-/** The file and its layout as a query: Datas em colunas, the server's default, left out. */
-export function fileQuery({ format, layout }: FileQueryInput) {
-  return layout === 'columns' ? { format } : { format, layout };
+/**
+ * The file, its layout and names as a query: Datas em colunas and full names,
+ * the server's defaults, left out.
+ */
+export function fileQuery({ format, layout, names }: FileQueryInput) {
+  return {
+    format,
+    ...(layout === 'columns' ? {} : { layout }),
+    ...namesQuery({ names }),
+  };
+}
+
+/** Nomes as a query: left out for full names, the server's default. */
+export function namesQuery({ names }: Pick<FileQueryInput, 'names'>) {
+  return names === 'full' ? {} : { names };
 }
 
 /** Separar as a query: left out when it keeps one part, the server's default. */
@@ -72,6 +84,7 @@ function readPreviewPages({
   cycleId,
   format,
   layout,
+  names,
   range,
   split,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
@@ -79,7 +92,7 @@ function readPreviewPages({
     byPart: format !== 'pdf' && split.length > 0,
     read: ({ page, part }) =>
       exportApi.getScheduleExportPreview(ministryId, cycleId, {
-        ...fileQuery({ format, layout }),
+        ...fileQuery({ format, layout, names }),
         page,
         ...range,
         ...splitQuery({ split }),

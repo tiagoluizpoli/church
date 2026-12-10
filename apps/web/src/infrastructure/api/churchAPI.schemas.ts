@@ -10261,8 +10261,17 @@ export type GetScheduleExportDataParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
+  names?: GetScheduleExportDataNames;
   split?: string;
 };
+
+export type GetScheduleExportDataNames = typeof GetScheduleExportDataNames[keyof typeof GetScheduleExportDataNames];
+
+
+export const GetScheduleExportDataNames = {
+  full: 'full',
+  short: 'short',
+} as const;
 
 export type GetScheduleExportData200Ministry = {
   name: string;
@@ -10479,6 +10488,7 @@ export type GetScheduleExportFileParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
+  names?: GetScheduleExportFileNames;
   split?: string;
   format: GetScheduleExportFileFormat;
   layout?: GetScheduleExportFileLayout;
@@ -10493,6 +10503,14 @@ export type GetScheduleExportFileParams = {
    */
   page?: number;
 };
+
+export type GetScheduleExportFileNames = typeof GetScheduleExportFileNames[keyof typeof GetScheduleExportFileNames];
+
+
+export const GetScheduleExportFileNames = {
+  full: 'full',
+  short: 'short',
+} as const;
 
 export type GetScheduleExportFileFormat = typeof GetScheduleExportFileFormat[keyof typeof GetScheduleExportFileFormat];
 
@@ -10567,6 +10585,7 @@ export type GetScheduleExportPreviewParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
+  names?: GetScheduleExportPreviewNames;
   split?: string;
   format: GetScheduleExportPreviewFormat;
   layout?: GetScheduleExportPreviewLayout;
@@ -10581,6 +10600,14 @@ export type GetScheduleExportPreviewParams = {
    */
   page?: number;
 };
+
+export type GetScheduleExportPreviewNames = typeof GetScheduleExportPreviewNames[keyof typeof GetScheduleExportPreviewNames];
+
+
+export const GetScheduleExportPreviewNames = {
+  full: 'full',
+  short: 'short',
+} as const;
 
 export type GetScheduleExportPreviewFormat = typeof GetScheduleExportPreviewFormat[keyof typeof GetScheduleExportPreviewFormat];
 

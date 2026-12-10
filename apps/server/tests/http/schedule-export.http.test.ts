@@ -29,6 +29,10 @@ import { scheduleExportRenderPayload } from '@/api/utils/schedule-export-render'
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
 import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
+import type {
+  ScheduleExportData,
+  ScheduleExportPart,
+} from '@/domain/contracts/application/schedule-export-reader';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import {
   DrizzleAssignmentRepository,
@@ -62,6 +66,7 @@ import {
   type ScheduleExportFixture,
   seedCardServices,
   seedScheduleExport,
+  seedSectorServices,
 } from '@/tests/test-support/schedule-export-fixture';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -183,8 +188,38 @@ function exportUrl(
   return `/api/v1/export/ministries/${ministryId}/cycles/${cycleId}/${kind}`;
 }
 
-function readData(request: ExportRequest = {}) {
-  return app.inject({ method: 'GET', url: exportUrl('data', request) });
+function readData(request: ExportRequest & { query?: string } = {}) {
+  return app.inject({
+    method: 'GET',
+    url: `${exportUrl('data', request)}${request.query ?? ''}`,
+  });
+}
+
+async function renameUsers(names: Record<string, string>) {
+  for (const [from, to] of Object.entries(names)) {
+    await db.update(user).set({ name: to }).where(eq(user.name, from));
+  }
+}
+
+/** Every person's name in the export's order, empty spots left out. */
+function namesIn({ parts }: Pick<ScheduleExportData, 'parts'>): string[] {
+  return parts.flatMap(({ groups }) =>
+    groups.flatMap(({ events }) =>
+      events.flatMap(({ timeBlocks }) =>
+        timeBlocks.flatMap(({ shifts }) =>
+          shifts.flatMap(({ sectors }) =>
+            sectors.flatMap(({ people }) =>
+              people.flatMap(({ name }) => (name === null ? [] : [name])),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+async function peopleNames(query: string) {
+  return namesIn((await readData({ query })).json());
 }
 
 function readPdf(request: ExportRequest = {}) {
@@ -595,6 +630,66 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
     ]);
   });
 
+  it('reads full names unless asked for first and last', async () => {
+    await renameUsers({
+      'Carla Dias': 'Carla Maria de Souza Dias',
+      'Bruno Lima': 'Bruno',
+    });
+
+    expect(await peopleNames('')).toEqual(await peopleNames('?names=full'));
+    expect(await peopleNames('')).toEqual([
+      'Ana Souza',
+      'Carla Maria de Souza Dias',
+      'Bruno',
+      'Ána  Souza',
+      'Bruno',
+      'Carla Maria de Souza Dias',
+      'Carla Maria de Souza Dias',
+    ]);
+    // The two Ana Souzas already read the same, so they keep their full names.
+    expect(await peopleNames('?names=short')).toEqual([
+      'Ana Souza',
+      'Carla Dias',
+      'Bruno',
+      'Ána  Souza',
+      'Bruno',
+      'Carla Dias',
+      'Carla Dias',
+    ]);
+  });
+
+  it('keeps full names for people who would shorten alike anywhere in the export', async () => {
+    await renameUsers({
+      'Carla Dias': 'Carla Maria Dias',
+      'Bruno Lima': 'carla  Beatriz DIAS',
+      'Ana Souza': 'Ana Maria Souza',
+    });
+
+    // Split by week, the two Carlas never share a part yet still clash.
+    const body = (await readData({ query: '?names=short&split=week' })).json();
+
+    // Ana Maria Souza shortens to what Ána  Souza reads ignoring accents.
+    expect(
+      (body.parts as ScheduleExportPart[]).map((part) =>
+        namesIn({ parts: [part] }),
+      ),
+    ).toEqual([
+      [
+        'Ana Maria Souza',
+        'Carla Maria Dias',
+        'carla  Beatriz DIAS',
+        'Ána  Souza',
+      ],
+      ['carla  Beatriz DIAS'],
+      [],
+      ['Carla Maria Dias', 'Carla Maria Dias'],
+    ]);
+  });
+
+  it('refuses names it does not know', async () => {
+    expect((await readData({ query: '?names=initials' })).statusCode).toBe(422);
+  });
+
   it('states a whole-export single Sector and Role once', async () => {
     const body = (await readData({ cycleId: fixture.novemberId })).json();
 
@@ -749,6 +844,29 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(text).toMatch(/•\s+Ana Souza/);
   });
 
+  it('prints first and last names in the file and preview with names=short', async () => {
+    await renameUsers({ 'Carla Dias': 'Carla Maria de Souza Dias' });
+    const read = (kind: 'file' | 'preview', names: string) =>
+      app.inject({
+        method: 'GET',
+        url: `${exportUrl(kind)}?format=pdf&names=${names}`,
+      });
+
+    const short = poppler(
+      'pdftotext',
+      (await read('file', 'short')).rawPayload,
+    );
+    const full = poppler('pdftotext', (await read('file', 'full')).rawPayload);
+
+    expect(short).toMatch(/•\s+Carla Dias/);
+    expect(short).not.toContain('Maria de Souza');
+    expect(full).toMatch(/•\s+Carla Maria de Souza Dias/);
+    // SVG glyphs are paths: the render cache must not hand back the full-name page.
+    const shortPreview = await read('preview', 'short');
+    expect(shortPreview.statusCode).toBe(200);
+    expect(shortPreview.body).not.toBe((await read('preview', 'full')).body);
+  });
+
   it('returns byte-identical files for identical requests', async () => {
     const first = (await readPdf()).rawPayload;
     const second = (await readPdf()).rawPayload;
@@ -786,6 +904,144 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect((await readPreview({ format: 'png', page: 2 })).statusCode).toBe(
       404,
     );
+  });
+
+  it('downloads Datas em linhas as 1600×1131 images and a PDF of the same pages', async () => {
+    const png = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file')}?format=png&layout=rows`,
+    });
+    const pdf = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file')}?format=pdf&layout=rows`,
+    });
+
+    expect(png.statusCode).toBe(200);
+    expect(png.headers['content-disposition']).toBe(
+      `attachment; filename="Escala - Kids - Outubro 2026.png"; filename*=UTF-8''Escala%20-%20Kids%20-%20Outubro%202026.png`,
+    );
+    expect(pngSize(png.rawPayload)).toEqual({ width: 1600, height: 1131 });
+    expect(pdf.statusCode).toBe(200);
+    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(
+      /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
+    );
+    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(/Pages:\s+1\n/);
+    const text = poppler('pdftotext', pdf.rawPayload).replace(/\s+/g, ' ');
+    for (const expected of [
+      'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
+      'dom 4 out – dom 25 out',
+      'DOM 4 out',
+      '09h00–12h00',
+      // Each Shift row: its time in its own column.
+      '09h00–10h30',
+      '10h30–12h00',
+      'QUA 7 out',
+      '19h30–21h00',
+      'Retiro',
+      '• Ana Souza',
+      '• Carla Dias',
+      '• Ána Souza',
+      '• Bruno Lima',
+    ]) {
+      expect(text).toContain(expected);
+    }
+    const raw = poppler('pdftotext', pdf.rawPayload, { raw: true }).replace(
+      /\s+/g,
+      ' ',
+    );
+    // The Sectors across the top, then each service down in date order.
+    expect(raw).toMatch(
+      /Berçário Maternal .* DOM 4 out .* QUA 7 out .* DOM 11 out .* QUA 14 out .* SÁB 24 out – DOM 25 out/,
+    );
+    // The cancelled Event and the cancelled block: a red row each.
+    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    const preview = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('preview')}?format=png&layout=rows&page=2`,
+    });
+    expect(preview.statusCode).toBe(404);
+  });
+
+  it('runs each group of 5 Sectors of Datas em linhas through every date, cutting images only between services', async () => {
+    await seedSectorServices({
+      fixture,
+      cycleId: fixture.decemberId,
+      days: [
+        ...DECEMBER_SUNDAYS,
+        '2026-12-02',
+        '2026-12-09',
+        '2026-12-16',
+        '2026-12-23',
+      ],
+      shifts: 3,
+      sectors: 7,
+      perSector: 2,
+    });
+    const request = { cycleId: fixture.decemberId };
+    const pdf = (
+      await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
+      })
+    ).rawPayload;
+    const images = [];
+    for (let page = 1; ; page += 1) {
+      const response = await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', request)}?format=png&layout=rows&page=${page}`,
+      });
+      if (response.statusCode === 404) break;
+      images.push({
+        name: response.headers['content-disposition'],
+        size: pngSize(response.rawPayload),
+      });
+    }
+
+    expect(images.map((image) => image.name)).toEqual(
+      [1, 2, 3, 4].map(
+        (part) =>
+          `attachment; filename="Escala - Kids - Dezembro 2026 - parte ${part} de 4.png"; filename*=UTF-8''${encodeURIComponent(`Escala - Kids - Dezembro 2026 - parte ${part} de 4.png`)}`,
+      ),
+    );
+    for (const { size } of images) {
+      expect(size).toEqual({ width: 1600, height: 1131 });
+    }
+    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+4\n/);
+    const pages = poppler('pdftotext', pdf, { raw: true })
+      .split('\f')
+      .filter((page) => page.trim())
+      .map((page) => page.replace(/\s+/g, ' '));
+    const firstGroup = 'Sala 01 Sala 02 Sala 03 Sala 04 Sala 05';
+    const dates = (page: string) => page.match(/(?:QUA|DOM) \d+ dez/g) ?? [];
+    const december = [
+      'QUA 2 dez',
+      'DOM 6 dez',
+      'QUA 9 dez',
+      'DOM 13 dez',
+      'QUA 16 dez',
+      'DOM 20 dez',
+      'QUA 23 dez',
+      'DOM 27 dez',
+    ];
+    // The first 5 Sectors run through every date, then the last 2 do.
+    expect(pages.flatMap(dates)).toEqual([...december, ...december]);
+    expect(
+      pages.map((page) => [
+        page.includes(firstGroup),
+        page.includes('Sala 06 Sala 07'),
+      ]),
+    ).toEqual([
+      [true, false],
+      [true, true],
+      [false, true],
+      [false, true],
+    ]);
+    for (const page of pages) {
+      // Every service on an image has all 3 of its Shift rows there.
+      for (const time of ['08h00–08h59', '09h00–09h59', '10h00–10h59']) {
+        expect(page.split(time).length - 1).toBe(dates(page).length);
+      }
+    }
   });
 
   it('downloads the cards as one 1080 px image when they fit in 1600 px', async () => {
@@ -964,7 +1220,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('refuses the layouts that do not render yet', async () => {
-    for (const layout of ['rows', 'wall', 'grid', 'cards']) {
+    for (const layout of ['wall', 'grid', 'cards']) {
       for (const format of ['png', 'pdf']) {
         const response = await app.inject({
           method: 'GET',

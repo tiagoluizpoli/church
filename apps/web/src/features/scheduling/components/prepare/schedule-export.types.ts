@@ -43,6 +43,8 @@ export interface ExportSelectProps {
   onChange: (value: string) => void;
   className?: string;
   disabled?: boolean;
+  /** A short explanation under the select. */
+  hint?: string;
 }
 
 /** Datas: the whole Cycle, from the Church's today to its end, or Escolher. */

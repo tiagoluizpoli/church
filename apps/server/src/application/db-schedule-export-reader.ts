@@ -26,9 +26,11 @@ import {
   buildPart,
   splitParts,
 } from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
+import { shortNames } from '@/domain/services/scheduling/schedule-export/short-names';
 
 const TEMPLATES = {
   columns: 'schedule-columns',
+  rows: 'schedule-rows',
   phone: 'schedule-cards',
 } as const satisfies Record<ScheduleExportLayout, string>;
 /**
@@ -37,6 +39,7 @@ const TEMPLATES = {
  */
 const PPI = {
   columns: (1600 * 72) / 841.89,
+  rows: (1600 * 72) / 841.89,
   phone: 144,
 } as const satisfies Record<ScheduleExportLayout, number>;
 
@@ -123,11 +126,13 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         throw new ExportRangeOutsideCycleError({ startDate, endDate });
       }
       // One transaction connection: its queries run one after another.
-      const rows = await this.scheduleExportRepository.listRows({
+      const listed = await this.scheduleExportRepository.listRows({
         ...scope,
         ...range,
         timeZone: facts.timeZone,
       });
+      const rows =
+        input.names === 'short' ? shortNames({ rows: listed }) : listed;
       const sectorIds =
         await this.scheduleExportRepository.listSectorIds(scope);
       const roleIds = await this.scheduleExportRepository.listRoleIds(scope);

@@ -28,7 +28,15 @@ export interface ReadScheduleExportInput {
    * one. Empty or left out: one part.
    */
   split?: ScheduleExportSplit[];
+  /**
+   * `short`: each person's first and last word, checked for clashes across the
+   * whole export. Left out: full names.
+   */
+  names?: ScheduleExportNames;
 }
+
+/** How people's names read: as registered, or first and last word. */
+export type ScheduleExportNames = 'full' | 'short';
 
 /** A person serving, or an empty spot (`name: null`, drafts only). */
 export interface ScheduleExportPerson {
@@ -179,8 +187,11 @@ export interface DbScheduleExportReaderDependencies {
   typstRenderer: TypstRenderer;
 }
 
-/** `columns`: Datas em colunas; `phone`: Cartões para celular. Each makes the images and the PDF's pages. */
-export type ScheduleExportLayout = 'columns' | 'phone';
+/**
+ * `columns`: Datas em colunas; `rows`: Datas em linhas; `phone`: Cartões
+ * para celular. Each makes the images and the PDF's pages.
+ */
+export type ScheduleExportLayout = 'columns' | 'rows' | 'phone';
 
 export interface CountScheduleExportPagesInput {
   exported: ScheduleExport;
@@ -205,9 +216,9 @@ export interface IScheduleExportReader {
    */
   read(input: ReadScheduleExportInput): Promise<ScheduleExport>;
   /**
-   * The layout's file or page: a Datas em colunas image is 1600×1131 px, a
-   * card page 1080 px wide and at most 1600 px tall unless one card is
-   * taller. Throws `TypstRenderError` when it fails.
+   * The layout's file or page: a Datas em colunas or Datas em linhas image
+   * is 1600×1131 px, a card page 1080 px wide and at most 1600 px tall
+   * unless one card is taller. Throws `TypstRenderError` when it fails.
    */
   renderFile(input: RenderScheduleExportFileInput): Promise<Uint8Array>;
   /** How many pages (images) the layout lays the payload out on. */

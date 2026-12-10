@@ -180,24 +180,6 @@ export const scheduleExportPreviewQuerySchema =
     page: exportPageSchema,
   });
 
-export const scheduleExportCyclesQuerySchema = z.object({
-  /** Words each found in the name, a date or a month covered, ignoring case and accents. */
-  q: z.string().trim().max(100).optional(),
-});
-
-export const scheduleExportCyclesSchema = z.object({
-  cycles: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      startDate: calendarDaySchema,
-      endDate: calendarDaySchema,
-      /** The Church's today falls inside it. */
-      isCurrent: z.boolean(),
-    }),
-  ),
-});
-
 export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
 
 export type ScheduleExportRangeQuery = z.infer<

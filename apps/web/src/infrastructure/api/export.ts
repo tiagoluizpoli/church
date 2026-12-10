@@ -8,9 +8,7 @@ import type {
   GetScheduleExportData200,
   GetScheduleExportDataParams,
   GetScheduleExportFileParams,
-  GetScheduleExportPreviewParams,
-  ListScheduleExportCycles200,
-  ListScheduleExportCyclesParams
+  GetScheduleExportPreviewParams
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -20,20 +18,6 @@ import { apiClient } from '../../utils/api-client';
 
   export const getExport = () => {
 /**
- * Newest first, for the export's Cycle picker; `isCurrent` marks the one running on the Church's today. `q` keeps the Cycles where every word is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month covered with its year, in the locale-cookie language, ignoring case and accents. For the Ministry's leaders and ChurchAdmins.
- * @summary The Cycles a Ministry has a Schedule in
- */
-const listScheduleExportCycles = (
-    ministryId: string,
-    params?: ListScheduleExportCyclesParams,
- ) => {
-      return apiClient<ListScheduleExportCycles200>(
-      {url: `/api/v1/export/ministries/${ministryId}/cycles`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
  * The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: `none`, or comma-separated cuts in priority order (`group,sector`), each part cut again by the next and carrying its cuts as `path`; Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.
  * @summary A Ministry's Schedule for one Cycle as export data
  */
@@ -80,8 +64,7 @@ const getScheduleExportPreview = (
     },
       );
     }
-  return {listScheduleExportCycles,getScheduleExportData,getScheduleExportFile,getScheduleExportPreview}};
-export type ListScheduleExportCyclesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['listScheduleExportCycles']>>>
+  return {getScheduleExportData,getScheduleExportFile,getScheduleExportPreview}};
 export type GetScheduleExportDataResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportData']>>>
 export type GetScheduleExportFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportFile']>>>
 export type GetScheduleExportPreviewResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportPreview']>>>

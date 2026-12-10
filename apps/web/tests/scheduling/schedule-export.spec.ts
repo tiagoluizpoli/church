@@ -27,8 +27,8 @@ test('a leader opens Exportar on the schedule builder, sees the preview and down
     name: m.export_dialog_title({}, ptBR),
   });
   await expect(
-    dialog.getByRole('combobox', { name: m.export_layout_label({}, ptBR) }),
-  ).toContainText(m.export_layout_columns({}, ptBR));
+    dialog.getByRole('radio', { name: m.export_layout_columns({}, ptBR) }),
+  ).toBeChecked();
   await expect(
     dialog.getByRole('combobox', { name: m.export_file_label({}, ptBR) }),
   ).toContainText(m.export_file_image({}, ptBR));

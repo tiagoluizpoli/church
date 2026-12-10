@@ -192,22 +192,22 @@ it('starts on Não separar without Event groups, offering no split by group', as
   expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_none());
 });
 
-it('starts on Por grupo when the Ministry has Event groups', async () => {
+it('starts unsplit, in date order, even when the Ministry has Event groups', async () => {
   withGroups();
   const dialog = await openDialog();
 
+  await expect
+    .poll(() => splitOptions({ dialog }))
+    .toEqual([
+      m.export_split_group(),
+      m.export_split_week(),
+      m.export_split_sector(),
+    ]);
+  expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_none());
   await waitFor(() =>
-    expect(splitTrigger({ dialog })).toHaveTextContent(m.export_split_group()),
+    expect(previewCalls()).toContainEqual({ format: 'png', page: 1 }),
   );
-  await waitFor(() => expect(dataCalls()).toContainEqual({ split: 'group' }));
-  await waitFor(() =>
-    expect(previewCalls()).toContainEqual({
-      format: 'png',
-      page: 1,
-      part: 1,
-      split: 'group',
-    }),
-  );
+  await waitFor(() => expect(dataCalls()).toEqual([undefined]));
 });
 
 it('offers Por função only when the Ministry has more than one Role', async () => {
@@ -242,7 +242,7 @@ it('never remembers the split between exports', async () => {
   });
 
   expect(splitTrigger({ dialog: reopened })).toHaveTextContent(
-    m.export_split_group(),
+    m.export_split_none(),
   );
 });
 

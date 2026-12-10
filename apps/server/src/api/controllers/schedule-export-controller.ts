@@ -15,10 +15,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { ministryParamsSchema } from '../dtos/id.dto';
 import {
-  scheduleExportCyclesQuerySchema,
-  scheduleExportCyclesSchema,
   scheduleExportDataSchema,
   scheduleExportFileQuerySchema,
   scheduleExportFileSchema,
@@ -91,40 +88,11 @@ export class ScheduleExportController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const authorityGuard = this.authorityGuard;
     const errors = { ...authErrorResponses, 404: errorResponseSchema };
     const rangeErrors = {
       400: errorResponseSchema,
       422: errorResponseSchema,
     };
-
-    app.get(
-      '/ministries/:ministryId/cycles',
-      {
-        schema: {
-          tags: ['export'],
-          operationId: 'listScheduleExportCycles',
-          summary: 'The Cycles a Ministry has a Schedule in',
-          description:
-            "Newest first, for the export's Cycle picker; `isCurrent` marks the one running on the Church's today. `q` keeps the Cycles where every word is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month covered with its year, in the locale-cookie language, ignoring case and accents. For the Ministry's leaders and ChurchAdmins.",
-          params: ministryParamsSchema,
-          querystring: scheduleExportCyclesQuerySchema,
-          response: { 200: scheduleExportCyclesSchema, ...errors },
-        },
-      },
-      async (request, reply) => {
-        const { ministryId } = request.params;
-        await assertMinistryManagement({ authorityGuard, request, ministryId });
-        const { q } = request.query;
-        const cycles = await this.scheduleExportReader.listCycles({
-          churchId: request.churchId,
-          ministryId,
-          q,
-          locale: request.locale,
-        });
-        return reply.send({ cycles });
-      },
-    );
 
     app.get(
       '/ministries/:ministryId/cycles/:cycleId/data',
@@ -162,7 +130,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportFile',
           summary: "Download a Ministry's Schedule for one Cycle",
           description:
-            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors; `wall` is refused until it renders): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
+            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
           params: scheduleExportParamsSchema,
           querystring: scheduleExportFileQuerySchema,
           response: {

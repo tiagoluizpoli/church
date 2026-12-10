@@ -78,6 +78,7 @@ function exportText({
     cancelled: m.export_block_cancelled({}, { locale }),
     emptySpot: m.export_empty_spot({}, { locale }),
     continued: m.export_continued({}, { locale }),
+    continuesNextColumn: m.export_continues_next_column({}, { locale }),
     continuesNextImage: m.export_continues_next_image({}, { locale }),
     catchAll: m.export_catch_all_default({}, { locale }),
     columns: {

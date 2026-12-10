@@ -23612,190 +23612,6 @@ paths:
                   - error
                   - message
                 additionalProperties: false
-  /api/v1/export/ministries/{ministryId}/cycles:
-    get:
-      operationId: listScheduleExportCycles
-      summary: The Cycles a Ministry has a Schedule in
-      tags:
-        - export
-      description: Newest first, for the export's Cycle picker; `isCurrent` marks the
-        one running on the Church's today. `q` keeps the Cycles where every word
-        is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month
-        covered with its year, in the locale-cookie language, ignoring case and
-        accents. For the Ministry's leaders and ChurchAdmins.
-      parameters:
-        - schema:
-            type: string
-            maxLength: 100
-          in: query
-          name: q
-          required: false
-        - schema:
-            type: string
-            format: uuid
-            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-          in: path
-          name: ministryId
-          required: true
-      responses:
-        "200":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  cycles:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                        name:
-                          type: string
-                        startDate:
-                          type: string
-                          format: date
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        endDate:
-                          type: string
-                          format: date
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        isCurrent:
-                          type: boolean
-                      required:
-                        - id
-                        - name
-                        - startDate
-                        - endDate
-                        - isCurrent
-                      additionalProperties: false
-                required:
-                  - cycles
-                additionalProperties: false
-        "401":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
-        "403":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
-        "404":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
-        "409":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - ACTIVE_CHURCH_SELECTION_REQUIRED
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
-        "422":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - VALIDATION_ERROR
-                      message:
-                        type: string
-                      issues:
-                        type: array
-                        items: {}
-                    required:
-                      - error
-                      - message
-                      - issues
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
-        "503":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                    enum:
-                      - SERVICE_UNAVAILABLE
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
   /api/v1/export/ministries/{ministryId}/cycles/{cycleId}/data:
     get:
       operationId: getScheduleExportData
@@ -24279,17 +24095,19 @@ paths:
         - export
       description: 'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em
         colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape
-        images; `phone`, Cartões para celular: 1080 px wide portrait images at
-        most 1600 px tall, one card per service, a card too tall for one image
-        cut by Shift and then by Sectors; `wall` is refused until it renders):
-        as one text PDF whose pages are the images, every `split` part starting
-        a fresh page named in its header (`pdf`), or one image `page` of the
-        1-based `part` (`png`). Fixed text in the locale-cookie language, named
-        "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " -
-        <part>" for a PNG of a split and " - parte N de M" when the part makes
-        several images. `page` is 1-based, default 1; the PDF is one file. 404
-        past the last part or page, so a client reads every file in order until
-        then. Same access, range, split and errors as the data.'
+        images; `wall`, Mural de cartões: the same images, one card per service
+        5 across, a card taller than an image cut by Shift and then Sectors;
+        `phone`, Cartões para celular: 1080 px wide portrait images at most 1600
+        px tall, one card per service, a card too tall for one image cut by
+        Shift and then by Sectors): as one text PDF whose pages are the images,
+        every `split` part starting a fresh page named in its header (`pdf`), or
+        one image `page` of the 1-based `part` (`png`). Fixed text in the
+        locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " -
+        Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N
+        de M" when the part makes several images. `page` is 1-based, default 1;
+        the PDF is one file. 404 past the last part or page, so a client reads
+        every file in order until then. Same access, range, split and errors as
+        the data.'
       parameters:
         - schema:
             type: string

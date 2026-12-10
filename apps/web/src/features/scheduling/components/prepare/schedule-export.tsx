@@ -1,13 +1,21 @@
+import { Radio } from '@base-ui/react/radio';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
+import { now, today } from '@church/time';
 import { useQuery } from '@tanstack/react-query';
-import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronDownIcon, DownloadIcon, RefreshCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DatePickerField } from '@/components/date-picker-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
+import { RadioGroup } from '@/components/ui/radio-group';
 import {
   Select,
   SelectContent,
@@ -19,16 +27,13 @@ import { useEventGroups } from '@/features/ministries/ministry-queries';
 import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
   AppliedExport,
+  ExportDates,
+  ExportGroupProps,
   ExportRange,
   ExportSelectProps,
   FormatChoice,
   ScheduleExportProps,
 } from '@/features/scheduling/components/prepare/schedule-export.types';
-import {
-  cycleSpan,
-  ScheduleExportCyclePicker,
-} from '@/features/scheduling/components/prepare/schedule-export-cycle-picker';
-import type { ExportCycle } from '@/features/scheduling/components/prepare/schedule-export-cycle-picker.types';
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
 import {
@@ -48,15 +53,18 @@ import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
 import { exportPartName } from '@/features/scheduling/utils/export/schedule-export-part-name';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { useTimezone } from '@/shared/hooks/use-timezone';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
+import './schedule-export.css';
 
 /** Layout: how the images and the PDF's pages look, the default first. */
 const LAYOUTS = [
   { layout: 'columns', label: m.export_layout_columns },
   { layout: 'rows', label: m.export_layout_rows },
+  { layout: 'wall', label: m.export_layout_wall },
   { layout: 'phone', label: m.export_layout_phone },
 ] as const;
 
@@ -72,6 +80,17 @@ const FILES = [
   { format: 'pdf', label: m.export_file_pdf },
   { format: 'xlsx', label: m.export_file_excel },
 ] as const;
+
+/** Datas: the whole Cycle (the default), from the Church's today, or Escolher. */
+const DATES: readonly ExportDates[] = ['whole', 'ahead', 'pick'];
+
+/** Each Layout tile's small drawing: the cells of its outline. */
+const GLYPH_CELLS: Record<ExportLayout, readonly number[]> = {
+  columns: [1, 2, 3, 4],
+  rows: [1, 2, 3, 4],
+  wall: [1, 2, 3, 4, 5, 6],
+  phone: [1, 2, 3],
+};
 
 /** Separar's ways in the list's resting order. */
 const SPLITS: readonly ExportSplitBy[] = ['group', 'week', 'sector', 'role'];
@@ -116,6 +135,35 @@ function ExportSelect({
 }
 
 /**
+ * One group of the settings column: a titled set on a computer; on a phone a
+ * folded section that shows its current values until opened.
+ */
+function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
+  if (!folds) {
+    return (
+      <fieldset className="min-w-0 space-y-3">
+        <legend className="mb-3 font-semibold text-sm">{title}</legend>
+        {children}
+      </fieldset>
+    );
+  }
+  return (
+    <Collapsible className="rounded-lg border">
+      <CollapsibleTrigger className="schedule-export-fold flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm">
+        <span className="font-semibold">{title}</span>
+        <span className="ml-auto truncate text-muted-foreground">
+          {summary}
+        </span>
+        <ChevronDownIcon className="size-4 shrink-0" />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-3 px-3 pb-3">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+/**
  * Exportar: the Schedule in a Layout (Datas em colunas by default, #1508, or
  * Cartões para celular) as images, one PDF of them, or an Excel workbook
  * (Arquivo), under a live preview of the file (#1244), for any Cycle with a
@@ -145,17 +193,18 @@ export function ScheduleExport({
   useEffect(() => {
     if (initialOpen) onOpened?.();
   }, []);
-  const [cycle, setCycle] = useState<ExportCycle | null>(null);
-  // Null: the whole Cycle.
-  const [range, setRange] = useState<ExportRange | null>(null);
+  const [dates, setDates] = useState<ExportDates>('whole');
+  // Escolher's days, kept inside the Cycle by the pickers.
+  const [picked, setPicked] = useState<ExportRange | null>(null);
   const [layout, setLayout] = useState<ExportLayout>('columns');
   const [format, setFormat] = useState<FormatChoice>('png');
   const [names, setNames] = useState<ExportNames>('full');
-  // Null: the Ministry's default, never remembered between exports.
-  const [split, setSplit] = useState<ExportSplitBy[] | null>(null);
+  // Never remembered between exports: every opening starts unsplit.
+  const [split, setSplit] = useState<ExportSplitBy[]>([]);
   const online = useOnlineState();
-  // Sized like the builder toolbar it sits in.
-  const isMobile = useMediaQuery('(max-width: 767px)');
+  // The surface's own breakpoint: a phone gets the drawer.
+  const isMobile = !useMediaQuery(MD_MEDIA_QUERY);
+  const { churchTimezone } = useTimezone();
   const { data } = useSchedule({
     ministryId,
     cycleId,
@@ -170,17 +219,26 @@ export function ScheduleExport({
       (option !== 'group' || hasGroups) &&
       (option !== 'role' || (roles?.roles.length ?? 0) > 1),
   );
-  const chosenSplit = (split ?? (hasGroups ? ['group'] : [])).filter((option) =>
-    splits.includes(option),
-  );
-  const selectedId = cycle?.id ?? cycleId;
-  // The default split waits for the Ministry's Event groups.
-  const ready = open && !groups.isPending;
+  const chosenSplit = split.filter((option) => splits.includes(option));
+  const ready = open;
+  const cycle = data?.cycle;
+  const churchToday = today({ instant: now(), timeZone: churchTimezone });
+  // De hoje em diante only while the Church's today is inside the Cycle.
+  const isCurrent =
+    cycle !== undefined &&
+    cycle.startDate <= churchToday &&
+    churchToday <= cycle.endDate;
+  const range: ExportRange | null =
+    dates === 'ahead' && isCurrent && cycle
+      ? { from: churchToday, to: cycle.endDate }
+      : dates === 'pick'
+        ? picked
+        : null;
   const current: AppliedExport = {
     choice: format,
     settings: {
       ministryId,
-      cycleId: selectedId,
+      cycleId,
       // The workbook is built here: the server's settings fetch nothing for it.
       format: format === 'xlsx' ? 'png' : format,
       layout,
@@ -193,15 +251,15 @@ export function ScheduleExport({
   // The server renders only what the leader asked to see: the first preview
   // on opening, then each Atualizar prévia; settings changes alone send nothing.
   const [applied, setApplied] = useState<AppliedExport | null>(null);
-  // Each opening starts over at the whole Cycle and the Ministry's default split.
+  // Each opening starts over at the whole Cycle, unsplit.
   const [wasOpen, setWasOpen] = useState(open);
   const opening = open && !wasOpen;
   if (open !== wasOpen) {
     setWasOpen(open);
     if (opening) {
-      setCycle(null);
-      setRange(null);
-      setSplit(null);
+      setDates('whole');
+      setPicked(null);
+      setSplit([]);
       setApplied(null);
     }
   }
@@ -248,8 +306,10 @@ export function ScheduleExport({
   });
   const exportFiles = isExcel ? workbook.file : files;
   if (!data) return null;
-  const selected = cycle ?? { ...data.cycle, id: cycleId };
-  const span = cycleSpan({ cycle: selected });
+  const span = exportDayRange({
+    from: data.cycle.startDate,
+    to: data.cycle.endDate,
+  });
   const layoutOption = LAYOUTS.find(
     (item) => item.layout === shown.settings.layout,
   );
@@ -273,13 +333,16 @@ export function ScheduleExport({
         wide
         fill
         title={m.export_dialog_title()}
-        description={m.export_dialog_description()}
+        description={m.export_dialog_scope({
+          ministry: data.ministry.name,
+          cycle: data.cycle.name,
+        })}
         footer={
           <ScheduleExportFooter
             format={isExcel ? 'xlsx' : shown.settings.format}
             name={m.export_file_name({
               ministry: data.ministry.name,
-              cycle: selected.name,
+              cycle: data.cycle.name,
             })}
             isDraft={isDraft}
             // The file name needs the draft fact, so wait for the data.
@@ -297,163 +360,207 @@ export function ScheduleExport({
           />
         }
       >
-        {/* One compact row of settings; on a computer it stays in view while the preview scrolls. */}
-        <div className="space-y-3 text-sm md:sticky md:-top-4 md:z-10 md:-mx-6 md:-mt-4 md:border-b md:bg-popover md:px-6 md:pt-4 md:pb-3">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] md:items-start">
-            <div className="space-y-1">
-              <Label id="schedule-export-cycle">{m.export_cycle_label()}</Label>
-              <ScheduleExportCyclePicker
-                ministryId={ministryId}
-                value={selected}
-                onChange={(next) => {
-                  setCycle(next);
-                  setRange(null);
+        {/* Settings on the left, the preview on the right; a phone shows the preview first. */}
+        <div className="schedule-export-layout">
+          <div className="schedule-export-settings">
+            <ExportGroup
+              title={m.export_group_what()}
+              summary={range ? exportDayRange(range) : span}
+              folds={isMobile}
+            >
+              <ExportSelect
+                id="schedule-export-dates"
+                label={m.export_dates_label()}
+                value={dates}
+                options={[
+                  { value: 'whole', label: m.export_whole_cycle({ span }) },
+                  ...(isCurrent
+                    ? [{ value: 'ahead', label: m.export_from_today() }]
+                    : []),
+                  { value: 'pick', label: m.export_pick_dates() },
+                ]}
+                onChange={(value) => {
+                  const next = DATES.find((option) => option === value);
+                  if (!next) return;
+                  setDates(next);
+                  if (next === 'pick')
+                    setPicked({
+                      from: data.cycle.startDate,
+                      to: data.cycle.endDate,
+                    });
                 }}
               />
-            </div>
-            <ExportSelect
-              id="schedule-export-dates"
-              label={m.export_dates_label()}
-              value={range ? 'pick' : 'whole'}
-              options={[
-                { value: 'whole', label: m.export_whole_cycle({ span }) },
-                { value: 'pick', label: m.export_pick_dates() },
-              ]}
-              onChange={(value) =>
-                setRange(
-                  value === 'pick'
-                    ? { from: selected.startDate, to: selected.endDate }
-                    : null,
-                )
-              }
-            />
-            <ExportSelect
-              id="schedule-export-layout"
-              label={m.export_layout_label()}
-              value={layout}
-              options={LAYOUTS.map((option) => ({
-                value: option.layout,
-                label: option.label(),
-              }))}
-              // Excel keeps its own shape: no layout applies.
-              disabled={format === 'xlsx'}
-              onChange={(value) => {
-                const option = LAYOUTS.find((item) => item.layout === value);
-                if (option) setLayout(option.layout);
-              }}
-            />
-            <ExportSelect
-              id="schedule-export-names"
-              label={m.export_names_label()}
-              value={names}
-              options={NAMES.map((option) => ({
-                value: option.names,
-                label: option.label(),
-              }))}
-              hint={m.export_names_hint()}
-              // Excel always lists full names.
-              disabled={format === 'xlsx'}
-              onChange={(value) => {
-                const option = NAMES.find((item) => item.names === value);
-                if (option) setNames(option.names);
-              }}
-            />
-            <ExportSelect
-              id="schedule-export-file"
-              label={m.export_file_label()}
-              value={format}
-              options={FILES.map((option) => ({
-                value: option.format,
-                label: option.label(),
-              }))}
-              onChange={(value) => {
-                const option = FILES.find((item) => item.format === value);
-                if (option) setFormat(option.format);
-              }}
-            />
-            <ScheduleExportSplitPicker
-              options={splits}
-              value={chosenSplit}
-              onChange={setSplit}
-              partCount={exported?.parts.length}
-            />
-          </div>
-          {range ? (
-            <div className="grid grid-cols-2 gap-3 md:max-w-md">
-              {(['from', 'to'] as const).map((side) => (
-                <div key={side} className="space-y-1">
-                  <Label id={`schedule-export-${side}`}>
-                    {side === 'from' ? m.export_from() : m.export_to()}
-                  </Label>
-                  <DatePickerField
-                    aria-labelledby={`schedule-export-${side}`}
-                    value={range[side]}
-                    onChange={(day) => setRange({ ...range, [side]: day })}
-                    minDate={selected.startDate}
-                    maxDate={selected.endDate}
-                  />
+              {dates === 'pick' && picked ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {(['from', 'to'] as const).map((side) => (
+                    <div key={side} className="space-y-1">
+                      <Label id={`schedule-export-${side}`}>
+                        {side === 'from' ? m.export_from() : m.export_to()}
+                      </Label>
+                      <DatePickerField
+                        aria-labelledby={`schedule-export-${side}`}
+                        value={picked[side]}
+                        onChange={(day) =>
+                          setPicked({ ...picked, [side]: day })
+                        }
+                        minDate={data.cycle.startDate}
+                        maxDate={data.cycle.endDate}
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : null}
-          <ScheduleExportGroups ministryId={ministryId} cycleId={selected.id} />
-          {changing ? (
-            <div
-              role="status"
-              className="flex flex-wrap items-center gap-x-3 gap-y-2"
+              ) : null}
+              <ScheduleExportSplitPicker
+                options={splits}
+                value={chosenSplit}
+                onChange={setSplit}
+                partCount={exported?.parts.length}
+              />
+              <ScheduleExportGroups ministryId={ministryId} cycleId={cycleId} />
+            </ExportGroup>
+            <ExportGroup
+              title={m.export_group_look()}
+              summary={[
+                LAYOUTS.find((option) => option.layout === layout)?.label(),
+                NAMES.find((option) => option.names === names)?.label(),
+              ].join(' · ')}
+              folds={isMobile}
             >
-              <p className="text-muted-foreground">
-                {m.export_preview_outdated()}
-              </p>
-              <Button
-                type="button"
-                size={isMobile ? 'touch' : 'sm'}
-                onClick={() => setApplied(current)}
+              <div className="space-y-1">
+                <Label id="schedule-export-layout">
+                  {m.export_layout_label()}
+                </Label>
+                <RadioGroup
+                  aria-labelledby="schedule-export-layout"
+                  value={layout}
+                  // Excel keeps its own shape: no layout applies.
+                  disabled={format === 'xlsx'}
+                  onValueChange={(value) => {
+                    const option = LAYOUTS.find(
+                      (item) => item.layout === value,
+                    );
+                    if (option) setLayout(option.layout);
+                  }}
+                  className="schedule-export-tiles"
+                >
+                  {LAYOUTS.map((option) => (
+                    <Radio.Root
+                      key={option.layout}
+                      value={option.layout}
+                      className="schedule-export-tile"
+                    >
+                      <span
+                        aria-hidden
+                        className="schedule-export-glyph"
+                        data-layout={option.layout}
+                      >
+                        {GLYPH_CELLS[option.layout].map((cell) => (
+                          <i key={cell} />
+                        ))}
+                      </span>
+                      {option.label()}
+                    </Radio.Root>
+                  ))}
+                </RadioGroup>
+              </div>
+              <ExportSelect
+                id="schedule-export-names"
+                label={m.export_names_label()}
+                value={names}
+                options={NAMES.map((option) => ({
+                  value: option.names,
+                  label: option.label(),
+                }))}
+                hint={m.export_names_hint()}
+                // Excel always lists full names.
+                disabled={format === 'xlsx'}
+                onChange={(value) => {
+                  const option = NAMES.find((item) => item.names === value);
+                  if (option) setNames(option.names);
+                }}
+              />
+            </ExportGroup>
+            <ExportGroup
+              title={m.export_group_send()}
+              summary={
+                FILES.find((option) => option.format === format)?.label() ?? ''
+              }
+              folds={isMobile}
+            >
+              <ExportSelect
+                id="schedule-export-file"
+                label={m.export_file_label()}
+                value={format}
+                options={FILES.map((option) => ({
+                  value: option.format,
+                  label: option.label(),
+                }))}
+                onChange={(value) => {
+                  const option = FILES.find((item) => item.format === value);
+                  if (option) setFormat(option.format);
+                }}
+              />
+            </ExportGroup>
+          </div>
+          <div className="min-w-0 space-y-4">
+            {changing ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
               >
-                <RefreshCwIcon />
-                {m.export_preview_refresh()}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        {refused ? (
-          <Alert role="alert" variant="destructive" className="mt-4">
-            <AlertDescription>{requestErrorMessage(refused)}</AlertDescription>
-          </Alert>
-        ) : null}
-        {exported?.hasUnsentChanges && !isDraft ? (
-          <Alert role="status" className="mt-4">
-            <AlertDescription>{m.export_unsent_changes()}</AlertDescription>
-          </Alert>
-        ) : null}
-        {exported && exported.duplicateNames.length > 0 ? (
-          <Alert role="status" className="mt-4">
-            <AlertTitle>{m.export_duplicate_names_title()}</AlertTitle>
-            <AlertDescription>
-              <ul>
-                {exported.duplicateNames.map((names) => (
-                  <li key={names.join('|')} className="whitespace-pre-wrap">
-                    {names.join(' · ')}
-                  </li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <div className="mt-4 min-w-0">
-          {!online ? (
-            <p className="text-muted-foreground text-sm">
-              {m.export_offline()}
-            </p>
-          ) : refused || !ready ? null : isExcel ? (
-            <ScheduleExportWorkbookPreview sheets={workbook.sheets} />
-          ) : (
-            <ScheduleExportPreview
-              settings={shown.settings}
-              partNames={partNames}
-              outdated={changing}
-            />
-          )}
+                <p className="text-muted-foreground">
+                  {m.export_preview_outdated()}
+                </p>
+                <Button
+                  type="button"
+                  size={isMobile ? 'touch' : 'sm'}
+                  onClick={() => setApplied(current)}
+                >
+                  <RefreshCwIcon />
+                  {m.export_preview_refresh()}
+                </Button>
+              </div>
+            ) : null}
+            {refused ? (
+              <Alert role="alert" variant="destructive">
+                <AlertDescription>
+                  {requestErrorMessage(refused)}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {exported?.hasUnsentChanges && !isDraft ? (
+              <Alert role="status">
+                <AlertDescription>{m.export_unsent_changes()}</AlertDescription>
+              </Alert>
+            ) : null}
+            {exported && exported.duplicateNames.length > 0 ? (
+              <Alert role="status">
+                <AlertTitle>{m.export_duplicate_names_title()}</AlertTitle>
+                <AlertDescription>
+                  <ul>
+                    {exported.duplicateNames.map((names) => (
+                      <li key={names.join('|')} className="whitespace-pre-wrap">
+                        {names.join(' · ')}
+                      </li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {!online ? (
+              <p className="text-muted-foreground text-sm">
+                {m.export_offline()}
+              </p>
+            ) : refused || !ready ? null : isExcel ? (
+              <ScheduleExportWorkbookPreview sheets={workbook.sheets} />
+            ) : (
+              <ScheduleExportPreview
+                settings={shown.settings}
+                partNames={partNames}
+                outdated={changing}
+              />
+            )}
+          </div>
         </div>
       </ResponsiveFormSurface>
     </>

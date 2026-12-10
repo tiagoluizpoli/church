@@ -1300,8 +1300,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(svgSize(preview.body).width).toBe(540);
   });
 
-  it('refuses the layouts that do not render yet', async () => {
-    for (const layout of ['wall', 'grid', 'cards']) {
+  it('refuses the removed table and card layouts', async () => {
+    for (const layout of ['grid', 'cards']) {
       for (const format of ['png', 'pdf']) {
         const response = await app.inject({
           method: 'GET',

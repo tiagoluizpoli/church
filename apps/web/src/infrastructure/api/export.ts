@@ -8,9 +8,7 @@ import type {
   GetScheduleExportData200,
   GetScheduleExportDataParams,
   GetScheduleExportFileParams,
-  GetScheduleExportPreviewParams,
-  ListScheduleExportCycles200,
-  ListScheduleExportCyclesParams
+  GetScheduleExportPreviewParams
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -20,20 +18,6 @@ import { apiClient } from '../../utils/api-client';
 
   export const getExport = () => {
 /**
- * Newest first, for the export's Cycle picker; `isCurrent` marks the one running on the Church's today. `q` keeps the Cycles where every word is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month covered with its year, in the locale-cookie language, ignoring case and accents. For the Ministry's leaders and ChurchAdmins.
- * @summary The Cycles a Ministry has a Schedule in
- */
-const listScheduleExportCycles = (
-    ministryId: string,
-    params?: ListScheduleExportCyclesParams,
- ) => {
-      return apiClient<ListScheduleExportCycles200>(
-      {url: `/api/v1/export/ministries/${ministryId}/cycles`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
  * The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: `none`, or comma-separated cuts in priority order (`group,sector`), each part cut again by the next and carrying its cuts as `path`; Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.
  * @summary A Ministry's Schedule for one Cycle as export data
  */
@@ -49,7 +33,7 @@ const getScheduleExportData = (
       );
     }
   /**
- * The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors; `wall` is refused until it renders): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.
+ * The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.
  * @summary Download a Ministry's Schedule for one Cycle
  */
 const getScheduleExportFile = (
@@ -80,8 +64,7 @@ const getScheduleExportPreview = (
     },
       );
     }
-  return {listScheduleExportCycles,getScheduleExportData,getScheduleExportFile,getScheduleExportPreview}};
-export type ListScheduleExportCyclesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['listScheduleExportCycles']>>>
+  return {getScheduleExportData,getScheduleExportFile,getScheduleExportPreview}};
 export type GetScheduleExportDataResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportData']>>>
 export type GetScheduleExportFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportFile']>>>
 export type GetScheduleExportPreviewResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getExport>['getScheduleExportPreview']>>>

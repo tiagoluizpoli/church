@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
+import { unzipSync } from 'fflate';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readWorkbook, sheetValues } from './read-workbook';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
@@ -11,6 +12,7 @@ import type {
   GetScheduleExportData200PartsItemGroupsItemEventsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
+import { answerDownload } from '@/tests/features/scheduling/components/prepare/schedule-export-downloads';
 import {
   chooseExportOption,
   choosePer,
@@ -255,14 +257,18 @@ async function openExcel() {
 interface DownloadInput {
   dialog: HTMLElement;
   split?: string;
+  /** Baixar, or Baixar esta parte with Uma por parte. */
+  button?: string;
 }
 
 /** Picks the split, downloads, and reads the one workbook back. */
-async function downloadWorkbook({ dialog, split }: DownloadInput) {
+async function downloadWorkbook({
+  dialog,
+  split,
+  button = m.export_download(),
+}: DownloadInput) {
   if (split) await chooseSplits({ dialog, splits: [split] });
-  const download = within(dialog).getByRole('button', {
-    name: m.export_download(),
-  });
+  const download = within(dialog).getByRole('button', { name: button });
   await waitFor(() => expect(download).toBeEnabled());
   fireEvent.click(download);
   await waitFor(() => expect(downloads).toHaveLength(1));
@@ -624,7 +630,10 @@ it('with Uma por parte, downloads one workbook per part, each with its one sheet
   await chooseSplits({ dialog, splits: [m.export_split_week()] });
   await choosePer({ dialog, option: m.export_per_part() });
 
-  const first = await downloadWorkbook({ dialog });
+  const first = await downloadWorkbook({
+    dialog,
+    button: m.export_download_part(),
+  });
   expect(first.name).toBe(
     'Escala - Worship - January 2027 - Semana 04–10 jan.xlsx',
   );
@@ -651,13 +660,52 @@ it('with Uma por parte, downloads one workbook per part, each with its one sheet
       within(reopened).getByRole('group', { name: m.export_parts_label() }),
     ).getByRole('button', { name: 'Semana 11–17 jan' }),
   );
-  const second = await downloadWorkbook({ dialog: reopened });
+  const second = await downloadWorkbook({
+    dialog: reopened,
+    button: m.export_download_part(),
+  });
   expect(second.name).toBe(
     'Escala - Worship - January 2027 - Semana 11–17 jan.xlsx',
   );
   expect(second.sheets.map((sheet) => sheet.name)).toEqual([
     'Semana 11–17 jan',
   ]);
+});
+
+it('with Uma por parte, Baixar todas as partes zips one workbook per part, each with its one sheet', async () => {
+  withData({
+    ...EXPORT_DATA,
+    parts: [
+      part({ kind: 'week', week: JAN_WEEK, groups: list(SUNDAY) }),
+      part({ kind: 'week', week: JAN_WEEK_TWO, groups: list(NO_SERVICE) }),
+    ],
+  });
+  const dialog = await openExcel();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+  const all = within(dialog).getByRole('button', {
+    name: m.export_download_all_parts(),
+  });
+  await waitFor(() => expect(all).toBeEnabled());
+  fireEvent.click(all);
+  await answerDownload({ count: 2, option: m.export_download_zip() });
+
+  await waitFor(() => expect(downloads).toHaveLength(1));
+  const [saved] = downloads;
+  expect(saved?.name).toBe('Escala - Worship - January 2027.zip');
+  const zipped = unzipSync(
+    new Uint8Array(await (saved as { file: File }).file.arrayBuffer()),
+  );
+  expect(Object.keys(zipped)).toEqual([
+    'Escala - Worship - January 2027 - Semana 04–10 jan.xlsx',
+    'Escala - Worship - January 2027 - Semana 11–17 jan.xlsx',
+  ]);
+  const sheets = await Promise.all(
+    Object.values(zipped).map(async (bytes) =>
+      (await readWorkbook(new Blob([bytes]))).map((sheet) => sheet.name),
+    ),
+  );
+  expect(sheets).toEqual([['Semana 04–10 jan'], ['Semana 11–17 jan']]);
 });
 
 it('never starts or ends a sheet name with an apostrophe, which Excel refuses', async () => {

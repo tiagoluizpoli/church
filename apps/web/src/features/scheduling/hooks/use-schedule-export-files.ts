@@ -75,6 +75,26 @@ async function readExportFiles({
 }
 
 /**
+ * The files of these settings, read once and kept while the dialog is open:
+ * the footer's prefetch and Baixar todas as partes share them.
+ */
+export function exportFilesQueryOptions(settings: ScheduleExportSettings) {
+  return {
+    queryKey: ['schedule-export-files', settings],
+    queryFn: async () => {
+      try {
+        return await readExportFiles(settings);
+      } catch (error) {
+        const message = await refusalMessage(error);
+        throw new Error(message ?? m.export_download_failed());
+      }
+    },
+    // Kept while the dialog is open, like the preview it follows.
+    staleTime: Number.POSITIVE_INFINITY,
+  };
+}
+
+/**
  * The export's real files, fetched in the background once the preview of
  * the same settings settled, so Baixar and Compartilhar never wait (#1251).
  * A refusal carries the server's translated message.
@@ -86,17 +106,7 @@ export function useScheduleExportFiles({
   const preview = useQuery({ ...previewQueryOptions(settings), enabled });
   const previewSettled = preview.isSuccess && !preview.isPlaceholderData;
   return useQuery({
-    queryKey: ['schedule-export-files', settings],
-    queryFn: async () => {
-      try {
-        return await readExportFiles(settings);
-      } catch (error) {
-        const message = await refusalMessage(error);
-        throw new Error(message ?? m.export_download_failed());
-      }
-    },
+    ...exportFilesQueryOptions(settings),
     enabled: enabled && previewSettled,
-    // Kept while the dialog is open, like the preview it follows.
-    staleTime: Number.POSITIVE_INFINITY,
   });
 }

@@ -16,6 +16,13 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
+  answerDownload,
+  downloadChoice,
+  onPhone,
+  unfold,
+  zippedNames,
+} from '@/tests/features/scheduling/components/prepare/schedule-export-downloads';
+import {
   applyExportSettings,
   chooseExportOption,
   exportOptions,
@@ -227,6 +234,7 @@ it('opens on the Schedule Cycle, Datas em colunas and Imagem, and downloads ever
   ).toHaveTextContent(m.export_file_image());
 
   await clickDownload(dialog);
+  await answerDownload({ count: 2, option: m.export_download_separate() });
 
   const name = m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' });
   await waitFor(() =>
@@ -362,6 +370,7 @@ it('downloads the Cartões para celular images in the phone layout', async () =>
   await chooseLayout(dialog, m.export_layout_phone());
 
   await clickDownload(dialog);
+  await answerDownload({ count: 2, option: m.export_download_separate() });
 
   const name = m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' });
   await waitFor(() =>
@@ -396,6 +405,7 @@ it('downloads the Mural de cartões images in the wall layout', async () => {
   await chooseLayout(dialog, m.export_layout_wall());
 
   await clickDownload(dialog);
+  await answerDownload({ count: 2, option: m.export_download_separate() });
 
   const name = m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' });
   await waitFor(() =>
@@ -407,6 +417,57 @@ it('downloads the Mural de cartões images in the wall layout', async () => {
   expect(fileCalls().slice(-3)).toEqual(
     [1, 2, 3].map((page) => ({ format: 'png', layout: 'wall', page })),
   );
+});
+
+it('asks how to download several files, and zips them under the export name', async () => {
+  filePages({ images: 3 });
+  const dialog = await openDialog();
+
+  await clickDownload(dialog);
+  const choice = await downloadChoice(3);
+  // The ZIP is the default: the main action, at the end of the row.
+  expect(
+    within(choice)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual([
+    m.export_download_cancel(),
+    m.export_download_separate(),
+    m.export_download_zip(),
+  ]);
+  expect(downloads).toEqual([]);
+  fireEvent.click(
+    within(choice).getByRole('button', { name: m.export_download_zip() }),
+  );
+
+  const name = m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' });
+  await waitFor(() => expect(downloads).toEqual([`${name}.zip`]));
+  expect(await zippedNames()).toEqual(
+    ['1', '2', '3'].map(
+      (part) => `${name} - ${m.export_file_part({ part, count: '3' })}.png`,
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: m.export_dialog_title() }),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it('asks again every time, and Cancelar downloads nothing', async () => {
+  filePages({ images: 2 });
+  const dialog = await openDialog();
+
+  await clickDownload(dialog);
+  await answerDownload({ count: 2, option: m.export_download_cancel() });
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(downloads).toEqual([]);
+  expect(dialog).toBeVisible();
+
+  await clickDownload(dialog);
+  await answerDownload({ count: 2, option: m.export_download_separate() });
+
+  await waitFor(() => expect(downloads).toHaveLength(2));
 });
 
 it('downloads the whole Cycle as one PDF', async () => {
@@ -422,6 +483,8 @@ it('downloads the whole Cycle as one PDF', async () => {
   );
   expect(fileCalls().at(-1)).toEqual({ format: 'pdf' });
   expect(URL.createObjectURL).toHaveBeenCalledWith(pdf);
+  // One file never asks.
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
 it('says so and keeps Baixar off when the files cannot be fetched', async () => {
@@ -485,14 +548,17 @@ it('says a never-published Schedule downloads as a Rascunho', async () => {
   ).toBeVisible();
   expect(within(dialog).queryByText(m.export_unsent_changes())).toBeNull();
   await clickDownload(dialog);
+  await answerDownload({ count: 2, option: m.export_download_zip() });
 
+  // The ZIP is a Rascunho too; the files inside keep their own names.
   const name = m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' });
   await waitFor(() =>
-    expect(downloads).toEqual([
-      `${name} - ${m.export_draft()} - ${m.export_file_part({ part: '1', count: '2' })}.png`,
-      `${name} - ${m.export_draft()} - ${m.export_file_part({ part: '2', count: '2' })}.png`,
-    ]),
+    expect(downloads).toEqual([`${name} - ${m.export_draft()}.zip`]),
   );
+  expect(await zippedNames()).toEqual([
+    `${name} - ${m.export_draft()} - ${m.export_file_part({ part: '1', count: '2' })}.png`,
+    `${name} - ${m.export_draft()} - ${m.export_file_part({ part: '2', count: '2' })}.png`,
+  ]);
 });
 
 it('hints at changes not yet sent to the volunteers', async () => {
@@ -806,6 +872,7 @@ it('fetches the files once the preview settles and turns Baixar on when they are
   const file = deferred<Blob>();
   state.getScheduleExportPreview.mockReturnValueOnce(preview.promise);
   state.getScheduleExportFile.mockReturnValueOnce(file.promise);
+  onPhone();
   setShare({ canShare: () => true, share: vi.fn() });
   const dialog = await openDialog();
   const download = within(dialog).getByRole('button', {
@@ -857,8 +924,10 @@ it('shows Compartilhar only where the device can share the files', async () => {
   const canShare = vi.fn((data: ShareData) =>
     (data.files ?? []).every((file) => file.type === 'application/pdf'),
   );
+  onPhone();
   setShare({ canShare, share: vi.fn() });
   const dialog = await openDialog();
+  unfold({ dialog, group: m.export_group_send() });
   await chooseFile(dialog, m.export_file_pdf());
 
   expect(
@@ -868,6 +937,37 @@ it('shows Compartilhar only where the device can share the files', async () => {
   expect(
     within(dialog).queryByRole('button', { name: m.export_share() }),
   ).toBeNull();
+});
+
+it('offers Compartilhar on a phone only, never on a computer', async () => {
+  setShare({ canShare: () => true, share: vi.fn() });
+  const dialog = await openDialog();
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: m.export_download() }),
+    ).toBeEnabled(),
+  );
+
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_share() }),
+  ).toBeNull();
+});
+
+it('never offers Compartilhar for Excel, even where the phone would take it', async () => {
+  onPhone();
+  setShare({ canShare: () => true, share: vi.fn() });
+  const dialog = await openDialog();
+  expect(await shareButton(dialog)).toBeVisible();
+
+  unfold({ dialog, group: m.export_group_send() });
+  await chooseFile(dialog, m.export_file_excel());
+
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_share() }),
+  ).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: m.export_download() }),
+  ).toBeVisible();
 });
 
 it('shows no Compartilhar on a device without Web Share', async () => {
@@ -892,6 +992,7 @@ async function shareButton(dialog: HTMLElement) {
 it('shares every image in one call, each named as a part', async () => {
   filePages({ images: 2 });
   const share = vi.fn(() => Promise.resolve());
+  onPhone();
   setShare({ canShare: () => true, share });
   const dialog = await openDialog();
 
@@ -919,8 +1020,10 @@ it('shares every image in one call, each named as a part', async () => {
 
 it('shares the PDF as application/pdf', async () => {
   const share = vi.fn(() => Promise.resolve());
+  onPhone();
   setShare({ canShare: () => true, share });
   const dialog = await openDialog();
+  unfold({ dialog, group: m.export_group_send() });
   await chooseFile(dialog, m.export_file_pdf());
 
   fireEvent.click(await shareButton(dialog));
@@ -938,6 +1041,7 @@ it('stays open, quietly, when the leader closes the share sheet', async () => {
   const share = vi.fn(() =>
     Promise.reject(new DOMException('cancelled', 'AbortError')),
   );
+  onPhone();
   setShare({ canShare: () => true, share });
   const dialog = await openDialog();
 
@@ -951,6 +1055,7 @@ it('stays open, quietly, when the leader closes the share sheet', async () => {
 
 it('says so when sharing fails', async () => {
   const share = vi.fn(() => Promise.reject(new Error('denied')));
+  onPhone();
   setShare({ canShare: () => true, share });
   const dialog = await openDialog();
 

@@ -88,3 +88,26 @@
 .schedule-export-glyph[data-layout="wall"] {
   grid-template: repeat(2, 1fr) / repeat(3, 1fr);
 }
+/* The footer's actions: a row on a computer; on a phone Compartilhar and
+   Baixar share a row, and Baixar todas as partes takes its own below. */
+.schedule-export-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.schedule-export-actions > [data-full-row],
+.schedule-export-actions > [data-all-parts] {
+  grid-column: 1 / -1;
+}
+.schedule-export-actions > [data-all-parts] {
+  order: 1;
+}
+@media (min-width: 48rem) {
+  .schedule-export-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .schedule-export-actions > [data-all-parts] {
+    order: 0;
+  }
+}

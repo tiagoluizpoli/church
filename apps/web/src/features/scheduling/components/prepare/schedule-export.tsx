@@ -1,6 +1,7 @@
 import { Radio } from '@base-ui/react/radio';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
 import { now, today } from '@church/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDownIcon, DownloadIcon } from 'lucide-react';
@@ -49,6 +50,7 @@ import { ScheduleExportWorkbookPreview } from '@/features/scheduling/components/
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule-export-files';
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
+import { readAllExportParts } from '@/features/scheduling/utils/export/read-all-export-parts';
 import { exportPartName } from '@/features/scheduling/utils/export/schedule-export-part-name';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
@@ -369,6 +371,25 @@ export function ScheduleExport({
   });
   const exportFiles = isExcel ? workbook.file : files;
   if (!data) return null;
+  const fileName = m.export_file_name({
+    ministry: data.ministry.name,
+    cycle: data.cycle.name,
+  });
+  const downloadFormat = isExcel ? 'xlsx' : settled.settings.format;
+  // Baixar todas as partes, with Uma por parte: every part as it downloads alone.
+  const readAllParts =
+    settledPerPart && exported
+      ? () =>
+          readAllExportParts({
+            queryClient,
+            settings: settled.settings,
+            format: downloadFormat,
+            data: exported,
+            partNames,
+            name: fileName,
+            locale: getLocale(),
+          })
+      : null;
   const span = exportDayRange({
     from: data.cycle.startDate,
     to: data.cycle.endDate,
@@ -412,17 +433,16 @@ export function ScheduleExport({
         })}
         footer={
           <ScheduleExportFooter
-            format={isExcel ? 'xlsx' : settled.settings.format}
-            name={m.export_file_name({
-              ministry: data.ministry.name,
-              cycle: data.cycle.name,
-            })}
+            format={downloadFormat}
+            name={fileName}
             isDraft={isDraft}
             // The file name needs the draft fact, so wait for the data.
             files={
               exported && online && !changing ? exportFiles.data : undefined
             }
             partName={shownPartName}
+            readAllParts={readAllParts}
+            isMobile={isMobile}
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
             summary={

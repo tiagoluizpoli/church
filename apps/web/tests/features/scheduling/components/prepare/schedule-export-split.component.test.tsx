@@ -11,6 +11,12 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
+  answerDownload,
+  onPhone,
+  unfold,
+  zippedNames,
+} from '@/tests/features/scheduling/components/prepare/schedule-export-downloads';
+import {
   chooseExportOption,
   choosePer,
   chooseSplits,
@@ -227,6 +233,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  Reflect.deleteProperty(window.navigator, 'canShare');
+  Reflect.deleteProperty(window.navigator, 'share');
 });
 
 async function openDialog() {
@@ -253,10 +261,9 @@ function previewImages(dialog: HTMLElement) {
     .map((image) => image.getAttribute('alt'));
 }
 
-async function download(dialog: HTMLElement) {
-  const button = within(dialog).getByRole('button', {
-    name: m.export_download(),
-  });
+/** Baixar, or with Uma por parte Baixar esta parte or Baixar todas as partes. */
+async function download(dialog: HTMLElement, name = m.export_download()) {
+  const button = within(dialog).getByRole('button', { name });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
 }
@@ -443,6 +450,7 @@ it("previews and downloads a single export's images in order, numbered through e
   ]);
 
   await download(dialog);
+  await answerDownload({ count: 2, option: m.export_download_separate() });
 
   await waitFor(() =>
     expect(downloads).toEqual([
@@ -536,7 +544,7 @@ it('with Uma por parte, previews the part chosen in the switcher with its own co
     }),
   );
 
-  await download(dialog);
+  await download(dialog, m.export_download_part());
 
   await waitFor(() =>
     expect(downloads).toEqual([`${FILE_NAME} - ${WEEK_TWO_NAME}.png`]),
@@ -565,13 +573,119 @@ it('with Uma por parte, makes the PDF of the part shown, named after both its cu
   const name = `Maternal · ${WEEK_TWO_NAME}`;
   await user.click(await within(switcher).findByRole('button', { name }));
 
-  await download(dialog);
+  await download(dialog, m.export_download_part());
 
   await waitFor(() =>
     expect(downloads).toEqual([`${FILE_NAME} - ${name}.pdf`]),
   );
   expect(fileCalls().filter((params) => params.part === 3)).toEqual([
     { format: 'pdf', split: 'sector,week', per: 'part', part: 3 },
+  ]);
+});
+
+it('offers Baixar todas as partes only with Uma por parte', async () => {
+  const dialog = await openDialog();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('button', { name: m.export_download() }),
+    ).toBeEnabled(),
+  );
+  expect(
+    within(dialog).queryByRole('button', {
+      name: m.export_download_all_parts(),
+    }),
+  ).toBeNull();
+
+  await choosePer({ dialog, option: m.export_per_part() });
+
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_download() }),
+  ).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: m.export_download_part() }),
+  ).toBeVisible();
+  expect(
+    within(dialog).getByRole('button', {
+      name: m.export_download_all_parts(),
+    }),
+  ).toBeVisible();
+});
+
+it('with Uma por parte, Baixar todas as partes downloads every part, each named after it', async () => {
+  const dialog = await openDialog();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+
+  await download(dialog, m.export_download_all_parts());
+  await answerDownload({ count: 2, option: m.export_download_separate() });
+
+  await waitFor(() =>
+    expect(downloads).toEqual([
+      `${FILE_NAME} - ${WEEK_ONE_NAME}.png`,
+      `${FILE_NAME} - ${WEEK_TWO_NAME}.png`,
+    ]),
+  );
+  expect(fileCalls().filter((params) => params.part === 2)).toEqual([
+    { format: 'png', split: 'week', per: 'part', part: 2, page: 1 },
+    { format: 'png', split: 'week', per: 'part', part: 2, page: 2 },
+  ]);
+});
+
+it('with Uma por parte, Compartilhar sends only the part shown, never a ZIP', async () => {
+  onPhone();
+  const share = vi.fn(() => Promise.resolve());
+  Object.defineProperty(window.navigator, 'canShare', {
+    configurable: true,
+    value: () => true,
+  });
+  Object.defineProperty(window.navigator, 'share', {
+    configurable: true,
+    value: share,
+  });
+  const user = userEvent.setup();
+  const dialog = await openDialog();
+  unfold({ dialog, group: m.export_group_what() });
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+  await user.click(
+    within(partsSwitcher(dialog) as HTMLElement).getByRole('button', {
+      name: WEEK_TWO_NAME,
+    }),
+  );
+  await waitFor(() => expect(previewCalls().at(-1)).toMatchObject({ part: 2 }));
+  const button = within(dialog).getByRole('button', {
+    name: m.export_share(),
+  });
+  await waitFor(() => expect(button).toBeEnabled());
+
+  fireEvent.click(button);
+
+  expect(share).toHaveBeenCalledTimes(1);
+  const [{ files }] = share.mock.calls[0] as unknown as [{ files: File[] }];
+  expect(files.map((file) => [file.name, file.type])).toEqual([
+    [`${FILE_NAME} - ${WEEK_TWO_NAME}.png`, 'image/png'],
+  ]);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+it('zips every part under the export name, without a part in it', async () => {
+  const dialog = await openDialog();
+  await chooseExportOption({
+    dialog,
+    setting: m.export_file_label(),
+    option: m.export_file_pdf(),
+  });
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+
+  await download(dialog, m.export_download_all_parts());
+  await answerDownload({ count: 2, option: m.export_download_zip() });
+
+  await waitFor(() => expect(downloads).toEqual([`${FILE_NAME}.zip`]));
+  expect(await zippedNames()).toEqual([
+    `${FILE_NAME} - ${WEEK_ONE_NAME}.pdf`,
+    `${FILE_NAME} - ${WEEK_TWO_NAME}.pdf`,
   ]);
 });
 

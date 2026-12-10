@@ -49,7 +49,7 @@ const getScheduleExportData = (
       );
     }
   /**
- * The Cycle or its `from`/`to` days as an A4 landscape text PDF table (`pdf`, whatever the layout), every `split` part running on below the last, the repeating bar of each table naming its part; one part's (the 1-based `part`) whole grid in one PNG never cut by size (`png`); or with `layout=cards` the part's card image `page`: 1080 px wide, cut at most 1600 px tall only between cards, a taller card being an image of its own. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - <part>" for a PNG of a split and " - parte N de M" when the part's cards make several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.
+ * The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default: 1600×1131 px landscape images; `phone`, Cartões para celular: 1080 px wide images, cut at most 1600 px tall only between cards; `rows` and `wall` are refused until they render): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.
  * @summary Download a Ministry's Schedule for one Cycle
  */
 const getScheduleExportFile = (
@@ -65,7 +65,7 @@ const getScheduleExportFile = (
       );
     }
   /**
- * Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: an A4 page of the PDF, its pages running through every part, the one page of the table image of `part`, or card image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.
+ * Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: a page of the PDF, its pages running through every part, or image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.
  * @summary One SVG page of a Ministry's Schedule export
  */
 const getScheduleExportPreview = (

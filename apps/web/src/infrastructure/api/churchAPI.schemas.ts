@@ -10571,8 +10571,10 @@ export type GetScheduleExportFileLayout = typeof GetScheduleExportFileLayout[key
 
 
 export const GetScheduleExportFileLayout = {
-  grid: 'grid',
-  cards: 'cards',
+  columns: 'columns',
+  rows: 'rows',
+  wall: 'wall',
+  phone: 'phone',
 } as const;
 
 export type GetScheduleExportFile400 = {
@@ -10657,8 +10659,10 @@ export type GetScheduleExportPreviewLayout = typeof GetScheduleExportPreviewLayo
 
 
 export const GetScheduleExportPreviewLayout = {
-  grid: 'grid',
-  cards: 'cards',
+  columns: 'columns',
+  rows: 'rows',
+  wall: 'wall',
+  phone: 'phone',
 } as const;
 
 export type GetScheduleExportPreview400 = {

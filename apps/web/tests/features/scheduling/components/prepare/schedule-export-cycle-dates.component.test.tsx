@@ -126,8 +126,8 @@ async function openDialog() {
   // These cases are about the Cycle and dates: they export the PDF.
   await chooseExportOption({
     dialog,
-    setting: m.export_format_label(),
-    option: m.export_format_pdf(),
+    setting: m.export_file_label(),
+    option: m.export_file_pdf(),
   });
   return { user, dialog };
 }
@@ -234,7 +234,7 @@ it('narrows the export to dates inside the Cycle', async () => {
     await within(dialog).findByText(
       m.export_summary({
         files: m.export_files_one(),
-        format: m.export_format_pdf(),
+        format: m.export_layout_columns(),
         span: '10/01/2027 – 20/01/2027',
       }),
     ),

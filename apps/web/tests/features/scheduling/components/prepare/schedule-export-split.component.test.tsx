@@ -203,7 +203,6 @@ it('starts on Por grupo when the Ministry has Event groups', async () => {
   await waitFor(() =>
     expect(previewCalls()).toContainEqual({
       format: 'png',
-      layout: 'cards',
       page: 1,
       part: 1,
       split: 'group',
@@ -247,13 +246,8 @@ it('never remembers the split between exports', async () => {
   );
 });
 
-it('previews and downloads one table image per part, named after it', async () => {
+it('previews and downloads one image per part, named after it', async () => {
   const dialog = await openDialog();
-  await chooseExportOption({
-    dialog,
-    setting: m.export_format_label(),
-    option: m.export_format_table_image(),
-  });
   await chooseSplits({ dialog, splits: [m.export_split_week()] });
 
   const weekOne = m.export_part_week({ span: '01–04 out' });
@@ -308,8 +302,8 @@ it('downloads one PDF holding every part', async () => {
   const dialog = await openDialog();
   await chooseExportOption({
     dialog,
-    setting: m.export_format_label(),
-    option: m.export_format_pdf(),
+    setting: m.export_file_label(),
+    option: m.export_file_pdf(),
   });
   await chooseSplits({ dialog, splits: [m.export_split_week()] });
   const download = within(dialog).getByRole('button', {

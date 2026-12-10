@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
-  FILE_PARAMS,
+  fileQuery,
   previewQueryOptions,
   readExportPages,
   splitQuery,
@@ -46,23 +46,25 @@ async function readExportFiles({
   ministryId,
   cycleId,
   format,
+  layout,
   range,
   split,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
   const cuts = splitQuery({ split });
+  const file = fileQuery({ format, layout });
   if (format === 'pdf') {
-    const file = await exportApi.getScheduleExportFile(ministryId, cycleId, {
-      ...FILE_PARAMS[format],
+    const pdf = await exportApi.getScheduleExportFile(ministryId, cycleId, {
+      ...file,
       ...range,
       ...cuts,
     });
-    return [{ blob: file, number: 1 }];
+    return [{ blob: pdf, number: 1 }];
   }
   return readExportPages({
     byPart: split.length > 0,
     read: ({ page, part }) =>
       exportApi.getScheduleExportFile(ministryId, cycleId, {
-        ...FILE_PARAMS[format],
+        ...file,
         page,
         ...range,
         ...cuts,

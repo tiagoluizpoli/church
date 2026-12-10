@@ -15,7 +15,7 @@ export interface ScheduleExportProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-/** Formato: a file the server renders, or the workbook built here. */
+/** Arquivo: a file the server renders, or the workbook built here. */
 export type FormatChoice = ExportFormat | 'xlsx';
 
 /** What the preview and the files show: the settings of the last Atualizar prévia. */
@@ -41,4 +41,5 @@ export interface ExportSelectProps {
   options: readonly ExportSelectOption[];
   onChange: (value: string) => void;
   className?: string;
+  disabled?: boolean;
 }

@@ -32,11 +32,13 @@ import type { ExportCycle } from '@/features/scheduling/components/prepare/sched
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
 import {
-  FILE_PARAMS,
   ScheduleExportPreview,
   splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
-import type { ExportSplitBy } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
+import type {
+  ExportLayout,
+  ExportSplitBy,
+} from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import { ScheduleExportSplitPicker } from '@/features/scheduling/components/prepare/schedule-export-split-picker';
 import { ScheduleExportWorkbookPreview } from '@/features/scheduling/components/prepare/schedule-export-workbook-preview';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
@@ -49,11 +51,17 @@ import { cn } from '@/lib/utils';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
 
-const FORMATS = [
-  { format: 'cards', label: m.export_format_cards },
-  { format: 'pdf', label: m.export_format_pdf },
-  { format: 'png', label: m.export_format_table_image },
-  { format: 'xlsx', label: m.export_format_excel },
+/** Layout: how the images and the PDF's pages look, the default first. */
+const LAYOUTS = [
+  { layout: 'columns', label: m.export_layout_columns },
+  { layout: 'phone', label: m.export_layout_phone },
+] as const;
+
+/** Arquivo: images (the default), one PDF of them, or the Excel workbook. */
+const FILES = [
+  { format: 'png', label: m.export_file_image },
+  { format: 'pdf', label: m.export_file_pdf },
+  { format: 'xlsx', label: m.export_file_excel },
 ] as const;
 
 /** Separar's ways in the list's resting order. */
@@ -67,12 +75,14 @@ function ExportSelect({
   options,
   onChange,
   className,
+  disabled = false,
 }: ExportSelectProps) {
   return (
     <div className={cn('min-w-0 space-y-1', className)}>
       <Label id={id}>{label}</Label>
       <Select
         value={value}
+        disabled={disabled}
         onValueChange={(next) => {
           if (next) onChange(next);
         }}
@@ -95,15 +105,15 @@ function ExportSelect({
 }
 
 /**
- * Exportar: the Schedule as card images cut for WhatsApp (#1250, the default),
- * an A4 PDF table (#1243) or one table image under
- * a live preview of the file (#1244), for any Cycle with a Schedule and
- * optionally only some of its dates (#1246). The page is only
+ * Exportar: the Schedule in a Layout (Datas em colunas by default, #1508, or
+ * Cartões para celular) as images, one PDF of them, or an Excel workbook
+ * (Arquivo), under a live preview of the file (#1244), for any Cycle with a
+ * Schedule and optionally only some of its dates (#1246). The page is only
  * reachable by the Ministry's leaders and ChurchAdmins. The export data's
  * facts drive the Rascunho, unsent-changes and same-name notices (#1245).
  * The files are prefetched once the preview settles, for Baixar and, on a
- * phone, Compartilhar (#1251). Separar (#1248) splits every format into
- * parts: PDF pages per part, table images per part. Planilha Excel (#1252)
+ * phone, Compartilhar (#1251). Separar (#1248) splits every file into
+ * parts: PDF pages per part, images per part. The Excel workbook (#1252)
  * is built here from the export data, one sheet per part, download only.
  */
 export function ScheduleExport({
@@ -127,7 +137,8 @@ export function ScheduleExport({
   const [cycle, setCycle] = useState<ExportCycle | null>(null);
   // Null: the whole Cycle.
   const [range, setRange] = useState<ExportRange | null>(null);
-  const [format, setFormat] = useState<FormatChoice>('cards');
+  const [layout, setLayout] = useState<ExportLayout>('columns');
+  const [format, setFormat] = useState<FormatChoice>('png');
   // Null: the Ministry's default, never remembered between exports.
   const [split, setSplit] = useState<ExportSplitBy[] | null>(null);
   const online = useOnlineState();
@@ -159,7 +170,8 @@ export function ScheduleExport({
       ministryId,
       cycleId: selectedId,
       // The workbook is built here: the server's settings fetch nothing for it.
-      format: format === 'xlsx' ? 'cards' : format,
+      format: format === 'xlsx' ? 'png' : format,
+      layout,
       range,
       split: chosenSplit,
     },
@@ -223,7 +235,10 @@ export function ScheduleExport({
   if (!data) return null;
   const selected = cycle ?? { ...data.cycle, id: cycleId };
   const span = cycleSpan({ cycle: selected });
-  const formatOption = FORMATS.find((item) => item.format === shown.choice);
+  const layoutOption = LAYOUTS.find(
+    (item) => item.layout === shown.settings.layout,
+  );
+  const fileOption = FILES.find((item) => item.format === shown.choice);
   return (
     <>
       {controlledOpen === undefined ? (
@@ -246,9 +261,7 @@ export function ScheduleExport({
         description={m.export_dialog_description()}
         footer={
           <ScheduleExportFooter
-            format={
-              isExcel ? 'xlsx' : FILE_PARAMS[shown.settings.format].format
-            }
+            format={isExcel ? 'xlsx' : shown.settings.format}
             name={m.export_file_name({
               ministry: data.ministry.name,
               cycle: selected.name,
@@ -261,7 +274,7 @@ export function ScheduleExport({
             partNames={partNames}
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
-            formatLabel={formatOption?.label() ?? ''}
+            formatLabel={(isExcel ? fileOption : layoutOption)?.label() ?? ''}
             span={
               shown.settings.range ? exportDayRange(shown.settings.range) : span
             }
@@ -271,7 +284,7 @@ export function ScheduleExport({
       >
         {/* One compact row of settings; on a computer it stays in view while the preview scrolls. */}
         <div className="space-y-3 text-sm md:sticky md:-top-4 md:z-10 md:-mx-6 md:-mt-4 md:border-b md:bg-popover md:px-6 md:pt-4 md:pb-3">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-start">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:items-start">
             <div className="space-y-1">
               <Label id="schedule-export-cycle">{m.export_cycle_label()}</Label>
               <ScheduleExportCyclePicker
@@ -300,15 +313,30 @@ export function ScheduleExport({
               }
             />
             <ExportSelect
-              id="schedule-export-format"
-              label={m.export_format_label()}
+              id="schedule-export-layout"
+              label={m.export_layout_label()}
+              value={layout}
+              options={LAYOUTS.map((option) => ({
+                value: option.layout,
+                label: option.label(),
+              }))}
+              // Excel keeps its own shape: no layout applies.
+              disabled={format === 'xlsx'}
+              onChange={(value) => {
+                const option = LAYOUTS.find((item) => item.layout === value);
+                if (option) setLayout(option.layout);
+              }}
+            />
+            <ExportSelect
+              id="schedule-export-file"
+              label={m.export_file_label()}
               value={format}
-              options={FORMATS.map((option) => ({
+              options={FILES.map((option) => ({
                 value: option.format,
                 label: option.label(),
               }))}
               onChange={(value) => {
-                const option = FORMATS.find((item) => item.format === value);
+                const option = FILES.find((item) => item.format === value);
                 if (option) setFormat(option.format);
               }}
             />
@@ -379,12 +407,6 @@ export function ScheduleExport({
                 ))}
               </ul>
             </AlertDescription>
-          </Alert>
-        ) : null}
-        {/* It is about the table image on screen, not one still to preview. */}
-        {shown.choice === 'png' ? (
-          <Alert role="status" className="mt-4">
-            <AlertDescription>{m.export_table_image_notice()}</AlertDescription>
           </Alert>
         ) : null}
         <div className="mt-4 min-w-0">

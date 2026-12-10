@@ -1,7 +1,15 @@
 import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastructure/api/churchAPI.schemas';
 
-/** Formato: the card images, the PDF table or the table image. */
-export type ExportFormat = 'cards' | 'pdf' | 'png';
+/** Arquivo: the file the server renders, images or one PDF of them. */
+export type ExportFormat = 'pdf' | 'png';
+
+/** Layout: how the images and the PDF's pages look. */
+export type ExportLayout = 'columns' | 'phone';
+
+export interface FileQueryInput {
+  format: ExportFormat;
+  layout: ExportLayout;
+}
 
 export interface PreviewRange {
   from: string;
@@ -24,6 +32,7 @@ export interface ScheduleExportSettings {
   ministryId: string;
   cycleId: string;
   format: ExportFormat;
+  layout: ExportLayout;
   /** Null: the whole Cycle. */
   range: PreviewRange | null;
   /** Separar's ways in priority order; empty keeps one part. */

@@ -7,8 +7,9 @@ import {
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import type {
-  ExportFormat,
+  ExportLayout,
   ExportPage,
+  FileQueryInput,
   PreviewPageProps,
   ReadExportPagesInput,
   ScheduleExportPreviewProps,
@@ -19,12 +20,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { exportApi } from '@/utils/api-instances';
 
-/** The file each Formato downloads: card images are PNG files of the cards layout. */
-export const FILE_PARAMS = {
-  cards: { format: 'png', layout: 'cards' },
-  pdf: { format: 'pdf' },
-  png: { format: 'png' },
-} as const satisfies Record<ExportFormat, object>;
+/** The file and its layout as a query: Datas em colunas, the server's default, left out. */
+export function fileQuery({ format, layout }: FileQueryInput) {
+  return layout === 'columns' ? { format } : { format, layout };
+}
 
 /** Separar as a query: left out when it keeps one part, the server's default. */
 export function splitQuery({ split }: SplitQueryInput) {
@@ -72,6 +71,7 @@ function readPreviewPages({
   ministryId,
   cycleId,
   format,
+  layout,
   range,
   split,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
@@ -79,7 +79,7 @@ function readPreviewPages({
     byPart: format !== 'pdf' && split.length > 0,
     read: ({ page, part }) =>
       exportApi.getScheduleExportPreview(ministryId, cycleId, {
-        ...FILE_PARAMS[format],
+        ...fileQuery({ format, layout }),
         page,
         ...range,
         ...splitQuery({ split }),
@@ -135,14 +135,14 @@ export function ScheduleExportPreview({
   const preview = useQuery(previewQueryOptions(settings));
   // The last pages stay in place, dimmed, until the new ones arrive: no jump.
   const loading = preview.isPlaceholderData;
-  // The layout follows the pages on screen, not the format still loading.
-  const [shownFormat, setShownFormat] = useState(settings.format);
+  // The arrangement follows the pages on screen, not the layout still loading.
+  const [shownLayout, setShownLayout] = useState<ExportLayout>(settings.layout);
   if (
     preview.isSuccess &&
     !preview.isPlaceholderData &&
-    shownFormat !== settings.format
+    shownLayout !== settings.layout
   ) {
-    setShownFormat(settings.format);
+    setShownLayout(settings.layout);
   }
   return (
     <section aria-label={m.export_preview_label()} aria-busy={loading}>
@@ -160,7 +160,7 @@ export function ScheduleExportPreview({
               'transition-opacity',
               (outdated || loading) && 'opacity-50',
               // Cards keep a phone's width or more; two fit side by side only on a wide screen.
-              shownFormat === 'cards'
+              shownLayout === 'phone'
                 ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,34rem),1fr))] items-start gap-4'
                 : 'space-y-3',
             )}

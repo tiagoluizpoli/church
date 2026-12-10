@@ -245,8 +245,8 @@ async function openExcel() {
   const dialog = screen.getByRole('dialog', { name: m.export_dialog_title() });
   await chooseExportOption({
     dialog,
-    setting: m.export_format_label(),
-    option: 'Planilha Excel',
+    setting: m.export_file_label(),
+    option: m.export_file_excel(),
   });
   return dialog;
 }

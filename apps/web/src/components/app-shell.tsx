@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  ShieldCheck,
   Users,
 } from 'lucide-react';
 import * as React from 'react';
@@ -108,6 +109,13 @@ const CHURCH_ENTRIES: NavEntry[] = [
     to: '/app/people',
     icon: Users,
     isVisible: isAdminOrLeader,
+  },
+  // PROTOTYPE (#1497): Perfis de acesso entry.
+  {
+    label: () => 'Perfis de acesso',
+    to: '/app/access-roles',
+    icon: ShieldCheck,
+    isVisible: (c) => c.isChurchAdmin,
   },
 ];
 
@@ -262,6 +270,7 @@ const EXTRA_ACTIVE_PATHS: Record<string, string[]> = {};
 // Static URL segment -> catalog label. A spec adding a segment adds it here.
 const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   availability: () => m.nav_availability(),
+  'access-roles': () => 'Perfis de acesso',
   notifications: () => m.breadcrumb_notifications(),
   cycles: () => m.nav_cycles(),
   new: () => m.breadcrumb_new(),

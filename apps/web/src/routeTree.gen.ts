@@ -26,6 +26,7 @@ import { Route as AppActiveChurchNotificationsRouteImport } from './routes/app/_
 import { Route as AppActiveChurchDashboardRouteImport } from './routes/app/_active-church/dashboard'
 import { Route as AppActiveChurchChurchIdentityRouteImport } from './routes/app/_active-church/church-identity'
 import { Route as AppActiveChurchAvailabilityRouteImport } from './routes/app/_active-church/availability'
+import { Route as AppActiveChurchAccessRolesRouteImport } from './routes/app/_active-church/access-roles'
 import { Route as AppActiveChurchPlanningAdminRouteImport } from './routes/app/_active-church/_planning-admin'
 import { Route as AppActiveChurchSchedulesIndexRouteImport } from './routes/app/_active-church/schedules/index'
 import { Route as AppActiveChurchPeopleIndexRouteImport } from './routes/app/_active-church/people/index'
@@ -151,6 +152,12 @@ const AppActiveChurchAvailabilityRoute =
   AppActiveChurchAvailabilityRouteImport.update({
     id: '/availability',
     path: '/availability',
+    getParentRoute: () => AppActiveChurchRoute,
+  } as any)
+const AppActiveChurchAccessRolesRoute =
+  AppActiveChurchAccessRolesRouteImport.update({
+    id: '/access-roles',
+    path: '/access-roles',
     getParentRoute: () => AppActiveChurchRoute,
   } as any)
 const AppActiveChurchPlanningAdminRoute =
@@ -382,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/app/access-roles': typeof AppActiveChurchAccessRolesRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
@@ -435,6 +443,7 @@ export interface FileRoutesByTo {
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
+  '/app/access-roles': typeof AppActiveChurchAccessRolesRoute
   '/app/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/dashboard': typeof AppActiveChurchDashboardRoute
@@ -486,6 +495,7 @@ export interface FileRoutesById {
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
   '/app/_active-church/_planning-admin': typeof AppActiveChurchPlanningAdminRouteWithChildren
+  '/app/_active-church/access-roles': typeof AppActiveChurchAccessRolesRoute
   '/app/_active-church/availability': typeof AppActiveChurchAvailabilityRoute
   '/app/_active-church/church-identity': typeof AppActiveChurchChurchIdentityRoute
   '/app/_active-church/dashboard': typeof AppActiveChurchDashboardRoute
@@ -541,6 +551,7 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/app/access-roles'
     | '/app/availability'
     | '/app/church-identity'
     | '/app/dashboard'
@@ -594,6 +605,7 @@ export interface FileRouteTypes {
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
+    | '/app/access-roles'
     | '/app/availability'
     | '/app/church-identity'
     | '/app/dashboard'
@@ -644,6 +656,7 @@ export interface FileRouteTypes {
     | '/app/select-church'
     | '/app/switch-church-confirm'
     | '/app/_active-church/_planning-admin'
+    | '/app/_active-church/access-roles'
     | '/app/_active-church/availability'
     | '/app/_active-church/church-identity'
     | '/app/_active-church/dashboard'
@@ -817,6 +830,13 @@ declare module '@tanstack/react-router' {
       path: '/availability'
       fullPath: '/app/availability'
       preLoaderRoute: typeof AppActiveChurchAvailabilityRouteImport
+      parentRoute: typeof AppActiveChurchRoute
+    }
+    '/app/_active-church/access-roles': {
+      id: '/app/_active-church/access-roles'
+      path: '/access-roles'
+      fullPath: '/app/access-roles'
+      preLoaderRoute: typeof AppActiveChurchAccessRolesRouteImport
       parentRoute: typeof AppActiveChurchRoute
     }
     '/app/_active-church/_planning-admin': {
@@ -1216,6 +1236,7 @@ const AppActiveChurchPeopleMemberIdRouteWithChildren =
 
 interface AppActiveChurchRouteChildren {
   AppActiveChurchPlanningAdminRoute: typeof AppActiveChurchPlanningAdminRouteWithChildren
+  AppActiveChurchAccessRolesRoute: typeof AppActiveChurchAccessRolesRoute
   AppActiveChurchAvailabilityRoute: typeof AppActiveChurchAvailabilityRoute
   AppActiveChurchChurchIdentityRoute: typeof AppActiveChurchChurchIdentityRoute
   AppActiveChurchDashboardRoute: typeof AppActiveChurchDashboardRoute
@@ -1237,6 +1258,7 @@ interface AppActiveChurchRouteChildren {
 const AppActiveChurchRouteChildren: AppActiveChurchRouteChildren = {
   AppActiveChurchPlanningAdminRoute:
     AppActiveChurchPlanningAdminRouteWithChildren,
+  AppActiveChurchAccessRolesRoute: AppActiveChurchAccessRolesRoute,
   AppActiveChurchAvailabilityRoute: AppActiveChurchAvailabilityRoute,
   AppActiveChurchChurchIdentityRoute: AppActiveChurchChurchIdentityRoute,
   AppActiveChurchDashboardRoute: AppActiveChurchDashboardRoute,

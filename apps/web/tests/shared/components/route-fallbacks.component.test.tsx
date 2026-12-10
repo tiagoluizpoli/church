@@ -298,6 +298,7 @@ describe('crash reporting', () => {
     expect(alert).toHaveTextContent(
       m.common_reference_code({ code: traceId.slice(0, 8) }),
     );
+    expect(alert).toHaveTextContent('Avisamos a equipe sobre esse problema.');
   });
 
   it('shows no reference code while reporting is off', async () => {
@@ -310,5 +311,6 @@ describe('crash reporting', () => {
     expect(alert).not.toHaveTextContent(
       m.common_reference_code({ code: '' }).trim(),
     );
+    expect(alert).not.toHaveTextContent(m.shell_error_team_notified());
   });
 });

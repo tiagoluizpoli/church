@@ -5,6 +5,11 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import type {
+  ErrorFallbackProps,
+  ReconnectingFallbackProps,
+  RetryRouteInput,
+} from './route-fallbacks.types';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   FallbackPanel,
@@ -20,18 +25,9 @@ import { reportCrash } from '@/shared/utils/error-reporting';
 import { isOutageError } from '@/shared/utils/outage';
 import { watchReadiness } from '@/shared/utils/readiness';
 
-interface RetryRouteInput {
-  router: ReturnType<typeof useRouter>;
-}
-
 function retryRoute({ router }: RetryRouteInput): Promise<void> {
   resetEntryGate({ queryClient: router.options.context.queryClient });
   return router.invalidate();
-}
-
-interface ErrorFallbackProps {
-  error: Error;
-  fullScreen: boolean;
 }
 
 function ErrorFallback({ error, fullScreen }: ErrorFallbackProps) {
@@ -62,10 +58,12 @@ function ErrorFallback({ error, fullScreen }: ErrorFallbackProps) {
       title={m.shell_error_title()}
       description={m.shell_error_description()}
     >
+      {/* Only a reported crash reached the team, so only then is the promise made. */}
       {referenceCode ? (
-        <p className="text-muted-foreground text-sm">
-          {m.common_reference_code({ code: referenceCode })}
-        </p>
+        <div className="text-muted-foreground text-sm">
+          <p>{m.shell_error_team_notified()}</p>
+          <p>{m.common_reference_code({ code: referenceCode })}</p>
+        </div>
       ) : null}
       <div className="flex flex-wrap justify-center gap-3">
         {/* Re-runs the route's loaders and guards; the new load resets the boundary. */}
@@ -98,10 +96,6 @@ function ErrorFallback({ error, fullScreen }: ErrorFallbackProps) {
 }
 
 /** The shell's own call failed because the server is down: wait for readiness, then re-run the guards to land on the requested page. */
-interface ReconnectingFallbackProps {
-  error: Error;
-}
-
 function ReconnectingFallback({ error }: ReconnectingFallbackProps) {
   const router = useRouter();
 

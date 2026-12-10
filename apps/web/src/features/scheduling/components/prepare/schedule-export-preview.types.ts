@@ -4,11 +4,15 @@ import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastruc
 export type ExportFormat = 'pdf' | 'png';
 
 /** Layout: how the images and the PDF's pages look. */
-export type ExportLayout = 'columns' | 'wall' | 'phone';
+export type ExportLayout = 'columns' | 'rows' | 'wall' | 'phone';
+
+/** Nomes: as registered, or first and last name. */
+export type ExportNames = 'full' | 'short';
 
 export interface FileQueryInput {
   format: ExportFormat;
   layout: ExportLayout;
+  names: ExportNames;
 }
 
 export interface PreviewRange {
@@ -33,6 +37,7 @@ export interface ScheduleExportSettings {
   cycleId: string;
   format: ExportFormat;
   layout: ExportLayout;
+  names: ExportNames;
   /** Null: the whole Cycle. */
   range: PreviewRange | null;
   /** Separar's ways in priority order; empty keeps one part. */

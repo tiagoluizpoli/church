@@ -162,7 +162,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportFile',
           summary: "Download a Ministry's Schedule for one Cycle",
           description:
-            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide images, cut at most 1600 px tall only between cards; `rows` is refused until it renders): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
+            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide images, cut at most 1600 px tall only between cards): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
           params: scheduleExportParamsSchema,
           querystring: scheduleExportFileQuerySchema,
           response: {
@@ -283,7 +283,7 @@ export class ScheduleExportController implements FastifyController {
       request,
       ministryId,
     });
-    const { from, to, split } = range;
+    const { from, to, split, names } = range;
     return this.scheduleExportReader.read({
       churchId: request.churchId,
       ministryId,
@@ -291,6 +291,7 @@ export class ScheduleExportController implements FastifyController {
       from,
       to,
       split,
+      names,
     });
   }
 }

@@ -32,11 +32,13 @@ import type { ExportCycle } from '@/features/scheduling/components/prepare/sched
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
 import {
+  namesQuery,
   ScheduleExportPreview,
   splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type {
   ExportLayout,
+  ExportNames,
   ExportSplitBy,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import { ScheduleExportSplitPicker } from '@/features/scheduling/components/prepare/schedule-export-split-picker';
@@ -54,8 +56,15 @@ import { exportApi } from '@/utils/api-instances';
 /** Layout: how the images and the PDF's pages look, the default first. */
 const LAYOUTS = [
   { layout: 'columns', label: m.export_layout_columns },
+  { layout: 'rows', label: m.export_layout_rows },
   { layout: 'wall', label: m.export_layout_wall },
   { layout: 'phone', label: m.export_layout_phone },
+] as const;
+
+/** Nomes: full names (the default) or first and last name. */
+const NAMES = [
+  { names: 'full', label: m.export_names_full },
+  { names: 'short', label: m.export_names_short },
 ] as const;
 
 /** Arquivo: images (the default), one PDF of them, or the Excel workbook. */
@@ -77,6 +86,7 @@ function ExportSelect({
   onChange,
   className,
   disabled = false,
+  hint,
 }: ExportSelectProps) {
   return (
     <div className={cn('min-w-0 space-y-1', className)}>
@@ -101,6 +111,7 @@ function ExportSelect({
           ))}
         </SelectContent>
       </Select>
+      {hint ? <p className="text-muted-foreground text-xs">{hint}</p> : null}
     </div>
   );
 }
@@ -140,6 +151,7 @@ export function ScheduleExport({
   const [range, setRange] = useState<ExportRange | null>(null);
   const [layout, setLayout] = useState<ExportLayout>('columns');
   const [format, setFormat] = useState<FormatChoice>('png');
+  const [names, setNames] = useState<ExportNames>('full');
   // Null: the Ministry's default, never remembered between exports.
   const [split, setSplit] = useState<ExportSplitBy[] | null>(null);
   const online = useOnlineState();
@@ -173,6 +185,8 @@ export function ScheduleExport({
       // The workbook is built here: the server's settings fetch nothing for it.
       format: format === 'xlsx' ? 'png' : format,
       layout,
+      // Excel always lists full names.
+      names: format === 'xlsx' ? 'full' : names,
       range,
       split: chosenSplit,
     },
@@ -200,6 +214,7 @@ export function ScheduleExport({
     applied !== null && JSON.stringify(applied) !== JSON.stringify(current);
   const query = {
     ...shown.settings.range,
+    ...namesQuery({ names: shown.settings.names }),
     ...splitQuery({ split: shown.settings.split }),
   };
   const { data: exported, error: refused } = useQuery({
@@ -285,7 +300,7 @@ export function ScheduleExport({
       >
         {/* One compact row of settings; on a computer it stays in view while the preview scrolls. */}
         <div className="space-y-3 text-sm md:sticky md:-top-4 md:z-10 md:-mx-6 md:-mt-4 md:border-b md:bg-popover md:px-6 md:pt-4 md:pb-3">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] md:items-start">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] md:items-start">
             <div className="space-y-1">
               <Label id="schedule-export-cycle">{m.export_cycle_label()}</Label>
               <ScheduleExportCyclePicker
@@ -326,6 +341,22 @@ export function ScheduleExport({
               onChange={(value) => {
                 const option = LAYOUTS.find((item) => item.layout === value);
                 if (option) setLayout(option.layout);
+              }}
+            />
+            <ExportSelect
+              id="schedule-export-names"
+              label={m.export_names_label()}
+              value={names}
+              options={NAMES.map((option) => ({
+                value: option.names,
+                label: option.label(),
+              }))}
+              hint={m.export_names_hint()}
+              // Excel always lists full names.
+              disabled={format === 'xlsx'}
+              onChange={(value) => {
+                const option = NAMES.find((item) => item.names === value);
+                if (option) setNames(option.names);
               }}
             />
             <ExportSelect

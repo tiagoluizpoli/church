@@ -101,6 +101,18 @@ Official docs, fetched on demand. These cover everything the export uses:
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
   - A Role row taller than a whole page is not cut: Typst lets it overflow.
+- **Datas em linhas break rules** (`schedule-rows`):
+  - Services down the left, at most 5 columns a table: the Sectors, or a
+    part's Roles when it holds one Sector (a split by Sector, a one-Sector
+    Ministry). Each group of 5 runs through every date before the next
+    group starts; the next table follows on the same page when it fits.
+  - A service's date cell spans its Shift rows (`rowspan`) and
+    `#set table.cell(breakable: false)` keeps it whole, so a page ends only
+    between services. `table.header(repeat: true, …)` repeats the columns.
+  - A time column appears when a service in the part has several Shifts,
+    one row per Shift; a one-Shift service spans it. A firm accent line
+    separates days, a light one services of one day and Shift rows.
+  - A cancelled service is one red row saying "Não haverá culto".
 - **Mural de cartões break rules** (`schedule-wall`):
   - One card per service, 5 across, in date and time order. Cards are
     measured and packed by hand: left to right, row after row, each column

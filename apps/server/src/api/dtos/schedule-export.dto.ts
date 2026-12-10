@@ -128,6 +128,11 @@ const exportFormatSchema = z.enum(['pdf', 'png']);
 export const scheduleExportRangeQuerySchema = z.object({
   from: calendarDaySchema.optional(),
   to: calendarDaySchema.optional(),
+  /**
+   * `full` (default) or `short`: each person's first and last word, except
+   * people who would read the same as someone else in the export.
+   */
+  names: z.enum(['full', 'short']).default('full'),
   split: z
     .string()
     .default('none')
@@ -143,13 +148,12 @@ export const scheduleExportRangeQuerySchema = z.object({
 
 /**
  * How the images and the PDF's pages look: `columns` (Datas em colunas, the
- * default), `wall` (Mural de cartões) or `phone` (Cartões para celular).
- * `rows` is refused until it renders.
+ * default), `rows` (Datas em linhas), `wall` (Mural de cartões) or `phone`
+ * (Cartões para celular).
  */
 const exportLayoutSchema = z
   .enum(['columns', 'rows', 'wall', 'phone'])
-  .default('columns')
-  .pipe(z.enum(['columns', 'wall', 'phone']));
+  .default('columns');
 
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);

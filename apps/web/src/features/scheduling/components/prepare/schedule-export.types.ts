@@ -42,4 +42,6 @@ export interface ExportSelectProps {
   onChange: (value: string) => void;
   className?: string;
   disabled?: boolean;
+  /** A short explanation under the select. */
+  hint?: string;
 }

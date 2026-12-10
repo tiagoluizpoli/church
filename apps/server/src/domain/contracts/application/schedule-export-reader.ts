@@ -115,7 +115,8 @@ export interface ScheduleExportServiceGroup {
 
 /**
  * How a group of Events reads: `list` is one plain list in date order (an
- * export ordered by date, or a Ministry without Event groups), `group` a
+ * export ordered by date, unless the part is cut by group, or a Ministry
+ * without Event groups), `group` a
  * named Event group, `catchAll` every Event no group holds.
  */
 export type ScheduleExportGroupKind = 'list' | 'group' | 'catchAll';

@@ -339,18 +339,33 @@ export function buildPart({
     if (step.kind === 'sector') singles.singleSector = step.name;
     if (step.kind === 'role') singles.singleRole = step.name;
   }
-  const groups: ScheduleExportGroup[] =
-    order === 'group'
-      ? groupEvents({ events, templateIds: eventTemplateIds({ rows }), setup })
-      : [{ kind: 'list', name: null, events }];
-  return {
+  const part: Omit<ScheduleExportPart, 'groups' | 'services'> = {
     kind: last?.kind ?? 'all',
     name: last?.name ?? null,
     week: last?.week ?? null,
     path,
     ...singles,
-    groups,
-    services: groupServices({ groups, oneOffTitles: oneOff }),
+  };
+  const byGroup = groupEvents({
+    events,
+    templateIds: eventTemplateIds({ rows }),
+    setup,
+  });
+  if (order === 'group') {
+    return {
+      ...part,
+      groups: byGroup,
+      services: groupServices({ groups: byGroup, oneOffTitles: oneOff }),
+    };
+  }
+  // By date a part cut by Separar por grupo still names its group; its services carry none.
+  const cutByGroup = path.some(
+    ({ kind }) => kind === 'group' || kind === 'catchAll',
+  );
+  return {
+    ...part,
+    groups: cutByGroup ? byGroup : [{ kind: 'list', name: null, events }],
+    services: partServices({ events, oneOffTitles: oneOff }),
   };
 }
 

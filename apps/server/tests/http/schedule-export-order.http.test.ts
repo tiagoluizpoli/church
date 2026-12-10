@@ -344,6 +344,76 @@ describe('Ordenar in the export data', () => {
     ]);
   });
 
+  it("keeps each Separar por grupo part's group in its Events by date, with no group on its services", async () => {
+    await saveDomingos();
+
+    expect(await groups('split=group&order=date')).toEqual([
+      [
+        {
+          kind: 'group',
+          name: 'Domingos',
+          events: [
+            '2026-10-04 Culto da Família',
+            '2026-10-11 Culto da Família',
+          ],
+        },
+      ],
+      [
+        {
+          kind: 'catchAll',
+          name: null,
+          events: [
+            '2026-10-07 Culto de Quarta',
+            '2026-10-14 Culto de Quarta',
+            '2026-10-24 Retiro',
+          ],
+        },
+      ],
+    ]);
+    expect(await groups('split=group,week')).toEqual([
+      [
+        {
+          kind: 'group',
+          name: 'Domingos',
+          events: ['2026-10-04 Culto da Família'],
+        },
+      ],
+      [
+        {
+          kind: 'group',
+          name: 'Domingos',
+          events: ['2026-10-11 Culto da Família'],
+        },
+      ],
+      [
+        {
+          kind: 'catchAll',
+          name: null,
+          events: ['2026-10-07 Culto de Quarta'],
+        },
+      ],
+      [
+        {
+          kind: 'catchAll',
+          name: null,
+          events: ['2026-10-14 Culto de Quarta'],
+        },
+      ],
+      [{ kind: 'catchAll', name: null, events: ['2026-10-24 Retiro'] }],
+    ]);
+    expect(await services('split=group')).toEqual([
+      [
+        '2026-10-04 09:00 Culto da Família',
+        '2026-10-11 cancelled Culto da Família',
+      ],
+      [
+        '2026-10-07 19:30 Culto de Quarta',
+        '2026-10-14 cancelled Culto de Quarta',
+        '2026-10-24 08:00 Retiro',
+      ],
+    ]);
+  });
+
   it('keeps date order without Event groups', async () => {
     expect(await services('order=group')).toEqual([
       [

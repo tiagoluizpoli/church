@@ -67,8 +67,12 @@ The act of bringing a Church into existence: the Platform Operator atomically cr
 _Avoid_: Church signup, tenant creation, onboarding
 
 **Owner** (pt-BR: Responsável):
-The Access Role held by exactly one Church Member, which holds every permission in its Church, including those of Modules added later. The first ChurchAdmin admitted by Church Provisioning becomes the Owner. It is never granted or revoked: only the Owner hands it to another Church Member, and the previous Owner then becomes a ChurchAdmin. The Owner cannot leave the Church without handing it on; if the Owner is gone for good, the Platform Operator reassigns it.
+The Access Role held by exactly one Church Member, which holds every permission in its Church, including those of Modules added later. The first ChurchAdmin admitted by Church Provisioning becomes the Owner. It is never granted or revoked: only the Owner hands it to another Church Member through an Ownership Transfer, and the previous Owner then becomes a ChurchAdmin. The Owner cannot leave the Church without handing it on; if the Owner is gone for good, the Platform Operator reassigns it.
 _Avoid_: Super admin, main admin, account holder
+
+**Ownership Transfer** (pt-BR: Transferência de responsável):
+The Owner's request to hand the Owner role to another Church Member. It needs no acceptance, but it takes effect only after a waiting period (24 hours by default, a platform setting the Platform Operator controls), so that an Owner whose account was taken over can stop it. Until then the Owner keeps the role and can cancel. The Owner is told at once by email and Notification, the receiver by Notification, and both again when it takes effect or is cancelled. At most one is pending per Church.
+_Avoid_: Ownership handover, transfer request, acceptance
 
 **Module** (pt-BR: Módulo):
 A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module turned off while one of its time blocks is running stays on until that block ends, for at most a day.

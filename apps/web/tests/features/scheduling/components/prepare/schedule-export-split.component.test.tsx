@@ -322,13 +322,14 @@ it('offers Por função only when the Ministry has more than one Role', async ()
     ]);
 });
 
-it('shows the second level and the choice between one export and one per part only once split', async () => {
+it('shows the second level and how the parts come out only once split, Juntas first', async () => {
   const dialog = await openDialog();
   await waitFor(() => expect(previewCalls()).not.toEqual([]));
 
   expect(
     within(dialog).queryByRole('button', { name: m.export_split_add() }),
   ).toBeNull();
+  expect(perRadio(dialog, m.export_per_together())).toBeNull();
   expect(perRadio(dialog, m.export_per_export())).toBeNull();
   expect(perRadio(dialog, m.export_per_part())).toBeNull();
 
@@ -337,9 +338,31 @@ it('shows the second level and the choice between one export and one per part on
   expect(
     within(dialog).getByRole('button', { name: m.export_split_add() }),
   ).toBeInTheDocument();
-  expect(perRadio(dialog, m.export_per_export())).toBeChecked();
+  expect(perRadio(dialog, m.export_per_together())).toBeChecked();
+  expect(perRadio(dialog, m.export_per_export())).not.toBeChecked();
   expect(perRadio(dialog, m.export_per_part())).not.toBeChecked();
+  // A phone has no hover: the chosen way's sentence shows under the tiles.
+  expect(
+    within(dialog).getByText(m.export_per_together_hint()),
+  ).toBeInTheDocument();
   expect(partsSwitcher(dialog)).toBeNull();
+  // Juntas is the server's default: the preview asks for no `per`.
+  await waitFor(() =>
+    expect(previewCalls().at(-1)).toMatchObject({ split: 'week' }),
+  );
+  expect(previewCalls().at(-1)?.per).toBeUndefined();
+
+  await choosePer({ dialog, option: m.export_per_export() });
+
+  await waitFor(() =>
+    expect(previewCalls().at(-1)).toMatchObject({
+      split: 'week',
+      per: 'export',
+    }),
+  );
+  expect(
+    within(dialog).getByText(m.export_per_export_hint()),
+  ).toBeInTheDocument();
 });
 
 it('adds a second level from the other ways, never a third, and removes it with ✕', async () => {
@@ -432,7 +455,7 @@ it('never remembers the split, nor one per part, between exports', async () => {
     m.export_split_none(),
   );
   await chooseSplits({ dialog: reopened, splits: [m.export_split_week()] });
-  expect(perRadio(reopened, m.export_per_export())).toBeChecked();
+  expect(perRadio(reopened, m.export_per_together())).toBeChecked();
 });
 
 it("previews and downloads a single export's images in order, numbered through every part", async () => {

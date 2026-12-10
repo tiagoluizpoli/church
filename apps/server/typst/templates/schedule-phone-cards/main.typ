@@ -1,7 +1,7 @@
 // Schedule export, Cartões para celular (#1511, spec #1507): portrait images
 // 1080 px wide (540pt at 144 ppi) and at most 1600 px tall (800pt), one card
-// per service in the server's order (date and time, or group by group under
-// a label naming each group, spec #1522), Sectors 3 across. From the locked
+// per service in the server's order (date and time; stacked parts, spec #1522,
+// each under a label naming the part), Sectors 3 across. From the locked
 // prototype (prototype/phone-cards-new-look, phone-cards.typ). A card that
 // does not fit the space left starts the next image; a card taller than an
 // image is cut by Shift, then by runs of Sectors. The shared look (payload,
@@ -78,25 +78,30 @@
   let height(c) = measure(block(width: content-width, c)).height
   // Each image: its part, its services' days and its cards.
   let pages = ()
+  let current = none
+  let used = 0pt
   for (pi, part) in data.parts.enumerate() {
-    let pn = t.parts.at(pi).name
-    let sits = sittings(part)
+    let pn = if stacked { none } else { t.parts.at(pi).name }
+    let sits = sittings(part, label: part-label(pi))
     if sits.len() == 0 { continue }
     let sample = day(sits.first().day) + " – " + day(sits.last().endDay)
     let avail = max-height - height(header-bar(pn, sample, 99, 99)) - gap
     // A card too tall for an image is cut (`cut-card`); every piece is
     // measured with both tags and its label, so it fits wherever it lands.
     let pieces(s) = {
-      let fits(c) = height(if s.group == none { c } else { labelled(s, c) }) <= avail
+      let fits(c) = height(if s.run == none { c } else { labelled(s, c) }) <= avail
       let whole = card(part, s)
       if s.cancelled or fits(whole) { return (whole,) }
       let out = cut-card(s, (sel, later) => fits(card(part, s, only: sel, more: true, goes-on: true)))
       out.enumerate().map(((i, o)) => card(part, s, only: o, more: i > 0, goes-on: i < out.len() - 1))
     }
     // Cards one after another; a card that does not fit the space left
-    // starts the next image. Each part starts a fresh image.
-    let current = (pn: pn, days: (), cards: ())
-    let used = 0pt
+    // starts the next image. Each part starts a fresh image, unless stacked.
+    if current == none or not stacked {
+      if current != none { pages.push(current) }
+      current = (pn: pn, days: (), cards: ())
+      used = 0pt
+    }
     for s in sits {
       for (k, piece) in pieces(s).enumerate() {
         let item(fresh) = if has-label(s, k == 0, fresh) { labelled(s, piece) } else { piece }
@@ -114,8 +119,8 @@
         current.days += (s.day, s.endDay)
       }
     }
-    pages.push(current)
   }
+  if current != none { pages.push(current) }
   for (i, p) in pages.enumerate() {
     if i > 0 { pagebreak() }
     stack(spacing: gap, header-bar(p.pn, day-span(p.days), i + 1, pages.len()), ..p.cards)

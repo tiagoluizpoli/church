@@ -1,7 +1,7 @@
 // Schedule export, Mural de cartões (#1510, spec #1507): landscape A4 pages,
 // each one image of 1600×1131 px. One card per service, 5 across, in the
-// server's order (date and time, or group by group under a label naming each
-// group, spec #1522). From the locked prototype
+// server's order (date and time; stacked parts, spec #1522, each under a label
+// naming the part). From the locked prototype
 // (prototype/schedule-export-landscape-gallery, card-wall.typ). The shared
 // look (payload, colours, header, names, dates) is ../_shared/shared.typ.
 #import "../_shared/shared.typ": *
@@ -64,8 +64,8 @@
 }
 
 #let height(c) = measure(block(width: col-width, c)).height
-// What a group's label (`labelled`) adds to the card it heads.
-#let label-height(s) = if s.group == none { 0pt } else { height(group-label(s.group)) + label-gap }
+// What a part's label (`labelled`) adds to the card it heads.
+#let label-height(s) = if s.run == none { 0pt } else { height(run-label(s.run)) + label-gap }
 // A piece the card goes on from ends with either tag, by where the next
 // piece lands: measured with the taller, it fits whichever it gets.
 #let tagged-height(s, only, later, last) = if last { height(card(s, only: only, later: later)) } else {
@@ -84,7 +84,7 @@
 // card that does not fit under its column closes the row, and one that does
 // not fit the space left starts the next image. Images fill one after
 // another, with no evening out. Each item is a piece's `height`, its
-// label's `label` and whether it `starts` its group; the first piece of an
+// label's `label` and whether it `starts` its part; the first piece of an
 // image counts its label too. Gives each image's rows of columns of piece
 // indices.
 #let pack(items) = {
@@ -124,13 +124,13 @@
   images
 }
 
-#let wall(part) = context {
-  let all = sittings(part).map(pieces)
+#let wall(sits) = context {
+  let all = sits.map(pieces)
   // Every piece with whether it is a later one and whether more follow.
   let items = all.map(ps => ps.enumerate().map(((n, p)) => (..p, later: n > 0, last: n == ps.len() - 1))).flatten()
   let draw(x, more) = card(x.s, only: x.only, later: x.later, more: more)
   let images = pack(items.map(x => (height: tagged-height(x.s, x.only, x.later, x.last),
-    label: label-height(x.s), starts: x.s.group-start and not x.later)))
+    label: label-height(x.s), starts: x.s.run-start and not x.later)))
   let on = (:)
   for (n, rows) in images.enumerate() { for k in rows.flatten() { on.insert(str(k), n) } }
   for (n, rows) in images.enumerate() {
@@ -146,9 +146,14 @@
   }
 }
 
-// Each part starts a fresh image, named in its header.
-#for (pi, part) in data.parts.enumerate() {
-  if pi > 0 { pagebreak() }
-  part-mark(pi)
-  wall(part)
+// Each part starts a fresh image, named in its header; stacked, the parts'
+// cards run on as one wall, each part's first card under its label.
+#if stacked {
+  wall(data.parts.enumerate().map(((pi, part)) => sittings(part, label: part-label(pi))).flatten())
+} else {
+  for (pi, part) in data.parts.enumerate() {
+    if pi > 0 { pagebreak() }
+    part-mark(pi)
+    wall(sittings(part))
+  }
 }

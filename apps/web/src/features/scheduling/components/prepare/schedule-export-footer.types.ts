@@ -8,9 +8,9 @@ export interface ScheduleExportFooterProps {
   isDraft: boolean;
   /** The prefetched files; undefined until ready. */
   files: ExportPage[] | undefined;
-  /** With Uma por parte, the part's name. */
+  /** With Por arquivo, the part's name. */
   partName: string | null;
-  /** With Uma por parte, Baixar todas as partes: every part's named files. */
+  /** With Por arquivo, Baixar todas as partes: every part's named files. */
   readAllParts: (() => Promise<File[]>) | null;
   /** A phone: Compartilhar is offered there only. */
   isMobile: boolean;

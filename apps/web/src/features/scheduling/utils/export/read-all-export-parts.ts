@@ -7,7 +7,7 @@ import {
 } from '@/features/scheduling/utils/export/schedule-export-workbook';
 
 /**
- * Baixar todas as partes: every part's files as Uma por parte makes them,
+ * Baixar todas as partes: every part's files as Por arquivo makes them,
  * part after part, each named after its part. Excel gives each part its own
  * workbook of one sheet. A part already read comes from the browser's copy.
  */

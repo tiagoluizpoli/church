@@ -481,7 +481,8 @@ describe('Separar in the export data', () => {
   it('names a part of several cuts after each, in order, in the PDF', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=group,sector')).rawPayload,
+      (await get('file', 'format=pdf&split=group,sector&per=export'))
+        .rawPayload,
     );
 
     // Each part starts a fresh image, its header naming it.
@@ -505,17 +506,19 @@ describe('Separar in the export data', () => {
     expect((await get('data', 'split=week,sector')).statusCode).toBe(200);
     expect((await get('data', 'split=week,sector,role')).statusCode).toBe(422);
     expect(
-      (await get('file', 'format=pdf&split=week,sector,role')).statusCode,
+      (await get('file', 'format=pdf&split=week,sector,role&per=export'))
+        .statusCode,
     ).toBe(422);
     expect(
-      (await get('preview', 'format=png&split=week,sector,role')).statusCode,
+      (await get('preview', 'format=png&split=week,sector,role&per=export'))
+        .statusCode,
     ).toBe(422);
   });
 });
 
 describe('Separar in the files', () => {
   it('starts each part on a fresh image, its header naming it, in one PDF', async () => {
-    const response = await get('file', 'format=pdf&split=sector');
+    const response = await get('file', 'format=pdf&split=sector&per=export');
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-disposition']).toContain(
@@ -546,7 +549,7 @@ describe('Separar in the files', () => {
   ])('starts each part of a single export on a fresh page in the %s layout', async (layout) => {
     const response = await get(
       'file',
-      `format=pdf&layout=${layout}&split=sector`,
+      `format=pdf&layout=${layout}&split=sector&per=export`,
     );
 
     expect(response.statusCode).toBe(200);
@@ -561,7 +564,10 @@ describe('Separar in the files', () => {
   });
 
   it("makes a Sector part's Roles the columns of Datas em linhas", async () => {
-    const response = await get('file', 'format=pdf&layout=rows&split=sector');
+    const response = await get(
+      'file',
+      'format=pdf&layout=rows&split=sector&per=export',
+    );
 
     expect(response.statusCode).toBe(200);
     const [bercario = '', maternal = '', ...rest] = pdfPages(
@@ -579,7 +585,7 @@ describe('Separar in the files', () => {
   it('names the part atop every image it runs onto', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week,sector')).rawPayload,
+      (await get('file', 'format=pdf&split=week,sector&per=export')).rawPayload,
     );
 
     expect(pages.length).toBeGreaterThan(1);
@@ -600,7 +606,8 @@ describe('Separar in the files', () => {
     'phone',
   ])('names an Event in a week part of the %s layout only when the whole export uses its title once', async (layout) => {
     const pages = pdfPages(
-      (await get('file', `format=pdf&layout=${layout}&split=week`)).rawPayload,
+      (await get('file', `format=pdf&layout=${layout}&split=week&per=export`))
+        .rawPayload,
     );
 
     // Culto de Quarta is held once in its week but twice in the export.
@@ -614,7 +621,7 @@ describe('Separar in the files', () => {
   it('names an Event in a part only when its title is used once in the whole export', async () => {
     await saveDomingos();
     const [domingos = '', outros = ''] = pdfPages(
-      (await get('file', 'format=pdf&split=group')).rawPayload,
+      (await get('file', 'format=pdf&split=group&per=export')).rawPayload,
     );
 
     // Each group's Events all come from one template but the Retiro.
@@ -631,7 +638,7 @@ describe('Separar in the files', () => {
 
   it('names each week part in the PDF, in order', async () => {
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week')).rawPayload,
+      (await get('file', 'format=pdf&split=week&per=export')).rawPayload,
     );
 
     expect(
@@ -647,8 +654,14 @@ describe('Separar in the files', () => {
   });
 
   it("numbers a single export's images across its parts, named after the whole export", async () => {
-    const first = await get('file', 'format=png&split=sector&page=1');
-    const second = await get('file', 'format=png&split=sector&page=2');
+    const first = await get(
+      'file',
+      'format=png&split=sector&per=export&page=1',
+    );
+    const second = await get(
+      'file',
+      'format=png&split=sector&per=export&page=2',
+    );
 
     expect(first.statusCode).toBe(200);
     expect(first.headers['content-type']).toBe('image/png');
@@ -660,11 +673,13 @@ describe('Separar in the files', () => {
     );
     expect(Buffer.compare(first.rawPayload, second.rawPayload)).not.toBe(0);
     expect(
-      (await get('file', 'format=png&split=sector&page=3')).statusCode,
+      (await get('file', 'format=png&split=sector&per=export&page=3'))
+        .statusCode,
     ).toBe(404);
     // The single export is its one part.
     expect(
-      (await get('file', 'format=png&split=sector&part=2')).statusCode,
+      (await get('file', 'format=png&split=sector&per=export&part=2'))
+        .statusCode,
     ).toBe(404);
     expect(
       (await get('file', 'format=png&split=sector&per=export&page=2')).headers[
@@ -742,7 +757,10 @@ describe('Separar in the files', () => {
   });
 
   it('keeps an unsplit PNG unsuffixed', async () => {
-    const response = await get('file', 'format=png&split=none&part=1');
+    const response = await get(
+      'file',
+      'format=png&split=none&per=export&part=1',
+    );
 
     expect(response.headers['content-disposition']).toContain(
       `filename="Escala - Kids - Outubro 2026.png"`,
@@ -752,7 +770,7 @@ describe('Separar in the files', () => {
 
   it("previews a single export's images across its parts, counting them all", async () => {
     const preview = (format: string, page: number) =>
-      get('preview', `format=${format}&split=sector&page=${page}`);
+      get('preview', `format=${format}&split=sector&per=export&page=${page}`);
 
     for (const format of ['pdf', 'png']) {
       const second = await preview(format, 2);

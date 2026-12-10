@@ -31,18 +31,17 @@ import type {
 } from '@/features/scheduling/components/prepare/schedule-export.types';
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
-import { ScheduleExportOrderPicker } from '@/features/scheduling/components/prepare/schedule-export-order-picker';
 import { ScheduleExportPartSwitcher } from '@/features/scheduling/components/prepare/schedule-export-part-switcher';
 import {
-  dataQuery,
   EXPORT_PREVIEW_PAUSE_MS,
+  namesQuery,
   previewQueryOptions,
   ScheduleExportPreview,
+  splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type {
   ExportLayout,
   ExportNames,
-  ExportOrder,
   ExportPer,
   ExportSplitBy,
 } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
@@ -100,7 +99,7 @@ function fileCount({ format, count }: FileCountInput): string | undefined {
     : m.export_count_images_other(value);
 }
 
-/** Arquivo's option: its name, then what it gives once known, "nesta parte" with Uma por parte. */
+/** Arquivo's option: its name, then what it gives once known, "nesta parte" with Por arquivo. */
 function fileLabel({ format, count, inPart }: FileCountInput): string {
   const file = FILES.find((option) => option.format === format)?.label() ?? '';
   const gives = fileCount({ format, count });
@@ -165,10 +164,9 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
  * The files are prefetched once the preview settles, for Baixar and, on a
  * phone, Compartilhar (#1251). Separar (#1248) cuts the export in up to
  * two levels (#1515): Uma exportação keeps every part in one export, each
- * starting a fresh image; Uma por parte exports the part chosen in the
- * switcher above the preview. Ordenar por (#1523) orders each part by date
- * or group by group, on the server, without cutting it. The Excel workbook (#1252) is built here from
- * the export data, one sheet per part or, with Uma por parte, the part
+ * starting a fresh image; Por arquivo exports the part chosen in the
+ * switcher above the preview. The Excel workbook (#1252) is built here from
+ * the export data, one sheet per part or, with Por arquivo, the part
  * shown's one sheet, download only.
  */
 export function ScheduleExport({
@@ -197,10 +195,8 @@ export function ScheduleExport({
   const [names, setNames] = useState<ExportNames>('full');
   // Never remembered between exports: every opening starts unsplit.
   const [split, setSplit] = useState<ExportSplitBy[]>([]);
-  // Ordenar por: every opening starts on Data, the calendar's order.
-  const [order, setOrder] = useState<ExportOrder>('date');
-  // Once split: Uma exportação, or Uma por parte showing its 1-based part.
-  const [per, setPer] = useState<ExportPer>('export');
+  // Once split: Juntas, Por imagem, or Por arquivo showing its 1-based part.
+  const [per, setPer] = useState<ExportPer>('together');
   const [part, setPart] = useState(1);
   const online = useOnlineState();
   // The surface's own breakpoint: a phone gets the drawer.
@@ -225,9 +221,6 @@ export function ScheduleExport({
     .filter((option) => splits.includes(option))
     .slice(0, 2);
   const perPart = chosenSplit.length > 0 && per === 'part';
-  // Grupo needs Event groups, and changes nothing on parts cut by group.
-  const splitByGroup = chosenSplit.includes('group');
-  const chosenOrder: ExportOrder = hasGroups && !splitByGroup ? order : 'date';
   const cycle = data?.cycle;
   // De hoje em diante only while the Church's today is inside the Cycle.
   const churchToday = cycle
@@ -252,8 +245,8 @@ export function ScheduleExport({
       names: format === 'xlsx' ? 'full' : names,
       range,
       split: chosenSplit,
-      order: chosenOrder,
-      per: perPart ? 'part' : 'export',
+      // Unsplit, the one part comes out the same whichever.
+      per: chosenSplit.length > 0 ? per : 'together',
       part: perPart ? part : 1,
     },
   };
@@ -269,8 +262,7 @@ export function ScheduleExport({
       setDates('whole');
       setPicked(null);
       setSplit([]);
-      setOrder('date');
-      setPer('export');
+      setPer('together');
       setPart(1);
       setShown(null);
     }
@@ -313,7 +305,11 @@ export function ScheduleExport({
     });
   }, [open, queryClient]);
   const settled = shown ?? current;
-  const query = dataQuery(settled.settings);
+  const query = {
+    ...settled.settings.range,
+    ...namesQuery({ names: settled.settings.names }),
+    ...splitQuery({ split: settled.settings.split }),
+  };
   const { data: exported, error: refused } = useQuery({
     queryKey: [
       'schedule-export-data',
@@ -364,7 +360,7 @@ export function ScheduleExport({
     changing || preview.isPlaceholderData
       ? undefined
       : preview.data?.imageCount;
-  // Uma por parte: a workbook of the part shown, its one sheet.
+  // Por arquivo: a workbook of the part shown, its one sheet.
   const shownPart = parts[settledPart - 1];
   const workbook = useScheduleExportWorkbook({
     data:
@@ -380,7 +376,7 @@ export function ScheduleExport({
     cycle: data.cycle.name,
   });
   const downloadFormat = isExcel ? 'xlsx' : settled.settings.format;
-  // Baixar todas as partes, with Uma por parte: every part as it downloads alone.
+  // Baixar todas as partes, with Por arquivo: every part as it downloads alone.
   const readAllParts =
     settledPerPart && exported
       ? () =>
@@ -412,18 +408,6 @@ export function ScheduleExport({
   const settledSpan = settled.settings.range
     ? exportDayRange(settled.settings.range)
     : m.export_whole_cycle({ span });
-  const settledSummary = summaryFiles
-    ? m.export_summary({
-        files: summaryFiles,
-        format: (isExcel ? fileOption : layoutOption)?.label() ?? '',
-        span: settledSpan,
-      })
-    : undefined;
-  // The order is named only when it is Grupo.
-  const footerSummary =
-    settledSummary && settled.settings.order === 'group'
-      ? m.export_summary_by_group({ summary: settledSummary })
-      : settledSummary;
   return (
     <>
       {controlledOpen === undefined ? (
@@ -461,7 +445,16 @@ export function ScheduleExport({
             isMobile={isMobile}
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
-            summary={footerSummary}
+            summary={
+              summaryFiles
+                ? m.export_summary({
+                    files: summaryFiles,
+                    format:
+                      (isExcel ? fileOption : layoutOption)?.label() ?? '',
+                    span: settledSpan,
+                  })
+                : undefined
+            }
             onDone={() => setOpen(false)}
           />
         }
@@ -522,20 +515,12 @@ export function ScheduleExport({
                 onChange={(next) => {
                   setSplit(next);
                   setPart(1);
-                  // A group cut orders by date: Grupo is not kept for later.
-                  if (next.includes('group')) setOrder('date');
                 }}
                 partCount={exported?.parts.length}
                 per={per}
                 onPerChange={setPer}
+                pdf={format === 'pdf'}
               />
-              {hasGroups ? (
-                <ScheduleExportOrderPicker
-                  value={chosenOrder}
-                  onChange={setOrder}
-                  splitByGroup={splitByGroup}
-                />
-              ) : null}
               <ScheduleExportGroups ministryId={ministryId} cycleId={cycleId} />
             </ExportGroup>
             <ExportGroup

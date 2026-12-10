@@ -6,7 +6,7 @@ import type { GetScheduleExportData200 } from '@/infrastructure/api/churchAPI.sc
 
 export interface ReadAllExportPartsInput {
   queryClient: QueryClient;
-  /** The settled settings; each part is read as Uma por parte. */
+  /** The settled settings; each part is read as Por arquivo. */
   settings: ScheduleExportSettings;
   format: DownloadFormat;
   /** The export data, whose parts Excel builds a workbook from each. */

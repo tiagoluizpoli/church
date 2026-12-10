@@ -26,7 +26,7 @@ function exportName({
 
 /**
  * The files as the leader keeps or sends them: named, typed, after their
- * part with Uma por parte, and numbered when there are several.
+ * part with Por arquivo, and numbered when there are several.
  */
 export function nameExportFiles({
   files,

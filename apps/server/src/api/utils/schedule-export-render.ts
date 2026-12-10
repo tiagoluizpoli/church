@@ -95,7 +95,7 @@ function exportText({
 export function scheduleExportRenderPayload(
   input: ScheduleExportRenderPayloadInput,
 ): ScheduleExportRenderPayload {
-  const { data, locale } = input;
+  const { data, locale, stacked } = input;
   const dayList: CalendarDay[] = [];
   const times: Record<string, string> = {};
   const events = data.parts.flatMap((part) =>
@@ -113,7 +113,7 @@ export function scheduleExportRenderPayload(
   const days = Object.fromEntries(
     dayList.map((day) => [day, formatDayLabel({ day, locale })]),
   );
-  return { data, text: exportText(input), days, times };
+  return { data, stacked, text: exportText(input), days, times };
 }
 
 /**

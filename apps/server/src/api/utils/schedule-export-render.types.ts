@@ -9,7 +9,11 @@ export interface ScheduleExportTextInput {
   locale: Locale;
 }
 
-export type ScheduleExportRenderPayloadInput = ScheduleExportTextInput;
+export interface ScheduleExportRenderPayloadInput
+  extends ScheduleExportTextInput {
+  /** Parts one after another, each under its name (Juntas). */
+  stacked: boolean;
+}
 
 export interface ScheduleExportPartNameInput {
   part: ScheduleExportPart;
@@ -59,6 +63,8 @@ export interface ScheduleExportText {
  */
 export interface ScheduleExportRenderPayload {
   data: ScheduleExportData;
+  /** Parts one after another, each under its name (Juntas). */
+  stacked: boolean;
   text: ScheduleExportText;
   days: Record<string, string>;
   times: Record<string, string>;

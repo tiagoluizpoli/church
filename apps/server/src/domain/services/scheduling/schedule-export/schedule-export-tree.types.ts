@@ -1,8 +1,6 @@
 import type { CalendarDay } from '@church/time';
 import type {
   ScheduleExportEvent,
-  ScheduleExportGroup,
-  ScheduleExportOrder,
   ScheduleExportPartStep,
   ScheduleExportRange,
   ScheduleExportSplit,
@@ -22,8 +20,6 @@ export interface ScheduleExportPartContext {
   withEmptySpots: boolean;
   timeZone: string;
   setup: EventGroupSetup;
-  /** Ordenar, inside each part. */
-  order: ScheduleExportOrder;
   /** Titles the whole export uses once, wherever the part is cut. */
   oneOffTitles: Set<string>;
 }
@@ -107,12 +103,6 @@ export interface OneOffTitlesInput {
 
 export interface PartServicesInput {
   events: ScheduleExportEvent[];
-  /** Titles the whole export uses once. */
-  oneOffTitles: Set<string>;
-}
-
-export interface GroupServicesInput {
-  groups: ScheduleExportGroup[];
   /** Titles the whole export uses once. */
   oneOffTitles: Set<string>;
 }

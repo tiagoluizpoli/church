@@ -49,22 +49,9 @@ const serviceSchema = z.object({
   /** `HH:mm` of the block's last Shift; null when cancelled. */
   endTime: z.string().nullable(),
   shifts: z.array(shiftSchema),
-  /** Its Event group with `order=group`; null by date or without Event groups. */
-  group: z
-    .object({
-      kind: z.enum(['group', 'catchAll']),
-      /** As written; null for a catch-all keeping its default name. */
-      name: z.string().nullable(),
-    })
-    .nullable(),
-  /** The first service of its group's run in the part. */
-  groupStart: z.boolean(),
 });
 
-/**
- * By date one plain `list`; with `order=group` each `group` in order, then
- * the `catchAll` (a `list` without Event groups).
- */
+/** `list` without Event groups; else each `group` in order, then the `catchAll`. */
 const groupSchema = z.object({
   kind: z.enum(['list', 'group', 'catchAll']),
   /** Null for the plain list and a catch-all keeping its default name. */
@@ -107,9 +94,8 @@ const partSchema = z.object({
   path: z.array(partStepSchema),
   singleSector: z.string().nullable(),
   singleRole: z.string().nullable(),
-  /** The part's Events as the export orders them. */
   groups: z.array(groupSchema),
-  /** The groups' services in the groups' order, by date and time inside each. */
+  /** The groups' services in date and time order, whatever their group. */
   services: z.array(serviceSchema),
 });
 
@@ -162,11 +148,11 @@ const MAX_SPLIT_CUTS = 2;
 
 /**
  * Inclusive Church-local days inside the Cycle (an Event belongs by its start
- * day), Separar: `none` for one part, or up to two comma-separated cuts in
+ * day) and Separar: `none` for one part, or up to two comma-separated cuts in
  * priority order (`group,sector`): each part of the first is cut again by the
- * second, and Ordenar inside each part.
+ * second.
  */
-const rangeQueryFields = z.object({
+export const scheduleExportRangeQuerySchema = z.object({
   from: calendarDaySchema.optional(),
   to: calendarDaySchema.optional(),
   /**
@@ -186,27 +172,7 @@ const rangeQueryFields = z.object({
           message: 'Each cut once.',
         }),
     ),
-  /**
-   * `date` (default): each part's services in date and time order. `group`:
-   * group by group in the Ministry's order, the catch-all last, by date
-   * inside each; never with a `group` cut in `split`.
-   */
-  order: z.enum(['date', 'group']).default('date'),
 });
-
-type RangeQueryFields = z.infer<typeof rangeQueryFields>;
-
-/** Ordenar por grupo changes nothing on parts already cut by group: refused with a group cut. */
-function withOrderRule<Schema extends z.ZodType<RangeQueryFields>>(
-  schema: Schema,
-) {
-  return schema.refine(
-    ({ order, split }) => order !== 'group' || !split.includes('group'),
-    { message: 'order=group needs no group cut.', path: ['order'] },
-  );
-}
-
-export const scheduleExportRangeQuerySchema = withOrderRule(rangeQueryFields);
 
 /**
  * How the images and the PDF's pages look: `columns` (Datas em colunas, the
@@ -220,36 +186,37 @@ const exportLayoutSchema = z
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);
 /**
- * What one export is once split: `export` (Uma exportação, the default) is
- * every part, each starting a fresh image, the images numbered through the
- * whole export; `part` (Uma por parte) is the 1-based `part` alone, with its
- * own images, PDF and name.
+ * How a split export lays out its parts: `together` (Juntas, the default) is
+ * every part one after another, each under its name, a new image only when
+ * the space runs out; `export` (Uma por página) is every part, each starting
+ * a fresh image, the images numbered through the whole export; `part` (Uma
+ * por arquivo) is the 1-based `part` alone, with its own images, PDF and name.
  */
-const exportPerSchema = z.enum(['export', 'part']).default('export');
+const exportPerSchema = z
+  .enum(['together', 'export', 'part'])
+  .default('together');
 /** 1-based part with `per=part`; the single export is its one part. Past the last is 404. */
 const partQuerySchema = z.coerce.number().int().min(1).default(1);
 
-export const scheduleExportFileQuerySchema = withOrderRule(
-  rangeQueryFields.extend({
+export const scheduleExportFileQuerySchema =
+  scheduleExportRangeQuerySchema.extend({
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     per: exportPerSchema,
     part: partQuerySchema,
     /** 1-based image of the export or, with `per=part`, of its part; the PDF is one file. */
     page: exportPageSchema,
-  }),
-);
+  });
 
-export const scheduleExportPreviewQuerySchema = withOrderRule(
-  rangeQueryFields.extend({
+export const scheduleExportPreviewQuerySchema =
+  scheduleExportRangeQuerySchema.extend({
     /** The file this previews: its pages are the same images either way. */
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     per: exportPerSchema,
     part: partQuerySchema,
     page: exportPageSchema,
-  }),
-);
+  });
 
 export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
 

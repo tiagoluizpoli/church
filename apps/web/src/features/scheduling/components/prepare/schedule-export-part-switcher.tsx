@@ -8,7 +8,7 @@ import { useFormControlSize } from '@/components/ui/form-control-size';
 const MAX_PART_BUTTONS = 8;
 
 /**
- * Uma por parte's switcher above the preview: the part shown, picked from a
+ * Por arquivo's switcher above the preview: the part shown, picked from a
  * row of its names, or stepped through ‹ › past 8 parts, the last wrapping
  * round to the first.
  */

@@ -114,7 +114,7 @@ Official docs, fetched on demand. These cover everything the export uses:
     to a cap past which a name wraps. A last table of fewer than 6 services
     keeps a full table's column width instead of stretching.
   - `table.header(repeat: true, …)` repeats the date header, and above it
-    the group band when ordered by group. A cancelled
+    the part's band when the parts are stacked (Juntas). A cancelled
     service writes "Não haverá culto" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
@@ -170,31 +170,31 @@ Official docs, fetched on demand. These cover everything the export uses:
     repeats the card's head with "continuação"; every piece but the last
     ends with "continua na próxima imagem →". No image grows past 1600 px.
 - **Order and titles come from the server**: each part's `services` run in
-  date and time order, or with Ordenar por grupo (`order=group`, spec #1522)
-  group by group in the Ministry's order, the catch-all last, by date and
-  time inside each (sorted on the server; a cancelled block keeps its place
-  after the block before it). A template never re-sorts them. A service's
+  date and time order (sorted on the server; a cancelled block keeps its
+  place after the block before it). A template never re-sorts them. A service's
   `oneOff` says the whole export uses its Event's title once, so the
   template names it; a part never counts titles itself.
-- **Group labels** (Ordenar por grupo): each service carries its `group`
-  (`kind`, `name`; none by date) and `groupStart`, true on the first service
-  of the group's run in the part. `sittings` passes them on as `group` and
-  `group-start`; `group-name` words a group (the catch-all's default name
-  from `t.catchAll`), `group-label` draws it quietly (small, `mfg`, no
-  fill), and `group-runs` cuts consecutive services into runs, a run also
-  starting at a table's first service so a group in progress is named
-  again. A label adds height and is counted, but never forces a new image.
-  Datas em colunas draws a band row in its repeating `table.header`, one
-  cell per run spanning its columns, a run after the first set off by the
-  Sector edge. Mural de cartões and Cartões para celular put the label above
-  the group's first card and above the first card or piece of an image that
-  continues a group; it is drawn with that card, so it moves with it, and a
-  card or piece is cut and placed with its label's height counted.
-  Datas em linhas puts a label row before each run, spanning the table: a
-  `table.header(level: 2, repeat: true)`, so Typst never leaves it last on
-  an image and repeats it atop an image the run continues on, in every set
-  of 5 columns. It takes the line the service had; a light one sets the
-  service off. Its height comes off the room a tall service is cut to.
+- **Stacked parts** (Juntas, `per=together`, the default; spec #1522): the
+  payload's `stacked` says the parts run one after another instead of each
+  starting a fresh image (`per=export`). The header then names no part;
+  `part-label(pi)` gives each part's services its name as their run label,
+  and `sittings(part, label:)` passes it on as `run`, with `run-start` on
+  the part's first service. `run-label` draws it quietly (small, `mfg`, no
+  fill), and `runs-of` cuts consecutive services into runs, a run also
+  starting at a table's first service so a part in progress is named again.
+  A label adds height and is counted, but never forces a new image. Datas
+  em colunas draws a band row spanning the part's columns in its repeating
+  `table.header`. Datas em linhas puts a label row before the part's first
+  service, a `table.header(level: 2, repeat: true)`, so Typst never leaves
+  it last on an image and repeats it atop an image the part continues on,
+  in every set of 5 columns; it takes the line the service had, a light one
+  sets the service off, and its height comes off the room a tall service is
+  cut to. Mural de cartões and Cartões para celular put the label above the
+  part's first card and above the first card or piece of an image that
+  continues a part (`labelled`, `has-label`); it is drawn with that card, so
+  it moves with it, and a card or piece is cut and placed with its label's
+  height counted. Stacked, the Mural packs every part's cards as one wall
+  and the phone images run on across parts.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").

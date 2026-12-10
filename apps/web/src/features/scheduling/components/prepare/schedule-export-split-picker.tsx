@@ -8,6 +8,11 @@ import type {
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { RadioGroup } from '@/components/ui/radio-group';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { ExportSplitBy } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
 import { ExportSelect } from '@/features/scheduling/components/prepare/schedule-export-select';
 
@@ -18,10 +23,29 @@ const SPLIT_LABELS = {
   role: m.export_split_role,
 } satisfies Record<ExportSplitBy, () => string>;
 
-/** Once split: everything in one export (the default), or each part on its own. */
+/**
+ * Once split: the parts one after another (the default), each starting a
+ * new image or page, or each in its own files. A PDF says page for image.
+ */
 const PERS = [
-  { per: 'export', label: m.export_per_export },
-  { per: 'part', label: m.export_per_part },
+  {
+    per: 'together',
+    label: () => m.export_per_together(),
+    hint: (pdf: boolean) =>
+      pdf ? m.export_per_together_hint_pdf() : m.export_per_together_hint(),
+  },
+  {
+    per: 'export',
+    label: (pdf: boolean) =>
+      pdf ? m.export_per_export_pdf() : m.export_per_export(),
+    hint: (pdf: boolean) =>
+      pdf ? m.export_per_export_hint_pdf() : m.export_per_export_hint(),
+  },
+  {
+    per: 'part',
+    label: () => m.export_per_part(),
+    hint: () => m.export_per_part_hint(),
+  },
 ] as const;
 
 const NONE = 'none';
@@ -33,7 +57,9 @@ export function splitLabel({ split }: SplitLabelInput): string {
 /**
  * Separar: one way, then "+ Separar também por…" for a second one that ✕
  * takes away. Two levels at most and no reordering: to swap them, start
- * over. Once split, Uma exportação or Uma por parte.
+ * over. Once split, how the parts come out: each a drawing over a word, the
+ * whole sentence in a tooltip and, for the chosen one, under the tiles (a
+ * phone has no hover).
  */
 export function ScheduleExportSplitPicker({
   options,
@@ -42,6 +68,7 @@ export function ScheduleExportSplitPicker({
   partCount,
   per,
   onPerChange,
+  pdf,
 }: ScheduleExportSplitPickerProps) {
   const touch = useFormControlSize() === 'touch';
   const [first, second] = value;
@@ -107,23 +134,46 @@ export function ScheduleExportSplitPicker({
           ) : null}
           <RadioGroup
             aria-label={m.export_per_label()}
+            aria-describedby="schedule-export-per-hint"
             value={per}
             onValueChange={(next) => {
               const option = PERS.find((item) => item.per === next);
               if (option) onPerChange(option.per);
             }}
             className="schedule-export-tiles"
+            data-count="3"
           >
             {PERS.map((option) => (
-              <Radio.Root
-                key={option.per}
-                value={option.per}
-                className="schedule-export-tile justify-center"
-              >
-                {option.label()}
-              </Radio.Root>
+              <Tooltip key={option.per}>
+                <TooltipTrigger
+                  render={
+                    <Radio.Root
+                      value={option.per}
+                      className="schedule-export-tile"
+                      data-stacked
+                    />
+                  }
+                >
+                  <span
+                    aria-hidden
+                    className="schedule-export-per-glyph"
+                    data-per={option.per}
+                  >
+                    <i />
+                    <i />
+                  </span>
+                  {option.label(pdf)}
+                </TooltipTrigger>
+                <TooltipContent>{option.hint(pdf)}</TooltipContent>
+              </Tooltip>
             ))}
           </RadioGroup>
+          <p
+            id="schedule-export-per-hint"
+            className="text-muted-foreground text-xs"
+          >
+            {PERS.find((option) => option.per === per)?.hint(pdf)}
+          </p>
         </>
       ) : null}
     </div>

@@ -1,6 +1,5 @@
 import type {
   GetScheduleExportData200PartsItemPathItemKind,
-  GetScheduleExportPreviewOrder,
   GetScheduleExportPreviewPer,
 } from '@/infrastructure/api/churchAPI.schemas';
 
@@ -13,10 +12,11 @@ export type ExportLayout = 'columns' | 'rows' | 'wall' | 'phone';
 /** Nomes: as registered, or first and last name. */
 export type ExportNames = 'full' | 'short';
 
-export type DataQueryInput = Pick<
-  ScheduleExportSettings,
-  'range' | 'names' | 'split' | 'order'
->;
+export interface FileQueryInput {
+  format: ExportFormat;
+  layout: ExportLayout;
+  names: ExportNames;
+}
 
 export interface PreviewRange {
   from: string;
@@ -34,19 +34,12 @@ export interface SplitQueryInput {
   split: ExportSplitBy[];
 }
 
-/** Ordenar por: date and time (`date`), or group by group (`group`). */
-export type ExportOrder = GetScheduleExportPreviewOrder;
-
-export interface OrderQueryInput {
-  order: ExportOrder;
-}
-
-/** Once split: Uma exportação (`export`) or Uma por parte (`part`). */
+/** Once split: Juntas (`together`), Por imagem (`export`) or Por arquivo (`part`). */
 export type ExportPer = GetScheduleExportPreviewPer;
 
 export interface PerQueryInput {
   per: ExportPer;
-  /** 1-based; Uma por parte's part shown. */
+  /** 1-based; Por arquivo's part shown. */
   part: number;
 }
 
@@ -61,8 +54,6 @@ export interface ScheduleExportSettings {
   range: PreviewRange | null;
   /** Separar's ways in priority order, at most two; empty keeps one part. */
   split: ExportSplitBy[];
-  /** Ordenar por, inside each part; never `group` while Separar uses grupo. */
-  order: ExportOrder;
   /** `export` unsplit: the files hold every part. */
   per: ExportPer;
   /** 1-based part the files hold with `per: 'part'`; 1 otherwise. */
@@ -72,7 +63,7 @@ export interface ScheduleExportSettings {
 export interface ScheduleExportPreviewProps {
   /** The settings once they rested for the pause. */
   settings: ScheduleExportSettings;
-  /** With Uma por parte, the part's name, to label its images. */
+  /** With Por arquivo, the part's name, to label its images. */
   partName: string | null;
   /** The settings changed since: the pages are dimmed until the pause ends. */
   outdated?: boolean;
@@ -88,7 +79,7 @@ export interface ExportPage {
 /** The preview's pages and how many images the file makes. */
 export interface ExportPreview {
   pages: ExportPage[];
-  /** Every part's images, or the part's with Uma por parte; as many as the PDF's pages. */
+  /** Every part's images, or the part's with Por arquivo; as many as the PDF's pages. */
   imageCount: number;
 }
 

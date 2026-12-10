@@ -88,6 +88,65 @@
 .schedule-export-glyph[data-layout="wall"] {
   grid-template: repeat(2, 1fr) / repeat(3, 1fr);
 }
+/* Como sai cada parte: three tiles, each a drawing over its word. */
+.schedule-export-tiles[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.schedule-export-tile[data-stacked] {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.625rem 0.25rem;
+  font-size: 0.8125rem;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+/* Juntas: one page, the parts stacked in it. Por imagem: two pages side by
+   side, a part each. Por arquivo: two files apart, a part each. */
+.schedule-export-per-glyph {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  width: 2rem;
+  height: 1.375rem;
+}
+.schedule-export-per-glyph i {
+  border-radius: 1px;
+  background: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+}
+.schedule-export-per-glyph[data-per="together"] {
+  grid-template-rows: repeat(2, 1fr);
+  padding: 2px;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 3px;
+}
+.schedule-export-per-glyph[data-per="export"],
+.schedule-export-per-glyph[data-per="part"] {
+  grid-template-columns: repeat(2, 1fr);
+}
+.schedule-export-per-glyph[data-per="part"] {
+  gap: 5px;
+}
+.schedule-export-per-glyph[data-per="export"] i,
+.schedule-export-per-glyph[data-per="part"] i {
+  padding: 2px;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 3px;
+  background: color-mix(in oklch, var(--muted-foreground) 50%, transparent)
+    content-box;
+}
+/* A file's folded corner. */
+.schedule-export-per-glyph[data-per="part"] i {
+  clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
+}
+.schedule-export-tile[data-checked] .schedule-export-per-glyph,
+.schedule-export-tile[data-checked] .schedule-export-per-glyph i {
+  border-color: var(--primary);
+}
+.schedule-export-tile[data-checked] .schedule-export-per-glyph i {
+  background-color: color-mix(in oklch, var(--primary) 45%, transparent);
+}
 /* The footer's actions: a row on a computer; on a phone Compartilhar and
    Baixar share a row, and Baixar todas as partes takes its own below. */
 .schedule-export-actions {

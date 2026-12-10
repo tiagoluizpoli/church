@@ -11,9 +11,11 @@ export interface ScheduleExportSplitPickerProps {
   onChange: (value: ExportSplitBy[]) => void;
   /** How many parts the chosen ways make, once known. */
   partCount?: number;
-  /** Uma exportação or Uma por parte, offered once split. */
+  /** Juntas, Por imagem (Por página) or Por arquivo, offered once split. */
   per: ExportPer;
   onPerChange: (per: ExportPer) => void;
+  /** The file is a PDF: its images are pages. */
+  pdf: boolean;
 }
 
 export interface SplitLabelInput {

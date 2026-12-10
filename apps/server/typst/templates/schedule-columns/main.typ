@@ -1,7 +1,7 @@
 // Schedule export, Datas em colunas (#1508, spec #1507): landscape A4 pages,
 // each one image of 1600×1131 px. Every service in the server's order across
-// the top (date and time, or group by group under a band naming each group,
-// spec #1522), at most 6 a table; down the left each Sector's name turned in a
+// the top (date and time; stacked parts, spec #1522, each under a band naming
+// the part), at most 6 a table; down the left each Sector's name turned in a
 // strip of its colour beside its Role rows. From the
 // locked prototype (prototype/schedule-export-landscape-gallery,
 // dates-across.typ). The shared look (payload, colours, header, names,
@@ -82,13 +82,13 @@
   } else {
     table.cell(fill: acc, stroke: (left: sector-edge), { when(s); linebreak(); when-detail(s) })
   }
-  // Ordered by group: a slim band over the date header names each group
-  // across its run of columns, repeating with the header on every image.
-  let runs = group-runs(sits)
+  // Stacked: a slim band over the date header names the part across its
+  // columns, repeating with the header on every image.
+  let runs = runs-of(sits)
   let band = if runs.len() == 0 { () } else {
     (table.cell(colspan: 2, []),
       ..runs.enumerate().map(((i, run)) => table.cell(colspan: run.count, inset: (x: 5pt, top: 4pt, bottom: 3pt),
-        stroke: (left: if i == 0 { none } else { sector-edge }), group-label(run.group))))
+        stroke: (left: if i == 0 { none } else { sector-edge }), run-label(run.label))))
   }
   let heads = (..band, table.cell(colspan: 2, fill: acc, []), ..sits.map(head))
   // A Role row's Role; `first` names the Sector above
@@ -192,9 +192,10 @@
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..heads), ..cells))
 }
 
-// Each part starts a fresh image, named in its header.
+// Each part starts a fresh image, named in its header, or (stacked) runs on
+// under its band.
 #for (pi, part) in data.parts.enumerate() {
-  if pi > 0 { pagebreak() }
+  if pi > 0 and not stacked { pagebreak() }
   part-mark(pi)
-  for (ci, sits) in chunks(sittings(part)).enumerate() { columns-table(sits, str(pi) + "-" + str(ci)) }
+  for (ci, sits) in chunks(sittings(part, label: part-label(pi))).enumerate() { columns-table(sits, str(pi) + "-" + str(ci)) }
 }

@@ -83,7 +83,7 @@ A part of the product that only serves other Modules, such as notifications or e
 _Avoid_: Core, shared module, infrastructure, plugin
 
 **Member Range** (pt-BR: Faixa de membros):
-The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the count taken when the Bill is issued decides the range for that Bill, so a change only reaches the next one. There are six ranges: up to 150, 151–500, 501–1,000, 1,001–2,000, 2,001–5,000 and over 5,000.
+The band of Church Member counts (for example, fewer than 500) that a Church falls into for a billing period and that sets the multiplier on each paid Module's price. Every Church Member counts, whether or not they serve; the highest count reached during the previous month decides the range for the Bill, so a change only reaches the next one. There are six ranges: up to 150, 151–500, 501–1,000, 1,001–2,000, 2,001–5,000 and over 5,000.
 _Avoid_: Tier, plan size, seat count
 
 **Finance** (pt-BR: Financeiro):
@@ -102,8 +102,16 @@ _Avoid_: Free period, demo
 The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock.
 _Avoid_: Tolerance, overdue window
 
+**Billing Profile** (pt-BR: Dados de cobrança):
+Who a Church's Bills are made out to: a legal name, a CPF or CNPJ of any person or organisation, a billing email and an address, prefilled from the Church Legal Profile and Main Address. Only the Owner and Finance see or change it, and a change reaches only the next Bill; an issued Bill keeps the payer it was made out to. The same CPF or CNPJ may pay for several Churches, each with its own Bill. A Bill issued without one cannot be paid.
+_Avoid_: Customer, payer, fiscal data
+
+**Terms of Use** (pt-BR: Termos de uso):
+The versioned agreement the Owner accepts for the whole Church, setting out how Bills, Trials, the Grace Period, the Billing Lock and retention work. No paid Module can be turned on until the current version is accepted; a new version is announced 30 days ahead and must be accepted again.
+_Avoid_: Contract, EULA, policy
+
 **Billing Lock** (pt-BR: Bloqueio por inadimplência):
-The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts in the middle of a running time block: it waits until the block ends, for at most a day.
+The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts in the middle of a running time block: it waits until the block ends, for at most a day.
 _Avoid_: Suspension, block, cancellation
 
 **Module Setup** (pt-BR: Configuração do módulo):

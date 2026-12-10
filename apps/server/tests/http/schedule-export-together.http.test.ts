@@ -154,6 +154,16 @@ function pdfPages(pdf: Buffer): string[] {
     .filter(Boolean);
 }
 
+/** The PDF's text lines as laid out on the page, all pages. */
+function layoutLines(pdf: Buffer): string[] {
+  const dir = mkdtempSync(join(tmpdir(), 'export-together-test-'));
+  const path = join(dir, 'out.pdf');
+  writeFileSync(path, pdf);
+  return execFileSync('pdftotext', ['-layout', path, '-'], {
+    encoding: 'utf8',
+  }).split('\n');
+}
+
 /** The PDF's text page by page in content order, whitespace collapsed. */
 function rawPages(pdf: Buffer): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'export-together-test-'));
@@ -176,21 +186,31 @@ function pngSize(png: Buffer) {
 }
 
 describe('Juntas in the files', () => {
-  it('runs the parts on in one table in Datas em colunas, each named over its columns', async () => {
+  it('runs the parts one after another in Datas em colunas, each named over its columns', async () => {
     await saveDomingos();
     const response = await get('file', 'format=pdf&split=group');
 
     expect(response.statusCode).toBe(200);
     const pages = rawPages(response.rawPayload);
     expect(pages).toHaveLength(1);
-    // Outros picks up in the table where Domingos ends: both bands over one
-    // header of dates, and the Role rows written once.
+    // Domingos' table under its band, then Outros' table under its own.
     expect(pages[0]).toMatch(
-      / Domingos Outros DOM 4 out \S+ DOM 11 out Não haverá culto QUA 7 out .* QUA 14 out .* SÁB 24 out/,
+      / Domingos DOM 4 out .* Outros QUA 7 out .* QUA 14 out .* SÁB 24 out/,
     );
-    expect(count(pages[0] ?? '', 'Auxiliar')).toBe(1);
     expect(count(pages[0] ?? '', 'Domingos')).toBe(1);
     expect(count(pages[0] ?? '', 'Outros')).toBe(1);
+  });
+
+  it('sets a part that fits beside the one before it as a table of its own on the same row', async () => {
+    await saveDomingos();
+    const response = await get('file', 'format=pdf&split=group');
+    const lines = layoutLines(response.rawPayload);
+
+    // Laid out as printed, both bands and both first dates share a line.
+    expect(lines.some((line) => /Domingos\s+Outros/.test(line))).toBe(true);
+    expect(lines.some((line) => /DOM\s+4 out.*QUA\s+7 out/.test(line))).toBe(
+      true,
+    );
   });
 
   it('repeats the band of the part in progress on every image it runs onto', async () => {

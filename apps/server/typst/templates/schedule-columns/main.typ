@@ -11,8 +11,6 @@
 #let max-cols = 6
 #let quiet = 0.5pt + mut
 #let sector-edge = 0.9pt + bd
-// Stacked, where one part ends and the next begins inside a table.
-#let part-edge = 1.4pt + pri
 #let role-pt = 7.5pt
 
 #show: landscape
@@ -53,38 +51,49 @@
 
 // `id` names the table, for the marks that say which image each of its Role
 // rows landed on.
-#let columns-table(sits, id) = context {
+// A table's Sector rows. Only cancelled services: one row for their strips.
+#let sector-rows(sits) = {
   let secs = shape(sits.filter(s => not s.cancelled))
-  // Only cancelled services: one row for their strips.
-  let rows-of = if secs.len() == 0 { ((name: none, paletteIndex: 0, roles: (none,)),) } else { secs }
-  // The Sector and Role columns are as wide as their longest name, up to
-  // a cap past which a name wraps.
+  if secs.len() == 0 { ((name: none, paletteIndex: 0, roles: (none,)),) } else { secs }
+}
+
+// The widths left of a table's services: the Sector strip, then the Sector
+// and Role column, as wide as its longest name up to a cap past which a
+// name wraps. Needs context.
+#let lead-widths(sits) = {
   let widest(words, cap, ..style) = calc.min(cap, calc.max(0pt, ..words.map(w => measure(text(..style, w)).width))) + 10pt
-  let named = rows-of.filter(sec => sec.name != none)
-  let label-width = calc.max(
+  let named = sector-rows(sits).filter(sec => sec.name != none)
+  let label = calc.max(
     widest(named.map(sec => sec.name), 84pt, size: 7pt, weight: "bold"),
     widest(named.map(sec => sec.roles).flatten().filter(r => r != none), 84pt, size: role-pt, weight: "medium"),
   )
-  let strip-width = if named.len() > 0 { 13pt } else { 0pt }
+  (strip: if named.len() > 0 { 13pt } else { 0pt }, label: label)
+}
+
+// `col` the width of each service, when the table shares its row with
+// others (stacked parts); else worked out from the page. `stretch` fills
+// what the row leaves, so the row ends flush with a full one.
+#let columns-table(sits, id, col: none, stretch: false) = context {
+  let rows-of = sector-rows(sits)
+  let (strip: strip-width, label: label-width) = lead-widths(sits)
   // A short last table keeps the width a full one gives each service.
   // (a cancelled strip is narrow and does not count as a service).
   let strips = sits.filter(s => s.cancelled).len()
   let room-for = body-width - strip-width - label-width - 1.5pt
-  let col = room-for / max-cols
-  // The line left of a service: firm where a stacked part begins mid-table.
-  let edge(i) = if i > 0 and sits.at(i).run-start { part-edge } else { sector-edge }
-  let full = (sits.len() - strips) * col + strips * 40pt >= room-for
+  let shared = col != none
+  let col = if shared { col } else { room-for / max-cols }
+  let full = stretch or not shared and (sits.len() - strips) * col + strips * 40pt >= room-for
   let columns = (strip-width, label-width) + sits.map(s => if s.cancelled { 40pt } else if full { 1fr } else { col })
   // A cancelled service says so in its repeating header, on every image.
-  let head(i, s) = if s.cancelled {
-    table.cell(fill: des-bg, stroke: (left: edge(i)), inset: (x: 2pt, y: 3pt), align: center,
+  let head(s) = if s.cancelled {
+    table.cell(fill: des-bg, stroke: (left: sector-edge), inset: (x: 2pt, y: 3pt), align: center,
       text(weight: "bold", fill: des, {
         text(size: 6.5pt, upper(weekday(s.day))); linebreak(); text(size: 8pt, date(s.day))
         v(3pt)
         text(size: 7.5pt, t.noService.split(" ").map(w => [#w]).join(linebreak()))
       }))
   } else {
-    table.cell(fill: acc, stroke: (left: edge(i)), { when(s); linebreak(); when-detail(s) })
+    table.cell(fill: acc, stroke: (left: sector-edge), { when(s); linebreak(); when-detail(s) })
   }
   // Stacked: a slim band over the date header names the part across its
   // columns, repeating with the header on every image.
@@ -92,9 +101,9 @@
   let band = if runs.len() == 0 { () } else {
     (table.cell(colspan: 2, []),
       ..runs.enumerate().map(((i, run)) => table.cell(colspan: run.count, inset: (x: 5pt, top: 4pt, bottom: 3pt),
-        stroke: (left: if i == 0 { none } else { edge(run.from) }), run-label(run.label))))
+        stroke: (left: if i == 0 { none } else { sector-edge }), run-label(run.label))))
   }
-  let heads = (..band, table.cell(colspan: 2, fill: acc, []), ..sits.enumerate().map(((i, s)) => head(i, s)))
+  let heads = (..band, table.cell(colspan: 2, fill: acc, []), ..sits.map(head))
   // A Role row's Role; `first` names the Sector above
   // it when its strip is too short for the turned name. A later piece of a row too tall for an image says
   // "continuação". `mark` says which image the row is on.
@@ -113,7 +122,7 @@
       table.cell(stroke: (top: top), body)
     }
   }
-  let held(s, sec, role, lo, hi, top, left: sector-edge) = table.cell(stroke: (top: top, left: left), { row-mark(s); shift-names(s, sec.name, role, lo: lo, hi: hi) })
+  let held(s, sec, role, lo, hi, top) = table.cell(stroke: (top: top, left: sector-edge), { row-mark(s); shift-names(s, sec.name, role, lo: lo, hi: hi) })
   // The height of a header or Role row, as one row of this table.
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
   let room = body-height - tall(heads) - 2pt
@@ -181,27 +190,71 @@
       cells.push(strip(line.sec, spans.at(k), if n == 0 { none } else if line.top == quiet { quiet } else { sector-edge }, fits.at(k, default: false)))
     }
     cells.push(label(line.sec, line.role, line.lo, line.top, first: k in spans and not fits.at(k, default: false), mark: [#metadata((table: id, line: n)) <sector-line>]))
-    for (i, s) in sits.enumerate() {
+    for s in sits {
       if s.cancelled {
         // The strip runs down the whole table, breaking with it.
         if n == 0 {
-          cells.push(table.cell(rowspan: lines.len(), breakable: true, fill: des-bg, stroke: (left: edge(i)), row-mark(s)))
+          cells.push(table.cell(rowspan: lines.len(), breakable: true, fill: des-bg, stroke: (left: sector-edge), row-mark(s)))
         }
         continue
       }
-      cells.push(held(s, line.sec, line.role, line.lo, line.hi, line.top, left: edge(i)))
+      cells.push(held(s, line.sec, line.role, line.lo, line.hi, line.top))
     }
   }
   block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: if full { 100% } else { auto }, fill: white, spacing: 9pt,
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..heads), ..cells))
 }
 
-// Each part starts a fresh image, named in its header. Stacked, the parts'
-// services run on as one line of tables: a part picks up in the same table
-// where the one before it ends, under its band, behind a firm line.
+// Stacked parts' services packed into rows of at most `max-cols` held
+// ones: a part starts in the row where the one before it ends, as a table of
+// its own, and goes on to the next row when that one is full. Each row is a
+// list of tables' services.
+#let shelves(parts) = {
+  let rows = ()
+  let row = ()
+  let used = 0
+  for sits in parts {
+    let rest = sits
+    while rest.len() > 0 {
+      if used == max-cols {
+        rows.push(row)
+        row = ()
+        used = 0
+      }
+      let i = 0
+      let live = 0
+      while i < rest.len() and (rest.at(i).cancelled or live < max-cols - used) {
+        if not rest.at(i).cancelled { live += 1 }
+        i += 1
+      }
+      row.push(rest.slice(0, i))
+      used += live
+      rest = rest.slice(i)
+    }
+  }
+  if row.len() > 0 { rows.push(row) }
+  rows
+}
+
+// A row of stacked parts' tables side by side, each with its own Sectors
+// and Roles; the services share what the tables' leads leave of the width.
+#let shelf(row, id) = context {
+  if row.len() == 1 { columns-table(row.first(), id) } else {
+  let gap = 9pt
+  let leads = row.map(sits => { let w = lead-widths(sits); w.strip + w.label + 1.5pt }).sum()
+  let strips = row.flatten().filter(s => s.cancelled).len()
+  let live = row.flatten().len() - strips
+  let col = (body-width - leads - gap * (row.len() - 1) - strips * 40pt) / calc.max(live, 1)
+  grid(columns: (auto,) * (row.len() - 1) + (1fr,), column-gutter: gap,
+    ..row.enumerate().map(((i, sits)) => columns-table(sits, id + "-" + str(i), col: col, stretch: i == row.len() - 1)))
+  }
+}
+
+// Each part starts a fresh image, named in its header. Stacked, the parts
+// run on as tables side by side, each under its band.
 #if stacked {
-  let sits = data.parts.enumerate().map(((pi, part)) => sittings(part, label: part-label(pi))).flatten()
-  for (ci, chunk) in chunks(sits).enumerate() { columns-table(chunk, str(ci)) }
+  let parts = data.parts.enumerate().map(((pi, part)) => sittings(part, label: part-label(pi)))
+  for (ri, row) in shelves(parts).enumerate() { shelf(row, str(ri)) }
 } else {
   for (pi, part) in data.parts.enumerate() {
     if pi > 0 { pagebreak() }

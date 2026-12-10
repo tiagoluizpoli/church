@@ -59,7 +59,7 @@ The sign-in-free, publicly reachable page of a Church that any visitor can read 
 _Avoid_: Church landing page, church website, public page
 
 **Platform Operator**:
-The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church and exists only to create a Church and invite its first ChurchAdmin.
+The trusted actor that runs the platform for every Church. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church. It provisions Churches and invites their first ChurchAdmin, waives Bills, grants and ends a Courtesy, and sets platform-wide values such as the Grace Period and the retention period; it never changes one Church's Grace Period or retention period, and never adjusts or credits part of a Bill.
 _Avoid_: Superadmin, root user, system user
 
 **Church Provisioning**:
@@ -109,6 +109,18 @@ _Avoid_: Customer, payer, fiscal data
 **Terms of Use** (pt-BR: Termos de uso):
 The versioned agreement the Owner accepts for the whole Church, setting out how Bills, Trials, the Grace Period, the Billing Lock and retention work. No paid Module can be turned on until the current version is accepted; a new version is announced 30 days ahead and must be accepted again.
 _Avoid_: Contract, EULA, policy
+
+**Waiver** (pt-BR: Dispensa):
+The Platform Operator's forgiving of one whole unpaid Bill after it was issued, for a stated reason, so the Church no longer owes it; a Bill is never partly waived. The Church sees the Bill as waived and is told, and when it was the last overdue Bill its Billing Lock ends. A waived Bill was never paid, so no invoice is issued for it.
+_Avoid_: Credit, discount, write-off, refund
+
+**Courtesy** (pt-BR: Cortesia):
+A Church's use of its paid Modules free of charge, granted and ended only by the Platform Operator, for a stated reason and optionally until a set day. While it lasts no Bills are issued, a paid Module turns on without starting a Trial, and the Terms of Use must still be accepted. It is decided before any Bill, where a Waiver forgives one already issued; it does not cancel a Bill already owed. When it ends, Bills start with the next month, announced 30 days ahead.
+_Avoid_: Free plan, comp, discount, sponsorship
+
+**Operator Action** (pt-BR: Ação do operador):
+A record of one change the Platform Operator made to a Church, such as provisioning it, a Waiver or a Courtesy: who, when, which Church, what changed and the reason given. Records are never edited or removed. The Church sees the effect of the change but not the record or its reason.
+_Avoid_: Admin log, operator note
 
 **Billing Lock** (pt-BR: Bloqueio por inadimplência):
 The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts in the middle of a running time block: it waits until the block ends, for at most a day.

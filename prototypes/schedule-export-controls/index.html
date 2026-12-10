@@ -190,7 +190,7 @@ const MIN = { xl: 'Kids Vida Nova', l: 'Kids', m: 'Apoio', s: 'Mídia' };
 const qs = new URLSearchParams(location.search);
 const S = {
   variant: qs.get('variant') || 'A', device: qs.get('device') || 'desktop', ministry: qs.get('ministry') || 'l',
-  dates: 'whole', from: '2026-03-01', to: '2026-03-31', split: 'none', mode: 'one', layout: 'across', names: 'full', file: 'png',
+  dates: 'whole', from: '2026-03-01', to: '2026-03-31', split: 'none', split2: 'none', when: 'current', mode: 'one', layout: 'across', names: 'full', file: 'png',
   part: 0, pop: null, modal: null,
 };
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -201,14 +201,22 @@ const cycleSpan = '1–31 mar';
 function splitsFor() { // the sample has no Role render; Mídia has one Sector
   return SPLITS.map((s) => ({ ...s, off: s.id === 'role' || !DATA.results.some((r) => r.ministry === S.ministry && r.split === s.id) }));
 }
-function result() {
+function result(split = S.split) {
   const layout = S.layout;
-  const find = (names) => DATA.results.find((r) => r.ministry === S.ministry && r.split === S.split && r.layout === layout && r.names === names);
+  const find = (names) => DATA.results.find((r) => r.ministry === S.ministry && r.split === split && r.layout === layout && r.names === names);
   return find(S.names) || find('full');
 }
-// Parts from the gallery labels, in order of first appearance (pNN in the file name).
+// Combined split: every first-level part cut again by the second.
+// shortcut: images come from the second split alone (no combined render in the gallery).
 function parts() {
-  const r = result(); if (!r) return [];
+  if (S.split === 'none' || S.split2 === 'none') return partsOf(S.split);
+  const out = [];
+  for (const a of partsOf(S.split)) for (const b of partsOf(S.split2)) out.push({ n: out.length + 1, name: `${a.name} · ${b.name}`, images: b.images });
+  return out;
+}
+// Parts from the gallery labels, in order of first appearance (pNN in the file name).
+function partsOf(split) {
+  const r = result(split); if (!r) return [];
   const out = [];
   r.images.forEach((src, i) => {
     const p = Number(src.match(/-p(\d+)-/)[1]);
@@ -252,11 +260,14 @@ function fmt(d) { const [, m, day] = d.split('-'); return `${Number(day)} ${['',
 function seg(items, value, on, cls = '') {
   return `<div class="seg ${cls}">${items.map((x) => `<button ${x.off ? 'disabled' : ''} class="${x.id === value ? 'on' : ''}" onclick="${on}('${x.id}')">${esc(x.label)}</button>`).join('')}</div>`;
 }
+const CYCLE = { current: 'Março 2026', past: 'Fevereiro 2026', future: 'Abril 2026' };
 function cycleField() {
-  return `<label class="l">Ciclo</label><div style="display:flex;gap:4px;min-width:0"><button class="btn out" style="padding:0 10px" onclick="toast('Ciclo anterior (sem amostra)')">‹</button><select class="sel"><option>Março 2026 (atual)</option><option>Fevereiro 2026</option></select><button class="btn out" style="padding:0 10px" onclick="toast('Próximo ciclo (sem amostra)')">›</button></div>`;
+  return `<label class="l">Ciclo</label><div style="padding:6px 0">${CYCLE[S.when]} <span class="hint">(o ciclo que está aberto)</span></div>`;
 }
 function datesField(style = 'seg') {
-  const opts = [{ id: 'whole', label: 'Ciclo inteiro' }, { id: 'ahead', label: 'De hoje em diante' }, { id: 'pick', label: 'Escolher' }];
+  // 'De hoje em diante' only exists in the current Cycle.
+  const opts = [{ id: 'whole', label: 'Ciclo inteiro' }, ...(S.when === 'current' ? [{ id: 'ahead', label: 'De hoje em diante' }] : []), { id: 'pick', label: 'Escolher' }];
+  if (S.dates === 'ahead' && S.when !== 'current') S.dates = 'whole';
   const ctl = style === 'seg' ? seg(opts, S.dates, 'setDates', 'full')
     : `<select class="sel" onchange="setDates(this.value)">${opts.map((o) => `<option value="${o.id}" ${o.id === S.dates ? 'selected' : ''}>${o.id === 'whole' ? `Ciclo inteiro · ${cycleSpan}` : o.label}</option>`).join('')}</select>`;
   const pick = S.dates === 'pick' ? `<div class="dates2"><div><label class="l">De</label><input type="date" min="2026-03-01" max="2026-03-31" value="${S.from}" onchange="S.from=this.value;render()"></div><div><label class="l">Até</label><input type="date" min="2026-03-01" max="2026-03-31" value="${S.to}" onchange="S.to=this.value;render()"></div></div>` : '';
@@ -264,10 +275,17 @@ function datesField(style = 'seg') {
   return `<label class="l">Datas</label>${ctl}${pick}${hint}`;
 }
 function splitField(compact) {
-  const sel = `<select class="sel" onchange="setSplit(this.value)">${splitsFor().map((s) => `<option value="${s.id}" ${s.off ? 'disabled' : ''} ${s.id === S.split ? 'selected' : ''}>${s.label}${s.id === 'role' ? ' (sem amostra)' : ''}</option>`).join('')}</select>`;
+  const opt = (s, v) => `<option value="${s.id}" ${s.off ? 'disabled' : ''} ${s.id === v ? 'selected' : ''}>${s.label}${s.id === 'role' ? ' (sem amostra)' : ''}</option>`;
+  let sel = `<select class="sel" onchange="setSplit(this.value)">${splitsFor().map((s) => opt(s, S.split)).join('')}</select>`;
+  if (S.split !== 'none') {
+    sel += S.split2 === 'none'
+      ? `<button class="btn ghost" style="margin-top:4px" onclick="S.split2=splitsFor().find(x=>!x.off&&x.id!=='none'&&x.id!==S.split).id;S.part=0;render()">+ Separar também por…</button>`
+      : `<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="hint" style="margin:0;white-space:nowrap">e depois</span><select class="sel" onchange="S.split2=this.value;S.part=0;render()">${splitsFor().filter((x) => x.id !== 'none' && x.id !== S.split).map((x) => opt(x, S.split2)).join('')}</select><button class="btn ghost" aria-label="Tirar a segunda separação" onclick="S.split2='none';S.part=0;render()">✕</button></div>`;
+  }
   const ps = parts();
   const mode = S.split === 'none' ? '' : (compact ? '' : `<div style="margin-top:8px">${modeField()}</div>`);
-  const hint = S.split === 'none' ? '' : `<div class="hint">${ps.length} partes: ${ps.map(partLabel).join(', ')}</div>`;
+  const names = ps.map(partLabel);
+  const hint = S.split === 'none' ? '' : `<div class="hint">${ps.length} partes: ${names.slice(0, 6).join(', ')}${names.length > 6 ? `, … (+${names.length - 6})` : ''}</div>`;
   return `<label class="l">Separar</label>${sel}${hint}${mode}`;
 }
 function modeField() {
@@ -287,6 +305,13 @@ function namesField(kind) {
 }
 function fileField(kind) {
   if (kind === 'select') return `<label class="l">Arquivo</label><select class="sel" onchange="setFile(this.value)">${FILES.map((o) => `<option value="${o.id}" ${o.id === S.file ? 'selected' : ''}>${o.label}</option>`).join('')}</select>`;
+  if (kind === 'full') {
+    const { images, perPart } = scope();
+    const n = images.length;
+    const gives = { png: fileWord(n, 'png'), pdf: `1 PDF, ${n} ${n === 1 ? 'página' : 'páginas'}`, xlsx: '1 planilha' };
+    const sub = perPart ? ' nesta parte' : '';
+    return `<label class="l">Arquivo</label><div class="tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">${FILES.map((f) => `<button class="tile ${S.file === f.id ? 'on' : ''}" style="display:block" onclick="setFile('${f.id}')"><b>${f.label}</b><small>${gives[f.id]}${sub}</small></button>`).join('')}</div>`;
+  }
   return `<div><label class="l">Arquivo</label>${seg(FILES, S.file, 'setFile', kind === 'full' ? 'full' : '')}</div>`;
 }
 function notices() {
@@ -299,7 +324,7 @@ function notices() {
 function partSwitcher(kind) {
   const { ps, perPart } = scope();
   if (!perPart) return '';
-  if (kind === 'stepper') {
+  if (kind === 'stepper' || ps.length > 8) { // many parts (combined splits): a stepper, not a wall of chips
     const p = ps[S.part];
     return `<div class="stepper"><button onclick="setPart(${(S.part + ps.length - 1) % ps.length})" aria-label="Parte anterior">‹</button><span class="nm">${esc(partLabel(p))}</span><span class="ct">parte ${S.part + 1} de ${ps.length} · ${fileWord(S.file === 'png' ? p.images.length : 1, S.file)}</span><button onclick="setPart(${(S.part + 1) % ps.length})" aria-label="Próxima parte">›</button></div>`;
   }
@@ -344,13 +369,13 @@ function variantA() {
     const sec = (title, val, inner, open) => `<details class="acc" ${open ? 'open' : ''}><summary><b>${title}</b><span>${esc(val)}</span></summary><div>${inner}</div></details>`;
     return `<div class="main">${partSwitcher('chips')}${preview()}${notices()}</div>
       <div class="side">
-        ${sec('O que exportar', `${s.range}${S.split !== 'none' ? ' · separado' : ''}`, `<div class="f">${cycleField()}</div><div class="f" style="margin-top:10px">${datesField('seg')}</div><div style="margin-top:10px">${splitField()}</div>`)}
+        ${sec('O que exportar', `${s.range}${S.split !== 'none' ? ' · separado' : ''}`, `<div class="f">${datesField('seg')}</div><div style="margin-top:10px">${splitField()}</div>`)}
         ${sec('Como fica', `${s.lay} · ${S.names === 'full' ? 'nome completo' : 'nome e sobrenome'}`, `${layoutField('tiles')}<div style="margin-top:10px">${namesField()}</div>`)}
         ${sec('Arquivo', FILES.find((f) => f.id === S.file).label, fileField('full'), true)}
       </div>`;
   }
   return `<div class="side">
-      <fieldset><legend>O que exportar</legend><div class="f">${cycleField()}</div><div class="f">${datesField('seg')}</div><div class="f">${splitField()}</div></fieldset>
+      <fieldset><legend>O que exportar</legend><div class="f">${datesField('seg')}</div><div class="f">${splitField()}</div></fieldset>
       <fieldset><legend>Como fica</legend><div class="f">${layoutField('tiles')}</div><div class="f">${namesField()}</div></fieldset>
       <fieldset><legend>Como enviar</legend>${fileField('full')}</fieldset>
     </div>
@@ -401,7 +426,7 @@ function render() {
   const v = { A: variantA, B: variantB, C: variantC }[S.variant];
   const phone = isPhone();
   const footer = S.variant === 'C' && !phone ? '' : `<div class="foot">${summaryLine()}${actions(false)}</div>`;
-  const inner = `<div class="head"><h2>Exportar escala</h2>${phone ? '' : '<p>Baixe a escala como imagens para enviar, PDF para imprimir ou planilha Excel.</p>'}</div><div class="body">${v()}</div>${footer}${modal()}`;
+  const inner = `<div class="head"><h2>Exportar escala</h2><p>${MIN[S.ministry]} · ${CYCLE[S.when]}${phone ? '' : ' · Baixe a escala como imagens para enviar, PDF para imprimir ou planilha Excel.'}</p></div><div class="body">${v()}</div>${footer}${modal()}`;
   app.innerHTML = phone
     ? `<div class="scrim"></div><div class="phoneframe"><div class="scrim"></div><div class="drawer phone v${S.variant}">${inner}</div></div>`
     : `<div class="scrim"></div><div class="dialog v${S.variant}">${inner}</div>`;
@@ -420,9 +445,10 @@ function renderProto() {
   const c = counts();
   document.getElementById('proto').innerHTML = `<b>PROTÓTIPO</b>
     ${b('variant', 'A', 'A · coluna de ajustes')}${b('variant', 'B', 'B · faixas no topo')}${b('variant', 'C', 'C · frase + painel Enviar')}
+    <span>|</span>${b('when', 'past', 'Ciclo passado')}${b('when', 'current', 'Ciclo atual')}${b('when', 'future', 'Ciclo futuro')}
     <span>|</span>${b('device', 'desktop', 'Computador')}${b('device', 'phone', 'Celular')}
     <select onchange="S.ministry=this.value;S.part=0;if(splitsFor().find(s=>s.id===S.split).off)S.split='none';sync()">${DATA.ministries.map((m) => `<option value="${m.id}" ${m.id === S.ministry ? 'selected' : ''}>${MIN[m.id]}: ${esc(m.label.split('(')[0])}</option>`).join('')}</select>
-    <span id="state">layout=${S.layout} arquivo=${S.file} nomes=${S.names} separar=${S.split}${S.split !== 'none' ? `/${S.mode}` : ''} parte=${S.part + 1} · Baixar=${c.shownFiles} arq. · todas=${c.allFiles}</span>`;
+    <span id="state">layout=${S.layout} arquivo=${S.file} nomes=${S.names} separar=${S.split}${S.split2 !== 'none' ? `+${S.split2}` : ''}${S.split !== 'none' ? `/${S.mode}` : ''} parte=${S.part + 1} · Baixar=${c.shownFiles} arq. · todas=${c.allFiles}</span>`;
 }
 function sync() {
   const q = new URLSearchParams({ variant: S.variant, device: S.device, ministry: S.ministry });
@@ -430,7 +456,7 @@ function sync() {
 }
 /* ---------- actions ---------- */
 function setDates(v) { S.dates = v; render(); }
-function setSplit(v) { S.split = v; S.part = 0; render(); }
+function setSplit(v) { S.split = v; if (v === 'none' || v === S.split2) S.split2 = 'none'; S.part = 0; render(); }
 function setMode(v) { S.mode = v; S.part = 0; render(); }
 function setLayout(v) { S.layout = v; render(); }
 function setNames(v) { S.names = v; render(); }

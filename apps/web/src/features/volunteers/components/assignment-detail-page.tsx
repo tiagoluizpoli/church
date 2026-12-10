@@ -176,10 +176,18 @@ function SwapAction({ disabled, onAsk, askAgain }: SwapActionProps) {
   );
 }
 
-/** Sent, then the outcome: never a step the Volunteer cannot see (nobody is told a leader looked). */
-function SwapProgress({ outcome }: SwapProgressProps) {
+/** Sent, the leader looking only when they chose to share it, then the outcome. */
+function SwapProgress({ outcome, lookingLeaderName }: SwapProgressProps) {
   const steps = [
     { label: m.swap_progress_sent(), done: true },
+    ...(lookingLeaderName
+      ? [
+          {
+            label: m.swap_progress_looking({ leader: lookingLeaderName }),
+            done: true,
+          },
+        ]
+      : []),
     outcome === 'kept'
       ? { label: m.swap_progress_kept(), done: true }
       : outcome === 'covered'
@@ -233,7 +241,13 @@ function SwapBanner({ tone, title, icon: Icon, children }: SwapBannerProps) {
 function SwapStatus({ detail, timeZone }: SwapStatusProps) {
   const { swapRequest, leaderName: leader } = detail;
   if (!swapRequest || swapRequest.status === 'withdrawn') return null;
-  const { status, note: reason, reply, keptAt } = swapRequest;
+  const {
+    status,
+    note: reason,
+    reply,
+    keptAt,
+    lookingLeaderName,
+  } = swapRequest;
   if (status === 'open')
     return (
       <SwapBanner
@@ -241,7 +255,7 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
         title={m.swap_sent_title()}
         icon={ArrowLeftRight}
       >
-        <SwapProgress outcome={null} />
+        <SwapProgress outcome={null} lookingLeaderName={lookingLeaderName} />
         <p className="text-sm">
           {leader
             ? m.swap_still_scheduled_leader({ leader })

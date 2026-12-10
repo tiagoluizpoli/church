@@ -343,6 +343,7 @@ describe('AssignmentDetailPage', () => {
     reply: null,
     raisedAt: '2026-10-01T10:00:00.000Z',
     keptAt: null,
+    lookingLeaderName: null,
   } as const;
 
   /** The banner's progress steps, in order, with the one still to come marked. */
@@ -374,6 +375,20 @@ describe('AssignmentDetailPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Ask to swap' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('adds the step naming the leader who shares that they are looking, between sent and decision', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      swapRequest: { ...OPEN, lookingLeaderName: 'Bia Costa' },
+    });
+    renderPage();
+    await screen.findByRole('region', { name: 'Swap request sent' });
+    expect(progress()).toEqual([
+      'Sent',
+      'Bia Costa is looking into it',
+      "Leader's decision (next)",
+    ]);
   });
 
   it('says "your leader" in the sent banner when the Assignment has no leader', async () => {

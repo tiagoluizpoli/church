@@ -40,6 +40,8 @@ export interface SwapStatusProps {
 export interface SwapProgressProps {
   /** The outcome step once there is one; null while the leader decides. */
   outcome: 'kept' | 'covered' | null;
+  /** The leader looking into it, only when they share it; open requests only. */
+  lookingLeaderName?: string | null;
 }
 
 export interface SwapBannerProps {

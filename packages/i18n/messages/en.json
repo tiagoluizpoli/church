@@ -1723,6 +1723,7 @@
   "swap_progress_label": "Request progress",
   "swap_progress_sent": "Sent",
   "swap_progress_decision": "Leader's decision",
+  "swap_progress_looking": "{leader} is looking into it",
   "swap_progress_kept": "Kept",
   "swap_progress_covered": "Covered",
   "swap_left_title": "You left this schedule",

@@ -1723,6 +1723,7 @@
   "swap_progress_label": "Andamento do pedido",
   "swap_progress_sent": "Enviado",
   "swap_progress_decision": "Decisão do líder",
+  "swap_progress_looking": "{leader} está vendo",
   "swap_progress_kept": "Mantido",
   "swap_progress_covered": "Atendido",
   "swap_left_title": "Você saiu desta escala",

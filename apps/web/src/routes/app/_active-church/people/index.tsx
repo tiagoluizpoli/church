@@ -25,6 +25,11 @@ const peopleSearchSchema = z.object({
     .optional()
     .catch(undefined),
   access: z.enum(['admin', 'leader', 'volunteer']).optional().catch(undefined),
+  // PROTOTYPE (#1497): the Access Role filter.
+  role: z
+    .enum(['owner', 'admin', 'finance', 'leader', 'checkin', 'volunteer'])
+    .optional()
+    .catch(undefined),
 });
 
 export const Route = createFileRoute('/app/_active-church/people/')({
@@ -35,10 +40,11 @@ export const Route = createFileRoute('/app/_active-church/people/')({
 function PeoplePage() {
   // Only the known filters: the router keeps unknown keys, such as a stale `withoutMinistry`, in the search.
   const filters = Route.useSearch({
-    select: ({ search, ministryId, access }): PeopleFilters => ({
+    select: ({ search, ministryId, access, role }): PeopleFilters => ({
       ...(search && { search }),
       ...(ministryId && { ministryId }),
       ...(access && { access }),
+      ...(role && { role }),
     }),
   });
   const navigate = Route.useNavigate();

@@ -13,6 +13,7 @@ import {
   FilterToolbar,
 } from '@/components/filter-toolbar';
 import { HeaderStatChip } from '@/components/header-stat-chip';
+import { PrototypeSwitcher } from '@/components/prototype-switcher';
 import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +38,13 @@ import {
 } from '@/components/workspace-page';
 import { InviteDialog } from '@/features/invitations/components/invite-dialog';
 import { useInvitationList } from '@/features/invitations/invitation-queries';
+import {
+  grantsOf,
+  roleOf,
+  SWITCHER,
+  useAccessOverlay,
+} from '@/features/people/access-roles.prototype';
+import type { Grant } from '@/features/people/access-roles.prototype.types';
 import { PeopleTabs } from '@/features/people/components/people-tabs';
 import {
   NO_MINISTRY,
@@ -53,7 +61,34 @@ const SEARCH_DEBOUNCE_MS = 300;
 const SKELETON_ROWS = [0, 1, 2];
 const FIELD = 'flex flex-col gap-1';
 const TRIGGER = 'min-h-11 w-full md:min-h-0 md:w-48';
-const ACCESS_VALUES = ['admin', 'leader', 'volunteer'] as const;
+// PROTOTYPE (#1497): the filter lists Access Roles; Voluntário stays the automatic one.
+const ACCESS_VALUES = [
+  'owner',
+  'admin',
+  'finance',
+  'leader',
+  'checkin',
+  'volunteer',
+] as const;
+const SERVER_ACCESS = new Set(['admin', 'leader', 'volunteer']);
+
+function prototypeGrants(
+  person: PersonProps['person'],
+  state: ReturnType<typeof useAccessOverlay>,
+): Grant[] {
+  return grantsOf(
+    {
+      email: person.email,
+      isAdmin: person.isAdmin,
+      ministries: person.ministries.map((m) => ({
+        id: m.id,
+        name: m.name,
+        leader: m.ministryAccessLevel === 'leader',
+      })),
+    },
+    state,
+  );
+}
 
 /** "Todos os ministérios", and for a ChurchAdmin "Sem ministério": a leader's scope never holds someone in no Ministry. */
 function broadMinistryOptions({
@@ -66,13 +101,12 @@ function broadMinistryOptions({
 }
 
 function accessLabel(value: string): string {
-  if (value === 'admin') return m.join_church_access_admin();
-  return value === 'leader'
-    ? m.ministry_access_level_leader()
-    : m.ministry_access_level_volunteer();
+  if (value === 'volunteer') return m.ministry_access_level_volunteer();
+  return roleOf(value as Grant['role']).name;
 }
 
 function PersonMinistries({ person }: PersonProps) {
+  const grants = prototypeGrants(person, useAccessOverlay());
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       {person.ministries.length === 0 ? (
@@ -83,9 +117,10 @@ function PersonMinistries({ person }: PersonProps) {
         person.ministries.map((ministry) => (
           <Badge key={ministry.id} variant="outline">
             {ministry.name}
-            {ministry.ministryAccessLevel === 'leader'
-              ? ` · ${accessLabel('leader')}`
-              : ''}
+            {grants
+              .filter((g) => g.ministryId === ministry.id)
+              .map((g) => ` · ${roleOf(g.role).name}`)
+              .join('')}
           </Badge>
         ))
       )}
@@ -116,12 +151,23 @@ function PersonAction({ person }: PersonProps) {
 }
 
 function PersonName({ person }: PersonProps) {
+  const grants = prototypeGrants(person, useAccessOverlay());
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="break-words font-medium">{person.name}</span>
-      {person.isAdmin ? (
-        <Badge variant="secondary">{m.join_church_access_admin()}</Badge>
-      ) : null}
+      {grants
+        .filter((g) => !g.ministryId)
+        .map((g) => (
+          <Badge
+            key={g.role}
+            variant="secondary"
+            className={
+              g.role === 'owner' ? 'bg-amber-100 text-amber-900' : undefined
+            }
+          >
+            {roleOf(g.role).name}
+          </Badge>
+        ))}
     </div>
   );
 }
@@ -207,19 +253,22 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
       <div className={FIELD}>
         <Label htmlFor="people-filter-access">{m.people_filter_access()}</Label>
         <Select
-          value={filters.access ?? ANY}
+          value={filters.role ?? ANY}
           onValueChange={(value) =>
             onChange({
               ...filters,
-              access:
-                value === ANY ? undefined : (value as PeopleFilters['access']),
+              access: undefined,
+              role:
+                value === ANY || !value
+                  ? undefined
+                  : (value as PeopleFilters['role']),
             })
           }
         >
           <SelectTrigger id="people-filter-access" className={TRIGGER}>
             <SelectValue>
-              {filters.access
-                ? accessLabel(filters.access)
+              {filters.role
+                ? accessLabel(filters.role)
                 : m.invitations_filter_any()}
             </SelectValue>
           </SelectTrigger>
@@ -242,17 +291,33 @@ export function PeopleDirectoryPage({
   filters,
   onFiltersChange,
 }: PeopleDirectoryPageProps) {
-  const query = usePeopleList({ filters });
+  // PROTOTYPE (#1497): the server filters what it knows; Dono, Financeiro and Check-in, and the in-memory changes,
+  // are filtered in the browser. shortcut: filters only loaded pages; the real filter is a server query param.
+  const { role, ...rest } = filters;
+  const serverFilters: PeopleFilters = {
+    ...rest,
+    access:
+      role && SERVER_ACCESS.has(role)
+        ? (role as PeopleFilters['access'])
+        : undefined,
+  };
+  const overlay = useAccessOverlay();
+  const query = usePeopleList({ filters: serverFilters });
   // Default filters share the Convites tab's cache; the pending count is scope-wide either way.
   const invitations = useInvitationList({ filters: {} });
   // A refused refetch keeps React Query's previous pages; drop them so refused rows and options are not shown.
   const data =
     query.isError && !query.isFetchNextPageError ? undefined : query.data;
-  const items = data?.pages.flatMap((page) => page.items) ?? [];
+  const items = (data?.pages.flatMap((page) => page.items) ?? []).filter(
+    (person) =>
+      !role ||
+      role === 'volunteer' ||
+      prototypeGrants(person, overlay).some((g) => g.role === role),
+  );
   const options = data?.pages[0]?.options;
   const counts = data?.pages[0]?.counts;
   const isFiltered = Boolean(
-    filters.search || filters.ministryId || filters.access,
+    filters.search || filters.ministryId || filters.access || filters.role,
   );
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;
@@ -413,6 +478,7 @@ export function PeopleDirectoryPage({
           </CardContent>
         </Card>
       )}
+      <PrototypeSwitcher {...SWITCHER} />
     </WorkspacePage>
   );
 }

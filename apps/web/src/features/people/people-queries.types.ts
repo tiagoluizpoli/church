@@ -1,6 +1,9 @@
 import type { ListPeopleParams } from '@/infrastructure/api/churchAPI.schemas';
 
-export type PeopleFilters = Omit<ListPeopleParams, 'cursor' | 'limit'>;
+// PROTOTYPE (#1497): `role` is the Access Role filter, applied in the browser for the roles the server lacks.
+export type PeopleFilters = Omit<ListPeopleParams, 'cursor' | 'limit'> & {
+  role?: 'owner' | 'admin' | 'finance' | 'leader' | 'checkin' | 'volunteer';
+};
 
 export interface ChurchKeyInput {
   churchId: string | undefined;

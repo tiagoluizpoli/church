@@ -57,6 +57,8 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
   browser,
   page,
 }, testInfo) => {
+  // Waits out two held-Notification windows plus the shared mark steps: past the 90s default.
+  test.setTimeout(180_000);
   const journey = loadSwapRequestJourney({ testInfo });
   const { ministries, personas } = journey;
   const ministryId = ministries.worship.id;

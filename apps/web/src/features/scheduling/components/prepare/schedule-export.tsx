@@ -54,6 +54,7 @@ import { exportApi } from '@/utils/api-instances';
 /** Layout: how the images and the PDF's pages look, the default first. */
 const LAYOUTS = [
   { layout: 'columns', label: m.export_layout_columns },
+  { layout: 'rows', label: m.export_layout_rows },
   { layout: 'phone', label: m.export_layout_phone },
 ] as const;
 

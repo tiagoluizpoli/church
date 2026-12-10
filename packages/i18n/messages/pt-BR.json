@@ -2673,6 +2673,7 @@
   "export_whole_cycle": "Ciclo inteiro · {span}",
   "export_layout_label": "Layout",
   "export_layout_columns": "Datas em colunas",
+  "export_layout_rows": "Datas em linhas",
   "export_layout_phone": "Cartões para celular",
   "export_file_label": "Arquivo",
   "export_file_image": "Imagem",

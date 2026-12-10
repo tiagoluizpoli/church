@@ -89,10 +89,9 @@ function exportText({
 }
 
 /** The data with its fixed text and its days and times worded in the locale. */
-export function scheduleExportRenderPayload({
-  media,
-  ...input
-}: ScheduleExportRenderPayloadInput): ScheduleExportRenderPayload {
+export function scheduleExportRenderPayload(
+  input: ScheduleExportRenderPayloadInput,
+): ScheduleExportRenderPayload {
   const { data, locale } = input;
   const dayList: CalendarDay[] = [];
   const times: Record<string, string> = {};
@@ -111,7 +110,7 @@ export function scheduleExportRenderPayload({
   const days = Object.fromEntries(
     dayList.map((day) => [day, formatDayLabel({ day, locale })]),
   );
-  return { media, data, text: exportText(input), days, times };
+  return { data, text: exportText(input), days, times };
 }
 
 /**

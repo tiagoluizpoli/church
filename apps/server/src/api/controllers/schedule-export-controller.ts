@@ -5,7 +5,6 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type {
   IScheduleExportReader,
   ScheduleExport,
-  ScheduleExportLayout,
 } from '../../domain/contracts/application/schedule-export-reader';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
@@ -33,37 +32,17 @@ import {
   scheduleExportFileName,
   scheduleExportRenderPayload,
 } from '../utils/schedule-export-render';
-import type { ScheduleExportMedia } from '../utils/schedule-export-render.types';
 import type {
   ScheduleExportControllerDependencies,
   ScheduleExportFilePart,
-  ScheduleExportLayoutInput,
   ScheduleExportPartInput,
   ScheduleExportReadInput,
 } from './schedule-export-controller.types';
 
-/** The PDF prints A4 pages; the table PNG is one page as tall as the grid. */
-const MEDIA = { pdf: 'print', png: 'image' } as const;
-
-/** Cards are PNG only: the PDF is always the table. */
-function layoutOf({
-  format,
-  layout,
-}: ScheduleExportLayoutInput): ScheduleExportLayout {
-  return format === 'png' ? layout : 'grid';
-}
-
-/** What the template lays out: the cards, or the table as the format prints it. */
-function mediaOf({
-  format,
-  layout,
-}: ScheduleExportLayoutInput): ScheduleExportMedia {
-  return layout === 'cards' ? 'cards' : MEDIA[format];
-}
 const CONTENT_TYPE = { pdf: 'application/pdf', png: 'image/png' } as const;
 
 /**
- * What one file holds: the PDF every part, running on one after another; a
+ * What one file holds: the PDF every part, each starting a fresh page; a
  * PNG only its 1-based part. Throws `NotFoundError` past the last part.
  */
 function filePart({
@@ -183,7 +162,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportFile',
           summary: "Download a Ministry's Schedule for one Cycle",
           description:
-            'The Cycle or its `from`/`to` days as an A4 landscape text PDF table (`pdf`, whatever the layout), every `split` part running on below the last, the repeating bar of each table naming its part; one part\'s (the 1-based `part`) whole grid in one PNG never cut by size (`png`); or with `layout=cards` the part\'s card image `page`: 1080 px wide, cut at most 1600 px tall only between cards, a taller card being an image of its own. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - <part>" for a PNG of a split and " - parte N de M" when the part\'s cards make several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
+            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default: 1600×1131 px landscape images; `phone`, Cartões para celular: 1080 px wide images, cut at most 1600 px tall only between cards; `rows` and `wall` are refused until they render): as one text PDF whose pages are the images, every `split` part starting a fresh page named in its header (`pdf`), or one image `page` of the 1-based `part` (`png`). Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a PNG of a split and " - parte N de M" when the part makes several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
           params: scheduleExportParamsSchema,
           querystring: scheduleExportFileQuerySchema,
           response: {
@@ -200,20 +179,18 @@ export class ScheduleExportController implements FastifyController {
           params: request.params,
           range: query,
         });
-        const { format, part, page } = query;
+        const { format, layout, part, page } = query;
         // The PDF holds every page in its one file.
         if (format === 'pdf' && page > 1)
           throw new NotFoundError('Export file');
         const { locale } = request;
         const chosen = filePart({ data: exported.data, format, part });
-        const layout = layoutOf(query);
         const payload = scheduleExportRenderPayload({
           data: chosen.data,
           locale,
-          media: mediaOf({ format, layout }),
         });
         const suffixes: string[] = [];
-        if (layout === 'cards') {
+        if (format === 'png') {
           const count = await this.scheduleExportReader.countPages({
             exported,
             payload,
@@ -255,7 +232,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportPreview',
           summary: "One SVG page of a Ministry's Schedule export",
           description:
-            'Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: an A4 page of the PDF, its pages running through every part, the one page of the table image of `part`, or card image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.',
+            'Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: a page of the PDF, its pages running through every part, or image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.',
           params: scheduleExportParamsSchema,
           querystring: scheduleExportPreviewQuerySchema,
           response: {
@@ -272,9 +249,8 @@ export class ScheduleExportController implements FastifyController {
           params: request.params,
           range: query,
         });
-        const { format, part, page } = query;
+        const { format, layout, part, page } = query;
         const { data } = filePart({ data: exported.data, format, part });
-        const layout = layoutOf(query);
         const svg = await this.scheduleExportReader.renderFile({
           exported,
           format: 'svg',
@@ -283,7 +259,6 @@ export class ScheduleExportController implements FastifyController {
           payload: scheduleExportRenderPayload({
             data,
             locale: request.locale,
-            media: mediaOf({ format, layout }),
           }),
         });
         // Typst writes nothing for a page past the last.

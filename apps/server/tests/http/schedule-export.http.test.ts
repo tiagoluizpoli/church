@@ -214,7 +214,7 @@ interface CardsRequest extends ExportRequest {
 function readCards({ page = 1, ...request }: CardsRequest = {}) {
   return app.inject({
     method: 'GET',
-    url: `${exportUrl('file', request)}?format=png&layout=cards&page=${page}`,
+    url: `${exportUrl('file', request)}?format=png&layout=phone&page=${page}`,
     cookies: { [appConfig.localeCookieName]: request.locale ?? 'pt-BR' },
   });
 }
@@ -228,7 +228,7 @@ async function readAllCards(request: ExportRequest = {}) {
     expect(response.statusCode).toBe(200);
     const preview = await app.inject({
       method: 'GET',
-      url: `${exportUrl('preview', request)}?format=png&layout=cards&page=${page}`,
+      url: `${exportUrl('preview', request)}?format=png&layout=phone&page=${page}`,
     });
     images.push({
       name: response.headers['content-disposition'],
@@ -272,7 +272,6 @@ async function cardPagesText({
   const payload = scheduleExportRenderPayload({
     data: { ...data, parts: [data.parts[part - 1]] },
     locale: 'pt-BR',
-    media: 'cards',
   });
   const pdf = await typstRenderer.render({
     template: 'schedule-cards',
@@ -316,11 +315,21 @@ function pngSize(png: Buffer) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
-function poppler(tool: 'pdftotext' | 'pdffonts' | 'pdfinfo', pdf: Buffer) {
+interface PopplerOptions {
+  /** pdftotext in content order: a cell's words stay together. */
+  raw?: boolean;
+}
+
+function poppler(
+  tool: 'pdftotext' | 'pdffonts' | 'pdfinfo',
+  pdf: Buffer,
+  { raw = false }: PopplerOptions = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'export-test-'));
   const path = join(dir, 'out.pdf');
   writeFileSync(path, pdf);
-  const args = tool === 'pdftotext' ? ['-layout', path, '-'] : [path];
+  const args =
+    tool === 'pdftotext' ? [raw ? '-raw' : '-layout', path, '-'] : [path];
   return execFileSync(tool, args, { encoding: 'utf8' });
 }
 
@@ -599,7 +608,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
 });
 
 describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
-  it('downloads an A4 landscape text PDF of the whole Cycle', async () => {
+  it('downloads Datas em colunas as an A4 landscape text PDF with its fonts embedded', async () => {
     const response = await readPdf();
 
     expect(response.statusCode).toBe(200);
@@ -611,63 +620,94 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(poppler('pdfinfo', pdf)).toMatch(
       /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
     );
-    expect(poppler('pdffonts', pdf)).toMatch(/AtkinsonHyperlegible-Regular/);
+    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+1\n/);
+    expect(poppler('pdffonts', pdf)).toMatch(
+      /AtkinsonHyperlegible-Bold\s.*yes/,
+    );
     const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
     for (const expected of [
-      'Escala',
-      'Kids',
-      'Outubro 2026',
-      '01/10/2026 – 31/10/2026',
-      'Culto da Família · Manhã',
-      'Turno 1 · 09h00–10h30',
-      'Berçário',
-      // Each Role heads its people.
-      'Auxiliar Ana Souza',
-      'Professor Carla Dias',
-      'Ána Souza',
+      // The header: Ministry · Cycle · dates, then the dates on this image.
+      'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
+      'dom 4 out – dom 25 out',
+      // Each service: its date and whole time block.
+      'DOM 4 out',
+      '09h00–12h00',
+      'QUA 7 out',
       '19h30–21h00',
-      'Não haverá culto',
-      'Louvor',
-      'Cancelado',
+      // Each Shift of a block: only its time, in its own box.
+      '09h00–10h30',
+      '10h30–12h00',
+      // A multi-day Event: its day span, its title as a one-off, each Shift's day.
+      'SÁB 24 out – DOM 25 out',
+      'Retiro',
       'sáb 24 out · 08h00–12h00',
+      'dom 25 out · 08h00–12h00',
+      // One bullet per person.
+      '• Ana Souza',
+      '• Carla Dias',
+      '• Ána Souza',
+      '• Bruno Lima',
     ]) {
       expect(text).toContain(expected);
     }
-    expect(text).not.toContain('Davi Rocha');
-    expect(text).not.toContain('Ensaio');
-    expect(text).not.toContain('Palavra');
-    expect(text).not.toContain('Rascunho');
+    // Sector › Role on every row, in content order.
+    const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
+    expect(raw.match(/(Berçário|Maternal) (Auxiliar|Professor)/g)).toEqual([
+      'Berçário Auxiliar',
+      'Berçário Professor',
+      'Maternal Professor',
+    ]);
+    // The cancelled Event and the cancelled block: a red strip each.
+    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    // A regular service is known by its day and time, not its title; Event
+    // groups, block labels and Shift names add nothing.
+    for (const unexpected of [
+      'Culto da Família',
+      'Culto de Quarta',
+      'Manhã',
+      'Louvor',
+      'Turno 1',
+      'Cancelado',
+      'Davi Rocha',
+      'Ensaio',
+      'Palavra',
+      'Rascunho',
+    ]) {
+      expect(text).not.toContain(unexpected);
+    }
   });
 
   it('writes the fixed text in the locale-cookie language', async () => {
-    const text = poppler(
-      'pdftotext',
-      (await readPdf({ locale: 'en' })).rawPayload,
-    ).replace(/\s+/g, ' ');
+    const pdf = (await readPdf({ locale: 'en' })).rawPayload;
+    const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
 
-    expect(text).toContain('Schedule');
-    expect(text).toContain('No service');
-    expect(text).toContain('Cancelled');
+    expect(poppler('pdftotext', pdf, { raw: true })).toMatch(/No\s+service/);
     expect(text).toContain('19:30–21:00');
+    expect(text).not.toContain('19h30');
   });
 
-  it('tags a draft and states a single Sector and Role under the title', async () => {
+  it('tags a draft in the header, shows its empty spots and names the one Sector and Role on its rows', async () => {
     await db
       .update(ministryParticipation)
       .set({ state: 'assigning' })
       .where(inArray(ministryParticipation.id, fixture.participationIds));
 
-    const draft = poppler('pdftotext', (await readPdf()).rawPayload);
+    const draft = poppler('pdftotext', (await readPdf()).rawPayload).replace(
+      /\s+/g,
+      ' ',
+    );
     const single = poppler(
       'pdftotext',
       (await readPdf({ cycleId: fixture.novemberId })).rawPayload,
-    );
+      { raw: true },
+    ).replace(/\s+/g, ' ');
 
-    expect(draft).toContain('Rascunho');
-    expect(draft).toContain('Vaga');
-    expect(single.replace(/\s+/g, ' ')).toContain(
-      'Todos servem como Professor em Berçário',
+    expect(draft).toMatch(
+      /^ ?Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Rascunho /,
     );
+    expect(draft).toContain('• Vaga');
+    expect(single).toContain('Berçário Professor');
+    expect(single).not.toContain('Todos servem');
   });
 
   it('suffixes a draft file name with Rascunho, in the locale', async () => {
@@ -696,7 +736,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
     expect(data).toMatchObject({ isDraft: false, hasUnsentChanges: true });
     // Ána Souza's Assignment was made after publishing and not sent yet.
-    expect(text).toContain('Professor Ána Souza');
+    expect(text).toContain('• Ána Souza');
     expect(text).not.toContain('Rascunho');
     expect(text).not.toContain('Vaga');
   });
@@ -705,8 +745,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     // pdftotext reads Typst's two spaces as one; the accent shows nothing was folded.
     const text = poppler('pdftotext', (await readPdf()).rawPayload);
 
-    expect(text).toMatch(/Professor\s+Ána Souza/);
-    expect(text).toMatch(/Auxiliar\s+Ana Souza/);
+    expect(text).toMatch(/•\s+Ána Souza/);
+    expect(text).toMatch(/•\s+Ana Souza/);
   });
 
   it('returns byte-identical files for identical requests', async () => {
@@ -729,19 +769,20 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
   });
 
-  it('downloads the whole grid as one PNG, never cut by size', async () => {
+  it('downloads Datas em colunas by default as one 1600×1131 PNG when it fits', async () => {
     const response = await readPng();
-    const preview = svgSize((await readPreview({ format: 'png' })).body);
 
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toBe('image/png');
     expect(response.headers['content-disposition']).toBe(
       `attachment; filename="Escala - Kids - Outubro 2026.png"; filename*=UTF-8''Escala%20-%20Kids%20-%20Outubro%202026.png`,
     );
-    // A4 landscape width at 200 ppi; the height is the whole grid's, rounded as Typst does.
-    const png = pngSize(response.rawPayload);
-    expect(png.width).toBe(2339);
-    expect(png.height).toBe(Math.round((preview.height * 200) / 72));
+    expect(pngSize(response.rawPayload)).toEqual({ width: 1600, height: 1131 });
+    const columns = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file')}?format=png&layout=columns`,
+    });
+    expect(columns.rawPayload.equals(response.rawPayload)).toBe(true);
     expect((await readPreview({ format: 'png', page: 2 })).statusCode).toBe(
       404,
     );
@@ -814,7 +855,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]) {
       const response = await app.inject({
         method: 'GET',
-        url: `${exportUrl('file', { cycleId })}?format=png&layout=cards&split=week&part=${part}&page=${page}`,
+        url: `${exportUrl('file', { cycleId })}?format=png&layout=phone&split=week&part=${part}&page=${page}`,
         cookies: { [appConfig.localeCookieName]: 'pt-BR' },
       });
       names.push(
@@ -910,16 +951,28 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(count(pages[0]?.svg ?? '', CARD_HEADER)).toBe(OCTOBER_EVENTS.length);
   });
 
-  it('keeps the PDF the table whatever the layout', async () => {
+  it('makes the PDF in the chosen layout, its pages the images', async () => {
     const response = await app.inject({
       method: 'GET',
-      url: `${exportUrl('file')}?format=pdf&layout=cards`,
+      url: `${exportUrl('file')}?format=pdf&layout=phone`,
     });
 
     expect(response.headers['content-type']).toBe('application/pdf');
     expect(poppler('pdfinfo', response.rawPayload)).toMatch(
-      /Page size:\s+841\.89 x 595\.276 pts/,
+      /Page size:\s+540 x /,
     );
+  });
+
+  it('refuses the layouts that do not render yet', async () => {
+    for (const layout of ['rows', 'wall', 'grid', 'cards']) {
+      for (const format of ['png', 'pdf']) {
+        const response = await app.inject({
+          method: 'GET',
+          url: `${exportUrl('file')}?format=${format}&layout=${layout}`,
+        });
+        expect(response.statusCode).toBe(422);
+      }
+    }
   });
 
   it('answers 404 past the last image or the one PDF, so every file is read in order', async () => {
@@ -971,12 +1024,11 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
     expect((await readPreview({ page: pages + 1 })).statusCode).toBe(404);
   });
 
-  it('previews the table image as one page of the whole grid', async () => {
+  it('previews an image as the same A4 landscape page as the PDF', async () => {
     const pdf = svgSize((await readPreview()).body);
     const image = svgSize((await readPreview({ format: 'png' })).body);
 
-    expect(image.width).toBe(pdf.width);
-    expect(image.height).not.toBe(pdf.height);
+    expect(image).toEqual(pdf);
   });
 
   it("draws the table and the cards in the Church's accent colour, the app's navy without one", async () => {
@@ -985,7 +1037,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
     const cards = () =>
       app.inject({
         method: 'GET',
-        url: `${exportUrl('preview')}?format=png&layout=cards&page=1`,
+        url: `${exportUrl('preview')}?format=png&layout=phone&page=1`,
       });
     const before = [(await readPreview()).body, (await cards()).body];
 

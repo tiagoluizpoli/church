@@ -9,16 +9,7 @@ export interface ScheduleExportTextInput {
   locale: Locale;
 }
 
-/**
- * `print`: A4 landscape pages (the PDF); `image`: one page as tall as the grid
- * (the table PNG); `cards`: the card images, which the cards template lays out.
- */
-export type ScheduleExportMedia = 'print' | 'image' | 'cards';
-
-export interface ScheduleExportRenderPayloadInput
-  extends ScheduleExportTextInput {
-  media: ScheduleExportMedia;
-}
+export type ScheduleExportRenderPayloadInput = ScheduleExportTextInput;
 
 export interface ScheduleExportPartNameInput {
   part: ScheduleExportPart;
@@ -61,7 +52,6 @@ export interface ScheduleExportText {
  * data's days and `HH:mm` times as they read in the locale.
  */
 export interface ScheduleExportRenderPayload {
-  media: ScheduleExportMedia;
   data: ScheduleExportData;
   text: ScheduleExportText;
   days: Record<string, string>;

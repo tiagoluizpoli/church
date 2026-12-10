@@ -7,10 +7,9 @@ Typst renders every Schedule export file and the export screen's preview
 (PDF, PNG, SVG) on the server, from templates kept in the repo. Why Typst over
 Chromium, WeasyPrint and browser libraries, with benchmarks:
 [schedule-export-pdf-routes.md](https://github.com/tiagoluizpoli/church/blob/research/schedule-export-pdf-routes/docs/research/schedule-export-pdf-routes.md)
-(branch `research/schedule-export-pdf-routes`). A throwaway grid template that
-already handles every layout rule below is in that branch's
-`docs/research/assets/schedule-export-pdf-routes/schedule.typ`; start from it.
-Decision record: map #1101, ticket "How the export files are generated".
+(branch `research/schedule-export-pdf-routes`). Decision record: map #1101,
+ticket "How the export files are generated"; the layouts and their break
+rules: spec #1507.
 
 ## Version
 
@@ -77,25 +76,34 @@ Official docs, fetched on demand. These cover everything the export uses:
 - **Colours are the app's DESIGN.md tokens**, written as `oklch()`, so exports
   stay in the app's identity. Sector colour only repeats the written Sector
   name.
-- **Page-break recipe** (verified on the grid):
-  - `#set table.cell(breakable: false)`: a row never splits. The default
-    `auto` lets tall rows break.
-  - `table.header(repeat: true, …)`: the date header repeats on each page.
-  - A time band is `table.cell(rowspan: n, …)` and moves to the next page whole.
-    Typst lets an unbreakable rowspan taller than a page overflow (and the panel
-    clips it), so the grid template measures each band under its header
-    (`fits`): a taller band gets `breakable: true` and breaks between rows.
-  - Typst does not repeat a rowspan's content on a continuation page. Each row
-    of a broken band carries `continued(…)`: a `metadata` mark, and on the row
-    that opens a page, the band's labels `place`d over their own columns.
-  - Any other rowspan crossing bands (a cancelled Event's column) is
-    `breakable: true`, or it would glue the whole table into one block.
-  - The group bar is a row of the repeating `table.header`; Typst never leaves
-    a header alone at a page bottom.
-  - Split parts run on one after another, never a page per part: each
-    table's repeating bar names its part ("Kids · Domingos") and the part's
-    single Sector/Role line, so a page that opens mid-part still says whose
-    it is. The page header comes once, at the top.
+- **One visual standard** (spec #1507): every layout is a set of images, and
+  a PDF page is exactly one image. Landscape layouts are A4 landscape pages,
+  rendered at `(1600 * 72) / 841.89` ppi so a PNG is 1600×1131 px, what
+  WhatsApp delivers. Names are 8pt (the floor), 4.5pt between names, 5pt
+  inside rows; every other size is in proportion. Every page repeats the
+  same two-line `page(header:)`: logo · Ministry · Cycle · dates, the part's
+  name and Rascunho; then the first and last date on that page and
+  "n / total".
+- **Page header facts come from marks in the body.** Each row carries a
+  `metadata(<iso day>) <export-row>`; the header queries the marks on its
+  own page for the dates it shows. Each part starts with
+  `metadata(<index>) <export-part>` after a `pagebreak()`; the header names
+  the last part started on or before its page.
+- **Datas em colunas break rules** (`schedule-columns`):
+  - At most 6 services across a table; a cancelled service is a narrow
+    strip that does not count. The next table follows on the same page
+    when it fits.
+  - `#set table.cell(breakable: false)`: a page ends only between Role
+    rows. Each Role row names its Sector, so a Sector may continue on the
+    next page.
+  - `table.header(repeat: true, …)` repeats the date header. A cancelled
+    service writes "Não haverá culto" in its header cell, so every page
+    says so; its body is one `rowspan` strip with `breakable: true`, or it
+    would glue the whole table into one block.
+  - A Role row taller than a whole page is not cut: Typst lets it overflow.
+- **Order**: services run in date and time order whatever their Event group
+  (a stable sort on day and start time keeps a cancelled block after the
+  block before it). Event groups only feed Separar; no group bar is drawn.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").
@@ -147,9 +155,10 @@ typst compile --root <dir> --font-path <fonts> --ignore-system-fonts \
 
 - Live edit: `typst watch <template.typ>` re-renders on save. The Tinymist VS
   Code extension adds a live preview pane.
-- Judge changes at real size against the layout prototype
-  (`prototype/schedule-export-layouts`, variants E grid and F cards). The
-  owner signs off visual changes.
+- Judge changes at real size against the layout prototypes
+  (`prototype/schedule-export-landscape-gallery`,
+  `prototypes/schedule-export-landscape`, and
+  `prototype/phone-cards-new-look`). The owner signs off visual changes.
 - Regression: render the fixture payloads with a fixed timestamp, then check
   page count and `pdftotext` output, including á ã ç é ê ó õ. Check
   `pdffonts` for embedded fonts.

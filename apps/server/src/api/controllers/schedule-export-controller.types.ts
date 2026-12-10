@@ -4,7 +4,6 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type {
   IScheduleExportReader,
   ScheduleExportData,
-  ScheduleExportLayout,
   ScheduleExportPart,
 } from '../../domain/contracts/application/schedule-export-reader';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
@@ -25,11 +24,6 @@ export interface ScheduleExportReadInput {
   params: ScheduleExportParams;
   /** The route's range and split; the rest of its query is the route's own. */
   range: ScheduleExportRangeQuery;
-}
-
-export interface ScheduleExportLayoutInput {
-  format: 'pdf' | 'png';
-  layout: ScheduleExportLayout;
 }
 
 export interface ScheduleExportPartInput {

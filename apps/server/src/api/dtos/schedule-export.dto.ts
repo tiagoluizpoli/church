@@ -141,8 +141,15 @@ export const scheduleExportRangeQuerySchema = z.object({
     ),
 });
 
-/** `cards`: the card images (PNG only); `grid`: the table. The PDF is always the table. */
-const exportLayoutSchema = z.enum(['grid', 'cards']).default('grid');
+/**
+ * How the images and the PDF's pages look: `columns` (Datas em colunas, the
+ * default) or `phone` (Cartões para celular). `rows` and `wall` are refused
+ * until they render.
+ */
+const exportLayoutSchema = z
+  .enum(['columns', 'rows', 'wall', 'phone'])
+  .default('columns')
+  .pipe(z.enum(['columns', 'phone']));
 
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);
@@ -155,13 +162,13 @@ export const scheduleExportFileQuerySchema =
     layout: exportLayoutSchema,
     /** The image's part; the PDF holds every part. */
     part: partQuerySchema,
-    /** 1-based image of the part: one per 1600 px cut of the cards, one for the table; the PDF is one file. */
+    /** 1-based image of the part; the PDF is one file. */
     page: exportPageSchema,
   });
 
 export const scheduleExportPreviewQuerySchema =
   scheduleExportRangeQuerySchema.extend({
-    /** The file this previews: the A4 PDF pages, the table image or the card images. */
+    /** The file this previews: the PDF's pages or the part's images. */
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     /** The image's part; the PDF's pages run through every part. */

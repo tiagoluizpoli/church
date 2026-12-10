@@ -18,6 +18,7 @@ import type {
   RenderScheduleExportFileInput,
   ScheduleExport,
   ScheduleExportCycleOption,
+  ScheduleExportLayout,
   ScheduleExportRenderContext,
   ScheduleExportRenderContextInput,
 } from '../domain/contracts/application/schedule-export-reader';
@@ -37,10 +38,18 @@ import {
 } from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
 import { normalizeSearch } from '@/domain/services/scheduling/schedule-export/text-normalizer';
 
-/** The Grid Typst template: the A4 landscape PDF table. */
-const TEMPLATES = { grid: 'schedule-grid', cards: 'schedule-cards' } as const;
-/** The cards page is 540pt wide: 1080 px at 144 ppi. */
-const CARDS_PPI = 144;
+const TEMPLATES = {
+  columns: 'schedule-columns',
+  phone: 'schedule-cards',
+} as const satisfies Record<ScheduleExportLayout, string>;
+/**
+ * PNG resolution: an A4 landscape page (841.89pt) is 1600 px wide, as
+ * WhatsApp delivers it, and 1131 px tall; the 540pt card page is 1080 px.
+ */
+const PPI = {
+  columns: (1600 * 72) / 841.89,
+  phone: 144,
+} as const satisfies Record<ScheduleExportLayout, number>;
 
 /** The locale's 12 month names, long and short ("fevereiro fev"), January first. */
 function monthNames({ locale }: MonthNamesInput): string[] {
@@ -85,7 +94,7 @@ export class DbScheduleExportReader implements IScheduleExportReader {
       template: TEMPLATES[layout],
       format,
       page,
-      ppi: layout === 'cards' ? CARDS_PPI : undefined,
+      ppi: PPI[layout],
       ...this.renderContext({ exported }),
       payload,
     });

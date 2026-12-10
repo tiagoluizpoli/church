@@ -1,21 +1,15 @@
+import { Radio } from '@base-ui/react/radio';
 import { m } from '@church/i18n/messages';
-import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from 'lucide-react';
-import { useState } from 'react';
+import { XIcon } from 'lucide-react';
 import type {
   ScheduleExportSplitPickerProps,
   SplitLabelInput,
-  SplitMoveInput,
 } from './schedule-export-split-picker.types';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
-import { Label } from '@/components/ui/label';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { RadioGroup } from '@/components/ui/radio-group';
 import type { ExportSplitBy } from '@/features/scheduling/components/prepare/schedule-export-preview.types';
-import { cn } from '@/lib/utils';
+import { ExportSelect } from '@/features/scheduling/components/prepare/schedule-export-select';
 
 const SPLIT_LABELS = {
   group: m.export_split_group,
@@ -24,151 +18,114 @@ const SPLIT_LABELS = {
   role: m.export_split_role,
 } satisfies Record<ExportSplitBy, () => string>;
 
+/** Once split: everything in one export (the default), or each part on its own. */
+const PERS = [
+  { per: 'export', label: m.export_per_export },
+  { per: 'part', label: m.export_per_part },
+] as const;
+
+const NONE = 'none';
+
 export function splitLabel({ split }: SplitLabelInput): string {
   return SPLIT_LABELS[split]();
 }
 
 /**
- * Separar: tick the ways to split in priority order; each tick takes the next
- * number, unticking renumbers the rest, and the arrows reorder without
- * starting over. Nothing ticked keeps one part.
+ * Separar: one way, then "+ Separar também por…" for a second one that ✕
+ * takes away. Two levels at most and no reordering: to swap them, start
+ * over. Once split, Uma exportação or Uma por parte.
  */
 export function ScheduleExportSplitPicker({
   options,
   value,
   onChange,
   partCount,
+  per,
+  onPerChange,
 }: ScheduleExportSplitPickerProps) {
-  const [open, setOpen] = useState(false);
   const touch = useFormControlSize() === 'touch';
-  const iconSize = touch ? 'icon-touch' : 'icon';
-  const summary =
-    value.length > 0
-      ? value.map((split) => splitLabel({ split })).join(' › ')
-      : m.export_split_none();
-  // The chosen ways first, in their order; then the rest as they rest.
-  const rows = [...value, ...options.filter((split) => !value.includes(split))];
-  const toggle = ({ split }: SplitLabelInput) =>
-    onChange(
-      value.includes(split)
-        ? value.filter((chosen) => chosen !== split)
-        : [...value, split],
-    );
-  const move = ({ from, to }: SplitMoveInput) => {
-    const next = [...value];
-    [next[from], next[to]] = [
-      next[to] as ExportSplitBy,
-      next[from] as ExportSplitBy,
-    ];
-    onChange(next);
-  };
+  const [first, second] = value;
+  const others = options.filter((option) => option !== first);
+  const asOptions = (ways: readonly ExportSplitBy[]) =>
+    ways.map((split) => ({ value: split, label: splitLabel({ split }) }));
   return (
-    <div className="min-w-0 space-y-1">
-      <Label aria-hidden>{m.export_split_label()}</Label>
-      {/* Popover's focus guards land beside the trigger: keep them in a box of its own. */}
-      <div className={cn('relative flex', touch ? 'h-11' : 'h-8')}>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger
-            render={
-              <Button
-                variant="outline"
-                aria-label={`${m.export_split_label()} ${summary}`}
-                className="w-full justify-between font-normal"
-              />
-            }
+    <div className="min-w-0 space-y-2">
+      <ExportSelect
+        id="schedule-export-split"
+        label={m.export_split_label()}
+        value={first ?? NONE}
+        options={[
+          { value: NONE, label: m.export_split_none() },
+          ...asOptions(options),
+        ]}
+        onChange={(next) => {
+          const way = options.find((option) => option === next);
+          if (!way) return onChange([]);
+          // The second level keeps its way unless the first takes it.
+          onChange(second && second !== way ? [way, second] : [way]);
+        }}
+      />
+      {first && second ? (
+        <div className="flex items-end gap-1">
+          <ExportSelect
+            id="schedule-export-split-second"
+            label={m.export_split_second_label()}
+            value={second}
+            options={asOptions(others)}
+            onChange={(next) => {
+              const way = others.find((option) => option === next);
+              if (way) onChange([first, way]);
+            }}
+            className="flex-1"
+          />
+          <Button
+            variant="ghost"
+            size={touch ? 'icon-touch' : 'icon'}
+            aria-label={m.export_split_remove_second()}
+            onClick={() => onChange([first])}
           >
-            <span className="truncate">{summary}</span>
-            <ChevronDownIcon className="text-muted-foreground" />
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-[min(20rem,calc(100vw-2rem))] gap-2 text-sm"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-medium">{m.export_split_heading()}</p>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={value.length === 0}
-                onClick={() => onChange([])}
-              >
-                {m.export_split_clear()}
-              </Button>
-            </div>
-            <p className="text-muted-foreground text-xs">
-              {m.export_split_hint()}
+            <XIcon />
+          </Button>
+        </div>
+      ) : first && others[0] ? (
+        <Button
+          variant="ghost"
+          className="-ml-2.5"
+          onClick={() => onChange([first, others[0] as ExportSplitBy])}
+        >
+          {m.export_split_add()}
+        </Button>
+      ) : null}
+      {first ? (
+        <>
+          {partCount !== undefined ? (
+            <p role="status" className="text-muted-foreground text-xs">
+              {partCount === 1
+                ? m.export_split_parts_one()
+                : m.export_split_parts_other({ count: String(partCount) })}
             </p>
-            <ul className="space-y-0.5">
-              {rows.map((split) => {
-                const position = value.indexOf(split);
-                const chosen = position >= 0;
-                const label = splitLabel({ split });
-                return (
-                  <li key={split} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      aria-pressed={chosen}
-                      onClick={() => toggle({ split })}
-                      className={cn(
-                        'radius-control flex min-h-11 flex-1 items-center gap-2.5 px-2 text-start outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:min-h-8',
-                        chosen && 'font-medium',
-                      )}
-                    >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'flex size-5 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums',
-                          chosen
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-input',
-                        )}
-                      >
-                        {chosen ? position + 1 : null}
-                      </span>
-                      {label}
-                    </button>
-                    {chosen && value.length > 1 ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size={iconSize}
-                          aria-label={m.export_split_move_up({ option: label })}
-                          disabled={position === 0}
-                          onClick={() =>
-                            move({ from: position, to: position - 1 })
-                          }
-                        >
-                          <ArrowUpIcon />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size={iconSize}
-                          aria-label={m.export_split_move_down({
-                            option: label,
-                          })}
-                          disabled={position === value.length - 1}
-                          onClick={() =>
-                            move({ from: position, to: position + 1 })
-                          }
-                        >
-                          <ArrowDownIcon />
-                        </Button>
-                      </>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-            {value.length > 0 && partCount !== undefined ? (
-              <p role="status" className="border-t pt-2 text-muted-foreground">
-                {partCount === 1
-                  ? m.export_split_parts_one()
-                  : m.export_split_parts_other({ count: String(partCount) })}
-              </p>
-            ) : null}
-          </PopoverContent>
-        </Popover>
-      </div>
+          ) : null}
+          <RadioGroup
+            aria-label={m.export_per_label()}
+            value={per}
+            onValueChange={(next) => {
+              const option = PERS.find((item) => item.per === next);
+              if (option) onPerChange(option.per);
+            }}
+            className="schedule-export-tiles"
+          >
+            {PERS.map((option) => (
+              <Radio.Root
+                key={option.per}
+                value={option.per}
+                className="schedule-export-tile justify-center"
+              >
+                {option.label()}
+              </Radio.Root>
+            ))}
+          </RadioGroup>
+        </>
+      ) : null}
     </div>
   );
 }

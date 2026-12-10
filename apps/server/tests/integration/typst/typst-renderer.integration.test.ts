@@ -214,6 +214,44 @@ describe('Typst CLI renderer', () => {
     expect(poppler('pdfimages', without)).not.toMatch(/image/);
   });
 
+  it('gives a template the shared module, with the payload and logo in reach of both', async () => {
+    const { renderer: typst, objectStorage } = renderer();
+    const logo = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#123456' },
+    })
+      .png()
+      .toBuffer();
+    await objectStorage.put({
+      key: 'public/churches/c1/logo/abc.png',
+      body: new Uint8Array(logo),
+      contentType: 'image/png',
+      cacheControl: 'immutable',
+    });
+    const names = Array.from({ length: 4000 }, (_, i) => `Pessoa ${i} ção`);
+
+    const small = await typst.render({
+      template: 'with-shared',
+      format: 'pdf',
+      payload,
+      creationTimestamp,
+      logoKey: 'public/churches/c1/logo/abc.png',
+    });
+    const large = await typst.render({
+      template: 'with-shared',
+      format: 'pdf',
+      payload: { title: 'Grande', names },
+      creationTimestamp,
+    });
+
+    expect(poppler('pdftotext', small)).toContain(
+      `Módulo compartilhado · Escala ${ACCENTS}`,
+    );
+    expect(poppler('pdfimages', small)).toMatch(/\n\s*1\s+0\s+image\s+8\s+8/);
+    expect(poppler('pdftotext', large)).toContain(
+      'Módulo compartilhado · Grande',
+    );
+  });
+
   it('passes a payload past 128 KiB through a file in the render root', async () => {
     const names = Array.from({ length: 4000 }, (_, i) => `Pessoa ${i} ção`);
 

@@ -5,7 +5,6 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type {
   IScheduleExportReader,
   ScheduleExport,
-  ScheduleExportLayout,
 } from '../../domain/contracts/application/schedule-export-reader';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
@@ -16,10 +15,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { ministryParamsSchema } from '../dtos/id.dto';
 import {
-  scheduleExportCyclesQuerySchema,
-  scheduleExportCyclesSchema,
   scheduleExportDataSchema,
   scheduleExportFileQuerySchema,
   scheduleExportFileSchema,
@@ -33,45 +29,29 @@ import {
   scheduleExportFileName,
   scheduleExportRenderPayload,
 } from '../utils/schedule-export-render';
-import type { ScheduleExportMedia } from '../utils/schedule-export-render.types';
 import type {
   ScheduleExportControllerDependencies,
   ScheduleExportFilePart,
-  ScheduleExportLayoutInput,
   ScheduleExportPartInput,
   ScheduleExportReadInput,
 } from './schedule-export-controller.types';
 
-/** The PDF prints A4 pages; the table PNG is one page as tall as the grid. */
-const MEDIA = { pdf: 'print', png: 'image' } as const;
-
-/** Cards are PNG only: the PDF is always the table. */
-function layoutOf({
-  format,
-  layout,
-}: ScheduleExportLayoutInput): ScheduleExportLayout {
-  return format === 'png' ? layout : 'grid';
-}
-
-/** What the template lays out: the cards, or the table as the format prints it. */
-function mediaOf({
-  format,
-  layout,
-}: ScheduleExportLayoutInput): ScheduleExportMedia {
-  return layout === 'cards' ? 'cards' : MEDIA[format];
-}
 const CONTENT_TYPE = { pdf: 'application/pdf', png: 'image/png' } as const;
 
 /**
- * What one file holds: the PDF every part, running on one after another; a
- * PNG only its 1-based part. Throws `NotFoundError` past the last part.
+ * What one export holds: every part, each starting a fresh image, as its one
+ * part (Uma exportação); or only its 1-based part (Uma por parte). Throws
+ * `NotFoundError` past the last part.
  */
 function filePart({
   data,
-  format,
+  per,
   part,
 }: ScheduleExportPartInput): ScheduleExportFilePart {
-  if (format === 'pdf') return { data };
+  if (per === 'export') {
+    if (part > 1) throw new NotFoundError('Export part');
+    return { data };
+  }
   const chosen = data.parts[part - 1];
   if (!chosen) throw new NotFoundError('Export part');
   return { data: { ...data, parts: [chosen] }, part: chosen };
@@ -112,40 +92,11 @@ export class ScheduleExportController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const authorityGuard = this.authorityGuard;
     const errors = { ...authErrorResponses, 404: errorResponseSchema };
     const rangeErrors = {
       400: errorResponseSchema,
       422: errorResponseSchema,
     };
-
-    app.get(
-      '/ministries/:ministryId/cycles',
-      {
-        schema: {
-          tags: ['export'],
-          operationId: 'listScheduleExportCycles',
-          summary: 'The Cycles a Ministry has a Schedule in',
-          description:
-            "Newest first, for the export's Cycle picker; `isCurrent` marks the one running on the Church's today. `q` keeps the Cycles where every word is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month covered with its year, in the locale-cookie language, ignoring case and accents. For the Ministry's leaders and ChurchAdmins.",
-          params: ministryParamsSchema,
-          querystring: scheduleExportCyclesQuerySchema,
-          response: { 200: scheduleExportCyclesSchema, ...errors },
-        },
-      },
-      async (request, reply) => {
-        const { ministryId } = request.params;
-        await assertMinistryManagement({ authorityGuard, request, ministryId });
-        const { q } = request.query;
-        const cycles = await this.scheduleExportReader.listCycles({
-          churchId: request.churchId,
-          ministryId,
-          q,
-          locale: request.locale,
-        });
-        return reply.send({ cycles });
-      },
-    );
 
     app.get(
       '/ministries/:ministryId/cycles/:cycleId/data',
@@ -155,7 +106,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportData',
           summary: "A Ministry's Schedule for one Cycle as export data",
           description:
-            "The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: `none`, or comma-separated cuts in priority order (`group,sector`), each part cut again by the next and carrying its cuts as `path`; Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.",
+            "The Cycle, or its inclusive `from`/`to` days (an Event belongs by its Church-local start day), as one ordered tree of facts (parts → Events → time blocks → Shifts → Sectors → people), Church-local days and HH:mm times, with the draft, unsent-changes, single Sector/Role and duplicate-name facts. `split` gives the parts in order: `none`, or one or two comma-separated cuts in priority order (`group,sector`), each part of the first cut again by the second and carrying its cuts as `path`, a combination with no services left out; a third cut is 422; Event groups as saved with the catch-all last, Monday-to-Sunday weeks kept inside the range by date, Sectors or Roles alphabetical, each holding only its own spots. Only Events and blocks the Ministry serves; hidden cancelled scopes are left out. Never ready-made text. For the Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the Cycle.",
           params: scheduleExportParamsSchema,
           querystring: scheduleExportRangeQuerySchema,
           response: {
@@ -183,7 +134,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportFile',
           summary: "Download a Ministry's Schedule for one Cycle",
           description:
-            'The Cycle or its `from`/`to` days as an A4 landscape text PDF table (`pdf`, whatever the layout), every `split` part running on below the last, the repeating bar of each table naming its part; one part\'s (the 1-based `part`) whole grid in one PNG never cut by size (`png`); or with `layout=cards` the part\'s card image `page`: 1080 px wide, cut at most 1600 px tall only between cards, a taller card being an image of its own. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - <part>" for a PNG of a split and " - parte N de M" when the part\'s cards make several images. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
+            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors): as one text PDF whose pages are the images (`pdf`), or its image `page` (`png`). With `per=export` (Uma exportação, the default) the file holds every `split` part, each starting a fresh image named in its header, and "n / total" counts the whole export; with `per=part` (Uma por parte) it holds only the 1-based `part`, with its own count. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" with `per=part` on a split ("a · b" for two cuts) and " - parte N de M" when the image is one of several. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
           params: scheduleExportParamsSchema,
           querystring: scheduleExportFileQuerySchema,
           response: {
@@ -200,20 +151,18 @@ export class ScheduleExportController implements FastifyController {
           params: request.params,
           range: query,
         });
-        const { format, part, page } = query;
+        const { format, layout, per, part, page } = query;
         // The PDF holds every page in its one file.
         if (format === 'pdf' && page > 1)
           throw new NotFoundError('Export file');
         const { locale } = request;
-        const chosen = filePart({ data: exported.data, format, part });
-        const layout = layoutOf(query);
+        const chosen = filePart({ data: exported.data, per, part });
         const payload = scheduleExportRenderPayload({
           data: chosen.data,
           locale,
-          media: mediaOf({ format, layout }),
         });
         const suffixes: string[] = [];
-        if (layout === 'cards') {
+        if (format === 'png') {
           const count = await this.scheduleExportReader.countPages({
             exported,
             payload,
@@ -255,7 +204,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportPreview',
           summary: "One SVG page of a Ministry's Schedule export",
           description:
-            'Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: an A4 page of the PDF, its pages running through every part, the one page of the table image of `part`, or card image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.',
+            "As `svg`, image `page` of the file `format`, `layout`, `per` and `part` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file; the PDF's pages are the same images. Fixed text in the locale-cookie language. `imageCount` is how many images the file makes, as many as the PDF's pages: every part's with `per=export`, the part's own with `per=part`. 404 past the last page or part; otherwise the same access, range and errors as the data.",
           params: scheduleExportParamsSchema,
           querystring: scheduleExportPreviewQuerySchema,
           response: {
@@ -272,26 +221,27 @@ export class ScheduleExportController implements FastifyController {
           params: request.params,
           range: query,
         });
-        const { format, part, page } = query;
-        const { data } = filePart({ data: exported.data, format, part });
-        const layout = layoutOf(query);
-        const svg = await this.scheduleExportReader.renderFile({
-          exported,
-          format: 'svg',
-          page,
-          layout,
-          payload: scheduleExportRenderPayload({
-            data,
-            locale: request.locale,
-            media: mediaOf({ format, layout }),
+        const { layout, per, part, page } = query;
+        const { locale } = request;
+        const { data } = filePart({ data: exported.data, per, part });
+        // The PDF's pages are the images: one render serves both.
+        const payload = scheduleExportRenderPayload({ data, locale });
+        const [svg, imageCount] = await Promise.all([
+          this.scheduleExportReader.renderFile({
+            exported,
+            format: 'svg',
+            page,
+            layout,
+            payload,
           }),
-        });
+          this.scheduleExportReader.countPages({ exported, layout, payload }),
+        ]);
         // Typst writes nothing for a page past the last.
         if (svg.byteLength === 0) throw new NotFoundError('Preview page');
-        return reply
-          .type('image/svg+xml')
-          .header('Cache-Control', 'private, no-store')
-          .send(Buffer.from(svg));
+        return reply.header('Cache-Control', 'private, no-store').send({
+          svg: Buffer.from(svg).toString('utf8'),
+          imageCount,
+        });
       },
     );
   }
@@ -308,7 +258,7 @@ export class ScheduleExportController implements FastifyController {
       request,
       ministryId,
     });
-    const { from, to, split } = range;
+    const { from, to, split, names } = range;
     return this.scheduleExportReader.read({
       churchId: request.churchId,
       ministryId,
@@ -316,6 +266,7 @@ export class ScheduleExportController implements FastifyController {
       from,
       to,
       split,
+      names,
     });
   }
 }

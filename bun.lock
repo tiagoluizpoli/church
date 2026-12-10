@@ -215,6 +215,7 @@
       "name": "@church/domain-rules",
       "version": "1.0.0",
       "dependencies": {
+        "@church/time": "workspace:*",
         "zod": "catalog:",
       },
       "devDependencies": {

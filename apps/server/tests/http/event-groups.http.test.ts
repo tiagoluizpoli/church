@@ -516,7 +516,7 @@ describe('Event groups in the export', () => {
     }
   });
 
-  it('prints one table per group under its bar, the catch-all as the list table', async () => {
+  it('runs every service in date and time order, never drawing Event group bars', async () => {
     await saveGroups({
       groups: [{ name: 'Domingos', templateIds: [templates.familia] }],
     });
@@ -526,27 +526,22 @@ describe('Event groups in the export', () => {
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
     expect(response.statusCode).toBe(200);
-    const text = pdfText(response.rawPayload);
-    // The group bar names the group alone: a title every Event of the group
-    // shares is the EventTemplate's name, so it is never printed. Dates are
-    // the group table's columns: weekdays over the days.
-    expect(text).toContain('Domingos dom dom 4 out 11 out');
-    expect(text).not.toContain('Culto da Família');
-    expect(text).toContain('Não haverá culto');
-    // The catch-all, by its default name, is the list table.
-    expect(text).toContain('Outros');
-    expect(text).toContain('Data Evento Horário Setor Quem serve');
-    expect(text).toContain('Culto de Quarta');
-    expect(text).toContain('Retiro');
+    const text = pdfText(response.rawPayload, { raw: true });
+    const at = ['4 out', '7 out', '11 out', '14 out', '24 out'].map((day) =>
+      text.indexOf(day),
+    );
+
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((left, right) => left - right)).toEqual(at);
+    // Event groups only feed Separar.
+    expect(text).not.toContain('Domingos');
+    expect(text).not.toContain('Outros');
   });
 
-  it('breaks tall bands only between Sector rows, repeating the header, bar and labels', async () => {
+  it('ends an image only between Role rows, repeating the date header', async () => {
     const { cycleId } = await seedTallBands({
       ministryId: fixture.kidsId,
       sundayTemplateId: templates.familia,
-    });
-    await saveGroups({
-      groups: [{ name: 'Domingos', templateIds: [templates.familia] }],
     });
     const response = await app.inject({
       method: 'GET',
@@ -555,109 +550,114 @@ describe('Event groups in the export', () => {
     });
     expect(response.statusCode).toBe(200);
     const pages = pdfPages(response.rawPayload);
-    expect(pages).toHaveLength(5);
-    // The page header prints once; the parts then run on, page after page.
-    expect(pages[0]).toMatch(
-      /^Escala Fevereiro 2027 Kids 01\/02\/2027 – 28\/02\/2027 Todos servem como Monitor Domingos dom 7 fev Manhã Sala 1 Voluntário 01 Conceição 09h00–12h00 /,
-    );
-    for (const page of pages.slice(1)) {
-      expect(page).not.toContain('Escala Fevereiro 2027');
+
+    expect(pages).toHaveLength(2);
+    for (const [index, page] of pages.entries()) {
+      // Every image repeats the header, its dates and "n / total".
+      expect(page).toMatch(
+        /^Kids Fevereiro 2027 · 01\/02\/2027 – 28\/02\/2027 \d ?\/ ?2 dom 7 fev – sáb 13 fev /,
+      );
+      expect(page).toMatch(new RegExp(`^Kids .* ${index + 1} ?/ ?2 `));
+      // The date header repeats: the three Sunday blocks and the one-off Retiro.
+      expect(page).toMatch(
+        /DOM 7 fev DOM 7 fev DOM 7 fev SÁB 13 fev 09h00–12h00 14h00–17h00 18h00–21h00 08h00–12h00/,
+      );
     }
-    // Manhã fits under the header; Tarde fits only on a fresh page and moves
-    // there whole, under the repeated bar and date header.
-    expect(pages[0]).toMatch(/Sala 4 .*Voluntário 20 Conceição$/);
-    expect(pages[0]).not.toContain('Tarde');
-    expect(pages[1]).toMatch(
-      /^Domingos dom 7 fev Tarde Sala 1 Voluntário 01 Conceição 14h00–17h00 .*Sala 4 .*Voluntário 28 Conceição Noite /,
-    );
-    // Noite is taller than a page: it starts under Tarde and breaks only
-    // between Sector rows, and each next page repeats the bar, the date
-    // header and the time label as is.
-    expect(pages[1]).toMatch(
-      /Noite Sala 1 Voluntário 01 Conceição 18h00–21h00 .*Voluntário 08 Conceição$/,
-    );
-    expect(pages[2]).toMatch(
-      /^Domingos dom 7 fev Noite Sala 2 Voluntário 09 Conceição 18h00–21h00 .*Sala 5 .*Voluntário 40 Conceição$/,
-    );
-    expect(pages[3]).toMatch(
-      /^Domingos dom 7 fev Noite Sala 6 Voluntário 41 Conceição 18h00–21h00 .*Voluntário 48 Conceição Outros /,
-    );
-    // The catch-all list table runs on under the group and breaks the same
-    // way, repeating Data · Evento · Horário.
-    expect(pages[3]).toMatch(
-      /Outros Data Evento Horário Setor Quem serve sáb 13 fev Retiro 08h00–12h00 Sala 1 .*Sala 3 .*Voluntário 24 Conceição$/,
-    );
-    expect(pages[4]).toMatch(
-      /^Outros Data Evento Horário Setor Quem serve sáb 13 fev Retiro 08h00–12h00 Sala 4 Voluntário 25 Conceição .*Voluntário 48 Conceição$/,
-    );
-    // Nobody is cut: 20 in Manhã, 28 in Tarde, 48 in Noite and 48 in Retiro.
+    // Sala 1–5 fit the first image; Sala 6's row moves to the next one whole.
+    for (const sala of [1, 2, 3, 4, 5]) {
+      expect(pages[0]).toContain(`Sala ${sala} `);
+    }
+    expect(pages[0]).not.toContain('Sala 6');
+    expect(pages[1]).toMatch(/ Sala 6 /);
+    expect(pages[1]).not.toMatch(/Sala [1-5] /);
+    // Nobody is cut: 20 in Manhã, 28 in Tarde, 48 in Noite and 48 in Retiro,
+    // Sala 6's 8 in Noite and 8 in Retiro on the second image.
     expect(pages.join(' ').match(/Conceição/g)).toHaveLength(144);
-    expect(pages.join(' ')).not.toMatch(/cont\./i);
-    // The table image is still one image, never cut into pages.
-    const preview = (page: number) =>
-      app.inject({
-        method: 'GET',
-        url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/preview?format=png&page=${page}`,
-      });
-    expect((await preview(1)).statusCode).toBe(200);
-    expect((await preview(2)).statusCode).toBe(404);
+    expect(pages[1]?.match(/Conceição/g)).toHaveLength(16);
   });
 
-  it('repeats a cancelled Event and a cancelled band on every page their columns reach', async () => {
+  it('downloads each of those images as a 1600×1131 PNG named part N of M', async () => {
+    const { cycleId } = await seedTallBands({
+      ministryId: fixture.kidsId,
+      sundayTemplateId: templates.familia,
+    });
+    const image = (page: number) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?format=png&page=${page}`,
+        cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+      });
+
+    for (const page of [1, 2]) {
+      const response = await image(page);
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['content-disposition']).toContain(
+        `filename="Escala - Kids - Fevereiro 2027 - parte ${page} de 2.png"`,
+      );
+      const png = response.rawPayload;
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
+        1600, 1131,
+      ]);
+    }
+    expect((await image(3)).statusCode).toBe(404);
+  });
+
+  it("carries a cancelled service's strip onto every image its table reaches", async () => {
     const { cycleId } = await seedTallBands({
       ministryId: fixture.kidsId,
       sundayTemplateId: templates.familia,
       withCancellations: true,
     });
-    await saveGroups({
-      groups: [{ name: 'Domingos', templateIds: [templates.familia] }],
-    });
     const response = await app.inject({
       method: 'GET',
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
     expect(response.statusCode).toBe(200);
-    const pages = pdfPages(response.rawPayload);
-    const sundays = pages.filter((page) =>
-      page.includes('Domingos dom dom dom 7 fev 14 fev 21 fev'),
-    );
-    const noite = sundays.filter((page) => page.includes('Noite'));
+    const pages = pdfPages(response.rawPayload, { raw: true });
 
-    // The group runs over the first four pages, Noite over the last three of them.
-    expect(pages).toHaveLength(5);
-    expect(sundays).toEqual(pages.slice(0, 4));
-    expect(noite).toEqual(pages.slice(1, 4));
-    for (const page of sundays) {
-      expect(page.match(/Não haverá culto/g)).toHaveLength(1);
+    expect(pages).toHaveLength(2);
+    for (const page of pages) {
+      // The cancelled Sunday and the 21 fev Noite block, each in its date
+      // order: the Noite strip stays after that day's Tarde.
+      expect(page).toMatch(
+        /SÁB 13 fev .*DOM 14 fev Não haverá culto .*DOM 21 fev .*14h00–17h00 .*DOM 21 fev Não haverá culto/,
+      );
+      expect(page.match(/Não haverá culto/g)).toHaveLength(2);
     }
-    for (const page of noite) {
-      expect(page.match(/Cancelado/g)).toHaveLength(1);
-    }
-    // The catch-all's last page carries neither.
-    expect(pages[4]).not.toMatch(/Não haverá culto|Cancelado/);
   });
 });
 
+interface PdfTextOptions {
+  /** pdftotext in content order: a cell's words stay together. */
+  raw?: boolean;
+}
+
 /** Each page's text, whitespace collapsed. */
-function pdfPages(pdf: Buffer) {
-  const dir = mkdtempSync(join(tmpdir(), 'event-groups-test-'));
-  const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
-  const text = execFileSync('pdftotext', ['-layout', path, '-'], {
-    encoding: 'utf8',
-  });
-  return text
+function pdfPages(pdf: Buffer, { raw = false }: PdfTextOptions = {}) {
+  return pdfText(pdf, { raw, collapse: false })
     .split('\f')
     .slice(0, -1)
     .map((page) => page.replace(/\s+/g, ' ').trim());
 }
 
-function pdfText(pdf: Buffer) {
+interface PdfTextReadOptions extends PdfTextOptions {
+  collapse?: boolean;
+}
+
+function pdfText(
+  pdf: Buffer,
+  { raw = false, collapse = true }: PdfTextReadOptions = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), 'event-groups-test-'));
   const path = join(dir, 'out.pdf');
   writeFileSync(path, pdf);
-  return execFileSync('pdftotext', ['-layout', path, '-'], {
-    encoding: 'utf8',
-  }).replace(/\s+/g, ' ');
+  const text = execFileSync(
+    'pdftotext',
+    [raw ? '-raw' : '-layout', path, '-'],
+    {
+      encoding: 'utf8',
+    },
+  );
+  return collapse ? text.replace(/\s+/g, ' ') : text;
 }

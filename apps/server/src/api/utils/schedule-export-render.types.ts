@@ -9,16 +9,7 @@ export interface ScheduleExportTextInput {
   locale: Locale;
 }
 
-/**
- * `print`: A4 landscape pages (the PDF); `image`: one page as tall as the grid
- * (the table PNG); `cards`: the card images, which the cards template lays out.
- */
-export type ScheduleExportMedia = 'print' | 'image' | 'cards';
-
-export interface ScheduleExportRenderPayloadInput
-  extends ScheduleExportTextInput {
-  media: ScheduleExportMedia;
-}
+export type ScheduleExportRenderPayloadInput = ScheduleExportTextInput;
 
 export interface ScheduleExportPartNameInput {
   part: ScheduleExportPart;
@@ -51,6 +42,12 @@ export interface ScheduleExportText {
   noService: string;
   cancelled: string;
   emptySpot: string;
+  /** Tags of a card cut across columns or images: its later pieces' heading. */
+  continued: string;
+  /** The end of a piece whose next piece is in the next column. */
+  continuesNextColumn: string;
+  /** The end of a piece whose next piece starts the next image. */
+  continuesNextImage: string;
   /** The catch-all Event group's default name. */
   catchAll: string;
   columns: ScheduleExportColumnsText;
@@ -61,7 +58,6 @@ export interface ScheduleExportText {
  * data's days and `HH:mm` times as they read in the locale.
  */
 export interface ScheduleExportRenderPayload {
-  media: ScheduleExportMedia;
   data: ScheduleExportData;
   text: ScheduleExportText;
   days: Record<string, string>;

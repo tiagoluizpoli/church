@@ -1,17 +1,16 @@
 import { m } from '@church/i18n/messages';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
-import type {
-  GetSchedule200,
-  ListScheduleExportCycles200CyclesItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { GetSchedule200 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import {
   applyExportSettings,
   chooseExportOption,
+  exportOptions,
   exportSetting,
 } from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
@@ -23,7 +22,6 @@ const state = vi.hoisted(() => ({
   getScheduleExportFile: vi.fn(),
   getScheduleExportData: vi.fn(),
   getScheduleExportPreview: vi.fn(),
-  listScheduleExportCycles: vi.fn(),
   toastError: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { error: state.toastError } }));
@@ -42,25 +40,9 @@ vi.mock('@/utils/api-instances', () => ({
     getScheduleExportFile: state.getScheduleExportFile,
     getScheduleExportData: state.getScheduleExportData,
     getScheduleExportPreview: state.getScheduleExportPreview,
-    listScheduleExportCycles: state.listScheduleExportCycles,
   },
 }));
 vi.mock('@tanstack/react-router', () => ({ Link: () => null }));
-
-function cycle(
-  id: string,
-  name: string,
-  startDate: string,
-  endDate: string,
-  isCurrent = false,
-): ListScheduleExportCycles200CyclesItem {
-  return { id, name, startDate, endDate, isCurrent };
-}
-
-const FEBRUARY = cycle('feb', 'Fevereiro 2027', '2027-02-01', '2027-02-28');
-const JANUARY = cycle('c', 'January 2027', '2027-01-01', '2027-01-31', true);
-const DECEMBER = cycle('dec', 'Dezembro 2026', '2026-12-01', '2026-12-31');
-const QUARTER = cycle('q1', '1º trimestre 2026', '2026-01-01', '2026-03-31');
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -85,18 +67,15 @@ beforeEach(() => {
   // The files are fetched once the preview settles.
   state.getScheduleExportPreview.mockImplementation(
     (_ministryId: string, _cycleId: string, params: { page: number }) =>
-      params.page === 1 ? Promise.resolve(new Blob(['<svg/>'])) : notFound(),
+      params.page === 1
+        ? Promise.resolve({ svg: '<svg/>', imageCount: 1 })
+        : notFound(),
   );
   state.getScheduleExportData.mockResolvedValue({
     isDraft: false,
     duplicateNames: [],
     parts: [],
   });
-  state.listScheduleExportCycles.mockImplementation(
-    async (_ministryId: string, params?: { q?: string }) => ({
-      cycles: params?.q ? [QUARTER] : [FEBRUARY, JANUARY, DECEMBER, QUARTER],
-    }),
-  );
   URL.createObjectURL = vi.fn(() => 'blob:export');
   URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -126,92 +105,119 @@ async function openDialog() {
   // These cases are about the Cycle and dates: they export the PDF.
   await chooseExportOption({
     dialog,
-    setting: m.export_format_label(),
-    option: m.export_format_pdf(),
+    setting: m.export_file_label(),
+    option: m.export_file_pdf(),
   });
   return { user, dialog };
 }
 
-/** The Cycle name button, whatever Cycle it names. */
-function cycleName(dialog: HTMLElement) {
-  const prefix = m.export_choose_cycle({ cycle: '' });
-  return within(dialog).getByRole('button', {
-    name: (name) => name.startsWith(prefix),
-  });
+afterEach(() => {
+  resetClock();
+});
+
+/** Pins the Church's today (UTC in these tests). */
+function today(day: string) {
+  setTestClock({ instant: parseInstant({ value: `${day}T12:00:00Z` }) });
 }
 
-it('steps one Cycle at a time from the Schedule it came from', async () => {
-  const { user, dialog } = await openDialog();
-  const previous = within(dialog).getByRole('button', {
-    name: m.export_previous_cycle(),
-  });
-  const next = within(dialog).getByRole('button', {
-    name: m.export_next_cycle(),
-  });
+it('names the Ministry and Cycle in the header and offers no other Cycle', async () => {
+  const { dialog } = await openDialog();
 
-  expect(cycleName(dialog)).toHaveTextContent('January 2027');
-  expect(cycleName(dialog)).toHaveAccessibleName(
-    m.export_choose_cycle({ cycle: 'January 2027' }),
-  );
-  await waitFor(() => expect(next).toBeEnabled());
-  await user.click(next);
-  expect(cycleName(dialog)).toHaveTextContent('Fevereiro 2027');
-  expect(cycleName(dialog)).toHaveAccessibleName(
-    m.export_choose_cycle({ cycle: 'Fevereiro 2027' }),
-  );
-  expect(next).toBeDisabled();
-  await user.click(previous);
-  await user.click(previous);
-  expect(cycleName(dialog)).toHaveTextContent('Dezembro 2026');
+  expect(dialog).toHaveAccessibleDescription('Worship · January 2027');
   expect(
-    within(dialog).getByText(
-      m.export_whole_cycle({ span: '01/12/2026 – 31/12/2026' }),
-    ),
-  ).toBeVisible();
+    within(dialog).queryByRole('button', { name: 'Ciclo anterior' }),
+  ).toBeNull();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Próximo ciclo' }),
+  ).toBeNull();
+});
 
+it('offers only the whole Cycle or chosen dates for a past Cycle', async () => {
+  today('2027-02-01');
+  const { dialog } = await openDialog();
+
+  expect(
+    exportSetting({ dialog, setting: m.export_dates_label() }),
+  ).toHaveTextContent(
+    m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+  );
+  expect(
+    await exportOptions({ dialog, setting: m.export_dates_label() }),
+  ).toEqual([
+    m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+    m.export_pick_dates(),
+  ]);
+});
+
+it('offers only the whole Cycle or chosen dates for a future Cycle', async () => {
+  today('2026-12-31');
+  const { dialog } = await openDialog();
+
+  expect(
+    await exportOptions({ dialog, setting: m.export_dates_label() }),
+  ).toEqual([
+    m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+    m.export_pick_dates(),
+  ]);
+});
+
+it("exports from the Church's today to the Cycle end in the current Cycle", async () => {
+  today('2027-01-31');
+  const { user, dialog } = await openDialog();
+
+  expect(
+    await exportOptions({ dialog, setting: m.export_dates_label() }),
+  ).toEqual([
+    m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+    m.export_from_today(),
+    m.export_pick_dates(),
+  ]);
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_from_today(),
+  });
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_from() }),
+  ).toBeNull();
   await download({ user, dialog });
   await waitFor(() =>
-    expect(state.getScheduleExportFile).toHaveBeenLastCalledWith('m', 'dec', {
+    expect(state.getScheduleExportFile).toHaveBeenLastCalledWith('m', 'c', {
       format: 'pdf',
+      from: '2027-01-31',
+      to: '2027-01-31',
     }),
   );
 });
 
-it('lists Cycles by start year with span and "atual", and searches on the server', async () => {
+it('keeps the chosen dates inside the Cycle', async () => {
   const { user, dialog } = await openDialog();
-
-  await user.click(cycleName(dialog));
-  const list = await within(dialog).findByRole('list', {
-    name: '2027',
+  await chooseExportOption({
+    dialog,
+    setting: m.export_dates_label(),
+    option: m.export_pick_dates(),
   });
-  expect(
-    within(list)
-      .getAllByRole('button')
-      .map((option) => option.textContent),
-  ).toEqual([
-    'Fevereiro 202701/02/2027 – 28/02/2027',
-    `January 202701/01/2027 – 31/01/2027${m.export_current_cycle()}`,
-  ]);
-  expect(within(dialog).getByRole('list', { name: '2026' })).toBeVisible();
 
-  await user.type(
-    within(dialog).getByRole('searchbox', { name: m.export_search_cycles() }),
-    'fev 2026',
-  );
-  await waitFor(() =>
-    expect(state.listScheduleExportCycles).toHaveBeenLastCalledWith('m', {
-      q: 'fev 2026',
-    }),
-  );
-  await waitFor(() =>
-    expect(within(dialog).queryByRole('list', { name: '2027' })).toBeNull(),
-  );
   await user.click(
-    within(dialog).getByRole('button', { name: /1º trimestre 2026/ }),
+    within(dialog).getByRole('button', { name: m.export_from() }),
   );
-
-  expect(cycleName(dialog)).toHaveTextContent('1º trimestre 2026');
-  expect(within(dialog).queryByRole('searchbox')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: /, 1 de janeiro de 2027/ }),
+  ).toBeEnabled();
+  expect(
+    screen.getByRole('button', { name: /, 31 de janeiro de 2027/ }),
+  ).toBeEnabled();
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Choose the Month' }),
+    '11',
+  );
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Choose the Year' }),
+    '2026',
+  );
+  expect(
+    screen.getByRole('button', { name: /, 31 de dezembro de 2026/ }),
+  ).toBeDisabled();
 });
 
 it('narrows the export to dates inside the Cycle', async () => {
@@ -233,8 +239,8 @@ it('narrows the export to dates inside the Cycle', async () => {
   expect(
     await within(dialog).findByText(
       m.export_summary({
-        files: m.export_files_one(),
-        format: m.export_format_pdf(),
+        files: m.export_count_pdf_one(),
+        format: m.export_layout_columns(),
         span: '10/01/2027 – 20/01/2027',
       }),
     ),
@@ -251,44 +257,6 @@ it('narrows the export to dates inside the Cycle', async () => {
     from: '2027-01-10',
     to: '2027-01-20',
   });
-});
-
-it('resets the dates to the whole Cycle when the Cycle changes', async () => {
-  const { user, dialog } = await openDialog();
-  await chooseExportOption({
-    dialog,
-    setting: m.export_dates_label(),
-    option: m.export_pick_dates(),
-  });
-  await pickCalendarDate({
-    user,
-    trigger: within(dialog).getByRole('button', { name: m.export_from() }),
-    date: '2027-01-10',
-  });
-
-  await waitFor(() =>
-    expect(
-      within(dialog).getByRole('button', { name: m.export_previous_cycle() }),
-    ).toBeEnabled(),
-  );
-  await user.click(
-    within(dialog).getByRole('button', { name: m.export_previous_cycle() }),
-  );
-
-  expect(
-    exportSetting({ dialog, setting: m.export_dates_label() }),
-  ).toHaveTextContent(
-    m.export_whole_cycle({ span: '01/12/2026 – 31/12/2026' }),
-  );
-  expect(
-    within(dialog).queryByRole('button', { name: m.export_from() }),
-  ).toBeNull();
-  await download({ user, dialog });
-  await waitFor(() =>
-    expect(state.getScheduleExportFile).toHaveBeenLastCalledWith('m', 'dec', {
-      format: 'pdf',
-    }),
-  );
 });
 
 it('shows the server message of a refused export', async () => {

@@ -2,7 +2,8 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
-  FILE_PARAMS,
+  fileQuery,
+  perQuery,
   previewQueryOptions,
   readExportPages,
   splitQuery,
@@ -38,37 +39,59 @@ async function refusalMessage(error: unknown): Promise<string | undefined> {
 }
 
 /**
- * Every file of the export, in order: the PDF is one file holding every
- * part; images are read by page, and a split's part by part, until the
- * server answers 404 past the last.
+ * Every file of the export, or of the part with Uma por parte, in order:
+ * the PDF is one file; images are read by page until the server answers
+ * 404 past the last.
  */
 async function readExportFiles({
   ministryId,
   cycleId,
   format,
+  layout,
+  names,
   range,
   split,
+  per,
+  part,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
-  const cuts = splitQuery({ split });
+  const query = {
+    ...fileQuery({ format, layout, names }),
+    ...range,
+    ...splitQuery({ split }),
+    ...perQuery({ per, part }),
+  };
   if (format === 'pdf') {
-    const file = await exportApi.getScheduleExportFile(ministryId, cycleId, {
-      ...FILE_PARAMS[format],
-      ...range,
-      ...cuts,
-    });
-    return [{ blob: file, number: 1 }];
+    const pdf = await exportApi.getScheduleExportFile(
+      ministryId,
+      cycleId,
+      query,
+    );
+    return [{ blob: pdf, number: 1 }];
   }
   return readExportPages({
-    byPart: split.length > 0,
-    read: ({ page, part }) =>
-      exportApi.getScheduleExportFile(ministryId, cycleId, {
-        ...FILE_PARAMS[format],
-        page,
-        ...range,
-        ...cuts,
-        ...(part ? { part } : {}),
-      }),
+    read: ({ page }) =>
+      exportApi.getScheduleExportFile(ministryId, cycleId, { ...query, page }),
   });
+}
+
+/**
+ * The files of these settings, read once and kept while the dialog is open:
+ * the footer's prefetch and Baixar todas as partes share them.
+ */
+export function exportFilesQueryOptions(settings: ScheduleExportSettings) {
+  return {
+    queryKey: ['schedule-export-files', settings],
+    queryFn: async () => {
+      try {
+        return await readExportFiles(settings);
+      } catch (error) {
+        const message = await refusalMessage(error);
+        throw new Error(message ?? m.export_download_failed());
+      }
+    },
+    // Kept while the dialog is open, like the preview it follows.
+    staleTime: Number.POSITIVE_INFINITY,
+  };
 }
 
 /**
@@ -83,15 +106,7 @@ export function useScheduleExportFiles({
   const preview = useQuery({ ...previewQueryOptions(settings), enabled });
   const previewSettled = preview.isSuccess && !preview.isPlaceholderData;
   return useQuery({
-    queryKey: ['schedule-export-files', settings],
-    queryFn: async () => {
-      try {
-        return await readExportFiles(settings);
-      } catch (error) {
-        const message = await refusalMessage(error);
-        throw new Error(message ?? m.export_download_failed());
-      }
-    },
+    ...exportFilesQueryOptions(settings),
     enabled: enabled && previewSettled,
   });
 }

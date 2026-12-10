@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
+import { unzipSync } from 'fflate';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readWorkbook, sheetValues } from './read-workbook';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
@@ -11,8 +12,10 @@ import type {
   GetScheduleExportData200PartsItemGroupsItemEventsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
+import { answerDownload } from '@/tests/features/scheduling/components/prepare/schedule-export-downloads';
 import {
   chooseExportOption,
+  choosePer,
   chooseSplits,
 } from '@/tests/features/scheduling/components/prepare/schedule-export-settings';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
@@ -145,6 +148,7 @@ function part(
     singleSector: null,
     singleRole: null,
     groups: [],
+    services: [],
     ...fields,
   };
 }
@@ -186,9 +190,9 @@ const notFound = new AxiosError('Not Found', '404', undefined, undefined, {
 } as never);
 
 /** One page, then 404: how the server ends a read by page. */
-function onePage(blob: Blob) {
+function onePage(body: unknown) {
   return (_ministryId: string, _cycleId: string, params: { page?: number }) =>
-    (params.page ?? 1) <= 1 ? Promise.resolve(blob) : Promise.reject(notFound);
+    (params.page ?? 1) <= 1 ? Promise.resolve(body) : Promise.reject(notFound);
 }
 
 function withData(data: GetScheduleExportData200) {
@@ -209,7 +213,7 @@ beforeEach(() => {
   });
   withData(EXPORT_DATA);
   state.getScheduleExportPreview.mockImplementation(
-    onePage(new Blob(['<svg/>'], { type: 'image/svg+xml' })),
+    onePage({ svg: '<svg/>', imageCount: 1 }),
   );
   state.getScheduleExportFile.mockImplementation(onePage(new Blob(['pdf'])));
   Object.defineProperty(window.navigator, 'onLine', {
@@ -245,8 +249,8 @@ async function openExcel() {
   const dialog = screen.getByRole('dialog', { name: m.export_dialog_title() });
   await chooseExportOption({
     dialog,
-    setting: m.export_format_label(),
-    option: 'Planilha Excel',
+    setting: m.export_file_label(),
+    option: m.export_file_excel(),
   });
   return dialog;
 }
@@ -254,14 +258,18 @@ async function openExcel() {
 interface DownloadInput {
   dialog: HTMLElement;
   split?: string;
+  /** Baixar, or Baixar esta parte with Uma por parte. */
+  button?: string;
 }
 
 /** Picks the split, downloads, and reads the one workbook back. */
-async function downloadWorkbook({ dialog, split }: DownloadInput) {
+async function downloadWorkbook({
+  dialog,
+  split,
+  button = m.export_download(),
+}: DownloadInput) {
   if (split) await chooseSplits({ dialog, splits: [split] });
-  const download = within(dialog).getByRole('button', {
-    name: m.export_download(),
-  });
+  const download = within(dialog).getByRole('button', { name: button });
   await waitFor(() => expect(download).toBeEnabled());
   fireEvent.click(download);
   await waitFor(() => expect(downloads).toHaveLength(1));
@@ -563,6 +571,142 @@ it('names one sheet per part, weeks as "Semana", without banned characters, at m
     'Sala 12 A (2)',
     'Outros',
   ]);
+});
+
+const JAN_WEEK = { from: '2027-01-04', to: '2027-01-10' };
+const JAN_WEEK_TWO = { from: '2027-01-11', to: '2027-01-17' };
+
+/** Setor, then Semana: each part named after both cuts. */
+function sectorWeekPart(
+  sector: string,
+  week: typeof JAN_WEEK,
+  event: ExportEvent,
+) {
+  return part({
+    kind: 'week',
+    week,
+    path: [
+      { kind: 'sector', name: sector, week: null },
+      { kind: 'week', name: null, week },
+    ],
+    singleSector: sector,
+    groups: list(event),
+  });
+}
+
+it('gives one sheet per combined part, named after both its cuts', async () => {
+  withData({
+    ...EXPORT_DATA,
+    parts: [
+      sectorWeekPart('Berçário', JAN_WEEK, SUNDAY),
+      sectorWeekPart('Berçário', JAN_WEEK_TWO, NO_SERVICE),
+      sectorWeekPart('Maternal', JAN_WEEK, SUNDAY),
+    ],
+  });
+  const dialog = await openExcel();
+  await chooseSplits({
+    dialog,
+    splits: [m.export_split_sector(), m.export_split_week()],
+  });
+
+  const { name, sheets } = await downloadWorkbook({ dialog });
+
+  expect(name).toBe('Escala - Worship - January 2027.xlsx');
+  expect(sheets.map((sheet) => sheet.name)).toEqual([
+    'Berçário · Semana 04–10 jan',
+    'Berçário · Semana 11–17 jan',
+    'Maternal · Semana 04–10 jan',
+  ]);
+});
+
+it('with Uma por parte, downloads one workbook per part, each with its one sheet', async () => {
+  withData({
+    ...EXPORT_DATA,
+    parts: [
+      part({ kind: 'week', week: JAN_WEEK, groups: list(SUNDAY) }),
+      part({ kind: 'week', week: JAN_WEEK_TWO, groups: list(NO_SERVICE) }),
+    ],
+  });
+  const dialog = await openExcel();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+
+  const first = await downloadWorkbook({
+    dialog,
+    button: m.export_download_part(),
+  });
+  expect(first.name).toBe(
+    'Escala - Worship - January 2027 - Semana 04–10 jan.xlsx',
+  );
+  expect(first.sheets.map((sheet) => sheet.name)).toEqual(['Semana 04–10 jan']);
+  const [firstSheet] = first.sheets;
+  expect(firstSheet && sheetValues(firstSheet).flat()).toContain('Carla Dias');
+
+  // Baixar closes the dialog: the next part is another export.
+  downloads.length = 0;
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: m.export_dialog_title() }),
+    ).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: m.export_open() }));
+  await waitForDialogFocus();
+  const reopened = screen.getByRole('dialog', {
+    name: m.export_dialog_title(),
+  });
+  await chooseSplits({ dialog: reopened, splits: [m.export_split_week()] });
+  await choosePer({ dialog: reopened, option: m.export_per_part() });
+  fireEvent.click(
+    within(
+      within(reopened).getByRole('group', { name: m.export_parts_label() }),
+    ).getByRole('button', { name: 'Semana 11–17 jan' }),
+  );
+  const second = await downloadWorkbook({
+    dialog: reopened,
+    button: m.export_download_part(),
+  });
+  expect(second.name).toBe(
+    'Escala - Worship - January 2027 - Semana 11–17 jan.xlsx',
+  );
+  expect(second.sheets.map((sheet) => sheet.name)).toEqual([
+    'Semana 11–17 jan',
+  ]);
+});
+
+it('with Uma por parte, Baixar todas as partes zips one workbook per part, each with its one sheet', async () => {
+  withData({
+    ...EXPORT_DATA,
+    parts: [
+      part({ kind: 'week', week: JAN_WEEK, groups: list(SUNDAY) }),
+      part({ kind: 'week', week: JAN_WEEK_TWO, groups: list(NO_SERVICE) }),
+    ],
+  });
+  const dialog = await openExcel();
+  await chooseSplits({ dialog, splits: [m.export_split_week()] });
+  await choosePer({ dialog, option: m.export_per_part() });
+  const all = within(dialog).getByRole('button', {
+    name: m.export_download_all_parts(),
+  });
+  await waitFor(() => expect(all).toBeEnabled());
+  fireEvent.click(all);
+  await answerDownload({ count: 2, option: m.export_download_zip() });
+
+  await waitFor(() => expect(downloads).toHaveLength(1));
+  const [saved] = downloads;
+  expect(saved?.name).toBe('Escala - Worship - January 2027.zip');
+  const zipped = unzipSync(
+    new Uint8Array(await (saved as { file: File }).file.arrayBuffer()),
+  );
+  expect(Object.keys(zipped)).toEqual([
+    'Escala - Worship - January 2027 - Semana 04–10 jan.xlsx',
+    'Escala - Worship - January 2027 - Semana 11–17 jan.xlsx',
+  ]);
+  const sheets = await Promise.all(
+    Object.values(zipped).map(async (bytes) =>
+      (await readWorkbook(new Blob([bytes]))).map((sheet) => sheet.name),
+    ),
+  );
+  expect(sheets).toEqual([['Semana 04–10 jan'], ['Semana 11–17 jan']]);
 });
 
 it('never starts or ends a sheet name with an apostrophe, which Excel refuses', async () => {

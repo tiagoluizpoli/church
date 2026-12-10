@@ -10256,78 +10256,22 @@ export type GetParticipationCompletion503 = {
   message: string;
 };
 
-export type ListScheduleExportCyclesParams = {
-  /** @maxLength 100 */
-  q?: string;
-};
-
-export type ListScheduleExportCycles200CyclesItem = {
-  id: string;
-  name: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
-  startDate: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
-  endDate: string;
-  isCurrent: boolean;
-};
-
-export type ListScheduleExportCycles200 = {
-  cycles: ListScheduleExportCycles200CyclesItem[];
-};
-
-export type ListScheduleExportCycles401 = {
-  error: string;
-  message: string;
-};
-
-export type ListScheduleExportCycles403 = {
-  error: string;
-  message: string;
-};
-
-export type ListScheduleExportCycles404 = {
-  error: string;
-  message: string;
-};
-
-export type ListScheduleExportCycles409 = {
-  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
-  message: string;
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type ListScheduleExportCycles422 = {
-  error: 'VALIDATION_ERROR';
-  message: string;
-  issues: unknown[];
-} | {
-  error: string;
-  message: string;
-  [key: string]: unknown;
-};
-
-export type ListScheduleExportCycles503Error = typeof ListScheduleExportCycles503Error[keyof typeof ListScheduleExportCycles503Error];
-
-
-export const ListScheduleExportCycles503Error = {
-  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
-} as const;
-
-export type ListScheduleExportCycles503 = {
-  error: ListScheduleExportCycles503Error;
-  message: string;
-};
-
 export type GetScheduleExportDataParams = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
+  names?: GetScheduleExportDataNames;
   split?: string;
 };
+
+export type GetScheduleExportDataNames = typeof GetScheduleExportDataNames[keyof typeof GetScheduleExportDataNames];
+
+
+export const GetScheduleExportDataNames = {
+  full: 'full',
+  short: 'short',
+} as const;
 
 export type GetScheduleExportData200Ministry = {
   name: string;
@@ -10461,6 +10405,50 @@ export type GetScheduleExportData200PartsItemGroupsItem = {
   events: GetScheduleExportData200PartsItemGroupsItemEventsItem[];
 };
 
+export type GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItemPeopleItem = {
+  /** @nullable */
+  name: string | null;
+  role: string;
+};
+
+export type GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItem = {
+  name: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  paletteIndex: number;
+  people: GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItemPeopleItem[];
+};
+
+export type GetScheduleExportData200PartsItemServicesItemShiftsItem = {
+  /** @nullable */
+  label: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  day: string | null;
+  startTime: string;
+  endTime: string;
+  sectors: GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItem[];
+};
+
+export type GetScheduleExportData200PartsItemServicesItem = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDay: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  endDay: string;
+  title: string;
+  oneOff: boolean;
+  cancelled: boolean;
+  /** @nullable */
+  startTime: string | null;
+  /** @nullable */
+  endTime: string | null;
+  shifts: GetScheduleExportData200PartsItemServicesItemShiftsItem[];
+};
+
 export type GetScheduleExportData200PartsItem = {
   kind: GetScheduleExportData200PartsItemKind;
   /** @nullable */
@@ -10473,6 +10461,7 @@ export type GetScheduleExportData200PartsItem = {
   /** @nullable */
   singleRole: string | null;
   groups: GetScheduleExportData200PartsItemGroupsItem[];
+  services: GetScheduleExportData200PartsItemServicesItem[];
 };
 
 export type GetScheduleExportData200 = {
@@ -10544,9 +10533,11 @@ export type GetScheduleExportFileParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
+  names?: GetScheduleExportFileNames;
   split?: string;
   format: GetScheduleExportFileFormat;
   layout?: GetScheduleExportFileLayout;
+  per?: GetScheduleExportFilePer;
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -10558,6 +10549,14 @@ export type GetScheduleExportFileParams = {
    */
   page?: number;
 };
+
+export type GetScheduleExportFileNames = typeof GetScheduleExportFileNames[keyof typeof GetScheduleExportFileNames];
+
+
+export const GetScheduleExportFileNames = {
+  full: 'full',
+  short: 'short',
+} as const;
 
 export type GetScheduleExportFileFormat = typeof GetScheduleExportFileFormat[keyof typeof GetScheduleExportFileFormat];
 
@@ -10571,8 +10570,18 @@ export type GetScheduleExportFileLayout = typeof GetScheduleExportFileLayout[key
 
 
 export const GetScheduleExportFileLayout = {
-  grid: 'grid',
-  cards: 'cards',
+  columns: 'columns',
+  rows: 'rows',
+  wall: 'wall',
+  phone: 'phone',
+} as const;
+
+export type GetScheduleExportFilePer = typeof GetScheduleExportFilePer[keyof typeof GetScheduleExportFilePer];
+
+
+export const GetScheduleExportFilePer = {
+  export: 'export',
+  part: 'part',
 } as const;
 
 export type GetScheduleExportFile400 = {
@@ -10630,9 +10639,11 @@ export type GetScheduleExportPreviewParams = {
   from?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   to?: string;
+  names?: GetScheduleExportPreviewNames;
   split?: string;
   format: GetScheduleExportPreviewFormat;
   layout?: GetScheduleExportPreviewLayout;
+  per?: GetScheduleExportPreviewPer;
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -10644,6 +10655,14 @@ export type GetScheduleExportPreviewParams = {
    */
   page?: number;
 };
+
+export type GetScheduleExportPreviewNames = typeof GetScheduleExportPreviewNames[keyof typeof GetScheduleExportPreviewNames];
+
+
+export const GetScheduleExportPreviewNames = {
+  full: 'full',
+  short: 'short',
+} as const;
 
 export type GetScheduleExportPreviewFormat = typeof GetScheduleExportPreviewFormat[keyof typeof GetScheduleExportPreviewFormat];
 
@@ -10657,9 +10676,30 @@ export type GetScheduleExportPreviewLayout = typeof GetScheduleExportPreviewLayo
 
 
 export const GetScheduleExportPreviewLayout = {
-  grid: 'grid',
-  cards: 'cards',
+  columns: 'columns',
+  rows: 'rows',
+  wall: 'wall',
+  phone: 'phone',
 } as const;
+
+export type GetScheduleExportPreviewPer = typeof GetScheduleExportPreviewPer[keyof typeof GetScheduleExportPreviewPer];
+
+
+export const GetScheduleExportPreviewPer = {
+  export: 'export',
+  part: 'part',
+} as const;
+
+export type GetScheduleExportPreview200 = {
+  /** The page as an SVG document */
+  svg: string;
+  /**
+     * The export's images: every part's, as many as the PDF's pages
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  imageCount: number;
+};
 
 export type GetScheduleExportPreview400 = {
   error: string;

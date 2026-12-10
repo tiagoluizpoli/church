@@ -23612,190 +23612,6 @@ paths:
                   - error
                   - message
                 additionalProperties: false
-  /api/v1/export/ministries/{ministryId}/cycles:
-    get:
-      operationId: listScheduleExportCycles
-      summary: The Cycles a Ministry has a Schedule in
-      tags:
-        - export
-      description: Newest first, for the export's Cycle picker; `isCurrent` marks the
-        one running on the Church's today. `q` keeps the Cycles where every word
-        is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month
-        covered with its year, in the locale-cookie language, ignoring case and
-        accents. For the Ministry's leaders and ChurchAdmins.
-      parameters:
-        - schema:
-            type: string
-            maxLength: 100
-          in: query
-          name: q
-          required: false
-        - schema:
-            type: string
-            format: uuid
-            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-          in: path
-          name: ministryId
-          required: true
-      responses:
-        "200":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  cycles:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                        name:
-                          type: string
-                        startDate:
-                          type: string
-                          format: date
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        endDate:
-                          type: string
-                          format: date
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        isCurrent:
-                          type: boolean
-                      required:
-                        - id
-                        - name
-                        - startDate
-                        - endDate
-                        - isCurrent
-                      additionalProperties: false
-                required:
-                  - cycles
-                additionalProperties: false
-        "401":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
-        "403":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
-        "404":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
-        "409":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - ACTIVE_CHURCH_SELECTION_REQUIRED
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
-        "422":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - VALIDATION_ERROR
-                      message:
-                        type: string
-                      issues:
-                        type: array
-                        items: {}
-                    required:
-                      - error
-                      - message
-                      - issues
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
-        "503":
-          description: Default Response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error:
-                    type: string
-                    enum:
-                      - SERVICE_UNAVAILABLE
-                  message:
-                    type: string
-                required:
-                  - error
-                  - message
-                additionalProperties: false
   /api/v1/export/ministries/{ministryId}/cycles/{cycleId}/data:
     get:
       operationId: getScheduleExportData
@@ -23806,17 +23622,18 @@ paths:
         its Church-local start day), as one ordered tree of facts (parts →
         Events → time blocks → Shifts → Sectors → people), Church-local days and
         HH:mm times, with the draft, unsent-changes, single Sector/Role and
-        duplicate-name facts. `split` gives the parts in order: `none`, or
-        comma-separated cuts in priority order (`group,sector`), each part cut
-        again by the next and carrying its cuts as `path`; Event groups as saved
-        with the catch-all last, Monday-to-Sunday weeks kept inside the range by
-        date, Sectors or Roles alphabetical, each holding only its own spots.
-        Only Events and blocks the Ministry serves; hidden cancelled scopes are
-        left out. Never ready-made text. For the Ministry's leaders and
-        ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND` when the Ministry has no
-        Schedule in the Cycle; 400 `INVALID_DATE_RANGE` when `from` is after
-        `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either reaches past the
-        Cycle."
+        duplicate-name facts. `split` gives the parts in order: `none`, or one
+        or two comma-separated cuts in priority order (`group,sector`), each
+        part of the first cut again by the second and carrying its cuts as
+        `path`, a combination with no services left out; a third cut is 422;
+        Event groups as saved with the catch-all last, Monday-to-Sunday weeks
+        kept inside the range by date, Sectors or Roles alphabetical, each
+        holding only its own spots. Only Events and blocks the Ministry serves;
+        hidden cancelled scopes are left out. Never ready-made text. For the
+        Ministry's leaders and ChurchAdmins; 404 `EXPORT_SCHEDULE_NOT_FOUND`
+        when the Ministry has no Schedule in the Cycle; 400 `INVALID_DATE_RANGE`
+        when `from` is after `to`; 422 `EXPORT_RANGE_OUTSIDE_CYCLE` when either
+        reaches past the Cycle."
       parameters:
         - schema:
             type: string
@@ -23831,6 +23648,15 @@ paths:
             pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
           in: query
           name: to
+          required: false
+        - schema:
+            default: full
+            type: string
+            enum:
+              - full
+              - short
+          in: query
+          name: names
           required: false
         - schema:
             default: none
@@ -24105,6 +23931,95 @@ paths:
                               - name
                               - events
                             additionalProperties: false
+                        services:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              startDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              endDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              title:
+                                type: string
+                              oneOff:
+                                type: boolean
+                              cancelled:
+                                type: boolean
+                              startTime:
+                                nullable: true
+                                type: string
+                              endTime:
+                                nullable: true
+                                type: string
+                              shifts:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    label:
+                                      nullable: true
+                                      type: string
+                                    day:
+                                      nullable: true
+                                      type: string
+                                      format: date
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                    startTime:
+                                      type: string
+                                    endTime:
+                                      type: string
+                                    sectors:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          name:
+                                            type: string
+                                          paletteIndex:
+                                            type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          people:
+                                            type: array
+                                            items:
+                                              type: object
+                                              properties:
+                                                name:
+                                                  nullable: true
+                                                  type: string
+                                                role:
+                                                  type: string
+                                              required:
+                                                - name
+                                                - role
+                                              additionalProperties: false
+                                        required:
+                                          - name
+                                          - paletteIndex
+                                          - people
+                                        additionalProperties: false
+                                  required:
+                                    - label
+                                    - day
+                                    - startTime
+                                    - endTime
+                                    - sectors
+                                  additionalProperties: false
+                            required:
+                              - startDay
+                              - endDay
+                              - title
+                              - oneOff
+                              - cancelled
+                              - startTime
+                              - endTime
+                              - shifts
+                            additionalProperties: false
                       required:
                         - kind
                         - name
@@ -24113,6 +24028,7 @@ paths:
                         - singleSector
                         - singleRole
                         - groups
+                        - services
                       additionalProperties: false
                 required:
                   - ministry
@@ -24268,18 +24184,23 @@ paths:
       summary: Download a Ministry's Schedule for one Cycle
       tags:
         - export
-      description: "The Cycle or its `from`/`to` days as an A4 landscape text PDF
-        table (`pdf`, whatever the layout), every `split` part running on below
-        the last, the repeating bar of each table naming its part; one part's
-        (the 1-based `part`) whole grid in one PNG never cut by size (`png`); or
-        with `layout=cards` the part's card image `page`: 1080 px wide, cut at
-        most 1600 px tall only between cards, a taller card being an image of
-        its own. Fixed text in the locale-cookie language, named \"Escala -
-        <Ministry> - <Cycle>\", plus \" - <part>\" for a PNG of a split and \" -
-        parte N de M\" when the part's cards make several images. `page` is
-        1-based, default 1; the PDF is one file. 404 past the last part or page,
-        so a client reads every file in order until then. Same access, range,
-        split and errors as the data."
+      description: 'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em
+        colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape
+        images; `wall`, Mural de cartões: the same images, one card per service
+        5 across, a card taller than an image cut by Shift and then Sectors;
+        `phone`, Cartões para celular: 1080 px wide portrait images at most 1600
+        px tall, one card per service, a card too tall for one image cut by
+        Shift and then by Sectors): as one text PDF whose pages are the images
+        (`pdf`), or its image `page` (`png`). With `per=export` (Uma exportação,
+        the default) the file holds every `split` part, each starting a fresh
+        image named in its header, and "n / total" counts the whole export; with
+        `per=part` (Uma por parte) it holds only the 1-based `part`, with its
+        own count. Fixed text in the locale-cookie language, named "Escala -
+        <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" with
+        `per=part` on a split ("a · b" for two cuts) and " - parte N de M" when
+        the image is one of several. `page` is 1-based, default 1; the PDF is
+        one file. 404 past the last part or page, so a client reads every file
+        in order until then. Same access, range, split and errors as the data.'
       parameters:
         - schema:
             type: string
@@ -24296,6 +24217,15 @@ paths:
           name: to
           required: false
         - schema:
+            default: full
+            type: string
+            enum:
+              - full
+              - short
+          in: query
+          name: names
+          required: false
+        - schema:
             default: none
             type: string
           in: query
@@ -24310,13 +24240,24 @@ paths:
           name: format
           required: true
         - schema:
-            default: grid
+            default: columns
             type: string
             enum:
-              - grid
-              - cards
+              - columns
+              - rows
+              - wall
+              - phone
           in: query
           name: layout
+          required: false
+        - schema:
+            default: export
+            type: string
+            enum:
+              - export
+              - part
+          in: query
+          name: per
           required: false
         - schema:
             default: 1
@@ -24500,13 +24441,14 @@ paths:
       summary: One SVG page of a Ministry's Schedule export
       tags:
         - export
-      description: "Page `page` of the file `format` and `layout` name, for the Cycle
-        or its `from`/`to` days and `split`, rendered as SVG from the same
-        template and payload as the file: an A4 page of the PDF, its pages
-        running through every part, the one page of the table image of `part`,
-        or card image `page` of `part`. Fixed text in the locale-cookie
-        language. 404 past the last page or part; otherwise the same access,
-        range and errors as the data."
+      description: "As `svg`, image `page` of the file `format`, `layout`, `per` and
+        `part` name, for the Cycle or its `from`/`to` days and `split`, rendered
+        as SVG from the same template and payload as the file; the PDF's pages
+        are the same images. Fixed text in the locale-cookie language.
+        `imageCount` is how many images the file makes, as many as the PDF's
+        pages: every part's with `per=export`, the part's own with `per=part`.
+        404 past the last page or part; otherwise the same access, range and
+        errors as the data."
       parameters:
         - schema:
             type: string
@@ -24523,6 +24465,15 @@ paths:
           name: to
           required: false
         - schema:
+            default: full
+            type: string
+            enum:
+              - full
+              - short
+          in: query
+          name: names
+          required: false
+        - schema:
             default: none
             type: string
           in: query
@@ -24537,13 +24488,24 @@ paths:
           name: format
           required: true
         - schema:
-            default: grid
+            default: columns
             type: string
             enum:
-              - grid
-              - cards
+              - columns
+              - rows
+              - wall
+              - phone
           in: query
           name: layout
+          required: false
+        - schema:
+            default: export
+            type: string
+            enum:
+              - export
+              - part
+          in: query
+          name: per
           required: false
         - schema:
             default: 1
@@ -24577,13 +24539,24 @@ paths:
           required: true
       responses:
         "200":
-          description: One SVG page
+          description: Default Response
           content:
             application/json:
               schema:
-                type: string
-                format: binary
-                description: One SVG page
+                type: object
+                properties:
+                  svg:
+                    type: string
+                    description: The page as an SVG document
+                  imageCount:
+                    type: integer
+                    minimum: 1
+                    maximum: 9007199254740991
+                    description: "The export's images: every part's, as many as the PDF's pages"
+                required:
+                  - svg
+                  - imageCount
+                additionalProperties: false
         "400":
           description: Default Response
           content:

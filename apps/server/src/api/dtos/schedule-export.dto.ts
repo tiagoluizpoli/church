@@ -36,6 +36,21 @@ const eventSchema = z.object({
   timeBlocks: z.array(timeBlockSchema),
 });
 
+/** An Event's time block, or a cancelled Event as a whole: what a layout draws. */
+const serviceSchema = z.object({
+  startDay: calendarDaySchema,
+  endDay: calendarDaySchema,
+  title: z.string(),
+  /** The whole export uses the title once: the service is named by it. */
+  oneOff: z.boolean(),
+  cancelled: z.boolean(),
+  /** `HH:mm` of the block's first Shift; null when cancelled. */
+  startTime: z.string().nullable(),
+  /** `HH:mm` of the block's last Shift; null when cancelled. */
+  endTime: z.string().nullable(),
+  shifts: z.array(shiftSchema),
+});
+
 /** `list` without Event groups; else each `group` in order, then the `catchAll`. */
 const groupSchema = z.object({
   kind: z.enum(['list', 'group', 'catchAll']),
@@ -80,6 +95,8 @@ const partSchema = z.object({
   singleSector: z.string().nullable(),
   singleRole: z.string().nullable(),
   groups: z.array(groupSchema),
+  /** The groups' services in date and time order, whatever their group. */
+  services: z.array(serviceSchema),
 });
 
 export const scheduleExportDataSchema = z.object({
@@ -109,9 +126,15 @@ export const scheduleExportFileSchema = binarySchema.describe(
   'The PDF or one PNG image',
 );
 
-/** One SVG page. */
-export const scheduleExportPreviewSchema =
-  binarySchema.describe('One SVG page');
+/** One SVG page and how many images the export makes. */
+export const scheduleExportPreviewSchema = z.object({
+  svg: z.string().describe('The page as an SVG document'),
+  imageCount: z
+    .number()
+    .int()
+    .min(1)
+    .describe("The export's images: every part's, as many as the PDF's pages"),
+});
 
 /** Every route under `/export/ministries/:ministryId/cycles/:cycleId`. */
 export const scheduleExportParamsSchema = ministryParamsSchema.extend({
@@ -120,14 +143,23 @@ export const scheduleExportParamsSchema = ministryParamsSchema.extend({
 
 const exportFormatSchema = z.enum(['pdf', 'png']);
 
+/** Separar's levels: a cut, and each of its parts cut once more. */
+const MAX_SPLIT_CUTS = 2;
+
 /**
  * Inclusive Church-local days inside the Cycle (an Event belongs by its start
- * day) and Separar: `none` for one part, or comma-separated cuts in priority
- * order (`group,sector`): each part of a cut is cut again by the next.
+ * day) and Separar: `none` for one part, or up to two comma-separated cuts in
+ * priority order (`group,sector`): each part of the first is cut again by the
+ * second.
  */
 export const scheduleExportRangeQuerySchema = z.object({
   from: calendarDaySchema.optional(),
   to: calendarDaySchema.optional(),
+  /**
+   * `full` (default) or `short`: each person's first and last word, except
+   * people who would read the same as someone else in the export.
+   */
+  names: z.enum(['full', 'short']).default('full'),
   split: z
     .string()
     .default('none')
@@ -135,59 +167,57 @@ export const scheduleExportRangeQuerySchema = z.object({
     .pipe(
       z
         .array(splitBySchema)
+        .max(MAX_SPLIT_CUTS)
         .refine((cuts) => new Set(cuts).size === cuts.length, {
           message: 'Each cut once.',
         }),
     ),
 });
 
-/** `cards`: the card images (PNG only); `grid`: the table. The PDF is always the table. */
-const exportLayoutSchema = z.enum(['grid', 'cards']).default('grid');
+/**
+ * How the images and the PDF's pages look: `columns` (Datas em colunas, the
+ * default), `rows` (Datas em linhas), `wall` (Mural de cartões) or `phone`
+ * (Cartões para celular).
+ */
+const exportLayoutSchema = z
+  .enum(['columns', 'rows', 'wall', 'phone'])
+  .default('columns');
 
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);
-/** 1-based part of a split export's image; past the last part is 404. */
+/**
+ * What one export is once split: `export` (Uma exportação, the default) is
+ * every part, each starting a fresh image, the images numbered through the
+ * whole export; `part` (Uma por parte) is the 1-based `part` alone, with its
+ * own images, PDF and name.
+ */
+const exportPerSchema = z.enum(['export', 'part']).default('export');
+/** 1-based part with `per=part`; the single export is its one part. Past the last is 404. */
 const partQuerySchema = z.coerce.number().int().min(1).default(1);
 
 export const scheduleExportFileQuerySchema =
   scheduleExportRangeQuerySchema.extend({
     format: exportFormatSchema,
     layout: exportLayoutSchema,
-    /** The image's part; the PDF holds every part. */
+    per: exportPerSchema,
     part: partQuerySchema,
-    /** 1-based image of the part: one per 1600 px cut of the cards, one for the table; the PDF is one file. */
+    /** 1-based image of the export or, with `per=part`, of its part; the PDF is one file. */
     page: exportPageSchema,
   });
 
 export const scheduleExportPreviewQuerySchema =
   scheduleExportRangeQuerySchema.extend({
-    /** The file this previews: the A4 PDF pages, the table image or the card images. */
+    /** The file this previews: its pages are the same images either way. */
     format: exportFormatSchema,
     layout: exportLayoutSchema,
-    /** The image's part; the PDF's pages run through every part. */
+    per: exportPerSchema,
     part: partQuerySchema,
     page: exportPageSchema,
   });
 
-export const scheduleExportCyclesQuerySchema = z.object({
-  /** Words each found in the name, a date or a month covered, ignoring case and accents. */
-  q: z.string().trim().max(100).optional(),
-});
-
-export const scheduleExportCyclesSchema = z.object({
-  cycles: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      startDate: calendarDaySchema,
-      endDate: calendarDaySchema,
-      /** The Church's today falls inside it. */
-      isCurrent: z.boolean(),
-    }),
-  ),
-});
-
 export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
+
+export type ScheduleExportPer = z.infer<typeof exportPerSchema>;
 
 export type ScheduleExportRangeQuery = z.infer<
   typeof scheduleExportRangeQuerySchema

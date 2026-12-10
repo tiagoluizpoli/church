@@ -14,6 +14,8 @@ import type {
   EventTemplateIdsInput,
   ExportSinglesInput,
   GroupScheduleExportEventsInput,
+  OneOffTitlesInput,
+  PartServicesInput,
   RowCut,
   RowsByInput,
   ScheduleExportSingles,
@@ -28,6 +30,7 @@ import type {
   ScheduleExportPart,
   ScheduleExportRange,
   ScheduleExportSector,
+  ScheduleExportService,
   ScheduleExportShift,
   ScheduleExportTimeBlock,
 } from '@/domain/contracts/application/schedule-export-reader';
@@ -223,6 +226,73 @@ function exportSingles({ events }: ExportSinglesInput): ScheduleExportSingles {
   };
 }
 
+/** Titles exactly one Event of the rows has: those Events are one-offs. */
+export function oneOffTitles({ rows }: OneOffTitlesInput): Set<string> {
+  const eventsByTitle = new Map<string, Set<string>>();
+  for (const { eventId, eventTitle } of rows) {
+    const eventIds = eventsByTitle.get(eventTitle) ?? new Set<string>();
+    eventIds.add(eventId);
+    eventsByTitle.set(eventTitle, eventIds);
+  }
+  return new Set(
+    [...eventsByTitle]
+      .filter(([, eventIds]) => eventIds.size === 1)
+      .map(([title]) => title),
+  );
+}
+
+/**
+ * The Events' services in date and time order, whatever their Event group.
+ * Sorted here, not in SQL: a service's place is its Event's start day and its
+ * block's first Shift, and a cancelled block, which has no times, keeps its
+ * place after the block before it. The sort is stable, so services of one
+ * day and time keep the rows' order.
+ */
+function partServices({
+  events,
+  oneOffTitles: oneOff,
+}: PartServicesInput): ScheduleExportService[] {
+  const keyed: [string, ScheduleExportService][] = [];
+  for (const exported of events) {
+    const { startDay, endDay, title } = exported;
+    const base = { startDay, endDay, title, oneOff: oneOff.has(title) };
+    const cancelled = {
+      ...base,
+      cancelled: true,
+      startTime: null,
+      endTime: null,
+      shifts: [],
+    };
+    if (exported.cancelled || exported.timeBlocks.length === 0) {
+      keyed.push([`${startDay} `, cancelled]);
+      continue;
+    }
+    let key = '';
+    for (const { shifts } of exported.timeBlocks) {
+      const [first] = shifts;
+      const last = shifts.at(-1);
+      if (!first || !last) {
+        keyed.push([`${startDay} ${key}`, cancelled]);
+        continue;
+      }
+      key = first.startTime;
+      keyed.push([
+        `${startDay} ${key}`,
+        {
+          ...base,
+          cancelled: false,
+          startTime: first.startTime,
+          endTime: last.endTime,
+          shifts,
+        },
+      ]);
+    }
+  }
+  return keyed
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([, service]) => service);
+}
+
 /**
  * One part from its rows: its Events, sorted into the Event groups. A Sector
  * or Role cut on its way states that Sector or Role as the part's single one.
@@ -232,7 +302,7 @@ export function buildPart({
   context,
   path = [],
 }: BuildScheduleExportPartInput): ScheduleExportPart {
-  const { setup, ...eventsContext } = context;
+  const { setup, oneOffTitles: oneOff, ...eventsContext } = context;
   const events = buildEvents({ rows, ...eventsContext });
   const last = path.at(-1);
   const singles = exportSingles({ events });
@@ -251,6 +321,7 @@ export function buildPart({
       templateIds: eventTemplateIds({ rows }),
       setup,
     }),
+    services: partServices({ events, oneOffTitles: oneOff }),
   };
 }
 

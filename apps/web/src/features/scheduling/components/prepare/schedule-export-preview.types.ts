@@ -1,7 +1,22 @@
-import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  GetScheduleExportData200PartsItemPathItemKind,
+  GetScheduleExportPreviewPer,
+} from '@/infrastructure/api/churchAPI.schemas';
 
-/** Formato: the card images, the PDF table or the table image. */
-export type ExportFormat = 'cards' | 'pdf' | 'png';
+/** Arquivo: the file the server renders, images or one PDF of them. */
+export type ExportFormat = 'pdf' | 'png';
+
+/** Layout: how the images and the PDF's pages look. */
+export type ExportLayout = 'columns' | 'rows' | 'wall' | 'phone';
+
+/** Nomes: as registered, or first and last name. */
+export type ExportNames = 'full' | 'short';
+
+export interface FileQueryInput {
+  format: ExportFormat;
+  layout: ExportLayout;
+  names: ExportNames;
+}
 
 export interface PreviewRange {
   from: string;
@@ -19,33 +34,53 @@ export interface SplitQueryInput {
   split: ExportSplitBy[];
 }
 
+/** Once split: Uma exportação (`export`) or Uma por parte (`part`). */
+export type ExportPer = GetScheduleExportPreviewPer;
+
+export interface PerQueryInput {
+  per: ExportPer;
+  /** 1-based; Uma por parte's part shown. */
+  part: number;
+}
+
 /** What one export is: the preview, the files and their summary follow it. */
 export interface ScheduleExportSettings {
   ministryId: string;
   cycleId: string;
   format: ExportFormat;
+  layout: ExportLayout;
+  names: ExportNames;
   /** Null: the whole Cycle. */
   range: PreviewRange | null;
-  /** Separar's ways in priority order; empty keeps one part. */
+  /** Separar's ways in priority order, at most two; empty keeps one part. */
   split: ExportSplitBy[];
+  /** `export` unsplit: the files hold every part. */
+  per: ExportPer;
+  /** 1-based part the files hold with `per: 'part'`; 1 otherwise. */
+  part: number;
 }
 
 export interface ScheduleExportPreviewProps {
-  /** The settings of the last Atualizar prévia. */
+  /** The settings once they rested for the pause. */
   settings: ScheduleExportSettings;
-  /** Each part's name, in order, to label a split's table images. */
-  partNames: (string | null)[];
-  /** The settings changed since: the pages are dimmed until Atualizar prévia. */
+  /** With Uma por parte, the part's name, to label its images. */
+  partName: string | null;
+  /** The settings changed since: the pages are dimmed until the pause ends. */
   outdated?: boolean;
 }
 
-/** One page or image of the export; `part` is set on a split's images. */
+/** One page or image of the file. */
 export interface ExportPage {
   blob: Blob;
   /** 1-based. */
-  part?: number;
-  /** 1-based, inside its part. */
   number: number;
+}
+
+/** The preview's pages and how many images the file makes. */
+export interface ExportPreview {
+  pages: ExportPage[];
+  /** Every part's images, or the part's with Uma por parte; as many as the PDF's pages. */
+  imageCount: number;
 }
 
 export interface PreviewPageProps {
@@ -53,16 +88,13 @@ export interface PreviewPageProps {
   label: string;
 }
 
-/** Which page to read: 1-based, inside the 1-based part of a split's images. */
+/** Which page to read: 1-based. */
 export interface ExportPageRequest {
   page: number;
-  part?: number;
 }
 
 export type ReadPage = (request: ExportPageRequest) => Promise<Blob>;
 
 export interface ReadExportPagesInput {
-  /** A split's images: read part by part. */
-  byPart: boolean;
   read: ReadPage;
 }

@@ -4,12 +4,12 @@ import type { IAuthorityGuard } from '../../domain/contracts/application/authori
 import type {
   IScheduleExportReader,
   ScheduleExportData,
-  ScheduleExportLayout,
   ScheduleExportPart,
 } from '../../domain/contracts/application/schedule-export-reader';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type {
   ScheduleExportParams,
+  ScheduleExportPer,
   ScheduleExportRangeQuery,
 } from '../dtos/schedule-export.dto';
 
@@ -27,14 +27,10 @@ export interface ScheduleExportReadInput {
   range: ScheduleExportRangeQuery;
 }
 
-export interface ScheduleExportLayoutInput {
-  format: 'pdf' | 'png';
-  layout: ScheduleExportLayout;
-}
-
 export interface ScheduleExportPartInput {
   data: ScheduleExportData;
-  format: 'pdf' | 'png';
+  /** The whole export, or one part of it. */
+  per: ScheduleExportPer;
   /** 1-based. */
   part: number;
 }

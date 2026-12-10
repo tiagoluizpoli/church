@@ -438,6 +438,17 @@ describe('Separar in the export data', () => {
   it('refuses the same cut twice', async () => {
     expect((await get('data', 'split=sector,sector')).statusCode).toBe(422);
   });
+
+  it('takes at most two cuts, refusing a third in every read', async () => {
+    expect((await get('data', 'split=week,sector')).statusCode).toBe(200);
+    expect((await get('data', 'split=week,sector,role')).statusCode).toBe(422);
+    expect(
+      (await get('file', 'format=pdf&split=week,sector,role')).statusCode,
+    ).toBe(422);
+    expect(
+      (await get('preview', 'format=png&split=week,sector,role')).statusCode,
+    ).toBe(422);
+  });
 });
 
 describe('Separar in the files', () => {
@@ -484,16 +495,16 @@ describe('Separar in the files', () => {
   it('names the part atop every image it runs onto', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week,sector,role')).rawPayload,
+      (await get('file', 'format=pdf&split=week,sector')).rawPayload,
     );
 
     expect(pages.length).toBeGreaterThan(1);
     expect(pages[0]).toMatch(
-      /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Semana 01–04 out · Berçário · Auxiliar /,
+      /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Semana 01–04 out · Berçário /,
     );
     for (const page of pages) {
       expect(page).toMatch(
-        /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Semana \d\d–\d\d out · \S+ · \S+ /,
+        /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Semana \d\d–\d\d out · \S+ /,
       );
     }
   });

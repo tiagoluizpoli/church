@@ -126,10 +126,14 @@ export const scheduleExportParamsSchema = ministryParamsSchema.extend({
 
 const exportFormatSchema = z.enum(['pdf', 'png']);
 
+/** Separar's levels: a cut, and each of its parts cut once more. */
+const MAX_SPLIT_CUTS = 2;
+
 /**
  * Inclusive Church-local days inside the Cycle (an Event belongs by its start
- * day) and Separar: `none` for one part, or comma-separated cuts in priority
- * order (`group,sector`): each part of a cut is cut again by the next.
+ * day) and Separar: `none` for one part, or up to two comma-separated cuts in
+ * priority order (`group,sector`): each part of the first is cut again by the
+ * second.
  */
 export const scheduleExportRangeQuerySchema = z.object({
   from: calendarDaySchema.optional(),
@@ -146,6 +150,7 @@ export const scheduleExportRangeQuerySchema = z.object({
     .pipe(
       z
         .array(splitBySchema)
+        .max(MAX_SPLIT_CUTS)
         .refine((cuts) => new Set(cuts).size === cuts.length, {
           message: 'Each cut once.',
         }),

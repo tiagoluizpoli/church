@@ -14,6 +14,7 @@ import type {
 import { SCHEDULE } from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import { answerDownload } from '@/tests/features/scheduling/components/prepare/schedule-export-downloads';
 import {
+  applyExportSettings,
   chooseExportOption,
   choosePer,
   chooseSplits,
@@ -356,6 +357,67 @@ it('downloads one "Escala" sheet listing every spot in the export order, without
   expect(sheet.frozenRows).toBe(4);
   expect(sheet.autoFilter).toBe('A4:G11');
   expect(sheet.filterDatabase).toBe("'Escala'!$A$4:$G$11");
+});
+
+it('lists the rows group by group when ordered by Grupo, as the export data orders them', async () => {
+  state.getEventGroups.mockResolvedValue({
+    groups: [{ name: 'Retiros', templates: [] }],
+    catchAllName: null,
+    templates: [],
+  });
+  state.getScheduleExportData.mockImplementation(
+    (_ministryId: string, _cycleId: string, params?: { order?: string }) =>
+      Promise.resolve(
+        params?.order === 'group'
+          ? {
+              ...EXPORT_DATA,
+              parts: [
+                part({
+                  groups: [
+                    { kind: 'group', name: 'Retiros', events: [RETREAT] },
+                    { kind: 'catchAll', name: null, events: [NO_SERVICE] },
+                  ],
+                }),
+              ],
+            }
+          : EXPORT_DATA,
+      ),
+  );
+  const dialog = await openExcel();
+  const grupo = await within(dialog).findByRole('radio', {
+    name: m.export_order_group(),
+  });
+  fireEvent.click(grupo);
+  await applyExportSettings({ dialog });
+
+  const { sheets } = await downloadWorkbook({ dialog });
+
+  expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c', {
+    order: 'group',
+  });
+  const [sheet] = sheets;
+  if (!sheet) throw new Error('no sheet');
+  expect(sheetValues(sheet).slice(4)).toEqual([
+    [
+      '16/01/2027',
+      'sáb',
+      'Retiro',
+      'Turno 1 · sáb · 08h00–12h00',
+      'Berçário',
+      'Professor',
+      'Ana Beatriz Carvalho Souza',
+    ],
+    [
+      '16/01/2027',
+      'sáb',
+      'Retiro',
+      'Turno 2 · dom · 14h00–18h00',
+      'Berçário',
+      'Auxiliar',
+      'Bruno Lima',
+    ],
+    ['10/01/2027', 'dom', 'Culto de domingo', '', '', '', 'Não haverá culto'],
+  ]);
 });
 
 it('writes cancelled rows in red text', async () => {

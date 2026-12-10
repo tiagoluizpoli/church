@@ -81,8 +81,9 @@
 #let sectors(secs) = grid(columns: (1fr,) * calc.min(cols, calc.max(1, secs.len())), column-gutter: 0.9em, row-gutter: 0.75em, ..secs.map(sector))
 
 // `only` (si, names): just that Shift and those Sectors, a piece of a card
-// too tall for an image; `more` marks a piece after the first.
-#let card(s, only: none, more: false) = {
+// too tall for an image; `more` marks a piece after the first, `goes-on`
+// one before the last (a note at its foot says the card goes on).
+#let card(s, only: none, more: false, goes-on: false) = {
   let c = s.cancelled != none
   let head = {
     text(size: 0.81em, weight: "bold", fill: if c { des } else { mfg }, upper(weekday(s.day)))
@@ -103,6 +104,7 @@
       rows.push(if multi { pad(0.5em, shift-box(sh, body)) } else { pad(x: 0.6em, y: 0.6em, body) })
     }
   }
+  if goes-on { rows.push(block(width: 100%, fill: acc, inset: (x: 0.6em, y: 0.4em), align(right, text(size: 0.81em, weight: "bold", fill: mfg, "continua na próxima imagem →")))) }
   row-mark(s.day)
   block(width: 100%, stroke: 0.75pt + if c { des } else { bd }, radius: 0.75em, clip: true, fill: white, breakable: false, stack(
     block(width: 100%, fill: if c { des-bg } else { acc }, inset: (x: 0.6em, y: 0.5em), stroke: (bottom: 0.75pt + if c { des } else { bd }), head),
@@ -117,19 +119,20 @@
   let pieces(s) = {
     let whole = card(s)
     if s.cancelled != none or fits(whole) { return (whole,) }
+    // what each piece holds, measured with the foot note so any piece fits
     let out = ()
     for (si, sh) in s.shifts.enumerate() {
       let names = ()
       for sec in sh.sectors {
         let more = names + (sec.name,)
-        if names.len() > 0 and not fits(card(s, only: (si: si, names: more), more: out.len() > 0)) {
-          out.push(card(s, only: (si: si, names: names), more: out.len() > 0))
+        if names.len() > 0 and not fits(card(s, only: (si: si, names: more), more: true, goes-on: true)) {
+          out.push((si: si, names: names))
           names = (sec.name,)
         } else { names = more }
       }
-      out.push(card(s, only: (si: si, names: names), more: out.len() > 0))
+      out.push((si: si, names: names))
     }
-    out
+    out.enumerate().map(((i, o)) => card(s, only: o, more: i > 0, goes-on: i < out.len() - 1))
   }
   // Whole cards one after another; a card that does not fit the space left
   // starts the next image.

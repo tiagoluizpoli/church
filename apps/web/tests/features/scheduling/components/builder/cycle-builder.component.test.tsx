@@ -2023,6 +2023,49 @@ describe('Swap requests on the board', () => {
     expect(onSelectSwapRequest).toHaveBeenCalledWith('request-1');
   });
 
+  it('draws the tag as the right segment of the name chip, two buttons under one outline', async () => {
+    const onSelectSwapRequest = vi.fn();
+    renderBuilder({ data, swapRequests: [request], onSelectSwapRequest });
+
+    const split = screen.getByRole('group', { name: 'Grace Hopper' });
+    expect(split).toHaveAttribute('data-testid', 'assignment-split-chip');
+    expect(split).toHaveClass(
+      'assignment-split-chip',
+      'border',
+      'radius-control',
+    );
+    expect(
+      within(split)
+        .getAllByRole('button')
+        .map((button) => button.dataset.testid),
+    ).toEqual(['assignment-chip', 'swap-request-tag']);
+    const chip = within(split).getByTestId('assignment-chip');
+    const tag = within(split).getByTestId('swap-request-tag');
+    expect(chip).not.toContainElement(tag);
+    expect(tag).toHaveClass('meter-warning-tint');
+    expect(tag).not.toHaveClass('border');
+    expect(
+      within(screen.getByTestId('cycle-assignment-assignment-1')).getByRole(
+        'group',
+      ),
+    ).toBe(split);
+
+    await userEvent.click(tag);
+    expect(onSelectSwapRequest).toHaveBeenCalledWith('request-1');
+
+    await userEvent.click(chip);
+    expect(await screen.findByTestId('assignment-picker')).toBeVisible();
+  });
+
+  it('keeps a chip without an open request a plain chip', () => {
+    renderBuilder({ data, swapRequests: [] });
+
+    expect(screen.queryByTestId('assignment-split-chip')).toBeNull();
+    expect(screen.getByTestId('assignment-chip').parentElement).toBe(
+      screen.getByTestId('cycle-assignment-assignment-1'),
+    );
+  });
+
   it('says who is looking on the tag and in its accessible name', () => {
     renderBuilder({
       data,

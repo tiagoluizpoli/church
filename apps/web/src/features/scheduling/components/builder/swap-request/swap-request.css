@@ -8,18 +8,36 @@
     transparent
   );
 }
-.meter-warning-tag-border {
-  border-color: color-mix(
+/* With an open request, the person's chip and its tag share the split's one outline: the chip keeps
+   only its name, grows to fill a line of its own, and rings focus inside the split's clip. */
+.assignment-split-chip > .builder-chip {
+  flex-grow: 1;
+  min-width: 0;
+  border-width: 0;
+  border-radius: 0;
+}
+.assignment-split-chip > .builder-chip:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+/* The tag is the right half of the person's split chip. Where it meets the name, a divider in the
+   warning tone: on its left on one line, on its top when a narrow lane wraps it under the name; the
+   split's clip hides the other one. Its focus ring stays inside that clip. */
+.swap-request-tag {
+  --swap-divider: color-mix(
     in oklab,
     var(--color-meter-warning) 60%,
     transparent
   );
+  box-shadow:
+    -1px 0 0 var(--swap-divider),
+    0 -1px 0 var(--swap-divider);
 }
 .swap-request-tag:hover {
   background-color: color-mix(in oklab, var(--color-muted) 50%, transparent);
 }
 .swap-request-tag:focus-visible {
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 /* Sits the small info icon on the first line of its text. */
 .swap-request-info-icon {

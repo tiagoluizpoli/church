@@ -394,9 +394,18 @@ describe('Mark a swap request as being looked into', () => {
     signInAs({ userId: ana.volunteer.userId, churchId });
     expect((await put()).statusCode).toBe(204);
     expect((await markOf(row.id)).shared).toBe(false);
+    expect((await listed(ministryId)).looking).toMatchObject({
+      isMine: true,
+      shared: false,
+    });
     expect((await put(true)).statusCode).toBe(204);
     expect(await markOf(row.id)).toMatchObject({
       by: ana.volunteer.userId,
+      shared: true,
+    });
+    expect((await listed(ministryId)).looking).toMatchObject({
+      name: 'Ana Leader',
+      isMine: true,
       shared: true,
     });
     // Holding it, a PUT without `shared` keeps the choice.

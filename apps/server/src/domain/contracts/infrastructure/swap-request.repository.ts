@@ -98,6 +98,8 @@ export interface SwapRequestLookingRow {
   userId: UserId;
   name: string;
   since: Instant;
+  /** Whether its holder shows it to the requester. */
+  shared: boolean;
 }
 
 /** One request with the Shift line facts the leader read shows. */

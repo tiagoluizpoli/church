@@ -78,6 +78,7 @@ export const leaderSwapRequestsResponseSchema = z.object({
               name: z.string(),
               isMine: z.boolean(),
               since: instantSchema,
+              shared: z.boolean(),
             })
             .optional(),
           earlierKeptAt: instantSchema.optional(),

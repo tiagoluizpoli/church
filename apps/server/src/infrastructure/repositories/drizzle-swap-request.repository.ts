@@ -182,6 +182,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
               userId: request.lookingBy as UserId,
               name: lookerName,
               since: fromDate({ date: request.lookingSince }),
+              shared: request.lookingShared,
             }
           : undefined,
       earlierKeptAt: earlierKeptAt

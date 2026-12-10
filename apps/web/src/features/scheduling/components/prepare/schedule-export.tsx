@@ -141,7 +141,7 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
   return (
     <Collapsible className="rounded-lg border">
       <CollapsibleTrigger className="schedule-export-fold flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm">
-        <span className="font-semibold">{title}</span>
+        <span className="shrink-0 font-semibold">{title}</span>
         <span className="ml-auto truncate text-muted-foreground">
           {summary}
         </span>

@@ -90,9 +90,9 @@ function PerGlyph({ per }: PerGlyphProps) {
 
 /**
  * How one way's parts come out: a segmented control, each choice a drawing
- * and a word, the whole sentence in a tooltip. A phone has no hover: there
- * the chosen one's sentence shows under it; a computer keeps it for screen
- * readers. The second way never separates more than the first: those
+ * and a word, the whole sentence in a tooltip. Without hover (a phone, a
+ * tablet) the chosen one's sentence shows under it; with a mouse it is kept
+ * for screen readers. The second way never separates more than the first: those
  * choices are off, the tooltip saying why.
  */
 function PerTiles({
@@ -103,7 +103,6 @@ function PerTiles({
   onChange,
   pdf,
 }: PerTilesProps) {
-  const touch = useFormControlSize() === 'touch';
   const hintId = `schedule-export-per-hint-${level}`;
   return (
     <>
@@ -144,7 +143,7 @@ function PerTiles({
       </RadioGroup>
       <p
         id={hintId}
-        className={touch ? 'text-muted-foreground text-xs' : 'sr-only'}
+        className="schedule-export-per-hint text-muted-foreground text-xs"
       >
         {PERS.find((option) => option.per === value)?.hint(pdf)}
       </p>

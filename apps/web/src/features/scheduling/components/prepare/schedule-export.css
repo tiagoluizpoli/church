@@ -9,7 +9,22 @@
   flex-direction: column;
   gap: 0.5rem;
 }
-@media (min-width: 48rem) {
+/* A tablet held upright: the preview keeps the dialog's full width above,
+   the settings sit below it in two columns, and the dialog scrolls once. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .schedule-export-settings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+    row-gap: 1.25rem;
+    align-items: start;
+  }
+  .schedule-export-settings > :first-child {
+    grid-row: span 2;
+  }
+}
+/* Settings beside the preview once there is room for both. */
+@media (min-width: 64rem) {
   .schedule-export-layout {
     display: grid;
     grid-template-columns: 22.5rem minmax(0, 1fr);
@@ -141,12 +156,33 @@
 .schedule-export-segment[data-disabled]:hover {
   color: var(--muted-foreground);
 }
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (pointer: fine) {
   .schedule-export-segments {
     min-height: 2rem;
   }
   .schedule-export-segment {
     font-size: 0.75rem;
+  }
+}
+/* A narrow phone: the words alone, so "Por imagem" never spills. */
+.schedule-export-segments {
+  container-type: inline-size;
+}
+@container (max-width: 19rem) {
+  .schedule-export-segment .schedule-export-per-glyph {
+    display: none;
+  }
+}
+/* The chosen choice's sentence: under the control where there is no hover
+   to show its tooltip, for screen readers only where there is. */
+@media (hover: hover) and (pointer: fine) {
+  .schedule-export-per-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 /* Juntas: one page, the parts stacked in it. Por imagem: two pages side by
@@ -210,8 +246,9 @@
     order: 0;
   }
 }
-@media (min-width: 48rem) {
-  /* A computer's controls are 32px, text-xs (DESIGN.md density). */
+@media (min-width: 48rem) and (pointer: fine) {
+  /* A computer's controls are 32px, text-xs (DESIGN.md density); a finger
+     on a tablet keeps the 44px ones. */
   .schedule-export-tiles {
     gap: 0.375rem;
   }
@@ -230,5 +267,12 @@
     width: 0.625rem;
     height: 1.125rem;
     margin-inline: 0.375rem;
+  }
+}
+/* A finger on a tablet: 44px options, each label on one line. */
+@media (min-width: 48rem) and (pointer: coarse) {
+  .schedule-export-tile {
+    font-size: 0.8125rem;
+    white-space: nowrap;
   }
 }

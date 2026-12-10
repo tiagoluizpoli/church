@@ -10492,6 +10492,7 @@ export type GetScheduleExportFileParams = {
   split?: string;
   format: GetScheduleExportFileFormat;
   layout?: GetScheduleExportFileLayout;
+  per?: GetScheduleExportFilePer;
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -10528,6 +10529,14 @@ export const GetScheduleExportFileLayout = {
   rows: 'rows',
   wall: 'wall',
   phone: 'phone',
+} as const;
+
+export type GetScheduleExportFilePer = typeof GetScheduleExportFilePer[keyof typeof GetScheduleExportFilePer];
+
+
+export const GetScheduleExportFilePer = {
+  export: 'export',
+  part: 'part',
 } as const;
 
 export type GetScheduleExportFile400 = {
@@ -10589,6 +10598,7 @@ export type GetScheduleExportPreviewParams = {
   split?: string;
   format: GetScheduleExportPreviewFormat;
   layout?: GetScheduleExportPreviewLayout;
+  per?: GetScheduleExportPreviewPer;
   /**
    * @minimum 1
    * @maximum 9007199254740991
@@ -10625,6 +10635,14 @@ export const GetScheduleExportPreviewLayout = {
   rows: 'rows',
   wall: 'wall',
   phone: 'phone',
+} as const;
+
+export type GetScheduleExportPreviewPer = typeof GetScheduleExportPreviewPer[keyof typeof GetScheduleExportPreviewPer];
+
+
+export const GetScheduleExportPreviewPer = {
+  export: 'export',
+  part: 'part',
 } as const;
 
 export type GetScheduleExportPreview200 = {

@@ -9,6 +9,7 @@ import type {
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type {
   ScheduleExportParams,
+  ScheduleExportPer,
   ScheduleExportRangeQuery,
 } from '../dtos/schedule-export.dto';
 
@@ -28,7 +29,8 @@ export interface ScheduleExportReadInput {
 
 export interface ScheduleExportPartInput {
   data: ScheduleExportData;
-  format: 'pdf' | 'png';
+  /** The whole export, or one part of it. */
+  per: ScheduleExportPer;
   /** 1-based. */
   part: number;
 }

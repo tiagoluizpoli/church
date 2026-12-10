@@ -243,19 +243,21 @@ function readPng(request: ExportRequest = {}) {
 
 interface CardsRequest extends ExportRequest {
   split?: 'none' | 'week';
+  /** Uma por parte's 1-based part; left out, the single export. */
   part?: number;
   page?: number;
 }
 
 function readCards({
   split = 'none',
-  part = 1,
+  part,
   page = 1,
   ...request
 }: CardsRequest = {}) {
+  const per = part === undefined ? '' : `&per=part&part=${part}`;
   return app.inject({
     method: 'GET',
-    url: `${exportUrl('file', request)}?format=png&layout=phone&split=${split}&part=${part}&page=${page}`,
+    url: `${exportUrl('file', request)}?format=png&layout=phone&split=${split}${per}&page=${page}`,
     cookies: { [appConfig.localeCookieName]: request.locale ?? 'pt-BR' },
   });
 }
@@ -1188,7 +1190,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]);
   });
 
-  it('cuts the cards within each Separar part, each part starting a fresh image', async () => {
+  it('cuts the cards within each part with Uma por parte, numbering its own images', async () => {
     const cycleId = fixture.decemberId;
     await seedCardServices({
       fixture,

@@ -168,30 +168,39 @@ const exportLayoutSchema = z
 
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);
-/** 1-based part of a split export's image; past the last part is 404. */
+/**
+ * What one export is once split: `export` (Uma exportação, the default) is
+ * every part, each starting a fresh image, the images numbered through the
+ * whole export; `part` (Uma por parte) is the 1-based `part` alone, with its
+ * own images, PDF and name.
+ */
+const exportPerSchema = z.enum(['export', 'part']).default('export');
+/** 1-based part with `per=part`; the single export is its one part. Past the last is 404. */
 const partQuerySchema = z.coerce.number().int().min(1).default(1);
 
 export const scheduleExportFileQuerySchema =
   scheduleExportRangeQuerySchema.extend({
     format: exportFormatSchema,
     layout: exportLayoutSchema,
-    /** The image's part; the PDF holds every part. */
+    per: exportPerSchema,
     part: partQuerySchema,
-    /** 1-based image of the part; the PDF is one file. */
+    /** 1-based image of the export or, with `per=part`, of its part; the PDF is one file. */
     page: exportPageSchema,
   });
 
 export const scheduleExportPreviewQuerySchema =
   scheduleExportRangeQuerySchema.extend({
-    /** The file this previews: the PDF's pages or the part's images. */
+    /** The file this previews: its pages are the same images either way. */
     format: exportFormatSchema,
     layout: exportLayoutSchema,
-    /** The image's part; the PDF's pages run through every part. */
+    per: exportPerSchema,
     part: partQuerySchema,
     page: exportPageSchema,
   });
 
 export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
+
+export type ScheduleExportPer = z.infer<typeof exportPerSchema>;
 
 export type ScheduleExportRangeQuery = z.infer<
   typeof scheduleExportRangeQuerySchema

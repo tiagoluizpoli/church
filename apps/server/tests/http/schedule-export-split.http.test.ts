@@ -476,6 +476,28 @@ describe('Separar in the files', () => {
     expect(maternal).not.toContain('Carla Dias');
   });
 
+  it.each([
+    'columns',
+    'rows',
+    'wall',
+    'phone',
+  ])('starts each part of a single export on a fresh page in the %s layout', async (layout) => {
+    const response = await get(
+      'file',
+      `format=pdf&layout=${layout}&split=sector`,
+    );
+
+    expect(response.statusCode).toBe(200);
+    const [bercario = '', maternal = '', ...rest] = pdfPages(
+      response.rawPayload,
+    );
+    expect(rest).toEqual([]);
+    expect(bercario).toContain('Carla Dias');
+    expect(bercario).not.toContain('Bruno Lima');
+    expect(maternal).toContain('Bruno Lima');
+    expect(maternal).not.toContain('Carla Dias');
+  });
+
   it("makes a Sector part's Roles the columns of Datas em linhas", async () => {
     const response = await get('file', 'format=pdf&layout=rows&split=sector');
 
@@ -544,10 +566,39 @@ describe('Separar in the files', () => {
     ]);
   });
 
-  it('downloads one PNG per part, named after it, and 404 past the last part', async () => {
-    const first = await get('file', 'format=png&split=sector&part=1');
-    const second = await get('file', 'format=png&split=sector&part=2');
-    const past = await get('file', 'format=png&split=sector&part=3');
+  it("numbers a single export's images across its parts, named after the whole export", async () => {
+    const first = await get('file', 'format=png&split=sector&page=1');
+    const second = await get('file', 'format=png&split=sector&page=2');
+
+    expect(first.statusCode).toBe(200);
+    expect(first.headers['content-type']).toBe('image/png');
+    expect(first.headers['content-disposition']).toContain(
+      `filename="Escala - Kids - Outubro 2026 - parte 1 de 2.png"`,
+    );
+    expect(second.headers['content-disposition']).toContain(
+      `filename="Escala - Kids - Outubro 2026 - parte 2 de 2.png"`,
+    );
+    expect(Buffer.compare(first.rawPayload, second.rawPayload)).not.toBe(0);
+    expect(
+      (await get('file', 'format=png&split=sector&page=3')).statusCode,
+    ).toBe(404);
+    // The single export is its one part.
+    expect(
+      (await get('file', 'format=png&split=sector&part=2')).statusCode,
+    ).toBe(404);
+    expect(
+      (await get('file', 'format=png&split=sector&per=export&page=2')).headers[
+        'content-disposition'
+      ],
+    ).toBe(second.headers['content-disposition']);
+  });
+
+  it('downloads one PNG per part with Uma por parte, named after it, and 404 past the last part', async () => {
+    const png = (query: string) =>
+      get('file', `format=png&split=sector&per=part&${query}`);
+    const first = await png('part=1');
+    const second = await png('part=2');
+    const past = await png('part=3');
 
     expect(first.statusCode).toBe(200);
     expect(first.headers['content-type']).toBe('image/png');
@@ -560,17 +611,51 @@ describe('Separar in the files', () => {
     expect(Buffer.compare(first.rawPayload, second.rawPayload)).not.toBe(0);
     expect(past.statusCode).toBe(404);
     // Each part fits one image.
-    const pastPage = await get('file', 'format=png&split=sector&part=2&page=2');
-    expect(pastPage.statusCode).toBe(404);
+    expect((await png('part=2&page=2')).statusCode).toBe(404);
+  });
+
+  it('makes one PDF of the chosen part with Uma por parte, named after it', async () => {
+    const pdf = (part: number) =>
+      get('file', `format=pdf&split=sector&per=part&part=${part}`);
+    const maternal = await pdf(2);
+
+    expect(maternal.statusCode).toBe(200);
+    expect(maternal.headers['content-disposition']).toContain(
+      `filename="Escala - Kids - Outubro 2026 - Maternal.pdf"`,
+    );
+    const [page = '', ...rest] = pdfPages(maternal.rawPayload);
+    expect(rest).toEqual([]);
+    // Its one image: no "n / total".
+    expect(page).toMatch(
+      /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Maternal dom 4 out /,
+    );
+    expect(page).toContain('• Bruno Lima');
+    expect(page).not.toContain('Carla Dias');
+    expect((await pdf(3)).statusCode).toBe(404);
+  });
+
+  it('names a two-cut part after both cuts with Uma por parte', async () => {
+    await saveDomingos();
+    const response = await get(
+      'file',
+      'format=pdf&split=group,sector&per=part&part=3',
+    );
+
+    expect(response.headers['content-disposition']).toContain(
+      `filename*=UTF-8''${encodeURIComponent('Escala - Kids - Outubro 2026 - Outros · Berçário.pdf')}`,
+    );
   });
 
   it('names a week PNG after its week and the catch-all after its default name', async () => {
-    const week = await get('file', 'format=png&split=week&part=2');
+    const week = await get('file', 'format=png&split=week&per=part&part=2');
     expect(week.headers['content-disposition']).toContain(
       `filename*=UTF-8''${encodeURIComponent('Escala - Kids - Outubro 2026 - Semana 05–11 out.png')}`,
     );
     await saveDomingos();
-    const catchAll = await get('file', 'format=png&split=group&part=2');
+    const catchAll = await get(
+      'file',
+      'format=png&split=group&per=part&part=2',
+    );
     expect(catchAll.headers['content-disposition']).toContain(
       `filename="Escala - Kids - Outubro 2026 - Outros.png"`,
     );
@@ -585,20 +670,31 @@ describe('Separar in the files', () => {
     expect((await get('file', 'format=png&part=2')).statusCode).toBe(404);
   });
 
-  it('previews each part: the PDF one page per part, each image by part', async () => {
-    const pdfPage = (page: number) =>
-      get('preview', `format=pdf&split=sector&page=${page}`);
-    const pngPart = (part: number) =>
-      get('preview', `format=png&split=sector&part=${part}&page=1`);
+  it("previews a single export's images across its parts, counting them all", async () => {
+    const preview = (format: string, page: number) =>
+      get('preview', `format=${format}&split=sector&page=${page}`);
 
-    expect((await pdfPage(2)).statusCode).toBe(200);
-    expect((await pdfPage(3)).statusCode).toBe(404);
-    const maternal = await pngPart(2);
+    for (const format of ['pdf', 'png']) {
+      const second = await preview(format, 2);
+      expect(second.statusCode).toBe(200);
+      expect(second.json().imageCount).toBe(2);
+      expect(second.json().svg).not.toBe((await preview(format, 1)).json().svg);
+      expect((await preview(format, 3)).statusCode).toBe(404);
+    }
+  });
+
+  it('previews the chosen part with Uma por parte, counting only its images', async () => {
+    const preview = (part: number, page = 1) =>
+      get(
+        'preview',
+        `format=png&split=sector&per=part&part=${part}&page=${page}`,
+      );
+
+    const maternal = await preview(2);
     expect(maternal.statusCode).toBe(200);
-    expect(maternal.json().svg).not.toBe((await pngPart(1)).json().svg);
-    // Every part's images: the whole export, as many as the PDF's pages.
-    expect(maternal.json().imageCount).toBe(2);
-    expect((await pdfPage(1)).json().imageCount).toBe(2);
-    expect((await pngPart(3)).statusCode).toBe(404);
+    expect(maternal.json().imageCount).toBe(1);
+    expect(maternal.json().svg).not.toBe((await preview(1)).json().svg);
+    expect((await preview(2, 2)).statusCode).toBe(404);
+    expect((await preview(3)).statusCode).toBe(404);
   });
 });

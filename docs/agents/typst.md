@@ -57,8 +57,8 @@ Official docs, fetched on demand. These cover everything the export uses:
 
 - **Data comes in as JSON, never as markup.** The server passes the export
   payload with `--input payload=<json>`, or past 128 KiB as the file
-  `payload.json` in the render root named by `--input payload_file=…`. Every
-  template starts with
+  `payload.json` in the render root named by `--input payload_file=/payload.json`
+  (from the root, so every file reaches it). The shared module reads it with
   `#let d = if "payload" in sys.inputs { json(bytes(sys.inputs.payload)) } else { json(sys.inputs.payload_file) }`.
   Never interpolate names or any user text into Typst source: that is code
   injection.
@@ -71,11 +71,18 @@ Official docs, fetched on demand. These cover everything the export uses:
 - **Images are files inside `--root`.** Typst cannot fetch URLs (which also
   means a template cannot leak anything). Given a `logoKey`, the renderer
   reads the logo with `ObjectStorage.get` and writes it into the render root
-  as `logo.<ext>`; the template shows `image(sys.inputs.logo)` when
+  as `logo.<ext>`, passed as `/logo.<ext>`; the header shows `image(sys.inputs.logo)` when
   `"logo" in sys.inputs` (absent when there is no logo).
 - **Colours are the app's DESIGN.md tokens**, written as `oklch()`, so exports
   stay in the app's identity. Sector colour only repeats the written Sector
   name.
+- **One shared look.** `templates/_shared/shared.typ` holds what every layout
+  shares: the payload, the colours, the two-line header, names, the services
+  and their dates, Shift boxes, the landscape page (`#show: landscape`) and
+  the cutting of a card too tall for an image (`cut-card`). Each template
+  starts with `#import "../_shared/shared.typ": *` and keeps only its own
+  layout. A set rule does not cross an import: page and text settings live
+  in a function applied with `#show:`.
 - **One visual standard** (spec #1507): every layout is a set of images, and
   a PDF page is exactly one image. Landscape layouts are A4 landscape pages,
   rendered at `(1600 * 72) / 841.89` ppi so a PNG is 1600×1131 px, what
@@ -83,7 +90,7 @@ Official docs, fetched on demand. These cover everything the export uses:
   inside rows; every other size is in proportion. Every page repeats the
   same two-line `page(header:)`: logo · Ministry · Cycle · dates, the part's
   name and Rascunho; then the first and last date on that page and
-  "n / total".
+  "n / total", "1 / 1" included.
 - **Page header facts come from marks in the body.** Each row carries a
   `metadata(<iso day>) <export-row>`; the header queries the marks on its
   own page for the dates it shows. Each part starts with
@@ -100,7 +107,10 @@ Official docs, fetched on demand. These cover everything the export uses:
     service writes "Não haverá culto" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
-  - A Role row taller than a whole page is not cut: Typst lets it overflow.
+  - A Role row taller than a whole image is cut between names into rows that
+    each fit an image (measured as rows of the same table). Each repeats the
+    Sector and Role, a later one with "continuação"; the date header repeats
+    on every image.
 - **Datas em linhas break rules** (`schedule-rows`):
   - Services down the left, at most 5 columns a table: the Sectors, or a
     part's Roles when it holds one Sector (a split by Sector, a one-Sector
@@ -108,7 +118,11 @@ Official docs, fetched on demand. These cover everything the export uses:
     group starts; the next table follows on the same page when it fits.
   - A service's date cell spans its Shift rows (`rowspan`) and
     `#set table.cell(breakable: false)` keeps it whole, so a page ends only
-    between services. `table.header(repeat: true, …)` repeats the columns.
+    between services. As a last resort, a service taller than an image gets
+    a `breakable` date cell and breaks between its Shift rows; a Shift row
+    taller than an image is cut between names into rows that fit, its time
+    repeated with "continuação". `table.header(repeat: true, …)` repeats the
+    columns.
   - A time column appears when a service in the part has several Shifts,
     one row per Shift; a one-Shift service spans it. A firm accent line
     separates days, a light one services of one day and Shift rows.
@@ -121,12 +135,14 @@ Official docs, fetched on demand. These cover everything the export uses:
   - A card that does not fit under its column closes the row; one that does
     not fit the space left starts the next page whole. Pages fill one after
     another, with no evening out.
-  - A card taller than a page is cut into pieces that fit: as many whole
-    Shifts as fit, then a Shift too tall alone by groups of its Sectors. A
-    Sector taller than a page is not cut. Pieces flow into the next column
-    like cards. Every later piece repeats the heading with "continuação";
+  - A card taller than a page is cut into pieces that fit (`cut-card`): as
+    many whole Shifts as fit, then a Shift too tall alone by groups of its
+    Sectors, a Sector too tall alone by groups of its Roles, a Role too tall
+    alone by groups of its names. Pieces flow into the next column like
+    cards, each repeating its Sector and Role. Every later piece repeats the heading with "continuação";
     every piece but the last ends with "continua na próxima coluna →" or
-    "continua na próxima imagem →", by where the next piece landed.
+    "continua na próxima imagem →", by where the next piece landed. A piece
+    is measured with the taller of the two, so it fits whichever it gets.
   - A cancelled service is a red card saying "Não haverá culto".
 - **Cartões para celular break rules** (`schedule-phone-cards`):
   - Portrait pages 540pt wide at 144 ppi (1080 px), `height: auto`, at most
@@ -135,14 +151,16 @@ Official docs, fetched on demand. These cover everything the export uses:
   - The template packs the images itself (`measure`), so the header sits in
     the body and is told its part, dates and "n / total"; no page marks.
   - A card that does not fit the space left starts the next image. A card
-    taller than an image is cut into pieces: whole Shifts while they fit, a
-    Shift too tall alone into runs of Sectors. Every later piece repeats the
-    card's head with "continuação"; every piece but the last ends with
-    "continua na próxima imagem →". A single Sector taller than an image is
-    not cut: that image grows past 1600 px.
-- **Order**: services run in date and time order whatever their Event group
-  (a stable sort on day and start time keeps a cancelled block after the
-  block before it). Event groups only feed Separar; no group bar is drawn.
+    taller than an image is cut into pieces as on the Mural (`cut-card`):
+    whole Shifts, then Sectors, then Roles, then names. Every later piece
+    repeats the card's head with "continuação"; every piece but the last
+    ends with "continua na próxima imagem →". No image grows past 1600 px.
+- **Order and titles come from the server**: each part's `services` run in
+  date and time order whatever their Event group (sorted on the server; a
+  cancelled block keeps its place after the block before it). A template
+  never re-sorts them. A service's `oneOff` says the whole export uses its
+  Event's title once, so the template names it; a part never counts titles
+  itself. Event groups only feed Separar; no group bar is drawn.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").
@@ -157,8 +175,9 @@ on Node. The in-process napi addon is not used: if it crashes, the API goes
 down. Its Typst version is also behind.
 
 A template is a directory `apps/server/typst/templates/<name>/` with a
-`main.typ`; the renderer copies it into a fresh temporary root for each render
-and deletes the root afterwards. A failure or timeout throws
+`main.typ`; for each render the renderer copies it and `templates/_shared/`
+side by side into a fresh temporary root, compiles `<name>/main.typ` there and
+deletes the root afterwards. The shared folder is part of the cache key. A failure or timeout throws
 `TypstRenderError` (`reason: 'failed' | 'timeout'`) and logs only the first
 `error:` line of the short diagnostic. Its test fixture is
 `apps/server/tests/integration/typst/`.
@@ -192,7 +211,8 @@ typst compile --root <dir> --font-path <fonts> --ignore-system-fonts \
 
 ## Working on a template
 
-- Live edit: `typst watch <template.typ>` re-renders on save. The Tinymist VS
+- Live edit: `typst watch --root apps/server/typst/templates <template.typ>`
+  re-renders on save (the root lets a template reach `../_shared`). The Tinymist VS
   Code extension adds a live preview pane.
 - Judge changes at real size against the layout prototypes
   (`prototype/schedule-export-landscape-gallery`,

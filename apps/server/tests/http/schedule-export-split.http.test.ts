@@ -133,6 +133,7 @@ interface DataPart {
   singleSector: string | null;
   singleRole: string | null;
   groups: { events: { startDay: string; title: string }[] }[];
+  services: unknown[];
 }
 
 interface DataService {

@@ -21,24 +21,24 @@
 #set par(leading: 0.35em)
 
 // One Sector: its tinted name bar (unless the part has one Sector), then
-// each Role's caption (unless the part has one Role) over its names.
-#let sector(part, sec) = {
+// each Role's caption (unless the part has one Role) over its names; `roles`
+// the Roles and names of a piece (`role-groups`).
+#let sector(part, sec, roles: none) = {
   let body = ()
   if part.singleSector == none {
     body.push(block(width: 100%, fill: tint(sec.paletteIndex), radius: 2pt, inset: (x: 5pt, y: 2pt),
       text(weight: "bold", fill: colour(sec.paletteIndex), sec.name)))
   }
-  let roles = sec.people.map(p => p.role).dedup()
-  body.push(pad(x: 2.4pt, if sec.people.len() == 0 { text(fill: mfg, "—") } else if part.singleRole != none { names(sec.people) } else {
-    stack(spacing: 4pt, ..roles.map(r => stack(spacing: 2pt, text(size: 6pt, fill: mfg, r), names(sec.people.filter(p => p.role == r)))))
+  let groups = role-groups(sec, roles: roles)
+  body.push(pad(x: 2.4pt, if sec.people.len() == 0 { text(fill: mfg, "—") } else if part.singleRole != none { names(groups.map(g => g.people).flatten()) } else {
+    stack(spacing: 4pt, ..groups.map(g => stack(spacing: 2pt, text(size: 6pt, fill: mfg, g.role), names(g.people))))
   }))
   stack(spacing: 3.2pt, ..body)
 }
 // Sectors `cols` across, read row by row.
-#let sectors(part, secs) = grid(columns: (1fr,) * cols, column-gutter: 7pt, row-gutter: 6pt, ..secs.map(sec => sector(part, sec)))
+#let sectors(part, secs) = grid(columns: (1fr,) * cols, column-gutter: 7pt, row-gutter: 6pt, ..secs.map(x => sector(part, x.sec, roles: x.roles)))
 
-// `only`: the Shifts (by index) and the Sectors of each it holds, a piece of
-// a card too tall for an image. `more` marks a piece after the first, which
+// `only`: what a piece of a card too tall for an image shows (`shown`). `more` marks a piece after the first, which
 // says "continuação"; `goes-on` one before the last, whose foot says the card
 // goes on.
 #let card(part, s, only: none, more: false, goes-on: false) = {
@@ -58,11 +58,8 @@
     rows.push(block(width: 100%, fill: des-bg, inset: 6pt, align(center, text(size: 8.5pt, weight: "bold", fill: des, t.noService))))
   } else {
     let boxed = s.shifts.len() > 1 or s.shifts.first().day != none
-    for (si, sh) in s.shifts.enumerate() {
-      let x = if only == none { ((si: si, names: sh.sectors.map(sec => sec.name)),) } else { only.filter(o => o.si == si) }
-      if x.len() == 0 { continue }
-      let held = x.first().names
-      let body = sectors(part, sh.sectors.filter(sec => sec.name in held))
+    for (sh, secs) in shown(s, only).map(x => (x.sh, x.secs)) {
+      let body = sectors(part, secs)
       rows.push(if boxed { pad(4pt, shift-box(sh, body)) } else { pad(x: 5pt, y: 5pt, body) })
     }
   }
@@ -87,33 +84,12 @@
     let sample = day(sits.first().day) + " – " + day(sits.last().endDay)
     let avail = max-height - height(header-bar(pn, sample, 99, 99)) - gap
     let fits(c) = height(c) <= avail
-    // A card too tall for an image: whole Shifts while they fit, a Shift
-    // too tall alone cut into runs of Sectors; every piece is measured with
-    // both tags, so it fits whichever it gets.
+    // A card too tall for an image is cut (`cut-card`); every piece is
+    // measured with both tags, so it fits whichever it gets.
     let pieces(s) = {
       let whole = card(part, s)
       if s.cancelled or fits(whole) { return (whole,) }
-      let probe(sel) = fits(card(part, s, only: sel, more: true, goes-on: true))
-      let out = ()
-      let cur = ()
-      for (si, sh) in s.shifts.enumerate() {
-        let all = sh.sectors.map(sec => sec.name)
-        if cur.len() > 0 and probe(cur + ((si: si, names: all),)) {
-          cur.push((si: si, names: all))
-          continue
-        }
-        if cur.len() > 0 { out.push(cur) }
-        let run = ()
-        for n in all {
-          if run.len() > 0 and not probe(((si: si, names: run + (n,)),)) {
-            out.push(((si: si, names: run),))
-            run = ()
-          }
-          run.push(n)
-        }
-        cur = ((si: si, names: run),)
-      }
-      out.push(cur)
+      let out = cut-card(s, (sel, later) => fits(card(part, s, only: sel, more: true, goes-on: true)))
       out.enumerate().map(((i, o)) => card(part, s, only: o, more: i > 0, goes-on: i < out.len() - 1))
     }
     // Cards one after another; a card that does not fit the space left

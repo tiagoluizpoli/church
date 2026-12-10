@@ -25,7 +25,7 @@
 #let firm = 1.4pt + pri
 #let light = 0.9pt + bd
 
-#let rows-table(sits, chunk) = {
+#let rows-table(sits, chunk) = context {
   // A time column when a service has several Shifts: one row per Shift.
   let multi = sits.any(s => s.shifts.len() > 1)
   let lead = (70pt,) + (if multi { (62pt,) } else { () })
@@ -39,16 +39,71 @@
   // Only cancelled services: one blank column for their red rows.
   let width = calc.max(chunk.len(), 1)
   let heads = if chunk.len() == 0 { (table.cell(fill: acc, []),) } else { chunk.map(unit-head) }
-  let header = table.header(repeat: true, ..lead.map(_ => table.cell(fill: acc, [])), ..heads)
-  let cells = ()
-  let prev = none
-  for s in sits {
-    // A firm line between days, a light one between services of one day.
-    let top = if prev == none { none } else if prev == s.day { light } else { firm }
-    prev = s.day
-    let n = calc.max(s.shifts.len(), 1)
-    // The date cell spans the service's Shift rows: an image never ends between them.
-    let date-cell(colspan) = table.cell(rowspan: n, colspan: colspan, fill: if s.cancelled { des-bg } else { acc }, stroke: (top: top), {
+  let header-cells = (..lead.map(_ => table.cell(fill: acc, [])), ..heads)
+  let columns = lead + (1fr,) * width
+  // The height of some rows of this table.
+  let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
+  let room = body-height - tall(header-cells) - 2pt
+  // A column's people in one Shift, by Role, `lo` to `hi` counted down the
+  // column: a later piece of a Shift row too tall for an image shows only
+  // its share, and nothing once the column has run out.
+  let column(sh, u, lo, hi) = {
+    let rs = if u.role != none { (u.role,) } else {
+      sh.sectors.filter(x => x.name == u.sector.name).map(x => x.people.map(p => p.role)).flatten().dedup()
+    }
+    let groups = ()
+    let offset = 0
+    for r in rs {
+      let ps = people(sh, u.sector.name, r)
+      groups.push((role: r, people: slice-of(ps, calc.max(0, lo - offset), if hi == none { none } else { calc.max(0, hi - offset) })))
+      offset += ps.len()
+    }
+    (groups: groups.filter(g => lo == 0 or g.people.len() > 0), count: offset)
+  }
+  let body(sh, u, lo, hi) = {
+    let groups = column(sh, u, lo, hi).groups
+    if u.role != none { if groups.len() > 0 { names-or-dash(groups.first().people) } } else if groups.len() == 0 {
+      if lo == 0 { text(fill: mfg, "—") }
+    } else {
+      stack(spacing: 4pt, ..groups.map(g => stack(spacing: 2pt, text(size: 6pt, fill: mfg, g.role), names(g.people))))
+    }
+  }
+  let time-cell(sh, lo, row-top) = table.cell(fill: soft, stroke: (top: row-top), {
+    shift-time(sh)
+    if lo > 0 { linebreak(); text(size: 6pt, weight: "bold", fill: mfg, t.continued) }
+  })
+  let unit-cells(s, sh, lo, hi, row-top) = chunk.map(u => table.cell(stroke: (top: row-top, left: 0.75pt + bd), { row-mark(s); body(sh, u, lo, hi) }))
+  // A Shift row as one row of this table, for its height.
+  let row-height(s, sh, lo, hi) = tall((
+    table.cell(colspan: if multi { 1 } else { lead.len() }, []),
+    ..(if multi { (time-cell(sh, lo, none),) } else { () }),
+    ..unit-cells(s, sh, lo, hi, none),
+  ))
+  // A service's Shift rows, each cut between names into pieces that fit an
+  // image when it is taller than one.
+  let lines(s) = {
+    let out = ()
+    for sh in s.shifts {
+      if row-height(s, sh, 0, none) <= room { out.push((sh: sh, lo: 0, hi: none)); continue }
+      let most = calc.max(0, ..chunk.map(u => column(sh, u, 0, none).count))
+      let lo = 0
+      for k in range(1, most) {
+        if row-height(s, sh, lo, k + 1) > room {
+          out.push((sh: sh, lo: lo, hi: k))
+          lo = k
+        }
+      }
+      out.push((sh: sh, lo: lo, hi: none))
+    }
+    out
+  }
+  // A service's rows. The date cell spans its Shift rows, so an image ends
+  // between them only when the service is taller than an image (`split`).
+  let service(s, top, split: false) = {
+    let cells = ()
+    let ls = if s.cancelled { () } else { lines(s) }
+    let n = calc.max(ls.len(), 1)
+    let date-cell(colspan) = table.cell(rowspan: n, colspan: colspan, breakable: split, fill: if s.cancelled { des-bg } else { acc }, stroke: (top: top), {
       row-mark(s)
       when(s)
       if s.start != "" or s.title != none { linebreak(); when-detail(s) }
@@ -57,25 +112,27 @@
       cells.push(date-cell(lead.len()))
       cells.push(table.cell(colspan: width, fill: des-bg, stroke: (top: top), align: center + horizon,
         text(size: 8.5pt, weight: "bold", fill: des, t.noService)))
-      continue
+      return cells
     }
     cells.push(date-cell(if multi and n == 1 { 2 } else { 1 }))
-    for (si, sh) in s.shifts.enumerate() {
-      let row-top = if si == 0 { top } else { light }
-      if multi and n > 1 { cells.push(table.cell(fill: soft, stroke: (top: row-top), shift-time(sh))) }
-      for u in chunk {
-        let body = if u.role != none { names-or-dash(people(sh, u.sector.name, u.role)) } else {
-          let rs = sh.sectors.filter(x => x.name == u.sector.name).map(x => x.people.map(p => p.role)).flatten().dedup()
-          if rs.len() == 0 { text(fill: mfg, "—") } else {
-            stack(spacing: 4pt, ..rs.map(r => stack(spacing: 2pt, text(size: 6pt, fill: mfg, r), names(people(sh, u.sector.name, r)))))
-          }
-        }
-        cells.push(table.cell(stroke: (top: row-top, left: 0.75pt + bd), { row-mark(s); body }))
-      }
+    for (li, line) in ls.enumerate() {
+      let row-top = if li == 0 { top } else { light }
+      if multi and n > 1 { cells.push(time-cell(line.sh, line.lo, row-top)) }
+      cells += unit-cells(s, line.sh, line.lo, line.hi, row-top)
     }
+    cells
+  }
+  let cells = ()
+  let prev = none
+  for s in sits {
+    // A firm line between days, a light one between services of one day.
+    let top = if prev == none { none } else if prev == s.day { light } else { firm }
+    prev = s.day
+    let rows = service(s, top)
+    cells += if tall(rows) > room { service(s, top, split: true) } else { rows }
   }
   block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: 100%, fill: white, spacing: 9pt,
-    table(columns: lead + (1fr,) * width, inset: 5pt, stroke: none, header, ..cells))
+    table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..header-cells), ..cells))
 }
 
 // Each part starts a fresh image, named in its header; each group of 5

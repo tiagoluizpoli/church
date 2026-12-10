@@ -966,3 +966,125 @@ export async function seedSectorServices({
     }
   }
 }
+
+/** One Role of the huge Sector and how many people serve in it each Shift. */
+export interface HugeSectorRole {
+  name: string;
+  people: number;
+}
+
+export interface HugeSectorInput {
+  fixture: ScheduleExportFixture;
+  cycleId: string;
+  /** One Kids-served Event on each Church-local day. */
+  days: string[];
+  /** Hour-long Shifts from 08:00, each serving the whole Sector. */
+  shifts: number;
+  roles: HugeSectorRole[];
+}
+
+/**
+ * Published Kids services whose every Shift serves one new Sector, Salão,
+ * with each of `roles` held by its own people, "Membro 001 Prado" on: a
+ * Sector as tall as needed.
+ */
+export async function seedHugeSector({
+  fixture,
+  cycleId,
+  days,
+  shifts,
+  roles,
+}: HugeSectorInput) {
+  const churchId = EXPORT_CHURCH_A;
+  const child = { db, churchId, ministryId: fixture.kidsId };
+  const salao = await buildSector({ ...child, name: 'Salão' });
+  const held = [];
+  let count = 0;
+  for (const spec of roles) {
+    const created = await buildRole({ ...child, name: spec.name });
+    const volunteerIds: string[] = [];
+    for (let index = 0; index < spec.people; index += 1) {
+      count += 1;
+      const userId = `export-huge-${count}`;
+      await buildUser({
+        db,
+        id: userId,
+        name: `Membro ${String(count).padStart(3, '0')} Prado`,
+        email: `${userId}@export.test`,
+      });
+      const volunteer = await buildVolunteer({ db, churchId, userId });
+      await buildMinistryMembership({
+        db,
+        churchId,
+        volunteerId: volunteer.id,
+        ministryId: fixture.kidsId,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [],
+      });
+      volunteerIds.push(volunteer.id);
+    }
+    held.push({ roleId: created.id, volunteerIds });
+  }
+  for (const day of days) {
+    const hours = Array.from({ length: shifts }, (_, index) =>
+      String(8 + index).padStart(2, '0'),
+    );
+    const created = await buildEvent({
+      db,
+      churchId,
+      cycleId,
+      title: 'Culto',
+      start: local(day, `${hours[0]}:00`),
+      end: local(day, `${hours.at(-1)}:59`),
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId,
+      eventId: created.id,
+      start: local(day, `${hours[0]}:00`),
+      end: local(day, `${hours.at(-1)}:59`),
+    });
+    const participation = await buildMinistryParticipation({
+      db,
+      churchId,
+      ministryId: fixture.kidsId,
+      eventId: created.id,
+      state: 'published',
+      eventTimeBlockIds: [block.id],
+    });
+    for (const hour of hours) {
+      const shiftRow = await buildShift({
+        db,
+        churchId,
+        participationId: participation.id,
+        eventTimeBlockId: block.id,
+        start: local(day, `${hour}:00`),
+        end: local(day, `${hour}:59`),
+      });
+      for (const { roleId, volunteerIds } of held) {
+        const place = await buildShiftRequirement({
+          db,
+          churchId,
+          participationId: participation.id,
+          shiftId: shiftRow.id,
+          roleId,
+          sectorId: salao.id,
+          peopleNeeded: volunteerIds.length,
+        });
+        for (const volunteerId of volunteerIds) {
+          await buildAssignment({
+            db,
+            churchId,
+            participationId: participation.id,
+            shiftId: shiftRow.id,
+            volunteerId,
+            roleId,
+            shiftRequirementId: place.id,
+            status: 'pending',
+          });
+        }
+      }
+    }
+  }
+}

@@ -96,7 +96,12 @@
 }
 
 // A landscape A4 page is one 1600×1131 px image.
+#let landscape-width = 841.89pt
+#let landscape-height = 595.28pt
 #let landscape-margin = (x: 22pt, top: 62pt, bottom: 18pt)
+// The room under the header, and its width.
+#let body-height = landscape-height - landscape-margin.top - landscape-margin.bottom
+#let body-width = landscape-width - 2 * landscape-margin.x
 #let landscape(doc) = {
   set document(title: document-title)
   set page(paper: "a4", flipped: true, margin: landscape-margin, fill: paper, header: page-header, header-ascent: 10pt)
@@ -115,6 +120,8 @@
   )))
 }
 #let names-or-dash(ps) = if ps.len() == 0 { text(fill: mfg, "—") } else { names(ps) }
+// People `lo` to `hi` (`none`: to the end), however few there are.
+#let slice-of(ps, lo, hi) = ps.slice(calc.min(lo, ps.len()), if hi == none { ps.len() } else { calc.min(hi, ps.len()) })
 
 // A part's services, in the server's date and time order: an Event's time
 // block on its date, or a cancelled Event. A one-off Event (its title used
@@ -167,3 +174,68 @@
 #let shift-box(sh, body) = block(width: 100%, fill: soft, stroke: 0.6pt + bd, radius: 4pt,
   inset: (x: 5pt, top: 4pt, bottom: 5pt),
   stack(spacing: 4pt, shift-time(sh), body))
+
+// A Sector's people by Role, in order. `roles`, a piece of a Sector too tall
+// for an image: the Roles it shows, each with the slice `from`–`to` of its
+// people; `none` is every Role whole.
+#let role-groups(sec, roles: none) = {
+  let picks = if roles == none { sec.people.map(p => p.role).dedup().map(r => (role: r, from: 0, to: none)) } else { roles }
+  picks.map(pick => (role: pick.role, people: sec.people.filter(p => p.role == pick.role).slice(pick.from, pick.to)))
+}
+
+// What one piece of a card shows: each Shift by index (`si`) with the
+// Sectors it shows, each with its `roles` (see `role-groups`); `secs: none`
+// is the whole Shift. Gives the Shifts with their Sectors, ready to draw.
+#let shown(s, only) = {
+  let held = if only == none { range(s.shifts.len()).map(si => (si: si, secs: none)) } else { only }
+  held.map(o => {
+    let sh = s.shifts.at(o.si)
+    let secs = if o.secs == none { sh.sectors.map(sec => (sec: sec, roles: none)) } else {
+      o.secs.map(x => (sec: sh.sectors.find(sec => sec.name == x.name), roles: x.roles))
+    }
+    (sh: sh, secs: secs)
+  })
+}
+
+// A card taller than an image, cut into pieces that fit: as many whole
+// Shifts a piece as fit; a Shift too tall alone by groups of its Sectors; a
+// Sector too tall alone by groups of its Roles; a Role too tall alone by
+// groups of its names. A piece may go on with what follows. `fit(only,
+// later)` says whether a piece fits, `later` when it is not the first.
+#let cut-card(s, fit) = {
+  let out = ()
+  let cur = ()
+  for (si, sh) in s.shifts.enumerate() {
+    let whole = (si: si, secs: none)
+    if fit(cur + (whole,), out.len() > 0) { cur.push(whole); continue }
+    if cur.len() > 0 { out.push(cur); cur = () }
+    if fit((whole,), out.len() > 0) { cur = (whole,); continue }
+    let run = ()
+    for sec in sh.sectors {
+      let all = (name: sec.name, roles: none)
+      if fit(((si: si, secs: run + (all,)),), out.len() > 0) { run.push(all); continue }
+      if run.len() > 0 { out.push(((si: si, secs: run),)); run = () }
+      if fit(((si: si, secs: (all,)),), out.len() > 0) { run = (all,); continue }
+      let piece(picks) = ((si: si, secs: ((name: sec.name, roles: picks),)),)
+      let picks = ()
+      for (role, ps) in role-groups(sec).map(g => (g.role, g.people)) {
+        let whole-role = (role: role, from: 0, to: ps.len())
+        if fit(piece(picks + (whole-role,)), out.len() > 0) { picks.push(whole-role); continue }
+        if picks.len() > 0 { out.push(piece(picks)); picks = () }
+        if fit(piece((whole-role,)), out.len() > 0) { picks = (whole-role,); continue }
+        let from = 0
+        for k in range(1, ps.len()) {
+          if not fit(piece(((role: role, from: from, to: k + 1),)), out.len() > 0) {
+            out.push(piece(((role: role, from: from, to: k),)))
+            from = k
+          }
+        }
+        picks = ((role: role, from: from, to: ps.len()),)
+      }
+      run = ((name: sec.name, roles: picks),)
+    }
+    cur = ((si: si, secs: run),)
+  }
+  out.push(cur)
+  out
+}

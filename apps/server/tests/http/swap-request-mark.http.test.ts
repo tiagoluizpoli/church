@@ -311,6 +311,7 @@ const mark = ({
 const statusOf = async (id: string) =>
   (await db.select().from(swapRequest).where(eq(swapRequest.id, id)))[0];
 
+// Only for what no read shows: a closed request's mark and the shared flag a clear resets.
 const markOf = async (id: string) => {
   const [row] = await db
     .select()
@@ -323,12 +324,25 @@ const markOf = async (id: string) => {
   };
 };
 
-const listed = async (ministryId: string) => {
+// The mark as the signed-in leader reads it on the swap request list.
+const lookingOn = async ({
+  ministryId,
+  swapRequestId,
+}: {
+  ministryId: string;
+  swapRequestId: string;
+}) => {
   const response = await app.inject({
     method: 'GET',
     url: `/api/v1/ministries/${ministryId}/swap-requests`,
   });
-  return response.json().schedules[0].requests[0];
+  expect(response.statusCode).toBe(200);
+  const request = response
+    .json()
+    .schedules.flatMap((s: { requests: object[] }) => s.requests)
+    .find((r: { id: string }) => r.id === swapRequestId);
+  expect(request).toBeDefined();
+  return request.looking;
 };
 
 describe('Mark a swap request as being looked into', () => {
@@ -340,26 +354,26 @@ describe('Mark a swap request as being looked into', () => {
       startOffsetHours: 24,
     });
 
+    const looking = () => lookingOn({ ministryId, swapRequestId: row.id });
+
     signInAs({ userId: ana.volunteer.userId, churchId });
     const before = Date.now();
     expect(
       (await mark({ method: 'PUT', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(204);
-    const set = await markOf(row.id);
-    expect(set.by).toBe(ana.volunteer.userId);
-    expect(set.since?.getTime()).toBeGreaterThanOrEqual(before - 1000);
-    expect(await listed(ministryId)).toMatchObject({
-      looking: {
-        name: 'Ana Leader',
-        isMine: true,
-        since: set.since?.toISOString(),
-      },
+    const set = await looking();
+    expect(set).toEqual({
+      name: 'Ana Leader',
+      isMine: true,
+      since: expect.any(String),
+      shared: false,
     });
+    expect(new Date(set.since).getTime()).toBeGreaterThanOrEqual(before - 1000);
 
     // A ChurchAdmin takes it over: the mark moves to them.
     signInAs({ userId: base.adminUserId, churchId });
-    expect((await listed(ministryId)).looking).toMatchObject({
+    expect(await looking()).toMatchObject({
       name: 'Ana Leader',
       isMine: false,
     });
@@ -367,7 +381,10 @@ describe('Mark a swap request as being looked into', () => {
       (await mark({ method: 'PUT', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(204);
-    expect((await markOf(row.id)).by).toBe(base.adminUserId);
+    expect(await looking()).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: true,
+    });
 
     // Clearing someone else's mark changes nothing.
     signInAs({ userId: ana.volunteer.userId, churchId });
@@ -375,19 +392,17 @@ describe('Mark a swap request as being looked into', () => {
       (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(204);
-    expect((await markOf(row.id)).by).toBe(base.adminUserId);
+    expect(await looking()).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: false,
+    });
 
     signInAs({ userId: base.adminUserId, churchId });
     expect(
       (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(204);
-    expect(await markOf(row.id)).toEqual({
-      by: null,
-      since: null,
-      shared: false,
-    });
-    expect((await listed(ministryId)).looking).toBeUndefined();
+    expect(await looking()).toBeUndefined();
     expect(await db.select().from(outboxMessage)).toHaveLength(0);
     expect((await statusOf(row.id))?.status).toBe('open');
   });
@@ -401,49 +416,58 @@ describe('Mark a swap request as being looked into', () => {
     });
     const put = (shared?: boolean) =>
       mark({ method: 'PUT', ministryId, swapRequestId: row.id, shared });
+    const looking = () => lookingOn({ ministryId, swapRequestId: row.id });
 
     signInAs({ userId: ana.volunteer.userId, churchId });
     expect((await put()).statusCode).toBe(204);
-    expect((await markOf(row.id)).shared).toBe(false);
-    expect((await listed(ministryId)).looking).toMatchObject({
+    expect(await looking()).toMatchObject({
+      name: 'Ana Leader',
       isMine: true,
       shared: false,
     });
     expect((await put(true)).statusCode).toBe(204);
-    expect(await markOf(row.id)).toMatchObject({
-      by: ana.volunteer.userId,
-      shared: true,
-    });
-    expect((await listed(ministryId)).looking).toMatchObject({
+    expect(await looking()).toMatchObject({
       name: 'Ana Leader',
       isMine: true,
       shared: true,
     });
     // Holding it, a PUT without `shared` keeps the choice.
     expect((await put()).statusCode).toBe(204);
-    expect((await markOf(row.id)).shared).toBe(true);
+    expect(await looking()).toMatchObject({
+      name: 'Ana Leader',
+      isMine: true,
+      shared: true,
+    });
 
     // A takeover keeps sharing, under the new holder, who can unshare it.
     signInAs({ userId: base.adminUserId, churchId });
     expect((await put()).statusCode).toBe(204);
-    expect(await markOf(row.id)).toMatchObject({
-      by: base.adminUserId,
+    expect(await looking()).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: true,
       shared: true,
     });
     expect((await put(false)).statusCode).toBe(204);
-    expect((await markOf(row.id)).shared).toBe(false);
+    expect(await looking()).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: true,
+      shared: false,
+    });
 
     // A takeover may share at once; clearing resets it.
     signInAs({ userId: ana.volunteer.userId, churchId });
     expect((await put(true)).statusCode).toBe(204);
-    expect(await markOf(row.id)).toMatchObject({
-      by: ana.volunteer.userId,
+    expect(await looking()).toMatchObject({
+      name: 'Ana Leader',
+      isMine: true,
       shared: true,
     });
     expect(
       (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(204);
+    expect(await looking()).toBeUndefined();
+    // No read shows a cleared mark's flag: the row says the clear reset it.
     expect(await markOf(row.id)).toEqual({
       by: null,
       since: null,
@@ -451,7 +475,11 @@ describe('Mark a swap request as being looked into', () => {
     });
     // A fresh mark after a clear starts unshared again.
     expect((await put()).statusCode).toBe(204);
-    expect((await markOf(row.id)).shared).toBe(false);
+    expect(await looking()).toMatchObject({
+      name: 'Ana Leader',
+      isMine: true,
+      shared: false,
+    });
     expect(await db.select().from(outboxMessage)).toHaveLength(0);
   });
 
@@ -466,16 +494,8 @@ describe('Mark a swap request as being looked into', () => {
       volunteerId: joao.volunteer.id,
       startOffsetHours: 48,
     });
-    const lookingOn = async (id: string) =>
-      (
-        await app.inject({
-          method: 'GET',
-          url: `/api/v1/ministries/${ministryId}/swap-requests`,
-        })
-      )
-        .json()
-        .schedules.flatMap((s: { requests: object[] }) => s.requests)
-        .find((r: { id: string }) => r.id === id).looking;
+    const looking = (id: string) =>
+      lookingOn({ ministryId, swapRequestId: id });
 
     signInAs({ userId: ana.volunteer.userId, churchId });
     await mark({
@@ -487,7 +507,7 @@ describe('Mark a swap request as being looked into', () => {
     await mark({ method: 'PUT', ministryId, swapRequestId: quiet.id });
 
     signInAs({ userId: base.adminUserId, churchId });
-    expect(await lookingOn(shared.id)).toMatchObject({
+    expect(await looking(shared.id)).toMatchObject({
       name: 'Ana Leader',
       isMine: false,
       shared: true,
@@ -498,12 +518,12 @@ describe('Mark a swap request as being looked into', () => {
           .statusCode,
       ).toBe(204);
     }
-    expect(await lookingOn(shared.id)).toMatchObject({
+    expect(await looking(shared.id)).toMatchObject({
       name: 'Scheduling Admin',
       isMine: true,
       shared: true,
     });
-    expect(await lookingOn(quiet.id)).toMatchObject({
+    expect(await looking(quiet.id)).toMatchObject({
       name: 'Scheduling Admin',
       isMine: true,
       shared: false,
@@ -517,7 +537,7 @@ describe('Mark a swap request as being looked into', () => {
       shared: false,
     });
     signInAs({ userId: ana.volunteer.userId, churchId });
-    expect(await lookingOn(shared.id)).toMatchObject({
+    expect(await looking(shared.id)).toMatchObject({
       name: 'Scheduling Admin',
       isMine: false,
       shared: false,
@@ -566,10 +586,9 @@ describe('Mark a swap request as being looked into', () => {
       });
       expect(undone.statusCode).toBe(204);
       expect((await statusOf(row.id))?.status).toBe('open');
-      expect(await markOf(row.id)).toMatchObject({
-        by: ana.volunteer.userId,
-        shared: true,
-      });
+      expect(
+        await lookingOn({ ministryId, swapRequestId: row.id }),
+      ).toMatchObject({ name: 'Ana Leader', isMine: true, shared: true });
     }
   });
 
@@ -586,7 +605,9 @@ describe('Mark a swap request as being looked into', () => {
       payload: { shared: 'yes' },
     });
     expect(response.statusCode).toBe(422);
-    expect((await markOf(row.id)).by).toBeNull();
+    expect(
+      await lookingOn({ ministryId, swapRequestId: row.id }),
+    ).toBeUndefined();
   });
 
   it('refuses a closed or Shift-expired request with 409 and keeps a closed request’s mark', async () => {
@@ -618,8 +639,11 @@ describe('Mark a swap request as being looked into', () => {
         expect(response.json().error).toBe('SWAP_REQUEST_NOT_OPEN');
       }
     }
+    // A closed request leaves every read, so only its row shows the mark kept.
     expect((await markOf(closed.id)).by).toBe(ana.volunteer.userId);
-    expect((await markOf(started.id)).by).toBeNull();
+    expect(
+      await lookingOn({ ministryId, swapRequestId: started.id }),
+    ).toBeUndefined();
   });
 
   it('answers 401 unsigned and a concealed 404 for non-leaders, other Ministries and unknown requests', async () => {
@@ -670,6 +694,9 @@ describe('Mark a swap request as being looked into', () => {
       (await mark({ method: 'PUT', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(401);
-    expect((await markOf(row.id)).by).toBeNull();
+    signInAs({ userId: base.adminUserId, churchId });
+    expect(
+      await lookingOn({ ministryId, swapRequestId: row.id }),
+    ).toBeUndefined();
   });
 });

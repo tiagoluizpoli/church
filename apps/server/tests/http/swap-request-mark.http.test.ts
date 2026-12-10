@@ -284,14 +284,17 @@ const mark = ({
   method,
   ministryId,
   swapRequestId,
+  shared,
 }: {
   method: 'PUT' | 'DELETE';
   ministryId: string;
   swapRequestId: string;
+  shared?: boolean;
 }) =>
   app.inject({
     method,
     url: `/api/v1/ministries/${ministryId}/swap-requests/${swapRequestId}/mark`,
+    ...(shared === undefined ? {} : { payload: { shared } }),
   });
 
 const statusOf = async (id: string) =>
@@ -302,7 +305,11 @@ const markOf = async (id: string) => {
     .select()
     .from(swapRequest)
     .where(eq(swapRequest.id, id));
-  return { by: row?.lookingBy ?? null, since: row?.lookingSince ?? null };
+  return {
+    by: row?.lookingBy ?? null,
+    since: row?.lookingSince ?? null,
+    shared: row?.lookingShared ?? null,
+  };
 };
 
 const listed = async (ministryId: string) => {
@@ -364,10 +371,84 @@ describe('Mark a swap request as being looked into', () => {
       (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
         .statusCode,
     ).toBe(204);
-    expect(await markOf(row.id)).toEqual({ by: null, since: null });
+    expect(await markOf(row.id)).toEqual({
+      by: null,
+      since: null,
+      shared: false,
+    });
     expect((await listed(ministryId)).looking).toBeUndefined();
     expect(await db.select().from(outboxMessage)).toHaveLength(0);
     expect((await statusOf(row.id))?.status).toBe('open');
+  });
+
+  it('starts unshared, lets the holder share and unshare it, carries sharing over a takeover and resets it on clear, sending nothing', async () => {
+    const { base, churchId, ministryId, maria, ana, requestOn } =
+      await seedGraph();
+    const row = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    const put = (shared?: boolean) =>
+      mark({ method: 'PUT', ministryId, swapRequestId: row.id, shared });
+
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    expect((await put()).statusCode).toBe(204);
+    expect((await markOf(row.id)).shared).toBe(false);
+    expect((await put(true)).statusCode).toBe(204);
+    expect(await markOf(row.id)).toMatchObject({
+      by: ana.volunteer.userId,
+      shared: true,
+    });
+    // Holding it, a PUT without `shared` keeps the choice.
+    expect((await put()).statusCode).toBe(204);
+    expect((await markOf(row.id)).shared).toBe(true);
+
+    // A takeover keeps sharing, under the new holder, who can unshare it.
+    signInAs({ userId: base.adminUserId, churchId });
+    expect((await put()).statusCode).toBe(204);
+    expect(await markOf(row.id)).toMatchObject({
+      by: base.adminUserId,
+      shared: true,
+    });
+    expect((await put(false)).statusCode).toBe(204);
+    expect((await markOf(row.id)).shared).toBe(false);
+
+    // A takeover may share at once; clearing resets it.
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    expect((await put(true)).statusCode).toBe(204);
+    expect(await markOf(row.id)).toMatchObject({
+      by: ana.volunteer.userId,
+      shared: true,
+    });
+    expect(
+      (await mark({ method: 'DELETE', ministryId, swapRequestId: row.id }))
+        .statusCode,
+    ).toBe(204);
+    expect(await markOf(row.id)).toEqual({
+      by: null,
+      since: null,
+      shared: false,
+    });
+    // A fresh mark after a clear starts unshared again.
+    expect((await put()).statusCode).toBe(204);
+    expect((await markOf(row.id)).shared).toBe(false);
+    expect(await db.select().from(outboxMessage)).toHaveLength(0);
+  });
+
+  it('refuses a non-boolean `shared` with 422', async () => {
+    const { churchId, ministryId, maria, ana, requestOn } = await seedGraph();
+    const row = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/ministries/${ministryId}/swap-requests/${row.id}/mark`,
+      payload: { shared: 'yes' },
+    });
+    expect(response.statusCode).toBe(422);
+    expect((await markOf(row.id)).by).toBeNull();
   });
 
   it('refuses a closed or Shift-expired request with 409 and keeps a closed request’s mark', async () => {
@@ -389,7 +470,12 @@ describe('Mark a swap request as being looked into', () => {
 
     for (const id of [closed.id, started.id]) {
       for (const method of ['PUT', 'DELETE'] as const) {
-        const response = await mark({ method, ministryId, swapRequestId: id });
+        const response = await mark({
+          method,
+          ministryId,
+          swapRequestId: id,
+          ...(method === 'PUT' ? { shared: true } : {}),
+        });
         expect(response.statusCode).toBe(409);
         expect(response.json().error).toBe('SWAP_REQUEST_NOT_OPEN');
       }

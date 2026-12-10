@@ -102,6 +102,8 @@ export interface MarkSwapRequestCommand {
   userId: UserId;
   ministryId: MinistryId;
   swapRequestId: SwapRequestId;
+  /** Marking only: shows the mark to the requester; absent keeps a held mark's choice. */
+  shared?: boolean;
 }
 
 export interface RaisedSwapRequest {
@@ -138,7 +140,7 @@ export interface ISwapRequestManager {
    * the replacement's and reverts both baselines, under the board's rules.
    */
   undo(input: UndoSwapRequestCommand): Promise<void>;
-  /** Marks an open request as looked into by the caller, taking it over; sends nothing. */
+  /** Marks an open request as looked into by the caller, taking it over (sharing carries over); sends nothing. */
   mark(input: MarkSwapRequestCommand): Promise<void>;
   /** Clears the caller's own mark on an open request; another's mark is left as is. Sends nothing. */
   unmark(input: MarkSwapRequestCommand): Promise<void>;

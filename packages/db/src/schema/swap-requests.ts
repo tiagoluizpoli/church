@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -44,6 +45,8 @@ export const swapRequest = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    // Whether the mark's holder shows it to the requester; cleared with the mark.
+    lookingShared: boolean('looking_shared').notNull().default(false),
     // The undo window (UI: Desfazer) of the close that ended it: its held
     // Notifications' key and end. Cleared when the close is undone.
     undoKey: uuid('undo_key'),

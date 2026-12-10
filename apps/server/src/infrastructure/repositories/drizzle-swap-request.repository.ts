@@ -258,11 +258,19 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     churchId,
     swapRequestId,
     userId,
+    shared,
     tx,
   }: SetSwapRequestMarkInput): Promise<boolean> {
     const marked = await getClient({ db: this.db, tx })
       .update(swapRequest)
-      .set({ lookingBy: userId, lookingSince: nowAsDate() })
+      .set({
+        lookingBy: userId,
+        lookingSince: nowAsDate(),
+        // Absent: a fresh mark starts unshared, a takeover keeps the current choice.
+        lookingShared:
+          shared ??
+          sql<boolean>`${swapRequest.lookingBy} is not null and ${swapRequest.lookingShared}`,
+      })
       .where(
         and(
           withChurchIsolation({ table: swapRequest, churchId }),
@@ -288,7 +296,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     );
     await client
       .update(swapRequest)
-      .set({ lookingBy: null, lookingSince: null })
+      .set({ lookingBy: null, lookingSince: null, lookingShared: false })
       .where(and(open, eq(swapRequest.lookingBy, userId)));
     // list-order: one request by primary key
     const [still] = await client

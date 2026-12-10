@@ -89,6 +89,8 @@ export interface ListLeaderSwapRequestsInput {
 
 export interface SetSwapRequestMarkInput extends FindSwapRequestByIdInput {
   userId: UserId;
+  /** Shows the mark to the requester; absent keeps a held mark's choice, a fresh mark starts unshared. */
+  shared?: boolean;
 }
 
 /** Who marked a request "looking into it". */

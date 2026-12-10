@@ -1,0 +1,1 @@
+ALTER TABLE "swap_request" ADD COLUMN "looking_shared" boolean DEFAULT false NOT NULL;

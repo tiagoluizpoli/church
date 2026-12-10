@@ -21,6 +21,7 @@ import {
   leaderSwapRequestReadSchema,
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
+  markSwapRequestBodySchema,
   undoSwapRequestBodySchema,
 } from '../dtos/swap-request.dto';
 import { undoWindowResponseSchema } from '../dtos/undo-window.dto';
@@ -293,15 +294,23 @@ export class SwapRequestListController implements FastifyController {
     app.put(
       '/:ministryId/swap-requests/:swapRequestId/mark',
       {
-        schema: markSchema({
-          operationId: 'markSwapRequest',
-          summary: 'Mark a Swap request as being looked into by the caller',
-          description:
-            'Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
-        }),
+        schema: {
+          ...markSchema({
+            operationId: 'markSwapRequest',
+            summary: 'Mark a Swap request as being looked into by the caller',
+            description:
+              'Sets the “looking into it” mark to the caller, taking it over from anyone else. `shared` shows it to the Volunteer who raised the request: a fresh mark without it is unshared, a takeover keeps the current choice, and clearing the mark unshares it. Sends nothing; the Volunteer sees it only when shared. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
+          }),
+          body: markSwapRequestBodySchema,
+        },
       },
       async (request, reply) => {
-        await this.setMark({ request, ...request.params, set: true });
+        await this.setMark({
+          request,
+          ...request.params,
+          set: true,
+          shared: request.body?.shared,
+        });
         return reply.status(204).send(null);
       },
     );
@@ -328,6 +337,7 @@ export class SwapRequestListController implements FastifyController {
     ministryId,
     swapRequestId,
     set,
+    shared,
   }: SetMarkInput): Promise<void> {
     const { churchId, userId } = request;
     await assertManagedMinistry({
@@ -337,7 +347,7 @@ export class SwapRequestListController implements FastifyController {
     });
     const command = { churchId, userId, ministryId, swapRequestId };
     await (set
-      ? this.swapRequestManager.mark(command)
+      ? this.swapRequestManager.mark({ ...command, shared })
       : this.swapRequestManager.unmark(command));
   }
 }

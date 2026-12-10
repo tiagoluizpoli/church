@@ -29,6 +29,14 @@ export const coverSwapRequestConflictSchema = errorResponseSchema.extend({
   reason: z.enum(['NOT_QUALIFIED', 'DUPLICATE_ASSIGNMENT']).optional(),
 });
 
+// Optional, so a bare PUT (body null) still marks.
+export const markSwapRequestBodySchema = z
+  .object({
+    /** Shows the mark to the requester; absent keeps a held mark's choice, a fresh mark starts unshared. */
+    shared: z.boolean().optional(),
+  })
+  .nullish();
+
 export const undoSwapRequestBodySchema = z.object({
   undoKey: idSchema,
 });

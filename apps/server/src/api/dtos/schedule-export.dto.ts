@@ -196,19 +196,17 @@ const rangeQueryFields = z.object({
 
 type RangeQueryFields = z.infer<typeof rangeQueryFields>;
 
-/** Ordenar por grupo changes nothing on parts already cut by group. */
-function orderAgreesWithSplit({ order, split }: RangeQueryFields): boolean {
-  return order !== 'group' || !split.includes('group');
+/** Ordenar por grupo changes nothing on parts already cut by group: refused with a group cut. */
+function withOrderRule<Schema extends z.ZodType<RangeQueryFields>>(
+  schema: Schema,
+) {
+  return schema.refine(
+    ({ order, split }) => order !== 'group' || !split.includes('group'),
+    { message: 'order=group needs no group cut.', path: ['order'] },
+  );
 }
-const ORDER_REFUSAL = {
-  message: 'order=group needs no group cut.',
-  path: ['order'],
-};
 
-export const scheduleExportRangeQuerySchema = rangeQueryFields.refine(
-  orderAgreesWithSplit,
-  ORDER_REFUSAL,
-);
+export const scheduleExportRangeQuerySchema = withOrderRule(rangeQueryFields);
 
 /**
  * How the images and the PDF's pages look: `columns` (Datas em colunas, the
@@ -231,27 +229,27 @@ const exportPerSchema = z.enum(['export', 'part']).default('export');
 /** 1-based part with `per=part`; the single export is its one part. Past the last is 404. */
 const partQuerySchema = z.coerce.number().int().min(1).default(1);
 
-export const scheduleExportFileQuerySchema = rangeQueryFields
-  .extend({
+export const scheduleExportFileQuerySchema = withOrderRule(
+  rangeQueryFields.extend({
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     per: exportPerSchema,
     part: partQuerySchema,
     /** 1-based image of the export or, with `per=part`, of its part; the PDF is one file. */
     page: exportPageSchema,
-  })
-  .refine(orderAgreesWithSplit, ORDER_REFUSAL);
+  }),
+);
 
-export const scheduleExportPreviewQuerySchema = rangeQueryFields
-  .extend({
+export const scheduleExportPreviewQuerySchema = withOrderRule(
+  rangeQueryFields.extend({
     /** The file this previews: its pages are the same images either way. */
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     per: exportPerSchema,
     part: partQuerySchema,
     page: exportPageSchema,
-  })
-  .refine(orderAgreesWithSplit, ORDER_REFUSAL);
+  }),
+);
 
 export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
 

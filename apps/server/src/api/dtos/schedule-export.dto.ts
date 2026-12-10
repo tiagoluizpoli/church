@@ -128,6 +128,11 @@ const exportFormatSchema = z.enum(['pdf', 'png']);
 export const scheduleExportRangeQuerySchema = z.object({
   from: calendarDaySchema.optional(),
   to: calendarDaySchema.optional(),
+  /**
+   * `full` (default) or `short`: each person's first and last word, except
+   * people who would read the same as someone else in the export.
+   */
+  names: z.enum(['full', 'short']).default('full'),
   split: z
     .string()
     .default('none')

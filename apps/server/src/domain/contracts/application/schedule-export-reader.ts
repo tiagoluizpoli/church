@@ -28,7 +28,15 @@ export interface ReadScheduleExportInput {
    * one. Empty or left out: one part.
    */
   split?: ScheduleExportSplit[];
+  /**
+   * `short`: each person's first and last word, checked for clashes across the
+   * whole export. Left out: full names.
+   */
+  names?: ScheduleExportNames;
 }
+
+/** How people's names read: as registered, or first and last word. */
+export type ScheduleExportNames = 'full' | 'short';
 
 export interface ListScheduleExportCyclesInput {
   churchId: ChurchId;

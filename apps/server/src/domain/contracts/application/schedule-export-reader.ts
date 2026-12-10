@@ -76,6 +76,24 @@ export interface ScheduleExportEvent {
 }
 
 /**
+ * One service: an Event's time block, or a cancelled Event as a whole. A
+ * cancelled block keeps no times and no Shifts.
+ */
+export interface ScheduleExportService {
+  startDay: CalendarDay;
+  endDay: CalendarDay;
+  title: string;
+  /** The whole export uses the Event's title once: the service is named by it. */
+  oneOff: boolean;
+  cancelled: boolean;
+  /** Church-local `HH:mm` of the block's first Shift; null when cancelled. */
+  startTime: string | null;
+  /** Church-local `HH:mm` of the block's last Shift; null when cancelled. */
+  endTime: string | null;
+  shifts: ScheduleExportShift[];
+}
+
+/**
  * How a group of Events reads: `list` is the one plain list of a Ministry
  * without Event groups, `group` a named Event group, `catchAll` every Event
  * no group holds.
@@ -125,6 +143,11 @@ export interface ScheduleExportPart {
   singleRole: string | null;
   /** In the Ministry's order, the catch-all last; never an empty group. */
   groups: ScheduleExportGroup[];
+  /**
+   * Every service of the groups' Events in date and time order, whatever its
+   * Event group: what the layouts draw.
+   */
+  services: ScheduleExportService[];
 }
 
 export interface ScheduleExportMinistry {

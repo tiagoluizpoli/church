@@ -489,6 +489,60 @@ const OCTOBER_EVENTS = [
   },
 ];
 
+/** The October Events' Shifts, by Event. */
+const [sundayShifts, wednesdayShifts, , , retreatShifts] = OCTOBER_EVENTS.map(
+  (exported) => exported.timeBlocks[0]?.shifts ?? [],
+);
+
+/** The October services in date and time order; only the Retiro's title is used once. */
+const OCTOBER_SERVICES = [
+  {
+    startDay: '2026-10-04',
+    endDay: '2026-10-04',
+    title: 'Culto da Família',
+    oneOff: false,
+    cancelled: false,
+    startTime: '09:00',
+    endTime: '12:00',
+    shifts: sundayShifts,
+  },
+  {
+    startDay: '2026-10-07',
+    endDay: '2026-10-07',
+    title: 'Culto de Quarta',
+    oneOff: false,
+    cancelled: false,
+    startTime: '19:30',
+    endTime: '21:00',
+    shifts: wednesdayShifts,
+  },
+  ...['2026-10-11 Culto da Família', '2026-10-14 Culto de Quarta'].map(
+    (service) => {
+      const [day = '', ...title] = service.split(' ');
+      return {
+        startDay: day,
+        endDay: day,
+        title: title.join(' '),
+        oneOff: false,
+        cancelled: true,
+        startTime: null,
+        endTime: null,
+        shifts: [],
+      };
+    },
+  ),
+  {
+    startDay: '2026-10-24',
+    endDay: '2026-10-25',
+    title: 'Retiro',
+    oneOff: true,
+    cancelled: false,
+    startTime: '08:00',
+    endTime: '12:00',
+    shifts: retreatShifts,
+  },
+];
+
 describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
   it.each([
     ['admin', 200],
@@ -543,6 +597,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
           singleSector: null,
           singleRole: null,
           groups: [{ kind: 'list', name: null, events: OCTOBER_EVENTS }],
+          services: OCTOBER_SERVICES,
         },
       ],
     });
@@ -1067,7 +1122,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(pages).toEqual([
       [
         // The shared header: the Schedule, then the dates the image shows.
-        'Kids Outubro 2026 · 01/10/2026 – 31/10/2026 dom 4 out – dom 25 out',
+        'Kids Outubro 2026 · 01/10/2026 – 31/10/2026 dom 4 out – dom 25 out 1 / 1',
         // A service's date and whole time block, then each Shift's time in
         // its box over Sector › Role › names.
         'DOM 4 out 09h00–12h00',

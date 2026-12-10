@@ -24,6 +24,7 @@ import {
 import { duplicateNames } from '@/domain/services/scheduling/schedule-export/duplicate-names';
 import {
   buildPart,
+  oneOffTitles,
   splitParts,
 } from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
 import { shortNames } from '@/domain/services/scheduling/schedule-export/short-names';
@@ -149,6 +150,7 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         withEmptySpots: !facts.published,
         timeZone: facts.timeZone,
         setup,
+        oneOffTitles: oneOffTitles({ rows }),
       };
       const whole = buildPart({ rows, context });
       const parts = splitParts({

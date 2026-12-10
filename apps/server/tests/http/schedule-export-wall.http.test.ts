@@ -157,7 +157,7 @@ describe('Mural de cartões (layout=wall)', () => {
 
     expect(page).toBe(
       [
-        'Kids Outubro 2026 · 01/10/2026 – 31/10/2026 dom 4 out – dom 25 out',
+        'Kids Outubro 2026 · 01/10/2026 – 31/10/2026 dom 4 out – dom 25 out 1 / 1',
         'DOM 4 out 09h00–12h00',
         '09h00–10h30 Berçário Auxiliar • Ana Souza Professor • Carla Dias',
         'Maternal Professor • Bruno Lima',

@@ -23931,6 +23931,95 @@ paths:
                               - name
                               - events
                             additionalProperties: false
+                        services:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              startDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              endDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              title:
+                                type: string
+                              oneOff:
+                                type: boolean
+                              cancelled:
+                                type: boolean
+                              startTime:
+                                nullable: true
+                                type: string
+                              endTime:
+                                nullable: true
+                                type: string
+                              shifts:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    label:
+                                      nullable: true
+                                      type: string
+                                    day:
+                                      nullable: true
+                                      type: string
+                                      format: date
+                                      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                    startTime:
+                                      type: string
+                                    endTime:
+                                      type: string
+                                    sectors:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          name:
+                                            type: string
+                                          paletteIndex:
+                                            type: integer
+                                            minimum: -9007199254740991
+                                            maximum: 9007199254740991
+                                          people:
+                                            type: array
+                                            items:
+                                              type: object
+                                              properties:
+                                                name:
+                                                  nullable: true
+                                                  type: string
+                                                role:
+                                                  type: string
+                                              required:
+                                                - name
+                                                - role
+                                              additionalProperties: false
+                                        required:
+                                          - name
+                                          - paletteIndex
+                                          - people
+                                        additionalProperties: false
+                                  required:
+                                    - label
+                                    - day
+                                    - startTime
+                                    - endTime
+                                    - sectors
+                                  additionalProperties: false
+                            required:
+                              - startDay
+                              - endDay
+                              - title
+                              - oneOff
+                              - cancelled
+                              - startTime
+                              - endTime
+                              - shifts
+                            additionalProperties: false
                       required:
                         - kind
                         - name
@@ -23939,6 +24028,7 @@ paths:
                         - singleSector
                         - singleRole
                         - groups
+                        - services
                       additionalProperties: false
                 required:
                   - ministry

@@ -20,6 +20,8 @@ export interface ScheduleExportPartContext {
   withEmptySpots: boolean;
   timeZone: string;
   setup: EventGroupSetup;
+  /** Titles the whole export uses once, wherever the part is cut. */
+  oneOffTitles: Set<string>;
 }
 
 export interface BuildScheduleExportPartInput {
@@ -93,4 +95,14 @@ export interface SplitStepInput {
   rows: ScheduleExportRow[];
   path: ScheduleExportPartStep[];
   rest: ScheduleExportSplit[];
+}
+
+export interface OneOffTitlesInput {
+  rows: ScheduleExportRow[];
+}
+
+export interface PartServicesInput {
+  events: ScheduleExportEvent[];
+  /** Titles the whole export uses once. */
+  oneOffTitles: Set<string>;
 }

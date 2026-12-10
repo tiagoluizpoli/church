@@ -135,13 +135,39 @@ interface DataPart {
   groups: { events: { startDay: string; title: string }[] }[];
 }
 
+interface DataService {
+  startDay: string;
+  endDay: string;
+  title: string;
+  oneOff: boolean;
+  cancelled: boolean;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+interface DataPartServices {
+  services: DataService[];
+}
+
+/** A service as one line: its days, its times or "cancelled", its title. */
+function serviceLine(service: DataService): string {
+  const days =
+    service.startDay === service.endDay
+      ? service.startDay
+      : `${service.startDay}–${service.endDay}`;
+  const when = service.cancelled
+    ? 'cancelled'
+    : `${service.startTime}–${service.endTime}`;
+  return `${days} ${when} ${service.title}${service.oneOff ? ', one-off' : ''}`;
+}
+
 /** Each part with its Events' start day and title, across its groups. */
 async function parts(split: Split): Promise<PartSummary[]> {
   const response = await get('data', `split=${split}`);
   expect(response.statusCode).toBe(200);
   // A cut's `path` is checked on its own below; here, the part it ends in.
   return (response.json().parts as DataPart[]).map(
-    ({ groups, path: _path, ...part }) => ({
+    ({ groups, services: _services, path: _path, ...part }) => ({
       ...part,
       events: groups.flatMap((group) =>
         group.events.map(
@@ -215,6 +241,41 @@ describe('Separar in the export data', () => {
           '2026-10-24 Retiro',
         ],
       },
+    ]);
+  });
+
+  it("lists each part's services in date and time order whatever their Event group", async () => {
+    await saveDomingos();
+
+    const response = await get('data', 'split=none');
+
+    expect(response.statusCode).toBe(200);
+    const [whole] = response.json().parts as DataPartServices[];
+    expect(whole?.services.map(serviceLine)).toEqual([
+      '2026-10-04 09:00–12:00 Culto da Família',
+      '2026-10-07 19:30–21:00 Culto de Quarta',
+      '2026-10-11 cancelled Culto da Família',
+      '2026-10-14 cancelled Culto de Quarta',
+      '2026-10-24–2026-10-25 08:00–12:00 Retiro, one-off',
+    ]);
+  });
+
+  it('marks an Event one-off by its title across the whole export, not its part', async () => {
+    const response = await get('data', 'split=week');
+
+    expect(response.statusCode).toBe(200);
+    expect(
+      (response.json().parts as DataPartServices[]).map((part) =>
+        part.services.map(serviceLine),
+      ),
+    ).toEqual([
+      ['2026-10-04 09:00–12:00 Culto da Família'],
+      [
+        '2026-10-07 19:30–21:00 Culto de Quarta',
+        '2026-10-11 cancelled Culto da Família',
+      ],
+      ['2026-10-14 cancelled Culto de Quarta'],
+      ['2026-10-24–2026-10-25 08:00–12:00 Retiro, one-off'],
     ]);
   });
 
@@ -531,7 +592,25 @@ describe('Separar in the files', () => {
     }
   });
 
-  it('names an Event in a part only when its title is used once there', async () => {
+  it.each([
+    'columns',
+    'rows',
+    'wall',
+    'phone',
+  ])('names an Event in a week part of the %s layout only when the whole export uses its title once', async (layout) => {
+    const pages = pdfPages(
+      (await get('file', `format=pdf&layout=${layout}&split=week`)).rawPayload,
+    );
+
+    // Culto de Quarta is held once in its week but twice in the export.
+    expect(pages).toHaveLength(4);
+    expect(pages[1]).toMatch(/ Semana 05–11 out /);
+    expect(pages[1]).not.toContain('Culto de Quarta');
+    expect(pages[3]).toMatch(/ Semana 19–25 out /);
+    expect(pages[3]).toContain('Retiro');
+  });
+
+  it('names an Event in a part only when its title is used once in the whole export', async () => {
     await saveDomingos();
     const [domingos = '', outros = ''] = pdfPages(
       (await get('file', 'format=pdf&split=group')).rawPayload,
@@ -625,9 +704,9 @@ describe('Separar in the files', () => {
     );
     const [page = '', ...rest] = pdfPages(maternal.rawPayload);
     expect(rest).toEqual([]);
-    // Its one image: no "n / total".
+    // Its one image, numbered on its own.
     expect(page).toMatch(
-      /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Maternal dom 4 out /,
+      /^Kids Outubro 2026 · 01\/10\/2026 – 31\/10\/2026 Maternal 1 ?\/ ?1 dom 4 out /,
     );
     expect(page).toContain('• Bruno Lima');
     expect(page).not.toContain('Carla Dias');

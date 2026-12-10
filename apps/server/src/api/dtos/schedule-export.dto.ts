@@ -36,6 +36,21 @@ const eventSchema = z.object({
   timeBlocks: z.array(timeBlockSchema),
 });
 
+/** An Event's time block, or a cancelled Event as a whole: what a layout draws. */
+const serviceSchema = z.object({
+  startDay: calendarDaySchema,
+  endDay: calendarDaySchema,
+  title: z.string(),
+  /** The whole export uses the title once: the service is named by it. */
+  oneOff: z.boolean(),
+  cancelled: z.boolean(),
+  /** `HH:mm` of the block's first Shift; null when cancelled. */
+  startTime: z.string().nullable(),
+  /** `HH:mm` of the block's last Shift; null when cancelled. */
+  endTime: z.string().nullable(),
+  shifts: z.array(shiftSchema),
+});
+
 /** `list` without Event groups; else each `group` in order, then the `catchAll`. */
 const groupSchema = z.object({
   kind: z.enum(['list', 'group', 'catchAll']),
@@ -80,6 +95,8 @@ const partSchema = z.object({
   singleSector: z.string().nullable(),
   singleRole: z.string().nullable(),
   groups: z.array(groupSchema),
+  /** The groups' services in date and time order, whatever their group. */
+  services: z.array(serviceSchema),
 });
 
 export const scheduleExportDataSchema = z.object({

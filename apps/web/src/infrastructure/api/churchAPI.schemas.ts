@@ -10405,6 +10405,50 @@ export type GetScheduleExportData200PartsItemGroupsItem = {
   events: GetScheduleExportData200PartsItemGroupsItemEventsItem[];
 };
 
+export type GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItemPeopleItem = {
+  /** @nullable */
+  name: string | null;
+  role: string;
+};
+
+export type GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItem = {
+  name: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  paletteIndex: number;
+  people: GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItemPeopleItem[];
+};
+
+export type GetScheduleExportData200PartsItemServicesItemShiftsItem = {
+  /** @nullable */
+  label: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  day: string | null;
+  startTime: string;
+  endTime: string;
+  sectors: GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItem[];
+};
+
+export type GetScheduleExportData200PartsItemServicesItem = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  startDay: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  endDay: string;
+  title: string;
+  oneOff: boolean;
+  cancelled: boolean;
+  /** @nullable */
+  startTime: string | null;
+  /** @nullable */
+  endTime: string | null;
+  shifts: GetScheduleExportData200PartsItemServicesItemShiftsItem[];
+};
+
 export type GetScheduleExportData200PartsItem = {
   kind: GetScheduleExportData200PartsItemKind;
   /** @nullable */
@@ -10417,6 +10461,7 @@ export type GetScheduleExportData200PartsItem = {
   /** @nullable */
   singleRole: string | null;
   groups: GetScheduleExportData200PartsItemGroupsItem[];
+  services: GetScheduleExportData200PartsItemServicesItem[];
 };
 
 export type GetScheduleExportData200 = {

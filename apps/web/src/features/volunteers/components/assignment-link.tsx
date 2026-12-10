@@ -1,22 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { compareInstants, now, parseInstant } from '@church/time';
+import type {
+  AssignmentInput,
+  AssignmentInZoneInput,
+  AssignmentRoleLineInput,
+} from './assignment-link.types';
 import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
-import type { GetPublishedVolunteerSchedule200AssignmentsItem as ScheduleAssignment } from '@/infrastructure/api/churchAPI.schemas';
 import { formatTimeOf } from '@/shared/utils/church-time';
-
-interface AssignmentInput {
-  assignment: ScheduleAssignment;
-}
-
-interface AssignmentInZoneInput extends AssignmentInput {
-  timeZone: string;
-}
-
-export interface AssignmentRoleLineInput extends AssignmentInput {
-  /** True when the Volunteer serves in more than one Ministry. */
-  showMinistry: boolean;
-}
 
 /** `10:30–12:00` in the Church Timezone. */
 export function assignmentTimeRange({

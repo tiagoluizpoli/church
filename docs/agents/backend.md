@@ -111,8 +111,8 @@ Owner rules: the backend owns ordering and filtering.
 Change the schema in `packages/db/src/schema`, then run `bun run db:generate`
 (`-- --custom --name=<slug>` for a data migration, which drizzle cannot write).
 Never write or edit a generated migration's SQL by hand. The one sanctioned
-addition is the `-- rollback-compatible:` line below, added when the file is
-created.
+addition is the `-- rollback-compatible:` or `-- rollback-incompatible:` line
+below, added when the file is created.
 
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder
@@ -132,13 +132,23 @@ the rewrite for #1427 on 2026-12-06, as an exception.
 ## Rollback-compatible migrations
 
 Prefer migrations the previous application still runs against (add nullable
-columns or tables first, drop in a later release). When a new migration is,
-put `-- rollback-compatible: <why the previous application still works>` on a
-line of its SQL file when you create it; `deploy:rollback` refuses to roll an
-environment back past any deployed migration without that line
-([rollback runbook](../operations/rollback.md)). Never add it to an applied
-migration, and never claim it for a drop, rename, new `NOT NULL` without a
-default or tightened constraint the previous application can violate.
+columns or tables first, drop in a later release). Every new migration's SQL
+file declares on its own line, when you create it, exactly one of:
+
+- `-- rollback-compatible: <why the previous application still works>`;
+- `-- rollback-incompatible: <why>`, for a deliberate drop, rename, new
+  `NOT NULL` without a default or tightened constraint the previous
+  application can violate. Never claim compatibility for those.
+
+`deploy:rollback` refuses to roll an environment back past any deployed
+migration that does not declare `-- rollback-compatible:`, so an incompatible
+one blocks rollback as a missing line does
+([rollback runbook](../operations/rollback.md)). `bun run
+validate:migration-rollback` (`tooling/validation/migration-rollback-guard.ts`,
+part of `lint` and `validate:affected`) fails a migration after 0093 that
+declares neither, both, or one without a reason. Migrations 0000 to 0093 were
+applied before the guard and are never checked; never raise that bound, and
+never add a marker to an applied migration.
 
 ## Deployment preflight: migration 0028
 

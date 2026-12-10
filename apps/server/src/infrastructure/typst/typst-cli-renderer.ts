@@ -31,6 +31,8 @@ const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 const execFileAsync = promisify(execFile);
 /** The PDF's page tree root, as the pinned Typst writes it. */
 const PDF_PAGE_COUNT = /\/Type\/Pages\/Count (\d+)\//;
+/** The templates' common module, beside each template as `../_shared`. */
+const SHARED_DIR = '_shared';
 
 /**
  * `TypstRenderer` over the pinned CLI: one CLI process per render in a fresh
@@ -116,8 +118,9 @@ export class TypstCliRenderer implements TypstRenderer {
   }
 
   private async cacheKey(input: TypstRenderInput): Promise<string> {
-    const [template, fonts] = await Promise.all([
+    const [template, shared, fonts] = await Promise.all([
       this.directoryHash({ dir: join(this.templatesDir, input.template) }),
+      this.directoryHash({ dir: join(this.templatesDir, SHARED_DIR) }),
       this.directoryHash({ dir: this.fontsDir }),
     ]);
     return createHash('sha256')
@@ -125,6 +128,7 @@ export class TypstCliRenderer implements TypstRenderer {
         JSON.stringify([
           TYPST_VERSION,
           template,
+          shared,
           fonts,
           input.template,
           input.format,
@@ -164,7 +168,14 @@ export class TypstCliRenderer implements TypstRenderer {
   private async compile(input: TypstRenderInput): Promise<Uint8Array> {
     const root = await mkdtemp(join(tmpdir(), 'church-typst-'));
     try {
-      await cp(join(this.templatesDir, input.template), root, {
+      // The template and the shared module side by side, so a template
+      // imports `../_shared/shared.typ` here as it does in the repo.
+      await cp(
+        join(this.templatesDir, input.template),
+        join(root, input.template),
+        { recursive: true },
+      );
+      await cp(join(this.templatesDir, SHARED_DIR), join(root, SHARED_DIR), {
         recursive: true,
       });
       const args = [
@@ -194,7 +205,7 @@ export class TypstCliRenderer implements TypstRenderer {
       return await this.spawn({
         root,
         input,
-        args: [...args, join(root, 'main.typ'), '-'],
+        args: [...args, join(root, input.template, 'main.typ'), '-'],
       });
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -211,7 +222,8 @@ export class TypstCliRenderer implements TypstRenderer {
       return ['--input', argument];
     }
     await writeFile(join(root, 'payload.json'), json);
-    return ['--input', 'payload_file=payload.json'];
+    // From the root, so the template and the shared module both reach it.
+    return ['--input', 'payload_file=/payload.json'];
   }
 
   private async logoInput({ root, input }: TypstRenderRoot): Promise<string[]> {
@@ -221,7 +233,7 @@ export class TypstCliRenderer implements TypstRenderer {
     if (!logo) return [];
     const file = `logo${extname(logoKey)}`;
     await writeFile(join(root, file), logo);
-    return ['--input', `logo=${file}`];
+    return ['--input', `logo=/${file}`];
   }
 
   private async spawn({

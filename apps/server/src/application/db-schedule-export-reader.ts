@@ -32,11 +32,12 @@ const TEMPLATES = {
   columns: 'schedule-columns',
   rows: 'schedule-rows',
   wall: 'schedule-wall',
-  phone: 'schedule-cards',
+  phone: 'schedule-phone-cards',
 } as const satisfies Record<ScheduleExportLayout, string>;
 /**
  * PNG resolution: an A4 landscape page (841.89pt) is 1600 px wide, as
- * WhatsApp delivers it, and 1131 px tall; the 540pt card page is 1080 px.
+ * WhatsApp delivers it, and 1131 px tall; the 540pt phone card page is
+ * 1080 px wide and at most 1600 px tall.
  */
 const PPI = {
   columns: (1600 * 72) / 841.89,

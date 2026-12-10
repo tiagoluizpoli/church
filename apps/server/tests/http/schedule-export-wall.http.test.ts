@@ -147,7 +147,7 @@ describe('Mural de cartões (layout=wall)', () => {
       method: 'GET',
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.octoberId}/preview?format=png&layout=wall&page=1`,
     });
-    expect(preview.body).toMatch(
+    expect(preview.json().svg).toMatch(
       /^<svg viewBox="0 0 841\.88976378 595\.275590551"/,
     );
   });

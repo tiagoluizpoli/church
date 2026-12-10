@@ -128,6 +128,18 @@ Official docs, fetched on demand. These cover everything the export uses:
     every piece but the last ends with "continua na próxima coluna →" or
     "continua na próxima imagem →", by where the next piece landed.
   - A cancelled service is a red card saying "Não haverá culto".
+- **Cartões para celular break rules** (`schedule-phone-cards`):
+  - Portrait pages 540pt wide at 144 ppi (1080 px), `height: auto`, at most
+    800pt (1600 px). Names at 8pt are 16 px; Sectors 3 across. One card per
+    service in date order; a cancelled service is a red card.
+  - The template packs the images itself (`measure`), so the header sits in
+    the body and is told its part, dates and "n / total"; no page marks.
+  - A card that does not fit the space left starts the next image. A card
+    taller than an image is cut into pieces: whole Shifts while they fit, a
+    Shift too tall alone into runs of Sectors. Every later piece repeats the
+    card's head with "continuação"; every piece but the last ends with
+    "continua na próxima imagem →". A single Sector taller than an image is
+    not cut: that image grows past 1600 px.
 - **Order**: services run in date and time order whatever their Event group
   (a stable sort on day and start time keeps a cancelled block after the
   block before it). Event groups only feed Separar; no group bar is drawn.

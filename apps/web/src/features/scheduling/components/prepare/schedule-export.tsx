@@ -1,8 +1,9 @@
 import { Radio } from '@base-ui/react/radio';
+import { cycleToday } from '@church/domain-rules/current-cycle';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { now, today } from '@church/time';
+import { now } from '@church/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDownIcon, DownloadIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -220,16 +221,14 @@ export function ScheduleExport({
     .filter((option) => splits.includes(option))
     .slice(0, 2);
   const perPart = chosenSplit.length > 0 && per === 'part';
-  const ready = open;
   const cycle = data?.cycle;
-  const churchToday = today({ instant: now(), timeZone: churchTimezone });
   // De hoje em diante only while the Church's today is inside the Cycle.
-  const isCurrent =
-    cycle !== undefined &&
-    cycle.startDate <= churchToday &&
-    churchToday <= cycle.endDate;
+  const churchToday = cycle
+    ? cycleToday({ cycle, instant: now(), timeZone: churchTimezone })
+    : null;
+  const isCurrent = churchToday !== null;
   const range: ExportRange | null =
-    dates === 'ahead' && isCurrent && cycle
+    dates === 'ahead' && churchToday && cycle
       ? { from: churchToday, to: cycle.endDate }
       : dates === 'pick'
         ? picked
@@ -273,7 +272,7 @@ export function ScheduleExport({
   // An opening render still holds the last settings: the next one applies.
   // A setting already previewed shows at once from the browser's renders.
   if (
-    ready &&
+    open &&
     !opening &&
     (shown === null ||
       (changing &&
@@ -325,7 +324,7 @@ export function ScheduleExport({
             query,
           )
         : exportApi.getScheduleExportData(ministryId, settled.settings.cycleId),
-    enabled: ready && shown !== null,
+    enabled: open && shown !== null,
     staleTime: Number.POSITIVE_INFINITY,
   });
   const isDraft = exported?.isDraft ?? false;
@@ -348,12 +347,12 @@ export function ScheduleExport({
   const isExcel = settled.choice === 'xlsx';
   const files = useScheduleExportFiles({
     settings: settled.settings,
-    enabled: ready && shown !== null && online && !refused && !isExcel,
+    enabled: open && shown !== null && online && !refused && !isExcel,
   });
   // Excel's settings render nothing, but a count already read still shows.
   const preview = useQuery({
     ...previewQueryOptions(settled.settings),
-    enabled: ready && shown !== null && online && !refused && !isExcel,
+    enabled: open && shown !== null && online && !refused && !isExcel,
   });
   // Only the count of the settings on screen: none while they change.
   const imageCount =
@@ -667,7 +666,7 @@ export function ScheduleExport({
               <p className="text-muted-foreground text-sm">
                 {m.export_offline()}
               </p>
-            ) : refused || !ready ? null : isExcel ? (
+            ) : refused || !open ? null : isExcel ? (
               <ScheduleExportWorkbookPreview sheets={workbook.sheets} />
             ) : (
               <ScheduleExportPreview

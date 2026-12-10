@@ -22,6 +22,10 @@
     "./schedule-export-wording": {
       "types": "./src/schedule-export-wording.ts",
       "default": "./src/schedule-export-wording.ts"
+    },
+    "./current-cycle": {
+      "types": "./src/current-cycle.ts",
+      "default": "./src/current-cycle.ts"
     }
   },
   "scripts": {
@@ -30,6 +34,7 @@
     "test": "bun run test:unit"
   },
   "dependencies": {
+    "@church/time": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

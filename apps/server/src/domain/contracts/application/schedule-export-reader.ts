@@ -241,8 +241,8 @@ export interface IScheduleExportReader {
   read(input: ReadScheduleExportInput): Promise<ScheduleExport>;
   /**
    * The layout's file or page: a Datas em colunas, Datas em linhas or Mural
-   * image is 1600×1131 px, a card page 1080 px wide and at most 1600 px tall
-   * unless one card is taller. Throws `TypstRenderError` when it fails.
+   * image is 1600×1131 px, a card page 1080 px wide and at most 1600 px
+   * tall. Throws `TypstRenderError` when it fails.
    */
   renderFile(input: RenderScheduleExportFileInput): Promise<Uint8Array>;
   /** How many pages (images) the layout lays the payload out on. */

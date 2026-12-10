@@ -263,6 +263,8 @@ export interface AssignmentDetail {
     raisedAt: Instant;
     /** When the Assignment's latest kept request was kept, so a new ask can say so. */
     keptAt: Instant | null;
+    /** The leader looking into it, only while it reads open and they share the mark. */
+    lookingLeaderName: string | null;
   } | null;
 }
 

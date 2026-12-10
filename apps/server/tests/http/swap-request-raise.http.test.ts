@@ -509,6 +509,7 @@ describe('The caller’s swap request state on the Assignment detail', () => {
       reply: 'Preciso de você',
       raisedAt: raised.raisedAt,
       keptAt: kept?.closedAt?.toISOString(),
+      lookingLeaderName: null,
     });
   });
 
@@ -526,6 +527,7 @@ describe('The caller’s swap request state on the Assignment detail', () => {
       reply: null,
       raisedAt: again.json().raisedAt,
       keptAt: kept?.closedAt?.toISOString(),
+      lookingLeaderName: null,
     });
   });
 
@@ -544,6 +546,7 @@ describe('The caller’s swap request state on the Assignment detail', () => {
       reply: null,
       raisedAt: raised.raisedAt,
       keptAt: null,
+      lookingLeaderName: null,
     });
 
     await db.update(swapRequest).set({ undoEndsAt: new Date(Date.now() - 1) });

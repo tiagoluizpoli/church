@@ -1100,6 +1100,26 @@ export class DbVolunteerManager implements IVolunteerManager {
       untoldUntil !== undefined &&
       compareInstants({ left: untoldUntil, right: nowInstant() }) > 0;
 
+    const status = !latestSwapRequest
+      ? undefined
+      : isSwapRequestExpired({
+            status: latestSwapRequest.status,
+            shiftStart: shift.startTime,
+            at: nowInstant(),
+          })
+        ? 'expired'
+        : untold
+          ? 'open'
+          : latestSwapRequest.status;
+    // An unshared mark, or one on a closed request, never leaves the server.
+    const lookingBy =
+      status === 'open' && latestSwapRequest?.lookingShared
+        ? latestSwapRequest.lookingBy
+        : undefined;
+    const lookingLeaderName = lookingBy
+      ? await this.churchRepo.findUserName({ userId: lookingBy })
+      : null;
+
     return {
       assignmentId,
       eventId: event.id as string,
@@ -1116,24 +1136,18 @@ export class DbVolunteerManager implements IVolunteerManager {
       leaderName: leaderName ?? null,
       roster,
       leftSchedule: !assignment,
-      swapRequest: latestSwapRequest
-        ? {
-            id: latestSwapRequest.id,
-            status: isSwapRequestExpired({
-              status: latestSwapRequest.status,
-              shiftStart: shift.startTime,
-              at: nowInstant(),
-            })
-              ? 'expired'
-              : untold
-                ? 'open'
-                : latestSwapRequest.status,
-            note: latestSwapRequest.note ?? null,
-            reply: untold ? null : (latestSwapRequest.reply ?? null),
-            raisedAt: latestSwapRequest.raisedAt,
-            keptAt,
-          }
-        : null,
+      swapRequest:
+        latestSwapRequest && status
+          ? {
+              id: latestSwapRequest.id,
+              status,
+              note: latestSwapRequest.note ?? null,
+              reply: untold ? null : (latestSwapRequest.reply ?? null),
+              raisedAt: latestSwapRequest.raisedAt,
+              keptAt,
+              lookingLeaderName,
+            }
+          : null,
     };
   }
 

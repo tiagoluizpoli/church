@@ -318,6 +318,7 @@ export const assignmentDetailResponseSchema = z.object({
       reply: z.string().nullable(),
       raisedAt: instantSchema,
       keptAt: instantSchema.nullable(),
+      lookingLeaderName: z.string().nullable(),
     })
     .nullable(),
 });

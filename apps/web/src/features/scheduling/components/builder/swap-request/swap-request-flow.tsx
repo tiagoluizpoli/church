@@ -196,9 +196,9 @@ function LookingMark({ request }: SwapRequestProps) {
             disabled={share.isPending || mark.isPending}
             onCheckedChange={(checked) => share.mutate(checked === true)}
           />
-          <label htmlFor={shareId} className={small}>
+          <Label htmlFor={shareId} className={small}>
             {m.swap_board_mark_share({ name: first })}
-          </label>
+          </Label>
         </div>
       ) : null}
       {[mark, share].some(

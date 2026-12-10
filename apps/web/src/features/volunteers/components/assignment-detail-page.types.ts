@@ -43,6 +43,8 @@ export interface SwapProgressProps {
 }
 
 export interface SwapBannerProps {
+  /** The heading's id; two banners can show at once. */
+  headingId?: string;
   tone: string;
   title: string;
   icon: LucideIcon;

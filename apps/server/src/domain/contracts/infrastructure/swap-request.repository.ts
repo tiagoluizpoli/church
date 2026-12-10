@@ -75,6 +75,20 @@ export interface SwapRequestCoverOutcome {
   restore: SwapRequestCoverRestore;
 }
 
+export interface MarkSwapRequestReplacementInput
+  extends FindSwapRequestByIdInput {
+  /** The Assignment the cover put the Replacement in with. */
+  assignmentId: AssignmentId;
+}
+
+/** How a Replacement stepped into a covered request: never who asked or why. */
+export interface ReplacementCoverRow {
+  /** Who covered it. */
+  arrangedByName?: string;
+  /** The cover's message to the Replacement. */
+  placedMessage?: string;
+}
+
 export interface ReopenUndoneSwapRequestInput extends FindSwapRequestByIdInput {
   undoKey: UndoKey;
 }
@@ -171,13 +185,26 @@ export interface SwapRequestRepository {
   listOpenAssignmentIds(
     input: ListOpenAssignmentIdsInput,
   ): Promise<AssignmentId[]>;
+  /** Which of these Assignments a told cover put a Replacement in with. */
+  listReplacementAssignmentIds(
+    input: ListOpenAssignmentIdsInput,
+  ): Promise<AssignmentId[]>;
+  /** The told cover this Assignment's Replacement stepped into, if any. */
+  findReplacementCover(
+    input: FindOpenSwapRequestInput,
+  ): Promise<ReplacementCoverRow | null>;
+  /** Records the Assignment a cover put the Replacement in with. */
+  markReplacement(input: MarkSwapRequestReplacementInput): Promise<void>;
+  /** A moved Assignment is no longer the one a cover created: drops its mark. */
+  clearReplacement(input: FindOpenSwapRequestInput): Promise<void>;
   findById(input: FindSwapRequestByIdInput): Promise<SwapRequest | null>;
   /** Closes this request only while it is still open; false when a concurrent close won. Never deletes. */
   closeOpenById(input: CloseOpenSwapRequestByIdInput): Promise<boolean>;
   /**
    * Undoes a close: reopens the request whose close carries `undoKey`, keeping
    * its reason, raise time and mark and clearing the outcome, messages, who
-   * took the spot, the cover's restore record and the window.
+   * took the spot and with which Assignment, the cover's restore record and
+   * the window.
    * False when its close no longer carries that key.
    */
   reopenUndone(input: ReopenUndoneSwapRequestInput): Promise<boolean>;

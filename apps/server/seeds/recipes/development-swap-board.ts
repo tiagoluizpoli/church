@@ -327,6 +327,9 @@ export async function loadDevelopmentSwapBoard({
       placedMessage: closed?.replacement?.message,
       replacementVolunteerId:
         closed?.replacement && volunteerIdOf(closed.replacement.write.email),
+      replacementAssignmentId:
+        closed?.replacement &&
+        assignmentIdOf({ write: closed.replacement.write, volunteerIdByEmail }),
       shiftId: shift.id,
       roleId: requirement.roleId,
       sectorId: requirement.sectorId,

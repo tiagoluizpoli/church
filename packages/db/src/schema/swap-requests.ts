@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { assignment } from './assignments';
 import { user } from './auth';
 import { church } from './church';
 import { role, sector, volunteer } from './core';
@@ -55,6 +56,12 @@ export const swapRequest = pgTable(
       () => volunteer.id,
       { onDelete: 'set null' },
     ),
+    // The Assignment a cover put someone in with, so they see they stepped
+    // into a swap. Cleared when the cover is undone or that Assignment moves.
+    replacementAssignmentId: uuid('replacement_assignment_id').references(
+      () => assignment.id,
+      { onDelete: 'set null' },
+    ),
     // What undoing a cover puts back: the removed Assignment as it was and the
     // requester's last-told entry for it. Cleared when the cover is undone.
     coverRestore: jsonb('cover_restore'),
@@ -74,6 +81,9 @@ export const swapRequest = pgTable(
       .on(table.assignmentId)
       .where(sql`${table.status} = 'open'`),
     index('swap_request_assignment_idx').on(table.assignmentId),
+    index('swap_request_replacement_assignment_idx').on(
+      table.replacementAssignmentId,
+    ),
     check(
       'swap_request_status_check',
       sql`${table.status} IN ('open', 'covered', 'kept', 'withdrawn', 'expired')`,

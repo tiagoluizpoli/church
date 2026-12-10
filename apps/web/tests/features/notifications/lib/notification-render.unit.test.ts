@@ -978,7 +978,7 @@ describe('Swap request cover notices', () => {
     const item = placed('Bem-vinda');
 
     expect(renderNotification(item)).toEqual({
-      title: 'Você foi escalado · Louvor',
+      title: 'Você vai substituir alguém · Louvor',
       summary: 'dom 13 dez · 10:30–12:00 · Culto · Violão · Palco',
       details: [],
       message: 'Mensagem: Bem-vinda',
@@ -995,7 +995,7 @@ describe('Swap request cover notices', () => {
   it('leaves the message line out of the placed notice when there is none', () => {
     overwriteGetLocale(() => 'en');
     expect(renderNotification(placed())).toEqual({
-      title: 'You were scheduled · Louvor',
+      title: 'You are stepping in for someone · Louvor',
       summary: 'Sun 13 Dec · 10:30–12:00 · Culto · Violão · Palco',
       details: [],
     });

@@ -1,4 +1,5 @@
 import { assignment, outboxMessage, swapRequest } from '@church/db';
+import { resetClock, setTestClock } from '@church/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchNotifications } from '@/application/church-notifications';
@@ -12,6 +13,7 @@ import {
   VolunteerId,
 } from '@/domain/branded-ids';
 import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
@@ -402,5 +404,134 @@ describe('closing an open swap request as covered', () => {
     await manager.undo({ ...command, undoKey: UndoKey.from(window.undoKey) });
 
     expect(await outboxPayloads(churchId)).toEqual([]);
+  });
+
+  describe('the Replacement’s mark (#1521)', () => {
+    beforeEach(() => {
+      resetClock();
+    });
+
+    const repo = () => new DrizzleSwapRequestRepository({ db });
+    const marked = async (churchId: string, assignmentId: string) => {
+      const id = AssignmentId.from(assignmentId);
+      return {
+        listed: await repo().listReplacementAssignmentIds({
+          churchId: ChurchId.from(churchId),
+          assignmentIds: [id],
+        }),
+        cover: await repo().findReplacementCover({
+          churchId: ChurchId.from(churchId),
+          assignmentId: id,
+        }),
+      };
+    };
+
+    async function reassignToAna() {
+      const opened = await seedOpenRequest();
+      const { seed, churchId, mine, role } = opened;
+      const placed = await seedVolunteerMembership({
+        churchId,
+        ministryId: seed.ministryAId,
+        name: 'Ana',
+        email: 'ana-placed@test.com',
+      });
+      await seedRoleQualification({
+        churchId,
+        membershipId: placed.membership.id,
+        roleId: role.id,
+      });
+      const replacement =
+        await outboxManagers().assignmentManager.reassignParticipationAssignment(
+          {
+            churchId: ChurchId.from(churchId),
+            assignmentId: AssignmentId.from(mine.id),
+            volunteerId: VolunteerId.from(placed.volunteer.id),
+            actorId: UserId.from(seed.adminUserId),
+          } as never,
+        );
+      return { ...opened, replacement };
+    }
+
+    it('a board reassign marks the new Assignment, naming the leader and no message', async () => {
+      const { churchId, request, replacement } = await reassignToAna();
+
+      expect((await rowFor(request.id)) as object).toMatchObject({
+        replacementAssignmentId: replacement.id,
+      });
+      expect(await marked(churchId, replacement.id)).toEqual({
+        listed: [replacement.id],
+        cover: { arrangedByName: 'Scheduling Admin' },
+      });
+    });
+
+    it('a balloon cover marks the new Assignment only once its window ends, with the leader’s message', async () => {
+      const { churchId, placed, window } = await coverWithAna();
+      const [replacement] = await db
+        .select()
+        .from(assignment)
+        .where(eq(assignment.volunteerId, placed.volunteer.id));
+      const id = replacement?.id as string;
+
+      expect(await marked(churchId, id)).toEqual({ listed: [], cover: null });
+
+      setTestClock({ instant: window.endsAt });
+      expect(await marked(churchId, id)).toEqual({
+        listed: [id],
+        cover: {
+          arrangedByName: 'Scheduling Admin',
+          placedMessage: 'Obrigada por cobrir',
+        },
+      });
+    });
+
+    it('an undone balloon cover marks nobody', async () => {
+      const { request, manager, command, window } = await coverWithAna();
+
+      await manager.undo({ ...command, undoKey: UndoKey.from(window.undoKey) });
+
+      expect((await rowFor(request.id)) as object).toMatchObject({
+        replacementAssignmentId: null,
+      });
+    });
+
+    it('moving the Replacement leaves an ordinary Assignment, with no mark', async () => {
+      const { seed, churchId, to, request, replacement } =
+        await reassignToAna();
+
+      await outboxManagers().assignmentManager.moveParticipationAssignment({
+        churchId: ChurchId.from(churchId),
+        assignmentId: AssignmentId.from(replacement.id),
+        shiftRequirementId: to.id,
+        actorId: UserId.from(seed.adminUserId),
+      } as never);
+
+      expect((await rowFor(request.id)) as object).toMatchObject({
+        replacementAssignmentId: null,
+      });
+      expect(await marked(churchId, replacement.id)).toEqual({
+        listed: [],
+        cover: null,
+      });
+    });
+
+    it('a cover that leaves the spot open, or moves the requester, marks nobody', async () => {
+      const { seed, churchId, mine, to, request } = await seedOpenRequest();
+
+      await outboxManagers().assignmentManager.moveParticipationAssignment({
+        churchId: ChurchId.from(churchId),
+        assignmentId: AssignmentId.from(mine.id),
+        shiftRequirementId: to.id,
+        actorId: UserId.from(seed.adminUserId),
+      } as never);
+
+      expect((await rowFor(request.id)) as object).toMatchObject({
+        status: 'covered',
+        replacementAssignmentId: null,
+      });
+      expect(await marked(churchId, mine.id)).toEqual({
+        listed: [],
+        cover: null,
+      });
+    });
   });
 });

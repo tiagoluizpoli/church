@@ -31,7 +31,7 @@ export function assignmentRoleLine({
 const attentionBadge =
   'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200';
 
-/** Cancelled, in-progress and open Swap request tags. */
+/** Cancelled, in-progress, open Swap request and Replacement tags. */
 export function AssignmentBadges({ assignment: a }: AssignmentInput) {
   const current = now();
   const inProgress =
@@ -53,6 +53,9 @@ export function AssignmentBadges({ assignment: a }: AssignmentInput) {
         <Badge variant="outline" className={attentionBadge}>
           {m.my_schedule_swap_requested()}
         </Badge>
+      ) : null}
+      {a.replacing ? (
+        <Badge variant="outline">{m.my_schedule_replacing()}</Badge>
       ) : null}
     </>
   );

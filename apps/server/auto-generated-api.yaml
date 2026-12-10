@@ -32771,6 +32771,8 @@ paths:
                             - upcoming
                         swapRequested:
                           type: boolean
+                        replacing:
+                          type: boolean
                         eventId:
                           type: string
                         eventTitle:
@@ -32792,6 +32794,7 @@ paths:
                         - status
                         - timingState
                         - swapRequested
+                        - replacing
                         - eventId
                         - eventTitle
                         - ministryId
@@ -32834,6 +32837,8 @@ paths:
                           - upcoming
                       swapRequested:
                         type: boolean
+                      replacing:
+                        type: boolean
                       eventId:
                         type: string
                       eventTitle:
@@ -32855,6 +32860,7 @@ paths:
                       - status
                       - timingState
                       - swapRequested
+                      - replacing
                       - eventId
                       - eventTitle
                       - ministryId
@@ -34615,6 +34621,20 @@ paths:
                       - raisedAt
                       - keptAt
                     additionalProperties: false
+                  replacing:
+                    nullable: true
+                    type: object
+                    properties:
+                      arrangedByName:
+                        nullable: true
+                        type: string
+                      message:
+                        nullable: true
+                        type: string
+                    required:
+                      - arrangedByName
+                      - message
+                    additionalProperties: false
                 required:
                   - assignmentId
                   - eventId
@@ -34630,6 +34650,7 @@ paths:
                   - roster
                   - leftSchedule
                   - swapRequest
+                  - replacing
                 additionalProperties: false
         "401":
           description: Default Response
@@ -35908,6 +35929,8 @@ paths:
                           type: boolean
                         swapRequested:
                           type: boolean
+                        replacing:
+                          type: boolean
                       required:
                         - assignmentId
                         - eventId
@@ -35923,6 +35946,7 @@ paths:
                         - status
                         - cancelled
                         - swapRequested
+                        - replacing
                       additionalProperties: false
                   schedules:
                     type: array
@@ -36001,6 +36025,8 @@ paths:
                         type: boolean
                       swapRequested:
                         type: boolean
+                      replacing:
+                        type: boolean
                     required:
                       - assignmentId
                       - eventId
@@ -36016,6 +36042,7 @@ paths:
                       - status
                       - cancelled
                       - swapRequested
+                      - replacing
                     additionalProperties: false
                   options:
                     type: object

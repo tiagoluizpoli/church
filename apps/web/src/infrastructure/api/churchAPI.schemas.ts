@@ -13838,6 +13838,7 @@ export type GetVolunteerDashboard200UpcomingAssignmentsItem = {
   status: GetVolunteerDashboard200UpcomingAssignmentsItemStatus;
   timingState: GetVolunteerDashboard200UpcomingAssignmentsItemTimingState;
   swapRequested: boolean;
+  replacing: boolean;
   eventId: string;
   eventTitle: string;
   ministryId: string;
@@ -13877,6 +13878,7 @@ export type GetVolunteerDashboard200NextAssignment = {
   status: GetVolunteerDashboard200NextAssignmentStatus;
   timingState: GetVolunteerDashboard200NextAssignmentTimingState;
   swapRequested: boolean;
+  replacing: boolean;
   eventId: string;
   eventTitle: string;
   ministryId: string;
@@ -14512,6 +14514,16 @@ export type GetAssignmentDetail200SwapRequest = {
   keptAt: string | null;
 } | null;
 
+/**
+ * @nullable
+ */
+export type GetAssignmentDetail200Replacing = {
+  /** @nullable */
+  arrangedByName: string | null;
+  /** @nullable */
+  message: string | null;
+} | null;
+
 export type GetAssignmentDetail200 = {
   assignmentId: string;
   eventId: string;
@@ -14531,6 +14543,8 @@ export type GetAssignmentDetail200 = {
   leftSchedule: boolean;
   /** @nullable */
   swapRequest: GetAssignmentDetail200SwapRequest;
+  /** @nullable */
+  replacing: GetAssignmentDetail200Replacing;
 };
 
 export type GetAssignmentDetail401 = {
@@ -15101,6 +15115,7 @@ export type GetPublishedVolunteerSchedule200AssignmentsItem = {
   status: GetPublishedVolunteerSchedule200AssignmentsItemStatus;
   cancelled: boolean;
   swapRequested: boolean;
+  replacing: boolean;
 };
 
 export type GetPublishedVolunteerSchedule200SchedulesItem = {
@@ -15155,6 +15170,7 @@ export type GetPublishedVolunteerSchedule200Next = {
   status: GetPublishedVolunteerSchedule200NextStatus;
   cancelled: boolean;
   swapRequested: boolean;
+  replacing: boolean;
 } | null;
 
 export type GetPublishedVolunteerSchedule200OptionsMinistriesItem = {

@@ -109,6 +109,7 @@ const assignment = (id: string, day: number, swapRequested = false) => ({
   status: 'pending' as const,
   timingState: 'upcoming' as const,
   swapRequested,
+  replacing: false,
 });
 
 /** A whole dashboard response: nothing ahead or served unless a test says so. */
@@ -583,6 +584,25 @@ describe('Home serving widgets', () => {
     ).closest('section') as HTMLElement;
     expect(
       await within(next).findByText(m.my_schedule_swap_requested()),
+    ).toBeVisible();
+  });
+
+  it('marks a shift a cover put them in as the Replacement (#1521)', async () => {
+    givenServing();
+    const first = { ...assignment('a-1', 11), replacing: true };
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({
+        nextAssignment: first,
+        upcomingAssignments: [],
+      }),
+    );
+    renderHomePage();
+
+    const next = (
+      await screen.findByRole('heading', { name: m.home_next_assignment() })
+    ).closest('section') as HTMLElement;
+    expect(
+      await within(next).findByText(m.my_schedule_replacing()),
     ).toBeVisible();
   });
 

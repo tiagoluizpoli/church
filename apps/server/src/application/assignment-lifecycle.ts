@@ -512,6 +512,12 @@ export class AssignmentLifecycle implements IAssignmentLifecycle {
       closedBy: actorId,
       tx,
     });
+    // A moved Replacement holds an ordinary Assignment now, no longer the cover's.
+    await this.swapRequestRepository.clearReplacement({
+      churchId,
+      assignmentId,
+      tx,
+    });
     const moved = await this.assignmentRepository.move({
       churchId,
       assignmentId,

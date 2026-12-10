@@ -222,6 +222,21 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
     ),
   });
   await expect(replacementPage).toHaveURL(/\/app\/my-schedule\/[^/]+$/);
+  // Their shift says they stepped into a swap, who arranged it and the message (#1521).
+  const stepIn = replacementPage.getByRole('region', {
+    name: m.swap_replacing_title({}, locale),
+  });
+  await expect(stepIn).toContainText(
+    m.swap_replacing_arranged({ leader: personas.leader.name }, locale),
+  );
+  await expect(stepIn).toContainText(placedMessage);
+  await expect(replacementPage.getByRole('main')).not.toContainText(
+    personas.volunteer.name,
+  );
+  await replacementPage.goto('/app/my-schedule');
+  await expect(
+    replacementPage.getByText(m.my_schedule_replacing({}, locale)).first(),
+  ).toBeVisible();
   await replacementPage.goto('/app/notifications');
   await replacementPage
     .getByRole('row')

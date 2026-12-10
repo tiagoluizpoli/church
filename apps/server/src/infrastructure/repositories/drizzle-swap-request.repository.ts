@@ -44,7 +44,9 @@ import type {
   LeaderSwapRequestRow,
   ListLeaderSwapRequestsInput,
   ListOpenAssignmentIdsInput,
+  MarkSwapRequestReplacementInput,
   ReopenUndoneSwapRequestInput,
+  ReplacementCoverRow,
   SetSwapRequestMarkInput,
   SwapRequestRepository,
 } from '../../domain/contracts/infrastructure/swap-request.repository';
@@ -68,6 +70,17 @@ const earlier = alias(swapRequest, 'earlier');
 const raiser = alias(user, 'raiser');
 const closer = alias(user, 'closer');
 const replacement = alias(user, 'replacement');
+
+/** A covered request whose undo window, if any, has ended: its Replacement has been told. */
+function toldCover() {
+  return and(
+    eq(swapRequest.status, 'covered'),
+    or(
+      isNull(swapRequest.undoEndsAt),
+      lte(swapRequest.undoEndsAt, toDate({ instant: now() })),
+    ),
+  );
+}
 
 export class DrizzleSwapRequestRepository implements SwapRequestRepository {
   private readonly db: AnyDrizzleDb;
@@ -380,6 +393,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
           undoEndsAt: null,
           placedMessage: null,
           replacementVolunteerId: null,
+          replacementAssignmentId: null,
           coverRestore: null,
         })
         .where(
@@ -460,6 +474,86 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         ),
       );
     return rows.map((row) => row.assignmentId as AssignmentId);
+  }
+
+  async listReplacementAssignmentIds({
+    churchId,
+    assignmentIds,
+  }: ListOpenAssignmentIdsInput) {
+    if (assignmentIds.length === 0) return [];
+    // list-order: the caller reads the ids into a Set
+    const rows = await getClient({ db: this.db })
+      .select({ assignmentId: swapRequest.replacementAssignmentId })
+      .from(swapRequest)
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          inArray(swapRequest.replacementAssignmentId, assignmentIds),
+          toldCover(),
+        ),
+      );
+    return rows.map((row) => row.assignmentId as AssignmentId);
+  }
+
+  async findReplacementCover({
+    churchId,
+    assignmentId,
+    tx,
+  }: FindOpenSwapRequestInput): Promise<ReplacementCoverRow | null> {
+    const [row] = await getClient({ db: this.db, tx })
+      .select({
+        arrangedByName: closer.name,
+        placedMessage: swapRequest.placedMessage,
+      })
+      .from(swapRequest)
+      .leftJoin(closer, eq(closer.id, swapRequest.closedBy))
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          eq(swapRequest.replacementAssignmentId, assignmentId),
+          toldCover(),
+        ),
+      )
+      .orderBy(desc(swapRequest.closedAt), desc(swapRequest.id))
+      .limit(1);
+    if (!row) return null;
+    return {
+      ...(row.arrangedByName ? { arrangedByName: row.arrangedByName } : {}),
+      ...(row.placedMessage ? { placedMessage: row.placedMessage } : {}),
+    };
+  }
+
+  async markReplacement({
+    churchId,
+    swapRequestId,
+    assignmentId,
+    tx,
+  }: MarkSwapRequestReplacementInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .update(swapRequest)
+      .set({ replacementAssignmentId: assignmentId })
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          eq(swapRequest.id, swapRequestId),
+        ),
+      );
+  }
+
+  async clearReplacement({
+    churchId,
+    assignmentId,
+    tx,
+  }: FindOpenSwapRequestInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .update(swapRequest)
+      .set({ replacementAssignmentId: null })
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          eq(swapRequest.replacementAssignmentId, assignmentId),
+        ),
+      );
   }
 
   async closeOpenByAssignment({

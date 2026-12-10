@@ -51,6 +51,8 @@ export interface DashboardAssignmentItem {
   timingState: 'in_progress' | 'upcoming';
   /** An open Swap request is waiting on the Ministry leader. */
   swapRequested: boolean;
+  /** A cover put the caller in as the Replacement. */
+  replacing: boolean;
 }
 
 export interface DashboardMinistryOption {
@@ -125,6 +127,8 @@ export interface VolunteerScheduleAssignment {
   cancelled: boolean;
   /** An open Swap request on a not-yet-started Shift. */
   swapRequested: boolean;
+  /** A cover put the caller in as the Replacement. */
+  replacing: boolean;
 }
 
 /** One Ministry's part of one sent Cycle, published. */
@@ -264,6 +268,16 @@ export interface AssignmentDetail {
     /** When the Assignment's latest kept request was kept, so a new ask can say so. */
     keptAt: Instant | null;
   } | null;
+  /** A cover put the caller in as the Replacement; never who asked or why. */
+  replacing: AssignmentReplacing | null;
+}
+
+/** How the caller stepped into a covered Swap request. */
+export interface AssignmentReplacing {
+  /** The leader who covered it. */
+  arrangedByName: string | null;
+  /** The leader's message to the Replacement. */
+  message: string | null;
 }
 
 export interface FindCoveredSpotInput {

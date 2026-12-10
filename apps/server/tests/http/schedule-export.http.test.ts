@@ -800,13 +800,14 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]) {
       expect(text).toContain(expected);
     }
-    // Sector › Role on every row, in content order.
+    // Each Sector once, in a cell beside its Role rows (a cell spanning rows
+    // is written after the first of them), in content order.
     const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
-    expect(raw.match(/(Berçário|Maternal) (Auxiliar|Professor)/g)).toEqual([
-      'Berçário Auxiliar',
-      'Berçário Professor',
-      'Maternal Professor',
-    ]);
+    expect(raw.match(/Berçário/g)).toHaveLength(1);
+    expect(raw.match(/Maternal/g)).toHaveLength(1);
+    expect(raw).toMatch(
+      / Auxiliar 09h00–10h30 • Ana Souza .* Berçário Professor 09h00–10h30 • Carla Dias .* Maternal Professor 09h00–10h30 • Bruno Lima /,
+    );
     // The cancelled Event and the cancelled block: a red strip each.
     expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
     // A regular service is known by its day and time, not its title; Event

@@ -6,7 +6,7 @@ export interface ExportNameFacts {
   /** The localized "Escala - <Ministry> - <Cycle>". */
   name: string;
   isDraft: boolean;
-  /** When the files hold one part (Uma por parte), the part's name. */
+  /** When the files hold one part (Por arquivo), the part's name. */
   partName: string | null;
 }
 

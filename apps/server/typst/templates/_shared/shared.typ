@@ -8,6 +8,8 @@
 #let d = if "payload" in sys.inputs { json(bytes(sys.inputs.payload)) } else { json(sys.inputs.payload_file) }
 #let data = d.data
 #let t = d.text
+// Juntas: the parts run one after another, each under its name, rather than
+// each starting a fresh image named in the header.
 
 // apps/web/DESIGN.md tokens
 #let fg = oklch(28.6%, 0.032, 254deg)
@@ -91,7 +93,7 @@
   let pg = here().page()
   let days = query(<export-row>).filter(m => m.location().page() == pg).map(m => m.value)
   let starts = query(<export-part>).filter(m => m.location().page() <= pg)
-  let pn = if starts.len() > 0 { t.parts.at(starts.last().value).name } else { none }
+  let pn = if starts.len() == 0 { none } else { t.parts.at(starts.last().value).header }
   header-bar(pn, day-span(days), counter(page).display(), counter(page).final().first())
 }
 
@@ -123,11 +125,28 @@
 // People `lo` to `hi` (`none`: to the end), however few there are.
 #let slice-of(ps, lo, hi) = ps.slice(calc.min(lo, ps.len()), if hi == none { ps.len() } else { calc.min(hi, ps.len()) })
 
-// A part's services, in the server's date and time order: an Event's time
-// block on its date, or a cancelled Event. A one-off Event (its title used
-// once in the whole export) is named; a regular service is known by its day
-// and time.
-#let sittings(part) = part.services.map(s => (
+// The label a part's services run under: its Juntas cuts' name (spec
+// #1522), none when it has none (unsplit, or every cut starts a fresh image).
+#let part-label(pi) = if t.parts.at(pi).label != none { (name: t.parts.at(pi).label) } else { none }
+// The parts' indexes in runs that share images: a part `fresh` (its Por
+// arquivo or Por imagem cuts differ from the part before's) starts a run.
+#let sections = {
+  let out = ()
+  for pi in range(data.parts.len()) {
+    if out.len() == 0 or t.parts.at(pi).fresh { out.push((pi,)) } else {
+      let last = out.pop()
+      last.push(pi)
+      out.push(last)
+    }
+  }
+  out
+}
+// A part's services, in the server's order: an Event's time block on its
+// date, or a cancelled Event. A one-off Event (its title used once in the
+// whole export) is named; a regular service is known by its day and time.
+// `run` is the label of the run it belongs to (`part-label`), `run-start`
+// true on the part's first service.
+#let sittings(part, label: none) = part.services.enumerate().map(((i, s)) => (
   day: s.startDay,
   endDay: s.endDay,
   title: if s.oneOff { s.title } else { none },
@@ -135,7 +154,35 @@
   end: if s.endTime == none { "" } else { s.endTime },
   cancelled: s.cancelled,
   shifts: s.shifts,
+  run: label,
+  run-start: label != none and i == 0,
 ))
+
+// Run labels stay quiet: small, the shared muted ink, no fill.
+#let run-label(r) = text(size: 7pt, weight: "bold", fill: mfg, r.name)
+// Stacked, a card sits under its part's label when it is the first piece of
+// the part's first service or tops an image; the label moves with the card
+// it heads.
+#let label-gap = 3pt
+#let labelled(s, c) = stack(spacing: label-gap, run-label(s.run), c)
+#let has-label(s, first-piece, tops-image) = s.run != none and ((s.run-start and first-piece) or tops-image)
+// Consecutive services in runs of one label: `(label:, from:, count:)`. A
+// run starts at the first service and wherever a part starts, so a run in
+// progress at the top of a table or image is named there too. No runs when
+// no part runs under a label.
+#let runs-of(sits) = {
+  let runs = ()
+  for (i, s) in sits.enumerate() {
+    if s.run == none { continue }
+    if runs.len() == 0 or s.run-start or runs.last().label != s.run {
+      runs.push((label: s.run, from: i, count: 1))
+    } else {
+      let last = runs.pop()
+      runs.push((..last, count: last.count + 1))
+    }
+  }
+  runs
+}
 
 // Every Sector (in palette order) with the Roles seen in it.
 #let shape(sits) = {

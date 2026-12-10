@@ -1,7 +1,5 @@
-import type {
-  GetScheduleExportData200PartsItemPathItemKind,
-  GetScheduleExportPreviewPer,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { ExportPer as SharedExportPer } from '@church/domain-rules/schedule-export-per';
+import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastructure/api/churchAPI.schemas';
 
 /** Arquivo: the file the server renders, images or one PDF of them. */
 export type ExportFormat = 'pdf' | 'png';
@@ -34,12 +32,13 @@ export interface SplitQueryInput {
   split: ExportSplitBy[];
 }
 
-/** Once split: Uma exportação (`export`) or Uma por parte (`part`). */
-export type ExportPer = GetScheduleExportPreviewPer;
+/** Once split, per level: Juntas (`together`), Por imagem (`export`) or Por arquivo (`part`). */
+export type ExportPer = SharedExportPer;
 
 export interface PerQueryInput {
-  per: ExportPer;
-  /** 1-based; Uma por parte's part shown. */
+  /** Each Separar level's choice; empty unsplit. */
+  per: ExportPer[];
+  /** 1-based; Por arquivo's part shown. */
   part: number;
 }
 
@@ -54,16 +53,16 @@ export interface ScheduleExportSettings {
   range: PreviewRange | null;
   /** Separar's ways in priority order, at most two; empty keeps one part. */
   split: ExportSplitBy[];
-  /** `export` unsplit: the files hold every part. */
-  per: ExportPer;
-  /** 1-based part the files hold with `per: 'part'`; 1 otherwise. */
+  /** Each Separar level's choice, the first one's never less separate; empty unsplit. */
+  per: ExportPer[];
+  /** 1-based file with the first level Por arquivo; 1 otherwise. */
   part: number;
 }
 
 export interface ScheduleExportPreviewProps {
   /** The settings once they rested for the pause. */
   settings: ScheduleExportSettings;
-  /** With Uma por parte, the part's name, to label its images. */
+  /** With Por arquivo, the part's name, to label its images. */
   partName: string | null;
   /** The settings changed since: the pages are dimmed until the pause ends. */
   outdated?: boolean;
@@ -79,7 +78,7 @@ export interface ExportPage {
 /** The preview's pages and how many images the file makes. */
 export interface ExportPreview {
   pages: ExportPage[];
-  /** Every part's images, or the part's with Uma por parte; as many as the PDF's pages. */
+  /** Every part's images, or the part's with Por arquivo; as many as the PDF's pages. */
   imageCount: number;
 }
 

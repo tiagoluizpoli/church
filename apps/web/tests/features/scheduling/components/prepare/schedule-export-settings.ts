@@ -116,13 +116,16 @@ export function splitOptions({ dialog }: ExportSplitInput) {
 
 interface ExportPerInput {
   dialog: HTMLElement;
-  /** Uma exportação or Uma por parte. */
+  /** Juntas, Por imagem or Por arquivo. */
   option: string;
+  /** The Separar level whose tiles it is: 0 the first, 1 the second. */
+  level?: number;
 }
 
-/** Picks Uma exportação or Uma por parte and previews it. */
-export async function choosePer({ dialog, option }: ExportPerInput) {
+/** Picks how one Separar level's parts come out and previews it. */
+export async function choosePer({ dialog, option, level = 0 }: ExportPerInput) {
   const user = userEvent.setup();
-  await user.click(within(dialog).getByRole('radio', { name: option }));
+  const radio = within(dialog).getAllByRole('radio', { name: option })[level];
+  await user.click(radio as HTMLElement);
   await applyExportSettings({ dialog });
 }

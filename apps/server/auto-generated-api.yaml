@@ -24191,16 +24191,21 @@ paths:
         `phone`, Cartões para celular: 1080 px wide portrait images at most 1600
         px tall, one card per service, a card too tall for one image cut by
         Shift and then by Sectors): as one text PDF whose pages are the images
-        (`pdf`), or its image `page` (`png`). With `per=export` (Uma exportação,
-        the default) the file holds every `split` part, each starting a fresh
-        image named in its header, and "n / total" counts the whole export; with
-        `per=part` (Uma por parte) it holds only the 1-based `part`, with its
-        own count. Fixed text in the locale-cookie language, named "Escala -
-        <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" with
-        `per=part` on a split ("a · b" for two cuts) and " - parte N de M" when
-        the image is one of several. `page` is 1-based, default 1; the PDF is
-        one file. 404 past the last part or page, so a client reads every file
-        in order until then. Same access, range, split and errors as the data.'
+        (`pdf`), or its image `page` (`png`). `per` is one choice per `split`
+        level (or one for every level), an inner level never more separate than
+        the one before it: `together` (Juntas, the default) runs the parts of
+        that level on one after another, each under its name (repeated atop an
+        image the part goes on to, never left last on an image), a new image
+        only when the space runs out; `export` (Por imagem) starts each on a
+        fresh image named in its header; `part` (Por arquivo) gives each its own
+        file, the 1-based `part`, with its own count; otherwise "n / total"
+        counts the whole file. Fixed text in the locale-cookie language, named
+        "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " -
+        <part>" for a file of the Por arquivo levels ("a · b" for two cuts) and
+        " - parte N de M" when the image is one of several. `page` is 1-based,
+        default 1; the PDF is one file. 404 past the last part or page, so a
+        client reads every file in order until then. Same access, range, split
+        and errors as the data.'
       parameters:
         - schema:
             type: string
@@ -24251,11 +24256,8 @@ paths:
           name: layout
           required: false
         - schema:
-            default: export
+            default: together
             type: string
-            enum:
-              - export
-              - part
           in: query
           name: per
           required: false
@@ -24446,9 +24448,9 @@ paths:
         as SVG from the same template and payload as the file; the PDF's pages
         are the same images. Fixed text in the locale-cookie language.
         `imageCount` is how many images the file makes, as many as the PDF's
-        pages: every part's with `per=export`, the part's own with `per=part`.
-        404 past the last page or part; otherwise the same access, range and
-        errors as the data."
+        pages: the whole export's, or with a Por arquivo level the file `part`'s
+        own. 404 past the last page or part; otherwise the same access, range
+        and errors as the data."
       parameters:
         - schema:
             type: string
@@ -24499,11 +24501,8 @@ paths:
           name: layout
           required: false
         - schema:
-            default: export
+            default: together
             type: string
-            enum:
-              - export
-              - part
           in: query
           name: per
           required: false

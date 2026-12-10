@@ -1,5 +1,8 @@
 import { exportFileName } from '@church/domain-rules/export-file-name';
+import { exportPartPlaces } from '@church/domain-rules/schedule-export-per';
 import {
+  type ExportPartStepFacts,
+  type ExportPartWording,
   exportDayRange,
   exportPartName,
   exportTimeParts,
@@ -16,10 +19,11 @@ import type {
   ScheduleExportFileNameInput,
   ScheduleExportPartNameInput,
   ScheduleExportPartText,
+  ScheduleExportPartTextInput,
   ScheduleExportRenderPayload,
   ScheduleExportRenderPayloadInput,
+  ScheduleExportStepsNameInput,
   ScheduleExportText,
-  ScheduleExportTextInput,
 } from './schedule-export-render.types';
 import { stripAccents } from '@/domain/services/scheduling/schedule-export/text-normalizer';
 
@@ -31,29 +35,54 @@ export function scheduleExportPartName({
   part,
   locale,
 }: ScheduleExportPartNameInput): string | null {
-  return exportPartName({
-    part,
-    wording: {
-      week: ({ from, to }) => {
-        const span = formatDaySpanShort({
-          from: parseCalendarDay({ value: from }),
-          to: parseCalendarDay({ value: to }),
-          locale,
-        });
-        return m.export_part_week({ span }, { locale });
-      },
-      catchAll: () => m.export_catch_all_default({}, { locale }),
+  return exportPartName({ part, wording: wordingFor(locale) });
+}
+
+function wordingFor(
+  locale: ScheduleExportPartNameInput['locale'],
+): ExportPartWording {
+  return {
+    week: ({ from, to }) => {
+      const span = formatDaySpanShort({
+        from: parseCalendarDay({ value: from }),
+        to: parseCalendarDay({ value: to }),
+        locale,
+      });
+      return m.export_part_week({ span }, { locale });
     },
-  });
+    catchAll: () => m.export_catch_all_default({}, { locale }),
+  };
+}
+
+/** Some of a part's cuts named as its name would be ("Kids · Domingos"); null for none. */
+export function scheduleExportStepsName({
+  steps,
+  locale,
+}: ScheduleExportStepsNameInput): string | null {
+  return steps.length === 0
+    ? null
+    : exportPartName({
+        part: {
+          kind: 'all',
+          name: null,
+          week: null,
+          path: steps as ExportPartStepFacts[],
+        },
+        wording: wordingFor(locale),
+      });
 }
 
 function partText({
   part,
   locale,
-}: ScheduleExportPartNameInput): ScheduleExportPartText {
+  place,
+}: ScheduleExportPartTextInput): ScheduleExportPartText {
   const { singleRole: role, singleSector: sector } = part;
   return {
     name: scheduleExportPartName({ part, locale }),
+    header: scheduleExportStepsName({ steps: place.header, locale }),
+    label: scheduleExportStepsName({ steps: place.label, locale }),
+    fresh: place.fresh,
     single:
       role && sector
         ? m.export_single_role_and_sector({ role, sector }, { locale })
@@ -68,11 +97,19 @@ function partText({
 function exportText({
   data,
   locale,
-}: ScheduleExportTextInput): ScheduleExportText {
+  per,
+}: ScheduleExportRenderPayloadInput): ScheduleExportText {
+  const places = exportPartPlaces({ parts: data.parts, per });
   return {
     kicker: m.export_schedule_kicker({}, { locale }),
     range: exportDayRange(data.range),
-    parts: data.parts.map((part) => partText({ part, locale })),
+    parts: data.parts.map((part, i) =>
+      partText({
+        part,
+        locale,
+        place: places[i] as ScheduleExportPartTextInput['place'],
+      }),
+    ),
     draft: m.export_draft({}, { locale }),
     noService: m.export_no_service({}, { locale }),
     cancelled: m.export_block_cancelled({}, { locale }),
@@ -124,14 +161,14 @@ export function scheduleExportRenderPayload(
 export function scheduleExportFileName({
   data,
   locale,
-  part,
+  path = [],
   suffixes = [],
 }: ScheduleExportFileNameInput): string {
   const name = m.export_file_name(
     { ministry: data.ministry.name, cycle: data.cycle.name },
     { locale },
   );
-  const partName = part ? scheduleExportPartName({ part, locale }) : null;
+  const partName = scheduleExportStepsName({ steps: path, locale });
   return exportFileName({
     name,
     suffixes: [

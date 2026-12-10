@@ -200,7 +200,8 @@ beforeEach(() => {
   state.getScheduleExportPreview.mockImplementation(
     (_ministryId: string, _cycleId: string, params: ExportParams) => {
       const parts = partsOf(params.split).length;
-      const perPart = params.per === 'part';
+      // The first level Por arquivo: one file per part (a close enough server).
+      const perPart = params.per?.split(',')[0] === 'part';
       const pages = perPart ? 1 : parts;
       const inRange = perPart ? (params.part ?? 1) <= parts : !params.part;
       return (params.page ?? 1) <= pages && inRange
@@ -212,7 +213,8 @@ beforeEach(() => {
   state.getScheduleExportFile.mockImplementation(
     (_ministryId: string, _cycleId: string, params: ExportParams) => {
       const parts = partsOf(params.split).length;
-      const perPart = params.per === 'part';
+      // The first level Por arquivo: one file per part (a close enough server).
+      const perPart = params.per?.split(',')[0] === 'part';
       const pages = params.format === 'pdf' || perPart ? 1 : parts;
       const inRange = perPart ? (params.part ?? 1) <= parts : !params.part;
       return (params.page ?? 1) <= pages && inRange
@@ -322,13 +324,14 @@ it('offers Por função only when the Ministry has more than one Role', async ()
     ]);
 });
 
-it('shows the second level and the choice between one export and one per part only once split', async () => {
+it('shows the second level and how the parts come out only once split, Juntas first', async () => {
   const dialog = await openDialog();
   await waitFor(() => expect(previewCalls()).not.toEqual([]));
 
   expect(
     within(dialog).queryByRole('button', { name: m.export_split_add() }),
   ).toBeNull();
+  expect(perRadio(dialog, m.export_per_together())).toBeNull();
   expect(perRadio(dialog, m.export_per_export())).toBeNull();
   expect(perRadio(dialog, m.export_per_part())).toBeNull();
 
@@ -337,9 +340,31 @@ it('shows the second level and the choice between one export and one per part on
   expect(
     within(dialog).getByRole('button', { name: m.export_split_add() }),
   ).toBeInTheDocument();
-  expect(perRadio(dialog, m.export_per_export())).toBeChecked();
+  expect(perRadio(dialog, m.export_per_together())).toBeChecked();
+  expect(perRadio(dialog, m.export_per_export())).not.toBeChecked();
   expect(perRadio(dialog, m.export_per_part())).not.toBeChecked();
+  // A phone has no hover: the chosen way's sentence shows under the tiles.
+  expect(
+    within(dialog).getByText(m.export_per_together_hint()),
+  ).toBeInTheDocument();
   expect(partsSwitcher(dialog)).toBeNull();
+  // Juntas is the server's default: the preview asks for no `per`.
+  await waitFor(() =>
+    expect(previewCalls().at(-1)).toMatchObject({ split: 'week' }),
+  );
+  expect(previewCalls().at(-1)?.per).toBeUndefined();
+
+  await choosePer({ dialog, option: m.export_per_export() });
+
+  await waitFor(() =>
+    expect(previewCalls().at(-1)).toMatchObject({
+      split: 'week',
+      per: 'export',
+    }),
+  );
+  expect(
+    within(dialog).getByText(m.export_per_export_hint()),
+  ).toBeInTheDocument();
 });
 
 it('adds a second level from the other ways, never a third, and removes it with ✕', async () => {
@@ -432,7 +457,7 @@ it('never remembers the split, nor one per part, between exports', async () => {
     m.export_split_none(),
   );
   await chooseSplits({ dialog: reopened, splits: [m.export_split_week()] });
-  expect(perRadio(reopened, m.export_per_export())).toBeChecked();
+  expect(perRadio(reopened, m.export_per_together())).toBeChecked();
 });
 
 it("previews and downloads a single export's images in order, numbered through every part", async () => {
@@ -570,6 +595,7 @@ it('with Uma por parte, makes the PDF of the part shown, named after both its cu
     splits: [m.export_split_sector(), m.export_split_week()],
   });
   await choosePer({ dialog, option: m.export_per_part() });
+  await choosePer({ dialog, option: m.export_per_part(), level: 1 });
   const switcher = partsSwitcher(dialog) as HTMLElement;
   const name = `Maternal · ${WEEK_TWO_NAME}`;
   await user.click(await within(switcher).findByRole('button', { name }));
@@ -580,8 +606,63 @@ it('with Uma por parte, makes the PDF of the part shown, named after both its cu
     expect(downloads).toEqual([`${FILE_NAME} - ${name}.pdf`]),
   );
   expect(fileCalls().filter((params) => params.part === 3)).toEqual([
-    { format: 'pdf', split: 'sector,week', per: 'part', part: 3 },
+    { format: 'pdf', split: 'sector,week', per: 'part,part', part: 3 },
   ]);
+});
+
+it('with Por arquivo on Setor and Juntas on Semana, makes one file per Sector, its weeks inside', async () => {
+  const dialog = await openDialog();
+  await chooseSplits({
+    dialog,
+    splits: [m.export_split_sector(), m.export_split_week()],
+  });
+  await choosePer({ dialog, option: m.export_per_part() });
+
+  const switcher = partsSwitcher(dialog) as HTMLElement;
+  expect(
+    within(switcher)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Berçário', 'Maternal']);
+  await waitFor(() =>
+    expect(previewCalls().at(-1)).toEqual({
+      format: 'png',
+      split: 'sector,week',
+      per: 'part,together',
+      part: 1,
+      page: 1,
+    }),
+  );
+});
+
+it('never lets Semana separate more than Setor above it', async () => {
+  const dialog = await openDialog();
+  await chooseSplits({
+    dialog,
+    splits: [m.export_split_sector(), m.export_split_week()],
+  });
+  const second = (option: string) =>
+    within(dialog).getAllByRole('radio', { name: option })[1];
+
+  // Setor is Juntas: Semana can only be Juntas.
+  expect(second(m.export_per_together())).toBeEnabled();
+  expect(second(m.export_per_export())).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(second(m.export_per_part())).toHaveAttribute('aria-disabled', 'true');
+
+  await choosePer({ dialog, option: m.export_per_part() });
+  await choosePer({ dialog, option: m.export_per_part(), level: 1 });
+  // Setor back to Juntas takes Semana with it.
+  await choosePer({ dialog, option: m.export_per_together() });
+
+  expect(second(m.export_per_together())).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  // Nothing is a file of its own any more: the file switcher goes away.
+  await waitFor(() => expect(partsSwitcher(dialog)).toBeNull());
 });
 
 it('offers Baixar todas as partes only with Uma por parte', async () => {

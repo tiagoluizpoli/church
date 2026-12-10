@@ -48,11 +48,14 @@ export function splitQuery({ split }: SplitQueryInput) {
 }
 
 /**
- * Uma por parte and its part as a query: left out for Uma exportação, the
- * server's default, which holds every part.
+ * How each level's parts come out as a query: left out when all are Juntas,
+ * the server's default; with Por arquivo, the file shown.
  */
 export function perQuery({ per, part }: PerQueryInput) {
-  return per === 'part' ? { per, part } : {};
+  if (per.every((choice) => choice === 'together')) return {};
+  return per[0] === 'part'
+    ? { per: per.join(','), part }
+    : { per: per.join(',') };
 }
 
 export function isNotFound(error: unknown): boolean {

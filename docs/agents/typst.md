@@ -113,7 +113,8 @@ Official docs, fetched on demand. These cover everything the export uses:
     names its Sectors. The Role column is as wide as its longest name, up
     to a cap past which a name wraps. A last table of fewer than 6 services
     keeps a full table's column width instead of stretching.
-  - `table.header(repeat: true, …)` repeats the date header. A cancelled
+  - `table.header(repeat: true, …)` repeats the date header, and above it
+    the part's band when it runs on under a label (Juntas). A cancelled
     service writes "Não haverá culto" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
@@ -169,11 +170,40 @@ Official docs, fetched on demand. These cover everything the export uses:
     repeats the card's head with "continuação"; every piece but the last
     ends with "continua na próxima imagem →". No image grows past 1600 px.
 - **Order and titles come from the server**: each part's `services` run in
-  date and time order whatever their Event group (sorted on the server; a
-  cancelled block keeps its place after the block before it). A template
-  never re-sorts them. A service's `oneOff` says the whole export uses its
-  Event's title once, so the template names it; a part never counts titles
-  itself. Event groups only feed Separar; no group bar is drawn.
+  date and time order (sorted on the server; a cancelled block keeps its
+  place after the block before it). A template never re-sorts them. A service's
+  `oneOff` says the whole export uses its Event's title once, so the
+  template names it; a part never counts titles itself.
+- **Stacked parts** (spec #1522): `per` holds one choice per Separar level,
+  Juntas (`together`, the default), Por imagem (`export`) or Por arquivo
+  (`part`), an inner level never more separate than the one before it
+  (`@church/domain-rules/schedule-export-per`). The Por arquivo levels pick
+  the file (`exportFiles`); in the file each part's text says whether it
+  starts a fresh image (`fresh`: a Por imagem cut changed), what the header
+  names (`header`: its Por arquivo and Por imagem cuts) and what its label
+  says (`label`: its Juntas cuts). `sections` groups the parts between fresh
+  ones; `part-label(pi)` gives each part's services its label as their run label,
+  and `sittings(part, label:)` passes it on as `run`, with `run-start` on
+  the part's first service. `run-label` draws it quietly (small, `mfg`, no
+  fill), and `runs-of` cuts consecutive services into runs, a run also
+  starting at a table's first service so a part in progress is named again.
+  A label adds height and is counted, but never forces a new image. Datas
+  em colunas packs the parts into rows of at most 6 services (`shelves`): a
+  part starts in the row where the one before it ends, as a table of its
+  own with its own Sectors and Roles, side by side in a `grid` (`shelf`);
+  the services share what the tables' `lead-widths` leave, and the last
+  table stretches so the row ends flush. A band row in each table's
+  repeating `table.header` names its part. Datas em linhas puts a label row before the part's first
+  service, a `table.header(level: 2, repeat: true)`, so Typst never leaves
+  it last on an image and repeats it atop an image the part continues on,
+  in every set of 5 columns; it takes the line the service had, a light one
+  sets the service off, and its height comes off the room a tall service is
+  cut to. Mural de cartões and Cartões para celular put the label above the
+  part's first card and above the first card or piece of an image that
+  continues a part (`labelled`, `has-label`); it is drawn with that card, so
+  it moves with it, and a card or piece is cut and placed with its label's
+  height counted. Stacked, the Mural packs every part's cards as one wall
+  and the phone images run on across parts.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").

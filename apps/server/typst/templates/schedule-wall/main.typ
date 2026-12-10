@@ -1,6 +1,7 @@
 // Schedule export, Mural de cartões (#1510, spec #1507): landscape A4 pages,
-// each one image of 1600×1131 px. One card per service, 5 across, in date
-// and time order. From the locked prototype
+// each one image of 1600×1131 px. One card per service, 5 across, in the
+// server's order (date and time; stacked parts, spec #1522, each under a label
+// naming the part). From the locked prototype
 // (prototype/schedule-export-landscape-gallery, card-wall.typ). The shared
 // look (payload, colours, header, names, dates) is ../_shared/shared.typ.
 #import "../_shared/shared.typ": *
@@ -63,25 +64,30 @@
 }
 
 #let height(c) = measure(block(width: col-width, c)).height
-#let fits(c) = height(c) <= usable-height
+// What a part's label (`labelled`) adds to the card it heads.
+#let label-height(s) = if s.run == none { 0pt } else { height(run-label(s.run)) + label-gap }
 // A piece the card goes on from ends with either tag, by where the next
 // piece lands: measured with the taller, it fits whichever it gets.
 #let tagged-height(s, only, later, last) = if last { height(card(s, only: only, later: later)) } else {
   calc.max(..(t.continuesNextImage, t.continuesNextColumn).map(more => height(card(s, only: only, later: later, more: more))))
 }
 
-// A card taller than a whole image is cut into pieces that fit (`cut-card`).
+// A card taller than a whole image, with its label, is cut into pieces that
+// fit (`cut-card`).
 #let pieces(s) = {
-  if s.cancelled or fits(card(s)) { return ((s: s, only: none),) }
-  cut-card(s, (only, later) => tagged-height(s, only, later, false) <= usable-height).map(only => (s: s, only: only))
+  let room = usable-height - label-height(s)
+  if s.cancelled or height(card(s)) <= room { return ((s: s, only: none),) }
+  cut-card(s, (only, later) => tagged-height(s, only, later, false) <= room).map(only => (s: s, only: only))
 }
 
 // Cards go left to right, row after row, each column stacking its cards; a
 // card that does not fit under its column closes the row, and one that does
 // not fit the space left starts the next image. Images fill one after
-// another, with no evening out. Gives each image's rows of columns of piece
+// another, with no evening out. Each item is a piece's `height`, its
+// label's `label` and whether it `starts` its part; the first piece of an
+// image counts its label too. Gives each image's rows of columns of piece
 // indices.
-#let pack(heights) = {
+#let pack(items) = {
   let images = ()
   let rows = ()
   let used = 0pt
@@ -89,7 +95,8 @@
   let tall = (0pt,) * across
   let count = 0
   // `none` closes the last row.
-  for (k, h) in heights.enumerate() + ((none, none),) {
+  for (k, x) in items.enumerate() + ((none, none),) {
+    let h = if x == none { none } else { x.height + if x.starts or (rows.len() == 0 and count == 0) { x.label } else { 0pt } }
     let i = calc.rem(count, across)
     let over = h != none and used + tall.at(i) + h > usable-height
     if h == none or over {
@@ -105,6 +112,7 @@
         images.push(rows)
         rows = ()
         used = 0pt
+        h = x.height + x.label
       }
       if h == none { continue }
     }
@@ -116,28 +124,32 @@
   images
 }
 
-#let wall(part) = context {
-  let all = sittings(part).map(pieces)
+#let wall(sits) = context {
+  let all = sits.map(pieces)
   // Every piece with whether it is a later one and whether more follow.
   let items = all.map(ps => ps.enumerate().map(((n, p)) => (..p, later: n > 0, last: n == ps.len() - 1))).flatten()
   let draw(x, more) = card(x.s, only: x.only, later: x.later, more: more)
-  let images = pack(items.map(x => tagged-height(x.s, x.only, x.later, x.last)))
+  let images = pack(items.map(x => (height: tagged-height(x.s, x.only, x.later, x.last),
+    label: label-height(x.s), starts: x.s.run-start and not x.later)))
   let on = (:)
   for (n, rows) in images.enumerate() { for k in rows.flatten() { on.insert(str(k), n) } }
   for (n, rows) in images.enumerate() {
     if n > 0 { pagebreak() }
+    let top = rows.first().first().first()
     stack(spacing: gap, ..rows.map(cols => grid(columns: (col-width,) * across, column-gutter: gutter,
       ..cols.map(col => stack(spacing: gap, ..col.map(k => {
         let x = items.at(k)
         let more = if x.last { none } else if on.at(str(k + 1)) == n { t.continuesNextColumn } else { t.continuesNextImage }
-        draw(x, more)
+        let c = draw(x, more)
+        if has-label(x.s, not x.later, k == top) { labelled(x.s, c) } else { c }
       }))))))
   }
 }
 
-// Each part starts a fresh image, named in its header.
-#for (pi, part) in data.parts.enumerate() {
-  if pi > 0 { pagebreak() }
-  part-mark(pi)
-  wall(part)
+// Each run of parts starts a fresh image, named in its header; its parts'
+// cards run on as one wall, each part's first card under its label.
+#for (si, section) in sections.enumerate() {
+  if si > 0 { pagebreak() }
+  part-mark(section.first())
+  wall(section.map(pi => sittings(data.parts.at(pi), label: part-label(pi))).flatten())
 }

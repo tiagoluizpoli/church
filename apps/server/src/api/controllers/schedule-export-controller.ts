@@ -1,4 +1,8 @@
 import { NotFoundError } from '@church/core';
+import {
+  exportFiles,
+  exportPerLevels,
+} from '@church/domain-rules/schedule-export-per';
 import { m } from '@church/i18n/messages';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
@@ -33,28 +37,33 @@ import type {
   ScheduleExportControllerDependencies,
   ScheduleExportFilePart,
   ScheduleExportPartInput,
+  ScheduleExportPerLevelsInput,
   ScheduleExportReadInput,
 } from './schedule-export-controller.types';
 
 const CONTENT_TYPE = { pdf: 'application/pdf', png: 'image/png' } as const;
 
 /**
- * What one export holds: every part, each starting a fresh image, as its one
- * part (Uma exportação); or only its 1-based part (Uma por parte). Throws
- * `NotFoundError` past the last part.
+ * What one export file holds: its 1-based `part` of the files the Por
+ * arquivo levels make, or every part when no level is Por arquivo. Throws
+ * `NotFoundError` past the last file.
  */
 function filePart({
   data,
   per,
   part,
 }: ScheduleExportPartInput): ScheduleExportFilePart {
-  if (per === 'export') {
-    if (part > 1) throw new NotFoundError('Export part');
-    return { data };
-  }
-  const chosen = data.parts[part - 1];
-  if (!chosen) throw new NotFoundError('Export part');
-  return { data: { ...data, parts: [chosen] }, part: chosen };
+  const files = exportFiles({ parts: data.parts, per });
+  const file =
+    files[part - 1] ??
+    (part === 1 ? { parts: data.parts, path: [] } : undefined);
+  if (!file) throw new NotFoundError('Export part');
+  return { data: { ...data, parts: file.parts }, path: file.path };
+}
+
+/** Each Separar level's choice; the query schema already checked they fit. */
+function perLevels({ per, split }: ScheduleExportPerLevelsInput) {
+  return exportPerLevels({ per, levels: split.length }) ?? [];
 }
 
 /**
@@ -134,7 +143,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportFile',
           summary: "Download a Ministry's Schedule for one Cycle",
           description:
-            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors): as one text PDF whose pages are the images (`pdf`), or its image `page` (`png`). With `per=export` (Uma exportação, the default) the file holds every `split` part, each starting a fresh image named in its header, and "n / total" counts the whole export; with `per=part` (Uma por parte) it holds only the 1-based `part`, with its own count. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" with `per=part` on a split ("a · b" for two cuts) and " - parte N de M" when the image is one of several. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
+            'The Cycle or its `from`/`to` days in `layout` (`columns`, Datas em colunas, by default, and `rows`, Datas em linhas: 1600×1131 px landscape images; `wall`, Mural de cartões: the same images, one card per service 5 across, a card taller than an image cut by Shift and then Sectors; `phone`, Cartões para celular: 1080 px wide portrait images at most 1600 px tall, one card per service, a card too tall for one image cut by Shift and then by Sectors): as one text PDF whose pages are the images (`pdf`), or its image `page` (`png`). `per` is one choice per `split` level (or one for every level), an inner level never more separate than the one before it: `together` (Juntas, the default) runs the parts of that level on one after another, each under its name (repeated atop an image the part goes on to, never left last on an image), a new image only when the space runs out; `export` (Por imagem) starts each on a fresh image named in its header; `part` (Por arquivo) gives each its own file, the 1-based `part`, with its own count; otherwise "n / total" counts the whole file. Fixed text in the locale-cookie language, named "Escala - <Ministry> - <Cycle>", plus " - Rascunho" on a draft, " - <part>" for a file of the Por arquivo levels ("a · b" for two cuts) and " - parte N de M" when the image is one of several. `page` is 1-based, default 1; the PDF is one file. 404 past the last part or page, so a client reads every file in order until then. Same access, range, split and errors as the data.',
           params: scheduleExportParamsSchema,
           querystring: scheduleExportFileQuerySchema,
           response: {
@@ -156,10 +165,12 @@ export class ScheduleExportController implements FastifyController {
         if (format === 'pdf' && page > 1)
           throw new NotFoundError('Export file');
         const { locale } = request;
-        const chosen = filePart({ data: exported.data, per, part });
+        const levels = perLevels({ per, split: query.split });
+        const chosen = filePart({ data: exported.data, per: levels, part });
         const payload = scheduleExportRenderPayload({
           data: chosen.data,
           locale,
+          per: levels,
         });
         const suffixes: string[] = [];
         if (format === 'png') {
@@ -204,7 +215,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportPreview',
           summary: "One SVG page of a Ministry's Schedule export",
           description:
-            "As `svg`, image `page` of the file `format`, `layout`, `per` and `part` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file; the PDF's pages are the same images. Fixed text in the locale-cookie language. `imageCount` is how many images the file makes, as many as the PDF's pages: every part's with `per=export`, the part's own with `per=part`. 404 past the last page or part; otherwise the same access, range and errors as the data.",
+            "As `svg`, image `page` of the file `format`, `layout`, `per` and `part` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file; the PDF's pages are the same images. Fixed text in the locale-cookie language. `imageCount` is how many images the file makes, as many as the PDF's pages: the whole export's, or with a Por arquivo level the file `part`'s own. 404 past the last page or part; otherwise the same access, range and errors as the data.",
           params: scheduleExportParamsSchema,
           querystring: scheduleExportPreviewQuerySchema,
           response: {
@@ -223,9 +234,14 @@ export class ScheduleExportController implements FastifyController {
         });
         const { layout, per, part, page } = query;
         const { locale } = request;
-        const { data } = filePart({ data: exported.data, per, part });
+        const levels = perLevels({ per, split: query.split });
+        const { data } = filePart({ data: exported.data, per: levels, part });
         // The PDF's pages are the images: one render serves both.
-        const payload = scheduleExportRenderPayload({ data, locale });
+        const payload = scheduleExportRenderPayload({
+          data,
+          locale,
+          per: levels,
+        });
         const [svg, imageCount] = await Promise.all([
           this.scheduleExportReader.renderFile({
             exported,

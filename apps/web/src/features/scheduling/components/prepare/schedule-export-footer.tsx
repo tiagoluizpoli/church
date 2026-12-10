@@ -29,13 +29,13 @@ function canShareFormat(format: DownloadFormat): boolean {
 }
 
 /**
- * Baixar everywhere; with Uma por parte, Baixar esta parte and Baixar todas
+ * Baixar everywhere; with Por arquivo, Baixar esta parte and Baixar todas
  * as partes. Several files ask whether they land as one .zip or one by one;
  * one file downloads at once. Compartilhar only on a phone whose share sheet
  * takes the files (#1251), never for Excel (#1252): it acts on the
  * prefetched files at once, so the share sheet opens on the tap itself, and
  * sends the files themselves in one call, never a ZIP, only the part shown
- * with Uma por parte.
+ * with Por arquivo.
  */
 export function ScheduleExportFooter({
   format,

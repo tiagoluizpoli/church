@@ -39,7 +39,7 @@ async function refusalMessage(error: unknown): Promise<string | undefined> {
 }
 
 /**
- * Every file of the export, or of the part with Uma por parte, in order:
+ * Every file of the export, or of the part with Por arquivo, in order:
  * the PDF is one file; images are read by page until the server answers
  * 404 past the last.
  */

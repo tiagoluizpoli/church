@@ -1,5 +1,6 @@
 import { Radio } from '@base-ui/react/radio';
 import { cycleToday } from '@church/domain-rules/current-cycle';
+import { exportPerAllowed } from '@church/domain-rules/schedule-export-per';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
@@ -52,7 +53,7 @@ import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule-export-files';
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
 import { readAllExportParts } from '@/features/scheduling/utils/export/read-all-export-parts';
-import { exportPartName } from '@/features/scheduling/utils/export/schedule-export-part-name';
+import { exportFileGroups } from '@/features/scheduling/utils/export/schedule-export-part-name';
 import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -99,7 +100,7 @@ function fileCount({ format, count }: FileCountInput): string | undefined {
     : m.export_count_images_other(value);
 }
 
-/** Arquivo's option: its name, then what it gives once known, "nesta parte" with Uma por parte. */
+/** Arquivo's option: its name, then what it gives once known, "nesta parte" with Por arquivo. */
 function fileLabel({ format, count, inPart }: FileCountInput): string {
   const file = FILES.find((option) => option.format === format)?.label() ?? '';
   const gives = fileCount({ format, count });
@@ -132,7 +133,7 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
   if (!folds) {
     return (
       <fieldset className="min-w-0 space-y-3">
-        <legend className="mb-3 font-semibold text-sm">{title}</legend>
+        <legend className="mb-2 font-semibold text-sm">{title}</legend>
         {children}
       </fieldset>
     );
@@ -140,7 +141,7 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
   return (
     <Collapsible className="rounded-lg border">
       <CollapsibleTrigger className="schedule-export-fold flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm">
-        <span className="font-semibold">{title}</span>
+        <span className="shrink-0 font-semibold">{title}</span>
         <span className="ml-auto truncate text-muted-foreground">
           {summary}
         </span>
@@ -164,9 +165,9 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
  * The files are prefetched once the preview settles, for Baixar and, on a
  * phone, Compartilhar (#1251). Separar (#1248) cuts the export in up to
  * two levels (#1515): Uma exportação keeps every part in one export, each
- * starting a fresh image; Uma por parte exports the part chosen in the
+ * starting a fresh image; Por arquivo exports the part chosen in the
  * switcher above the preview. The Excel workbook (#1252) is built here from
- * the export data, one sheet per part or, with Uma por parte, the part
+ * the export data, one sheet per part or, with Por arquivo, the part
  * shown's one sheet, download only.
  */
 export function ScheduleExport({
@@ -195,8 +196,9 @@ export function ScheduleExport({
   const [names, setNames] = useState<ExportNames>('full');
   // Never remembered between exports: every opening starts unsplit.
   const [split, setSplit] = useState<ExportSplitBy[]>([]);
-  // Once split: Uma exportação, or Uma por parte showing its 1-based part.
-  const [per, setPer] = useState<ExportPer>('export');
+  // Once split, per level: Juntas, Por imagem, or Por arquivo, the dialog
+  // showing its 1-based file.
+  const [per, setPer] = useState<ExportPer[]>(['together', 'together']);
   const [part, setPart] = useState(1);
   const online = useOnlineState();
   // The surface's own breakpoint: a phone gets the drawer.
@@ -220,7 +222,13 @@ export function ScheduleExport({
   const chosenSplit = split
     .filter((option) => splits.includes(option))
     .slice(0, 2);
-  const perPart = chosenSplit.length > 0 && per === 'part';
+  // An inner level never more separate than the one before it.
+  const levels = chosenSplit.map((_, i) => per[i] ?? 'together');
+  for (const [i, choice] of levels.entries()) {
+    const outer = levels[i - 1];
+    if (outer && !exportPerAllowed({ outer, per: choice })) levels[i] = outer;
+  }
+  const perPart = levels[0] === 'part';
   const cycle = data?.cycle;
   // De hoje em diante only while the Church's today is inside the Cycle.
   const churchToday = cycle
@@ -245,7 +253,7 @@ export function ScheduleExport({
       names: format === 'xlsx' ? 'full' : names,
       range,
       split: chosenSplit,
-      per: perPart ? 'part' : 'export',
+      per: levels,
       part: perPart ? part : 1,
     },
   };
@@ -261,7 +269,7 @@ export function ScheduleExport({
       setDates('whole');
       setPicked(null);
       setSplit([]);
-      setPer('export');
+      setPer(['together', 'together']);
       setPart(1);
       setShown(null);
     }
@@ -329,21 +337,22 @@ export function ScheduleExport({
   });
   const isDraft = exported?.isDraft ?? false;
   const parts = exported?.parts ?? [];
-  const partNames = parts.map(
-    (item, index) =>
-      exportPartName({ part: item }) ??
-      m.export_part_position({
-        part: String(index + 1),
-        count: String(parts.length),
-      }),
+  // Por arquivo's files, for the switcher, and as the settled settings make them.
+  const partNames = exportFileGroups({ parts, per: levels }).map(
+    (file) => file.name,
   );
-  // A split that makes fewer parts starts over at the first.
-  if (perPart && exported && part > parts.length) setPart(1);
-  const settledPerPart = settled.settings.per === 'part';
+  // A split that makes fewer files starts over at the first.
+  if (perPart && exported && part > partNames.length) setPart(1);
+  const settledPerPart = settled.settings.per[0] === 'part';
   const settledPart = settled.settings.part;
-  const shownPartName = settledPerPart
-    ? (partNames[settledPart - 1] ?? null)
-    : null;
+  const settledFileGroups = exportFileGroups({
+    parts,
+    per: settled.settings.per,
+  });
+  const shownFile = settledPerPart
+    ? settledFileGroups[settledPart - 1]
+    : undefined;
+  const shownPartName = shownFile?.name ?? null;
   const isExcel = settled.choice === 'xlsx';
   const files = useScheduleExportFiles({
     settings: settled.settings,
@@ -359,12 +368,11 @@ export function ScheduleExport({
     changing || preview.isPlaceholderData
       ? undefined
       : preview.data?.imageCount;
-  // Uma por parte: a workbook of the part shown, its one sheet.
-  const shownPart = parts[settledPart - 1];
+  // Por arquivo: a workbook of the file shown, a sheet per part in it.
   const workbook = useScheduleExportWorkbook({
     data:
-      exported && settledPerPart && shownPart
-        ? { ...exported, parts: [shownPart] }
+      exported && shownFile
+        ? { ...exported, parts: shownFile.parts }
         : exported,
     enabled: isExcel,
   });
@@ -375,7 +383,7 @@ export function ScheduleExport({
     cycle: data.cycle.name,
   });
   const downloadFormat = isExcel ? 'xlsx' : settled.settings.format;
-  // Baixar todas as partes, with Uma por parte: every part as it downloads alone.
+  // Baixar todas as partes, with Por arquivo: every part as it downloads alone.
   const readAllParts =
     settledPerPart && exported
       ? () =>
@@ -384,7 +392,7 @@ export function ScheduleExport({
             settings: settled.settings,
             format: downloadFormat,
             data: exported,
-            partNames,
+            partNames: settledFileGroups.map((file) => file.name),
             name: fileName,
             locale: getLocale(),
           })
@@ -516,8 +524,14 @@ export function ScheduleExport({
                   setPart(1);
                 }}
                 partCount={exported?.parts.length}
-                per={per}
-                onPerChange={setPer}
+                per={levels}
+                onPerChange={({ level, per: choice }) => {
+                  const next = [...levels];
+                  next[level] = choice;
+                  setPer(next);
+                  setPart(1);
+                }}
+                pdf={format === 'pdf'}
               />
               <ScheduleExportGroups ministryId={ministryId} cycleId={cycleId} />
             </ExportGroup>

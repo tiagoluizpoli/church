@@ -254,7 +254,7 @@ function readCards({
   page = 1,
   ...request
 }: CardsRequest = {}) {
-  const per = part === undefined ? '' : `&per=part&part=${part}`;
+  const per = part === undefined ? '&per=export' : `&per=part&part=${part}`;
   return app.inject({
     method: 'GET',
     url: `${exportUrl('file', request)}?format=png&layout=phone&split=${split}${per}&page=${page}`,
@@ -294,7 +294,7 @@ async function readCardsPdf({
 }: CardsPdfRequest = {}) {
   const response = await app.inject({
     method: 'GET',
-    url: `${exportUrl('file', request)}?format=pdf&layout=phone&split=${split}`,
+    url: `${exportUrl('file', request)}?format=pdf&layout=phone&split=${split}&per=export`,
     cookies: { [appConfig.localeCookieName]: request.locale ?? 'pt-BR' },
   });
   expect(response.statusCode).toBe(200);

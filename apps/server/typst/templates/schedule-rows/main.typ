@@ -1,6 +1,7 @@
 // Schedule export, Datas em linhas (#1509, spec #1507): landscape A4 pages,
-// each one image of 1600×1131 px. Every service in date and time order down
-// the left, at most 5 Sectors across a table (a split by Sector: its Roles,
+// each one image of 1600×1131 px. Every service in the server's order down
+// the left (date and time; stacked parts, spec #1522, each under a row naming
+// the part), at most 5 Sectors across a table (a split by Sector: its Roles,
 // the Sector named once over them), names in the cells; each group of 5 runs
 // through every date before the next starts. From the locked prototype
 // (prototype/schedule-export-landscape-gallery, dates-down.typ); the header and look are Datas em colunas'. The shared look
@@ -47,7 +48,12 @@
   let columns = lead + (1fr,) * width
   // The height of some rows of this table.
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
-  let room = body-height - tall(header-cells) - 2pt
+  // Stacked: a label row before the part's run, a level-2 header,
+  // so it never ends an image and repeats atop an image the run continues on.
+  let runs = runs-of(sits)
+  let label(g, top) = table.cell(colspan: lead.len() + width, stroke: (top: top),
+    inset: (x: 5pt, top: 4pt, bottom: 3pt), run-label(g))
+  let room = body-height - tall(header-cells) - (if runs.len() == 0 { 0pt } else { tall((label(runs.first().label, none),)) }) - 2pt
   // A column's people in one Shift, by Role, `lo` to `hi` counted down the
   // column: a later piece of a Shift row too tall for an image shows only
   // its share, and nothing once the column has run out.
@@ -132,10 +138,16 @@
   }
   let cells = ()
   let prev = none
-  for s in sits {
+  let starts = runs.map(run => run.from)
+  for (i, s) in sits.enumerate() {
     // A firm line between days, a light one between services of one day.
     let top = if prev == none { none } else if prev == s.day { light } else { firm }
     prev = s.day
+    // The label takes the service's line; a light one sets the service off.
+    if i in starts {
+      cells.push(table.header(level: 2, repeat: true, label(s.run, top)))
+      top = light
+    }
     let rows = service(s, top)
     cells += if tall(rows) > room { service(s, top, split: true) } else { rows }
   }
@@ -143,12 +155,13 @@
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..header-cells), ..cells))
 }
 
-// Each part starts a fresh image, named in its header; each group of 5
-// columns runs through every date before the next.
+// A `fresh` part starts a fresh image, named in its header; else it runs on
+// under its label; each group of 5 columns runs through every date before
+// the next.
 #for (pi, part) in data.parts.enumerate() {
-  if pi > 0 { pagebreak() }
+  if pi > 0 and t.parts.at(pi).fresh { pagebreak() }
   part-mark(pi)
-  let sits = sittings(part)
+  let sits = sittings(part, label: part-label(pi))
   let us = units(part, sits.filter(s => not s.cancelled))
   let groups = if us.len() == 0 { ((),) } else { us.chunks(max-units) }
   for chunk in groups { rows-table(sits, chunk) }

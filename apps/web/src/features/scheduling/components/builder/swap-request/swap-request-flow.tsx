@@ -140,7 +140,7 @@ function LookingMark({ request }: SwapRequestProps) {
     mutationFn: () =>
       mine
         ? adminApi.unmarkSwapRequest(ministryId, request.id)
-        : // No `shared`: a fresh mark starts unshared, a takeover keeps the choice.
+        : // No `shared`: the server keeps or starts the sharing choice.
           adminApi.markSwapRequest(ministryId, request.id, {}),
     ...settle,
   });

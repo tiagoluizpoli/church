@@ -106,7 +106,7 @@ export interface UnmarkSwapRequestCommand {
 
 /** Sets (or takes over) the caller's "looking into it" mark. */
 export interface MarkSwapRequestCommand extends UnmarkSwapRequestCommand {
-  /** Shows the mark to the requester; absent keeps a held mark's choice. */
+  /** Shows the mark to the requester; the repository's `setMark` says what absent means. */
   shared?: boolean;
 }
 

@@ -283,7 +283,7 @@ export class ScheduleExportController implements FastifyController {
       request,
       ministryId,
     });
-    const { from, to, split } = range;
+    const { from, to, split, names } = range;
     return this.scheduleExportReader.read({
       churchId: request.churchId,
       ministryId,
@@ -291,6 +291,7 @@ export class ScheduleExportController implements FastifyController {
       from,
       to,
       split,
+      names,
     });
   }
 }

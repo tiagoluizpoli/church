@@ -266,6 +266,69 @@ it('lists the layouts and files, and turns Layout off for Excel', async () => {
   ).toBeDisabled();
 });
 
+it('offers full names by default, and first and last name for the preview, data and files', async () => {
+  const dialog = await openDialog();
+
+  expect(
+    exportSetting({ dialog, setting: m.export_names_label() }),
+  ).toHaveTextContent(m.export_names_full());
+  expect(within(dialog).getByText(m.export_names_hint())).toBeVisible();
+  expect(
+    await exportOptions({ dialog, setting: m.export_names_label() }),
+  ).toEqual([m.export_names_full(), m.export_names_short()]);
+  // Full names are the server's default: the requests leave them out.
+  await waitFor(() =>
+    expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c'),
+  );
+  await waitFor(() =>
+    expect(previewCalls()).toEqual([
+      { format: 'png', page: 1 },
+      { format: 'png', page: 2 },
+    ]),
+  );
+
+  await chooseExportOption({
+    dialog,
+    setting: m.export_names_label(),
+    option: m.export_names_short(),
+  });
+  await clickDownload(dialog);
+
+  await waitFor(() =>
+    expect(previewCalls().slice(2)).toEqual([
+      { format: 'png', names: 'short', page: 1 },
+      { format: 'png', names: 'short', page: 2 },
+    ]),
+  );
+  expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c', {
+    names: 'short',
+  });
+  await waitFor(() =>
+    expect(fileCalls().slice(-2)).toEqual([
+      { format: 'png', names: 'short', page: 1 },
+      { format: 'png', names: 'short', page: 2 },
+    ]),
+  );
+});
+
+it('turns Nomes off for Excel and reads its data with full names', async () => {
+  const dialog = await openDialog();
+  await chooseExportOption({
+    dialog,
+    setting: m.export_names_label(),
+    option: m.export_names_short(),
+  });
+
+  await chooseFile(dialog, m.export_file_excel());
+
+  expect(
+    exportSetting({ dialog, setting: m.export_names_label() }),
+  ).toBeDisabled();
+  await waitFor(() =>
+    expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c'),
+  );
+});
+
 it('names a single image without a part number', async () => {
   const dialog = await openDialog();
 

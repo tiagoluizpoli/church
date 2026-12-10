@@ -28,6 +28,10 @@ import { ScheduleExportController } from '@/api/controllers/schedule-export-cont
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
 import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
+import type {
+  ScheduleExportData,
+  ScheduleExportPart,
+} from '@/domain/contracts/application/schedule-export-reader';
 import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
 import {
   DrizzleAssignmentRepository,
@@ -183,8 +187,38 @@ function exportUrl(
   return `/api/v1/export/ministries/${ministryId}/cycles/${cycleId}/${kind}`;
 }
 
-function readData(request: ExportRequest = {}) {
-  return app.inject({ method: 'GET', url: exportUrl('data', request) });
+function readData(request: ExportRequest & { query?: string } = {}) {
+  return app.inject({
+    method: 'GET',
+    url: `${exportUrl('data', request)}${request.query ?? ''}`,
+  });
+}
+
+async function renameUsers(names: Record<string, string>) {
+  for (const [from, to] of Object.entries(names)) {
+    await db.update(user).set({ name: to }).where(eq(user.name, from));
+  }
+}
+
+/** Every person's name in the export's order, empty spots left out. */
+function namesIn({ parts }: Pick<ScheduleExportData, 'parts'>): string[] {
+  return parts.flatMap(({ groups }) =>
+    groups.flatMap(({ events }) =>
+      events.flatMap(({ timeBlocks }) =>
+        timeBlocks.flatMap(({ shifts }) =>
+          shifts.flatMap(({ sectors }) =>
+            sectors.flatMap(({ people }) =>
+              people.flatMap(({ name }) => (name === null ? [] : [name])),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+async function peopleNames(query: string) {
+  return namesIn((await readData({ query })).json());
 }
 
 function readPdf(request: ExportRequest = {}) {
@@ -594,6 +628,66 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
     ]);
   });
 
+  it('reads full names unless asked for first and last', async () => {
+    await renameUsers({
+      'Carla Dias': 'Carla Maria de Souza Dias',
+      'Bruno Lima': 'Bruno',
+    });
+
+    expect(await peopleNames('')).toEqual(await peopleNames('?names=full'));
+    expect(await peopleNames('')).toEqual([
+      'Ana Souza',
+      'Carla Maria de Souza Dias',
+      'Bruno',
+      'Ána  Souza',
+      'Bruno',
+      'Carla Maria de Souza Dias',
+      'Carla Maria de Souza Dias',
+    ]);
+    // The two Ana Souzas already read the same, so they keep their full names.
+    expect(await peopleNames('?names=short')).toEqual([
+      'Ana Souza',
+      'Carla Dias',
+      'Bruno',
+      'Ána  Souza',
+      'Bruno',
+      'Carla Dias',
+      'Carla Dias',
+    ]);
+  });
+
+  it('keeps full names for people who would shorten alike anywhere in the export', async () => {
+    await renameUsers({
+      'Carla Dias': 'Carla Maria Dias',
+      'Bruno Lima': 'carla  Beatriz DIAS',
+      'Ana Souza': 'Ana Maria Souza',
+    });
+
+    // Split by week, the two Carlas never share a part yet still clash.
+    const body = (await readData({ query: '?names=short&split=week' })).json();
+
+    // Ana Maria Souza shortens to what Ána  Souza reads ignoring accents.
+    expect(
+      (body.parts as ScheduleExportPart[]).map((part) =>
+        namesIn({ parts: [part] }),
+      ),
+    ).toEqual([
+      [
+        'Ana Maria Souza',
+        'Carla Maria Dias',
+        'carla  Beatriz DIAS',
+        'Ána  Souza',
+      ],
+      ['carla  Beatriz DIAS'],
+      [],
+      ['Carla Maria Dias', 'Carla Maria Dias'],
+    ]);
+  });
+
+  it('refuses names it does not know', async () => {
+    expect((await readData({ query: '?names=initials' })).statusCode).toBe(422);
+  });
+
   it('states a whole-export single Sector and Role once', async () => {
     const body = (await readData({ cycleId: fixture.novemberId })).json();
 
@@ -746,6 +840,29 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
     expect(text).toMatch(/•\s+Ána Souza/);
     expect(text).toMatch(/•\s+Ana Souza/);
+  });
+
+  it('prints first and last names in the file and preview with names=short', async () => {
+    await renameUsers({ 'Carla Dias': 'Carla Maria de Souza Dias' });
+    const read = (kind: 'file' | 'preview', names: string) =>
+      app.inject({
+        method: 'GET',
+        url: `${exportUrl(kind)}?format=pdf&names=${names}`,
+      });
+
+    const short = poppler(
+      'pdftotext',
+      (await read('file', 'short')).rawPayload,
+    );
+    const full = poppler('pdftotext', (await read('file', 'full')).rawPayload);
+
+    expect(short).toMatch(/•\s+Carla Dias/);
+    expect(short).not.toContain('Maria de Souza');
+    expect(full).toMatch(/•\s+Carla Maria de Souza Dias/);
+    // SVG glyphs are paths: the render cache must not hand back the full-name page.
+    const shortPreview = await read('preview', 'short');
+    expect(shortPreview.statusCode).toBe(200);
+    expect(shortPreview.body).not.toBe((await read('preview', 'full')).body);
   });
 
   it('returns byte-identical files for identical requests', async () => {

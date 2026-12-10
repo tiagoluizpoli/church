@@ -10,7 +10,8 @@
 #let max-units = 5
 
 #show: landscape
-// A service never splits across images; the Sector header repeats.
+// A service splits across images only when taller than one; the Sector
+// header repeats.
 #set table.cell(breakable: false)
 
 // A column: a Sector with its Roles inside, or, when the part holds one
@@ -98,15 +99,18 @@
     out
   }
   // A service's rows. The date cell spans its Shift rows, so an image ends
-  // between them only when the service is taller than an image (`split`).
+  // only between services. As a last resort, a service taller than an image
+  // (`split`) gives each row its own date cell, a later one saying
+  // "continuação", so it breaks between its rows and every image names it.
   let service(s, top, split: false) = {
     let cells = ()
     let ls = if s.cancelled { () } else { lines(s) }
     let n = calc.max(ls.len(), 1)
-    let date-cell(colspan) = table.cell(rowspan: n, colspan: colspan, breakable: split, fill: if s.cancelled { des-bg } else { acc }, stroke: (top: top), {
+    let date-cell(colspan, rows: n, later: false, edge: top) = table.cell(rowspan: rows, colspan: colspan, fill: if s.cancelled { des-bg } else { acc }, stroke: (top: edge), {
       row-mark(s)
       when(s)
       if s.start != "" or s.title != none { linebreak(); when-detail(s) }
+      if later { linebreak(); text(size: 6pt, weight: "bold", fill: mfg, t.continued) }
     })
     if s.cancelled {
       cells.push(date-cell(lead.len()))
@@ -114,9 +118,10 @@
         text(size: 8.5pt, weight: "bold", fill: des, t.noService)))
       return cells
     }
-    cells.push(date-cell(if multi and n == 1 { 2 } else { 1 }))
+    if not split { cells.push(date-cell(if multi and n == 1 { 2 } else { 1 })) }
     for (li, line) in ls.enumerate() {
       let row-top = if li == 0 { top } else { light }
+      if split { cells.push(date-cell(1, rows: 1, later: li > 0, edge: row-top)) }
       if multi and n > 1 { cells.push(time-cell(line.sh, line.lo, row-top)) }
       cells += unit-cells(s, line.sh, line.lo, line.hi, row-top)
     }

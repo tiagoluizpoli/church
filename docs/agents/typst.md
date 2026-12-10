@@ -118,10 +118,10 @@ Official docs, fetched on demand. These cover everything the export uses:
     group starts; the next table follows on the same page when it fits.
   - A service's date cell spans its Shift rows (`rowspan`) and
     `#set table.cell(breakable: false)` keeps it whole, so a page ends only
-    between services. As a last resort, a service taller than an image gets
-    a `breakable` date cell and breaks between its Shift rows; a Shift row
-    taller than an image is cut between names into rows that fit, its time
-    repeated with "continuação". `table.header(repeat: true, …)` repeats the
+    between services. As a last resort, a service taller than an image
+    breaks between its Shift rows, each row then with its own date cell (a
+    later one saying "continuação"); a Shift row taller than an image is cut
+    between names into rows that fit, its time repeated with "continuação". `table.header(repeat: true, …)` repeats the
     columns.
   - A time column appears when a service in the part has several Shifts,
     one row per Shift; a one-Shift service spans it. A firm accent line

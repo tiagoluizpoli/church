@@ -2214,6 +2214,54 @@ describe('Assign board route: swap request tags and balloon', () => {
     );
   });
 
+  it('lets a ChurchAdmin holding the mark for a Ministry with no leader share it with the requester', async () => {
+    // The board knows no roles: the server marks the ChurchAdmin's own mark as theirs.
+    getSession.mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+    const adminMark = (shared: boolean) => ({
+      ...anaRequest,
+      looking: {
+        name: 'Scheduling Admin',
+        isMine: true,
+        since: '2030-07-31T09:12:00.000Z',
+        shared,
+      },
+    });
+    listWith(adminMark(false));
+    markSwapRequest.mockImplementation(async () => {
+      listWith(adminMark(true));
+      return null;
+    });
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await screen.findByTestId('swap-request-tag'));
+    const opened = await balloon();
+    expect(
+      within(opened).getByText(m.swap_board_mark_hint_mine({ name: 'Ana' })),
+    ).toBeVisible();
+    const share = within(opened).getByRole('checkbox', {
+      name: m.swap_board_mark_share({ name: 'Ana' }),
+    });
+    expect(share).toHaveAttribute('aria-checked', 'false');
+    await user.click(share);
+
+    await waitFor(() =>
+      expect(markSwapRequest).toHaveBeenCalledWith(
+        'ministry-1',
+        'request-ana',
+        { shared: true },
+      ),
+    );
+    expect(markSwapRequest).toHaveBeenCalledTimes(1);
+    expect(unmarkSwapRequest).not.toHaveBeenCalled();
+    expect(
+      await within(opened).findByText(
+        m.swap_board_mark_hint_mine_shared({ name: 'Ana' }),
+      ),
+    ).toBeVisible();
+    expect(share).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('keeps the requester on with a message from the Manter step', async () => {
     listWith(anaRequest);
     keepSwapRequest.mockResolvedValue({

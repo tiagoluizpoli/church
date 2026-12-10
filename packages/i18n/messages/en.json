@@ -213,6 +213,7 @@
   "shell_table_empty_description": "No information is currently available in this section.",
   "shell_app_description": "Scheduling workspace for church ministries.",
   "shell_error_title": "Something went wrong on this page",
+  "shell_error_team_notified": "We let the team know about this problem.",
   "shell_error_description": "Try again, or head back to the home page.",
   "shell_error_try_again": "Try again",
   "shell_error_go_home": "Go to home",

@@ -62,10 +62,12 @@ function ErrorFallback({ error, fullScreen }: ErrorFallbackProps) {
       title={m.shell_error_title()}
       description={m.shell_error_description()}
     >
+      {/* Only a reported crash reached the team, so only then is the promise made. */}
       {referenceCode ? (
-        <p className="text-muted-foreground text-sm">
-          {m.common_reference_code({ code: referenceCode })}
-        </p>
+        <div className="text-muted-foreground text-sm">
+          <p>{m.shell_error_team_notified()}</p>
+          <p>{m.common_reference_code({ code: referenceCode })}</p>
+        </div>
       ) : null}
       <div className="flex flex-wrap justify-center gap-3">
         {/* Re-runs the route's loaders and guards; the new load resets the boundary. */}

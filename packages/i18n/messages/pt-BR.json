@@ -213,6 +213,7 @@
   "shell_table_empty_description": "Nenhuma informação disponível nesta seção no momento.",
   "shell_app_description": "Espaço para organizar as escalas dos ministérios da igreja.",
   "shell_error_title": "Algo deu errado nesta página",
+  "shell_error_team_notified": "Avisamos a equipe sobre esse problema.",
   "shell_error_description": "Tente de novo ou volte para a página inicial.",
   "shell_error_try_again": "Tentar de novo",
   "shell_error_go_home": "Ir para o início",

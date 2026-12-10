@@ -40,8 +40,8 @@ export interface ReadScheduleExportInput {
    * whole export. Left out: full names.
    */
   names?: ScheduleExportNames;
-  /** Left out: `date`. Never `group` with a `group` cut in `split`. */
-  order?: ScheduleExportOrder;
+  /** Never `group` with a `group` cut in `split`. */
+  order: ScheduleExportOrder;
 }
 
 /** How people's names read: as registered, or first and last word. */

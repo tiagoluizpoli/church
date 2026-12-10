@@ -47,11 +47,12 @@ async function readExportFiles({
   cycleId,
   format,
   layout,
+  names,
   range,
   split,
 }: ScheduleExportSettings): Promise<ExportPage[]> {
   const cuts = splitQuery({ split });
-  const file = fileQuery({ format, layout });
+  const file = fileQuery({ format, layout, names });
   if (format === 'pdf') {
     const pdf = await exportApi.getScheduleExportFile(ministryId, cycleId, {
       ...file,

@@ -13,11 +13,10 @@ export type ExportLayout = 'columns' | 'rows' | 'wall' | 'phone';
 /** Nomes: as registered, or first and last name. */
 export type ExportNames = 'full' | 'short';
 
-export interface FileQueryInput {
-  format: ExportFormat;
-  layout: ExportLayout;
-  names: ExportNames;
-}
+export type DataQueryInput = Pick<
+  ScheduleExportSettings,
+  'range' | 'names' | 'split' | 'order'
+>;
 
 export interface PreviewRange {
   from: string;

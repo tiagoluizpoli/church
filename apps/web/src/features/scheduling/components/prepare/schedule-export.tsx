@@ -34,12 +34,10 @@ import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/s
 import { ScheduleExportOrderPicker } from '@/features/scheduling/components/prepare/schedule-export-order-picker';
 import { ScheduleExportPartSwitcher } from '@/features/scheduling/components/prepare/schedule-export-part-switcher';
 import {
+  dataQuery,
   EXPORT_PREVIEW_PAUSE_MS,
-  namesQuery,
-  orderQuery,
   previewQueryOptions,
   ScheduleExportPreview,
-  splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type {
   ExportLayout,
@@ -315,12 +313,7 @@ export function ScheduleExport({
     });
   }, [open, queryClient]);
   const settled = shown ?? current;
-  const query = {
-    ...settled.settings.range,
-    ...namesQuery({ names: settled.settings.names }),
-    ...splitQuery({ split: settled.settings.split }),
-    ...orderQuery({ order: settled.settings.order }),
-  };
+  const query = dataQuery(settled.settings);
   const { data: exported, error: refused } = useQuery({
     queryKey: [
       'schedule-export-data',

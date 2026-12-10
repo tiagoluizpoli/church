@@ -7,10 +7,10 @@ import {
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import type {
+  DataQueryInput,
   ExportLayout,
   ExportPage,
   ExportPreview,
-  FileQueryInput,
   OrderQueryInput,
   PerQueryInput,
   PreviewPageProps,
@@ -27,29 +27,44 @@ import { exportApi } from '@/utils/api-instances';
 export const EXPORT_PREVIEW_PAUSE_MS = 500;
 
 /**
- * The file, its layout and names as a query: Datas em colunas and full names,
- * the server's defaults, left out.
+ * The export data's query: its days, Nomes, Separar and Ordenar por, each
+ * left out at the server's default.
  */
-export function fileQuery({ format, layout, names }: FileQueryInput) {
+export function dataQuery({ range, names, split, order }: DataQueryInput) {
+  return {
+    ...range,
+    ...namesQuery({ names }),
+    ...splitQuery({ split }),
+    ...orderQuery({ order }),
+  };
+}
+
+/**
+ * A file's or the preview's query: the data's, the format, the layout (left
+ * out for Datas em colunas, the server's default) and Uma por parte.
+ */
+export function exportQuery(settings: ScheduleExportSettings) {
+  const { format, layout, per, part } = settings;
   return {
     format,
     ...(layout === 'columns' ? {} : { layout }),
-    ...namesQuery({ names }),
+    ...dataQuery(settings),
+    ...perQuery({ per, part }),
   };
 }
 
 /** Nomes as a query: left out for full names, the server's default. */
-export function namesQuery({ names }: Pick<FileQueryInput, 'names'>) {
+function namesQuery({ names }: Pick<DataQueryInput, 'names'>) {
   return names === 'full' ? {} : { names };
 }
 
 /** Separar as a query: left out when it keeps one part, the server's default. */
-export function splitQuery({ split }: SplitQueryInput) {
+function splitQuery({ split }: SplitQueryInput) {
   return split.length === 0 ? {} : { split: split.join(',') };
 }
 
 /** Ordenar por as a query: left out for date, the server's default. */
-export function orderQuery({ order }: OrderQueryInput) {
+function orderQuery({ order }: OrderQueryInput) {
   return order === 'date' ? {} : { order };
 }
 
@@ -57,7 +72,7 @@ export function orderQuery({ order }: OrderQueryInput) {
  * Uma por parte and its part as a query: left out for Uma exportação, the
  * server's default, which holds every part.
  */
-export function perQuery({ per, part }: PerQueryInput) {
+function perQuery({ per, part }: PerQueryInput) {
   return per === 'part' ? { per, part } : {};
 }
 
@@ -85,18 +100,10 @@ export async function readExportPages({
  * The preview's SVG pages, the same images the files hold, and how many
  * there are. Each page reports the count, so reading stops at the last.
  */
-async function readPreviewPages({
-  ministryId,
-  cycleId,
-  format,
-  layout,
-  names,
-  range,
-  split,
-  order,
-  per,
-  part,
-}: ScheduleExportSettings): Promise<ExportPreview> {
+async function readPreviewPages(
+  settings: ScheduleExportSettings,
+): Promise<ExportPreview> {
+  const { ministryId, cycleId } = settings;
   const pages: ExportPage[] = [];
   let imageCount = Number.POSITIVE_INFINITY;
   while (pages.length < imageCount) {
@@ -104,14 +111,7 @@ async function readPreviewPages({
     const preview = await exportApi.getScheduleExportPreview(
       ministryId,
       cycleId,
-      {
-        ...fileQuery({ format, layout, names }),
-        page: number,
-        ...range,
-        ...splitQuery({ split }),
-        ...orderQuery({ order }),
-        ...perQuery({ per, part }),
-      },
+      { ...exportQuery(settings), page: number },
     );
     imageCount = preview.imageCount;
     pages.push({

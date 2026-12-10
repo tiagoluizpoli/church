@@ -2,12 +2,9 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
-  fileQuery,
-  orderQuery,
-  perQuery,
+  exportQuery,
   previewQueryOptions,
   readExportPages,
-  splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type {
   ExportPage,
@@ -44,25 +41,11 @@ async function refusalMessage(error: unknown): Promise<string | undefined> {
  * the PDF is one file; images are read by page until the server answers
  * 404 past the last.
  */
-async function readExportFiles({
-  ministryId,
-  cycleId,
-  format,
-  layout,
-  names,
-  range,
-  split,
-  order,
-  per,
-  part,
-}: ScheduleExportSettings): Promise<ExportPage[]> {
-  const query = {
-    ...fileQuery({ format, layout, names }),
-    ...range,
-    ...splitQuery({ split }),
-    ...orderQuery({ order }),
-    ...perQuery({ per, part }),
-  };
+async function readExportFiles(
+  settings: ScheduleExportSettings,
+): Promise<ExportPage[]> {
+  const { ministryId, cycleId, format } = settings;
+  const query = exportQuery(settings);
   if (format === 'pdf') {
     const pdf = await exportApi.getScheduleExportFile(
       ministryId,

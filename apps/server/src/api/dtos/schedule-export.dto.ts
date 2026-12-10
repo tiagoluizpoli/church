@@ -109,9 +109,15 @@ export const scheduleExportFileSchema = binarySchema.describe(
   'The PDF or one PNG image',
 );
 
-/** One SVG page. */
-export const scheduleExportPreviewSchema =
-  binarySchema.describe('One SVG page');
+/** One SVG page and how many images the export makes. */
+export const scheduleExportPreviewSchema = z.object({
+  svg: z.string().describe('The page as an SVG document'),
+  imageCount: z
+    .number()
+    .int()
+    .min(1)
+    .describe("The export's images: every part's, as many as the PDF's pages"),
+});
 
 /** Every route under `/export/ministries/:ministryId/cycles/:cycleId`. */
 export const scheduleExportParamsSchema = ministryParamsSchema.extend({

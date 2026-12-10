@@ -584,8 +584,10 @@ describe('Separar in the files', () => {
     expect((await pdfPage(3)).statusCode).toBe(404);
     const maternal = await pngPart(2);
     expect(maternal.statusCode).toBe(200);
-    expect(maternal.headers['content-type']).toBe('image/svg+xml');
-    expect(maternal.body).not.toBe((await pngPart(1)).body);
+    expect(maternal.json().svg).not.toBe((await pngPart(1)).json().svg);
+    // Every part's images: the whole export, as many as the PDF's pages.
+    expect(maternal.json().imageCount).toBe(2);
+    expect((await pdfPage(1)).json().imageCount).toBe(2);
     expect((await pngPart(3)).statusCode).toBe(404);
   });
 });

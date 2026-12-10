@@ -24336,12 +24336,13 @@ paths:
       summary: One SVG page of a Ministry's Schedule export
       tags:
         - export
-      description: "Page `page` of the file `format` and `layout` name, for the Cycle
-        or its `from`/`to` days and `split`, rendered as SVG from the same
-        template and payload as the file: a page of the PDF, its pages running
-        through every part, or image `page` of `part`. Fixed text in the
-        locale-cookie language. 404 past the last page or part; otherwise the
-        same access, range and errors as the data."
+      description: "As `svg`, page `page` of the file `format` and `layout` name, for
+        the Cycle or its `from`/`to` days and `split`, rendered as SVG from the
+        same template and payload as the file: a page of the PDF, its pages
+        running through every part, or image `page` of `part`. Fixed text in the
+        locale-cookie language. `imageCount` is how many images the export
+        makes, every part's, as many as the PDF's pages. 404 past the last page
+        or part; otherwise the same access, range and errors as the data."
       parameters:
         - schema:
             type: string
@@ -24423,13 +24424,24 @@ paths:
           required: true
       responses:
         "200":
-          description: One SVG page
+          description: Default Response
           content:
             application/json:
               schema:
-                type: string
-                format: binary
-                description: One SVG page
+                type: object
+                properties:
+                  svg:
+                    type: string
+                    description: The page as an SVG document
+                  imageCount:
+                    type: integer
+                    minimum: 1
+                    maximum: 9007199254740991
+                    description: "The export's images: every part's, as many as the PDF's pages"
+                required:
+                  - svg
+                  - imageCount
+                additionalProperties: false
         "400":
           description: Default Response
           content:

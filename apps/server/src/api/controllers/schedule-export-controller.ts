@@ -200,7 +200,7 @@ export class ScheduleExportController implements FastifyController {
           operationId: 'getScheduleExportPreview',
           summary: "One SVG page of a Ministry's Schedule export",
           description:
-            'Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: a page of the PDF, its pages running through every part, or image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.',
+            "As `svg`, page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: a page of the PDF, its pages running through every part, or image `page` of `part`. Fixed text in the locale-cookie language. `imageCount` is how many images the export makes, every part's, as many as the PDF's pages. 404 past the last page or part; otherwise the same access, range and errors as the data.",
           params: scheduleExportParamsSchema,
           querystring: scheduleExportPreviewQuerySchema,
           response: {
@@ -218,23 +218,32 @@ export class ScheduleExportController implements FastifyController {
           range: query,
         });
         const { format, layout, part, page } = query;
+        const { locale } = request;
         const { data } = filePart({ data: exported.data, format, part });
-        const svg = await this.scheduleExportReader.renderFile({
-          exported,
-          format: 'svg',
-          page,
-          layout,
-          payload: scheduleExportRenderPayload({
-            data,
-            locale: request.locale,
+        const [svg, imageCount] = await Promise.all([
+          this.scheduleExportReader.renderFile({
+            exported,
+            format: 'svg',
+            page,
+            layout,
+            payload: scheduleExportRenderPayload({ data, locale }),
           }),
-        });
+          // The PDF's pages are the export's images, every part's.
+          this.scheduleExportReader.countPages({
+            exported,
+            layout,
+            payload: scheduleExportRenderPayload({
+              data: exported.data,
+              locale,
+            }),
+          }),
+        ]);
         // Typst writes nothing for a page past the last.
         if (svg.byteLength === 0) throw new NotFoundError('Preview page');
-        return reply
-          .type('image/svg+xml')
-          .header('Cache-Control', 'private, no-store')
-          .send(Buffer.from(svg));
+        return reply.header('Cache-Control', 'private, no-store').send({
+          svg: Buffer.from(svg).toString('utf8'),
+          imageCount,
+        });
       },
     );
   }

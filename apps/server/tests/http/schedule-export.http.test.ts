@@ -268,7 +268,7 @@ async function readAllCards(request: ExportRequest = {}) {
     images.push({
       name: response.headers['content-disposition'],
       size: pngSize(response.rawPayload),
-      svg: preview.body,
+      svg: preview.json().svg,
     });
   }
 }
@@ -864,7 +864,9 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     // SVG glyphs are paths: the render cache must not hand back the full-name page.
     const shortPreview = await read('preview', 'short');
     expect(shortPreview.statusCode).toBe(200);
-    expect(shortPreview.body).not.toBe((await read('preview', 'full')).body);
+    expect(shortPreview.json().svg).not.toBe(
+      (await read('preview', 'full')).json().svg,
+    );
   });
 
   it('returns byte-identical files for identical requests', async () => {
@@ -1270,9 +1272,11 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
     for (let page = 1; page <= pages; page += 1) {
       const response = await readPreview({ page });
       expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toBe('image/svg+xml');
+      expect(response.headers['content-type']).toBe(
+        'application/json; charset=utf-8',
+      );
       expect(response.headers['cache-control']).toBe('private, no-store');
-      expect(svgSize(response.body)).toEqual({
+      expect(svgSize(response.json().svg)).toEqual({
         width: 841.88976378,
         height: 595.275590551,
       });
@@ -1280,9 +1284,31 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
     expect((await readPreview({ page: pages + 1 })).statusCode).toBe(404);
   });
 
+  it('reports with each page how many images the export makes, the PDF pages too', async () => {
+    const pages = Number(
+      /Pages:\s+(\d+)/.exec(
+        poppler('pdfinfo', (await readPdf()).rawPayload),
+      )?.[1],
+    );
+    const cards = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('preview')}?format=png&layout=phone&page=1`,
+    });
+
+    expect(pages).toBe(1);
+    for (const format of ['pdf', 'png'] as const) {
+      for (let page = 1; page <= pages; page += 1) {
+        expect((await readPreview({ format, page })).json().imageCount).toBe(
+          pages,
+        );
+      }
+    }
+    expect(cards.json().imageCount).toBe(1);
+  });
+
   it('previews an image as the same A4 landscape page as the PDF', async () => {
-    const pdf = svgSize((await readPreview()).body);
-    const image = svgSize((await readPreview({ format: 'png' })).body);
+    const pdf = svgSize((await readPreview()).json().svg);
+    const image = svgSize((await readPreview({ format: 'png' })).json().svg);
 
     expect(image).toEqual(pdf);
   });
@@ -1295,13 +1321,19 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
         method: 'GET',
         url: `${exportUrl('preview')}?format=png&layout=phone&page=1`,
       });
-    const before = [(await readPreview()).body, (await cards()).body];
+    const before = [
+      (await readPreview()).json().svg,
+      (await cards()).json().svg,
+    ];
 
     await db
       .update(church)
       .set({ accentColor: ACCENT })
       .where(eq(church.id, EXPORT_CHURCH_A));
-    const after = [(await readPreview()).body, (await cards()).body];
+    const after = [
+      (await readPreview()).json().svg,
+      (await cards()).json().svg,
+    ];
 
     for (const svg of before) {
       expect(svg).toContain(APP_NAVY);

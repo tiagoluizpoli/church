@@ -239,6 +239,7 @@ describe('Volunteer Assignment detail', () => {
       ],
       leftSchedule: false,
       swapRequest: null,
+      replacing: null,
     });
   });
 
@@ -382,7 +383,46 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         keptAt: null,
         lookingLeaderName: null,
       },
+      replacing: null,
     });
+  });
+
+  it('tells the Replacement they stepped into a swap: who arranged it and the leader’s message, never who asked or why (#1521)', async () => {
+    const { theirs, other, signIn } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        placedMessage: 'Obrigada por cobrir',
+        replacementVolunteerId: other.volunteer.id,
+        replacementAssignmentId: theirs.id,
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    at('2026-10-12T12:00:00Z');
+    signIn(other.volunteer.userId);
+
+    const body = (await get(theirs.id)).json();
+
+    expect(body.swapRequest).toBeNull();
+    expect(body.replacing).toEqual({
+      arrangedByName: 'Ana Leader',
+      message: 'Obrigada por cobrir',
+    });
+    expect(JSON.stringify(body)).not.toMatch(/Maria|viajar/);
+  });
+
+  it('says nothing to the Replacement while the cover can still be undone (#1521)', async () => {
+    const { theirs, other, signIn } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        replacementAssignmentId: theirs.id,
+        undoEndsAt: new Date('2026-10-12T12:00:10Z'),
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    at('2026-10-12T12:00:00Z');
+    signIn(other.volunteer.userId);
+
+    expect((await get(theirs.id)).json().replacing).toBeNull();
   });
 
   it('gives today’s 404 once the Shift has ended, and to anyone else', async () => {

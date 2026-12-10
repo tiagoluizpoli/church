@@ -59,6 +59,7 @@ const DETAIL: GetAssignmentDetail200 = {
   ],
   leftSchedule: false,
   swapRequest: null,
+  replacing: null,
 };
 
 beforeEach(() => {
@@ -586,6 +587,38 @@ describe('AssignmentDetailPage', () => {
       await screen.findByRole('region', { name: 'You left this schedule' }),
     ).toBeVisible();
     expect(screen.queryByText(/Message from your leader/)).toBeNull();
+  });
+
+  it('tells the Replacement they stepped into a swap: who arranged it and the leader’s message (#1521)', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      replacing: {
+        arrangedByName: 'Ana Leader',
+        message: 'Obrigada por cobrir',
+      },
+    });
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'You stepped in for someone who asked to swap',
+    });
+    expect(within(banner).getByText('Arranged by Ana Leader.')).toBeVisible();
+    expect(within(banner).getByText('Obrigada por cobrir')).toBeVisible();
+    // Still their own shift: they may ask to swap it too.
+    expect(screen.getByRole('button', { name: 'Ask to swap' })).toBeVisible();
+  });
+
+  it('leaves out the leader and message lines the cover did not record, in pt-BR (#1521)', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      replacing: { arrangedByName: null, message: null },
+    });
+    renderPage();
+    const banner = await screen.findByRole('region', {
+      name: 'Você entrou no lugar de alguém que pediu troca',
+    });
+    expect(within(banner).queryByText(/Quem organizou/)).toBeNull();
+    expect(within(banner).queryByRole('blockquote')).toBeNull();
   });
 
   it('keeps today’s covered line on a moved Assignment they still serve', async () => {

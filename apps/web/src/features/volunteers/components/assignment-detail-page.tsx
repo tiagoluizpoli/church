@@ -27,6 +27,7 @@ import type {
   AssignmentDetailPageProps,
   AssignmentViewProps,
   IntroLineInput,
+  ReplacingStatusProps,
   RosterProps,
   RosterRowProps,
   ShiftTiming,
@@ -221,15 +222,21 @@ function SwapProgress({ outcome, lookingLeaderName }: SwapProgressProps) {
   );
 }
 
-function SwapBanner({ tone, title, icon: Icon, children }: SwapBannerProps) {
+function SwapBanner({
+  headingId = 'swap-requested',
+  tone,
+  title,
+  icon: Icon,
+  children,
+}: SwapBannerProps) {
   return (
     <section
-      aria-labelledby="swap-requested"
+      aria-labelledby={headingId}
       className={cn('radius-surface flex gap-3 border p-4', tone)}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0 flex-1 space-y-2">
-        <p id="swap-requested" className="font-semibold">
+        <p id={headingId} className="font-semibold">
           {title}
         </p>
         {children}
@@ -319,6 +326,30 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
       title={status === 'covered' ? m.swap_covered() : m.swap_expired()}
       icon={status === 'covered' ? CheckCircle2 : ArrowLeftRight}
     />
+  );
+}
+
+/** A cover put them in: who arranged it and the leader's message, never who asked or why. */
+function ReplacingStatus({ detail }: ReplacingStatusProps) {
+  const { replacing } = detail;
+  if (!replacing || detail.leftSchedule) return null;
+  const { arrangedByName: leader, message } = replacing;
+  return (
+    <SwapBanner
+      headingId="swap-replacing"
+      tone="surface-subtle"
+      title={m.swap_replacing_title()}
+      icon={ArrowLeftRight}
+    >
+      {leader ? (
+        <p className="text-sm">{m.swap_replacing_arranged({ leader })}</p>
+      ) : null}
+      {message ? (
+        <blockquote className="radius-control whitespace-pre-line break-words border border-current/20 bg-background/70 px-3 py-2 text-sm">
+          {message}
+        </blockquote>
+      ) : null}
+    </SwapBanner>
   );
 }
 
@@ -438,6 +469,7 @@ function AssignmentView({
           </div>
         }
       />
+      <ReplacingStatus detail={detail} />
       <SwapStatus detail={detail} timeZone={timeZone} />
       {canSwap ? (
         // Offline the request cannot be sent; the banner says why.

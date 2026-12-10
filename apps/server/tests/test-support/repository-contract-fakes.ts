@@ -415,6 +415,14 @@ export function createSwapRequestRepositoryFake() {
       .mockResolvedValue([]),
     closeOpenByAssignment:
       vi.fn<SwapRequestRepository['closeOpenByAssignment']>(),
+    listReplacementAssignmentIds: vi
+      .fn<SwapRequestRepository['listReplacementAssignmentIds']>()
+      .mockResolvedValue([]),
+    findReplacementCover: vi
+      .fn<SwapRequestRepository['findReplacementCover']>()
+      .mockResolvedValue(null),
+    markReplacement: vi.fn<SwapRequestRepository['markReplacement']>(),
+    clearReplacement: vi.fn<SwapRequestRepository['clearReplacement']>(),
     findById: vi
       .fn<SwapRequestRepository['findById']>()
       .mockResolvedValue(null),

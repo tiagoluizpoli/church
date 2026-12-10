@@ -44,7 +44,13 @@ export interface SwapProgressProps {
   lookingLeaderName?: string | null;
 }
 
+export interface ReplacingStatusProps {
+  detail: CachedAssignmentDetail;
+}
+
 export interface SwapBannerProps {
+  /** The heading's id; two banners can show at once. */
+  headingId?: string;
   tone: string;
   title: string;
   icon: LucideIcon;

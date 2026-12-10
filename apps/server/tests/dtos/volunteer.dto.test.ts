@@ -63,6 +63,7 @@ describe('volunteerMapper', () => {
             status: 'pending' as const,
             timingState: 'upcoming' as const,
             swapRequested: false,
+            replacing: false,
             eventId: 'event-1',
             eventTitle: 'Sunday Service',
             ministryId: 'ministry-1',

@@ -242,6 +242,7 @@ async function readDashboard() {
       eventTitle: string;
       roleName: string;
       swapRequested: boolean;
+      replacing: boolean;
     }[];
   };
 }
@@ -305,17 +306,28 @@ describe('GET /volunteer/dashboard reads (database-backed)', () => {
       status: 'open',
       raisedBy: me.volunteer.userId,
     });
+    // A told cover put me in the running shift as the Replacement.
+    await db.insert(swapRequest).values({
+      churchId,
+      assignmentId: crypto.randomUUID(),
+      status: 'covered',
+      raisedBy: me.volunteer.userId,
+      replacementAssignmentId: running.assignment.id,
+    });
 
     const dashboard = await readDashboard();
 
     expect(
-      dashboard.upcomingAssignments.map(({ assignmentId, swapRequested }) => [
-        assignmentId,
-        swapRequested,
-      ]),
+      dashboard.upcomingAssignments.map(
+        ({ assignmentId, swapRequested, replacing }) => [
+          assignmentId,
+          swapRequested,
+          replacing,
+        ],
+      ),
     ).toEqual([
-      [running.assignment.id, false],
-      [next.assignment.id, true],
+      [running.assignment.id, false, true],
+      [next.assignment.id, true, false],
     ]);
     expect(
       dashboard.servingHistory.map(({ month, served }) => ({ month, served })),
@@ -414,6 +426,6 @@ describe('GET /volunteer/dashboard reads (database-backed)', () => {
     expect(small[0]?.response.statusCode).toBe(200);
     expect(large[0]?.response.statusCode).toBe(200);
     // One read of open Swap requests covers every shift, however long the history.
-    expect([small[0]?.statements, large[0]?.statements]).toEqual([16, 16]);
+    expect([small[0]?.statements, large[0]?.statements]).toEqual([17, 17]);
   });
 });

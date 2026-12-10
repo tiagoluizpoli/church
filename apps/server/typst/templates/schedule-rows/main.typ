@@ -1,9 +1,9 @@
 // Schedule export, Datas em linhas (#1509, spec #1507): landscape A4 pages,
 // each one image of 1600×1131 px. Every service in date and time order down
-// the left, at most 5 Sectors across a table (a split by Sector: its Roles),
-// names in the cells; each group of 5 runs through every date before the next
-// starts. From the locked prototype (prototype/schedule-export-landscape-gallery,
-// dates-down.typ); the header and look are Datas em colunas'. The shared look
+// the left, at most 5 Sectors across a table (a split by Sector: its Roles,
+// the Sector named once over them), names in the cells; each group of 5 runs
+// through every date before the next starts. From the locked prototype
+// (prototype/schedule-export-landscape-gallery, dates-down.typ); the header and look are Datas em colunas'. The shared look
 // (payload, colours, header, names, dates) is ../_shared/shared.typ.
 #import "../_shared/shared.typ": *
 
@@ -11,7 +11,7 @@
 
 #show: landscape
 // A service splits across images only when taller than one; the Sector
-// header repeats.
+// header (with its Roles) repeats.
 #set table.cell(breakable: false)
 
 // A column: a Sector with its Roles inside, or, when the part holds one
@@ -30,17 +30,26 @@
   // A time column when a service has several Shifts: one row per Shift.
   let multi = sits.any(s => s.shifts.len() > 1)
   let lead = (70pt,) + (if multi { (62pt,) } else { () })
-  let unit-head(u) = table.cell(fill: tint(u.sector.paletteIndex), stroke: (left: 0.75pt + bd), {
-    if u.role == none { text(weight: "bold", fill: colour(u.sector.paletteIndex), u.sector.name) } else {
-      text(weight: "bold", fill: colour(u.sector.paletteIndex), u.role)
-      linebreak()
-      text(size: 6pt, fill: mfg, u.sector.name)
+  // A column head in its Sector's colour; `top` a line over a Role under
+  // its Sector, on a lighter tint.
+  let named(sec, body, colspan: 1, top: none) = table.cell(colspan: colspan,
+    fill: if top == none { tint(sec.paletteIndex) } else { tint(sec.paletteIndex).lighten(50%) },
+    stroke: (left: 0.75pt + bd, top: top), text(weight: "bold", fill: colour(sec.paletteIndex), body))
+  // Role columns: their Sector once over them, each Role under it.
+  let by-role = chunk.any(u => u.role != none)
+  let groups = ()
+  for u in chunk {
+    if groups.len() > 0 and groups.last().sector.name == u.sector.name { groups.last().count += 1 } else {
+      groups.push((sector: u.sector, count: 1))
     }
-  })
+  }
   // Only cancelled services: one blank column for their red rows.
   let width = calc.max(chunk.len(), 1)
-  let heads = if chunk.len() == 0 { (table.cell(fill: acc, []),) } else { chunk.map(unit-head) }
-  let header-cells = (..lead.map(_ => table.cell(fill: acc, [])), ..heads)
+  let heads = if chunk.len() == 0 { (table.cell(fill: acc, []),) } else if by-role {
+    (..groups.map(g => named(g.sector, g.sector.name, colspan: g.count)),
+     ..chunk.map(u => named(u.sector, u.role, top: 0.6pt + bd)))
+  } else { chunk.map(u => named(u.sector, u.sector.name)) }
+  let header-cells = (..lead.map(_ => table.cell(rowspan: if by-role { 2 } else { 1 }, fill: acc, [])), ..heads)
   let columns = lead + (1fr,) * width
   // The height of some rows of this table.
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height

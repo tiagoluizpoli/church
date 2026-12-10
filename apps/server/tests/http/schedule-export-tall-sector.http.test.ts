@@ -281,11 +281,12 @@ describe('a Sector taller than a whole image', () => {
 
     const { pages, lowest } = await pdfPages('rows');
 
-    // A Shift row an image, each naming the service again.
+    // A Shift row an image, each naming the service again, under the Sector
+    // named once over its Role.
     expect(pages.map(compact)).toEqual([
-      `${HEADER} 1 / 3 Apoio Salão DOM 6 dez 08h00–10h59 Culto 08h00–08h59 [001–025]`,
-      `${HEADER} 2 / 3 Apoio Salão DOM 6 dez 08h00–10h59 Culto continuação 09h00–09h59 [001–025]`,
-      `${HEADER} 3 / 3 Apoio Salão DOM 6 dez 08h00–10h59 Culto continuação 10h00–10h59 [001–025]`,
+      `${HEADER} 1 / 3 Salão Apoio DOM 6 dez 08h00–10h59 Culto 08h00–08h59 [001–025]`,
+      `${HEADER} 2 / 3 Salão Apoio DOM 6 dez 08h00–10h59 Culto continuação 09h00–09h59 [001–025]`,
+      `${HEADER} 3 / 3 Salão Apoio DOM 6 dez 08h00–10h59 Culto continuação 10h00–10h59 [001–025]`,
     ]);
     expect(namings(pages, 25)).toEqual(Array(25).fill(3));
     for (const bottom of lowest) {

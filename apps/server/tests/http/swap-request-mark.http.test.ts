@@ -556,9 +556,9 @@ describe('Mark a swap request as being looked into', () => {
     });
     signInAs({ userId: ana.volunteer.userId, churchId });
     // Shifts apart, so Maria's kept one does not clash with the covered one's undo.
-    for (const [action, startOffsetHours] of [
-      ['keep', 24],
-      ['cover', 72],
+    for (const [action, startOffsetHours, closedAs] of [
+      ['keep', 24, 'kept'],
+      ['cover', 72, 'covered'],
     ] as const) {
       const row = await requestOn({
         volunteerId: maria.volunteer.id,
@@ -577,7 +577,7 @@ describe('Mark a swap request as being looked into', () => {
         payload: {},
       });
       expect(resolved.statusCode).toBe(200);
-      expect((await statusOf(row.id))?.status).not.toBe('open');
+      expect((await statusOf(row.id))?.status).toBe(closedAs);
 
       const undone = await app.inject({
         method: 'POST',

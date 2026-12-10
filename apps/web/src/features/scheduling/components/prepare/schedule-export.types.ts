@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   ExportFormat,
   ScheduleExportSettings,
@@ -42,4 +43,16 @@ export interface ExportSelectProps {
   onChange: (value: string) => void;
   className?: string;
   disabled?: boolean;
+}
+
+/** Datas: the whole Cycle, from the Church's today to its end, or Escolher. */
+export type ExportDates = 'whole' | 'ahead' | 'pick';
+
+export interface ExportGroupProps {
+  title: string;
+  /** The group's current values, shown while it is folded. */
+  summary: string;
+  /** Folds on a phone; a computer shows every group open. */
+  folds: boolean;
+  children: ReactNode;
 }

@@ -134,12 +134,16 @@ function chooseFile(dialog: HTMLElement, name: string) {
   });
 }
 
-function chooseLayout(dialog: HTMLElement, name: string) {
-  return chooseExportOption({
-    dialog,
-    setting: m.export_layout_label(),
-    option: name,
-  });
+/** Layout's tiles, in order. */
+function layoutTiles(dialog: HTMLElement) {
+  return within(
+    within(dialog).getByRole('radiogroup', { name: m.export_layout_label() }),
+  ).getAllByRole('radio');
+}
+
+async function chooseLayout(dialog: HTMLElement, name: string, apply = true) {
+  fireEvent.click(within(dialog).getByRole('radio', { name }));
+  if (apply) await applyExportSettings({ dialog });
 }
 
 interface ShareSupport {
@@ -206,15 +210,15 @@ it('opens on the Schedule Cycle, Datas em colunas and Imagem, and downloads ever
   fireEvent.click(screen.getByRole('button', { name: m.export_open() }));
   await waitForDialogFocus();
   const dialog = screen.getByRole('dialog', { name: m.export_dialog_title() });
-  expect(within(dialog).getByText('Março: 2027')).toBeVisible();
+  expect(dialog).toHaveAccessibleDescription('Worship · Março: 2027');
   expect(
     within(dialog).getByText(
       m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
     ),
   ).toBeVisible();
   expect(
-    exportSetting({ dialog, setting: m.export_layout_label() }),
-  ).toHaveTextContent(m.export_layout_columns());
+    within(dialog).getByRole('radio', { name: m.export_layout_columns() }),
+  ).toBeChecked();
   expect(
     exportSetting({ dialog, setting: m.export_file_label() }),
   ).toHaveTextContent(m.export_file_image());
@@ -245,9 +249,10 @@ it('opens on the Schedule Cycle, Datas em colunas and Imagem, and downloads ever
 it('lists the layouts and files, and turns Layout off for Excel', async () => {
   const dialog = await openDialog();
 
-  expect(
-    await exportOptions({ dialog, setting: m.export_layout_label() }),
-  ).toEqual([m.export_layout_columns(), m.export_layout_phone()]);
+  expect(layoutTiles(dialog).map((tile) => tile.textContent)).toEqual([
+    m.export_layout_columns(),
+    m.export_layout_phone(),
+  ]);
   expect(
     await exportOptions({ dialog, setting: m.export_file_label() }),
   ).toEqual([
@@ -257,9 +262,9 @@ it('lists the layouts and files, and turns Layout off for Excel', async () => {
   ]);
   await chooseFile(dialog, m.export_file_excel());
 
-  expect(
-    exportSetting({ dialog, setting: m.export_layout_label() }),
-  ).toBeDisabled();
+  for (const tile of layoutTiles(dialog)) {
+    expect(tile).toHaveAttribute('aria-disabled', 'true');
+  }
 });
 
 it('names a single image without a part number', async () => {
@@ -445,14 +450,16 @@ it('sends nothing while the settings change, and previews them once on Atualizar
     files: fileCalls().length,
   };
 
-  for (const [setting, option] of [
-    [m.export_file_label(), m.export_file_pdf()],
-    [m.export_file_label(), m.export_file_image()],
-    [m.export_layout_label(), m.export_layout_phone()],
-    [m.export_layout_label(), m.export_layout_columns()],
-  ]) {
-    await chooseExportOption({ dialog, setting, option, apply: false });
+  for (const option of [m.export_file_pdf(), m.export_file_image()]) {
+    await chooseExportOption({
+      dialog,
+      setting: m.export_file_label(),
+      option,
+      apply: false,
+    });
   }
+  await chooseLayout(dialog, m.export_layout_phone(), false);
+  await chooseLayout(dialog, m.export_layout_columns(), false);
   await chooseExportOption({
     dialog,
     setting: m.export_dates_label(),

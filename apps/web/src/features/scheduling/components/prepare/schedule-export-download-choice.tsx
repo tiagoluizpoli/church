@@ -9,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import type { ScheduleExportDownloadChoiceProps } from '@/features/scheduling/components/prepare/schedule-export-download-choice-props.types';
+import type { ScheduleExportDownloadChoiceProps } from '@/features/scheduling/components/prepare/schedule-export-download-choice.types';
 import {
   saveFile,
   zipExportFiles,

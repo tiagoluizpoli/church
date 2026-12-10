@@ -2,9 +2,27 @@ import { exportFileName } from '@church/domain-rules/export-file-name';
 import { m } from '@church/i18n/messages';
 import { zipSync } from 'fflate';
 import { EXPORT_FILE_TYPE } from '@/features/scheduling/hooks/use-schedule-export-files';
-import type { NameExportFilesInput } from '@/features/scheduling/utils/export/schedule-export-downloads.types';
-import type { ZipExportFilesInput } from '@/features/scheduling/utils/export/schedule-export-zip.types';
-import type { ExportZipNameInput } from '@/features/scheduling/utils/export/schedule-export-zip-name.types';
+import type {
+  ExportNameFacts,
+  ExportNameInput,
+  NameExportFilesInput,
+  ZipExportFilesInput,
+} from '@/features/scheduling/utils/export/schedule-export-downloads.types';
+
+/** The export's name, a Rascunho's mark, the part it holds, then `more`. */
+function exportName({
+  name,
+  isDraft,
+  partName,
+  more = [],
+}: ExportNameInput): string {
+  const suffixes = [
+    ...(isDraft ? [m.export_draft()] : []),
+    ...(partName ? [partName] : []),
+    ...more,
+  ];
+  return exportFileName({ name, suffixes });
+}
 
 /**
  * The files as the leader keeps or sends them: named, typed, after their
@@ -13,20 +31,15 @@ import type { ExportZipNameInput } from '@/features/scheduling/utils/export/sche
 export function nameExportFiles({
   files,
   format,
-  name,
-  isDraft,
-  partName,
+  ...facts
 }: NameExportFilesInput): File[] {
   const count = files.length;
   return files.map(({ blob, number }) => {
-    const suffixes = [
-      ...(isDraft ? [m.export_draft()] : []),
-      ...(partName ? [partName] : []),
-      ...(count > 1
+    const more =
+      count > 1
         ? [m.export_file_part({ part: String(number), count: String(count) })]
-        : []),
-    ];
-    const fileName = exportFileName({ name, suffixes });
+        : [];
+    const fileName = exportName({ ...facts, more });
     return new File([blob], `${fileName}.${format}`, {
       type: EXPORT_FILE_TYPE[format],
     });
@@ -34,16 +47,8 @@ export function nameExportFiles({
 }
 
 /** The ZIP's name: the export's, a Rascunho's mark, and the part it holds. */
-export function exportZipName({
-  name,
-  isDraft,
-  partName,
-}: ExportZipNameInput): string {
-  const suffixes = [
-    ...(isDraft ? [m.export_draft()] : []),
-    ...(partName ? [partName] : []),
-  ];
-  return `${exportFileName({ name, suffixes })}.zip`;
+export function exportZipName(facts: ExportNameFacts): string {
+  return `${exportName(facts)}.zip`;
 }
 
 /** Hands a file to the browser under its own name. */

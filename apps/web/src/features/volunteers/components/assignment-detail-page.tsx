@@ -248,6 +248,8 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
     keptAt,
     lookingLeaderName,
   } = swapRequest;
+  // Whoever shared that they are looking is who will decide, so name them over the Ministry leader.
+  const decider = lookingLeaderName ?? leader;
   if (status === 'open')
     return (
       <SwapBanner
@@ -257,8 +259,8 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
       >
         <SwapProgress outcome={null} lookingLeaderName={lookingLeaderName} />
         <p className="text-sm">
-          {leader
-            ? m.swap_still_scheduled_leader({ leader })
+          {decider
+            ? m.swap_still_scheduled_leader({ leader: decider })
             : m.swap_still_scheduled()}
         </p>
         {keptAt ? (

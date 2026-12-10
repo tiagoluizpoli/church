@@ -383,12 +383,33 @@ describe('AssignmentDetailPage', () => {
       swapRequest: { ...OPEN, lookingLeaderName: 'Bia Costa' },
     });
     renderPage();
-    await screen.findByRole('region', { name: 'Swap request sent' });
+    const banner = await screen.findByRole('region', {
+      name: 'Swap request sent',
+    });
     expect(progress()).toEqual([
       'Sent',
       'Bia Costa is looking into it',
       "Leader's decision (next)",
     ]);
+    expect(
+      within(banner).getByText(
+        'You stay on the schedule until Bia Costa changes it.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('names the person looking, not the leader, even when the Assignment has no leader', async () => {
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      leaderName: null,
+      swapRequest: { ...OPEN, lookingLeaderName: 'Bia Costa' },
+    });
+    renderPage();
+    expect(
+      await screen.findByText(
+        'You stay on the schedule until Bia Costa changes it.',
+      ),
+    ).toBeVisible();
   });
 
   it.each([

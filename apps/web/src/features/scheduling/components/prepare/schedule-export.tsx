@@ -529,6 +529,8 @@ export function ScheduleExport({
                 onChange={(next) => {
                   setSplit(next);
                   setPart(1);
+                  // A group cut orders by date: Grupo is not kept for later.
+                  if (next.includes('group')) setOrder('date');
                 }}
                 partCount={exported?.parts.length}
                 per={per}

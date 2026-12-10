@@ -279,3 +279,16 @@ it('keeps Grupo for Excel, whose rows the export data orders', async () => {
   expect(orderRadio(dialog, m.export_order_group())).toBeChecked();
   await waitFor(() => expect(dataCalls()).toContainEqual({ order: 'group' }));
 });
+
+it('sets Ordenar back to Data when Separar picks grupo, still Data once the cut goes', async () => {
+  withGroups();
+  const dialog = await openDialog();
+  await waitFor(() => expect(orderGroup(dialog)).not.toBeNull());
+  await chooseOrder(dialog, m.export_order_group());
+  await chooseSplits({ dialog, splits: [m.export_split_group()] });
+
+  await chooseSplits({ dialog, splits: [] });
+
+  expect(orderRadio(dialog, m.export_order_date())).toBeChecked();
+  expect(orderRadio(dialog, m.export_order_group())).not.toBeChecked();
+});

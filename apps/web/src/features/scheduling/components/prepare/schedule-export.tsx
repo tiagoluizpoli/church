@@ -88,6 +88,7 @@ const DATES: readonly ExportDates[] = ['whole', 'ahead', 'pick'];
 const GLYPH_CELLS: Record<ExportLayout, readonly number[]> = {
   columns: [1, 2, 3, 4],
   rows: [1, 2, 3, 4],
+  wall: [1, 2, 3, 4, 5, 6],
   phone: [1, 2, 3],
 };
 

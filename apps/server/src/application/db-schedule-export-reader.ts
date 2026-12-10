@@ -35,16 +35,22 @@ const TEMPLATES = {
   wall: 'schedule-wall',
   phone: 'schedule-phone-cards',
 } as const satisfies Record<ScheduleExportLayout, string>;
-/**
- * PNG resolution: an A4 landscape page (841.89pt) is 1600 px wide, as
- * WhatsApp delivers it, and 1131 px tall; the 540pt phone card page is
- * 1080 px wide and at most 1600 px tall.
- */
+/** Points per inch, as Typst counts them. */
+const POINTS_PER_INCH = 72;
+/** What WhatsApp delivers: an image 1600 px on its long side. */
+const IMAGE_LONG_SIDE_PX = 1600;
+/** An A4 page's long side in points. */
+const A4_LONG_SIDE_PT = 841.89;
+/** An A4 landscape page (841.89pt) is 1600 px wide and 1131 px tall. */
+const LANDSCAPE_PPI = (IMAGE_LONG_SIDE_PX * POINTS_PER_INCH) / A4_LONG_SIDE_PT;
+/** The 540pt phone card page is 1080 px wide and at most 1600 px tall. */
+const PHONE_PPI = 144;
+/** Each layout's PNG resolution. */
 const PPI = {
-  columns: (1600 * 72) / 841.89,
-  rows: (1600 * 72) / 841.89,
-  wall: (1600 * 72) / 841.89,
-  phone: 144,
+  columns: LANDSCAPE_PPI,
+  rows: LANDSCAPE_PPI,
+  wall: LANDSCAPE_PPI,
+  phone: PHONE_PPI,
 } as const satisfies Record<ScheduleExportLayout, number>;
 
 export class DbScheduleExportReader implements IScheduleExportReader {

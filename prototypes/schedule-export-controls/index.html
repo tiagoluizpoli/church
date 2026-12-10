@@ -1,0 +1,462 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway (#1506): how the export dialog arranges its controls.
+  Three variants (?variant=A|B|C), each on a computer and on a phone (?device=phone).
+  No backend: the preview shows the #1499 gallery renders (data.js, out/).
+  The dates do not change the sample images; Função has no sample render.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTÓTIPO · Controles da exportação</title>
+<style>
+:root {
+  --bg: oklch(0.978 0.004 236); --fg: oklch(0.286 0.032 254); --primary: oklch(0.378 0.09 255);
+  --muted: oklch(0.955 0.008 236); --mfg: oklch(0.48 0.024 250); --accent: oklch(0.948 0.018 247);
+  --border: oklch(0.885 0.012 242); --card: #fff; --warn: oklch(0.96 0.05 85); --warnfg: oklch(0.42 0.09 70);
+  --r: 10px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: var(--fg); background: #cfd6df; }
+button, select, input { font: inherit; color: inherit; }
+
+/* Prototype chrome, not part of the design */
+#proto { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 50; display: flex; gap: 10px; align-items: center;
+  background: #111827; color: #fff; padding: 6px 10px; border-radius: 999px; box-shadow: 0 6px 24px #0006; font-size: 13px; flex-wrap: wrap; max-width: 96vw; }
+#proto button, #proto select { background: #ffffff1a; border: 1px solid #ffffff40; border-radius: 999px; padding: 4px 10px; cursor: pointer; color: #fff; }
+#proto select option { color: #000; }
+#proto .on { background: #fff; color: #111827; }
+#state { font: 11px/1.3 ui-monospace, monospace; color: #cbd5e1; max-width: 520px; }
+
+/* Fake Schedule page behind */
+.page { position: fixed; inset: 0; padding: 24px 32px; filter: blur(1px); opacity: .55; pointer-events: none; }
+.page h1 { margin: 0 0 12px; font-size: 22px; } .page .row { height: 38px; background: #fff; margin: 8px 0; border-radius: 8px; }
+.scrim { position: fixed; inset: 0; background: #0f172a66; }
+
+/* Surfaces */
+.dialog { position: fixed; left: 50%; top: 132px; transform: translateX(-50%); width: min(1240px, 96vw); height: calc(100vh - 146px);
+  background: var(--card); border-radius: 14px; box-shadow: 0 20px 60px #0005; display: flex; flex-direction: column; overflow: hidden; }
+.phoneframe { position: fixed; left: 50%; top: 132px; transform: translateX(-50%); width: 390px; height: min(820px, calc(100vh - 140px));
+  border-radius: 36px; border: 10px solid #111827; background: #fff; overflow: hidden; box-shadow: 0 20px 60px #0006; }
+.phoneframe .scrim { position: absolute; }
+.drawer { position: absolute; left: 0; right: 0; bottom: 0; top: 36px; background: var(--card); border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; }
+.drawer::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 9px; background: var(--border); margin: 8px auto 0; flex: none; }
+.head { padding: 16px 22px 10px; flex: none; }
+.head h2 { margin: 0; font-size: 18px; } .head p { margin: 2px 0 0; color: var(--mfg); font-size: 13px; }
+.body { flex: 1; min-height: 0; overflow: auto; }
+.foot { flex: none; border-top: 1px solid var(--border); padding: 12px 22px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--card); }
+.foot .sum { margin-right: auto; font-size: 12px; color: var(--mfg); } .foot .sum b { color: var(--fg); }
+.phone .foot { padding: 10px 14px 14px; } .phone .foot .sum { flex-basis: 100%; margin: 0 0 2px; }
+.phone .foot .btn { flex: 1; min-height: 44px; }
+.phone .head { padding: 10px 16px 6px; }
+
+/* Controls */
+label.l, .l { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.hint { font-size: 12px; color: var(--mfg); margin-top: 4px; }
+.sel { width: 100%; min-width: 0; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; background: #fff; }
+.phone .sel { height: 44px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--muted); padding: 2px; gap: 2px; max-width: 100%; }
+.seg button { border: 0; background: transparent; padding: 6px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.seg button.on { background: #fff; box-shadow: 0 1px 2px #0002; font-weight: 600; }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.seg.full { display: flex; } .seg.full button { flex: 1; }
+.phone .seg button { padding: 9px 10px; }
+.btn { border: 1px solid var(--primary); background: var(--primary); color: #fff; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+.btn.out { background: #fff; color: var(--primary); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--primary); padding: 4px 6px; }
+.btn:disabled { opacity: .45; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 7px 8px; text-align: left; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.tile.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--accent); }
+.tile:disabled { opacity: .45; cursor: not-allowed; }
+.tile small { display: block; color: var(--mfg); font-size: 11px; }
+.ico { width: 30px; height: 22px; flex: none; border: 1.5px solid var(--mfg); border-radius: 3px; display: grid; gap: 1.5px; padding: 2px; }
+.ico i { background: var(--mfg); opacity: .5; border-radius: 1px; }
+.ico.across { grid-template-columns: repeat(4, 1fr); } .ico.down { grid-template-rows: repeat(4, 1fr); }
+.ico.wall { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; }
+.ico.cards { width: 14px; height: 24px; margin: 0 8px; }
+.notice { border-radius: 8px; padding: 8px 12px; font-size: 13px; background: var(--warn); color: var(--warnfg); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.notice.info { background: var(--muted); color: var(--fg); }
+.notice .btn.ghost { color: inherit; text-decoration: underline; font-weight: 600; }
+.dates2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.dates2 input { width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; }
+
+/* Preview */
+.pv { background: var(--muted); border-radius: var(--r); padding: 12px; min-height: 0; }
+.pvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.pvgrid.cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pvgrid figure { margin: 0; } .pvgrid img { width: 100%; display: block; background: #fff; border: 1px solid var(--border); border-radius: 4px; cursor: zoom-in; }
+.pvgrid figcaption { font-size: 11px; color: var(--mfg); margin-top: 3px; display: flex; justify-content: space-between; gap: 6px; }
+.pvgrid .partstart figcaption b { color: var(--fg); }
+.phone .pvstrip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+.phone .pvstrip figure { flex: none; width: 86%; scroll-snap-align: start; margin: 0; }
+.phone .pvstrip img { width: 100%; max-height: 360px; object-fit: contain; background: #fff; border: 1px solid var(--border); border-radius: 4px; display: block; }
+.phone .pvstrip figcaption { font-size: 11px; color: var(--mfg); margin-top: 3px; display: flex; justify-content: space-between; }
+.phone .foot .btn.allparts { flex-basis: 100%; order: 3; min-height: 40px; }
+.parts { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+.parts button { border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.parts button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.parts button small { opacity: .75; }
+.phone .parts { flex-wrap: nowrap; overflow-x: auto; } .phone .parts button { flex: none; padding: 8px 12px; }
+.stepper { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.stepper button { border: 1px solid var(--border); background: #fff; border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 16px; }
+.stepper .nm { font-weight: 600; } .stepper .ct { color: var(--mfg); font-size: 12px; }
+.xl { background: #fff; border: 1px solid var(--border); border-radius: 6px; overflow: auto; font-size: 12px; }
+.xl table { border-collapse: collapse; width: 100%; } .xl td, .xl th { border: 1px solid #e3e8ee; padding: 3px 6px; text-align: left; white-space: nowrap; }
+.xl th { background: #eef2f6; } .xl .tabs { display: flex; gap: 2px; padding: 4px; background: #eef2f6; font-size: 11px; }
+.xl .tabs span { padding: 2px 8px; background: #fff; border-radius: 3px; }
+
+/* Variant A: settings column + preview */
+.vA .body { display: grid; grid-template-columns: 360px minmax(0, 1fr); }
+.vA .side .seg.full button { padding: 6px 6px; }
+.vA .side { border-right: 1px solid var(--border); padding: 4px 18px 18px 22px; overflow: auto; }
+.vA .main { padding: 4px 22px 18px 18px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.vA fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+.vA legend { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mfg); font-weight: 700; margin-bottom: 8px; padding: 0; }
+.vA .f { margin-bottom: 10px; }
+.phone.vA .body { display: block; } .phone.vA .side { border: 0; padding: 0 14px 14px; overflow: visible; } .phone.vA .main { padding: 0 14px 8px; overflow: visible; }
+.phone .acc { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+.phone .acc > summary { padding: 11px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; list-style: none; }
+.phone .acc > summary span { color: var(--mfg); font-size: 12px; text-align: right; }
+.phone .acc > div { padding: 0 12px 12px; }
+
+/* Variant B: two strips on top + preview */
+.vB .strips { padding: 0 22px 12px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+.vB .strip { display: grid; gap: 12px; align-items: end; }
+.vB .s1 { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 1fr) auto; }
+.vB .s2 { grid-template-columns: auto auto auto; justify-content: start; gap: 22px; }
+.vB .rowlbl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mfg); font-weight: 700; }
+.vB .main { padding: 12px 22px 18px; display: flex; flex-direction: column; gap: 10px; }
+.phone.vB .strips { padding: 0 14px 12px; } .phone.vB .s1, .phone.vB .s2 { grid-template-columns: 1fr 1fr; gap: 10px; }
+.phone.vB .s1 > .wide, .phone.vB .s2 > .wide { grid-column: 1 / -1; } .phone.vB .main { padding: 12px 14px; }
+.phone.vB .seg { display: flex; } .phone.vB .seg button { flex: 1; }
+
+/* Variant C: sentence + preview, send panel on the right */
+.vC .body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.vC .main { padding: 4px 18px 18px 22px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.vC .send { border-left: 1px solid var(--border); padding: 4px 22px 18px 18px; display: flex; flex-direction: column; gap: 10px; overflow: auto; background: #fbfcfd; }
+.sentence { font-size: 15px; line-height: 2.1; }
+.chip { display: inline-block; position: relative; }
+.chip > button { border: 1px dashed var(--primary); background: var(--accent); color: var(--primary); border-radius: 8px; padding: 1px 8px; cursor: pointer; font-weight: 600; line-height: 1.6; }
+.pop { position: absolute; z-index: 20; top: 100%; left: 0; margin-top: 4px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px #0002; padding: 6px; min-width: 240px; line-height: 1.4; font-size: 14px; }
+.pop button.opt { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.pop button.opt:hover { background: var(--muted); } .pop button.opt.on { font-weight: 700; } .pop button.opt.on::before { content: '✓ '; }
+.pop .hint { padding: 2px 10px 6px; }
+.fcard { border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: 10px 12px; text-align: left; cursor: pointer; width: 100%; }
+.fcard.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--accent); }
+.fcard b { display: block; } .fcard small { color: var(--mfg); }
+.vC .send .btn { width: 100%; min-height: 40px; }
+.vC .send .grow { flex: 1; }
+.phone.vC .body { display: block; } .phone.vC .main { padding: 0 14px 8px; overflow: visible; } .phone.vC .send { border: 0; padding: 4px 14px 14px; background: transparent; overflow: visible; }
+.phone.vC .fcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .phone.vC .fcard { padding: 8px; font-size: 13px; }
+.phone .pop { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; min-width: 0; }
+
+/* Modal: ZIP or separate files */
+.modal { position: fixed; inset: 0; background: #0f172a80; display: grid; place-items: center; z-index: 40; }
+.phone .modal { position: absolute; align-items: end; }
+.modal .box { background: #fff; border-radius: 14px; padding: 20px; width: min(560px, 92vw); }
+.phone .modal .box { width: 100%; border-radius: 18px 18px 0 0; }
+.modal h3 { margin: 0 0 4px; } .modal .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+.phone .modal .opts { grid-template-columns: 1fr; }
+.modal .row { display: flex; justify-content: flex-end; gap: 8px; }
+#lb { position: fixed; inset: 0; background: #0b1020ee; z-index: 60; overflow: auto; display: none; cursor: zoom-out; }
+#lb img { display: block; margin: 20px auto; max-width: 96vw; }
+#toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 14px; border-radius: 10px; z-index: 70; display: none; max-width: 90vw; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page"><h1>Escala · Kids · Março 2026</h1><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div></div>
+<div id="app"></div>
+<div id="lb" onclick="this.style.display='none'"><img src="logo.png" alt="Imagem ampliada"></div>
+<div id="toast"></div>
+<div id="proto"></div>
+<script src="data.js"></script>
+<script>
+// biome-ignore-all lint: throwaway prototype (#1506), functions are called from inline handlers
+// PROTOTYPE: state in memory, one render() for everything.
+const LAYOUTS = [
+  { id: 'across', label: 'Datas em colunas', en: 'Dates across', hint: 'Datas no topo, Setores e Funções nas linhas' },
+  { id: 'down', label: 'Datas em linhas', en: 'Dates down', hint: 'Datas descendo, Setores nas colunas' },
+  { id: 'wall', label: 'Mural de cartões', en: 'Card wall', hint: 'Um cartão por culto, 5 por linha' },
+  { id: 'cards', label: 'Cartões para celular', en: 'Phone cards', hint: 'Cartões estreitos, um culto por vez' },
+];
+const FILES = [{ id: 'png', label: 'Imagem' }, { id: 'pdf', label: 'PDF' }, { id: 'xlsx', label: 'Excel' }];
+const SPLITS = [
+  { id: 'none', label: 'Não separar' }, { id: 'group', label: 'Por grupo de cultos' }, { id: 'week', label: 'Por semana' },
+  { id: 'sector', label: 'Por Setor' }, { id: 'role', label: 'Por Função' },
+];
+const MIN = { xl: 'Kids Vida Nova', l: 'Kids', m: 'Apoio', s: 'Mídia' };
+const qs = new URLSearchParams(location.search);
+const S = {
+  variant: qs.get('variant') || 'A', device: qs.get('device') || 'desktop', ministry: qs.get('ministry') || 'l',
+  dates: 'whole', from: '2026-03-01', to: '2026-03-31', split: 'none', mode: 'one', layout: 'across', names: 'full', file: 'png',
+  part: 0, pop: null, modal: null,
+};
+const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const isPhone = () => S.device === 'phone';
+const cycleSpan = '1–31 mar';
+
+function splitsFor() { // the sample has no Role render; Mídia has one Sector
+  return SPLITS.map((s) => ({ ...s, off: s.id === 'role' || !DATA.results.some((r) => r.ministry === S.ministry && r.split === s.id) }));
+}
+function result() {
+  const layout = S.layout;
+  const find = (names) => DATA.results.find((r) => r.ministry === S.ministry && r.split === S.split && r.layout === layout && r.names === names);
+  return find(S.names) || find('full');
+}
+// Parts from the gallery labels, in order of first appearance (pNN in the file name).
+function parts() {
+  const r = result(); if (!r) return [];
+  const out = [];
+  r.images.forEach((src, i) => {
+    const p = Number(src.match(/-p(\d+)-/)[1]);
+    let part = out.find((x) => x.n === p);
+    if (!part) { part = { n: p, name: r.labels[i] || null, images: [] }; out.push(part); }
+    part.images.push({ src, dims: r.dims[i] });
+  });
+  return out;
+}
+function scope() {
+  const ps = parts(); const perPart = S.split !== 'none' && S.mode === 'per';
+  if (S.part >= ps.length) S.part = 0;
+  const shown = perPart ? [ps[S.part]] : ps;
+  const images = shown.flatMap((p, pi) => p.images.map((im, i) => ({ ...im, part: p, first: i === 0 && ps.length > 1, i, n: p.images.length })));
+  return { ps, perPart, shown, images };
+}
+function fileWord(n, kind) {
+  if (kind === 'png') return n === 1 ? '1 imagem' : `${n} imagens`;
+  if (kind === 'pdf') return n === 1 ? '1 PDF' : `${n} PDFs`;
+  return n === 1 ? '1 planilha' : `${n} planilhas`;
+}
+// What Baixar / Baixar todas / Compartilhar would hand over.
+function counts() {
+  const { ps, perPart, images } = scope();
+  const all = ps.reduce((a, p) => a + p.images.length, 0);
+  const shownFiles = S.file === 'png' ? images.length : 1;
+  const allFiles = S.file === 'png' ? all : ps.length;
+  return { shownFiles, allFiles, perPart, pages: images.length };
+}
+function partLabel(p) { return p?.name || (S.split === 'none' ? '' : `Parte ${p?.n}`); }
+function summaryText() {
+  const { perPart, ps } = scope(); const c = counts();
+  const what = S.file === 'pdf' ? `1 PDF de ${c.pages} ${c.pages === 1 ? 'página' : 'páginas'}` : fileWord(c.shownFiles, S.file);
+  const lay = S.file === 'xlsx' ? 'Planilha Excel' : LAYOUTS.find((l) => l.id === S.layout).label;
+  const range = S.dates === 'whole' ? `Ciclo inteiro · ${cycleSpan}` : S.dates === 'ahead' ? 'De hoje até 31 mar' : `${fmt(S.from)}–${fmt(S.to)}`;
+  return { what: perPart ? `${what} (${partLabel(ps[S.part])})` : what, lay, range };
+}
+function fmt(d) { const [, m, day] = d.split('-'); return `${Number(day)} ${['', 'jan', 'fev', 'mar', 'abr'][Number(m)] || m}`; }
+
+/* ---------- shared widgets (each variant arranges them its own way) ---------- */
+function seg(items, value, on, cls = '') {
+  return `<div class="seg ${cls}">${items.map((x) => `<button ${x.off ? 'disabled' : ''} class="${x.id === value ? 'on' : ''}" onclick="${on}('${x.id}')">${esc(x.label)}</button>`).join('')}</div>`;
+}
+function cycleField() {
+  return `<label class="l">Ciclo</label><div style="display:flex;gap:4px;min-width:0"><button class="btn out" style="padding:0 10px" onclick="toast('Ciclo anterior (sem amostra)')">‹</button><select class="sel"><option>Março 2026 (atual)</option><option>Fevereiro 2026</option></select><button class="btn out" style="padding:0 10px" onclick="toast('Próximo ciclo (sem amostra)')">›</button></div>`;
+}
+function datesField(style = 'seg') {
+  const opts = [{ id: 'whole', label: 'Ciclo inteiro' }, { id: 'ahead', label: 'De hoje em diante' }, { id: 'pick', label: 'Escolher' }];
+  const ctl = style === 'seg' ? seg(opts, S.dates, 'setDates', 'full')
+    : `<select class="sel" onchange="setDates(this.value)">${opts.map((o) => `<option value="${o.id}" ${o.id === S.dates ? 'selected' : ''}>${o.id === 'whole' ? `Ciclo inteiro · ${cycleSpan}` : o.label}</option>`).join('')}</select>`;
+  const pick = S.dates === 'pick' ? `<div class="dates2"><div><label class="l">De</label><input type="date" min="2026-03-01" max="2026-03-31" value="${S.from}" onchange="S.from=this.value;render()"></div><div><label class="l">Até</label><input type="date" min="2026-03-01" max="2026-03-31" value="${S.to}" onchange="S.to=this.value;render()"></div></div>` : '';
+  const hint = style === 'seg' ? `<div class="hint">${S.dates === 'whole' ? `${cycleSpan}, todos os cultos` : S.dates === 'ahead' ? 'Só os cultos que ainda vão acontecer' : 'Dentro do ciclo'}</div>` : '';
+  return `<label class="l">Datas</label>${ctl}${pick}${hint}`;
+}
+function splitField(compact) {
+  const sel = `<select class="sel" onchange="setSplit(this.value)">${splitsFor().map((s) => `<option value="${s.id}" ${s.off ? 'disabled' : ''} ${s.id === S.split ? 'selected' : ''}>${s.label}${s.id === 'role' ? ' (sem amostra)' : ''}</option>`).join('')}</select>`;
+  const ps = parts();
+  const mode = S.split === 'none' ? '' : (compact ? '' : `<div style="margin-top:8px">${modeField()}</div>`);
+  const hint = S.split === 'none' ? '' : `<div class="hint">${ps.length} partes: ${ps.map(partLabel).join(', ')}</div>`;
+  return `<label class="l">Separar</label>${sel}${hint}${mode}`;
+}
+function modeField() {
+  return seg([{ id: 'one', label: 'Uma exportação' }, { id: 'per', label: 'Uma por parte' }], S.mode, 'setMode', 'full');
+}
+function layoutField(kind) {
+  const off = S.file === 'xlsx';
+  if (kind === 'seg') return `<div><label class="l">Layout</label>${seg(LAYOUTS.map((l) => ({ ...l, off })), S.layout, 'setLayout')}</div>`;
+  if (kind === 'select') return `<label class="l">Layout</label><select class="sel" ${off ? 'disabled' : ''} onchange="setLayout(this.value)">${LAYOUTS.map((l) => `<option value="${l.id}" ${l.id === S.layout ? 'selected' : ''}>${l.label}</option>`).join('')}</select>`;
+  return `<label class="l">Layout</label><div class="tiles">${LAYOUTS.map((l) => `<button class="tile ${l.id === S.layout ? 'on' : ''}" ${off ? 'disabled' : ''} onclick="setLayout('${l.id}')"><span class="ico ${l.id}">${'<i></i>'.repeat(l.id === 'wall' ? 6 : l.id === 'cards' ? 3 : 4)}</span><span>${l.label}</span></button>`).join('')}</div>${off ? '<div class="hint">A planilha tem sempre o mesmo formato.</div>' : ''}`;
+}
+function namesField(kind) {
+  const opts = [{ id: 'full', label: 'Nome completo' }, { id: 'short', label: 'Nome e sobrenome' }];
+  const hint = S.names === 'short' ? 'Ex.: “João Pedro Alves Silva” vira “João Silva”. Quem ficaria igual a outra pessoa continua com o nome completo.' : 'Como cada um está cadastrado.';
+  if (kind === 'select') return `<label class="l">Nomes</label><select class="sel" onchange="setNames(this.value)">${opts.map((o) => `<option value="${o.id}" ${o.id === S.names ? 'selected' : ''}>${o.label}</option>`).join('')}</select>`;
+  return `<label class="l">Nomes</label>${seg(opts, S.names, 'setNames', 'full')}<div class="hint">${hint}</div>`;
+}
+function fileField(kind) {
+  if (kind === 'select') return `<label class="l">Arquivo</label><select class="sel" onchange="setFile(this.value)">${FILES.map((o) => `<option value="${o.id}" ${o.id === S.file ? 'selected' : ''}>${o.label}</option>`).join('')}</select>`;
+  return `<div><label class="l">Arquivo</label>${seg(FILES, S.file, 'setFile', kind === 'full' ? 'full' : '')}</div>`;
+}
+function notices() {
+  const c = counts(); const out = [];
+  if (S.file === 'png' && c.shownFiles > 3) out.push(`<div class="notice">Esta escala ficou em ${c.shownFiles} imagens. Para enviar tudo de uma vez, prefira o PDF. <button class="btn ghost" onclick="setFile('pdf')">Usar PDF</button></div>`);
+  if (S.ministry === 'm') out.push(`<div class="notice info">Esta escala nunca foi publicada, então o arquivo sai marcado como Rascunho e mostra as vagas.</div>`);
+  if (S.dates !== 'whole') out.push(`<div class="notice info">Protótipo: a prévia de exemplo não muda com as datas.</div>`);
+  return out.join('');
+}
+function partSwitcher(kind) {
+  const { ps, perPart } = scope();
+  if (!perPart) return '';
+  if (kind === 'stepper') {
+    const p = ps[S.part];
+    return `<div class="stepper"><button onclick="setPart(${(S.part + ps.length - 1) % ps.length})" aria-label="Parte anterior">‹</button><span class="nm">${esc(partLabel(p))}</span><span class="ct">parte ${S.part + 1} de ${ps.length} · ${fileWord(S.file === 'png' ? p.images.length : 1, S.file)}</span><button onclick="setPart(${(S.part + 1) % ps.length})" aria-label="Próxima parte">›</button></div>`;
+  }
+  return `<div class="parts">${ps.map((p, i) => `<button class="${i === S.part ? 'on' : ''}" onclick="setPart(${i})">${esc(partLabel(p))} <small>${S.file === 'png' ? p.images.length : ''}</small></button>`).join('')}</div>`;
+}
+function preview() {
+  if (S.file === 'xlsx') return excelPreview();
+  const { images, ps } = scope();
+  if (!images.length) return '<div class="pv">Sem amostra para esta combinação.</div>';
+  const phone = isPhone();
+  const capt = (im, k) => {
+    const label = S.file === 'pdf' ? `página ${k + 1}` : `${k + 1} / ${images.length}`;
+    const part = ps.length > 1 && !scope().perPart ? `<b>${esc(partLabel(im.part))}</b>` : '';
+    return `<figcaption><span>${part} ${part ? '·' : ''} ${label}</span><span>${im.dims}</span></figcaption>`;
+  };
+  const figs = images.map((im, k) => `<figure class="${im.first ? 'partstart' : ''}"><img loading="lazy" src="${im.src}" alt="" onclick="zoom('${im.src}')">${capt(im, k)}</figure>`).join('');
+  return `<div class="pv"><div class="${phone ? 'pvstrip' : `pvgrid ${S.layout === 'cards' ? 'cards' : ''}`}">${figs}</div></div>`;
+}
+function excelPreview() {
+  const { ps, perPart } = scope();
+  const sheets = S.split === 'none' ? ['Escala'] : perPart ? [partLabel(ps[S.part])] : ps.map(partLabel);
+  const rows = [['01/03/2026', 'dom', 'Culto de Domingo', '10h30', 'Berçário', 'Professor', 'Ana Beatriz Souza'], ['01/03/2026', 'dom', 'Culto de Domingo', '10h30', 'Berçário', 'Auxiliar', 'Carlos Henrique Lima'], ['04/03/2026', 'qua', 'Culto de Quarta', '19h30', 'Maternal', 'Professor', 'Vaga']];
+  return `<div class="pv"><div class="xl"><table><tr>${['Data', 'Dia', 'Evento', 'Horário', 'Setor', 'Função', 'Voluntário'].map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}<tr><td colspan="7" style="color:#888">…</td></tr></table><div class="tabs">${sheets.map((s) => `<span>${esc(s)}</span>`).join('')}</div></div></div>`;
+}
+function actions(stack) {
+  const c = counts(); const canShare = isPhone() && S.file !== 'xlsx';
+  const dl = `<button class="btn ${canShare ? 'out' : ''}" onclick="download('shown')">${c.perPart ? 'Baixar esta parte' : 'Baixar'}</button>`;
+  const all = c.perPart ? `<button class="btn out allparts" onclick="download('all')">Baixar todas as partes</button>` : '';
+  const sh = canShare ? `<button class="btn" onclick="share()">Compartilhar</button>` : '';
+  return stack ? `${sh}${dl}${all}` : `${all}${dl}${sh}`;
+}
+function summaryLine() {
+  const s = summaryText();
+  return `<div class="sum"><b>${esc(s.what)}</b> · ${esc(s.lay)} · ${esc(s.range)}</div>`;
+}
+
+/* ---------- Variant A: settings column on the left, preview on the right ---------- */
+function variantA() {
+  const phone = isPhone();
+  if (phone) {
+    const s = summaryText();
+    const sec = (title, val, inner, open) => `<details class="acc" ${open ? 'open' : ''}><summary><b>${title}</b><span>${esc(val)}</span></summary><div>${inner}</div></details>`;
+    return `<div class="main">${partSwitcher('chips')}${preview()}${notices()}</div>
+      <div class="side">
+        ${sec('O que exportar', `${s.range}${S.split !== 'none' ? ' · separado' : ''}`, `<div class="f">${cycleField()}</div><div class="f" style="margin-top:10px">${datesField('seg')}</div><div style="margin-top:10px">${splitField()}</div>`)}
+        ${sec('Como fica', `${s.lay} · ${S.names === 'full' ? 'nome completo' : 'nome e sobrenome'}`, `${layoutField('tiles')}<div style="margin-top:10px">${namesField()}</div>`)}
+        ${sec('Arquivo', FILES.find((f) => f.id === S.file).label, fileField('full'), true)}
+      </div>`;
+  }
+  return `<div class="side">
+      <fieldset><legend>O que exportar</legend><div class="f">${cycleField()}</div><div class="f">${datesField('seg')}</div><div class="f">${splitField()}</div></fieldset>
+      <fieldset><legend>Como fica</legend><div class="f">${layoutField('tiles')}</div><div class="f">${namesField()}</div></fieldset>
+      <fieldset><legend>Como enviar</legend>${fileField('full')}</fieldset>
+    </div>
+    <div class="main">${partSwitcher('chips')}${notices()}${preview()}</div>`;
+}
+/* ---------- Variant B: two strips on top (what · how it looks and is sent), preview below ---------- */
+function variantB() {
+  const s1 = `<div class="strip s1"><div class="wide">${cycleField()}</div><div class="wide">${datesField('select')}</div><div class="${S.split === 'none' ? 'wide' : ''}">${splitField(true)}</div>${S.split === 'none' ? '' : `<div>${isPhone() ? '<label class="l">Partes</label>' : '<label class="l">&nbsp;</label>'}${modeField()}</div>`}</div>`;
+  const s2 = isPhone()
+    ? `<div class="strip s2"><div class="wide">${layoutField('select')}</div><div>${namesField('select')}</div><div>${fileField('select')}</div></div>`
+    : `<div class="strip s2">${layoutField('seg')}<div style="min-width:220px">${namesField('select')}</div>${fileField()}</div>`;
+  return `<div class="strips">${s1}${s2}</div><div class="main">${notices()}${partSwitcher('stepper')}${preview()}</div>`;
+}
+/* ---------- Variant C: one sentence to read and edit, preview, a send panel ---------- */
+function chip(id, text, opts, hint) {
+  const open = S.pop === id;
+  return `<span class="chip"><button onclick="event.stopPropagation();togglePop('${id}')">${esc(text)} ▾</button>${open ? `<div class="pop" onclick="event.stopPropagation()">${hint ? `<div class="hint">${hint}</div>` : ''}${opts}</div>` : ''}</span>`;
+}
+function optList(items, value, fn) {
+  return items.map((x) => `<button class="opt ${x.id === value ? 'on' : ''}" ${x.off ? 'disabled style="opacity:.4"' : ''} onclick="${fn}('${x.id}');S.pop=null;render()">${esc(x.label)}</button>`).join('');
+}
+function variantC() {
+  const s = summaryText(); const lay = LAYOUTS.find((l) => l.id === S.layout);
+  const datesOpts = optList([{ id: 'whole', label: `Ciclo inteiro · ${cycleSpan}` }, { id: 'ahead', label: 'De hoje em diante' }, { id: 'pick', label: 'Escolher datas…' }], S.dates, 'setDates')
+    + (S.dates === 'pick' ? `<div class="dates2" style="padding:0 6px 6px"><div><label class="l">De</label><input type="date" value="${S.from}" onchange="S.from=this.value;render()"></div><div><label class="l">Até</label><input type="date" value="${S.to}" onchange="S.to=this.value;render()"></div></div>` : '');
+  const splitOpts = optList(splitsFor(), S.split, 'setSplit');
+  const modeOpts = optList([{ id: 'one', label: 'Tudo numa exportação só' }, { id: 'per', label: 'Uma exportação por parte' }], S.mode, 'setMode');
+  const sentence = `<div class="sentence">Escala de <b>${MIN[S.ministry]}</b> em ${chip('cycle', 'Março 2026', optList([{ id: 'mar', label: 'Março 2026 (atual)' }, { id: 'fev', label: 'Fevereiro 2026' }], 'mar', 'noop'))},
+    ${chip('dates', s.range.replace('Ciclo inteiro · ', 'ciclo inteiro, '), datesOpts)},
+    ${chip('split', S.split === 'none' ? 'sem separar' : SPLITS.find((x) => x.id === S.split).label.toLowerCase(), splitOpts)}${S.split === 'none' ? '' : ` em ${chip('mode', S.mode === 'one' ? 'uma exportação' : 'uma por parte', modeOpts)}`},
+    ${S.file === 'xlsx' ? 'em planilha' : `em ${chip('layout', lay.label.toLowerCase(), optList(LAYOUTS, S.layout, 'setLayout'))}`},
+    com ${chip('names', S.names === 'full' ? 'nomes completos' : 'nome e sobrenome', optList([{ id: 'full', label: 'Nome completo' }, { id: 'short', label: 'Nome e sobrenome' }], S.names, 'setNames'), 'Em “nome e sobrenome”, quem ficaria igual a outra pessoa continua com o nome completo.')}.</div>`;
+  const { ps } = scope();
+  const allImages = ps.reduce((a, p) => a + p.images.length, 0);
+  const fc = FILES.map((f) => {
+    const n = f.id === 'png' ? counts().shownFiles : f.id === 'pdf' ? `1 PDF de ${scope().images.length} pág.` : 'Lista para editar';
+    const sub = f.id === 'png' ? `${fileWord(n, 'png')}, para o WhatsApp` : f.id === 'pdf' ? `${n}, chega inteiro` : n;
+    return `<button class="fcard ${S.file === f.id ? 'on' : ''}" onclick="setFile('${f.id}')"><b>${f.label}</b><small>${sub}</small></button>`;
+  }).join('');
+  const send = `<div class="l" style="font-size:13px">Como enviar</div><div class="fcards" style="display:grid;gap:6px">${fc}</div>${isPhone() ? '' : notices()}<div class="grow"></div>${isPhone() ? '' : `${summaryLine()}${actions(true)}`}`;
+  void allImages;
+  return `<div class="main">${sentence}${partSwitcher('chips')}${isPhone() ? notices() : ''}${preview()}</div><div class="send">${send}</div>`;
+}
+
+/* ---------- frame ---------- */
+function render() {
+  const app = document.getElementById('app');
+  const v = { A: variantA, B: variantB, C: variantC }[S.variant];
+  const phone = isPhone();
+  const footer = S.variant === 'C' && !phone ? '' : `<div class="foot">${summaryLine()}${actions(false)}</div>`;
+  const inner = `<div class="head"><h2>Exportar escala</h2>${phone ? '' : '<p>Baixe a escala como imagens para enviar, PDF para imprimir ou planilha Excel.</p>'}</div><div class="body">${v()}</div>${footer}${modal()}`;
+  app.innerHTML = phone
+    ? `<div class="scrim"></div><div class="phoneframe"><div class="scrim"></div><div class="drawer phone v${S.variant}">${inner}</div></div>`
+    : `<div class="scrim"></div><div class="dialog v${S.variant}">${inner}</div>`;
+  renderProto();
+}
+function modal() {
+  if (!S.modal) return '';
+  const n = S.modal.n;
+  return `<div class="modal" onclick="S.modal=null;render()"><div class="box" onclick="event.stopPropagation()"><h3>São ${n} arquivos. Como você quer baixar?</h3>
+    <div class="opts"><button class="fcard ${S.modal.pick === 'zip' ? 'on' : ''}" onclick="S.modal.pick='zip';render()"><b>Um arquivo .zip</b><small>Escala - ${MIN[S.ministry]} - Março 2026${S.ministry === 'm' ? ' - Rascunho' : ''}.zip</small></button>
+    <button class="fcard ${S.modal.pick === 'sep' ? 'on' : ''}" onclick="S.modal.pick='sep';render()"><b>Arquivos separados</b><small>${n} downloads, cada um com seu nome</small></button></div>
+    <div class="row"><button class="btn out" onclick="S.modal=null;render()">Cancelar</button><button class="btn" onclick="const p=S.modal.pick;S.modal=null;render();toast(p==='zip'?'Baixou 1 .zip com ${n} arquivos':'Baixou ${n} arquivos separados')">Baixar</button></div></div></div>`;
+}
+function renderProto() {
+  const b = (k, v, l) => `<button class="${S[k] === v ? 'on' : ''}" onclick="S.${k}='${v}';S.pop=null;sync()">${l}</button>`;
+  const c = counts();
+  document.getElementById('proto').innerHTML = `<b>PROTÓTIPO</b>
+    ${b('variant', 'A', 'A · coluna de ajustes')}${b('variant', 'B', 'B · faixas no topo')}${b('variant', 'C', 'C · frase + painel Enviar')}
+    <span>|</span>${b('device', 'desktop', 'Computador')}${b('device', 'phone', 'Celular')}
+    <select onchange="S.ministry=this.value;S.part=0;if(splitsFor().find(s=>s.id===S.split).off)S.split='none';sync()">${DATA.ministries.map((m) => `<option value="${m.id}" ${m.id === S.ministry ? 'selected' : ''}>${MIN[m.id]}: ${esc(m.label.split('(')[0])}</option>`).join('')}</select>
+    <span id="state">layout=${S.layout} arquivo=${S.file} nomes=${S.names} separar=${S.split}${S.split !== 'none' ? `/${S.mode}` : ''} parte=${S.part + 1} · Baixar=${c.shownFiles} arq. · todas=${c.allFiles}</span>`;
+}
+function sync() {
+  const q = new URLSearchParams({ variant: S.variant, device: S.device, ministry: S.ministry });
+  history.replaceState(null, '', `?${q}`); render();
+}
+/* ---------- actions ---------- */
+function setDates(v) { S.dates = v; render(); }
+function setSplit(v) { S.split = v; S.part = 0; render(); }
+function setMode(v) { S.mode = v; S.part = 0; render(); }
+function setLayout(v) { S.layout = v; render(); }
+function setNames(v) { S.names = v; render(); }
+function setFile(v) { S.file = v; render(); }
+function setPart(i) { S.part = i; render(); }
+function noop() {}
+function togglePop(id) { S.pop = S.pop === id ? null : id; render(); }
+function zoom(src) { const lb = document.getElementById('lb'); lb.querySelector('img').src = src; lb.style.display = 'block'; }
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { el.style.display = 'none'; }, 2600); }
+function download(which) {
+  const c = counts(); const n = which === 'all' ? c.allFiles : c.shownFiles;
+  if (n > 1) { S.modal = { n, pick: 'zip' }; render(); } else toast('Baixou 1 arquivo');
+}
+function share() {
+  const c = counts();
+  toast(`Abre o compartilhamento do celular com ${S.file === 'pdf' ? '1 PDF' : fileWord(c.shownFiles, 'png')} (nunca um .zip)`);
+}
+document.addEventListener('click', () => { if (S.pop) { S.pop = null; render(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input,select,textarea')) return;
+  const vs = ['A', 'B', 'C']; const i = vs.indexOf(S.variant);
+  if (e.key === 'ArrowRight') { S.variant = vs[(i + 1) % 3]; sync(); }
+  if (e.key === 'ArrowLeft') { S.variant = vs[(i + 2) % 3]; sync(); }
+  if (e.key === 'Escape') { document.getElementById('lb').style.display = 'none'; }
+});
+render();
+</script>
+</body>
+</html>

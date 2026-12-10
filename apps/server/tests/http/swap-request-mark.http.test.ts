@@ -42,6 +42,7 @@ import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
   seedRequirement,
   seedRole,
+  seedRoleQualification,
   seedShift,
   seedVolunteerMembership,
 } from '@/tests/application/scheduling-schedule.helpers';
@@ -261,7 +262,17 @@ async function seedGraph() {
       .returning();
     return row as NonNullable<typeof row>;
   };
-  return { base, churchId, ministryId, cycle, maria, joao, ana, requestOn };
+  return {
+    base,
+    churchId,
+    ministryId,
+    cycle,
+    role,
+    maria,
+    joao,
+    ana,
+    requestOn,
+  };
 }
 
 const signInAs = ({
@@ -442,6 +453,124 @@ describe('Mark a swap request as being looked into', () => {
     expect((await put()).statusCode).toBe(204);
     expect((await markOf(row.id)).shared).toBe(false);
     expect(await db.select().from(outboxMessage)).toHaveLength(0);
+  });
+
+  it('“Assumir” keeps the mark shared or unshared as it was, as both leaders read it, sending nothing', async () => {
+    const { base, churchId, ministryId, maria, joao, ana, requestOn } =
+      await seedGraph();
+    const shared = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    const quiet = await requestOn({
+      volunteerId: joao.volunteer.id,
+      startOffsetHours: 48,
+    });
+    const lookingOn = async (id: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/v1/ministries/${ministryId}/swap-requests`,
+        })
+      )
+        .json()
+        .schedules.flatMap((s: { requests: object[] }) => s.requests)
+        .find((r: { id: string }) => r.id === id).looking;
+
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    await mark({
+      method: 'PUT',
+      ministryId,
+      swapRequestId: shared.id,
+      shared: true,
+    });
+    await mark({ method: 'PUT', ministryId, swapRequestId: quiet.id });
+
+    signInAs({ userId: base.adminUserId, churchId });
+    expect(await lookingOn(shared.id)).toMatchObject({
+      name: 'Ana Leader',
+      isMine: false,
+      shared: true,
+    });
+    for (const id of [shared.id, quiet.id]) {
+      expect(
+        (await mark({ method: 'PUT', ministryId, swapRequestId: id }))
+          .statusCode,
+      ).toBe(204);
+    }
+    expect(await lookingOn(shared.id)).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: true,
+      shared: true,
+    });
+    expect(await lookingOn(quiet.id)).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: true,
+      shared: false,
+    });
+
+    // The new holder can untick it; the former one reads that.
+    await mark({
+      method: 'PUT',
+      ministryId,
+      swapRequestId: shared.id,
+      shared: false,
+    });
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    expect(await lookingOn(shared.id)).toMatchObject({
+      name: 'Scheduling Admin',
+      isMine: false,
+      shared: false,
+    });
+    expect(await db.select().from(outboxMessage)).toHaveLength(0);
+  });
+
+  it('undoing a keep or a cover inside the Undo window reopens the request with its shared mark', async () => {
+    const { churchId, ministryId, role, maria, ana, requestOn } =
+      await seedGraph();
+    // Undoing a cover checks the board's rules again: Maria must hold the Role.
+    await seedRoleQualification({
+      churchId,
+      membershipId: maria.membership.id,
+      roleId: role.id,
+    });
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    // Shifts apart, so Maria's kept one does not clash with the covered one's undo.
+    for (const [action, startOffsetHours] of [
+      ['keep', 24],
+      ['cover', 72],
+    ] as const) {
+      const row = await requestOn({
+        volunteerId: maria.volunteer.id,
+        startOffsetHours,
+      });
+      await mark({
+        method: 'PUT',
+        ministryId,
+        swapRequestId: row.id,
+        shared: true,
+      });
+      const resolved = await app.inject({
+        method: 'POST',
+        url: `/api/v1/ministries/${ministryId}/swap-requests/${row.id}/${action}`,
+        // A cover without a Replacement ("Só tirar").
+        payload: {},
+      });
+      expect(resolved.statusCode).toBe(200);
+      expect((await statusOf(row.id))?.status).not.toBe('open');
+
+      const undone = await app.inject({
+        method: 'POST',
+        url: `/api/v1/ministries/${ministryId}/swap-requests/${row.id}/undo`,
+        payload: { undoKey: resolved.json().undoKey },
+      });
+      expect(undone.statusCode).toBe(204);
+      expect((await statusOf(row.id))?.status).toBe('open');
+      expect(await markOf(row.id)).toMatchObject({
+        by: ana.volunteer.userId,
+        shared: true,
+      });
+    }
   });
 
   it('refuses a non-boolean `shared` with 422', async () => {

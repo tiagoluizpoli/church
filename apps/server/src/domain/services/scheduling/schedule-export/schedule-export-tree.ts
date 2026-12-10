@@ -14,6 +14,7 @@ import type {
   EventTemplateIdsInput,
   ExportSinglesInput,
   GroupScheduleExportEventsInput,
+  GroupServicesInput,
   OneOffTitlesInput,
   PartServicesInput,
   RowCut,
@@ -242,7 +243,7 @@ export function oneOffTitles({ rows }: OneOffTitlesInput): Set<string> {
 }
 
 /**
- * The Events' services in date and time order, whatever their Event group.
+ * The Events' services in date and time order, with no Event group on them.
  * Sorted here, not in SQL: a service's place is its Event's start day and its
  * block's first Shift, and a cancelled block, which has no times, keeps its
  * place after the block before it. The sort is stable, so services of one
@@ -255,7 +256,14 @@ function partServices({
   const keyed: [string, ScheduleExportService][] = [];
   for (const exported of events) {
     const { startDay, endDay, title } = exported;
-    const base = { startDay, endDay, title, oneOff: oneOff.has(title) };
+    const base = {
+      startDay,
+      endDay,
+      title,
+      oneOff: oneOff.has(title),
+      group: null,
+      groupStart: false,
+    };
     const cancelled = {
       ...base,
       cancelled: true,
@@ -294,15 +302,36 @@ function partServices({
 }
 
 /**
- * One part from its rows: its Events, sorted into the Event groups. A Sector
- * or Role cut on its way states that Sector or Role as the part's single one.
+ * The groups' services, group after group in date and time order inside
+ * each; a named group's or the catch-all's services carry it, the first one
+ * marked as the start of its run.
+ */
+function groupServices({
+  groups,
+  oneOffTitles: oneOff,
+}: GroupServicesInput): ScheduleExportService[] {
+  return groups.flatMap(({ kind, name, events }) => {
+    const services = partServices({ events, oneOffTitles: oneOff });
+    if (kind === 'list') return services;
+    return services.map((service, index) => ({
+      ...service,
+      group: { kind, name },
+      groupStart: index === 0,
+    }));
+  });
+}
+
+/**
+ * One part from its rows: its Events, by date one plain list or by group
+ * sorted into the Event groups. A Sector or Role cut on its way states that
+ * Sector or Role as the part's single one.
  */
 export function buildPart({
   rows,
   context,
   path = [],
 }: BuildScheduleExportPartInput): ScheduleExportPart {
-  const { setup, oneOffTitles: oneOff, ...eventsContext } = context;
+  const { setup, order, oneOffTitles: oneOff, ...eventsContext } = context;
   const events = buildEvents({ rows, ...eventsContext });
   const last = path.at(-1);
   const singles = exportSingles({ events });
@@ -310,18 +339,18 @@ export function buildPart({
     if (step.kind === 'sector') singles.singleSector = step.name;
     if (step.kind === 'role') singles.singleRole = step.name;
   }
+  const groups: ScheduleExportGroup[] =
+    order === 'group'
+      ? groupEvents({ events, templateIds: eventTemplateIds({ rows }), setup })
+      : [{ kind: 'list', name: null, events }];
   return {
     kind: last?.kind ?? 'all',
     name: last?.name ?? null,
     week: last?.week ?? null,
     path,
     ...singles,
-    groups: groupEvents({
-      events,
-      templateIds: eventTemplateIds({ rows }),
-      setup,
-    }),
-    services: partServices({ events, oneOffTitles: oneOff }),
+    groups,
+    services: groupServices({ groups, oneOffTitles: oneOff }),
   };
 }
 

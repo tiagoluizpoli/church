@@ -236,10 +236,11 @@ function saveGroups({ groups, catchAllName = null, ministryId }: SaveInput) {
   });
 }
 
+/** The export ordered by group: its Events in the Ministry's Event groups. */
 function readExport(cycleId = fixture.octoberId) {
   return app.inject({
     method: 'GET',
-    url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/data`,
+    url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/data?order=group`,
   });
 }
 

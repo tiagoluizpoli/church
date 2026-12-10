@@ -156,6 +156,7 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         withEmptySpots: !facts.published,
         timeZone: facts.timeZone,
         setup,
+        order: input.order ?? 'date',
         oneOffTitles: oneOffTitles({ rows }),
       };
       const whole = buildPart({ rows, context });

@@ -494,7 +494,10 @@ const [sundayShifts, wednesdayShifts, , , retreatShifts] = OCTOBER_EVENTS.map(
   (exported) => exported.timeBlocks[0]?.shifts ?? [],
 );
 
-/** The October services in date and time order; only the Retiro's title is used once. */
+/**
+ * The October services in date and time order, by default with no Event group;
+ * only the Retiro's title is used once.
+ */
 const OCTOBER_SERVICES = [
   {
     startDay: '2026-10-04',
@@ -505,6 +508,8 @@ const OCTOBER_SERVICES = [
     startTime: '09:00',
     endTime: '12:00',
     shifts: sundayShifts,
+    group: null,
+    groupStart: false,
   },
   {
     startDay: '2026-10-07',
@@ -515,6 +520,8 @@ const OCTOBER_SERVICES = [
     startTime: '19:30',
     endTime: '21:00',
     shifts: wednesdayShifts,
+    group: null,
+    groupStart: false,
   },
   ...['2026-10-11 Culto da Família', '2026-10-14 Culto de Quarta'].map(
     (service) => {
@@ -528,6 +535,8 @@ const OCTOBER_SERVICES = [
         startTime: null,
         endTime: null,
         shifts: [],
+        group: null,
+        groupStart: false,
       };
     },
   ),
@@ -540,6 +549,8 @@ const OCTOBER_SERVICES = [
     startTime: '08:00',
     endTime: '12:00',
     shifts: retreatShifts,
+    group: null,
+    groupStart: false,
   },
 ];
 

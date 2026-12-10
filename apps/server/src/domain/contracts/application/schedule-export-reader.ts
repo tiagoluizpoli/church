@@ -16,6 +16,13 @@ import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work'
  */
 export type ScheduleExportSplit = 'group' | 'week' | 'sector' | 'role';
 
+/**
+ * Ordenar: `date`, every service of a part in date and time order; `group`,
+ * group by group in the Ministry's order, the catch-all last, by date inside
+ * each. It orders inside each part and never cuts.
+ */
+export type ScheduleExportOrder = 'date' | 'group';
+
 export interface ReadScheduleExportInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -33,6 +40,8 @@ export interface ReadScheduleExportInput {
    * whole export. Left out: full names.
    */
   names?: ScheduleExportNames;
+  /** Left out: `date`. Never `group` with a `group` cut in `split`. */
+  order?: ScheduleExportOrder;
 }
 
 /** How people's names read: as registered, or first and last word. */
@@ -91,12 +100,23 @@ export interface ScheduleExportService {
   /** Church-local `HH:mm` of the block's last Shift; null when cancelled. */
   endTime: string | null;
   shifts: ScheduleExportShift[];
+  /** Its Event group when the part is ordered by group; null by date or without Event groups. */
+  group: ScheduleExportServiceGroup | null;
+  /** The first service of its group's run in the part: where a layout names the group. */
+  groupStart: boolean;
+}
+
+/** The Event group a service runs in. */
+export interface ScheduleExportServiceGroup {
+  kind: Exclude<ScheduleExportGroupKind, 'list'>;
+  /** As written; null for a catch-all keeping its default name. */
+  name: string | null;
 }
 
 /**
- * How a group of Events reads: `list` is the one plain list of a Ministry
- * without Event groups, `group` a named Event group, `catchAll` every Event
- * no group holds.
+ * How a group of Events reads: `list` is one plain list in date order (an
+ * export ordered by date, or a Ministry without Event groups), `group` a
+ * named Event group, `catchAll` every Event no group holds.
  */
 export type ScheduleExportGroupKind = 'list' | 'group' | 'catchAll';
 
@@ -141,11 +161,15 @@ export interface ScheduleExportPart {
   path: ScheduleExportPartStep[];
   singleSector: string | null;
   singleRole: string | null;
-  /** In the Ministry's order, the catch-all last; never an empty group. */
+  /**
+   * The part's Events as the export orders them: by date one plain `list`;
+   * by group the Ministry's Event groups in order, the catch-all last, never
+   * an empty group.
+   */
   groups: ScheduleExportGroup[];
   /**
-   * Every service of the groups' Events in date and time order, whatever its
-   * Event group: what the layouts draw.
+   * Every service of the groups' Events, in the groups' order and in date
+   * and time order inside each: what the layouts draw.
    */
   services: ScheduleExportService[];
 }

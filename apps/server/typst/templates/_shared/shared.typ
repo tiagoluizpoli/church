@@ -123,10 +123,12 @@
 // People `lo` to `hi` (`none`: to the end), however few there are.
 #let slice-of(ps, lo, hi) = ps.slice(calc.min(lo, ps.len()), if hi == none { ps.len() } else { calc.min(hi, ps.len()) })
 
-// A part's services, in the server's date and time order: an Event's time
-// block on its date, or a cancelled Event. A one-off Event (its title used
-// once in the whole export) is named; a regular service is known by its day
-// and time.
+// A part's services, in the server's order (date and time, or group by
+// group with Ordenar por grupo): an Event's time block on its date, or a
+// cancelled Event. A one-off Event (its title used once in the whole
+// export) is named; a regular service is known by its day and time. `group`
+// is its Event group when ordered by group (else none), `group-start` true
+// on the first service of the group's run in the part.
 #let sittings(part) = part.services.map(s => (
   day: s.startDay,
   endDay: s.endDay,
@@ -135,7 +137,32 @@
   end: if s.endTime == none { "" } else { s.endTime },
   cancelled: s.cancelled,
   shifts: s.shifts,
+  group: s.group,
+  group-start: s.groupStart,
 ))
+
+// An Event group's name as written; the catch-all's default name when it
+// keeps it.
+#let group-name(g) = if g.name != none { g.name } else { t.catchAll }
+// Group labels stay quiet: small, the shared muted ink, no fill.
+#let group-label(g) = text(size: 7pt, weight: "bold", fill: mfg, group-name(g))
+// Consecutive services in runs of one Event group: `(group:, from:, count:)`.
+// A run starts at the first service and wherever a group starts, so a run
+// in progress at the top of a table or image is named there too. No runs
+// when the part is not ordered by group.
+#let group-runs(sits) = {
+  let runs = ()
+  for (i, s) in sits.enumerate() {
+    if s.group == none { continue }
+    if runs.len() == 0 or s.group-start or runs.last().group != s.group {
+      runs.push((group: s.group, from: i, count: 1))
+    } else {
+      let last = runs.pop()
+      runs.push((..last, count: last.count + 1))
+    }
+  }
+  runs
+}
 
 // Every Sector (in palette order) with the Roles seen in it.
 #let shape(sits) = {

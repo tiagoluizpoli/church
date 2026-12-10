@@ -1,6 +1,7 @@
 // Schedule export, Datas em colunas (#1508, spec #1507): landscape A4 pages,
-// each one image of 1600×1131 px. Every service in date and time order across
-// the top, at most 6 a table; down the left each Sector's name turned in a
+// each one image of 1600×1131 px. Every service in the server's order across
+// the top (date and time, or group by group under a band naming each group,
+// spec #1522), at most 6 a table; down the left each Sector's name turned in a
 // strip of its colour beside its Role rows. From the
 // locked prototype (prototype/schedule-export-landscape-gallery,
 // dates-across.typ). The shared look (payload, colours, header, names,
@@ -81,7 +82,15 @@
   } else {
     table.cell(fill: acc, stroke: (left: sector-edge), { when(s); linebreak(); when-detail(s) })
   }
-  let heads = (table.cell(colspan: 2, fill: acc, []), ..sits.map(head))
+  // Ordered by group: a slim band over the date header names each group
+  // across its run of columns, repeating with the header on every image.
+  let runs = group-runs(sits)
+  let band = if runs.len() == 0 { () } else {
+    (table.cell(colspan: 2, []),
+      ..runs.enumerate().map(((i, run)) => table.cell(colspan: run.count, inset: (x: 5pt, top: 4pt, bottom: 3pt),
+        stroke: (left: if i == 0 { none } else { sector-edge }), group-label(run.group))))
+  }
+  let heads = (..band, table.cell(colspan: 2, fill: acc, []), ..sits.map(head))
   // A Role row's Role; `first` names the Sector above
   // it when its strip is too short for the turned name. A later piece of a row too tall for an image says
   // "continuação". `mark` says which image the row is on.

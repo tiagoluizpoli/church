@@ -209,8 +209,11 @@ export interface DbScheduleExportReaderDependencies {
   typstRenderer: TypstRenderer;
 }
 
-/** `columns`: Datas em colunas; `phone`: Cartões para celular. Each makes the images and the PDF's pages. */
-export type ScheduleExportLayout = 'columns' | 'phone';
+/**
+ * `columns`: Datas em colunas; `rows`: Datas em linhas; `phone`: Cartões
+ * para celular. Each makes the images and the PDF's pages.
+ */
+export type ScheduleExportLayout = 'columns' | 'rows' | 'phone';
 
 export interface CountScheduleExportPagesInput {
   exported: ScheduleExport;
@@ -239,9 +242,9 @@ export interface IScheduleExportReader {
    */
   read(input: ReadScheduleExportInput): Promise<ScheduleExport>;
   /**
-   * The layout's file or page: a Datas em colunas image is 1600×1131 px, a
-   * card page 1080 px wide and at most 1600 px tall unless one card is
-   * taller. Throws `TypstRenderError` when it fails.
+   * The layout's file or page: a Datas em colunas or Datas em linhas image
+   * is 1600×1131 px, a card page 1080 px wide and at most 1600 px tall
+   * unless one card is taller. Throws `TypstRenderError` when it fails.
    */
   renderFile(input: RenderScheduleExportFileInput): Promise<Uint8Array>;
   /** How many pages (images) the layout lays the payload out on. */

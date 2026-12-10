@@ -2673,6 +2673,7 @@
   "export_whole_cycle": "Whole cycle · {span}",
   "export_layout_label": "Layout",
   "export_layout_columns": "Dates in columns",
+  "export_layout_rows": "Dates in rows",
   "export_layout_phone": "Phone cards",
   "export_names_label": "Names",
   "export_names_full": "Full names",

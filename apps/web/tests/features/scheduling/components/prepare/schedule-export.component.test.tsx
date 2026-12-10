@@ -247,7 +247,11 @@ it('lists the layouts and files, and turns Layout off for Excel', async () => {
 
   expect(
     await exportOptions({ dialog, setting: m.export_layout_label() }),
-  ).toEqual([m.export_layout_columns(), m.export_layout_phone()]);
+  ).toEqual([
+    m.export_layout_columns(),
+    m.export_layout_rows(),
+    m.export_layout_phone(),
+  ]);
   expect(
     await exportOptions({ dialog, setting: m.export_file_label() }),
   ).toEqual([
@@ -351,6 +355,23 @@ it('downloads the Cartões para celular images in the phone layout', async () =>
     ]),
   );
   expect(fileCalls().slice(-3)).toEqual(CARD_FILE_CALLS);
+});
+
+it('downloads the Datas em linhas image in the rows layout', async () => {
+  const dialog = await openDialog();
+  await chooseLayout(dialog, m.export_layout_rows());
+
+  await clickDownload(dialog);
+
+  await waitFor(() =>
+    expect(downloads).toEqual([
+      `${m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' })}.png`,
+    ]),
+  );
+  expect(fileCalls().slice(-2)).toEqual([
+    { format: 'png', layout: 'rows', page: 1 },
+    { format: 'png', layout: 'rows', page: 2 },
+  ]);
 });
 
 it('downloads the whole Cycle as one PDF', async () => {

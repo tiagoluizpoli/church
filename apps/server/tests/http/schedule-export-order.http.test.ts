@@ -31,6 +31,7 @@ import {
   type ScheduleExportFixture,
   seedHugeSector,
   seedScheduleExport,
+  seedSectorServices,
 } from '@/tests/test-support/schedule-export-fixture';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -100,6 +101,34 @@ async function saveDomingos() {
       tx,
     }),
   );
+  return template.id;
+}
+
+/** Saves Domingos and puts December's services on `days` in it: the rest go to the catch-all. */
+async function saveDecemberDomingos(days: string[]) {
+  const templateId = await saveDomingos();
+  const december = await db
+    .select({ id: event.id, start: event.start })
+    .from(event)
+    .where(eq(event.cycleId, fixture.decemberId));
+  for (const { id, start } of december) {
+    if (!days.includes(start.toISOString().slice(0, 10))) continue;
+    await db
+      .update(event)
+      .set({ sourceTemplateId: templateId })
+      .where(eq(event.id, id));
+  }
+}
+
+/** The December rows PDF's text, page by page. */
+async function decemberRows(order: string): Promise<string[]> {
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.decemberId}/file?format=pdf&layout=rows&order=${order}`,
+    cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+  });
+  expect(response.statusCode).toBe(200);
+  return pdfPages(response.rawPayload);
 }
 
 type Route = 'data' | 'file' | 'preview';
@@ -417,5 +446,85 @@ describe('Ordenar in the files', () => {
       ];
 
     expect(await name('order=group')).toBe(await name('order=date'));
+  });
+
+  it('names each group in Datas em linhas on a row before its first service', async () => {
+    await saveDomingos();
+    const rows = async (order: string) =>
+      pdfPages(
+        (await get('file', `format=pdf&layout=rows&order=${order}`)).rawPayload,
+      );
+
+    const pages = await rows('group');
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toMatch(
+      / Berçário Maternal Domingos DOM 4 out .* DOM 11 out .* Outros QUA 7 out .* QUA 14 out .* SÁB 24 out/,
+    );
+    expect((await rows('date')).join(' ')).not.toMatch(/Domingos|Outros/);
+  });
+
+  it('names the groups in every set of 5 Sectors of Datas em linhas', async () => {
+    await seedSectorServices({
+      fixture,
+      cycleId: fixture.decemberId,
+      days: ['2026-12-02', '2026-12-06', '2026-12-09', '2026-12-13'],
+      shifts: 1,
+      sectors: 7,
+      perSector: 1,
+    });
+    await saveDecemberDomingos(['2026-12-06', '2026-12-13']);
+
+    const pages = await decemberRows('group');
+    expect(pages).toHaveLength(1);
+    // Sala 01–05 through every date, then Sala 06–07, each set with its labels.
+    expect(pages[0]).toMatch(
+      /Sala 01 .* Sala 05 Domingos DOM 6 dez .* DOM 13 dez .* Outros QUA 2 dez .* QUA 9 dez .* Sala 06 Sala 07 Domingos DOM 6 dez .* DOM 13 dez .* Outros QUA 2 dez .* QUA 9 dez/,
+    );
+  });
+
+  it('moves a label that would end an image to the next, with its first service', async () => {
+    const days = Array.from(
+      { length: 14 },
+      (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`,
+    );
+    await seedSectorServices({
+      fixture,
+      cycleId: fixture.decemberId,
+      days,
+      shifts: 1,
+      sectors: 1,
+      perSector: 5,
+    });
+    // Domingos fills the first image, leaving room for a label row only.
+    await saveDecemberDomingos(days.slice(0, 8));
+
+    const pages = await decemberRows('group');
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toMatch(
+      / Professor Domingos TER 1 dez .* SEG 7 dez .* TER 8 dez /,
+    );
+    expect(pages[0]).not.toContain('Outros');
+    expect(pages[1]).toMatch(/ Professor Outros QUA 9 dez /);
+  });
+
+  it('starts an image that continues a group with its label in Datas em linhas', async () => {
+    await seedSectorServices({
+      fixture,
+      cycleId: fixture.decemberId,
+      days: Array.from(
+        { length: 14 },
+        (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`,
+      ),
+      shifts: 1,
+      sectors: 1,
+      perSector: 5,
+    });
+    await saveDecemberDomingos([]);
+
+    const pages = await decemberRows('group');
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toMatch(/ Professor Outros TER 1 dez /);
+    expect(pages[1]).toMatch(/ Professor Outros \S+ \d+ dez /);
+    expect((await decemberRows('date')).join(' ')).not.toContain('Outros');
   });
 });

@@ -187,6 +187,11 @@ Official docs, fetched on demand. These cover everything the export uses:
   Datas em colunas draws a band row in its repeating `table.header`, one
   cell per run spanning its columns, a run after the first set off by the
   Sector edge.
+  Datas em linhas puts a label row before each run, spanning the table: a
+  `table.header(level: 2, repeat: true)`, so Typst never leaves it last on
+  an image and repeats it atop an image the run continues on, in every set
+  of 5 columns. It takes the line the service had; a light one sets the
+  service off. Its height comes off the room a tall service is cut to.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").

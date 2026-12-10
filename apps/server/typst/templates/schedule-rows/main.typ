@@ -1,6 +1,7 @@
 // Schedule export, Datas em linhas (#1509, spec #1507): landscape A4 pages,
-// each one image of 1600×1131 px. Every service in date and time order down
-// the left, at most 5 Sectors across a table (a split by Sector: its Roles,
+// each one image of 1600×1131 px. Every service in the server's order down
+// the left (date and time, or group by group under a row naming each group,
+// spec #1522), at most 5 Sectors across a table (a split by Sector: its Roles,
 // the Sector named once over them), names in the cells; each group of 5 runs
 // through every date before the next starts. From the locked prototype
 // (prototype/schedule-export-landscape-gallery, dates-down.typ); the header and look are Datas em colunas'. The shared look
@@ -47,7 +48,12 @@
   let columns = lead + (1fr,) * width
   // The height of some rows of this table.
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
-  let room = body-height - tall(header-cells) - 2pt
+  // Ordered by group: a label row before each group's run, a level-2 header,
+  // so it never ends an image and repeats atop an image the run continues on.
+  let runs = group-runs(sits)
+  let label(g, top) = table.cell(colspan: lead.len() + width, stroke: (top: top),
+    inset: (x: 5pt, top: 4pt, bottom: 3pt), group-label(g))
+  let room = body-height - tall(header-cells) - (if runs.len() == 0 { 0pt } else { tall((label(runs.first().group, none),)) }) - 2pt
   // A column's people in one Shift, by Role, `lo` to `hi` counted down the
   // column: a later piece of a Shift row too tall for an image shows only
   // its share, and nothing once the column has run out.
@@ -132,10 +138,16 @@
   }
   let cells = ()
   let prev = none
-  for s in sits {
+  let starts = runs.map(run => run.from)
+  for (i, s) in sits.enumerate() {
     // A firm line between days, a light one between services of one day.
     let top = if prev == none { none } else if prev == s.day { light } else { firm }
     prev = s.day
+    // The label takes the service's line; a light one sets the service off.
+    if i in starts {
+      cells.push(table.header(level: 2, repeat: true, label(s.group, top)))
+      top = light
+    }
     let rows = service(s, top)
     cells += if tall(rows) > room { service(s, top, split: true) } else { rows }
   }

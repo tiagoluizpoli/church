@@ -964,7 +964,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('refuses the layouts that do not render yet', async () => {
-    for (const layout of ['rows', 'wall', 'grid', 'cards']) {
+    for (const layout of ['rows', 'grid', 'cards']) {
       for (const format of ['png', 'pdf']) {
         const response = await app.inject({
           method: 'GET',

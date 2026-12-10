@@ -42,6 +42,12 @@ export interface ScheduleExportText {
   noService: string;
   cancelled: string;
   emptySpot: string;
+  /** Tags of a card cut across columns or images: its later pieces' heading. */
+  continued: string;
+  /** The end of a piece whose next piece is in the next column. */
+  continuesNextColumn: string;
+  /** The end of a piece whose next piece starts the next image. */
+  continuesNextImage: string;
   /** The catch-all Event group's default name. */
   catchAll: string;
   columns: ScheduleExportColumnsText;

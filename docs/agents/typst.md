@@ -101,6 +101,21 @@ Official docs, fetched on demand. These cover everything the export uses:
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
   - A Role row taller than a whole page is not cut: Typst lets it overflow.
+- **Mural de cartões break rules** (`schedule-wall`):
+  - One card per service, 5 across, in date and time order. Cards are
+    measured and packed by hand: left to right, row after row, each column
+    stacking its cards. Typst's own `columns` would squeeze a card into a
+    too-short region at a page bottom.
+  - A card that does not fit under its column closes the row; one that does
+    not fit the space left starts the next page whole. Pages fill one after
+    another, with no evening out.
+  - A card taller than a page is cut into pieces that fit: as many whole
+    Shifts as fit, then a Shift too tall alone by groups of its Sectors. A
+    Sector taller than a page is not cut. Pieces flow into the next column
+    like cards. Every later piece repeats the heading with "continuação";
+    every piece but the last ends with "continua na próxima coluna →" or
+    "continua na próxima imagem →", by where the next piece landed.
+  - A cancelled service is a red card saying "Não haverá culto".
 - **Order**: services run in date and time order whatever their Event group
   (a stable sort on day and start time keeps a cancelled block after the
   block before it). Event groups only feed Separar; no group bar is drawn.

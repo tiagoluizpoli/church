@@ -468,6 +468,11 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'english-identifiers',
     });
+    checkLane.push({
+      args: ['run', 'validate:migration-rollback'],
+      command: 'bun',
+      label: 'migration-rollback',
+    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -520,6 +525,7 @@ export function buildValidationSteps({
       'constitution-version',
       'list-order',
       'english-identifiers',
+      'migration-rollback',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,

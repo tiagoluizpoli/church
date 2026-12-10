@@ -95,14 +95,18 @@ export interface RaisedInMinistryInput {
   tx: TransactionContext;
 }
 
-/** Sets (or takes over) or clears the caller's "looking into it" mark. */
-export interface MarkSwapRequestCommand {
+/** Clears the caller's "looking into it" mark. */
+export interface UnmarkSwapRequestCommand {
   churchId: ChurchId;
   /** The leader or ChurchAdmin, already authorized for `ministryId`. */
   userId: UserId;
   ministryId: MinistryId;
   swapRequestId: SwapRequestId;
-  /** Marking only: shows the mark to the requester; absent keeps a held mark's choice. */
+}
+
+/** Sets (or takes over) the caller's "looking into it" mark. */
+export interface MarkSwapRequestCommand extends UnmarkSwapRequestCommand {
+  /** Shows the mark to the requester; absent keeps a held mark's choice. */
   shared?: boolean;
 }
 
@@ -143,7 +147,7 @@ export interface ISwapRequestManager {
   /** Marks an open request as looked into by the caller, taking it over (sharing carries over); sends nothing. */
   mark(input: MarkSwapRequestCommand): Promise<void>;
   /** Clears the caller's own mark on an open request; another's mark is left as is. Sends nothing. */
-  unmark(input: MarkSwapRequestCommand): Promise<void>;
+  unmark(input: UnmarkSwapRequestCommand): Promise<void>;
 }
 
 export interface AssertOwnAssignmentInput {

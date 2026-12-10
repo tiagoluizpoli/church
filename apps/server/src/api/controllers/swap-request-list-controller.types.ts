@@ -14,14 +14,11 @@ export interface SwapRequestListControllerDependencies {
   authorityGuard: IAuthorityGuard;
 }
 
-export interface SetMarkInput {
+/** The request a mark route acts on, before the caller is authorized for it. */
+export interface MarkTargetInput {
   request: FastifyRequest;
   ministryId: MinistryId;
   swapRequestId: SwapRequestId;
-  /** True sets (or takes over) the caller's mark; false clears their own. */
-  set: boolean;
-  /** Setting only: whether the requester sees the mark; absent keeps a held mark's choice. */
-  shared?: boolean;
 }
 
 /** The OpenAPI words of one mark route. */

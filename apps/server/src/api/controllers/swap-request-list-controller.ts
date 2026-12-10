@@ -3,7 +3,10 @@ import { UndoKey, VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
-import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
+import type {
+  ISwapRequestManager,
+  UnmarkSwapRequestCommand,
+} from '../../domain/contracts/application/swap-request-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
@@ -27,7 +30,7 @@ import {
 import { undoWindowResponseSchema } from '../dtos/undo-window.dto';
 import type {
   MarkRouteDocs,
-  SetMarkInput,
+  MarkTargetInput,
   SwapRequestListControllerDependencies,
 } from './swap-request-list-controller.types';
 
@@ -305,10 +308,12 @@ export class SwapRequestListController implements FastifyController {
         },
       },
       async (request, reply) => {
-        await this.setMark({
+        const command = await this.markCommand({
           request,
           ...request.params,
-          set: true,
+        });
+        await this.swapRequestManager.mark({
+          ...command,
           shared: request.body?.shared,
         });
         return reply.status(204).send(null);
@@ -326,28 +331,26 @@ export class SwapRequestListController implements FastifyController {
         }),
       },
       async (request, reply) => {
-        await this.setMark({ request, ...request.params, set: false });
+        await this.swapRequestManager.unmark(
+          await this.markCommand({ request, ...request.params }),
+        );
         return reply.status(204).send(null);
       },
     );
   }
 
-  private async setMark({
+  /** Authorizes the caller for the Ministry and names the mark they act on. */
+  private async markCommand({
     request,
     ministryId,
     swapRequestId,
-    set,
-    shared,
-  }: SetMarkInput): Promise<void> {
+  }: MarkTargetInput): Promise<UnmarkSwapRequestCommand> {
     const { churchId, userId } = request;
     await assertManagedMinistry({
       authorityGuard: this.authorityGuard,
       request,
       ministryId,
     });
-    const command = { churchId, userId, ministryId, swapRequestId };
-    await (set
-      ? this.swapRequestManager.mark({ ...command, shared })
-      : this.swapRequestManager.unmark(command));
+    return { churchId, userId, ministryId, swapRequestId };
   }
 }

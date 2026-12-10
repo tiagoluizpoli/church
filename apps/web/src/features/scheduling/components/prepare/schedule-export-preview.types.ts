@@ -1,7 +1,5 @@
-import type {
-  GetScheduleExportData200PartsItemPathItemKind,
-  GetScheduleExportPreviewPer,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { ExportPer as SharedExportPer } from '@church/domain-rules/schedule-export-per';
+import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastructure/api/churchAPI.schemas';
 
 /** Arquivo: the file the server renders, images or one PDF of them. */
 export type ExportFormat = 'pdf' | 'png';
@@ -34,11 +32,12 @@ export interface SplitQueryInput {
   split: ExportSplitBy[];
 }
 
-/** Once split: Juntas (`together`), Por imagem (`export`) or Por arquivo (`part`). */
-export type ExportPer = GetScheduleExportPreviewPer;
+/** Once split, per level: Juntas (`together`), Por imagem (`export`) or Por arquivo (`part`). */
+export type ExportPer = SharedExportPer;
 
 export interface PerQueryInput {
-  per: ExportPer;
+  /** Each Separar level's choice; empty unsplit. */
+  per: ExportPer[];
   /** 1-based; Por arquivo's part shown. */
   part: number;
 }
@@ -54,9 +53,9 @@ export interface ScheduleExportSettings {
   range: PreviewRange | null;
   /** Separar's ways in priority order, at most two; empty keeps one part. */
   split: ExportSplitBy[];
-  /** `export` unsplit: the files hold every part. */
-  per: ExportPer;
-  /** 1-based part the files hold with `per: 'part'`; 1 otherwise. */
+  /** Each Separar level's choice, the first one's never less separate; empty unsplit. */
+  per: ExportPer[];
+  /** 1-based file with the first level Por arquivo; 1 otherwise. */
   part: number;
 }
 

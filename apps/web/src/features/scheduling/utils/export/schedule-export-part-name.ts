@@ -1,12 +1,12 @@
+import { exportFiles } from '@church/domain-rules/schedule-export-per';
 import { exportPartName as sharedExportPartName } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatDaySpanShort, parseCalendarDay } from '@church/time';
-import type { GetScheduleExportData200PartsItem } from '@/infrastructure/api/churchAPI.schemas';
-
-interface ExportPartNameInput {
-  part: GetScheduleExportData200PartsItem;
-}
+import type {
+  ExportFileGroupsInput,
+  ExportPartNameInput,
+} from '@/features/scheduling/utils/export/schedule-export-part-name.types';
 
 /**
  * A split part's name as the server words it: the group, Sector or Role as
@@ -27,4 +27,23 @@ export function exportPartName({ part }: ExportPartNameInput): string | null {
       catchAll: () => m.export_catch_all_default(),
     },
   });
+}
+
+/**
+ * The files Por arquivo makes, each with its parts and named after its Por
+ * arquivo cuts ("Kids"), else after its place ("Parte 1 de 3").
+ */
+export function exportFileGroups({ parts, per }: ExportFileGroupsInput) {
+  const files = exportFiles({ parts, per });
+  return files.map((file, index) => ({
+    parts: file.parts,
+    name:
+      exportPartName({
+        part: { kind: 'all', name: null, week: null, path: file.path },
+      }) ??
+      m.export_part_position({
+        part: String(index + 1),
+        count: String(files.length),
+      }),
+  }));
 }

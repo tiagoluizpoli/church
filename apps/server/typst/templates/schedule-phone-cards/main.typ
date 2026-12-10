@@ -80,8 +80,11 @@
   let pages = ()
   let current = none
   let used = 0pt
+  // A fresh part with no services still breaks before the next one.
+  let fresh = false
   for (pi, part) in data.parts.enumerate() {
-    let pn = if stacked { none } else { t.parts.at(pi).name }
+    fresh = fresh or t.parts.at(pi).fresh
+    let pn = t.parts.at(pi).header
     let sits = sittings(part, label: part-label(pi))
     if sits.len() == 0 { continue }
     let sample = day(sits.first().day) + " – " + day(sits.last().endDay)
@@ -96,8 +99,9 @@
       out.enumerate().map(((i, o)) => card(part, s, only: o, more: i > 0, goes-on: i < out.len() - 1))
     }
     // Cards one after another; a card that does not fit the space left
-    // starts the next image. Each part starts a fresh image, unless stacked.
-    if current == none or not stacked {
+    // starts the next image. A `fresh` part starts a fresh image.
+    if current == none or fresh {
+      fresh = false
       if current != none { pages.push(current) }
       current = (pn: pn, days: (), cards: ())
       used = 0pt

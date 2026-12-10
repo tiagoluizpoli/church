@@ -30,27 +30,6 @@
   }
 }
 
-// Consecutive services, at most `max-cols` held ones a table; a cancelled
-// service is a narrow strip that does not count.
-#let chunks(sits) = {
-  let out = ()
-  let cur = ()
-  let live = 0
-  for s in sits {
-    if not s.cancelled and live == max-cols {
-      out.push(cur)
-      cur = ()
-      live = 0
-    }
-    cur.push(s)
-    if not s.cancelled { live += 1 }
-  }
-  if cur.len() > 0 { out.push(cur) }
-  out
-}
-
-// `id` names the table, for the marks that say which image each of its Role
-// rows landed on.
 // A table's Sector rows. Only cancelled services: one row for their strips.
 #let sector-rows(sits) = {
   let secs = shape(sits.filter(s => not s.cancelled))
@@ -70,7 +49,8 @@
   (strip: if named.len() > 0 { 13pt } else { 0pt }, label: label)
 }
 
-// `col` the width of each service, when the table shares its row with
+// `id` names the table, for the marks that say which image each of its Role
+// rows landed on. `col` the width of each service, when the table shares its row with
 // others (stacked parts); else worked out from the page. `stretch` fills
 // what the row leaves, so the row ends flush with a full one.
 #let columns-table(sits, id, col: none, stretch: false) = context {
@@ -205,8 +185,8 @@
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..heads), ..cells))
 }
 
-// Stacked parts' services packed into rows of at most `max-cols` held
-// ones: a part starts in the row where the one before it ends, as a table of
+// A run of parts' services packed into rows of at most `max-cols` held
+// ones (a cancelled service does not count): a part starts in the row where the one before it ends, as a table of
 // its own, and goes on to the next row when that one is full. Each row is a
 // list of tables' services.
 #let shelves(parts) = {
@@ -250,15 +230,11 @@
   }
 }
 
-// Each part starts a fresh image, named in its header. Stacked, the parts
+// Each run of parts starts a fresh image, named in its header; its parts
 // run on as tables side by side, each under its band.
-#if stacked {
-  let parts = data.parts.enumerate().map(((pi, part)) => sittings(part, label: part-label(pi)))
-  for (ri, row) in shelves(parts).enumerate() { shelf(row, str(ri)) }
-} else {
-  for (pi, part) in data.parts.enumerate() {
-    if pi > 0 { pagebreak() }
-    part-mark(pi)
-    for (ci, sits) in chunks(sittings(part)).enumerate() { columns-table(sits, str(pi) + "-" + str(ci)) }
-  }
+#for (si, section) in sections.enumerate() {
+  if si > 0 { pagebreak() }
+  part-mark(section.first())
+  let parts = section.map(pi => sittings(data.parts.at(pi), label: part-label(pi)))
+  for (ri, row) in shelves(parts).enumerate() { shelf(row, str(si) + "-" + str(ri)) }
 }

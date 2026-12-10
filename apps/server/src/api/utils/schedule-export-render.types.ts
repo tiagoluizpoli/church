@@ -1,3 +1,8 @@
+import type {
+  ExportPartPlace,
+  ExportPer,
+} from '@church/domain-rules/schedule-export-per';
+import type { ExportPartStepFacts } from '@church/domain-rules/schedule-export-wording';
 import type { Locale } from '@church/i18n/runtime';
 import type {
   ScheduleExportData,
@@ -11,12 +16,22 @@ export interface ScheduleExportTextInput {
 
 export interface ScheduleExportRenderPayloadInput
   extends ScheduleExportTextInput {
-  /** Parts one after another, each under its name (Juntas). */
-  stacked: boolean;
+  /** Each Separar level's choice (`exportPerLevels`). */
+  per: ExportPer[];
 }
 
 export interface ScheduleExportPartNameInput {
   part: ScheduleExportPart;
+  locale: Locale;
+}
+
+export interface ScheduleExportPartTextInput
+  extends ScheduleExportPartNameInput {
+  place: ExportPartPlace;
+}
+
+export interface ScheduleExportStepsNameInput {
+  steps: readonly ExportPartStepFacts[];
   locale: Locale;
 }
 
@@ -26,6 +41,12 @@ export interface ScheduleExportPartText {
   name: string | null;
   /** The part's single Role and/or Sector line, when there is one. */
   single: string | null;
+  /** Its Por arquivo and Por imagem cuts, named in the image's header. */
+  header: string | null;
+  /** Its Juntas cuts, named over the part where it runs on. */
+  label: string | null;
+  /** Starts a fresh image. */
+  fresh: boolean;
 }
 
 export interface ScheduleExportColumnsText {
@@ -63,16 +84,14 @@ export interface ScheduleExportText {
  */
 export interface ScheduleExportRenderPayload {
   data: ScheduleExportData;
-  /** Parts one after another, each under its name (Juntas). */
-  stacked: boolean;
   text: ScheduleExportText;
   days: Record<string, string>;
   times: Record<string, string>;
 }
 
 export interface ScheduleExportFileNameInput extends ScheduleExportTextInput {
-  /** The image's one part, named after it unless it is the whole export. */
-  part?: ScheduleExportPart;
+  /** The Por arquivo cuts the file is named after; none for the whole export. */
+  path?: readonly ExportPartStepFacts[];
   /** After the part's name, such as ` - parte 2 de 3`. */
   suffixes?: string[];
 }

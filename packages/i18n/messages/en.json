@@ -2630,6 +2630,8 @@
   "export_split_second_label": "Also split by",
   "export_split_remove_second": "Remove the second split",
   "export_per_label": "How each part comes out",
+  "export_per_level_label": "How each {split} comes out",
+  "export_per_not_inside": "Can't separate more than the choice above.",
   "export_per_together": "Together",
   "export_per_together_hint": "The parts follow one another, each under its name. A new image starts only when the space runs out.",
   "export_per_together_hint_pdf": "The parts follow one another, each under its name. A new page starts only when the space runs out.",

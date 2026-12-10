@@ -114,7 +114,7 @@ Official docs, fetched on demand. These cover everything the export uses:
     to a cap past which a name wraps. A last table of fewer than 6 services
     keeps a full table's column width instead of stretching.
   - `table.header(repeat: true, …)` repeats the date header, and above it
-    the part's band when the parts are stacked (Juntas). A cancelled
+    the part's band when it runs on under a label (Juntas). A cancelled
     service writes "Não haverá culto" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
@@ -174,10 +174,15 @@ Official docs, fetched on demand. These cover everything the export uses:
   place after the block before it). A template never re-sorts them. A service's
   `oneOff` says the whole export uses its Event's title once, so the
   template names it; a part never counts titles itself.
-- **Stacked parts** (Juntas, `per=together`, the default; spec #1522): the
-  payload's `stacked` says the parts run one after another instead of each
-  starting a fresh image (`per=export`). The header then names no part;
-  `part-label(pi)` gives each part's services its name as their run label,
+- **Stacked parts** (spec #1522): `per` holds one choice per Separar level,
+  Juntas (`together`, the default), Por imagem (`export`) or Por arquivo
+  (`part`), an inner level never more separate than the one before it
+  (`@church/domain-rules/schedule-export-per`). The Por arquivo levels pick
+  the file (`exportFiles`); in the file each part's text says whether it
+  starts a fresh image (`fresh`: a Por imagem cut changed), what the header
+  names (`header`: its Por arquivo and Por imagem cuts) and what its label
+  says (`label`: its Juntas cuts). `sections` groups the parts between fresh
+  ones; `part-label(pi)` gives each part's services its label as their run label,
   and `sittings(part, label:)` passes it on as `run`, with `run-start` on
   the part's first service. `run-label` draws it quietly (small, `mfg`, no
   fill), and `runs-of` cuts consecutive services into runs, a run also

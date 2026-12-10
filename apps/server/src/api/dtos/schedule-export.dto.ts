@@ -1,3 +1,8 @@
+import {
+  EXPORT_PERS,
+  exportPerInOrder,
+  exportPerLevels,
+} from '@church/domain-rules/schedule-export-per';
 import { calendarDaySchema } from '@church/time';
 import { z } from 'zod';
 import { cycleIdSchema, ministryParamsSchema } from './id.dto';
@@ -186,37 +191,65 @@ const exportLayoutSchema = z
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);
 /**
- * How a split export lays out its parts: `together` (Juntas, the default) is
- * every part one after another, each under its name, a new image only when
- * the space runs out; `export` (Uma por página) is every part, each starting
- * a fresh image, the images numbered through the whole export; `part` (Uma
- * por arquivo) is the 1-based `part` alone, with its own images, PDF and name.
+ * How a split export lays out its parts, one choice per Separar level
+ * (comma-separated, or one for every level): `together` (Juntas, the
+ * default) runs the level's parts on one after another, each under its name,
+ * a new image only when the space runs out; `export` (Por imagem) starts
+ * each on a fresh image, the images numbered through the file; `part` (Por
+ * arquivo) gives each its own file, the 1-based `part`. An inner level is
+ * never more separate than the one before it.
  */
 const exportPerSchema = z
-  .enum(['together', 'export', 'part'])
-  .default('together');
+  .string()
+  .default('together')
+  .transform((value) => value.split(','))
+  .pipe(
+    z
+      .array(z.enum(EXPORT_PERS))
+      .min(1)
+      .max(MAX_SPLIT_CUTS)
+      .refine((per) => exportPerInOrder({ per }), {
+        message:
+          'An inner level is never more separate than the one before it.',
+      }),
+  );
+/** One choice for every level, or one per level. */
+const PER_FITS_SPLIT = {
+  message: 'One choice for every level, or one per level.',
+  path: ['per'],
+};
 /** 1-based part with `per=part`; the single export is its one part. Past the last is 404. */
 const partQuerySchema = z.coerce.number().int().min(1).default(1);
 
-export const scheduleExportFileQuerySchema =
-  scheduleExportRangeQuerySchema.extend({
+export const scheduleExportFileQuerySchema = scheduleExportRangeQuerySchema
+  .extend({
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     per: exportPerSchema,
     part: partQuerySchema,
     /** 1-based image of the export or, with `per=part`, of its part; the PDF is one file. */
     page: exportPageSchema,
-  });
+  })
+  .refine(
+    (query) =>
+      exportPerLevels({ per: query.per, levels: query.split.length }) !== null,
+    PER_FITS_SPLIT,
+  );
 
-export const scheduleExportPreviewQuerySchema =
-  scheduleExportRangeQuerySchema.extend({
+export const scheduleExportPreviewQuerySchema = scheduleExportRangeQuerySchema
+  .extend({
     /** The file this previews: its pages are the same images either way. */
     format: exportFormatSchema,
     layout: exportLayoutSchema,
     per: exportPerSchema,
     part: partQuerySchema,
     page: exportPageSchema,
-  });
+  })
+  .refine(
+    (query) =>
+      exportPerLevels({ per: query.per, levels: query.split.length }) !== null,
+    PER_FITS_SPLIT,
+  );
 
 export type ScheduleExportParams = z.infer<typeof scheduleExportParamsSchema>;
 

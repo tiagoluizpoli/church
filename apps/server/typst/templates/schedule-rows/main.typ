@@ -155,11 +155,11 @@
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..header-cells), ..cells))
 }
 
-// Each part starts a fresh image, named in its header, or (stacked) runs on
+// A `fresh` part starts a fresh image, named in its header; else it runs on
 // under its label; each group of 5 columns runs through every date before
 // the next.
 #for (pi, part) in data.parts.enumerate() {
-  if pi > 0 and not stacked { pagebreak() }
+  if pi > 0 and t.parts.at(pi).fresh { pagebreak() }
   part-mark(pi)
   let sits = sittings(part, label: part-label(pi))
   let us = units(part, sits.filter(s => not s.cancelled))

@@ -26,6 +26,10 @@
     "./current-cycle": {
       "types": "./src/current-cycle.ts",
       "default": "./src/current-cycle.ts"
+    },
+    "./schedule-export-per": {
+      "types": "./src/schedule-export-per.ts",
+      "default": "./src/schedule-export-per.ts"
     }
   },
   "scripts": {

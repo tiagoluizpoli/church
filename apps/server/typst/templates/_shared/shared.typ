@@ -10,7 +10,6 @@
 #let t = d.text
 // Juntas: the parts run one after another, each under its name, rather than
 // each starting a fresh image named in the header.
-#let stacked = d.stacked
 
 // apps/web/DESIGN.md tokens
 #let fg = oklch(28.6%, 0.032, 254deg)
@@ -94,7 +93,7 @@
   let pg = here().page()
   let days = query(<export-row>).filter(m => m.location().page() == pg).map(m => m.value)
   let starts = query(<export-part>).filter(m => m.location().page() <= pg)
-  let pn = if stacked or starts.len() == 0 { none } else { t.parts.at(starts.last().value).name }
+  let pn = if starts.len() == 0 { none } else { t.parts.at(starts.last().value).header }
   header-bar(pn, day-span(days), counter(page).display(), counter(page).final().first())
 }
 
@@ -126,9 +125,22 @@
 // People `lo` to `hi` (`none`: to the end), however few there are.
 #let slice-of(ps, lo, hi) = ps.slice(calc.min(lo, ps.len()), if hi == none { ps.len() } else { calc.min(hi, ps.len()) })
 
-// The label a stacked part's services run under: its name (none unsplit, or
-// when the parts each start a fresh image).
-#let part-label(pi) = if stacked and t.parts.at(pi).name != none { (name: t.parts.at(pi).name) } else { none }
+// The label a part's services run under: its Juntas cuts' name (spec
+// #1522), none when it has none (unsplit, or every cut starts a fresh image).
+#let part-label(pi) = if t.parts.at(pi).label != none { (name: t.parts.at(pi).label) } else { none }
+// The parts' indexes in runs that share images: a part `fresh` (its Por
+// arquivo or Por imagem cuts differ from the part before's) starts a run.
+#let sections = {
+  let out = ()
+  for pi in range(data.parts.len()) {
+    if out.len() == 0 or t.parts.at(pi).fresh { out.push((pi,)) } else {
+      let last = out.pop()
+      last.push(pi)
+      out.push(last)
+    }
+  }
+  out
+}
 // A part's services, in the server's order: an Event's time block on its
 // date, or a cancelled Event. A one-off Event (its title used once in the
 // whole export) is named; a regular service is known by its day and time.
@@ -157,7 +169,7 @@
 // Consecutive services in runs of one label: `(label:, from:, count:)`. A
 // run starts at the first service and wherever a part starts, so a run in
 // progress at the top of a table or image is named there too. No runs when
-// the parts are not stacked.
+// no part runs under a label.
 #let runs-of(sits) = {
   let runs = ()
   for (i, s) in sits.enumerate() {

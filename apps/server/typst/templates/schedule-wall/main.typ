@@ -146,14 +146,10 @@
   }
 }
 
-// Each part starts a fresh image, named in its header; stacked, the parts'
+// Each run of parts starts a fresh image, named in its header; its parts'
 // cards run on as one wall, each part's first card under its label.
-#if stacked {
-  wall(data.parts.enumerate().map(((pi, part)) => sittings(part, label: part-label(pi))).flatten())
-} else {
-  for (pi, part) in data.parts.enumerate() {
-    if pi > 0 { pagebreak() }
-    part-mark(pi)
-    wall(sittings(part))
-  }
+#for (si, section) in sections.enumerate() {
+  if si > 0 { pagebreak() }
+  part-mark(section.first())
+  wall(section.map(pi => sittings(data.parts.at(pi), label: part-label(pi))).flatten())
 }

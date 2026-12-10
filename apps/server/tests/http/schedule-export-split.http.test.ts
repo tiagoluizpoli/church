@@ -636,6 +636,57 @@ describe('Separar in the files', () => {
     expect(outros).toContain('Retiro');
   });
 
+  it('gives each Sector its own file with Por arquivo on the first level, its weeks run on inside', async () => {
+    const pdf = (part: number) =>
+      get(
+        'file',
+        `format=pdf&split=sector,week&per=part,together&part=${part}`,
+      );
+    const bercario = await pdf(1);
+    const maternal = await pdf(2);
+
+    expect(bercario.headers['content-disposition']).toContain(
+      `filename*=UTF-8''${encodeURIComponent('Escala - Kids - Outubro 2026 - Berçário.pdf')}`,
+    );
+    const [first = ''] = pdfPages(bercario.rawPayload);
+    // The header names the file's Sector; each week runs on under its name.
+    expect(first).toMatch(/^Kids .*? – 31\/10\/2026 Berçário 1\/1 /);
+    expect(first).not.toContain('Berçário · Semana');
+    expect(first).toContain('Semana 01–04 out');
+    expect(first).toContain('Semana 19–25 out');
+    expect(pdfPages(maternal.rawPayload)[0]).toContain('Semana 01–04 out');
+    expect((await pdf(3)).statusCode).toBe(404);
+  });
+
+  it('starts each Sector on a fresh image with Por imagem on the first level, its weeks run on inside', async () => {
+    const pages = pdfPages(
+      (await get('file', 'format=pdf&split=sector,week&per=export,together'))
+        .rawPayload,
+    );
+
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toMatch(/^Kids .*? – 31\/10\/2026 Berçário /);
+    expect(pages[1]).toMatch(/^Kids .*? – 31\/10\/2026 Maternal /);
+    for (const page of pages) {
+      expect(page).toContain('Semana 01–04 out');
+      expect(page).not.toMatch(/(Berçário|Maternal) · Semana/);
+    }
+  });
+
+  it.each([
+    [
+      'an inner level more separate than its outer one',
+      'split=sector,week&per=together,part',
+    ],
+    [
+      'a choice per level that is not one per level',
+      'split=sector&per=part,together',
+    ],
+  ])('refuses %s', async (_, query) => {
+    expect((await get('file', `format=pdf&${query}`)).statusCode).toBe(422);
+    expect((await get('preview', `format=png&${query}`)).statusCode).toBe(422);
+  });
+
   it('names each week part in the PDF, in order', async () => {
     const pages = pdfPages(
       (await get('file', 'format=pdf&split=week&per=export')).rawPayload,

@@ -12,16 +12,21 @@
 @media (min-width: 48rem) {
   .schedule-export-layout {
     display: grid;
-    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-columns: 22.5rem minmax(0, 1fr);
     gap: 1.5rem;
     align-items: start;
   }
-  /* Stays in view while the preview scrolls. */
+  /* Stays in view while the preview scrolls; on a short window it scrolls
+     on its own, so Arquivo is never reached only by scrolling the preview. */
   .schedule-export-settings {
     position: sticky;
     top: 0;
-    gap: 1.5rem;
-    padding-right: 1.5rem;
+    max-height: calc(100dvh - 13rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    gap: 1.25rem;
+    padding-right: 1.25rem;
     border-right: 1px solid var(--border);
   }
 }
@@ -88,64 +93,99 @@
 .schedule-export-glyph[data-layout="wall"] {
   grid-template: repeat(2, 1fr) / repeat(3, 1fr);
 }
-/* Como sai cada parte: three tiles, each a drawing over its word. */
-.schedule-export-tiles[data-count="3"] {
+/* Como sai cada parte: a segmented control per Separar level, like the
+   app's Tabs: a muted rail, the chosen segment lifted onto the background. */
+.schedule-export-segments {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  min-height: 2.75rem;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--muted);
 }
-.schedule-export-tile[data-stacked] {
-  flex-direction: column;
+.schedule-export-segment {
+  display: flex;
+  align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  padding: 0.625rem 0.25rem;
+  padding-inline: 0.375rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - 2px);
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
-  text-align: center;
-  line-height: 1.2;
+  font-weight: 500;
   white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+.schedule-export-segment:hover {
+  color: var(--foreground);
+}
+.schedule-export-segment:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.schedule-export-segment[data-checked] {
+  border-color: var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+.schedule-export-segment[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.schedule-export-segment[data-disabled]:hover {
+  color: var(--muted-foreground);
+}
+@media (min-width: 48rem) {
+  .schedule-export-segments {
+    min-height: 2rem;
+  }
+  .schedule-export-segment {
+    font-size: 0.75rem;
+  }
 }
 /* Juntas: one page, the parts stacked in it. Por imagem: two pages side by
-   side, a part each. Por arquivo: two files apart, a part each. */
+   side, a part each. Por arquivo: two files, each with its download arrow.
+   Drawn in the segment's ink. */
 .schedule-export-per-glyph {
   display: grid;
   flex: none;
-  gap: 2px;
-  width: 2rem;
-  height: 1.375rem;
+  gap: 1.5px;
+  width: 1.25rem;
+  height: 0.875rem;
 }
 .schedule-export-per-glyph i {
   border-radius: 1px;
-  background: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+  background: color-mix(in oklch, currentColor 45%, transparent);
 }
 .schedule-export-per-glyph[data-per="together"] {
   grid-template-rows: repeat(2, 1fr);
-  padding: 2px;
-  border: 1.5px solid var(--muted-foreground);
-  border-radius: 3px;
+  padding: 1.5px;
+  border: 1.25px solid currentColor;
+  border-radius: 2.5px;
 }
-.schedule-export-per-glyph[data-per="export"],
-.schedule-export-per-glyph[data-per="part"] {
+.schedule-export-per-glyph[data-per="export"] {
   grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+}
+.schedule-export-per-glyph[data-per="export"] i {
+  padding: 1.5px;
+  border: 1.25px solid currentColor;
+  border-radius: 2.5px;
+  background: color-mix(in oklch, currentColor 45%, transparent) content-box;
 }
 .schedule-export-per-glyph[data-per="part"] {
-  gap: 5px;
+  width: 1.375rem;
+  height: 1rem;
+  overflow: visible;
 }
-.schedule-export-per-glyph[data-per="export"] i,
-.schedule-export-per-glyph[data-per="part"] i {
-  padding: 2px;
-  border: 1.5px solid var(--muted-foreground);
-  border-radius: 3px;
-  background: color-mix(in oklch, var(--muted-foreground) 50%, transparent)
-    content-box;
-}
-/* A file's folded corner. */
-.schedule-export-per-glyph[data-per="part"] i {
-  clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
-}
-.schedule-export-tile[data-checked] .schedule-export-per-glyph,
-.schedule-export-tile[data-checked] .schedule-export-per-glyph i {
-  border-color: var(--primary);
-}
-.schedule-export-tile[data-checked] .schedule-export-per-glyph i {
-  background-color: color-mix(in oklch, var(--primary) 45%, transparent);
+.schedule-export-segment[data-checked] .schedule-export-per-glyph {
+  color: var(--primary);
 }
 /* The footer's actions: a row on a computer; on a phone Compartilhar and
    Baixar share a row, and Baixar todas as partes takes its own below. */
@@ -168,5 +208,27 @@
   }
   .schedule-export-actions > [data-all-parts] {
     order: 0;
+  }
+}
+@media (min-width: 48rem) {
+  /* A computer's controls are 32px, text-xs (DESIGN.md density). */
+  .schedule-export-tiles {
+    gap: 0.375rem;
+  }
+  .schedule-export-tile {
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .schedule-export-tile .schedule-export-glyph {
+    width: 1.375rem;
+    height: 1rem;
+    border-width: 1.25px;
+  }
+  .schedule-export-tile .schedule-export-glyph[data-layout="phone"] {
+    width: 0.625rem;
+    height: 1.125rem;
+    margin-inline: 0.375rem;
   }
 }

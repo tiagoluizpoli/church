@@ -568,11 +568,11 @@ describe('Separar in the files', () => {
       response.rawPayload,
     );
     expect(rest).toEqual([]);
-    // The Sector once over its Roles, each Role a column, ahead of the dates.
+    // Each Role a column, ahead of the dates; the part already names the Sector.
     expect(bercario).toContain(
-      'dom 4 out – dom 25 out Berçário Auxiliar Professor DOM 4 out',
+      'dom 4 out – dom 25 out Auxiliar Professor DOM 4 out',
     );
-    expect(maternal).toMatch(/ Maternal Professor DOM 4 out /);
+    expect(maternal).toMatch(/ Professor DOM 4 out /);
     expect(maternal).not.toContain('Auxiliar');
   });
 

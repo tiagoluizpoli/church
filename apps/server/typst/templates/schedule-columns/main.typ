@@ -1,7 +1,7 @@
 // Schedule export, Datas em colunas (#1508, spec #1507): landscape A4 pages,
 // each one image of 1600×1131 px. Every service in date and time order across
-// the top, at most 6 a table; down the left each Sector once, beside its
-// Role rows. From the
+// the top, at most 6 a table; down the left each Sector's name turned in a
+// strip of its colour beside its Role rows. From the
 // locked prototype (prototype/schedule-export-landscape-gallery,
 // dates-across.typ). The shared look (payload, colours, header, names,
 // dates) is ../_shared/shared.typ.
@@ -10,7 +10,7 @@
 #let max-cols = 6
 #let quiet = 0.5pt + mut
 #let sector-edge = 0.9pt + bd
-#let role-pt = 6pt
+#let role-pt = 7.5pt
 
 #show: landscape
 // A Role row never splits across images; the date header repeats.
@@ -58,9 +58,15 @@
   // a cap past which a name wraps.
   let widest(words, cap, ..style) = calc.min(cap, calc.max(0pt, ..words.map(w => measure(text(..style, w)).width))) + 10pt
   let named = rows-of.filter(sec => sec.name != none)
-  let sector-width = widest(named.map(sec => sec.name), 64pt, weight: "bold")
-  let role-width = widest(named.map(sec => sec.roles).flatten(), 64pt, size: role-pt)
-  let columns = (sector-width, role-width) + sits.map(s => if s.cancelled { 40pt } else { 1fr })
+  let label-width = calc.max(
+    widest(named.map(sec => sec.name), 84pt, size: 7pt, weight: "bold"),
+    widest(named.map(sec => sec.roles).flatten().filter(r => r != none), 84pt, size: role-pt, weight: "medium"),
+  )
+  let strip-width = if named.len() > 0 { 13pt } else { 0pt }
+  // A short last table keeps the width a full one gives each service.
+  let full = sits.len() == max-cols
+  let col = (body-width - strip-width - label-width - 1.5pt) / max-cols
+  let columns = (strip-width, label-width) + sits.map(s => if s.cancelled { 40pt } else if full { 1fr } else { col })
   // A cancelled service says so in its repeating header, on every image.
   let head(s) = if s.cancelled {
     table.cell(fill: des-bg, stroke: (left: sector-edge), inset: (x: 2pt, y: 3pt), align: center,
@@ -73,19 +79,22 @@
     table.cell(fill: acc, stroke: (left: sector-edge), { when(s); linebreak(); when-detail(s) })
   }
   let heads = (table.cell(colspan: 2, fill: acc, []), ..sits.map(head))
-  // A Sector, once in a tinted cell spanning `rows` of its Role rows.
-  let sector-cell(sec, rows, top) = table.cell(rowspan: rows, breakable: true, fill: tint(sec.paletteIndex), stroke: (top: top),
-    text(weight: "bold", fill: colour(sec.paletteIndex), sec.name))
-  // A Role row's Role; a later piece of a row too tall for an image says
+  // A Role row's Role; `first` names the Sector above
+  // it when its strip is too short for the turned name. A later piece of a row too tall for an image says
   // "continuação". `mark` says which image the row is on.
-  let label(sec, role, lo, top, mark: none) = {
+  let label(sec, role, lo, top, first: true, mark: none) = {
     let body = {
       mark
-      if role != none { text(size: role-pt, fill: mfg, role) }
-      if lo > 0 { linebreak(); text(size: role-pt, weight: "bold", fill: mfg, t.continued) }
+      let parts = ()
+      if first and sec.name != none {
+        parts.push(text(size: 7pt, weight: "bold", fill: colour(sec.paletteIndex), sec.name))
+      }
+      if role != none { parts.push(text(size: role-pt, weight: "medium", fill: fg, role)) }
+      if lo > 0 { parts.push(text(size: 6pt, fill: mfg, t.continued)) }
+      stack(spacing: 3pt, ..parts)
     }
     if sec.name == none { table.cell(colspan: 2, stroke: (top: top), body) } else {
-      table.cell(fill: tint(sec.paletteIndex).lighten(50%), stroke: (top: top), body)
+      table.cell(stroke: (top: top), body)
     }
   }
   let held(s, sec, role, lo, hi, top) = table.cell(stroke: (top: top, left: sector-edge), { row-mark(s); shift-names(s, sec.name, role, lo: lo, hi: hi) })
@@ -93,7 +102,7 @@
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
   let room = body-height - tall(heads) - 2pt
   let row-height(sec, role, lo, hi) = tall((
-    ..(if sec.name == none { () } else { (sector-cell(sec, 1, none),) }),
+    ..(if sec.name == none { () } else { (table.cell([]),) }),
     label(sec, role, lo, none),
     ..sits.map(s => if s.cancelled { table.cell([]) } else { held(s, sec, role, lo, hi, none) })))
   // Each Role row, cut between names into pieces that fit an image when it
@@ -133,12 +142,29 @@
       start = n
     }
   }
+  // A Sector's run of rows on one image: its name, in its colour, turned on
+  // its side in a strip when the rows are tall enough for it, else written
+  // above the first Role.
+  let upright(sec) = measure(text(size: 7pt, weight: "bold", sec.name)).width + 10pt
+  let fits = (:)
+  for (k, count) in spans {
+    let n = int(k)
+    let line = lines.at(n)
+    if line.sec.name != none {
+      let height = range(n, n + count).map(i => { let l = lines.at(i); row-height(l.sec, l.role, l.lo, l.hi) }).sum()
+      fits.insert(k, upright(line.sec) <= height)
+    }
+  }
+  let strip(sec, rows, top, turned) = table.cell(rowspan: rows, breakable: true, inset: 0pt,
+    stroke: (top: top), align: center + horizon,
+    if turned { rotate(-90deg, reflow: true, text(size: 7pt, weight: "bold", fill: colour(sec.paletteIndex), sec.name)) })
   let cells = ()
   for (n, line) in lines.enumerate() {
-    if line.sec.name != none and str(n) in spans {
-      cells.push(sector-cell(line.sec, spans.at(str(n)), if n == 0 { none } else if line.top == quiet { quiet } else { sector-edge }))
+    let k = str(n)
+    if line.sec.name != none and k in spans {
+      cells.push(strip(line.sec, spans.at(k), if n == 0 { none } else if line.top == quiet { quiet } else { sector-edge }, fits.at(k, default: false)))
     }
-    cells.push(label(line.sec, line.role, line.lo, line.top, mark: [#metadata((table: id, line: n)) <sector-line>]))
+    cells.push(label(line.sec, line.role, line.lo, line.top, first: k in spans and not fits.at(k, default: false), mark: [#metadata((table: id, line: n)) <sector-line>]))
     for s in sits {
       if s.cancelled {
         // The strip runs down the whole table, breaking with it.
@@ -150,7 +176,7 @@
       cells.push(held(s, line.sec, line.role, line.lo, line.hi, line.top))
     }
   }
-  block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: 100%, fill: white, spacing: 9pt,
+  block(stroke: 0.75pt + bd, radius: 6pt, clip: true, width: if full { 100% } else { auto }, fill: white, spacing: 9pt,
     table(columns: columns, inset: 5pt, stroke: none, table.header(repeat: true, ..heads), ..cells))
 }
 

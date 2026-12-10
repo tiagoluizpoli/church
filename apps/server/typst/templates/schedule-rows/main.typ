@@ -35,21 +35,15 @@
   let named(sec, body, colspan: 1, top: none) = table.cell(colspan: colspan,
     fill: if top == none { tint(sec.paletteIndex) } else { tint(sec.paletteIndex).lighten(50%) },
     stroke: (left: 0.75pt + bd, top: top), text(weight: "bold", fill: colour(sec.paletteIndex), body))
-  // Role columns: their Sector once over them, each Role under it.
-  let by-role = chunk.any(u => u.role != none)
-  let groups = ()
-  for u in chunk {
-    if groups.len() > 0 and groups.last().sector.name == u.sector.name { groups.last().count += 1 } else {
-      groups.push((sector: u.sector, count: 1))
-    }
-  }
+  // Role columns come only from a table of one Sector, which the header
+  // already names (the part, or the Ministry's only Sector): each column is
+  // headed by its Role alone.
   // Only cancelled services: one blank column for their red rows.
   let width = calc.max(chunk.len(), 1)
-  let heads = if chunk.len() == 0 { (table.cell(fill: acc, []),) } else if by-role {
-    (..groups.map(g => named(g.sector, g.sector.name, colspan: g.count)),
-     ..chunk.map(u => named(u.sector, u.role, top: 0.6pt + bd)))
-  } else { chunk.map(u => named(u.sector, u.sector.name)) }
-  let header-cells = (..lead.map(_ => table.cell(rowspan: if by-role { 2 } else { 1 }, fill: acc, [])), ..heads)
+  let heads = if chunk.len() == 0 { (table.cell(fill: acc, []),) } else {
+    chunk.map(u => named(u.sector, if u.role != none { u.role } else { u.sector.name }))
+  }
+  let header-cells = (..lead.map(_ => table.cell(fill: acc, [])), ..heads)
   let columns = lead + (1fr,) * width
   // The height of some rows of this table.
   let tall(cells) = measure(block(width: body-width, table(columns: columns, inset: 5pt, stroke: none, ..cells))).height
@@ -75,7 +69,7 @@
     if u.role != none { if groups.len() > 0 { names-or-dash(groups.first().people) } } else if groups.len() == 0 {
       if lo == 0 { text(fill: mfg, "—") }
     } else {
-      stack(spacing: 4pt, ..groups.map(g => stack(spacing: 2pt, text(size: 6pt, fill: mfg, g.role), names(g.people))))
+      stack(spacing: 4pt, ..groups.map(g => stack(spacing: 2pt, text(size: 6.5pt, weight: "bold", fill: colour(u.sector.paletteIndex), g.role), names(g.people))))
     }
   }
   let time-cell(sh, lo, row-top) = table.cell(fill: soft, stroke: (top: row-top), {

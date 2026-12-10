@@ -800,7 +800,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]) {
       expect(text).toContain(expected);
     }
-    // Each Sector once, in a cell beside its Role rows (a cell spanning rows
+    // Each Sector once, in a strip beside its Role rows (a cell spanning rows
     // is written after the first of them), in content order.
     const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
     expect(raw.match(/Berçário/g)).toHaveLength(1);
@@ -912,7 +912,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       'pdftotext',
       (await read('file', 'short')).rawPayload,
     );
-    const full = poppler('pdftotext', (await read('file', 'full')).rawPayload);
+    // A long name may wrap in its column: read the words in order.
+    const full = poppler('pdftotext', (await read('file', 'full')).rawPayload, {
+      raw: true,
+    }).replace(/\s+/g, ' ');
 
     expect(short).toMatch(/•\s+Carla Dias/);
     expect(short).not.toContain('Maria de Souza');

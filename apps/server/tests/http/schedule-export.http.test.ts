@@ -62,6 +62,7 @@ import {
   type ScheduleExportFixture,
   seedCardServices,
   seedScheduleExport,
+  seedSectorServices,
 } from '@/tests/test-support/schedule-export-fixture';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -788,6 +789,144 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
   });
 
+  it('downloads Datas em linhas as 1600×1131 images and a PDF of the same pages', async () => {
+    const png = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file')}?format=png&layout=rows`,
+    });
+    const pdf = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file')}?format=pdf&layout=rows`,
+    });
+
+    expect(png.statusCode).toBe(200);
+    expect(png.headers['content-disposition']).toBe(
+      `attachment; filename="Escala - Kids - Outubro 2026.png"; filename*=UTF-8''Escala%20-%20Kids%20-%20Outubro%202026.png`,
+    );
+    expect(pngSize(png.rawPayload)).toEqual({ width: 1600, height: 1131 });
+    expect(pdf.statusCode).toBe(200);
+    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(
+      /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
+    );
+    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(/Pages:\s+1\n/);
+    const text = poppler('pdftotext', pdf.rawPayload).replace(/\s+/g, ' ');
+    for (const expected of [
+      'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
+      'dom 4 out – dom 25 out',
+      'DOM 4 out',
+      '09h00–12h00',
+      // Each Shift row: its time in its own column.
+      '09h00–10h30',
+      '10h30–12h00',
+      'QUA 7 out',
+      '19h30–21h00',
+      'Retiro',
+      '• Ana Souza',
+      '• Carla Dias',
+      '• Ána Souza',
+      '• Bruno Lima',
+    ]) {
+      expect(text).toContain(expected);
+    }
+    const raw = poppler('pdftotext', pdf.rawPayload, { raw: true }).replace(
+      /\s+/g,
+      ' ',
+    );
+    // The Sectors across the top, then each service down in date order.
+    expect(raw).toMatch(
+      /Berçário Maternal .* DOM 4 out .* QUA 7 out .* DOM 11 out .* QUA 14 out .* SÁB 24 out – DOM 25 out/,
+    );
+    // The cancelled Event and the cancelled block: a red row each.
+    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    const preview = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('preview')}?format=png&layout=rows&page=2`,
+    });
+    expect(preview.statusCode).toBe(404);
+  });
+
+  it('runs each group of 5 Sectors of Datas em linhas through every date, cutting images only between services', async () => {
+    await seedSectorServices({
+      fixture,
+      cycleId: fixture.decemberId,
+      days: [
+        ...DECEMBER_SUNDAYS,
+        '2026-12-02',
+        '2026-12-09',
+        '2026-12-16',
+        '2026-12-23',
+      ],
+      shifts: 3,
+      sectors: 7,
+      perSector: 2,
+    });
+    const request = { cycleId: fixture.decemberId };
+    const pdf = (
+      await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
+      })
+    ).rawPayload;
+    const images = [];
+    for (let page = 1; ; page += 1) {
+      const response = await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', request)}?format=png&layout=rows&page=${page}`,
+      });
+      if (response.statusCode === 404) break;
+      images.push({
+        name: response.headers['content-disposition'],
+        size: pngSize(response.rawPayload),
+      });
+    }
+
+    expect(images.map((image) => image.name)).toEqual(
+      [1, 2, 3, 4].map(
+        (part) =>
+          `attachment; filename="Escala - Kids - Dezembro 2026 - parte ${part} de 4.png"; filename*=UTF-8''${encodeURIComponent(`Escala - Kids - Dezembro 2026 - parte ${part} de 4.png`)}`,
+      ),
+    );
+    for (const { size } of images) {
+      expect(size).toEqual({ width: 1600, height: 1131 });
+    }
+    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+4\n/);
+    const pages = poppler('pdftotext', pdf, { raw: true })
+      .split('\f')
+      .filter((page) => page.trim())
+      .map((page) => page.replace(/\s+/g, ' '));
+    const firstGroup = 'Sala 01 Sala 02 Sala 03 Sala 04 Sala 05';
+    const dates = (page: string) => page.match(/(?:QUA|DOM) \d+ dez/g) ?? [];
+    const december = [
+      'QUA 2 dez',
+      'DOM 6 dez',
+      'QUA 9 dez',
+      'DOM 13 dez',
+      'QUA 16 dez',
+      'DOM 20 dez',
+      'QUA 23 dez',
+      'DOM 27 dez',
+    ];
+    // The first 5 Sectors run through every date, then the last 2 do.
+    expect(pages.flatMap(dates)).toEqual([...december, ...december]);
+    expect(
+      pages.map((page) => [
+        page.includes(firstGroup),
+        page.includes('Sala 06 Sala 07'),
+      ]),
+    ).toEqual([
+      [true, false],
+      [true, true],
+      [false, true],
+      [false, true],
+    ]);
+    for (const page of pages) {
+      // Every service on an image has all 3 of its Shift rows there.
+      for (const time of ['08h00–08h59', '09h00–09h59', '10h00–10h59']) {
+        expect(page.split(time).length - 1).toBe(dates(page).length);
+      }
+    }
+  });
+
   it('downloads the cards as one 1080 px image when they fit in 1600 px', async () => {
     const response = await readCards();
 
@@ -964,7 +1103,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('refuses the layouts that do not render yet', async () => {
-    for (const layout of ['rows', 'wall', 'grid', 'cards']) {
+    for (const layout of ['wall', 'grid', 'cards']) {
       for (const format of ['png', 'pdf']) {
         const response = await app.inject({
           method: 'GET',

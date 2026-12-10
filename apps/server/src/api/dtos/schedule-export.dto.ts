@@ -143,13 +143,13 @@ export const scheduleExportRangeQuerySchema = z.object({
 
 /**
  * How the images and the PDF's pages look: `columns` (Datas em colunas, the
- * default) or `phone` (Cartões para celular). `rows` and `wall` are refused
- * until they render.
+ * default), `rows` (Datas em linhas) or `phone` (Cartões para celular).
+ * `wall` is refused until it renders.
  */
 const exportLayoutSchema = z
   .enum(['columns', 'rows', 'wall', 'phone'])
   .default('columns')
-  .pipe(z.enum(['columns', 'phone']));
+  .pipe(z.enum(['columns', 'rows', 'phone']));
 
 /** 1-based; past the last page or image is 404. */
 const exportPageSchema = z.coerce.number().int().min(1).default(1);

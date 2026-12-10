@@ -318,8 +318,11 @@ describe('from/to on the export data and file', () => {
       encoding: 'utf8',
     }).replace(/\s+/g, ' ');
     expect(text).toContain('07/10/2026 – 14/10/2026');
-    expect(text).toContain('Culto de Quarta');
+    // Only the services inside the range, from 7 to 14 out.
+    expect(text).toContain('qua 7 out – qua 14 out');
+    expect(text).toContain('QUA 7 out');
+    expect(text).not.toContain('DOM 4 out');
+    expect(text).not.toContain('24 out');
     expect(text).not.toContain('Retiro');
-    expect(text).not.toContain('Manhã');
   });
 });

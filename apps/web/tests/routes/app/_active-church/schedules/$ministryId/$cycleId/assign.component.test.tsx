@@ -2050,6 +2050,8 @@ describe('Assign board route: swap request tags and balloon', () => {
       button: m.swap_board_mark(),
       pressed: false,
       call: markSwapRequest,
+      // No `shared`: a fresh mark starts unshared, a takeover keeps the choice.
+      body: [{}],
     },
     {
       state: 'the caller looking',
@@ -2057,11 +2059,27 @@ describe('Assign board route: swap request tags and balloon', () => {
         name: 'Natália Viana',
         isMine: true,
         since: '2030-07-31T09:12:00.000Z',
+        shared: false,
       },
-      hint: m.swap_board_mark_hint_mine(),
+      hint: m.swap_board_mark_hint_mine({ name: 'Ana' }),
       button: m.swap_board_mark_mine(),
       pressed: true,
       call: unmarkSwapRequest,
+      body: [],
+    },
+    {
+      state: 'the caller looking, shared',
+      looking: {
+        name: 'Natália Viana',
+        isMine: true,
+        since: '2030-07-31T09:12:00.000Z',
+        shared: true,
+      },
+      hint: m.swap_board_mark_hint_mine_shared({ name: 'Ana' }),
+      button: m.swap_board_mark_mine(),
+      pressed: true,
+      call: unmarkSwapRequest,
+      body: [],
     },
     {
       state: 'another leader looking',
@@ -2069,6 +2087,7 @@ describe('Assign board route: swap request tags and balloon', () => {
         name: 'Carlos Lima',
         isMine: false,
         since: '2030-07-31T09:12:00.000Z',
+        shared: false,
       },
       hint: m.swap_board_mark_hint_other({
         name: 'Carlos Lima',
@@ -2080,6 +2099,29 @@ describe('Assign board route: swap request tags and balloon', () => {
       button: m.swap_board_mark_take_over(),
       pressed: false,
       call: markSwapRequest,
+      body: [{}],
+    },
+    {
+      state: 'another leader looking, shared',
+      looking: {
+        name: 'Carlos Lima',
+        isMine: false,
+        since: '2030-07-31T09:12:00.000Z',
+        shared: true,
+      },
+      hint: m.swap_board_mark_hint_other_shared({
+        name: 'Carlos Lima',
+        since: formatInstantOf({
+          value: '2030-07-31T09:12:00.000Z',
+          timeZone: 'UTC',
+        }),
+        requester: 'Ana',
+      }),
+      // "Assumir" sends no `shared`: the server carries the choice over.
+      button: m.swap_board_mark_take_over(),
+      pressed: false,
+      call: markSwapRequest,
+      body: [{}],
     },
   ])('marks with $state: says so and sends the right call', async ({
     looking,
@@ -2087,6 +2129,7 @@ describe('Assign board route: swap request tags and balloon', () => {
     button,
     pressed,
     call,
+    body,
   }) => {
     listWith({ ...anaRequest, looking });
     const user = userEvent.setup();
@@ -2101,12 +2144,122 @@ describe('Assign board route: swap request tags and balloon', () => {
     await user.click(mark);
 
     await waitFor(() =>
-      expect(call).toHaveBeenCalledWith('ministry-1', 'request-ana'),
+      expect(call).toHaveBeenCalledWith('ministry-1', 'request-ana', ...body),
     );
     // The list is read again, so the tag and every leader's balloon follow the server.
     await waitFor(() =>
       expect(listMinistrySwapRequests.mock.calls.length).toBeGreaterThan(calls),
     );
+  });
+
+  it.each([
+    { state: 'nobody looking', looking: undefined },
+    {
+      state: 'another leader looking',
+      looking: {
+        name: 'Carlos Lima',
+        isMine: false,
+        since: '2030-07-31T09:12:00.000Z',
+        shared: true,
+      },
+    },
+  ])('offers no sharing checkbox with $state', async ({ looking }) => {
+    listWith({ ...anaRequest, looking });
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await screen.findByTestId('swap-request-tag'));
+    expect(within(await balloon()).queryByRole('checkbox')).toBeNull();
+  });
+
+  it.each([
+    { shared: false, next: true },
+    { shared: true, next: false },
+  ])('lets the holder of a mark shared=$shared tick it to $next for the requester', async ({
+    shared,
+    next,
+  }) => {
+    listWith({
+      ...anaRequest,
+      looking: {
+        name: 'Natália Viana',
+        isMine: true,
+        since: '2030-07-31T09:12:00.000Z',
+        shared,
+      },
+    });
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await screen.findByTestId('swap-request-tag'));
+    const share = within(await balloon()).getByRole('checkbox', {
+      name: m.swap_board_mark_share({ name: 'Ana' }),
+    });
+    expect(share).toHaveAttribute('aria-checked', String(shared));
+    const calls = listMinistrySwapRequests.mock.calls.length;
+    await user.click(share);
+
+    await waitFor(() =>
+      expect(markSwapRequest).toHaveBeenCalledWith(
+        'ministry-1',
+        'request-ana',
+        {
+          shared: next,
+        },
+      ),
+    );
+    expect(unmarkSwapRequest).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(listMinistrySwapRequests.mock.calls.length).toBeGreaterThan(calls),
+    );
+  });
+
+  it('lets a ChurchAdmin holding the mark for a Ministry with no leader share it with the requester', async () => {
+    // The board knows no roles: the server marks the ChurchAdmin's own mark as theirs.
+    getSession.mockResolvedValue({ data: { user: { id: 'admin-1' } } });
+    const adminMark = (shared: boolean) => ({
+      ...anaRequest,
+      looking: {
+        name: 'Scheduling Admin',
+        isMine: true,
+        since: '2030-07-31T09:12:00.000Z',
+        shared,
+      },
+    });
+    listWith(adminMark(false));
+    markSwapRequest.mockImplementation(async () => {
+      listWith(adminMark(true));
+      return null;
+    });
+    const user = userEvent.setup();
+    openBoard();
+
+    await user.click(await screen.findByTestId('swap-request-tag'));
+    const opened = await balloon();
+    expect(
+      within(opened).getByText(m.swap_board_mark_hint_mine({ name: 'Ana' })),
+    ).toBeVisible();
+    const share = within(opened).getByRole('checkbox', {
+      name: m.swap_board_mark_share({ name: 'Ana' }),
+    });
+    expect(share).toHaveAttribute('aria-checked', 'false');
+    await user.click(share);
+
+    await waitFor(() =>
+      expect(markSwapRequest).toHaveBeenCalledWith(
+        'ministry-1',
+        'request-ana',
+        { shared: true },
+      ),
+    );
+    expect(markSwapRequest).toHaveBeenCalledTimes(1);
+    expect(unmarkSwapRequest).not.toHaveBeenCalled();
+    expect(
+      await within(opened).findByText(
+        m.swap_board_mark_hint_mine_shared({ name: 'Ana' }),
+      ),
+    ).toBeVisible();
+    expect(share).toHaveAttribute('aria-checked', 'true');
   });
 
   it('keeps the requester on with a message from the Manter step', async () => {

@@ -390,6 +390,7 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
       status: 'pending',
       cancelled,
       swapRequested: false,
+      replacing: false,
     });
     const a = { id: ministryId, name: 'Scheduling Ministry A' };
     const choir = { id: choirId, name: 'Choir' };
@@ -472,7 +473,7 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
     });
 
     expect(large[0]?.response.json().assignments).toHaveLength(3);
-    expect([small[0]?.statements, large[0]?.statements]).toEqual([16, 16]);
+    expect([small[0]?.statements, large[0]?.statements]).toEqual([17, 17]);
   });
 
   it("reads a Ministry schedule from the asked Cycle's published work only", async () => {
@@ -585,7 +586,7 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
     });
 
     expect(large[0]?.response.json().schedules).toHaveLength(4);
-    expect([small[0]?.statements, large[0]?.statements]).toEqual([16, 16]);
+    expect([small[0]?.statements, large[0]?.statements]).toEqual([17, 17]);
   });
 });
 

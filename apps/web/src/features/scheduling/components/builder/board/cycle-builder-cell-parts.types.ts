@@ -44,6 +44,15 @@ export interface AssignmentDropTargetProps {
   covering?: boolean;
 }
 
+export interface SplitChipProps {
+  /** The chip's Assignment: with an open Swap request, its tag is the right half. */
+  assignmentId: string;
+  /** Names the split for assistive tech. */
+  volunteerName: string;
+  isUnavailable?: boolean;
+  children: ReactNode;
+}
+
 export interface FailedAssignmentWrite {
   failedWriteId: string;
   shiftId: string;

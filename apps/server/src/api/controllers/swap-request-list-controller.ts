@@ -3,7 +3,10 @@ import { UndoKey, VolunteerId } from '../../domain/branded-ids';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
 import type { ISwapRequestListManager } from '../../domain/contracts/application/swap-request-list-manager';
-import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
+import type {
+  ISwapRequestManager,
+  UnmarkSwapRequestCommand,
+} from '../../domain/contracts/application/swap-request-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
 import { registerActiveChurchPreValidation } from '../auth/active-church-pre-validation';
@@ -21,12 +24,13 @@ import {
   leaderSwapRequestReadSchema,
   leaderSwapRequestsQuerySchema,
   leaderSwapRequestsResponseSchema,
+  markSwapRequestBodySchema,
   undoSwapRequestBodySchema,
 } from '../dtos/swap-request.dto';
 import { undoWindowResponseSchema } from '../dtos/undo-window.dto';
 import type {
   MarkRouteDocs,
-  SetMarkInput,
+  MarkTargetInput,
   SwapRequestListControllerDependencies,
 } from './swap-request-list-controller.types';
 
@@ -293,15 +297,25 @@ export class SwapRequestListController implements FastifyController {
     app.put(
       '/:ministryId/swap-requests/:swapRequestId/mark',
       {
-        schema: markSchema({
-          operationId: 'markSwapRequest',
-          summary: 'Mark a Swap request as being looked into by the caller',
-          description:
-            'Sets the “looking into it” mark to the caller, taking it over from anyone else. Sends nothing; the Volunteer never sees it. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
-        }),
+        schema: {
+          ...markSchema({
+            operationId: 'markSwapRequest',
+            summary: 'Mark a Swap request as being looked into by the caller',
+            description:
+              'Sets the “looking into it” mark to the caller, taking it over from anyone else. `shared` shows it to the Volunteer who raised the request: a fresh mark without it is unshared, a takeover keeps the current choice, and clearing the mark unshares it. Sends nothing; the Volunteer sees it only when shared. Only the Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown request, gets 404. 409 when the request is closed or its Shift has started.',
+          }),
+          body: markSwapRequestBodySchema,
+        },
       },
       async (request, reply) => {
-        await this.setMark({ request, ...request.params, set: true });
+        const command = await this.markCommand({
+          request,
+          ...request.params,
+        });
+        await this.swapRequestManager.mark({
+          ...command,
+          shared: request.body?.shared,
+        });
         return reply.status(204).send(null);
       },
     );
@@ -317,27 +331,26 @@ export class SwapRequestListController implements FastifyController {
         }),
       },
       async (request, reply) => {
-        await this.setMark({ request, ...request.params, set: false });
+        await this.swapRequestManager.unmark(
+          await this.markCommand({ request, ...request.params }),
+        );
         return reply.status(204).send(null);
       },
     );
   }
 
-  private async setMark({
+  /** Authorizes the caller for the Ministry and names the mark they act on. */
+  private async markCommand({
     request,
     ministryId,
     swapRequestId,
-    set,
-  }: SetMarkInput): Promise<void> {
+  }: MarkTargetInput): Promise<UnmarkSwapRequestCommand> {
     const { churchId, userId } = request;
     await assertManagedMinistry({
       authorityGuard: this.authorityGuard,
       request,
       ministryId,
     });
-    const command = { churchId, userId, ministryId, swapRequestId };
-    await (set
-      ? this.swapRequestManager.mark(command)
-      : this.swapRequestManager.unmark(command));
+    return { churchId, userId, ministryId, swapRequestId };
   }
 }

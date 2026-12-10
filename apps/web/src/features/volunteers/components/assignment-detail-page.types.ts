@@ -40,9 +40,17 @@ export interface SwapStatusProps {
 export interface SwapProgressProps {
   /** The outcome step once there is one; null while the leader decides. */
   outcome: 'kept' | 'covered' | null;
+  /** The leader looking into it, only when they share it; open requests only. */
+  lookingLeaderName?: string | null;
+}
+
+export interface ReplacingStatusProps {
+  detail: CachedAssignmentDetail;
 }
 
 export interface SwapBannerProps {
+  /** The heading's id; two banners can show at once. */
+  headingId?: string;
   tone: string;
   title: string;
   icon: LucideIcon;

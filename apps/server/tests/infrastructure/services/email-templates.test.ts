@@ -1190,14 +1190,14 @@ describe('prepareEmail — Swap request cover notices', () => {
   it.each([
     {
       locale: 'pt-BR',
-      subject: 'Você foi escalado · Louvor',
+      subject: 'Você vai substituir alguém · Louvor',
       shiftLine: 'dom 13 dez · 10:30–12:00 · Culto <Domingo> · Violão · Palco',
       message: 'Mensagem: Bem-vinda',
       action: 'Ver detalhes',
     },
     {
       locale: 'en',
-      subject: 'You were scheduled · Louvor',
+      subject: 'You are stepping in for someone · Louvor',
       shiftLine: 'Sun 13 Dec · 10:30–12:00 · Culto <Domingo> · Violão · Palco',
       message: 'Message: Bem-vinda',
       action: 'See details',

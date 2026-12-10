@@ -92,7 +92,6 @@
   "apps/web/src/features/scheduling/utils/scheduling-rules.ts": 2,
   "apps/web/src/features/scheduling/utils/shift-verdict.ts": 6,
   "apps/web/src/features/volunteer-transfer/components/volunteer-transfer-flow.tsx": 9,
-  "apps/web/src/features/volunteers/components/assignment-link.tsx": 3,
   "apps/web/src/features/volunteers/components/availability-detail-page.tsx": 2,
   "apps/web/src/features/volunteers/components/availability-detail/availability-answer-actions.tsx": 2,
   "apps/web/src/features/volunteers/components/availability-detail/availability-day-list.tsx": 4,

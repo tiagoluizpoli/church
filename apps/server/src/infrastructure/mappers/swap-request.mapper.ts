@@ -34,6 +34,7 @@ export function mapSwapRequest({ row }: MapSwapRequestInput): SwapRequest {
       lookingSince: row.lookingSince
         ? fromDate({ date: row.lookingSince })
         : undefined,
+      lookingShared: row.lookingShared,
       undoWindow:
         row.undoKey && row.undoEndsAt
           ? {

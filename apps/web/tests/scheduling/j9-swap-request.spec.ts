@@ -57,6 +57,8 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
   browser,
   page,
 }, testInfo) => {
+  // Waits out two held-Notification windows plus the shared mark steps: past the 90s default.
+  test.setTimeout(180_000);
   const journey = loadSwapRequestJourney({ testInfo });
   const { ministries, personas } = journey;
   const ministryId = ministries.worship.id;
@@ -118,6 +120,39 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
     .click();
   await expect(balloon).toBeVisible();
   await expect(balloon).toContainText(reason);
+
+  // Vou ver, then shared: the requester sees who is looking; unshared, the step is gone.
+  await balloon
+    .getByRole('button', { name: m.swap_board_mark({}, locale) })
+    .click();
+  const share = balloon.getByRole('checkbox', {
+    name: m.swap_board_mark_share({ name: first }, locale),
+  });
+  await expect(share).not.toBeChecked();
+  const progress = volunteerPage.getByRole('list', {
+    name: m.swap_progress_label({}, locale),
+  });
+  const looking = progress.getByText(
+    m.swap_progress_looking({ leader: personas.leader.name }, locale),
+  );
+  await volunteerPage.reload();
+  await expect(progress).toContainText(m.swap_progress_decision({}, locale));
+  await expect(looking).toHaveCount(0);
+  await share.click();
+  await expect(share).toBeChecked();
+  await volunteerPage.reload();
+  await expect(progress.getByRole('listitem')).toHaveText([
+    m.swap_progress_sent({}, locale),
+    m.swap_progress_looking({ leader: personas.leader.name }, locale),
+    m.swap_progress_decision({}, locale),
+  ]);
+  await share.click();
+  await expect(share).not.toBeChecked();
+  await volunteerPage.reload();
+  await expect(progress.getByRole('listitem')).toHaveText([
+    m.swap_progress_sent({}, locale),
+    m.swap_progress_decision({}, locale),
+  ]);
 
   // Trocar: the rail asks who takes the spot; Escolher leads to the confirmation.
   await balloon
@@ -222,6 +257,21 @@ test('J9 swap request: ask with a reason, alert, Manter undone, cover from the l
     ),
   });
   await expect(replacementPage).toHaveURL(/\/app\/my-schedule\/[^/]+$/);
+  // Their shift says they stepped into a swap, who arranged it and the message (#1521).
+  const stepIn = replacementPage.getByRole('region', {
+    name: m.swap_replacing_title({}, locale),
+  });
+  await expect(stepIn).toContainText(
+    m.swap_replacing_arranged({ leader: personas.leader.name }, locale),
+  );
+  await expect(stepIn).toContainText(placedMessage);
+  await expect(replacementPage.getByRole('main')).not.toContainText(
+    personas.volunteer.name,
+  );
+  await replacementPage.goto('/app/my-schedule');
+  await expect(
+    replacementPage.getByText(m.my_schedule_replacing({}, locale)).first(),
+  ).toBeVisible();
   await replacementPage.goto('/app/notifications');
   await replacementPage
     .getByRole('row')

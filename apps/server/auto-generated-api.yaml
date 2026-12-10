@@ -32744,6 +32744,8 @@ paths:
                             - upcoming
                         swapRequested:
                           type: boolean
+                        replacing:
+                          type: boolean
                         eventId:
                           type: string
                         eventTitle:
@@ -32765,6 +32767,7 @@ paths:
                         - status
                         - timingState
                         - swapRequested
+                        - replacing
                         - eventId
                         - eventTitle
                         - ministryId
@@ -32807,6 +32810,8 @@ paths:
                           - upcoming
                       swapRequested:
                         type: boolean
+                      replacing:
+                        type: boolean
                       eventId:
                         type: string
                       eventTitle:
@@ -32828,6 +32833,7 @@ paths:
                       - status
                       - timingState
                       - swapRequested
+                      - replacing
                       - eventId
                       - eventTitle
                       - ministryId
@@ -34580,6 +34586,9 @@ paths:
                         type: string
                         format: date-time
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      lookingLeaderName:
+                        nullable: true
+                        type: string
                     required:
                       - id
                       - status
@@ -34587,6 +34596,21 @@ paths:
                       - reply
                       - raisedAt
                       - keptAt
+                      - lookingLeaderName
+                    additionalProperties: false
+                  replacing:
+                    nullable: true
+                    type: object
+                    properties:
+                      arrangedByName:
+                        nullable: true
+                        type: string
+                      message:
+                        nullable: true
+                        type: string
+                    required:
+                      - arrangedByName
+                      - message
                     additionalProperties: false
                 required:
                   - assignmentId
@@ -34603,6 +34627,7 @@ paths:
                   - roster
                   - leftSchedule
                   - swapRequest
+                  - replacing
                 additionalProperties: false
         "401":
           description: Default Response
@@ -35881,6 +35906,8 @@ paths:
                           type: boolean
                         swapRequested:
                           type: boolean
+                        replacing:
+                          type: boolean
                       required:
                         - assignmentId
                         - eventId
@@ -35896,6 +35923,7 @@ paths:
                         - status
                         - cancelled
                         - swapRequested
+                        - replacing
                       additionalProperties: false
                   schedules:
                     type: array
@@ -35974,6 +36002,8 @@ paths:
                         type: boolean
                       swapRequested:
                         type: boolean
+                      replacing:
+                        type: boolean
                     required:
                       - assignmentId
                       - eventId
@@ -35989,6 +36019,7 @@ paths:
                       - status
                       - cancelled
                       - swapRequested
+                      - replacing
                     additionalProperties: false
                   options:
                     type: object
@@ -36571,10 +36602,13 @@ paths:
                                     type: string
                                     format: date-time
                                     pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                  shared:
+                                    type: boolean
                                 required:
                                   - name
                                   - isMine
                                   - since
+                                  - shared
                                 additionalProperties: false
                               earlierKeptAt:
                                 type: string
@@ -37500,11 +37534,23 @@ paths:
       summary: Mark a Swap request as being looked into by the caller
       tags:
         - swap-requests
-      description: Sets the “looking into it” mark to the caller, taking it over from
-        anyone else. Sends nothing; the Volunteer never sees it. Only the
-        Ministry’s leaders and ChurchAdmins may; anyone else, or an unknown
-        request, gets 404. 409 when the request is closed or its Shift has
-        started.
+      description: "Sets the “looking into it” mark to the caller, taking it over from
+        anyone else. `shared` shows it to the Volunteer who raised the request:
+        a fresh mark without it is unshared, a takeover keeps the current
+        choice, and clearing the mark unshares it. Sends nothing; the Volunteer
+        sees it only when shared. Only the Ministry’s leaders and ChurchAdmins
+        may; anyone else, or an unknown request, gets 404. 409 when the request
+        is closed or its Shift has started."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              nullable: true
+              type: object
+              properties:
+                shared:
+                  type: boolean
       parameters:
         - schema:
             type: string

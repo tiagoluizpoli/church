@@ -85,6 +85,8 @@ export interface SwapRequestProps {
   /** Who marked it "looking into it", and since when; kept after it closes. */
   lookingBy?: UserId;
   lookingSince?: Instant;
+  /** Whether the mark's holder shows it to the requester. */
+  lookingShared?: boolean;
   /** The undo window of the close that ended it, until that close is undone. */
   undoWindow?: UndoWindow;
   /** A cover's message to the person who took the spot. */
@@ -214,6 +216,10 @@ export class SwapRequest extends Entity<SwapRequestProps, SwapRequestId> {
 
   get lookingSince(): Instant | undefined {
     return this._props.lookingSince;
+  }
+
+  get lookingShared(): boolean {
+    return this._props.lookingShared ?? false;
   }
 
   get undoWindow(): UndoWindow | undefined {

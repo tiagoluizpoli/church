@@ -127,6 +127,12 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
       told: placed.snapshot,
       tx,
     });
+    await this.swapRequestRepository.markReplacement({
+      churchId,
+      swapRequestId: request.id,
+      assignmentId: after.id,
+      tx,
+    });
     const newcomer = await this.volunteerRepository.getById({
       churchId,
       id: after.volunteerId,

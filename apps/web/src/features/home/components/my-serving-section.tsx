@@ -221,6 +221,9 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
                       {m.my_schedule_swap_requested()}
                     </Badge>
                   ) : null}
+                  {next.replacing ? (
+                    <Badge variant="outline">{m.my_schedule_replacing()}</Badge>
+                  ) : null}
                 </p>
               </div>
             </div>
@@ -249,6 +252,14 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
                     {shift.swapRequested ? (
                       <Badge variant="secondary" className="ml-auto">
                         {m.my_schedule_swap_requested()}
+                      </Badge>
+                    ) : null}
+                    {shift.replacing ? (
+                      <Badge
+                        variant="outline"
+                        className={shift.swapRequested ? undefined : 'ml-auto'}
+                      >
+                        {m.my_schedule_replacing()}
                       </Badge>
                     ) : null}
                   </Link>

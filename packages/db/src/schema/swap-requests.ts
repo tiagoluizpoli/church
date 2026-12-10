@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -9,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { assignment } from './assignments';
 import { user } from './auth';
 import { church } from './church';
 import { role, sector, volunteer } from './core';
@@ -44,6 +46,8 @@ export const swapRequest = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    // Whether the mark's holder shows it to the requester; cleared with the mark.
+    lookingShared: boolean('looking_shared').notNull().default(false),
     // The undo window (UI: Desfazer) of the close that ended it: its held
     // Notifications' key and end. Cleared when the close is undone.
     undoKey: uuid('undo_key'),
@@ -53,6 +57,12 @@ export const swapRequest = pgTable(
     // Who took the spot when a cover put someone in; null when it was left open.
     replacementVolunteerId: uuid('replacement_volunteer_id').references(
       () => volunteer.id,
+      { onDelete: 'set null' },
+    ),
+    // The Assignment a cover put someone in with, so they see they stepped
+    // into a swap. Cleared when the cover is undone or that Assignment moves.
+    replacementAssignmentId: uuid('replacement_assignment_id').references(
+      () => assignment.id,
       { onDelete: 'set null' },
     ),
     // What undoing a cover puts back: the removed Assignment as it was and the
@@ -74,6 +84,9 @@ export const swapRequest = pgTable(
       .on(table.assignmentId)
       .where(sql`${table.status} = 'open'`),
     index('swap_request_assignment_idx').on(table.assignmentId),
+    index('swap_request_replacement_assignment_idx').on(
+      table.replacementAssignmentId,
+    ),
     check(
       'swap_request_status_check',
       sql`${table.status} IN ('open', 'covered', 'kept', 'withdrawn', 'expired')`,

@@ -317,12 +317,15 @@ export class DbVolunteerManager implements IVolunteerManager {
       events.map((event) => [event.id as string, event]),
     );
 
-    const openSwapIds = new Set<string>(
-      await this.swapRequestRepo.listOpenAssignmentIds({
-        churchId,
-        assignmentIds: allAssignments.map((assignment) => assignment.id),
-      }),
-    );
+    const assignmentIds = allAssignments.map((assignment) => assignment.id);
+    const [openSwapIds, replacingIds] = await Promise.all([
+      this.swapRequestRepo
+        .listOpenAssignmentIds({ churchId, assignmentIds })
+        .then((ids) => new Set<string>(ids)),
+      this.swapRequestRepo
+        .listReplacementAssignmentIds({ churchId, assignmentIds })
+        .then((ids) => new Set<string>(ids)),
+    ]);
     // The read is ordered by Shift start, so both lists come out earliest first.
     const upcoming: DashboardUpcomingAssignment[] = [];
     const scheduledByMonth = new Map<CalendarDay, DashboardMonthShift[]>();
@@ -426,6 +429,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         status,
         timingState,
         swapRequested: openSwapIds.has(assignment.id as string),
+        replacing: replacingIds.has(assignment.id as string),
       };
 
       upcoming.push({
@@ -573,12 +577,15 @@ export class DbVolunteerManager implements IVolunteerManager {
           a.cycleName.localeCompare(b.cycleName),
       );
 
-    const openSwapIds = new Set<string>(
-      await this.swapRequestRepo.listOpenAssignmentIds({
-        churchId,
-        assignmentIds: assignments.map((a) => a.id),
-      }),
-    );
+    const assignmentIds = assignments.map((a) => a.id);
+    const [openSwapIds, replacingIds] = await Promise.all([
+      this.swapRequestRepo
+        .listOpenAssignmentIds({ churchId, assignmentIds })
+        .then((ids) => new Set<string>(ids)),
+      this.swapRequestRepo
+        .listReplacementAssignmentIds({ churchId, assignmentIds })
+        .then((ids) => new Set<string>(ids)),
+    ]);
     const [shifts, roles, requirements] = await Promise.all([
       this.shiftRepo.listByIds({
         churchId,
@@ -644,6 +651,7 @@ export class DbVolunteerManager implements IVolunteerManager {
             shiftStart: shift.startTime,
             at: now,
           }),
+        replacing: replacingIds.has(assignment.id as string),
       };
       return item;
     });
@@ -1089,9 +1097,12 @@ export class DbVolunteerManager implements IVolunteerManager {
       .sort();
 
     // Only the raiser's own detail read reaches here, so the note is theirs to see.
-    const [latestSwapRequest, keptAt] = await Promise.all([
+    const [latestSwapRequest, keptAt, replacing] = await Promise.all([
       this.swapRequestRepo.findLatestByAssignment({ churchId, assignmentId }),
       this.swapRequestRepo.findLatestKeptAt({ churchId, assignmentId }),
+      assignment
+        ? this.swapRequestRepo.findReplacementCover({ churchId, assignmentId })
+        : null,
     ]);
 
     // Still in its undo window, the answer is not told yet: it reads as sent.
@@ -1099,6 +1110,35 @@ export class DbVolunteerManager implements IVolunteerManager {
     const untold =
       untoldUntil !== undefined &&
       compareInstants({ left: untoldUntil, right: nowInstant() }) > 0;
+
+    let swapRequest: AssignmentDetail['swapRequest'] = null;
+    if (latestSwapRequest) {
+      const status = isSwapRequestExpired({
+        status: latestSwapRequest.status,
+        shiftStart: shift.startTime,
+        at: nowInstant(),
+      })
+        ? 'expired'
+        : untold
+          ? 'open'
+          : latestSwapRequest.status;
+      // An unshared mark, or one on a closed request, never leaves the server.
+      const lookingBy =
+        status === 'open' && latestSwapRequest.lookingShared
+          ? latestSwapRequest.lookingBy
+          : undefined;
+      swapRequest = {
+        id: latestSwapRequest.id,
+        status,
+        note: latestSwapRequest.note ?? null,
+        reply: untold ? null : (latestSwapRequest.reply ?? null),
+        raisedAt: latestSwapRequest.raisedAt,
+        keptAt,
+        lookingLeaderName: lookingBy
+          ? await this.churchRepo.findUserName({ userId: lookingBy })
+          : null,
+      };
+    }
 
     return {
       assignmentId,
@@ -1116,22 +1156,11 @@ export class DbVolunteerManager implements IVolunteerManager {
       leaderName: leaderName ?? null,
       roster,
       leftSchedule: !assignment,
-      swapRequest: latestSwapRequest
+      swapRequest,
+      replacing: replacing
         ? {
-            id: latestSwapRequest.id,
-            status: isSwapRequestExpired({
-              status: latestSwapRequest.status,
-              shiftStart: shift.startTime,
-              at: nowInstant(),
-            })
-              ? 'expired'
-              : untold
-                ? 'open'
-                : latestSwapRequest.status,
-            note: latestSwapRequest.note ?? null,
-            reply: untold ? null : (latestSwapRequest.reply ?? null),
-            raisedAt: latestSwapRequest.raisedAt,
-            keptAt,
+            arrangedByName: replacing.arrangedByName,
+            message: replacing.placedMessage,
           }
         : null,
     };

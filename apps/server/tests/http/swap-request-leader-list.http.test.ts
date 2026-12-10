@@ -414,7 +414,12 @@ describe('Leader swap request read: order, mark and earlier keep', () => {
     expect(mine).toHaveLength(2);
     expect(mine[0]).toMatchObject({
       id: marked.id,
-      looking: { name: 'Ana Leader', isMine: true, since: since.toISOString() },
+      looking: {
+        name: 'Ana Leader',
+        isMine: true,
+        since: since.toISOString(),
+        shared: false,
+      },
     });
     expect(mine[0].earlierKeptAt).toBeUndefined();
     expect(mine[1].looking).toBeUndefined();
@@ -429,6 +434,7 @@ describe('Leader swap request read: order, mark and earlier keep', () => {
       name: 'Ana Leader',
       isMine: false,
       since: since.toISOString(),
+      shared: false,
     });
   });
 });

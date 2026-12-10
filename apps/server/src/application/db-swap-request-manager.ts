@@ -25,6 +25,7 @@ import type {
   ShiftStartedInput,
   UndoCoverInput,
   UndoSwapRequestCommand,
+  UnmarkSwapRequestCommand,
   WithdrawSwapRequestCommand,
 } from '../domain/contracts/application/swap-request-manager';
 import type {
@@ -752,6 +753,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     userId,
     ministryId,
     swapRequestId,
+    shared,
   }: MarkSwapRequestCommand): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
       await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
@@ -759,6 +761,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         churchId,
         swapRequestId,
         userId,
+        shared,
         tx,
       });
       if (!marked) throw new SwapRequestNotOpenError();
@@ -770,7 +773,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     userId,
     ministryId,
     swapRequestId,
-  }: MarkSwapRequestCommand): Promise<void> {
+  }: UnmarkSwapRequestCommand): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
       await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
       const open = await this.swapRequestRepo.clearOwnMarkIfOpen({

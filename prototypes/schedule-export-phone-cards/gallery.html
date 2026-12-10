@@ -1,0 +1,124 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway (#1505). render.ts fills DATA and writes index.html. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTÓTIPO · Cartões para celular no novo visual</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; background: #f3f5f8; color: #1d2a3a; }
+  header { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid #d8dee6; padding: 10px 20px; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+  header b { margin-right: 4px; }
+  .seg button { border: 1px solid #c3ccd7; background: #fff; padding: 5px 10px; cursor: pointer; font: inherit; }
+  .seg button:first-of-type { border-radius: 6px 0 0 6px; }
+  .seg button:last-of-type { border-radius: 0 6px 6px 0; }
+  .seg button + button { border-left: none; }
+  .seg button.on { background: #1f3f6b; color: #fff; border-color: #1f3f6b; }
+  main { padding: 16px 20px 60px; }
+  .note { color: #5b6878; max-width: 70em; }
+  section { background: #fff; border: 1px solid #d8dee6; border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+  h2 { font-size: 16px; margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .badge { font-size: 13px; padding: 1px 8px; border-radius: 99px; font-weight: 600; }
+  .ok { background: #dcf3e3; color: #17663a; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 4px; padding: 10px 14px; background: #fff; border: 1px solid #d8dee6; border-radius: 10px; }
+  .facts div { display: flex; flex-direction: column; } .facts dt { font-size: 12px; color: #5b6878; } .facts dd { margin: 0; font-weight: 600; }
+  .bad { background: #fde3e0; color: #a3261a; }
+  .get { margin-left: auto; display: flex; gap: 6px; }
+  .get button { font: inherit; font-size: 13px; padding: 4px 10px; min-height: 32px; border-radius: 6px; border: 1px solid #1f3f6b; background: #fff; color: #1f3f6b; cursor: pointer; }
+  .strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; align-items: flex-start; }
+  .strip figure { margin: 0; flex: none; }
+  .strip img { display: block; border: 1px solid #c9d1db; cursor: zoom-in; background: #fff; }
+  .strip figcaption { font-size: 12px; color: #5b6878; }
+  .phone .strip img { width: 300px; }
+  .phone .strip img.tall { width: auto; height: 420px; }
+  .real .strip img { width: auto; }
+  #lb { position: fixed; inset: 0; background: rgba(10,15,25,.92); display: none; overflow: auto; z-index: 5; }
+  #lb.open { display: block; }
+  #lb img { display: block; margin: 20px auto; }
+  #lb .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; justify-content: center; align-items: center; padding: 10px; background: rgba(10,15,25,.85); color: #fff; font-size: 13px; }
+  #lb .bar button { font: inherit; font-size: 18px; min-width: 52px; min-height: 44px; border-radius: 8px; border: 1px solid #fff6; background: #ffffff1a; color: #fff; }
+  #lb img { margin-bottom: 80px; }
+  @media (max-width: 700px) { header { padding: 8px 10px; gap: 8px; } main { padding: 10px 10px 40px; } .phone .strip img { width: 260px; } }
+</style>
+</head>
+<body>
+<header>
+  <span><b>PROTÓTIPO</b> Cartões para celular no novo visual (#1505)</span>
+  <span class="seg" id="ministry"></span>
+  <span class="seg" id="view"><button type="button" data-v="phone" class="on">Tamanho no chat</button><button type="button" data-v="real">Tamanho real (1080 px de largura)</button></span>
+</header>
+<main>
+  <p class="note">Os cartões para celular (a última opção de layout) no visual travado na galeria em paisagem: data + horário inteiro no topo do cartão, cada turno numa caixa igual com o seu horário, Setor › Função › nomes, cartão vermelho quando não há culto. Cada imagem tem 1080 px de largura e no máximo 1600 px de altura (o que o WhatsApp mantém). Um cartão maior que uma imagem é cortado por turno e depois por grupos de Setores; cada pedaço repete o topo do cartão com a etiqueta <b>continuação</b> (veja <b>GG + turnos</b>, domingos às 18h00, e B no GG). <b>A</b>, <b>B</b> e <b>C</b> mudam só o tamanho das letras; os <b>cartões atuais</b> ficam embaixo para comparar. <b>Tamanho no chat</b> mostra as imagens mais ou menos do tamanho de uma conversa; toque numa imagem para abrir em tamanho real e passe com ‹ ›. <b>PDF</b> abre o mesmo arquivo em PDF: uma página em pé por imagem. Março de 2026, nomes inventados, 29 mar cancelado, "Culto da Virada" no sábado 21.</p>
+  <div id="list"></div>
+</main>
+<div id="lb"><img id="lbimg" alt=""><div class="bar"><button type="button" id="prev" aria-label="Anterior">‹</button><span id="lbname"></span><button type="button" id="next" aria-label="Próxima">›</button><button type="button" id="close" aria-label="Fechar">✕</button></div></div>
+<script>
+const DATA = /*DATA*/;
+const state = { ministry: DATA.ministries[0].id, split: 'none', names: 'full', view: 'phone' };
+let flat = [];
+const seg = (id, items) => {
+  const el = document.getElementById(id);
+  if (items) el.innerHTML = items.map((x, i) => `<button type="button" data-v="${x.id}" class="${i ? '' : 'on'}" title="${x.label}">${id === 'split' ? x.label : ({ xl: 'GG', xl2: 'GG + turnos', l: 'G', m: 'M', s: 'P' })[x.id]}</button>`).join('');
+  el.onclick = (e) => {
+    const v = e.target.dataset.v; if (!v) return;
+    state[id] = v;
+    el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    draw();
+  };
+};
+seg('ministry', DATA.ministries); seg('view');
+function draw() {
+  const m = DATA.ministries.find((x) => x.id === state.ministry);
+  document.body.className = state.view;
+  flat = [];
+  document.getElementById('list').innerHTML = `<h2>${m.label}</h2><dl class="facts">${m.facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` + DATA.layouts.map((l) => {
+    const of = (split) => DATA.results.filter((x) => x.ministry === m.id && x.split === split && x.layout === l.id);
+    const pool = of(state.split).length ? of(state.split) : of('none');
+    const r = pool.find((x) => x.names === state.names) ?? pool[0];
+    const n = r.images.length;
+    const imgs = r.images.map((src, i) => {
+      flat.push(src);
+      const [w, h] = r.dims[i].split('×').map(Number);
+      return `<figure><img src="${src}" data-i="${flat.length - 1}" class="${h > w ? 'tall' : ''}" loading="lazy"><figcaption>${r.labels[i] ? `<b>${r.labels[i]}</b> · ` : ''}${i + 1}/${n} · ${r.dims[i]}</figcaption></figure>`;
+    }).join('');
+    return `<section><h2>${l.label}
+      <span class="badge ${n <= 3 ? 'ok' : 'bad'}">${n} ${n > 1 ? 'imagens' : 'imagem'}</span>
+      <span class="badge ${r.namePx >= 19.5 ? 'ok' : 'bad'}">nomes ${r.namePx} px</span>
+      ${r.names !== state.names ? '<span class="badge">só nome completo</span>' : ''}
+      ${r.split !== state.split ? '<span class="badge">um Setor só: igual a sem separar</span>' : ''}
+      ${new Set(r.labels).size > 1 ? `<span class="badge">${new Set(r.labels).size} partes</span>` : ''}
+      <span class="get" data-imgs="${r.images.join(' ')}">${canShare ? '<button type="button" data-act="share">Compartilhar todas</button>' : ''}<button type="button" data-act="download">Baixar todas</button><a href="${r.pdf}" target="_blank">PDF</a></span></h2>
+      <div class="strip">${imgs}</div></section>`;
+  }).join('');
+}
+const lb = document.getElementById('lb'), lbimg = document.getElementById('lbimg');
+let at = 0;
+const show = (i) => { at = (i + flat.length) % flat.length; lbimg.src = flat[at]; document.getElementById('lbname').textContent = `${at + 1} / ${flat.length}`; lb.classList.add('open'); lb.scrollTo(0, 0); };
+const canShare = !!navigator.canShare;
+async function getAll(srcs, act) {
+  const files = await Promise.all(srcs.map(async (src) => new File([await (await fetch(src)).blob()], src.split('/').pop().split('?')[0], { type: 'image/png' })));
+  if (act === 'share' && navigator.canShare({ files })) return navigator.share({ files }).catch(() => {});
+  for (const f of files) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    await new Promise((r) => setTimeout(r, 300)); // browsers drop rapid back-to-back downloads
+  }
+}
+document.getElementById('list').onclick = (e) => {
+  if (e.target.dataset.act) return getAll(e.target.parentElement.dataset.imgs.split(' '), e.target.dataset.act);
+  if (e.target.dataset.i) show(Number(e.target.dataset.i));
+};
+lb.onclick = (e) => { if (e.target === lb) lb.classList.remove('open'); };
+document.getElementById('prev').onclick = () => show(at - 1);
+document.getElementById('next').onclick = () => show(at + 1);
+document.getElementById('close').onclick = () => lb.classList.remove('open');
+document.onkeydown = (e) => {
+  if (!lb.classList.contains('open')) return;
+  if (e.key === 'Escape') lb.classList.remove('open');
+  if (e.key === 'ArrowRight') show(at + 1);
+  if (e.key === 'ArrowLeft') show(at - 1);
+};
+draw();
+</script>
+</body>
+</html>

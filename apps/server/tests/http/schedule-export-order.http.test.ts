@@ -251,6 +251,27 @@ function leftToRight(
     .map((word) => word.text);
 }
 
+/** The PDF's text page by page in content order, whitespace collapsed. */
+function rawPages(pdf: Buffer): string[] {
+  const dir = mkdtempSync(join(tmpdir(), 'export-order-test-'));
+  const path = join(dir, 'out.pdf');
+  writeFileSync(path, pdf);
+  return execFileSync('pdftotext', ['-raw', path, '-'], { encoding: 'utf8' })
+    .split('\f')
+    .map((page) => page.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+
+/** How many times `text` is written on the page. */
+function count(page: string, text: string): number {
+  return page.split(text).length - 1;
+}
+
+/** A PNG's size in pixels, from its IHDR chunk. */
+function pngSize(png: Buffer) {
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+}
+
 describe('Ordenar in the export data', () => {
   it('keeps date and time order by default, with no group on any service', async () => {
     await saveDomingos();
@@ -526,5 +547,93 @@ describe('Ordenar in the files', () => {
     expect(pages[0]).toMatch(/ Professor Outros TER 1 dez /);
     expect(pages[1]).toMatch(/ Professor Outros \S+ \d+ dez /);
     expect((await decemberRows('date')).join(' ')).not.toContain('Outros');
+  });
+});
+
+describe.each([
+  'wall',
+  'phone',
+] as const)('Ordenar in the card layouts (layout=%s)', (layout) => {
+  const read = (cycleId: string, query: string, page = 1) =>
+    app.inject({
+      method: 'GET',
+      url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?layout=${layout}&${query}&page=${page}`,
+      cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+    });
+
+  it("labels each group's first card with the group's name, once", async () => {
+    await saveDomingos();
+    const response = await read(fixture.octoberId, 'format=pdf&order=group');
+
+    expect(response.statusCode).toBe(200);
+    const pages = rawPages(response.rawPayload);
+    expect(pages).toHaveLength(1);
+    const [page = ''] = pages;
+    expect(page).toContain('Domingos DOM 4 out');
+    expect(page).toContain('Outros QUA 7 out');
+    expect(count(page, 'Domingos')).toBe(1);
+    expect(count(page, 'Outros')).toBe(1);
+  });
+
+  it('names no group by date', async () => {
+    await saveDomingos();
+    const [page = ''] = rawPages(
+      (await read(fixture.octoberId, 'format=pdf&order=date')).rawPayload,
+    );
+
+    expect(page).not.toContain('Domingos');
+    expect(page).not.toContain('Outros');
+  });
+
+  it('starts every image that continues a group with its label', async () => {
+    await saveDomingos();
+    // December holds no Domingos: its services are all the catch-all's.
+    await seedHugeSector({
+      fixture,
+      cycleId: fixture.decemberId,
+      days: ['2026-12-06', '2026-12-13'],
+      shifts: 1,
+      // The Mural holds five columns of names an image.
+      roles: [{ name: 'Recepção', people: layout === 'wall' ? 300 : 90 }],
+    });
+    const pages = rawPages(
+      (await read(fixture.decemberId, 'format=pdf&order=group')).rawPayload,
+    );
+
+    // Each image's number, then the card or piece it starts with: the
+    // group's label always heads it.
+    const heads = pages.map(
+      (page) =>
+        page.match(
+          /\d+ \/ \d+ (?:Outros )?DOM \d+ dez 08h00–08h59(?: continuação)?/,
+        )?.[0],
+    );
+    expect(heads).toEqual(
+      layout === 'wall'
+        ? [
+            '1 / 3 Outros DOM 6 dez 08h00–08h59',
+            '2 / 3 Outros DOM 6 dez 08h00–08h59 continuação',
+            '3 / 3 Outros DOM 13 dez 08h00–08h59 continuação',
+          ]
+        : [
+            '1 / 4 Outros DOM 6 dez 08h00–08h59',
+            '2 / 4 Outros DOM 6 dez 08h00–08h59 continuação',
+            '3 / 4 Outros DOM 13 dez 08h00–08h59',
+            '4 / 4 Outros DOM 13 dez 08h00–08h59 continuação',
+          ],
+    );
+    for (const page of pages) expect(count(page, 'Outros')).toBe(1);
+    if (layout !== 'phone') return;
+    for (let page = 1; page <= pages.length; page += 1) {
+      const png = await read(
+        fixture.decemberId,
+        'format=png&order=group',
+        page,
+      );
+      expect(png.statusCode).toBe(200);
+      const { width, height } = pngSize(png.rawPayload);
+      expect(width).toBe(1080);
+      expect(height).toBeLessThanOrEqual(1600);
+    }
   });
 });

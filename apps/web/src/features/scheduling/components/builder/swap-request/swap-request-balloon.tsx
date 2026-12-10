@@ -36,7 +36,10 @@ import { cn } from '@/lib/utils';
 /** The house form surface's breakpoint: a balloon above it, a bottom sheet below. */
 export const SWAP_BALLOON_QUERY = '(min-width: 768px)';
 
-/** Forwards every prop, so the balloon's trigger wiring (aria, ref, focus return) lands on it. */
+/**
+ * The right half of the person's split chip, inside its outline. Forwards every prop, so the
+ * balloon's trigger wiring (aria, ref, focus return) lands on it.
+ */
 function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
   const soon = useStartsIn(request);
   const { looking, volunteerName: name } = request;
@@ -52,7 +55,7 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       data-testid="swap-request-tag"
       {...props}
       className={cn(
-        'swap-request-tag meter-warning-tag-border meter-warning-tint radius-control inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap border px-1.5 py-0.5 font-medium text-foreground text-xs leading-none focus-visible:outline-2 focus-visible:outline-ring',
+        'swap-request-tag meter-warning-tint inline-flex min-h-6 grow items-center gap-1 whitespace-nowrap px-2 py-0.5 font-medium text-foreground text-xs leading-none focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
     >
@@ -165,7 +168,7 @@ function BalloonContent({ request, board }: BalloonContentProps) {
   );
 }
 
-/** The tag right after the name; above the breakpoint it anchors the request's balloon. */
+/** The tag right after the name, in the same chip; above the breakpoint it anchors the request's balloon. */
 export function SwapRequestMarker({ assignmentId }: SwapRequestMarkerProps) {
   const request = useSwapRequests().openRequestByAssignment.get(assignmentId);
   // Only a chip with an open request follows the flow: the others stay still as a balloon moves.

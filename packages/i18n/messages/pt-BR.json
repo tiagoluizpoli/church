@@ -1779,6 +1779,7 @@
   "swap_board_mark_hint": "Avise os outros líderes que você está cuidando disso. {name} não vê.",
   "swap_board_mark_hint_mine": "Os outros líderes veem que você está cuidando disso.",
   "swap_board_mark_hint_other": "{name} está vendo desde {since}.",
+  "swap_board_mark_share": "Avisar {name} que estou vendo",
   "swap_board_mark_error": "Não foi possível salvar. Tente de novo.",
   "swap_board_cover_action": "Trocar {name}",
   "swap_board_said_cannot": "Disse que não pode",

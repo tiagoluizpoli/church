@@ -1779,6 +1779,7 @@
   "swap_board_mark_hint": "Let the other leaders know you're handling it. {name} won't see this.",
   "swap_board_mark_hint_mine": "The other leaders see you're handling this.",
   "swap_board_mark_hint_other": "{name} has been looking into it since {since}.",
+  "swap_board_mark_share": "Let {name} know I'm looking into it",
   "swap_board_mark_error": "Couldn't save. Try again.",
   "swap_board_cover_action": "Replace {name}",
   "swap_board_said_cannot": "Said they can't",

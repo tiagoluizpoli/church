@@ -2033,6 +2033,7 @@ describe('Swap requests on the board', () => {
             name: 'Carlos Lima',
             isMine: false,
             since: '2026-08-01T11:00:00.000Z',
+            shared: false,
           },
         },
       ],

@@ -76,8 +76,7 @@ export function ScheduleExportFooter({
   partNames,
   isFetching,
   error,
-  formatLabel,
-  span,
+  summary,
   onDone,
 }: ScheduleExportFooterProps) {
   const named = files
@@ -98,19 +97,10 @@ export function ScheduleExportFooter({
     onDone();
   };
   const sharable = canShareFormat(format);
-  const count = named?.length ?? 0;
-  const filesLabel =
-    count === 1
-      ? m.export_files_one()
-      : m.export_files_other({ count: String(count) });
   return (
     <>
       <div className="space-y-1 text-xs sm:mr-auto sm:self-center">
-        {named ? (
-          <p data-export-summary>
-            {m.export_summary({ files: filesLabel, format: formatLabel, span })}
-          </p>
-        ) : null}
+        {summary ? <p data-export-summary>{summary}</p> : null}
         {isDraft ? (
           <p className="text-muted-foreground">{m.export_draft_notice()}</p>
         ) : null}

@@ -96,5 +96,7 @@ export function useScheduleExportFiles({
       }
     },
     enabled: enabled && previewSettled,
+    // Kept while the dialog is open, like the preview it follows.
+    staleTime: Number.POSITIVE_INFINITY,
   });
 }

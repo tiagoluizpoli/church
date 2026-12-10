@@ -67,7 +67,9 @@ beforeEach(() => {
   // The files are fetched once the preview settles.
   state.getScheduleExportPreview.mockImplementation(
     (_ministryId: string, _cycleId: string, params: { page: number }) =>
-      params.page === 1 ? Promise.resolve(new Blob(['<svg/>'])) : notFound(),
+      params.page === 1
+        ? Promise.resolve({ svg: '<svg/>', imageCount: 1 })
+        : notFound(),
   );
   state.getScheduleExportData.mockResolvedValue({
     isDraft: false,
@@ -237,7 +239,7 @@ it('narrows the export to dates inside the Cycle', async () => {
   expect(
     await within(dialog).findByText(
       m.export_summary({
-        files: m.export_files_one(),
+        files: m.export_count_pdf_one(),
         format: m.export_layout_columns(),
         span: '10/01/2027 – 20/01/2027',
       }),

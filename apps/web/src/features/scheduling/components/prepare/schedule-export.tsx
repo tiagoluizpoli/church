@@ -2,9 +2,9 @@ import { Radio } from '@base-ui/react/radio';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { now, today } from '@church/time';
-import { useQuery } from '@tanstack/react-query';
-import { ChevronDownIcon, DownloadIcon, RefreshCwIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDownIcon, DownloadIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { DatePickerField } from '@/components/date-picker-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -31,13 +31,16 @@ import type {
   ExportGroupProps,
   ExportRange,
   ExportSelectProps,
+  FileCountInput,
   FormatChoice,
   ScheduleExportProps,
 } from '@/features/scheduling/components/prepare/schedule-export.types';
 import { ScheduleExportFooter } from '@/features/scheduling/components/prepare/schedule-export-footer';
 import { ScheduleExportGroups } from '@/features/scheduling/components/prepare/schedule-export-groups';
 import {
+  EXPORT_PREVIEW_PAUSE_MS,
   namesQuery,
+  previewQueryOptions,
   ScheduleExportPreview,
   splitQuery,
 } from '@/features/scheduling/components/prepare/schedule-export-preview';
@@ -79,6 +82,31 @@ const FILES = [
   { format: 'pdf', label: m.export_file_pdf },
   { format: 'xlsx', label: m.export_file_excel },
 ] as const;
+
+/** Past this many images, the notice suggests the PDF. */
+const MANY_IMAGES = 3;
+
+/** What one Arquivo gives: "4 imagens", "1 PDF, 4 páginas" or "1 planilha". */
+function fileCount({ format, count }: FileCountInput): string | undefined {
+  if (format === 'xlsx') return m.export_count_sheet();
+  if (count === undefined) return undefined;
+  const value = { count: String(count) };
+  if (format === 'pdf') {
+    return count === 1
+      ? m.export_count_pdf_one()
+      : m.export_count_pdf_other(value);
+  }
+  return count === 1
+    ? m.export_count_images_one()
+    : m.export_count_images_other(value);
+}
+
+/** Arquivo's option: its name, then what it gives once known. */
+function fileLabel({ format, count }: FileCountInput): string {
+  const file = FILES.find((option) => option.format === format)?.label() ?? '';
+  const gives = fileCount({ format, count });
+  return gives ? m.export_file_option({ file, count: gives }) : file;
+}
 
 /** Datas: the whole Cycle (the default), from the Church's today, or Escolher. */
 const DATES: readonly ExportDates[] = ['whole', 'ahead', 'pick'];
@@ -164,7 +192,8 @@ function ExportGroup({ title, summary, folds, children }: ExportGroupProps) {
 /**
  * Exportar: the Schedule in a Layout (Datas em colunas by default, #1508, or
  * Cartões para celular) as images, one PDF of them, or an Excel workbook
- * (Arquivo), under a live preview of the file (#1244), for any Cycle with a
+ * (Arquivo), under a live preview of the file (#1244) that follows the
+ * settings after a pause and reports the image count (#1514), for any Cycle with a
  * Schedule and optionally only some of its dates (#1246). The page is only
  * reachable by the Ministry's leaders and ChurchAdmins. The export data's
  * facts drive the Rascunho, unsent-changes and same-name notices (#1245).
@@ -246,9 +275,9 @@ export function ScheduleExport({
       split: chosenSplit,
     },
   };
-  // The server renders only what the leader asked to see: the first preview
-  // on opening, then each Atualizar prévia; settings changes alone send nothing.
-  const [applied, setApplied] = useState<AppliedExport | null>(null);
+  // The server renders the settings once they rest for the pause: no request
+  // per click. The first preview starts on opening.
+  const [shown, setShown] = useState<AppliedExport | null>(null);
   // Each opening starts over at the whole Cycle, unsplit.
   const [wasOpen, setWasOpen] = useState(open);
   const opening = open && !wasOpen;
@@ -258,46 +287,89 @@ export function ScheduleExport({
       setDates('whole');
       setPicked(null);
       setSplit([]);
-      setApplied(null);
+      setShown(null);
     }
   }
-  const shown = applied ?? current;
-  // Set while rendering, so the first preview's requests start with this render.
+  const queryClient = useQueryClient();
+  const currentKey = JSON.stringify(current);
+  const changing = shown !== null && JSON.stringify(shown) !== currentKey;
   // An opening render still holds the last settings: the next one applies.
-  if (ready && !applied && !opening) setApplied(current);
-  const changing =
-    applied !== null && JSON.stringify(applied) !== JSON.stringify(current);
+  // A setting already previewed shows at once from the browser's renders.
+  if (
+    ready &&
+    !opening &&
+    (shown === null ||
+      (changing &&
+        queryClient.getQueryData(
+          previewQueryOptions(current.settings).queryKey,
+        ) !== undefined))
+  ) {
+    setShown(current);
+  }
+  const latest = useRef(current);
+  latest.current = current;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the settings
+  useEffect(() => {
+    if (!changing) return;
+    const timer = setTimeout(
+      () => setShown(latest.current),
+      EXPORT_PREVIEW_PAUSE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [currentKey, changing]);
+  // The renders are kept only while the dialog is open: the next opening
+  // reads the Schedule as it is then.
+  useEffect(() => {
+    if (open) return;
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey: [key] }) =>
+        typeof key === 'string' && key.startsWith('schedule-export-'),
+      refetchType: 'none',
+    });
+  }, [open, queryClient]);
+  const settled = shown ?? current;
   const query = {
-    ...shown.settings.range,
-    ...namesQuery({ names: shown.settings.names }),
-    ...splitQuery({ split: shown.settings.split }),
+    ...settled.settings.range,
+    ...namesQuery({ names: settled.settings.names }),
+    ...splitQuery({ split: settled.settings.split }),
   };
   const { data: exported, error: refused } = useQuery({
     queryKey: [
       'schedule-export-data',
       ministryId,
-      shown.settings.cycleId,
+      settled.settings.cycleId,
       query,
     ],
     queryFn: () =>
       Object.keys(query).length > 0
         ? exportApi.getScheduleExportData(
             ministryId,
-            shown.settings.cycleId,
+            settled.settings.cycleId,
             query,
           )
-        : exportApi.getScheduleExportData(ministryId, shown.settings.cycleId),
-    enabled: ready && applied !== null,
+        : exportApi.getScheduleExportData(ministryId, settled.settings.cycleId),
+    enabled: ready && shown !== null,
+    staleTime: Number.POSITIVE_INFINITY,
   });
   const isDraft = exported?.isDraft ?? false;
   const partNames = (exported?.parts ?? []).map((part) =>
     exportPartName({ part }),
   );
-  const isExcel = shown.choice === 'xlsx';
+  const isExcel = settled.choice === 'xlsx';
   const files = useScheduleExportFiles({
-    settings: shown.settings,
-    enabled: ready && applied !== null && online && !refused && !isExcel,
+    settings: settled.settings,
+    enabled: ready && shown !== null && online && !refused && !isExcel,
   });
+  // Excel's settings render nothing, but a count already read still shows.
+  const preview = useQuery({
+    ...previewQueryOptions(settled.settings),
+    enabled: ready && shown !== null && online && !refused && !isExcel,
+  });
+  // Only the count of the settings on screen: none while they change.
+  const imageCount =
+    changing || preview.isPlaceholderData
+      ? undefined
+      : preview.data?.imageCount;
   const workbook = useScheduleExportWorkbook({
     data: exported,
     enabled: isExcel,
@@ -309,9 +381,15 @@ export function ScheduleExport({
     to: data.cycle.endDate,
   });
   const layoutOption = LAYOUTS.find(
-    (item) => item.layout === shown.settings.layout,
+    (item) => item.layout === settled.settings.layout,
   );
-  const fileOption = FILES.find((item) => item.format === shown.choice);
+  const fileOption = FILES.find((item) => item.format === settled.choice);
+  const summaryFiles = changing
+    ? undefined
+    : fileCount({ format: settled.choice, count: imageCount });
+  const settledSpan = settled.settings.range
+    ? exportDayRange(settled.settings.range)
+    : m.export_whole_cycle({ span });
   return (
     <>
       {controlledOpen === undefined ? (
@@ -337,7 +415,7 @@ export function ScheduleExport({
         })}
         footer={
           <ScheduleExportFooter
-            format={isExcel ? 'xlsx' : shown.settings.format}
+            format={isExcel ? 'xlsx' : settled.settings.format}
             name={m.export_file_name({
               ministry: data.ministry.name,
               cycle: data.cycle.name,
@@ -350,9 +428,15 @@ export function ScheduleExport({
             partNames={partNames}
             isFetching={exportFiles.isFetching}
             error={exportFiles.error}
-            formatLabel={(isExcel ? fileOption : layoutOption)?.label() ?? ''}
-            span={
-              shown.settings.range ? exportDayRange(shown.settings.range) : span
+            summary={
+              summaryFiles
+                ? m.export_summary({
+                    files: summaryFiles,
+                    format:
+                      (isExcel ? fileOption : layoutOption)?.label() ?? '',
+                    span: settledSpan,
+                  })
+                : undefined
             }
             onDone={() => setOpen(false)}
           />
@@ -480,9 +564,7 @@ export function ScheduleExport({
             </ExportGroup>
             <ExportGroup
               title={m.export_group_send()}
-              summary={
-                FILES.find((option) => option.format === format)?.label() ?? ''
-              }
+              summary={fileLabel({ format, count: imageCount })}
               folds={isMobile}
             >
               <ExportSelect
@@ -491,7 +573,10 @@ export function ScheduleExport({
                 value={format}
                 options={FILES.map((option) => ({
                   value: option.format,
-                  label: option.label(),
+                  label: fileLabel({
+                    format: option.format,
+                    count: imageCount,
+                  }),
                 }))}
                 onChange={(value) => {
                   const option = FILES.find((item) => item.format === value);
@@ -501,23 +586,22 @@ export function ScheduleExport({
             </ExportGroup>
           </div>
           <div className="min-w-0 space-y-4">
-            {changing ? (
-              <div
-                role="status"
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
-              >
-                <p className="text-muted-foreground">
-                  {m.export_preview_outdated()}
-                </p>
-                <Button
-                  type="button"
-                  size={isMobile ? 'touch' : 'sm'}
-                  onClick={() => setApplied(current)}
-                >
-                  <RefreshCwIcon />
-                  {m.export_preview_refresh()}
-                </Button>
-              </div>
+            {format === 'png' &&
+            imageCount !== undefined &&
+            imageCount > MANY_IMAGES ? (
+              <Alert role="status">
+                <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {m.export_many_images({ count: String(imageCount) })}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size={isMobile ? 'touch' : 'sm'}
+                    onClick={() => setFormat('pdf')}
+                  >
+                    {m.export_use_pdf()}
+                  </Button>
+                </AlertDescription>
+              </Alert>
             ) : null}
             {refused ? (
               <Alert role="alert" variant="destructive">
@@ -553,7 +637,7 @@ export function ScheduleExport({
               <ScheduleExportWorkbookPreview sheets={workbook.sheets} />
             ) : (
               <ScheduleExportPreview
-                settings={shown.settings}
+                settings={settled.settings}
                 partNames={partNames}
                 outdated={changing}
               />

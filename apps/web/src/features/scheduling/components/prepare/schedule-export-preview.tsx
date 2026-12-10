@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import type {
   ExportLayout,
   ExportPage,
+  ExportPreview,
   FileQueryInput,
   PreviewPageProps,
   ReadExportPagesInput,
@@ -19,6 +20,9 @@ import type {
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { exportApi } from '@/utils/api-instances';
+
+/** How long the settings rest before the preview follows them. */
+export const EXPORT_PREVIEW_PAUSE_MS = 500;
 
 /**
  * The file, its layout and names as a query: Datas em colunas and full names,
@@ -78,8 +82,12 @@ export async function readExportPages({
   }
 }
 
-/** The preview's SVG pages: the PDF's through every part, or each part's image. */
-function readPreviewPages({
+/**
+ * The preview's SVG pages, the PDF's through every part or each part's
+ * images, and how many images the export makes. Each page reports the count,
+ * so reading stops at the last image; a split's part ends at its 404.
+ */
+async function readPreviewPages({
   ministryId,
   cycleId,
   format,
@@ -87,18 +95,40 @@ function readPreviewPages({
   names,
   range,
   split,
-}: ScheduleExportSettings): Promise<ExportPage[]> {
-  return readExportPages({
-    byPart: format !== 'pdf' && split.length > 0,
-    read: ({ page, part }) =>
-      exportApi.getScheduleExportPreview(ministryId, cycleId, {
-        ...fileQuery({ format, layout, names }),
-        page,
-        ...range,
-        ...splitQuery({ split }),
-        ...(part ? { part } : {}),
-      }),
-  });
+}: ScheduleExportSettings): Promise<ExportPreview> {
+  const byPart = format !== 'pdf' && split.length > 0;
+  const pages: ExportPage[] = [];
+  let imageCount = Number.POSITIVE_INFINITY;
+  let part = byPart ? 1 : undefined;
+  let number = 1;
+  while (pages.length < imageCount) {
+    try {
+      const preview = await exportApi.getScheduleExportPreview(
+        ministryId,
+        cycleId,
+        {
+          ...fileQuery({ format, layout, names }),
+          page: number,
+          ...range,
+          ...splitQuery({ split }),
+          ...(part ? { part } : {}),
+        },
+      );
+      imageCount = preview.imageCount;
+      pages.push({
+        blob: new Blob([preview.svg], { type: 'image/svg+xml' }),
+        part,
+        number,
+      });
+      number += 1;
+    } catch (error) {
+      // Past a part's last image: the next part starts at its first.
+      if (!part || number === 1 || !isNotFound(error)) throw error;
+      part += 1;
+      number = 1;
+    }
+  }
+  return { pages, imageCount };
 }
 
 function PreviewPage({ page, label }: PreviewPageProps) {
@@ -130,12 +160,16 @@ function PreviewPage({ page, label }: PreviewPageProps) {
   );
 }
 
-/** The preview pages of the applied settings; the dialog waits on it too. */
+/**
+ * The preview of the settled settings; the dialog waits on it too. Kept
+ * while the dialog is open, so a setting already seen needs no request.
+ */
 export function previewQueryOptions(settings: ScheduleExportSettings) {
   return queryOptions({
     queryKey: ['schedule-export-preview', settings],
     queryFn: () => readPreviewPages(settings),
     placeholderData: keepPreviousData,
+    staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
@@ -178,7 +212,7 @@ export function ScheduleExportPreview({
                 : 'space-y-3',
             )}
           >
-            {preview.data.map(({ blob, part, number }, index) => {
+            {preview.data.pages.map(({ blob, part, number }, index) => {
               const name = part ? partNames[part - 1] : null;
               const label = name
                 ? m.export_preview_part_page({

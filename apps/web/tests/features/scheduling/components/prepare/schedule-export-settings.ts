@@ -1,7 +1,8 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect } from 'vitest';
+import { EXPORT_PREVIEW_PAUSE_MS } from '@/features/scheduling/components/prepare/schedule-export-preview';
 
 interface ExportSettingInput {
   dialog: HTMLElement;
@@ -21,12 +22,12 @@ interface ExportDialogInput {
   dialog: HTMLElement;
 }
 
-/** Presses Atualizar prévia when the settings differ from the preview's. */
-export async function applyExportSettings({ dialog }: ExportDialogInput) {
-  const refresh = within(dialog).queryByRole('button', {
-    name: m.export_preview_refresh(),
-  });
-  if (refresh) await userEvent.setup().click(refresh);
+/** Waits out the pause after which the preview follows the settings. */
+export async function applyExportSettings(_input: ExportDialogInput) {
+  await act(
+    () =>
+      new Promise((resolve) => setTimeout(resolve, EXPORT_PREVIEW_PAUSE_MS)),
+  );
 }
 
 /** Picks `option` in one of the export dialog's settings and previews it. */
@@ -38,7 +39,12 @@ export async function chooseExportOption({
 }: ExportSettingInput) {
   const user = userEvent.setup();
   await user.click(exportSetting({ dialog, setting }));
-  await user.click(await screen.findByRole('option', { name: option }));
+  // Arquivo's options say what each gives after their name: "PDF · 1 PDF, 2 páginas".
+  await user.click(
+    await screen.findByRole('option', {
+      name: (name) => name === option || name.startsWith(`${option} · `),
+    }),
+  );
   if (apply) await applyExportSettings({ dialog });
 }
 

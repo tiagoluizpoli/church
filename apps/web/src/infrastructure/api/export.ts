@@ -8,6 +8,7 @@ import type {
   GetScheduleExportData200,
   GetScheduleExportDataParams,
   GetScheduleExportFileParams,
+  GetScheduleExportPreview200,
   GetScheduleExportPreviewParams
 } from './churchAPI.schemas';
 
@@ -49,7 +50,7 @@ const getScheduleExportFile = (
       );
     }
   /**
- * Page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: a page of the PDF, its pages running through every part, or image `page` of `part`. Fixed text in the locale-cookie language. 404 past the last page or part; otherwise the same access, range and errors as the data.
+ * As `svg`, page `page` of the file `format` and `layout` name, for the Cycle or its `from`/`to` days and `split`, rendered as SVG from the same template and payload as the file: a page of the PDF, its pages running through every part, or image `page` of `part`. Fixed text in the locale-cookie language. `imageCount` is how many images the export makes, every part's, as many as the PDF's pages. 404 past the last page or part; otherwise the same access, range and errors as the data.
  * @summary One SVG page of a Ministry's Schedule export
  */
 const getScheduleExportPreview = (
@@ -57,10 +58,9 @@ const getScheduleExportPreview = (
     cycleId: string,
     params: GetScheduleExportPreviewParams,
  ) => {
-      return apiClient<Blob>(
+      return apiClient<GetScheduleExportPreview200>(
       {url: `/api/v1/export/ministries/${ministryId}/cycles/${cycleId}/preview`, method: 'GET',
-        params,
-        responseType: 'blob'
+        params
     },
       );
     }

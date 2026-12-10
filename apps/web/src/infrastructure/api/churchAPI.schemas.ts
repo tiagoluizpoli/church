@@ -10627,6 +10627,17 @@ export const GetScheduleExportPreviewLayout = {
   phone: 'phone',
 } as const;
 
+export type GetScheduleExportPreview200 = {
+  /** The page as an SVG document */
+  svg: string;
+  /**
+     * The export's images: every part's, as many as the PDF's pages
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
+  imageCount: number;
+};
+
 export type GetScheduleExportPreview400 = {
   error: string;
   message: string;

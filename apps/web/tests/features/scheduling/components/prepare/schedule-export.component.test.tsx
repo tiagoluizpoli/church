@@ -9,6 +9,7 @@ import {
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScheduleExport } from '@/features/scheduling/components/prepare/schedule-export';
+import { EXPORT_PREVIEW_PAUSE_MS } from '@/features/scheduling/components/prepare/schedule-export-preview';
 import type {
   GetSchedule200,
   GetScheduleExportData200,
@@ -74,7 +75,6 @@ async function clickDownload(dialog: HTMLElement) {
 const pdf = new Blob(['%PDF'], { type: 'application/pdf' });
 const png = new Blob(['PNG'], { type: 'image/png' });
 const downloads: string[] = [];
-const svg = new Blob(['<svg/>'], { type: 'image/svg+xml' });
 const notFound = new AxiosError('Not Found', '404', undefined, undefined, {
   status: 404,
 } as never);
@@ -85,7 +85,10 @@ interface FileParams {
   page?: number;
 }
 
-/** The server's preview: two A4 pages, one per card image, `images` column images. */
+/**
+ * The server's preview: two A4 pages, one per card image, `images` column
+ * images; each page says how many images the export makes.
+ */
 function previewPages({ pdfPages = 2, cards = 2, images = 1 } = {}) {
   state.getScheduleExportPreview.mockImplementation(
     (_ministryId: string, _cycleId: string, params: FileParams) => {
@@ -96,7 +99,7 @@ function previewPages({ pdfPages = 2, cards = 2, images = 1 } = {}) {
             ? pdfPages
             : images;
       return (params.page ?? 1) <= pages
-        ? Promise.resolve(svg)
+        ? Promise.resolve({ svg: '<svg/>', imageCount: pages })
         : Promise.reject(notFound);
     },
   );
@@ -234,10 +237,8 @@ it('opens on the Schedule Cycle, Datas em colunas and Imagem, and downloads ever
   );
   // Datas em colunas is the server's default layout: the requests leave it out.
   expect(fileCalls()).toEqual(IMAGE_FILE_CALLS);
-  expect(previewCalls()).toEqual([
-    { format: 'png', page: 1 },
-    { format: 'png', page: 2 },
-  ]);
+  // The page says the export is one image: nothing is read past it.
+  expect(previewCalls()).toEqual([{ format: 'png', page: 1 }]);
   expect(URL.createObjectURL).toHaveBeenCalledWith(png);
   await waitFor(() =>
     expect(
@@ -254,12 +255,22 @@ it('lists the layouts and files, and turns Layout off for Excel', async () => {
     m.export_layout_rows(),
     m.export_layout_phone(),
   ]);
+  await waitFor(() => expect(footerSummary(dialog)).not.toBeNull());
   expect(
     await exportOptions({ dialog, setting: m.export_file_label() }),
   ).toEqual([
-    m.export_file_image(),
-    m.export_file_pdf(),
-    m.export_file_excel(),
+    m.export_file_option({
+      file: m.export_file_image(),
+      count: m.export_count_images_one(),
+    }),
+    m.export_file_option({
+      file: m.export_file_pdf(),
+      count: m.export_count_pdf_one(),
+    }),
+    m.export_file_option({
+      file: m.export_file_excel(),
+      count: m.export_count_sheet(),
+    }),
   ]);
   await chooseFile(dialog, m.export_file_excel());
 
@@ -283,10 +294,7 @@ it('offers full names by default, and first and last name for the preview, data 
     expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c'),
   );
   await waitFor(() =>
-    expect(previewCalls()).toEqual([
-      { format: 'png', page: 1 },
-      { format: 'png', page: 2 },
-    ]),
+    expect(previewCalls()).toEqual([{ format: 'png', page: 1 }]),
   );
 
   await chooseExportOption({
@@ -297,9 +305,8 @@ it('offers full names by default, and first and last name for the preview, data 
   await clickDownload(dialog);
 
   await waitFor(() =>
-    expect(previewCalls().slice(2)).toEqual([
+    expect(previewCalls().slice(1)).toEqual([
       { format: 'png', names: 'short', page: 1 },
-      { format: 'png', names: 'short', page: 2 },
     ]),
   );
   expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c', {
@@ -326,9 +333,15 @@ it('turns Nomes off for Excel and reads its data with full names', async () => {
   expect(
     exportSetting({ dialog, setting: m.export_names_label() }),
   ).toBeDisabled();
-  await waitFor(() =>
-    expect(state.getScheduleExportData).toHaveBeenLastCalledWith('m', 'c'),
+  await act(
+    () =>
+      new Promise((resolve) => setTimeout(resolve, EXPORT_PREVIEW_PAUSE_MS)),
   );
+  // The full-name data read on opening is kept in the browser: Excel asks again for nothing.
+  expect(state.getScheduleExportData.mock.calls).toEqual([
+    ['m', 'c'],
+    ['m', 'c', { names: 'short' }],
+  ]);
 });
 
 it('names a single image without a part number', async () => {
@@ -514,10 +527,10 @@ it('previews every page of the file with a link to each at full size', async () 
     expect(link).toHaveAttribute('href', 'blob:export');
     expect(link).toHaveAttribute('target', '_blank');
   }
-  expect(previewCalls()).toEqual(IMAGE_FILE_CALLS);
+  expect(previewCalls()).toEqual(IMAGE_FILE_CALLS.slice(0, 2));
 });
 
-it('sends nothing while the settings change, and previews them once on Atualizar prévia', async () => {
+it('previews the settings by itself after a pause, with no request per click', async () => {
   const dialog = await openDialog();
   await within(dialog).findAllByRole('img');
   await waitFor(() =>
@@ -525,59 +538,175 @@ it('sends nothing while the settings change, and previews them once on Atualizar
       within(dialog).getByRole('button', { name: m.export_download() }),
     ).toBeEnabled(),
   );
-  const settled = {
-    data: state.getScheduleExportData.mock.calls.length,
-    previews: previewCalls().length,
-    files: fileCalls().length,
-  };
-
-  for (const option of [m.export_file_pdf(), m.export_file_image()]) {
-    await chooseExportOption({
-      dialog,
-      setting: m.export_file_label(),
-      option,
-      apply: false,
-    });
-  }
-  await chooseLayout(dialog, m.export_layout_phone(), false);
-  await chooseLayout(dialog, m.export_layout_columns(), false);
-  await chooseExportOption({
-    dialog,
-    setting: m.export_dates_label(),
-    option: m.export_pick_dates(),
-    apply: false,
-  });
-  await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
-  expect(state.getScheduleExportData).toHaveBeenCalledTimes(settled.data);
-  expect(previewCalls()).toHaveLength(settled.previews);
-  expect(fileCalls()).toHaveLength(settled.files);
-  expect(within(dialog).getByText(m.export_preview_outdated())).toBeVisible();
-  // Dimmed, not loading: nothing is being generated until the leader asks.
   expect(
-    within(dialog).getByRole('region', { name: m.export_preview_label() }),
-  ).toHaveAttribute('aria-busy', 'false');
-  expect(within(dialog).queryByText(m.export_preview_loading())).toBeNull();
-  expect(
-    within(dialog).getByRole('button', { name: m.export_download() }),
-  ).toBeDisabled();
-
-  await applyExportSettings({ dialog });
-  expect(
-    within(dialog).queryByRole('button', { name: m.export_preview_refresh() }),
+    within(dialog).queryByRole('button', { name: /Atualizar|Refresh/ }),
   ).toBeNull();
-  const range = { from: '2027-01-01', to: '2027-01-31' };
+  const settled = previewCalls().length;
+
+  for (const name of [
+    m.export_layout_phone(),
+    m.export_layout_rows(),
+    m.export_layout_phone(),
+    m.export_layout_rows(),
+  ]) {
+    await chooseLayout(dialog, name, false);
+  }
+  await act(
+    () =>
+      new Promise((resolve) =>
+        setTimeout(resolve, EXPORT_PREVIEW_PAUSE_MS - 200),
+      ),
+  );
+  expect(previewCalls()).toHaveLength(settled);
+
   await waitFor(() =>
-    expect(previewCalls().slice(settled.previews)).toEqual([
-      { format: 'png', page: 1, ...range },
-      { format: 'png', page: 2, ...range },
+    expect(previewCalls().slice(settled)).toEqual([
+      { format: 'png', layout: 'rows', page: 1 },
     ]),
   );
-  expect(state.getScheduleExportData).toHaveBeenCalledTimes(settled.data + 1);
   expect(
     await within(dialog).findByRole('img', {
       name: m.export_preview_page({ page: '1' }),
     }),
   ).toBeVisible();
+});
+
+it('shows a setting already previewed at once, without asking the server again', async () => {
+  const dialog = await openDialog();
+  await within(dialog).findAllByRole('img');
+  await chooseLayout(dialog, m.export_layout_phone());
+  await waitFor(() =>
+    expect(within(dialog).getAllByRole('img')).toHaveLength(2),
+  );
+  const seen = {
+    previews: previewCalls().length,
+    data: state.getScheduleExportData.mock.calls.length,
+    files: fileCalls().length,
+  };
+
+  await chooseLayout(dialog, m.export_layout_columns(), false);
+
+  // At once: no pause, and the browser's render of the table, not a new one.
+  expect(within(dialog).getAllByRole('img')).toHaveLength(1);
+  await act(
+    () =>
+      new Promise((resolve) => setTimeout(resolve, EXPORT_PREVIEW_PAUSE_MS)),
+  );
+  expect(previewCalls()).toHaveLength(seen.previews);
+  expect(state.getScheduleExportData).toHaveBeenCalledTimes(seen.data);
+  expect(fileCalls()).toHaveLength(seen.files);
+});
+
+it('says what each Arquivo gives and sums it up in the footer', async () => {
+  previewPages({ images: 4, pdfPages: 4 });
+  const dialog = await openDialog();
+
+  await waitFor(() =>
+    expect(footerSummary(dialog)).toHaveTextContent(
+      m.export_summary({
+        files: m.export_count_images_other({ count: '4' }),
+        format: m.export_layout_columns(),
+        span: m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+      }),
+    ),
+  );
+  expect(
+    await exportOptions({ dialog, setting: m.export_file_label() }),
+  ).toEqual([
+    m.export_file_option({
+      file: m.export_file_image(),
+      count: m.export_count_images_other({ count: '4' }),
+    }),
+    m.export_file_option({
+      file: m.export_file_pdf(),
+      count: m.export_count_pdf_other({ count: '4' }),
+    }),
+    m.export_file_option({
+      file: m.export_file_excel(),
+      count: m.export_count_sheet(),
+    }),
+  ]);
+
+  await chooseFile(dialog, m.export_file_pdf());
+  await waitFor(() =>
+    expect(footerSummary(dialog)).toHaveTextContent(
+      m.export_summary({
+        files: m.export_count_pdf_other({ count: '4' }),
+        format: m.export_layout_columns(),
+        span: m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+      }),
+    ),
+  );
+  await chooseFile(dialog, m.export_file_excel());
+  await waitFor(() =>
+    expect(footerSummary(dialog)).toHaveTextContent(
+      m.export_summary({
+        files: m.export_count_sheet(),
+        format: m.export_file_excel(),
+        span: m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
+      }),
+    ),
+  );
+});
+
+it('counts one image and one PDF page in the singular', async () => {
+  previewPages({ images: 1, pdfPages: 1 });
+  const dialog = await openDialog();
+
+  await waitFor(() =>
+    expect(footerSummary(dialog)).toHaveTextContent(
+      m.export_count_images_one(),
+    ),
+  );
+  expect(
+    await exportOptions({ dialog, setting: m.export_file_label() }),
+  ).toContain(
+    m.export_file_option({
+      file: m.export_file_pdf(),
+      count: m.export_count_pdf_one(),
+    }),
+  );
+  expect(
+    within(dialog).queryByRole('button', { name: m.export_use_pdf() }),
+  ).toBeNull();
+});
+
+it('suggests the PDF beside the preview past 3 images, and Usar PDF switches Arquivo', async () => {
+  previewPages({ images: 3, pdfPages: 3 });
+  const dialog = await openDialog();
+  await waitFor(() =>
+    expect(footerSummary(dialog)).toHaveTextContent(
+      m.export_count_images_other({ count: '3' }),
+    ),
+  );
+  expect(
+    within(dialog).queryByText(m.export_many_images({ count: '3' })),
+  ).toBeNull();
+
+  previewPages({ images: 4, pdfPages: 4 });
+  await chooseLayout(dialog, m.export_layout_rows());
+
+  const notice = await within(dialog).findByText(
+    m.export_many_images({ count: '4' }),
+  );
+  // Beside the preview, never on its images.
+  expect(
+    within(dialog)
+      .getByRole('region', { name: m.export_preview_label() })
+      .contains(notice),
+  ).toBe(false);
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: m.export_use_pdf() }),
+  );
+
+  expect(
+    exportSetting({ dialog, setting: m.export_file_label() }),
+  ).toHaveTextContent(m.export_file_pdf());
+  await waitFor(() =>
+    expect(
+      within(dialog).queryByText(m.export_many_images({ count: '4' })),
+    ).toBeNull(),
+  );
 });
 
 it('says there is no preview and no export without a connection', async () => {
@@ -633,14 +762,14 @@ it('previews only the chosen dates', async () => {
   );
 });
 
-interface Deferred {
-  promise: Promise<Blob>;
-  resolve: (value: Blob) => void;
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
 }
 
-function deferred(): Deferred {
-  let resolve: (value: Blob) => void = () => {};
-  const promise = new Promise<Blob>((done) => {
+function deferred<T>(): Deferred<T> {
+  let resolve: (value: T) => void = () => {};
+  const promise = new Promise<T>((done) => {
     resolve = done;
   });
   return { promise, resolve };
@@ -653,8 +782,8 @@ function footerSummary(dialog: HTMLElement) {
 }
 
 it('fetches the files once the preview settles and turns Baixar on when they are ready', async () => {
-  const preview = deferred();
-  const file = deferred();
+  const preview = deferred<{ svg: string; imageCount: number }>();
+  const file = deferred<Blob>();
   state.getScheduleExportPreview.mockReturnValueOnce(preview.promise);
   state.getScheduleExportFile.mockReturnValueOnce(file.promise);
   setShare({ canShare: () => true, share: vi.fn() });
@@ -668,7 +797,7 @@ it('fetches the files once the preview settles and turns Baixar on when they are
     expect(state.getScheduleExportPreview).toHaveBeenCalled(),
   );
   expect(state.getScheduleExportFile).not.toHaveBeenCalled();
-  preview.resolve(svg);
+  preview.resolve({ svg: '<svg/>', imageCount: 1 });
   await waitFor(() => expect(fileCalls()).toEqual([IMAGE_FILE_CALLS[0]]));
   expect(download).toBeDisabled();
   expect(share).toBeDisabled();
@@ -815,16 +944,15 @@ it('says so when sharing fails', async () => {
   expect(dialog).toBeVisible();
 });
 
-it('sums up the files in the footer: count, format and span', async () => {
-  filePages({ images: 2 });
+it('sums up the export in the footer: count, layout and dates', async () => {
   const dialog = await openDialog();
 
   await waitFor(() =>
     expect(footerSummary(dialog)).toHaveTextContent(
       m.export_summary({
-        files: m.export_files_other({ count: '2' }),
+        files: m.export_count_images_one(),
         format: m.export_layout_columns(),
-        span: '01/01/2027 – 31/01/2027',
+        span: m.export_whole_cycle({ span: '01/01/2027 – 31/01/2027' }),
       }),
     ),
   );
@@ -836,13 +964,13 @@ it('sums up the files in the footer: count, format and span', async () => {
     option: m.export_pick_dates(),
     apply: false,
   });
-  // Not yet previewed: no summary of files that would not match the settings.
+  // Not yet previewed: no summary that would not match the settings.
   expect(footerSummary(dialog)).toBeNull();
   await applyExportSettings({ dialog });
   await waitFor(() =>
     expect(footerSummary(dialog)).toHaveTextContent(
       m.export_summary({
-        files: m.export_files_other({ count: '2' }),
+        files: m.export_count_images_other({ count: '2' }),
         format: m.export_layout_phone(),
         span: '01/01/2027 – 31/01/2027',
       }),

@@ -19,7 +19,13 @@ export interface ScheduleExportProps {
 /** Arquivo: a file the server renders, or the workbook built here. */
 export type FormatChoice = ExportFormat | 'xlsx';
 
-/** What the preview and the files show: the settings of the last Atualizar prévia. */
+/** What the preview and the files show: the settings once they rested for the pause. */
+export interface FileCountInput {
+  format: FormatChoice;
+  /** The export's images; undefined until the preview reports them. */
+  count: number | undefined;
+}
+
 export interface AppliedExport {
   choice: FormatChoice;
   settings: ScheduleExportSettings;

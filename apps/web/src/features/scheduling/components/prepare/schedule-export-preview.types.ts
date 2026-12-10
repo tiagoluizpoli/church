@@ -45,11 +45,11 @@ export interface ScheduleExportSettings {
 }
 
 export interface ScheduleExportPreviewProps {
-  /** The settings of the last Atualizar prévia. */
+  /** The settings once they rested for the pause. */
   settings: ScheduleExportSettings;
   /** Each part's name, in order, to label a split's table images. */
   partNames: (string | null)[];
-  /** The settings changed since: the pages are dimmed until Atualizar prévia. */
+  /** The settings changed since: the pages are dimmed until the pause ends. */
   outdated?: boolean;
 }
 
@@ -60,6 +60,13 @@ export interface ExportPage {
   part?: number;
   /** 1-based, inside its part. */
   number: number;
+}
+
+/** The preview's pages and how many images the whole export makes. */
+export interface ExportPreview {
+  pages: ExportPage[];
+  /** Every part's images, as many as the PDF's pages. */
+  imageCount: number;
 }
 
 export interface PreviewPageProps {

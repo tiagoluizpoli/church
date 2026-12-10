@@ -82,7 +82,6 @@ const WEEKS = [
 ];
 
 const ROLE = { id: 'r1', name: 'Professor' };
-const svg = new Blob(['<svg/>'], { type: 'image/svg+xml' });
 const notFound = new AxiosError('Not Found', '404', undefined, undefined, {
   status: 404,
 } as never);
@@ -140,14 +139,15 @@ beforeEach(() => {
           : EXPORT_DATA,
       ),
   );
-  // One page per table image part; two parts when split by week.
+  // One page per table image part; two parts when split by week. Each page
+  // says how many images the whole export makes: one per part.
   state.getScheduleExportPreview.mockImplementation(
     (_ministryId: string, _cycleId: string, params: ExportParams) => {
       const parts = params.split === 'week' ? 2 : 1;
       const pages = params.format === 'pdf' ? parts : 1;
       const partNumber = params.part ?? 1;
       return (params.page ?? 1) <= pages && partNumber <= parts
-        ? Promise.resolve(svg)
+        ? Promise.resolve({ svg: '<svg/>', imageCount: parts })
         : Promise.reject(notFound);
     },
   );
@@ -336,7 +336,7 @@ it('keeps the last preview in place, marked as updating, while the next one load
   await waitFor(() =>
     expect(within(preview).getAllByRole('img')).toHaveLength(1),
   );
-  const pending = Promise.withResolvers<Blob>();
+  const pending = Promise.withResolvers<{ svg: string; imageCount: number }>();
   state.getScheduleExportPreview.mockImplementation(() => pending.promise);
 
   await chooseSplits({ dialog, splits: [m.export_split_week()] });

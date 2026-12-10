@@ -23,9 +23,8 @@ export interface ScheduleExportFooterProps {
   isFetching: boolean;
   /** Why the files could not be fetched. */
   error: Error | null;
-  /** The footer summary: "1 arquivo · PDF para imprimir · <span>". */
-  formatLabel: string;
-  span: string;
+  /** "4 imagens · Datas em colunas · Ciclo inteiro · <span>", once the count is known. */
+  summary: string | undefined;
   /** The files were kept or sent. */
   onDone: () => void;
 }

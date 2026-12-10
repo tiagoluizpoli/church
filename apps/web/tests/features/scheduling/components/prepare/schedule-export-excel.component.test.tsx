@@ -186,9 +186,9 @@ const notFound = new AxiosError('Not Found', '404', undefined, undefined, {
 } as never);
 
 /** One page, then 404: how the server ends a read by page. */
-function onePage(blob: Blob) {
+function onePage(body: unknown) {
   return (_ministryId: string, _cycleId: string, params: { page?: number }) =>
-    (params.page ?? 1) <= 1 ? Promise.resolve(blob) : Promise.reject(notFound);
+    (params.page ?? 1) <= 1 ? Promise.resolve(body) : Promise.reject(notFound);
 }
 
 function withData(data: GetScheduleExportData200) {
@@ -209,7 +209,7 @@ beforeEach(() => {
   });
   withData(EXPORT_DATA);
   state.getScheduleExportPreview.mockImplementation(
-    onePage(new Blob(['<svg/>'], { type: 'image/svg+xml' })),
+    onePage({ svg: '<svg/>', imageCount: 1 }),
   );
   state.getScheduleExportFile.mockImplementation(onePage(new Blob(['pdf'])));
   Object.defineProperty(window.navigator, 'onLine', {

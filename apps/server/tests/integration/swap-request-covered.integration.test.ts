@@ -460,7 +460,7 @@ describe('closing an open swap request as covered', () => {
       });
       expect(await marked(churchId, replacement.id)).toEqual({
         listed: [replacement.id],
-        cover: { arrangedByName: 'Scheduling Admin' },
+        cover: { arrangedByName: 'Scheduling Admin', placedMessage: null },
       });
     });
 

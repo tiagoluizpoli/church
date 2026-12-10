@@ -75,6 +75,19 @@ export interface SwapRequestCoverOutcome {
   restore: SwapRequestCoverRestore;
 }
 
+/** One Assignment whose Replacement mark is read or cleared. */
+export interface ReplacementAssignmentInput {
+  churchId: ChurchId;
+  assignmentId: AssignmentId;
+  tx?: TransactionContext;
+}
+
+/** The Assignments whose Replacement marks are read. */
+export interface ListReplacementAssignmentIdsInput {
+  churchId: ChurchId;
+  assignmentIds: AssignmentId[];
+}
+
 export interface MarkSwapRequestReplacementInput
   extends FindSwapRequestByIdInput {
   /** The Assignment the cover put the Replacement in with. */
@@ -84,9 +97,9 @@ export interface MarkSwapRequestReplacementInput
 /** How a Replacement stepped into a covered request: never who asked or why. */
 export interface ReplacementCoverRow {
   /** Who covered it. */
-  arrangedByName?: string;
+  arrangedByName: string | null;
   /** The cover's message to the Replacement. */
-  placedMessage?: string;
+  placedMessage: string | null;
 }
 
 export interface ReopenUndoneSwapRequestInput extends FindSwapRequestByIdInput {
@@ -187,16 +200,16 @@ export interface SwapRequestRepository {
   ): Promise<AssignmentId[]>;
   /** Which of these Assignments a told cover put a Replacement in with. */
   listReplacementAssignmentIds(
-    input: ListOpenAssignmentIdsInput,
+    input: ListReplacementAssignmentIdsInput,
   ): Promise<AssignmentId[]>;
   /** The told cover this Assignment's Replacement stepped into, if any. */
   findReplacementCover(
-    input: FindOpenSwapRequestInput,
+    input: ReplacementAssignmentInput,
   ): Promise<ReplacementCoverRow | null>;
   /** Records the Assignment a cover put the Replacement in with. */
   markReplacement(input: MarkSwapRequestReplacementInput): Promise<void>;
   /** A moved Assignment is no longer the one a cover created: drops its mark. */
-  clearReplacement(input: FindOpenSwapRequestInput): Promise<void>;
+  clearReplacement(input: ReplacementAssignmentInput): Promise<void>;
   findById(input: FindSwapRequestByIdInput): Promise<SwapRequest | null>;
   /** Closes this request only while it is still open; false when a concurrent close won. Never deletes. */
   closeOpenById(input: CloseOpenSwapRequestByIdInput): Promise<boolean>;

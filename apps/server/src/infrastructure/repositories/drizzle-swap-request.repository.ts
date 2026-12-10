@@ -44,8 +44,10 @@ import type {
   LeaderSwapRequestRow,
   ListLeaderSwapRequestsInput,
   ListOpenAssignmentIdsInput,
+  ListReplacementAssignmentIdsInput,
   MarkSwapRequestReplacementInput,
   ReopenUndoneSwapRequestInput,
+  ReplacementAssignmentInput,
   ReplacementCoverRow,
   SetSwapRequestMarkInput,
   SwapRequestRepository,
@@ -479,7 +481,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
   async listReplacementAssignmentIds({
     churchId,
     assignmentIds,
-  }: ListOpenAssignmentIdsInput) {
+  }: ListReplacementAssignmentIdsInput) {
     if (assignmentIds.length === 0) return [];
     // list-order: the caller reads the ids into a Set
     const rows = await getClient({ db: this.db })
@@ -499,7 +501,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     churchId,
     assignmentId,
     tx,
-  }: FindOpenSwapRequestInput): Promise<ReplacementCoverRow | null> {
+  }: ReplacementAssignmentInput): Promise<ReplacementCoverRow | null> {
     const [row] = await getClient({ db: this.db, tx })
       .select({
         arrangedByName: closer.name,
@@ -516,11 +518,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       )
       .orderBy(desc(swapRequest.closedAt), desc(swapRequest.id))
       .limit(1);
-    if (!row) return null;
-    return {
-      ...(row.arrangedByName ? { arrangedByName: row.arrangedByName } : {}),
-      ...(row.placedMessage ? { placedMessage: row.placedMessage } : {}),
-    };
+    return row ?? null;
   }
 
   async markReplacement({
@@ -544,7 +542,7 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
     churchId,
     assignmentId,
     tx,
-  }: FindOpenSwapRequestInput): Promise<void> {
+  }: ReplacementAssignmentInput): Promise<void> {
     await getClient({ db: this.db, tx })
       .update(swapRequest)
       .set({ replacementAssignmentId: null })

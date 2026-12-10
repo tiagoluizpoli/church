@@ -1147,8 +1147,8 @@ export class DbVolunteerManager implements IVolunteerManager {
         : null,
       replacing: replacing
         ? {
-            arrangedByName: replacing.arrangedByName ?? null,
-            message: replacing.placedMessage ?? null,
+            arrangedByName: replacing.arrangedByName,
+            message: replacing.placedMessage,
           }
         : null,
     };

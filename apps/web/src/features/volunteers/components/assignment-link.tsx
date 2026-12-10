@@ -27,7 +27,7 @@ export function assignmentRoleLine({
   return [a.roleName, a.sectorName, ...ministry].join(' · ');
 }
 
-/** Amber marks a state that needs the Volunteer: an open Swap request. */
+/** Amber marks a swap state the Volunteer should know of: their open request, or stepping into one. */
 const attentionBadge =
   'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200';
 
@@ -55,7 +55,9 @@ export function AssignmentBadges({ assignment: a }: AssignmentInput) {
         </Badge>
       ) : null}
       {a.replacing ? (
-        <Badge variant="outline">{m.my_schedule_replacing()}</Badge>
+        <Badge variant="outline" className={attentionBadge}>
+          {m.my_schedule_replacing()}
+        </Badge>
       ) : null}
     </>
   );

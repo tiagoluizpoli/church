@@ -27,6 +27,7 @@ import type {
   AssignmentDetailPageProps,
   AssignmentViewProps,
   IntroLineInput,
+  ReplacingStatusProps,
   RosterProps,
   RosterRowProps,
   ShiftTiming,
@@ -313,7 +314,7 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
 }
 
 /** A cover put them in: who arranged it and the leader's message, never who asked or why. */
-function ReplacingStatus({ detail }: SwapStatusProps) {
+function ReplacingStatus({ detail }: ReplacingStatusProps) {
   const { replacing } = detail;
   if (!replacing || detail.leftSchedule) return null;
   const { arrangedByName: leader, message } = replacing;
@@ -452,7 +453,7 @@ function AssignmentView({
           </div>
         }
       />
-      <ReplacingStatus detail={detail} timeZone={timeZone} />
+      <ReplacingStatus detail={detail} />
       <SwapStatus detail={detail} timeZone={timeZone} />
       {canSwap ? (
         // Offline the request cannot be sent; the banner says why.

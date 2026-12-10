@@ -253,8 +253,12 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
                       <Badge variant="secondary" className="ml-auto">
                         {m.my_schedule_swap_requested()}
                       </Badge>
-                    ) : shift.replacing ? (
-                      <Badge variant="outline" className="ml-auto">
+                    ) : null}
+                    {shift.replacing ? (
+                      <Badge
+                        variant="outline"
+                        className={shift.swapRequested ? undefined : 'ml-auto'}
+                      >
                         {m.my_schedule_replacing()}
                       </Badge>
                     ) : null}

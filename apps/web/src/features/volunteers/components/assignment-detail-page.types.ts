@@ -42,6 +42,10 @@ export interface SwapProgressProps {
   outcome: 'kept' | 'covered' | null;
 }
 
+export interface ReplacingStatusProps {
+  detail: CachedAssignmentDetail;
+}
+
 export interface SwapBannerProps {
   /** The heading's id; two banners can show at once. */
   headingId?: string;

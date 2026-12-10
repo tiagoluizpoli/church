@@ -253,6 +253,7 @@ it('lists the layouts and files, and turns Layout off for Excel', async () => {
   expect(layoutTiles(dialog).map((tile) => tile.textContent)).toEqual([
     m.export_layout_columns(),
     m.export_layout_rows(),
+    m.export_layout_wall(),
     m.export_layout_phone(),
   ]);
   await waitFor(() => expect(footerSummary(dialog)).not.toBeNull());
@@ -387,6 +388,25 @@ it('downloads the Datas em linhas image in the rows layout', async () => {
     { format: 'png', layout: 'rows', page: 1 },
     { format: 'png', layout: 'rows', page: 2 },
   ]);
+});
+
+it('downloads the Mural de cartões images in the wall layout', async () => {
+  filePages({ images: 2 });
+  const dialog = await openDialog();
+  await chooseLayout(dialog, m.export_layout_wall());
+
+  await clickDownload(dialog);
+
+  const name = m.export_file_name({ ministry: 'Worship', cycle: 'Março 2027' });
+  await waitFor(() =>
+    expect(downloads).toEqual([
+      `${name} - ${m.export_file_part({ part: '1', count: '2' })}.png`,
+      `${name} - ${m.export_file_part({ part: '2', count: '2' })}.png`,
+    ]),
+  );
+  expect(fileCalls().slice(-3)).toEqual(
+    [1, 2, 3].map((page) => ({ format: 'png', layout: 'wall', page })),
+  );
 });
 
 it('downloads the whole Cycle as one PDF', async () => {

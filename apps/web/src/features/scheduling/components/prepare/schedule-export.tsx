@@ -67,6 +67,7 @@ import './schedule-export.css';
 const LAYOUTS = [
   { layout: 'columns', label: m.export_layout_columns },
   { layout: 'rows', label: m.export_layout_rows },
+  { layout: 'wall', label: m.export_layout_wall },
   { layout: 'phone', label: m.export_layout_phone },
 ] as const;
 
@@ -115,6 +116,7 @@ const DATES: readonly ExportDates[] = ['whole', 'ahead', 'pick'];
 const GLYPH_CELLS: Record<ExportLayout, readonly number[]> = {
   columns: [1, 2, 3, 4],
   rows: [1, 2, 3, 4],
+  wall: [1, 2, 3, 4, 5, 6],
   phone: [1, 2, 3],
 };
 

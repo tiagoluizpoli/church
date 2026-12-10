@@ -31,6 +31,7 @@ import { shortNames } from '@/domain/services/scheduling/schedule-export/short-n
 const TEMPLATES = {
   columns: 'schedule-columns',
   rows: 'schedule-rows',
+  wall: 'schedule-wall',
   phone: 'schedule-cards',
 } as const satisfies Record<ScheduleExportLayout, string>;
 /**
@@ -40,6 +41,7 @@ const TEMPLATES = {
 const PPI = {
   columns: (1600 * 72) / 841.89,
   rows: (1600 * 72) / 841.89,
+  wall: (1600 * 72) / 841.89,
   phone: 144,
 } as const satisfies Record<ScheduleExportLayout, number>;
 

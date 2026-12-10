@@ -15,10 +15,7 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '../dtos/error-response.dto';
-import { ministryParamsSchema } from '../dtos/id.dto';
 import {
-  scheduleExportCyclesQuerySchema,
-  scheduleExportCyclesSchema,
   scheduleExportDataSchema,
   scheduleExportFileQuerySchema,
   scheduleExportFileSchema,
@@ -91,40 +88,11 @@ export class ScheduleExportController implements FastifyController {
       resolver: this.activeChurchResolver,
       sessionGateway: this.sessionGateway,
     });
-    const authorityGuard = this.authorityGuard;
     const errors = { ...authErrorResponses, 404: errorResponseSchema };
     const rangeErrors = {
       400: errorResponseSchema,
       422: errorResponseSchema,
     };
-
-    app.get(
-      '/ministries/:ministryId/cycles',
-      {
-        schema: {
-          tags: ['export'],
-          operationId: 'listScheduleExportCycles',
-          summary: 'The Cycles a Ministry has a Schedule in',
-          description:
-            "Newest first, for the export's Cycle picker; `isCurrent` marks the one running on the Church's today. `q` keeps the Cycles where every word is found in the name, a date (DD/MM/YYYY or YYYY-MM-DD) or a month covered with its year, in the locale-cookie language, ignoring case and accents. For the Ministry's leaders and ChurchAdmins.",
-          params: ministryParamsSchema,
-          querystring: scheduleExportCyclesQuerySchema,
-          response: { 200: scheduleExportCyclesSchema, ...errors },
-        },
-      },
-      async (request, reply) => {
-        const { ministryId } = request.params;
-        await assertMinistryManagement({ authorityGuard, request, ministryId });
-        const { q } = request.query;
-        const cycles = await this.scheduleExportReader.listCycles({
-          churchId: request.churchId,
-          ministryId,
-          q,
-          locale: request.locale,
-        });
-        return reply.send({ cycles });
-      },
-    );
 
     app.get(
       '/ministries/:ministryId/cycles/:cycleId/data',

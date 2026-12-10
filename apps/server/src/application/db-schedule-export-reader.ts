@@ -1,23 +1,13 @@
-import {
-  compareCalendarDays,
-  formatMonthShort,
-  formatMonthYear,
-  now,
-  parseCalendarDay,
-  toDate,
-} from '@church/time';
+import { compareCalendarDays } from '@church/time';
 import { accentTextColor } from '../domain/church-settings';
 import type { IScheduleChangeReader } from '../domain/contracts/application/schedule-change-reader';
 import type {
   CountScheduleExportPagesInput,
   DbScheduleExportReaderDependencies,
   IScheduleExportReader,
-  ListScheduleExportCyclesInput,
-  MonthNamesInput,
   ReadScheduleExportInput,
   RenderScheduleExportFileInput,
   ScheduleExport,
-  ScheduleExportCycleOption,
   ScheduleExportLayout,
   ScheduleExportRenderContext,
   ScheduleExportRenderContextInput,
@@ -36,7 +26,6 @@ import {
   buildPart,
   splitParts,
 } from '@/domain/services/scheduling/schedule-export/schedule-export-tree';
-import { normalizeSearch } from '@/domain/services/scheduling/schedule-export/text-normalizer';
 
 const TEMPLATES = {
   columns: 'schedule-columns',
@@ -50,17 +39,6 @@ const PPI = {
   columns: (1600 * 72) / 841.89,
   phone: 144,
 } as const satisfies Record<ScheduleExportLayout, number>;
-
-/** The locale's 12 month names, long and short ("fevereiro fev"), January first. */
-function monthNames({ locale }: MonthNamesInput): string[] {
-  return Array.from({ length: 12 }, (_, index) => {
-    const month = String(index + 1).padStart(2, '0');
-    const day = parseCalendarDay({ value: `2000-${month}-01` });
-    const long = formatMonthYear({ day, locale }).replace(/ \d+$/, '');
-    const short = formatMonthShort({ day, locale });
-    return normalizeSearch({ value: `${long} ${short}` });
-  });
-}
 
 export class DbScheduleExportReader implements IScheduleExportReader {
   private readonly scheduleExportRepository: ScheduleExportRepository;
@@ -125,23 +103,6 @@ export class DbScheduleExportReader implements IScheduleExportReader {
         ? { accent: accentColor, accentText: accentTextColor({ accentColor }) }
         : {},
     };
-  }
-
-  listCycles({
-    churchId,
-    ministryId,
-    q,
-    locale,
-  }: ListScheduleExportCyclesInput): Promise<ScheduleExportCycleOption[]> {
-    return this.scheduleExportRepository.listCycles({
-      churchId,
-      ministryId,
-      words: normalizeSearch({ value: q ?? '' })
-        .split(/\s+/)
-        .filter(Boolean),
-      monthNames: monthNames({ locale }),
-      now: toDate({ instant: now() }),
-    });
   }
 
   async read(input: ReadScheduleExportInput): Promise<ScheduleExport> {

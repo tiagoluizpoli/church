@@ -3,12 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
-import {
-  parseCalendarDay,
-  parseInstant,
-  resetClock,
-  setTestClock,
-} from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@church/time';
 import {
   afterAll,
   afterEach,
@@ -20,20 +15,11 @@ import {
   vi,
 } from 'vitest';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
-import {
-  buildCycle,
-  buildEvent,
-  buildMinistryParticipation,
-} from '@/seeds/builders/scheduling';
-import {
-  resetSchedulingPhase3Db,
-  schedulingTestDb,
-} from '@/tests/scheduling-reshape/setup';
+import { resetSchedulingPhase3Db } from '@/tests/scheduling-reshape/setup';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
   type ExportPersona,
-  local,
   type ScheduleExportFixture,
   seedScheduleExport,
 } from '@/tests/test-support/schedule-export-fixture';
@@ -46,7 +32,6 @@ const mockGetSession = vi.mocked(
   (await import('@/main/di/server-auth')).auth.api.getSession,
 );
 
-const db = schedulingTestDb;
 const activeChurchResolver = { resolve: vi.fn() };
 
 let app: FastifyTypedInstance;
@@ -86,42 +71,11 @@ function signIn(persona: ExportPersona) {
   });
 }
 
-/** A Kids Schedule (one Event) in a new Cycle. */
-async function kidsCycle(name: string, startDate: string, endDate: string) {
-  const created = await buildCycle({
-    db,
-    churchId: EXPORT_CHURCH_A,
-    name,
-    state: 'sent',
-    startDate: parseCalendarDay({ value: startDate }),
-    endDate: parseCalendarDay({ value: endDate }),
-  });
-  const sunday = await buildEvent({
-    db,
-    churchId: EXPORT_CHURCH_A,
-    cycleId: created.id,
-    title: 'Culto',
-    start: local(startDate, '09:00'),
-    end: local(startDate, '12:00'),
-    status: 'scheduled',
-  });
-  await buildMinistryParticipation({
-    db,
-    churchId: EXPORT_CHURCH_A,
-    ministryId: fixture.kidsId,
-    eventId: sunday.id,
-    state: 'published',
-    eventTimeBlockIds: [],
-  });
-  return created.id;
-}
-
-function listCycles(q?: string, ministryId = fixture.kidsId) {
-  const query = q === undefined ? '' : `?q=${encodeURIComponent(q)}`;
+/** The Cycle list the export's Cycle picker read, before #1513. */
+function listCycles() {
   return app.inject({
     method: 'GET',
-    url: `/api/v1/export/ministries/${ministryId}/cycles${query}`,
-    cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+    url: `/api/v1/export/ministries/${fixture.kidsId}/cycles`,
   });
 }
 
@@ -151,71 +105,12 @@ function readRange({
 }
 
 describe('GET /export/ministries/:ministryId/cycles', () => {
-  it('lists only Cycles where the Ministry has a Schedule, newest first, marking the current one', async () => {
-    await kidsCycle('1º trimestre 2026', '2026-01-01', '2026-03-31');
+  it('is gone: the export always covers the Cycle it was opened on', async () => {
+    signIn('admin');
 
     const response = await listCycles();
 
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({
-      cycles: [
-        {
-          id: fixture.novemberId,
-          name: 'Novembro 2026',
-          startDate: '2026-11-01',
-          endDate: '2026-11-30',
-          isCurrent: true,
-        },
-        {
-          id: fixture.octoberId,
-          name: 'Outubro 2026',
-          startDate: '2026-10-01',
-          endDate: '2026-10-31',
-          isCurrent: false,
-        },
-        {
-          id: expect.any(String),
-          name: '1º trimestre 2026',
-          startDate: '2026-01-01',
-          endDate: '2026-03-31',
-          isCurrent: false,
-        },
-      ],
-    });
-  });
-
-  it('searches the name, dates and any month covered, ignoring case and accents', async () => {
-    const quarter = await kidsCycle(
-      '1º trimestre 2026',
-      '2026-01-01',
-      '2026-03-31',
-    );
-    const names = async (q: string) =>
-      (await listCycles(q))
-        .json()
-        .cycles.map((found: { id: string }) => found.id);
-
-    expect(await names('fev 2026')).toEqual([quarter]);
-    expect(await names('Março')).toEqual([quarter]);
-    expect(await names('TRIMESTRE')).toEqual([quarter]);
-    expect(await names('novémbro')).toEqual([fixture.novemberId]);
-    expect(await names('out')).toEqual([fixture.octoberId]);
-    expect(await names('15/10/2026')).toEqual([]);
-    expect(await names('01/10/2026')).toEqual([fixture.octoberId]);
-    expect(await names('2026-11-30')).toEqual([fixture.novemberId]);
-    expect(await names('fev 2027')).toEqual([]);
-    expect(await names('100%')).toEqual([]);
-  });
-
-  it('refuses a volunteer, another Ministry and another Church', async () => {
-    signIn('volunteer');
-    expect((await listCycles()).statusCode).toBe(403);
-    signIn('otherLeader');
-    expect((await listCycles()).statusCode).toBe(404);
-    signIn('admin');
-    expect(
-      (await listCycles(undefined, fixture.foreignMinistryId)).statusCode,
-    ).toBe(404);
+    expect(response.statusCode).toBe(404);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { CalendarDay, Locale } from '@church/time';
+import type { CalendarDay } from '@church/time';
 import type { ChurchId, CycleId, MinistryId } from '../../branded-ids';
 import type { IScheduleChangeReader } from './schedule-change-reader';
 import type { EventGroupRepository } from '@/domain/contracts/infrastructure/event-group.repository';
@@ -28,24 +28,6 @@ export interface ReadScheduleExportInput {
    * one. Empty or left out: one part.
    */
   split?: ScheduleExportSplit[];
-}
-
-export interface ListScheduleExportCyclesInput {
-  churchId: ChurchId;
-  ministryId: MinistryId;
-  /** Words each found in the name, a date or a month covered, ignoring case and accents. */
-  q?: string;
-  locale: Locale;
-}
-
-/** A Cycle the Ministry has a Schedule in, for the export's Cycle picker. */
-export interface ScheduleExportCycleOption {
-  id: string;
-  name: string;
-  startDate: CalendarDay;
-  endDate: CalendarDay;
-  /** The Church's today falls inside it. */
-  isCurrent: boolean;
 }
 
 /** A person serving, or an empty spot (`name: null`, drafts only). */
@@ -189,10 +171,6 @@ export type ScheduleExportRenderContext = Pick<
   'creationTimestamp' | 'logoKey' | 'inputs'
 >;
 
-export interface MonthNamesInput {
-  locale: Locale;
-}
-
 export interface DbScheduleExportReaderDependencies {
   scheduleExportRepository: ScheduleExportRepository;
   eventGroupRepository: EventGroupRepository;
@@ -220,10 +198,6 @@ export interface RenderScheduleExportFileInput
 }
 
 export interface IScheduleExportReader {
-  /** The Cycles the Ministry has a Schedule in, newest first. */
-  listCycles(
-    input: ListScheduleExportCyclesInput,
-  ): Promise<ScheduleExportCycleOption[]>;
   /**
    * Throws `ExportScheduleNotFoundError` when the Ministry has no Schedule in
    * the Cycle, `InvalidDateRangeError` when `from` is after `to` and

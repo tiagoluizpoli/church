@@ -183,7 +183,6 @@ const ROUTES = [
   ],
   ['event-group', 'GET', `/ministries/${BAD}/event-groups`, 'ministryId'],
   ['event-group', 'PUT', `/ministries/${BAD}/event-groups`, 'ministryId'],
-  ['schedule-export', 'GET', `/export/ministries/${BAD}/cycles`, 'ministryId'],
 ] as const;
 
 /**

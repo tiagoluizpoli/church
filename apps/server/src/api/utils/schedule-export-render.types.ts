@@ -42,6 +42,10 @@ export interface ScheduleExportText {
   noService: string;
   cancelled: string;
   emptySpot: string;
+  /** Tags a later piece of a card cut across images. */
+  continued: string;
+  /** Ends every piece of a cut card but its last. */
+  continuesNextImage: string;
   /** The catch-all Event group's default name. */
   catchAll: string;
   columns: ScheduleExportColumnsText;

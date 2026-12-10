@@ -77,6 +77,8 @@ function exportText({
     noService: m.export_no_service({}, { locale }),
     cancelled: m.export_block_cancelled({}, { locale }),
     emptySpot: m.export_empty_spot({}, { locale }),
+    continued: m.export_continued({}, { locale }),
+    continuesNextImage: m.export_continues_next_image({}, { locale }),
     catchAll: m.export_catch_all_default({}, { locale }),
     columns: {
       date: m.export_column_date({}, { locale }),

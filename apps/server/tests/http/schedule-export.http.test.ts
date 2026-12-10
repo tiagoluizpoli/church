@@ -25,7 +25,6 @@ import {
 } from 'vitest';
 import { AuthorityGuard } from '@/api/auth/authority-guard';
 import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
-import { scheduleExportRenderPayload } from '@/api/utils/schedule-export-render';
 import { DbAuthorityManager } from '@/application/db-authority-manager';
 import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
 import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
@@ -209,81 +208,74 @@ function readPng(request: ExportRequest = {}) {
 }
 
 interface CardsRequest extends ExportRequest {
+  split?: 'none' | 'week';
+  part?: number;
   page?: number;
 }
 
-function readCards({ page = 1, ...request }: CardsRequest = {}) {
+function readCards({
+  split = 'none',
+  part = 1,
+  page = 1,
+  ...request
+}: CardsRequest = {}) {
   return app.inject({
     method: 'GET',
-    url: `${exportUrl('file', request)}?format=png&layout=phone&page=${page}`,
+    url: `${exportUrl('file', request)}?format=png&layout=phone&split=${split}&part=${part}&page=${page}`,
     cookies: { [appConfig.localeCookieName]: request.locale ?? 'pt-BR' },
   });
 }
 
-/** Every card image, read until the 404 past the last. */
-async function readAllCards(request: ExportRequest = {}) {
+/** Every card image of a part, its file name and size, read until the 404 past the last. */
+async function readAllCards(request: Omit<CardsRequest, 'page'> = {}) {
   const images = [];
   for (let page = 1; ; page += 1) {
     const response = await readCards({ ...request, page });
     if (response.statusCode === 404) return images;
     expect(response.statusCode).toBe(200);
-    const preview = await app.inject({
-      method: 'GET',
-      url: `${exportUrl('preview', request)}?format=png&layout=phone&page=${page}`,
-    });
     images.push({
-      name: response.headers['content-disposition'],
+      name: decodeURIComponent(
+        /filename\*=UTF-8''(.*)$/.exec(
+          response.headers['content-disposition'] as string,
+        )?.[1] ?? '',
+      ),
       size: pngSize(response.rawPayload),
-      svg: preview.body,
     });
   }
 }
 
-/** Each card's header strip is the one shape in this colour. */
-const CARD_HEADER = 'fill="oklch(94.8% 0.018 -113)"';
-/** A card's frame, and the rule under each image's header. */
-const CARD_EDGE = 'stroke="oklch(88.5% 0.012 -118)"';
-
-function count(svg: string, mark: string) {
-  return svg.split(mark).length - 1;
-}
-
-interface CardPagesRequest {
-  cycleId: string;
+interface CardsPdfRequest extends ExportRequest {
   split?: 'none' | 'week';
-  part?: number;
 }
 
 /**
- * Each card image's text, one entry per image: the SVG draws glyphs as paths,
- * so this reads the cards template's PDF of the same payload, whose pages are
- * the images.
+ * The cards' PDF, one page per image: each page's size in points and its
+ * text in content order.
  */
-async function cardPagesText({
-  cycleId,
+async function readCardsPdf({
   split = 'none',
-  part = 1,
-}: CardPagesRequest) {
-  const data = (
-    await app.inject({
-      method: 'GET',
-      url: `${exportUrl('data', { cycleId })}?split=${split}`,
-    })
-  ).json();
-  const payload = scheduleExportRenderPayload({
-    data: { ...data, parts: [data.parts[part - 1]] },
-    locale: 'pt-BR',
+  ...request
+}: CardsPdfRequest = {}) {
+  const response = await app.inject({
+    method: 'GET',
+    url: `${exportUrl('file', request)}?format=pdf&layout=phone&split=${split}`,
+    cookies: { [appConfig.localeCookieName]: request.locale ?? 'pt-BR' },
   });
-  const pdf = await typstRenderer.render({
-    template: 'schedule-cards',
-    format: 'pdf',
-    payload,
-    creationTimestamp: new Date(0),
-  });
-  return poppler('pdftotext', Buffer.from(pdf))
-    .split('\f')
-    .filter((page) => page.trim())
-    .map((page) => page.replace(/\s+/g, ' '));
+  expect(response.statusCode).toBe(200);
+  expect(response.headers['content-type']).toBe('application/pdf');
+  const info = poppler('pdfinfo', response.rawPayload, { allPages: true });
+  return {
+    sizes: [
+      ...info.matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts/g),
+    ].map(([, width, height]) => ({
+      width: Number(width),
+      height: Number(height),
+    })),
+    pages: poppler('pdftotext', response.rawPayload, { raw: true })
+      .split('\f')
+      .filter((page) => page.trim())
+      .map((page) => page.replace(/\s+/g, ' ').trim()),
+  };
 }
 
 const DECEMBER_SUNDAYS = [
@@ -319,18 +311,24 @@ function pngSize(png: Buffer) {
 interface PopplerOptions {
   /** pdftotext in content order: a cell's words stay together. */
   raw?: boolean;
+  /** pdfinfo lists every page's size. */
+  allPages?: boolean;
 }
 
 function poppler(
   tool: 'pdftotext' | 'pdffonts' | 'pdfinfo',
   pdf: Buffer,
-  { raw = false }: PopplerOptions = {},
+  { raw = false, allPages = false }: PopplerOptions = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'export-test-'));
   const path = join(dir, 'out.pdf');
   writeFileSync(path, pdf);
   const args =
-    tool === 'pdftotext' ? [raw ? '-raw' : '-layout', path, '-'] : [path];
+    tool === 'pdftotext'
+      ? [raw ? '-raw' : '-layout', path, '-']
+      : allPages
+        ? ['-f', '1', '-l', '999', path]
+        : [path];
   return execFileSync(tool, args, { encoding: 'utf8' });
 }
 
@@ -927,7 +925,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     }
   });
 
-  it('downloads the cards as one 1080 px image when they fit in 1600 px', async () => {
+  it('downloads Cartões para celular as one 1080 px image when they fit in 1600 px', async () => {
     const response = await readCards();
 
     expect(response.statusCode).toBe(200);
@@ -941,126 +939,219 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect((await readCards({ page: 2 })).statusCode).toBe(404);
   });
 
-  it('cuts the cards into images at most 1600 px tall, only between cards', async () => {
-    await seedCardServices({
-      fixture,
-      cycleId: fixture.decemberId,
-      days: [...DECEMBER_SUNDAYS, '2026-12-02', '2026-12-09', '2026-12-16'],
-      shifts: 3,
-    });
+  it('draws one card per service in date order, each Shift in its box and a cancelled service red', async () => {
+    const { sizes, pages } = await readCardsPdf();
 
-    const images = await readAllCards({ cycleId: fixture.decemberId });
-
-    expect(images.map((image) => image.name)).toEqual(
-      [1, 2, 3].map(
-        (part) =>
-          `attachment; filename="Escala - Kids - Dezembro 2026 - parte ${part} de 3.png"; filename*=UTF-8''${encodeURIComponent(`Escala - Kids - Dezembro 2026 - parte ${part} de 3.png`)}`,
-      ),
-    );
-    for (const { size, svg } of images) {
-      expect(size.width).toBe(1080);
-      expect(size.height).toBeLessThanOrEqual(1600);
-      // Whole cards only: a cut card would leave a frame without its header.
-      // Each image adds the rule under its own header.
-      expect(count(svg, CARD_EDGE)).toBe(count(svg, CARD_HEADER) + 1);
-    }
-    const cards = images.map(({ svg }) => count(svg, CARD_HEADER));
-    expect(cards.reduce((sum, each) => sum + each)).toBe(7);
+    expect(sizes).toHaveLength(1);
+    expect(pages).toEqual([
+      [
+        // The shared header: the Schedule, then the dates the image shows.
+        'Kids Outubro 2026 · 01/10/2026 – 31/10/2026 dom 4 out – dom 25 out',
+        // A service's date and whole time block, then each Shift's time in
+        // its box over Sector › Role › names.
+        'DOM 4 out 09h00–12h00',
+        '09h00–10h30 Berçário Auxiliar • Ana Souza Professor • Carla Dias',
+        'Maternal Professor • Bruno Lima',
+        '10h30–12h00 Berçário Professor • Ána Souza',
+        // One Shift: no box, the time block says its time.
+        'QUA 7 out 19h30–21h00 Maternal Professor • Bruno Lima',
+        // The cancelled Event and the cancelled block: a red card each.
+        'DOM 11 out Não haverá culto',
+        'QUA 14 out Não haverá culto',
+        // A multi-day Event: its day span, its one-off title, each Shift's day.
+        'SÁB 24 out – DOM 25 out 08h00–12h00 Retiro',
+        'sáb 24 out · 08h00–12h00 Berçário Professor • Carla Dias',
+        'dom 25 out · 08h00–12h00 Berçário Professor • Carla Dias',
+      ].join(' '),
+    ]);
   });
 
-  it('cuts the cards within each Separar part, naming the part and the cut', async () => {
+  it('cuts the extra large Ministry into 1080 px images at most 1600 px tall, a PDF page each', async () => {
+    const cycleId = fixture.decemberId;
+    await seedSectorServices({
+      fixture,
+      cycleId,
+      days: [...DECEMBER_SUNDAYS, '2026-12-02', '2026-12-09'],
+      shifts: 2,
+      sectors: 16,
+      perSector: 3,
+    });
+
+    const images = await readAllCards({ cycleId });
+    const pdf = await readCardsPdf({ cycleId });
+
+    expect(images.map(({ name }) => name)).toEqual(
+      Array.from(
+        { length: 6 },
+        (_, index) =>
+          `Escala - Kids - Dezembro 2026 - parte ${index + 1} de 6.png`,
+      ),
+    );
+    expect(pdf.sizes).toHaveLength(images.length);
+    for (const [index, { size }] of images.entries()) {
+      expect(size.width).toBe(1080);
+      expect(size.height).toBeLessThanOrEqual(1600);
+      expect(pdf.sizes[index]?.width).toBe(540);
+      // 2 px a point, the PNG rounded to whole pixels.
+      expect(pdf.sizes[index]?.height).toBeCloseTo(size.height / 2, 0);
+    }
+    // One whole card an image, in date order.
+    expect(pdf.pages.map((page) => page.match(/(?:QUA|DOM) \d+ dez/g))).toEqual(
+      [
+        ['QUA 2 dez'],
+        ['DOM 6 dez'],
+        ['QUA 9 dez'],
+        ['DOM 13 dez'],
+        ['DOM 20 dez'],
+        ['DOM 27 dez'],
+      ],
+    );
+  });
+
+  it('cuts a card taller than an image by Shift, then by runs of Sectors, tagging every piece', async () => {
+    const cycleId = fixture.decemberId;
+    await seedSectorServices({
+      fixture,
+      cycleId,
+      days: ['2026-12-13'],
+      shifts: 2,
+      sectors: 4,
+      perSector: 40,
+    });
+
+    const images = await readAllCards({ cycleId });
+    const { pages } = await readCardsPdf({ cycleId });
+
+    expect(images).toHaveLength(4);
+    for (const { size } of images) {
+      expect(size).toEqual({ width: 1080, height: expect.any(Number) });
+      expect(size.height).toBeLessThanOrEqual(1600);
+    }
+    expect(
+      pages.map((page) => ({
+        head: page.includes('DOM 13 dez 08h00–09h59'),
+        shift: ['08h00–08h59', '09h00–09h59'].filter((time) =>
+          page.includes(`${time} Sala`),
+        ),
+        sectors: page.match(/Sala \d+/g),
+        continued: page.includes('continuação'),
+        goesOn: page.trim().endsWith('continua na próxima imagem →'),
+      })),
+    ).toEqual([
+      {
+        head: true,
+        shift: ['08h00–08h59'],
+        sectors: ['Sala 01', 'Sala 02', 'Sala 03'],
+        continued: false,
+        goesOn: true,
+      },
+      {
+        head: true,
+        shift: ['08h00–08h59'],
+        sectors: ['Sala 04'],
+        continued: true,
+        goesOn: true,
+      },
+      {
+        head: true,
+        shift: ['09h00–09h59'],
+        sectors: ['Sala 01', 'Sala 02', 'Sala 03'],
+        continued: true,
+        goesOn: true,
+      },
+      {
+        head: true,
+        shift: ['09h00–09h59'],
+        sectors: ['Sala 04'],
+        continued: true,
+        goesOn: false,
+      },
+    ]);
+  });
+
+  it('cuts the cards within each Separar part, each part starting a fresh image', async () => {
     const cycleId = fixture.decemberId;
     await seedCardServices({
       fixture,
       cycleId,
       days: ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'],
-      shifts: 4,
+      shifts: 12,
     });
     await seedCardServices({
       fixture,
       cycleId,
       days: ['2026-12-16'],
-      shifts: 4,
+      shifts: 12,
     });
 
     const names = [];
-    for (const [part, page] of [
-      [1, 1],
-      [1, 2],
-      [1, 3],
-      [2, 1],
-      [2, 2],
-      [3, 1],
-    ]) {
-      const response = await app.inject({
-        method: 'GET',
-        url: `${exportUrl('file', { cycleId })}?format=png&layout=phone&split=week&part=${part}&page=${page}`,
-        cookies: { [appConfig.localeCookieName]: 'pt-BR' },
-      });
-      names.push(
-        response.statusCode === 200
-          ? decodeURIComponent(
-              /filename\*=UTF-8''(.*)$/.exec(
-                response.headers['content-disposition'] as string,
-              )?.[1] ?? '',
-            )
-          : response.statusCode,
-      );
+    for (const part of [1, 2]) {
+      for (const { name } of await readAllCards({
+        cycleId,
+        split: 'week',
+        part,
+      })) {
+        names.push(name);
+      }
     }
+    expect(
+      (await readCards({ cycleId, split: 'week', part: 3 })).statusCode,
+    ).toBe(404);
 
     expect(names).toEqual([
-      'Escala - Kids - Dezembro 2026 - Semana 07–13 dez - parte 1 de 2.png',
-      'Escala - Kids - Dezembro 2026 - Semana 07–13 dez - parte 2 de 2.png',
-      404,
+      'Escala - Kids - Dezembro 2026 - Semana 07–13 dez - parte 1 de 4.png',
+      'Escala - Kids - Dezembro 2026 - Semana 07–13 dez - parte 2 de 4.png',
+      'Escala - Kids - Dezembro 2026 - Semana 07–13 dez - parte 3 de 4.png',
+      'Escala - Kids - Dezembro 2026 - Semana 07–13 dez - parte 4 de 4.png',
       'Escala - Kids - Dezembro 2026 - Semana 14–20 dez.png',
-      404,
-      404,
     ]);
   });
 
-  it('heads every card image after the first with the Schedule, its part and the draft tag', async () => {
+  it('heads every card image with the Schedule, its part, the draft tag, its dates and n / total', async () => {
     const cycleId = fixture.decemberId;
     await seedCardServices({
       fixture,
       cycleId,
       days: ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11'],
-      shifts: 4,
+      shifts: 12,
     });
-    const header = 'Escala · Kids · Dezembro 2026 · 01/12/2026 – 31/12/2026';
+    await seedCardServices({
+      fixture,
+      cycleId,
+      days: ['2026-12-16'],
+      shifts: 12,
+    });
+    const header = 'Kids Dezembro 2026 · 01/12/2026 – 31/12/2026';
 
-    const whole = await cardPagesText({ cycleId });
+    const whole = await readCardsPdf({ cycleId });
     await db
       .update(ministryParticipation)
       .set({ state: 'assigning' })
       .where(eq(ministryParticipation.ministryId, fixture.kidsId));
-    const week = await cardPagesText({ cycleId, split: 'week' });
+    const week = await readCardsPdf({ cycleId, split: 'week' });
 
-    expect(whole.length).toBeGreaterThan(1);
-    expect(week.length).toBeGreaterThan(1);
-    for (const page of whole.slice(1)) {
-      expect(page).toContain(header);
-      expect(page).not.toContain('Rascunho');
-    }
-    for (const page of week.slice(1)) {
-      expect(page).toContain(`${header} · Semana 07–13 dez Rascunho`);
-    }
-  });
-
-  it('makes a card taller than 1600 px an image of its own', async () => {
-    const cycleId = fixture.decemberId;
-    const days = (day: string) => ({ fixture, cycleId, days: [day] });
-    await seedCardServices({ ...days('2026-12-06'), shifts: 2 });
-    await seedCardServices({ ...days('2026-12-13'), shifts: 16 });
-    await seedCardServices({ ...days('2026-12-20'), shifts: 2 });
-
-    const images = await readAllCards({ cycleId });
-
-    expect(images.map(({ svg }) => count(svg, CARD_HEADER))).toEqual([1, 1, 1]);
-    expect(images.map(({ size }) => size.height > 1600)).toEqual([
-      false,
-      true,
-      false,
-    ]);
+    const heads = (pages: string[]) =>
+      pages.map((page) => page.slice(0, page.indexOf(' 08h00–19h59')));
+    const days = [
+      ['ter 8 dez', 'TER 8 dez'],
+      ['qua 9 dez', 'QUA 9 dez'],
+      ['qui 10 dez', 'QUI 10 dez'],
+      ['sex 11 dez', 'SEX 11 dez'],
+      ['qua 16 dez', 'QUA 16 dez'],
+    ];
+    // Every image: the Schedule, then its dates and n / total, then its card.
+    expect(heads(whole.pages)).toEqual(
+      days.map(
+        ([shows, card], index) => `${header} ${shows} ${index + 1} / 5 ${card}`,
+      ),
+    );
+    // A split export's PDF holds every part, each image naming its part.
+    expect(heads(week.pages)).toEqual(
+      days.map(
+        ([shows, card], index) =>
+          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${index + 1} / 5 ${card}`,
+      ),
+    );
   });
 
   it('names card images in the locale-cookie language', async () => {
@@ -1068,7 +1159,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       fixture,
       cycleId: fixture.decemberId,
       days: DECEMBER_SUNDAYS,
-      shifts: 4,
+      shifts: 12,
     });
 
     const response = await readCards({
@@ -1078,28 +1169,18 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     });
 
     expect(response.headers['content-disposition']).toContain(
-      'filename="Schedule - Kids - Dezembro 2026 - part 2 of 2.png"',
+      'filename="Schedule - Kids - Dezembro 2026 - part 2 of 4.png"',
     );
   });
 
   it('previews each card image as an SVG page 540pt wide', async () => {
-    const pages = await readAllCards();
-
-    expect(pages).toHaveLength(1);
-    expect(svgSize(pages[0]?.svg ?? '').width).toBe(540);
-    expect(count(pages[0]?.svg ?? '', CARD_HEADER)).toBe(OCTOBER_EVENTS.length);
-  });
-
-  it('makes the PDF in the chosen layout, its pages the images', async () => {
-    const response = await app.inject({
+    const preview = await app.inject({
       method: 'GET',
-      url: `${exportUrl('file')}?format=pdf&layout=phone`,
+      url: `${exportUrl('preview')}?format=png&layout=phone&page=1`,
     });
 
-    expect(response.headers['content-type']).toBe('application/pdf');
-    expect(poppler('pdfinfo', response.rawPayload)).toMatch(
-      /Page size:\s+540 x /,
-    );
+    expect(preview.statusCode).toBe(200);
+    expect(svgSize(preview.body).width).toBe(540);
   });
 
   it('refuses the layouts that do not render yet', async () => {

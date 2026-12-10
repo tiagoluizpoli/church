@@ -2603,6 +2603,8 @@
   "export_no_service": "Não haverá culto",
   "export_block_cancelled": "Cancelado",
   "export_empty_spot": "Vaga",
+  "export_continued": "continuação",
+  "export_continues_next_image": "continua na próxima imagem →",
   "export_draft": "Rascunho",
   "export_single_role_and_sector": "Todos servem como {role} em {sector}",
   "export_single_role": "Todos servem como {role}",

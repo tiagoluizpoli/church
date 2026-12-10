@@ -5,6 +5,11 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import type {
+  ErrorFallbackProps,
+  ReconnectingFallbackProps,
+  RetryRouteInput,
+} from './route-fallbacks.types';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   FallbackPanel,
@@ -20,18 +25,9 @@ import { reportCrash } from '@/shared/utils/error-reporting';
 import { isOutageError } from '@/shared/utils/outage';
 import { watchReadiness } from '@/shared/utils/readiness';
 
-interface RetryRouteInput {
-  router: ReturnType<typeof useRouter>;
-}
-
 function retryRoute({ router }: RetryRouteInput): Promise<void> {
   resetEntryGate({ queryClient: router.options.context.queryClient });
   return router.invalidate();
-}
-
-interface ErrorFallbackProps {
-  error: Error;
-  fullScreen: boolean;
 }
 
 function ErrorFallback({ error, fullScreen }: ErrorFallbackProps) {
@@ -100,10 +96,6 @@ function ErrorFallback({ error, fullScreen }: ErrorFallbackProps) {
 }
 
 /** The shell's own call failed because the server is down: wait for readiness, then re-run the guards to land on the requested page. */
-interface ReconnectingFallbackProps {
-  error: Error;
-}
-
 function ReconnectingFallback({ error }: ReconnectingFallbackProps) {
   const router = useRouter();
 

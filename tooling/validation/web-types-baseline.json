@@ -109,7 +109,6 @@
   "apps/web/src/lib/primitive.ts": 2,
   "apps/web/src/main.tsx": 2,
   "apps/web/src/shared/components/caller-capabilities-scope.tsx": 2,
-  "apps/web/src/shared/components/route-fallbacks.tsx": 3,
   "apps/web/src/shared/components/timezone-provider.tsx": 2,
   "apps/web/src/shared/hooks/use-caller-capabilities.ts": 2,
   "apps/web/src/shared/hooks/use-debounced-search.ts": 2,

@@ -4,7 +4,7 @@ import type { GetScheduleExportData200PartsItemPathItemKind } from '@/infrastruc
 export type ExportFormat = 'pdf' | 'png';
 
 /** Layout: how the images and the PDF's pages look. */
-export type ExportLayout = 'columns' | 'phone';
+export type ExportLayout = 'columns' | 'wall' | 'phone';
 
 export interface FileQueryInput {
   format: ExportFormat;

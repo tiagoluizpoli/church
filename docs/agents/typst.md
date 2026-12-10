@@ -186,7 +186,10 @@ Official docs, fetched on demand. These cover everything the export uses:
   again. A label adds height and is counted, but never forces a new image.
   Datas em colunas draws a band row in its repeating `table.header`, one
   cell per run spanning its columns, a run after the first set off by the
-  Sector edge.
+  Sector edge. Mural de cartões and Cartões para celular put the label above
+  the group's first card and above the first card or piece of an image that
+  continues a group; it is drawn with that card, so it moves with it, and a
+  card or piece is cut and placed with its label's height counted.
 - **Vertical time labels** use `rotate(-90deg, reflow: true, …)`.
 - **No letter-spacing (`tracking`) on words people search for.** Extraction
   then splits them ("ESCAL A").

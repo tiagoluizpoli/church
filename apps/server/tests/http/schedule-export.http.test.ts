@@ -1306,6 +1306,28 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
     expect(cards.json().imageCount).toBe(1);
   });
 
+  it.each([
+    'columns',
+    'rows',
+    'wall',
+    'phone',
+  ] as const)('reports as many images in %s as its PDF has pages', async (layout) => {
+    const pdf = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file')}?format=pdf&layout=${layout}`,
+    });
+    const pages = Number(
+      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', pdf.rawPayload))?.[1],
+    );
+    const preview = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('preview')}?format=png&layout=${layout}&page=1`,
+    });
+
+    expect(pages).toBeGreaterThan(0);
+    expect(preview.json().imageCount).toBe(pages);
+  });
+
   it('previews an image as the same A4 landscape page as the PDF', async () => {
     const pdf = svgSize((await readPreview()).json().svg);
     const image = svgSize((await readPreview({ format: 'png' })).json().svg);

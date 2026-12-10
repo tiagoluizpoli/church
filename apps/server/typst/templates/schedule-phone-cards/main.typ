@@ -84,10 +84,6 @@
     if sits.len() == 0 { continue }
     let sample = day(sits.first().day) + " – " + day(sits.last().endDay)
     let avail = max-height - height(header-bar(pn, sample, 99, 99)) - gap
-    // Ordered by group, a card may sit under its group's label: the label
-    // goes before the group's first card and at the top of an image that
-    // continues the group, and moves with the card it heads.
-    let labelled(s, c) = stack(spacing: 3pt, group-label(s.group), c)
     // A card too tall for an image is cut (`cut-card`); every piece is
     // measured with both tags and its label, so it fits wherever it lands.
     let pieces(s) = {
@@ -103,7 +99,7 @@
     let used = 0pt
     for s in sits {
       for (k, piece) in pieces(s).enumerate() {
-        let item(fresh) = if s.group != none and ((s.group-start and k == 0) or fresh) { labelled(s, piece) } else { piece }
+        let item(fresh) = if has-label(s, k == 0, fresh) { labelled(s, piece) } else { piece }
         let c = item(current.cards.len() == 0)
         let h = height(c)
         if current.cards.len() > 0 and used + gap + h > avail {

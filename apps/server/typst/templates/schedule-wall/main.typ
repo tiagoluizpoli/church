@@ -64,12 +64,8 @@
 }
 
 #let height(c) = measure(block(width: col-width, c)).height
-// Ordered by group, a card may sit under its group's label: the label goes
-// before the group's first card and at the top of an image that continues
-// the group, and moves with the card it heads. What it adds to a card.
-#let label-gap = 3pt
+// What a group's label (`labelled`) adds to the card it heads.
 #let label-height(s) = if s.group == none { 0pt } else { height(group-label(s.group)) + label-gap }
-#let labelled(s, c) = stack(spacing: label-gap, group-label(s.group), c)
 // A piece the card goes on from ends with either tag, by where the next
 // piece lands: measured with the taller, it fits whichever it gets.
 #let tagged-height(s, only, later, last) = if last { height(card(s, only: only, later: later)) } else {
@@ -145,7 +141,7 @@
         let x = items.at(k)
         let more = if x.last { none } else if on.at(str(k + 1)) == n { t.continuesNextColumn } else { t.continuesNextImage }
         let c = draw(x, more)
-        if x.s.group != none and ((x.s.group-start and not x.later) or k == top) { labelled(x.s, c) } else { c }
+        if has-label(x.s, not x.later, k == top) { labelled(x.s, c) } else { c }
       }))))))
   }
 }

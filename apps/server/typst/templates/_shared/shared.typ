@@ -146,6 +146,12 @@
 #let group-name(g) = if g.name != none { g.name } else { t.catchAll }
 // Group labels stay quiet: small, the shared muted ink, no fill.
 #let group-label(g) = text(size: 7pt, weight: "bold", fill: mfg, group-name(g))
+// Ordered by group, a card sits under its group's label when it is the
+// first piece of its group's first service or tops an image; the label moves
+// with the card it heads.
+#let label-gap = 3pt
+#let labelled(s, c) = stack(spacing: label-gap, group-label(s.group), c)
+#let has-label(s, first-piece, tops-image) = s.group != none and ((s.group-start and first-piece) or tops-image)
 // Consecutive services in runs of one Event group: `(group:, from:, count:)`.
 // A run starts at the first service and wherever a group starts, so a run
 // in progress at the top of a table or image is named there too. No runs

@@ -101,20 +101,27 @@ Official docs, fetched on demand. These cover everything the export uses:
     strip that does not count. The next table follows on the same page
     when it fits.
   - `#set table.cell(breakable: false)`: a page ends only between Role
-    rows. Each Role row names its Sector, so a Sector may continue on the
-    next page.
+    rows. Down the left, each Sector is named once, in a tinted cell spanning
+    its Role rows (`rowspan`, `breakable: true`), with a Role cell in each
+    row. A Sector may continue on the next page: each Role row carries a
+    `metadata((table:, line:)) <sector-line>` mark, and the table reads on
+    which page each row landed to start a new Sector cell there, so every
+    page names its Sectors. The two columns are as wide as their longest
+    name, up to a cap past which a name wraps.
   - `table.header(repeat: true, …)` repeats the date header. A cancelled
     service writes "Não haverá culto" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
   - A Role row taller than a whole image is cut between names into rows that
     each fit an image (measured as rows of the same table). Each repeats the
-    Sector and Role, a later one with "continuação"; the date header repeats
+    Role, a later one with "continuação", beside its Sector's cell; the date header repeats
     on every image.
 - **Datas em linhas break rules** (`schedule-rows`):
   - Services down the left, at most 5 columns a table: the Sectors, or a
     part's Roles when it holds one Sector (a split by Sector, a one-Sector
-    Ministry). Each group of 5 runs through every date before the next
+    Ministry). Role columns are grouped under their Sector: the Sector named
+    once in a header cell spanning its Role columns, the Roles in a header
+    row under it; the whole header repeats on every page. Each group of 5 runs through every date before the next
     group starts; the next table follows on the same page when it fits.
   - A service's date cell spans its Shift rows (`rowspan`) and
     `#set table.cell(breakable: false)` keeps it whole, so a page ends only

@@ -85,7 +85,7 @@ function dryRun(): DryRunResult {
 
 beforeEach(() => {
   repoDir = mkdtempSync(join(tmpdir(), 'affected-turbo-test-'));
-  git(['init', '--quiet', '-b', 'develop']);
+  git(['init', '--quiet', '-b', 'develop-modules']);
   git(['config', 'user.email', 'test@example.com']);
   git(['config', 'user.name', 'Test']);
   writeTurbo(JSON.stringify(BASE_TURBO));
@@ -141,7 +141,7 @@ describe('a turbo.json change that reaches beyond one package', () => {
   });
 
   it('selects every workspace when the base has no turbo.json', () => {
-    git(['checkout', '--quiet', 'develop']);
+    git(['checkout', '--quiet', 'develop-modules']);
     git(['rm', '--quiet', 'turbo.json']);
     git(['commit', '--quiet', '-m', 'chore: no turbo.json']);
     git(['checkout', '--quiet', '-B', 'feature/x']);

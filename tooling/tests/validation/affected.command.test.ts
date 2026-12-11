@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
  * Exercises the real CLI at its dry-run seam against representative
  * temporary Git histories (#286's Testing Decisions), proving the default
  * local base-ref resolution (merge base with the branch's configured
- * `validateBase`, else `develop`, not its tip),
+ * `validateBase`, else `develop-modules`, not its tip),
  * uncommitted-state inclusion, and journey-mapping selection all work
  * against actual `git` plumbing rather than a mocked diff.
  */
@@ -76,7 +76,7 @@ function runAffected({ args = [] }: RunAffectedInput = {}): RunAffectedResult {
 
 beforeEach(() => {
   repoDir = mkdtempSync(join(tmpdir(), 'affected-command-test-'));
-  git(['init', '--quiet', '-b', 'develop']);
+  git(['init', '--quiet', '-b', 'develop-modules']);
   git(['config', 'user.email', 'test@example.com']);
   git(['config', 'user.name', 'Test']);
   writeRepoFile('apps/web/src/App.tsx');
@@ -144,7 +144,7 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
     expect(plan.workspaceNames).toContain('@church/web');
   });
 
-  it('honors an explicit --base override instead of the default develop merge base', () => {
+  it('honors an explicit --base override instead of the default develop-modules merge base', () => {
     git(['branch', 'release-target']);
     writeRepoFile('apps/web/src/routes/dashboard.tsx');
     commitAll('feat: dashboard route');
@@ -154,8 +154,8 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
     expect(stderr).toContain('Base ref: release-target');
   });
 
-  it('diffs a ticket branch against its configured integration branch, not develop', () => {
-    git(['checkout', '--quiet', '-b', 'spec/9-integration', 'develop']);
+  it('diffs a ticket branch against its configured integration branch, not develop-modules', () => {
+    git(['checkout', '--quiet', '-b', 'spec/9-integration', 'develop-modules']);
     writeRepoFile('apps/web/src/earlier-ticket.ts');
     commitAll('feat: earlier ticket');
     git(['checkout', '--quiet', 'feature/x']);
@@ -174,12 +174,12 @@ describe('affected.ts --dry-run against a temporary Git history', () => {
     git(['branch', 'spec/9-integration']);
     git(['config', 'branch.feature/x.validateBase', 'spec/9-integration']);
 
-    const { stderr } = runAffected({ args: ['--base', 'develop'] });
+    const { stderr } = runAffected({ args: ['--base', 'develop-modules'] });
 
-    expect(stderr).toContain('Base ref: develop');
+    expect(stderr).toContain('Base ref: develop-modules');
   });
 
-  it('fails instead of falling back to develop when the configured base is missing', () => {
+  it('fails instead of falling back to develop-modules when the configured base is missing', () => {
     git(['config', 'branch.feature/x.validateBase', 'spec/9-deleted']);
 
     const result = Bun.spawnSync(['bun', SCRIPT_PATH, '--dry-run'], {
@@ -261,7 +261,7 @@ describe('Journey-Impact trailer on the branch’s own commits', () => {
   });
 
   it('is not borrowed from the configured validate base', () => {
-    git(['checkout', '--quiet', '-b', 'spec/9-integration', 'develop']);
+    git(['checkout', '--quiet', '-b', 'spec/9-integration', 'develop-modules']);
     writeRepoFile('apps/web/src/earlier.ts');
     commitAll('refactor: earlier\n\nJourney-Impact: none - lower branch');
     git(['checkout', '--quiet', '-b', 'feature/stacked']);

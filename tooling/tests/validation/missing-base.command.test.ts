@@ -87,7 +87,7 @@ beforeEach(() => {
   mkdirSync(bin);
   writeFileSync(join(repo, '.gitignore'), '.bin/\n');
   stubGh({ script: 'exit 1' });
-  git('init', '-q', '-b', 'develop');
+  git('init', '-q', '-b', 'develop-modules');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
   commitFile({
@@ -104,7 +104,7 @@ afterEach(() => {
 
 describe('constitution-version-guard.ts with a missing base', () => {
   it('fails, naming the fix, when no base ref resolves', () => {
-    git('branch', '-m', 'develop', 'main');
+    git('branch', '-m', 'develop-modules', 'main');
 
     const result = run({ args: [CONSTITUTION] });
 
@@ -133,7 +133,7 @@ describe('constitution-version-guard.ts with a missing base', () => {
     expect(result.stderr).toContain(FIX);
   });
 
-  it('fails instead of falling back to develop when the configured validate base is missing', () => {
+  it('fails instead of falling back to develop-modules when the configured validate base is missing', () => {
     git('config', 'branch.feature/x.validateBase', 'spec/9-gone');
 
     const result = run({ args: [CONSTITUTION] });
@@ -149,7 +149,7 @@ describe('constitution-version-guard.ts with a missing base', () => {
 describe('affected.ts with a missing base', () => {
   it('fails, naming the fix, when no base ref resolves', () => {
     commitFile({ message: 'feat: a', path: 'apps/web/src/App.tsx' });
-    git('branch', '-m', 'develop', 'main');
+    git('branch', '-m', 'develop-modules', 'main');
 
     const result = run({ args: [AFFECTED, '--dry-run'] });
 
@@ -186,7 +186,7 @@ describe('affected.ts with a missing base', () => {
 
   it('fails, naming the fix, in a shallow clone whose base commit was not fetched', () => {
     commitFile({ message: 'feat: a', path: 'apps/web/src/App.tsx' });
-    git('checkout', '-q', 'develop');
+    git('checkout', '-q', 'develop-modules');
     commitFile({ message: 'chore: develop moves', path: 'develop.txt' });
     git('checkout', '-q', 'feature/x');
     const clone = join(repo, '.bin', 'shallow');
@@ -209,19 +209,19 @@ describe('affected.ts with a missing base', () => {
         '--depth',
         '1',
         'origin',
-        'develop:refs/remotes/origin/develop',
+        'develop-modules:refs/remotes/origin/develop-modules',
       ],
       { cwd: clone },
     );
 
     const result = run({
-      args: [AFFECTED, '--dry-run', '--base', 'origin/develop'],
+      args: [AFFECTED, '--dry-run', '--base', 'origin/develop-modules'],
       cwd: clone,
     });
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain(
-      'Base "origin/develop" shares no history with HEAD',
+      'Base "origin/develop-modules" shares no history with HEAD',
     );
     expect(result.stderr).toContain(FIX);
   });

@@ -5,7 +5,7 @@ import { type Runner, type RunResult, SSH_FAILED, shellQuote } from './runner';
  * The read-only probes of `hosts:check`. Each gets the machine and its
  * runner and returns pass, warn or fail, with the fix for anything that
  * isn't a pass. A probe never fetches, pulls, writes or starts anything:
- * git runs with `--no-optional-locks`, and `develop` is compared with what
+ * git runs with `--no-optional-locks`, and `develop-modules` is compared with what
  * `git ls-remote` says origin holds.
  */
 
@@ -164,8 +164,11 @@ const clone: Probe = {
   },
 };
 
-const DEVELOP = 'refs/heads/develop';
-const PULL = 'run git pull on develop in the clone';
+// The branch workers start from: develop-modules during the modules effort,
+// changed back to develop at the landing (#1534).
+const BRANCH = 'develop-modules';
+const DEVELOP = `refs/heads/${BRANCH}`;
+const PULL = `run git pull on ${BRANCH} in the clone`;
 
 interface ShaInput {
   context: ProbeContext;
@@ -224,14 +227,14 @@ function plural({ count, noun }: PluralInput): string {
 }
 
 const develop: Probe = {
-  check: 'develop',
+  check: BRANCH,
   async run(context) {
     const local = await revParse({ context, ref: DEVELOP });
     if (local === undefined) {
       return {
         status: 'fail',
-        message: 'the clone has no develop branch',
-        fix: 'create it from origin: git switch develop',
+        message: `the clone has no ${BRANCH} branch`,
+        fix: `create it from origin: git switch ${BRANCH}`,
       };
     }
     const listed = await gitInClone({
@@ -242,12 +245,12 @@ const develop: Probe = {
     if (listed.status !== 0 || !upstream) {
       return {
         status: 'warn',
-        message: `could not read develop on origin: ${lastLine({ result: listed })}`,
-        fix: "check the clone's access to origin (git ls-remote origin develop)",
+        message: `could not read ${BRANCH} on origin: ${lastLine({ result: listed })}`,
+        fix: `check the clone's access to origin (git ls-remote origin ${BRANCH})`,
       };
     }
     if (local === upstream)
-      return { status: 'pass', message: 'matches origin/develop' };
+      return { status: 'pass', message: `matches origin/${BRANCH}` };
 
     const known = await gitInClone({
       context,
@@ -256,8 +259,7 @@ const develop: Probe = {
     if (known.status !== 0) {
       return {
         status: 'warn',
-        message:
-          'develop is behind origin/develop, which has commits not fetched yet',
+        message: `${BRANCH} is behind origin/${BRANCH}, which has commits not fetched yet`,
         fix: PULL,
       };
     }
@@ -268,7 +270,7 @@ const develop: Probe = {
       });
       return {
         status: 'warn',
-        message: `develop is ${plural({ count, noun: 'commit' })} behind origin/develop`,
+        message: `${BRANCH} is ${plural({ count, noun: 'commit' })} behind origin/${BRANCH}`,
         fix: PULL,
       };
     }
@@ -279,14 +281,14 @@ const develop: Probe = {
       });
       return {
         status: 'warn',
-        message: `develop is ${plural({ count, noun: 'commit' })} ahead of origin/develop`,
-        fix: 'push those commits, or reset develop to origin/develop',
+        message: `${BRANCH} is ${plural({ count, noun: 'commit' })} ahead of origin/${BRANCH}`,
+        fix: `push those commits, or reset ${BRANCH} to origin/${BRANCH}`,
       };
     }
     return {
       status: 'warn',
-      message: 'develop has diverged from origin/develop',
-      fix: 'reconcile develop with origin/develop before workers branch from it',
+      message: `${BRANCH} has diverged from origin/${BRANCH}`,
+      fix: `reconcile ${BRANCH} with origin/${BRANCH} before workers branch from it`,
     };
   },
 };
@@ -405,7 +407,8 @@ const gh: Probe = {
   },
 };
 
-const DEFAULT_BRANCH = 'develop';
+// develop-modules during the modules effort, changed back to develop at the landing (#1534).
+const DEFAULT_BRANCH = BRANCH;
 
 // `wt config state default-branch get` caches what it detects in the git
 // config, so the probe reads that config entry itself.

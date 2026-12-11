@@ -35,7 +35,7 @@ const TOOLCHAIN_PASS = [
   `  pass  bun: ${BUN_PIN} matches the repository's pin`,
   '  pass  mise: 2026.9.0 is available',
   '  pass  gh: logged in',
-  '  pass  worktrunk: default branch is develop',
+  '  pass  worktrunk: default branch is develop-modules',
 ];
 /** The services and load lines of a local-mode machine whose fakes all pass. */
 const SERVICES_PASS = [
@@ -74,11 +74,14 @@ interface CloneInput {
   name: string;
 }
 
-/** A church clone of `origin` in the sandbox, on `develop`, as worktrunk sets it up. */
+/** A church clone of `origin` in the sandbox, on `develop-modules`, as worktrunk sets it up. */
 function cloneChurch({ name }: CloneInput): string {
   const path = join(sandbox, name);
-  execFileSync('git', ['clone', '-q', '-b', 'develop', origin, path]);
-  git({ cwd: path, args: ['config', 'worktrunk.default-branch', 'develop'] });
+  execFileSync('git', ['clone', '-q', '-b', 'develop-modules', origin, path]);
+  git({
+    cwd: path,
+    args: ['config', 'worktrunk.default-branch', 'develop-modules'],
+  });
   return path;
 }
 
@@ -305,13 +308,20 @@ beforeEach(() => {
   fake({ name: 'uptime', script: FAKE_UPTIME });
 
   const seed = join(sandbox, 'seed');
-  execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origin]);
-  execFileSync('git', ['init', '-q', '-b', 'develop', seed]);
+  execFileSync('git', [
+    'init',
+    '-q',
+    '--bare',
+    '-b',
+    'develop-modules',
+    origin,
+  ]);
+  execFileSync('git', ['init', '-q', '-b', 'develop-modules', seed]);
   writeFileSync(join(seed, 'package.json'), '{ "name": "church" }\n');
   git({ cwd: seed, args: ['add', 'package.json'] });
   commit({ cwd: seed, message: 'init' });
   git({ cwd: seed, args: ['remote', 'add', 'origin', origin] });
-  git({ cwd: seed, args: ['push', '-q', 'origin', 'develop'] });
+  git({ cwd: seed, args: ['push', '-q', 'origin', 'develop-modules'] });
   local = cloneChurch({ name: 'local' });
 });
 
@@ -339,7 +349,7 @@ describe('hosts:check', () => {
         'this machine (here)',
         '  pass  reachable: checked here, without ssh',
         '  pass  clone: <sandbox>/local is a church clone',
-        '  pass  develop: matches origin/develop',
+        '  pass  develop-modules: matches origin/develop-modules',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -374,7 +384,7 @@ describe('hosts:check', () => {
         'this machine (here)',
         '  pass  reachable: checked here, without ssh',
         '  pass  clone: <sandbox>/local is a church clone',
-        '  pass  develop: matches origin/develop',
+        '  pass  develop-modules: matches origin/develop-modules',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -383,7 +393,7 @@ describe('hosts:check', () => {
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
         '  pass  clone: <sandbox>/remote is a church clone',
-        '  pass  develop: matches origin/develop',
+        '  pass  develop-modules: matches origin/develop-modules',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -399,7 +409,7 @@ describe('hosts:check', () => {
     expect(targets.every((target) => target === 'tester@machine-a')).toBe(true);
   });
 
-  it('warns on a dirty working tree and on develop behind origin/develop, saying to pull', () => {
+  it('warns on a dirty working tree and on develop-modules behind origin/develop-modules, saying to pull', () => {
     const remote = cloneChurch({ name: 'remote' });
     writeFileSync(join(local, 'notes.txt'), 'draft\n');
     writeFileSync(
@@ -409,7 +419,7 @@ describe('hosts:check', () => {
     const upstream = cloneChurch({ name: 'upstream' });
     commit({ cwd: upstream, message: 'one' });
     commit({ cwd: upstream, message: 'two' });
-    git({ cwd: upstream, args: ['push', '-q', 'origin', 'develop'] });
+    git({ cwd: upstream, args: ['push', '-q', 'origin', 'develop-modules'] });
     // The remote clone fetched origin but never pulled; this one never fetched.
     git({ cwd: remote, args: ['fetch', '-q', 'origin'] });
     writeHosts({
@@ -427,7 +437,7 @@ describe('hosts:check', () => {
         'this machine (here)',
         '  pass  reachable: checked here, without ssh',
         '  pass  clone: <sandbox>/local is a church clone',
-        '  warn  develop: develop is behind origin/develop, which has commits not fetched yet; fix: run git pull on develop in the clone',
+        '  warn  develop-modules: develop-modules is behind origin/develop-modules, which has commits not fetched yet; fix: run git pull on develop-modules in the clone',
         '  warn  working tree: 2 uncommitted changes; fix: commit or stash them in <sandbox>/local',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -436,7 +446,7 @@ describe('hosts:check', () => {
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
         '  pass  clone: <sandbox>/remote is a church clone',
-        '  warn  develop: develop is 2 commits behind origin/develop; fix: run git pull on develop in the clone',
+        '  warn  develop-modules: develop-modules is 2 commits behind origin/develop-modules; fix: run git pull on develop-modules in the clone',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -451,7 +461,7 @@ describe('hosts:check', () => {
 
   it('fails a clone path that is missing or not a church clone', () => {
     const other = join(sandbox, 'other');
-    execFileSync('git', ['init', '-q', '-b', 'develop', other]);
+    execFileSync('git', ['init', '-q', '-b', 'develop-modules', other]);
     writeFileSync(
       join(other, 'package.json'),
       '{ "name": "something-else" }\n',
@@ -474,7 +484,7 @@ describe('hosts:check', () => {
         'this machine (here)',
         '  pass  reachable: checked here, without ssh',
         '  pass  clone: <sandbox>/local is a church clone',
-        '  pass  develop: matches origin/develop',
+        '  pass  develop-modules: matches origin/develop-modules',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -602,7 +612,7 @@ describe('hosts:check', () => {
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
         '  pass  clone: <sandbox>/remote is a church clone',
-        '  pass  develop: matches origin/develop',
+        '  pass  develop-modules: matches origin/develop-modules',
         '  pass  working tree: clean',
         ...TOOLCHAIN_PASS,
         ...SERVICES_PASS,
@@ -668,12 +678,12 @@ describe('hosts:check', () => {
         'machine-a (tester@machine-a)',
         '  pass  reachable: connected over ssh',
         '  pass  clone: <sandbox>/remote is a church clone',
-        '  pass  develop: matches origin/develop',
+        '  pass  develop-modules: matches origin/develop-modules',
         '  pass  working tree: clean',
         `  fail  bun: 1.0.0, but the repository pins ${BUN_PIN}; fix: run mise install in <sandbox>/remote`,
         '  pass  mise: 2026.9.0 is available',
         '  pass  gh: logged in',
-        '  pass  worktrunk: default branch is develop',
+        '  pass  worktrunk: default branch is develop-modules',
         ...SERVICES_PASS,
         loadPass({ workerCap: 2 }),
         '  verdict: not ready',
@@ -747,7 +757,7 @@ describe('hosts:check', () => {
     );
   });
 
-  it('fails a worktrunk default branch other than develop, or none, without setting it', () => {
+  it('fails a worktrunk default branch other than develop-modules, or none, without setting it', () => {
     const remote = cloneChurch({ name: 'remote' });
     git({ cwd: remote, args: ['config', 'worktrunk.default-branch', 'main'] });
     git({
@@ -764,10 +774,10 @@ describe('hosts:check', () => {
 
     expect(result.status).toBe(1);
     const lines = result.stdout.split('\n');
-    const fix = 'fix: wt config state default-branch set develop, in';
+    const fix = 'fix: wt config state default-branch set develop-modules, in';
     expect([lines[8], lines[21]]).toEqual([
       `  fail  worktrunk: no default branch is set, so worktrunk would detect one; ${fix} <sandbox>/local`,
-      `  fail  worktrunk: default branch is main, not develop; ${fix} <sandbox>/remote`,
+      `  fail  worktrunk: default branch is main, not develop-modules; ${fix} <sandbox>/remote`,
     ]);
     expect(
       spawnSync('git', ['config', 'worktrunk.default-branch'], { cwd: local })

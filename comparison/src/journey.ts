@@ -27,6 +27,22 @@ export interface StepContext {
   open(appPath: string): Promise<void>;
   /** Signs in as a persona over the API (as the journey's start does). */
   signIn(persona: string): Promise<void>;
+  /**
+   * Calls this side's API with the page's cookies (setup a leaf needs, such
+   * as an invitation): `{ method, path: '/api/v1/…', body }`. Throws unless
+   * the answer is 2xx; returns its JSON.
+   */
+  api(request: {
+    method: string;
+    path: string;
+    body?: unknown;
+  }): Promise<Record<string, unknown>>;
+  /**
+   * Reads this side's journey database (`$1` placeholders): only what the
+   * app never shows, such as a password reset link's token. Build state
+   * through the UI or `api`, never by writing here.
+   */
+  query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
 }
 
 export interface Step {

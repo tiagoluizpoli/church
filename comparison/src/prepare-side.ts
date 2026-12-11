@@ -273,6 +273,12 @@ export interface StartServerInput {
   databaseUrl: string;
   /** Another port than the worktree's own (a journey's server, #1564). */
   port?: number;
+  /**
+   * A journey's server keeps its mail in memory (`DEV_EMAIL_SENDER=capture`),
+   * so a journey can read back a verification code over the debug route and
+   * nothing reaches the shared Mailpit.
+   */
+  captureEmail?: boolean;
 }
 
 /** Starts the side's API from source against a database; returns its group leader. */
@@ -281,6 +287,7 @@ export function startServer({
   log,
   databaseUrl: databaseUrlValue,
   port,
+  captureEmail = false,
 }: StartServerInput): number {
   return startDetached(
     [
@@ -303,6 +310,7 @@ export function startServer({
       // Varlock never overrides a variable already in the environment.
       DATABASE_URL: databaseUrlValue,
       ...(port ? { PORT: String(port) } : {}),
+      ...(captureEmail ? { DEV_EMAIL_SENDER: 'capture' } : {}),
     },
   );
 }

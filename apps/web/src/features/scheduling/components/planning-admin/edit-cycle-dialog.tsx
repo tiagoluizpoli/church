@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
+import { announceStateConflict } from './announce-state-conflict';
 import {
   CycleFormDialog,
   type CycleFormSubmitInput,
@@ -45,6 +46,7 @@ export function EditCycleDialog({
       await adminApi.updateCycle(id, values);
     } catch (error) {
       // A refusal may come from a state this page has not seen yet.
+      announceStateConflict({ error });
       await refresh();
       throw error;
     }

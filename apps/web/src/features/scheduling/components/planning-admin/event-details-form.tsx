@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { announceStateConflict } from './announce-state-conflict';
 import { EventBlockPublicFields } from './event-block-public-fields';
 import {
   type EventEditorBlock,
@@ -85,6 +86,7 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
       const refusal = toEventSaveRefusal({ error: failure });
       setError(refusal.message);
       if (refusal.stateConflict) {
+        announceStateConflict({ error: failure });
         await queryClient.invalidateQueries({
           queryKey: ['cycle-details', cycleId],
         });

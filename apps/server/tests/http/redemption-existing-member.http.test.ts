@@ -508,7 +508,10 @@ describe('Existing-member Ministry Invitation HTTP boundary', () => {
         }),
       });
 
-      expect(response.json()).toMatchObject({ kind: 'full-success' });
+      expect(response.json()).toMatchObject({
+        kind: 'full-success',
+        churchId: fixture.churchA.id,
+      });
       expect(await activeChurchOf(cookie)).toBe(fixture.churchA.id);
       expect(
         await testDb

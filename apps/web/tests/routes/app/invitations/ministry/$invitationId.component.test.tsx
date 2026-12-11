@@ -479,14 +479,23 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeNull();
   });
 
-  it('on accept, continues to Home with the destination Church active', async () => {
+  it("on accept, lands on Home of the invitation's Church, made active even when another one was (#1574)", async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
+    getActiveChurchStatus.mockResolvedValue(
+      resolvedActiveChurchStatus({ churchId: 'church-2' }),
+    );
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
     acceptMinistryInvitation.mockResolvedValue({
       kind: 'full-success',
       volunteerId: 'volunteer-1',
+      churchId: 'church-1',
     });
-    listActiveChurchOptions.mockResolvedValue({ churches: [CHURCH_OPTION] });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        CHURCH_OPTION,
+        { ...CHURCH_OPTION, churchId: 'church-2', name: 'Other' },
+      ],
+    });
     selectActiveChurch.mockResolvedValue({ churchId: 'church-1' });
 
     const { router } = renderRoute({
@@ -506,7 +515,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(router.state.location.search).toMatchObject({
       joinedMinistry: 'Care',
     });
-    expect(selectActiveChurch).not.toHaveBeenCalled();
+    expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
   });
 
   it('on the cross-Church split, renders the Volunteer Transfer flow naming both Churches', async () => {

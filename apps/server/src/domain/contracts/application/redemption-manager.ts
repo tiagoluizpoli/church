@@ -215,6 +215,8 @@ export interface AcceptExistingMemberInput {
 export interface ExistingMemberRedemptionSuccess {
   kind: 'full-success';
   volunteerId: VolunteerId;
+  /** The invitation's Church, for the web to land on (#1574). */
+  churchId: ChurchId;
 }
 
 /** The offer changed since review; nothing was granted. Review it again. */

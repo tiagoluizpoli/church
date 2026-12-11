@@ -13345,6 +13345,7 @@ export type AcceptMinistryInvitationBody = {
 export type AcceptMinistryInvitation200 = {
   kind: 'full-success';
   volunteerId: string;
+  churchId: string;
 } | {
   kind: 'offer-changed';
 } | {

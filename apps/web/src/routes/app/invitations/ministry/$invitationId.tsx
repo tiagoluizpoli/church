@@ -125,7 +125,9 @@ function MinistryInvitationContent({
         outcome.kind === 'full-success' &&
         statusQuery.data?.kind === 'redeemable'
       ) {
+        // The invitation's Church, even when another one was active (#1574).
         await continueToChurch({
+          churchId: outcome.churchId,
           homeSearch: { joinedMinistry: statusQuery.data.ministryName },
         });
         return;

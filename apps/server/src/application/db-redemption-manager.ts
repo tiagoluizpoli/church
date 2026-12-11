@@ -667,7 +667,8 @@ export class DbRedemptionManager implements IRedemptionManager {
           tx,
         }),
       );
-      if (accepted.kind === 'full-success') return accepted;
+      if (accepted.kind === 'full-success')
+        return { ...accepted, churchId: ministryInvitation.churchId };
       return this.churchOnlyOutcome({
         sourceChurchId: accepted.sourceChurchId,
         destinationChurchId: ministryInvitation.churchId,

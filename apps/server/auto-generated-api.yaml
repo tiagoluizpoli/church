@@ -31245,9 +31245,12 @@ paths:
                           - full-success
                       volunteerId:
                         type: string
+                      churchId:
+                        type: string
                     required:
                       - kind
                       - volunteerId
+                      - churchId
                     additionalProperties: false
                   - type: object
                     properties:

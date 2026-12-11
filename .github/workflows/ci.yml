@@ -8,7 +8,7 @@ on:
     # and releases deploy from a published release, not from this run.
     branches: [develop]
   pull_request:
-    branches: [master, develop]
+    branches: [master, develop, develop-modules]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,7 +26,7 @@ jobs:
   # planning step it would save.
   develop-fast:
     name: Develop Gate / Fast + Affected (non-browser)
-    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
     runs-on: ubuntu-latest
     # The affected unit + integration set can approach the full suite when a
     # change touches widely used server code; 10 minutes cancelled PR #938 (Nov 2026).
@@ -145,7 +145,7 @@ jobs:
 
   develop-browser:
     name: Develop Gate / Browser Journeys
-    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+    if: github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.61.1-noble
     timeout-minutes: 10
@@ -313,7 +313,7 @@ jobs:
     # worker's result isn't 'success', and 'if: always()' (mirroring its own
     # applicability condition) makes sure it still runs — and reports — even
     # if a worker failed outright.
-    if: always() && github.event_name == 'pull_request' && github.base_ref == 'develop'
+    if: always() && github.event_name == 'pull_request' && (github.base_ref == 'develop' || github.base_ref == 'develop-modules')
     needs: [develop-fast, develop-browser]
     runs-on: ubuntu-latest
     timeout-minutes: 2

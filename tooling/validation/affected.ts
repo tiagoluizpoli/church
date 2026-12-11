@@ -185,7 +185,7 @@ function collectChangedPaths({
 }: CollectChangedPathsInput): CollectChangedPathsResult {
   // The shared base order (#1273): with no explicit `--base`, the branch's
   // configured integration branch, so a ticket that merged its spec branch
-  // diffs only its own commits, then CI's base, then develop. The diff uses
+  // diffs only its own commits, then CI's base, then develop-modules. The diff uses
   // the merge base (not the tip), so changes landing on the target after the
   // branch forked don't inflate the local plan. Fails closed, naming the
   // fix, when the clone lacks the base or its shared history with HEAD (a

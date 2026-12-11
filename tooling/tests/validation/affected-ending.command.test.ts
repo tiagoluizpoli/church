@@ -81,7 +81,7 @@ const failedEnding = ({ code }: { code: number }) => [
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'affected-ending-repo-'));
   home = mkdtempSync(join(tmpdir(), 'affected-ending-home-'));
-  git('init', '-q', '-b', 'develop');
+  git('init', '-q', '-b', 'develop-modules');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
   commitFile({ path: 'README.md' });
@@ -110,7 +110,7 @@ describe('affected.ts run that ends before any stage', () => {
   it('exits 0 when the tree already passed', () => {
     commitFile({ path: 'apps/web/src/x.ts' });
     const tree = readWorkingTree({ cwd: repo });
-    const base = readMergeBase({ baseRef: 'develop', cwd: repo });
+    const base = readMergeBase({ baseRef: 'develop-modules', cwd: repo });
     if (!tree || !base) throw new Error('expected a clean tree and a base');
     recordPass({ base, cwd: repo, dir: stateDir(), tier: 'affected', tree });
 

@@ -66,7 +66,7 @@ beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'seed-source-repo-'));
   bin = mkdtempSync(join(tmpdir(), 'seed-source-bin-'));
   stubGh({ script: 'echo "no pull requests found" >&2; exit 1' });
-  git('init', '-q', '-b', 'develop');
+  git('init', '-q', '-b', 'develop-modules');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
   writeFileSync(join(repo, 'README.md'), 'x\n');
@@ -177,7 +177,7 @@ describe('seed impact acknowledgement source', () => {
   it('prefers the remote-tracking ref of the PR base', () => {
     const { lowerSha } = stackOnLower();
     git('update-ref', 'refs/remotes/origin/feature/lower', 'HEAD');
-    git('branch', '-f', 'feature/lower', 'develop');
+    git('branch', '-f', 'feature/lower', 'develop-modules');
     commit({ file: 'drizzle-b.ts', message: 'feat: b' });
 
     const { stderr } = dryRun();

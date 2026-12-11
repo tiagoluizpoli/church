@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 /**
  * Every guard that diffs against a base finds it in one order (#1273): an
  * explicit `--base`; the branch's configured validate base; the CI pull
- * request's base (`origin/$GITHUB_BASE_REF`); `origin/develop`; local
- * `develop`. Each real CLI runs against a temporary history where the
+ * request's base (`origin/$GITHUB_BASE_REF`); `origin/develop-modules`; local
+ * `develop-modules`. Each real CLI runs against a temporary history where the
  * expected base points at the commit just below HEAD and every other
  * candidate at an older one, so the base a guard picked shows in its output:
  * - the affected planner prints `Base ref: <ref>`;
@@ -76,16 +76,16 @@ const placeCandidates = ({
   originDevelop,
   develop,
 }: Candidates) => {
-  git('update-ref', '-d', 'refs/heads/develop');
+  git('update-ref', '-d', 'refs/heads/develop-modules');
   if (configured) {
     git('update-ref', 'refs/heads/spec/9-configured', configured);
     git('config', 'branch.feature/x.validateBase', 'spec/9-configured');
   }
   if (ci) git('update-ref', 'refs/remotes/origin/spec/9-ci', ci);
   if (originDevelop) {
-    git('update-ref', 'refs/remotes/origin/develop', originDevelop);
+    git('update-ref', 'refs/remotes/origin/develop-modules', originDevelop);
   }
-  if (develop) git('update-ref', 'refs/heads/develop', develop);
+  if (develop) git('update-ref', 'refs/heads/develop-modules', develop);
 };
 
 const run = ({
@@ -155,7 +155,7 @@ beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'base-order-repo-'));
   bin = mkdtempSync(join(tmpdir(), 'base-order-bin-'));
   stubGh();
-  git('init', '-q', '-b', 'develop');
+  git('init', '-q', '-b', 'develop-modules');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
   older = commitFile({
@@ -223,15 +223,15 @@ describe('the base every guard picks with no explicit or configured base', () =>
     );
   });
 
-  it('is origin/develop outside CI, ahead of a local develop that differs', () => {
+  it('is origin/develop-modules outside CI, ahead of a local one that differs', () => {
     placeCandidates({ ci: older, originDevelop: expected, develop: older });
 
-    expect(picks({})).toEqual(allPick({ ref: 'origin/develop' }));
+    expect(picks({})).toEqual(allPick({ ref: 'origin/develop-modules' }));
   });
 
-  it('is local develop when origin/develop is absent', () => {
+  it('is local develop-modules when origin/develop-modules is absent', () => {
     placeCandidates({ ci: older, develop: expected });
 
-    expect(picks({})).toEqual(allPick({ ref: 'develop' }));
+    expect(picks({})).toEqual(allPick({ ref: 'develop-modules' }));
   });
 });

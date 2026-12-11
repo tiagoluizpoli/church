@@ -82,6 +82,14 @@ tree:
           - when: "You confirm, but archiving fails for another reason"
             leaf:
               id: ministry-sectors.archive-failed
-              outcome: "“Não foi possível salvar. Tente novamente.” shows and only “Fechar” is offered."
+              outcome: "With no answer from the server “Não foi possível salvar. Tente novamente.” shows; a server error shows its own “Algo deu errado. Tente novamente.” instead; only “Fechar” is offered."
               coverage: not-compared
               reason: 'transient failure: archiving fails for another reason'
+notes:
+  - >-
+    Deep check: changed archive-failed (a server error shows the server's “Algo deu errado. Tente
+    novamente.”, sector-registry.tsx:284-290; rendered with the archive answering 500). Checked
+    against the server: names are trimmed, 1 to 255 characters, unique among the Ministry's active
+    Sectors ignoring case; archiving is refused while an upcoming Shift requirement or a Usual setup
+    headcount uses the Sector. The blocker links say “(abre em uma nova aba)” to a screen reader.
+    The add and rename name checks never show the server's own text (ministry-name.ts:38-45).

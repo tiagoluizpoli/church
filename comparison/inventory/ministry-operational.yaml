@@ -48,4 +48,9 @@ tree:
           coverage: not-compared
           reason: 'transient failure: the Roles fail to load'
 notes:
+  - >-
+    Deep check: no leaf changed. Both panels are one column on a phone and two from 768px; each list
+    is its own read, so one failing leaves the other working (sector-registry.tsx:104-114,
+    ministry-roles.tsx:101-113). Minor: the empty Funções text is not announced (no role="status",
+    unlike Setores), and the Funções load error is red while the Setores one is grey.
   - "tests/ministries/ministry-tabs-narrow.spec.ts opens this tab but only checks the tab bar, so it is not counted here."

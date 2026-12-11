@@ -26,7 +26,7 @@ tree:
           - when: "You confirm “Tornar … líder de …?”"
             leaf:
               id: change-ministry-level-from-person.promote
-              outcome: "“… agora é líder de ….” shows; the row reads Líder, Roles and schedules stay as they are."
+              outcome: "“… agora é líder de ….” shows; the row reads Líder, Roles and schedules stay as they are; the person gets a bell and e-mail notice."
               coverage: harness
           - when: "You cancel"
             leaf:
@@ -38,7 +38,7 @@ tree:
           - when: "They hold at least one active Role there, and you confirm"
             leaf:
               id: change-ministry-level-from-person.demote
-              outcome: "“… agora é voluntário em ….” shows; the row reads Voluntário with the same Roles."
+              outcome: "“… agora é voluntário em ….” shows; the row reads Voluntário with the same Roles; the person gets a bell and e-mail notice."
               coverage: harness
           - when: "They hold no active Role there"
             branches:
@@ -66,7 +66,7 @@ tree:
           - when: "It is your own row"
             leaf:
               id: change-ministry-level-from-person.demote.self
-              outcome: "The dialog reads “Tornar você voluntário em …?”; after confirming, “Você agora é voluntário em ….” shows and you stay on the page (you are still Administrador)."
+              outcome: "The dialog reads “Tornar você voluntário em …?”; after confirming, “Você agora é voluntário em ….” shows and you stay on the page (you are still Administrador); nobody is notified."
               coverage: harness
       - when: "A newly ticked Role was archived meanwhile"
         leaf:
@@ -86,3 +86,9 @@ tree:
           outcome: "The dialog stays with “Não foi possível alterar o nível no ministério. Tente novamente.”"
           coverage: not-compared
           reason: 'transient failure: the change fails for another reason'
+notes:
+  - >-
+    Deep check: promote and demote now say the person is told by bell and e-mail
+    (db-ministry-membership-manager.ts:483-495, only for a real level change by someone else);
+    demote.self says nobody is. Server checked: a leader calling the change directly is 403
+    before any lookup. No new suspects.

@@ -62,3 +62,9 @@ tree:
           outcome: "The dialog stays with “Não foi possível remover do ministério. Tente novamente.”"
           coverage: not-compared
           reason: 'transient failure: removing fails for another reason'
+notes:
+  - >-
+    Deep check: no leaf changed. Seen on a render as Otávio removing Aline Leal from Kids: the
+    dialog stayed with "Escalas futuras ainda precisam de Aline Leal neste ministério" and three
+    Assignments, each with "Abrir na montagem da escala". Server checked: a leader removing
+    another leader is 403, and removing from a Ministry they do not lead is 404.

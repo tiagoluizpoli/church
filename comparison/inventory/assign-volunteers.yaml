@@ -282,6 +282,14 @@ tree:
               outcome: The message says "Atribuição falhou" and the "Não salvo" chip offers "Tentar novamente".
               coverage: not-compared
               reason: 'transient failure: the connection fails while saving'
+          - when: The server answers with an error while saving
+            leaf:
+              id: assign-volunteers.add.server-error
+              outcome: >-
+                The message says "Algo deu errado. Tente novamente." (the server's words, not "Atribuição
+                falhou"), with the "Não salvo" chip.
+              coverage: not-compared
+              reason: 'transient failure: the server fails while saving'
       - when: You change someone already placed, before their Shift starts
         branches:
           - when: You open their chip and pick someone else
@@ -437,3 +445,11 @@ notes:
     Verification pass: added assign-volunteers.board.not-serving (seen on a render as the Kids leader
     on a sent Cycle Kids does not serve). Nothing changed or removed. The board's "Registro de
     auditoria" panel is parked (appConfig.parked.auditPanel is off), so it is not listed.
+  - >-
+    Deep check: added add.server-error: every board write uses builderErrorMessage
+    (use-cycle-builder-actions.ts:199-201,284-286), which shows any server message, so only a cut
+    connection reads "Atribuição falhou" (same helper rendered for Enviar atualizações). By code
+    (assign.tsx:144): "past Cycle" comes from the Schedule summary, so while that read is pending or
+    failed on an ended Cycle the board does not know it is past; the server still refuses every
+    write. Opening the board as a leader of another Ministry is a 404 and the Volunteer list and
+    answers are Ministry-guarded on the server. Not rendered beyond publish/send updates.

@@ -73,3 +73,11 @@ tree:
               outcome: "“Não foi possível arquivar. Tente novamente.” shows in the dialog and nothing changes."
               coverage: not-compared
               reason: 'transient failure: archiving fails for another reason'
+notes:
+  - >-
+    Deep check: no leaf changed. Rendered the archive answering 500: “Não foi possível arquivar.
+    Tente novamente.” shows and, unlike Sectors, “Arquivar função” stays to try again. Checked against
+    the server: names trimmed, 1 to 255 characters, unique among the Ministry's active Roles ignoring
+    case; archiving is refused while an upcoming Shift requirement or a Usual setup headcount uses
+    the Role. A Ministry leader manages Roles of the Ministries they lead only; a Volunteer gets 403
+    on the Roles read (rendered over the API).

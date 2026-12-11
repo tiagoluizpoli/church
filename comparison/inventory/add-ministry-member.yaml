@@ -93,7 +93,7 @@ tree:
                   - when: "You press “Desfazer” in time"
                     leaf:
                       id: add-ministry-member.admin.undone
-                      outcome: "They are taken back out as if never added (a Volunteer profile made just for this is removed) and are never told."
+                      outcome: "The message closes and they leave the list, with no message saying the add was undone; they are taken back out as if never added (a Volunteer profile made just for this is removed) and are never told."
                       coverage: harness
                   - when: "You press “Desfazer”, but the window just ended or they already have an Assignment"
                     leaf:
@@ -138,10 +138,21 @@ tree:
           - when: "Adding fails for another reason"
             leaf:
               id: add-ministry-member.failed
-              outcome: "“Não foi possível adicionar a pessoa. Tente de novo.” shows in the dialog; your choices stay."
+              outcome: "With no answer from the server “Não foi possível adicionar a pessoa. Tente de novo.” shows in the dialog; a server error shows its own “Algo deu errado. Tente novamente.” instead; your choices stay."
               coverage: not-compared
               reason: 'transient failure: adding fails for another reason'
 notes:
   - "On a phone the picked person collapses to a card with “Trocar”; same outcomes."
   - "A Ministry leader's undo works the same as the admin's; the undo branches are listed once under the admin."
+  - >-
+    Deep check: changed failed (a server error shows the server's generic “Algo deu errado. Tente
+    novamente.”, only a request with no answer shows “Não foi possível adicionar a pessoa…”,
+    add-ministry-member-dialog.tsx:50-55) and admin.undone (nothing confirms the undo). Rendered both
+    failures, an add, its “Desfazer” and a failing undo (undo-failed text matches). Checked against the
+    server: a leader adding at leader level gets 403, a Volunteer add needs a Role (422), an unknown
+    Church Member is 404. Over the API a Ministry leader's “Adicionar pessoa” list returns every
+    Church Member outside the Ministry, the admins included, with their e-mails: by design
+    (ADR-0019), worth a conscious owner yes. The “Desfazer” window comes from the server, but the
+    countdown and how long the message stays use this device's clock (undo-toast.tsx:7-10,51-60), so
+    a skewed clock shortens or stretches it.
   - "Verification pass: added candidates-more (“Carregar mais” in the people list), leader.no-roles (a leader adding to a Ministry with no Role) and roles-failed (the Roles cannot be loaded in the dialog); changed everyone-here to say the “Convidar em Pessoas” link opens the People page. Walked on a render as the Kids leader: list, search with no match, picking a person (fixed “Entra como voluntário.”, “Adicionar <first name>” disabled until a Role is ticked)."

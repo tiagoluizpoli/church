@@ -44,3 +44,8 @@ tree:
 notes:
   - "The name of an archived Ministry can be reused (only active names must be unique)."
   - "After creating, the app goes to the old …/sectors address, which forwards to the Estrutura tab."
+  - >-
+    Deep check: no leaf changed. Checked against the server: creating is ChurchAdmin only (a Ministry
+    leader gets 403 over the API too), the name is trimmed, 1 to 255 characters (the field stops at
+    255) and unique among active Ministries ignoring case. The name error is linked to the field
+    (aria-describedby, aria-invalid); a save failure uses its own message, never the server's.

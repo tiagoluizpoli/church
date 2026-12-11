@@ -89,6 +89,14 @@ tree:
               outcome: A message says "Publicação falhou"; you can try again.
               coverage: not-compared
               reason: 'transient failure: the connection fails'
+          - when: The server answers with an error
+            leaf:
+              id: publish-schedule.server-error
+              outcome: >-
+                A message says "Algo deu errado. Tente novamente." instead of "Publicação falhou"; the
+                dialog stays open and nothing is published.
+              coverage: not-compared
+              reason: 'transient failure: the server fails while publishing'
   - when: What happens once it is published
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
@@ -125,3 +133,10 @@ notes:
     Cancelled Events are left out of publishing. The server would re-send "published" to
     everyone if a Schedule ever held both published and unpublished Events; new Events join
     a Schedule at its stage, so this should only happen with old data. Owner to confirm.
+  - >-
+    Deep check: publishing with an open place was rendered (API publish with confirmBelowFull, then
+    the board). The failure messages come from builderErrorMessage (schedule-publish.tsx:89-92): a
+    cut connection shows "Publicação falhou", but a server error shows the server's "Algo deu
+    errado. Tente novamente." (added server-error; the same helper was rendered for Enviar
+    atualizações). The old-data note is settled by code: a new Event takes the state the Schedule's
+    other live Events hold (drizzle-planning-event.repository.ts:369-412). No other leaf changed.

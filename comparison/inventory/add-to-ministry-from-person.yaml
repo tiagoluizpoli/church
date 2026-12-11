@@ -65,7 +65,7 @@ tree:
       - when: "The Roles cannot be loaded"
         leaf:
           id: add-to-ministry-from-person.roles-failed
-          outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente”."
+          outcome: "A server error: after three quiet retries “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Roles, plus the toast “Algo deu errado. Tente novamente.”. No connection: the Roles stay loading under “Sem conexão com o servidor, reconectando…”."
           coverage: not-compared
           reason: 'transient failure: the Roles fail to load'
       - when: "You cancel"
@@ -84,7 +84,7 @@ tree:
       - when: "You use Desfazer in time"
         leaf:
           id: add-to-ministry-from-person.undo.used
-          outcome: "The add is taken back, no notice is sent, and the Ministry row disappears from the page."
+          outcome: "The add is taken back, no notice is sent, and the Ministry row disappears from the page; the message just closes, with no confirmation that the undo worked."
           coverage: harness
       - when: "You use Desfazer too late, or the person was already put on a schedule"
         leaf:
@@ -134,3 +134,10 @@ tree:
 notes:
   - "Adding from the Ministry's Membros tab is the same server action but belongs to the Ministries inventory (covered there by “the admin adds a Church Member from the Membros tab…”); that test does not walk this person-page dialog."
   - "Someone who served in the Ministry before and was removed can be added again; it is a fresh membership (same outcome as a first add)."
+  - >-
+    Deep check: seen on a render as Helena adding Sílvia to Recepção as Voluntário: the message
+    read "Sílvia Tavares agora faz parte de Recepção. Sílvia Tavares recebe um aviso em 9
+    segundos." with Desfazer, and Desfazer removed the row silently (undo.used now says so).
+    Corrected roles-failed (500 also toasts; no connection waits on the banner). Server
+    checked: a leader adds at volunteer level only (403 at leader); an add for a Ministry the
+    caller does not manage is 404; only the person who added can undo.

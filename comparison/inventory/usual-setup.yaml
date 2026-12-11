@@ -103,7 +103,7 @@ tree:
                   - when: "The save is refused (for example a Sector or Role was archived, or the Ministry archived, meanwhile)"
                     leaf:
                       id: usual-setup.save-refused
-                      outcome: "The reason, or “Não foi possível salvar. Seus dados foram mantidos; tente novamente.”, shows; the form keeps your draft."
+                      outcome: "The server's reason shows (a server error gives “Algo deu errado. Tente novamente.”); only with no answer from the server does “Não foi possível salvar. Seus dados foram mantidos; tente novamente.” show; the form keeps your draft."
                       coverage: not-compared
                       reason: 'race or transient failure: a Sector, Role or the Ministry is archived meanwhile, or saving fails'
               - when: "You press “Cancelar”"
@@ -111,7 +111,23 @@ tree:
                   id: usual-setup.cancel
                   outcome: "You are back on the list and nothing is saved."
                   coverage: harness
+              - when: "You leave with unsaved changes (another tab, the menu, browser Back)"
+                leaf:
+                  id: usual-setup.leave-unsaved
+                  outcome: "You leave at once and the draft is lost, with no warning (unlike Grupos de eventos)."
+                  coverage: harness
 notes:
   - "The missing Sector/Role links point to the old …/sectors and …/roles addresses, which open the Estrutura tab."
   - "Several specs save a Usual setup through the server directly (us2, us3, us5, j6, prepare-panel); none walks this screen."
   - "Verification pass: changed list to say a template shows its weekday only when it has one (a monthly template such as “Oração do Dia 15” shows none). Rendered the list as the Kids leader and for Recepção (no Sector) as church-owner, a block's editor and an unknown block (“Este horário não existe mais.”); texts match."
+  - >-
+    Possible bug (CONFIRMED, accessibility): on a phone each Time block is a link whose accessible
+    name is only the block label (usual-setup-list.tsx:185, aria-label={block.label}), so a screen
+    reader hears “Manhã” but not its time, “Não serve” / “N turnos…” or “Precisa de revisão”, all of
+    which are visible on the card. Rendered at 412px.
+  - >-
+    Deep check: changed save-refused (a server error shows the server's generic text; rendered with
+    the save answering 500, then with no answer) and added leave-unsaved (rendered: leaving a draft
+    for Membros asks nothing). Checked against the server: the save locks the Ministry as active
+    (an archived one is refused), checks the block belongs to the Church, the manual split fits the
+    block, and every Sector and Role is active in this Ministry; a Volunteer gets 403 on the read.

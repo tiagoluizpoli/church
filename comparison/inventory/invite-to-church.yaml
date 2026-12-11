@@ -17,7 +17,7 @@ tree:
     personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
       id: invite-to-church.options-failed
-      outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles."
+      outcome: "A server error: after three quiet retries “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles, plus the toast “Algo deu errado. Tente novamente.”. No connection: the form waits under “Sem conexão com o servidor, reconectando…”."
       coverage: not-compared
       reason: 'transient failure: the Ministries fail to load'
   - when: "You type an e-mail that is not a valid address and send"
@@ -144,10 +144,17 @@ tree:
           outcome: "The form stays open with “Esta pessoa já faz parte deste ministério. Altere as funções dela em Pessoas.”"
           coverage: harness
       - when: "The address belongs to a Church Member who does not serve in this Ministry"
-        leaf:
-          id: invite-to-church.ministry.add-instead
-          outcome: "The form stays open with “Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.” (add them from their person page instead)."
-          coverage: harness
+        branches:
+          - when: "They volunteer in no other Church"
+            leaf:
+              id: invite-to-church.ministry.add-instead
+              outcome: "The form stays open with “Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.” An admin can add them from their person page or the Ministry's Membros tab; a leader only from Membros → “Adicionar pessoa”, since Pessoas hides Church Members outside the leader's Ministries."
+              coverage: harness
+          - when: "They volunteer in another Church"
+            leaf:
+              id: invite-to-church.ministry.add-instead.volunteers-elsewhere
+              outcome: "The same “Adicione-a ao ministério em vez de convidá-la.” shows, but adding is impossible: Membros → “Adicionar pessoa” shows them disabled with “Participa como voluntário em outra igreja”, their person page says only they can ask for the transfer, and a leader cannot open that page at all."
+              coverage: harness
       - when: "A ticked Role was archived while the form was open"
         leaf:
           id: invite-to-church.ministry.role-archived
@@ -174,3 +181,18 @@ notes:
   - >-
     Verification pass: changed bad-email (a missing Ministry is flagged at the same time; seen
     on a render). Nothing added or removed.
+  - >-
+    Deep check: add-instead is now two leaves. The new add-instead.volunteers-elsewhere is the
+    case where the advice leads nowhere; add-instead itself now names the paths an admin and a
+    leader have (a leader cannot find the person in Pessoas). Corrected options-failed (500
+    also toasts; no connection waits on the banner). Seen on renders as Natália: inviting
+    Vitória and Sílvia both answered "Adicione-a…"; Sílvia is listed in Kids → Adicionar
+    pessoa, Vitória is listed but disabled. E-mails are trimmed and lower-cased before every
+    check, so case does not create duplicates.
+  - >-
+    Possible bug (CONFIRMED): inviting a Church Member who volunteers in another Church to a
+    Ministry tells the inviter to add them instead, which no screen allows
+    (db-ministry-invitation-manager.ts:185 refuses with ADD_CHURCH_MEMBER_INSTEAD without
+    looking at the other Church; the add itself refuses VOLUNTEERS_IN_ANOTHER_CHURCH,
+    db-ministry-membership-manager.ts:146-149). Neither path tells the inviter that only the
+    person can ask for the transfer.

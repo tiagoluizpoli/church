@@ -30,9 +30,14 @@ tree:
       - when: "The list cannot be loaded"
         leaf:
           id: manage-invitations.list.load-failed
-          outcome: "“Não foi possível carregar os convites.” shows with “Tentar novamente”."
+          outcome: "A server error: after three quiet retries “Não foi possível carregar os convites.” shows with “Tentar novamente”, plus the toast “Algo deu errado. Tente novamente.”. No connection: the list waits under “Sem conexão com o servidor, reconectando…”."
           coverage: not-compared
           reason: 'transient failure: the list fails to load'
+      - when: "You open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead"
+        leaf:
+          id: manage-invitations.list.unknown-ministry-link
+          outcome: "“Não foi possível carregar os convites.” shows with “Tentar novamente”, which fails again every time; the Pendentes and Expirados counts and the Convites tab count are gone and there is no “Limpar filtros”."
+          coverage: harness
       - when: "Nothing is waiting and no filter is set"
         branches:
           - when: "You are a Church admin"
@@ -93,7 +98,7 @@ tree:
       - when: "It cannot be loaded"
         leaf:
           id: manage-invitations.detail.load-failed
-          outcome: "“Não foi possível carregar o convite.” shows with “Tentar novamente”."
+          outcome: "A server error: after three quiet retries “Não foi possível carregar o convite.” shows with “Tentar novamente”, plus the toast “Algo deu errado. Tente novamente.”. No connection: it waits under “Sem conexão com o servidor, reconectando…”."
           coverage: not-compared
           reason: 'transient failure: the invitation fails to load'
       - when: "It is Pendente or Expirado"
@@ -200,3 +205,19 @@ notes:
     Verification pass: changed detail.open ("Status do e-mail indisponível", "Nunca reenviado")
     and detail.accepted ("Aceito em …" when who accepted is not recorded), both seen on a
     render, and signed-out (several Churches land on Home). Nothing added or removed.
+  - >-
+    Deep check: added list.unknown-ministry-link (same failure as Pessoas: a saved link to a
+    Ministry that no longer resolves never loads); corrected list.load-failed and
+    detail.load-failed (500 also toasts; no connection waits on the banner). Seen on renders:
+    detail.not-found for an unknown kind ("foo/123"), and for Natália opening the Administrador
+    offer and the Projeção invitation. Server checked: a Volunteer is 403 on the list; leaders
+    never see Church rows; action flags come from the same authority rule as the endpoints.
+  - >-
+    Possible bug (CONFIRMED): a Convites link with a well-formed Ministry id the server does
+    not accept never loads and cannot be cleared on the page
+    (drizzle-invitation-list.repository.ts:155-161 answers 404; the route accepts any uuid,
+    people/invitations.tsx:22).
+  - >-
+    Possible bug (minor, from the code): the revoke confirmation can be closed while it is
+    revoking (invitation-parts.tsx:110 passes onOpenChange straight through); the result toast
+    still appears.

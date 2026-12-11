@@ -19,7 +19,7 @@ tree:
       - when: "The groups cannot be loaded"
         leaf:
           id: event-groups.load-failed
-          outcome: "“Não foi possível carregar os grupos.” shows."
+          outcome: "“Não foi possível carregar os grupos.” shows, with no “Tentar novamente” (unlike the other tabs); only a reload tries again."
           coverage: not-compared
           reason: 'transient failure: the groups fail to load'
       - when: "You came from a Schedule's export"
@@ -73,7 +73,7 @@ tree:
           - when: "You delete every group and save while still on “Separar em grupos”"
             leaf:
               id: event-groups.emptied
-              outcome: "The groups are removed without the confirmation and the export becomes one list by date."
+              outcome: "The groups are removed without the confirmation, “Grupos salvos.” shows and the export becomes one list by date; but the tab still counts as unsaved, so leaving it asks “Sair sem salvar?”."
               coverage: harness
       - when: "A group's name is left empty and you save"
         leaf:
@@ -100,4 +100,16 @@ tree:
               coverage: harness
 notes:
   - "Deleting every group while on “Separar em grupos” clears the saved groups without the “Juntar tudo numa lista só?” confirmation; confirm whether that is intended."
+  - >-
+    Possible bug (CONFIRMED): after saving with every group deleted on “Separar em grupos”, the tab
+    stays “unsaved”: the form keeps “Separar em grupos” while the saved setup is now one list, so
+    leaving (another tab, the back link, browser Back, closing the tab) asks “Sair sem salvar?” for
+    changes already saved (event-groups-editor.tsx:131-142 against :111-113). Rendered: the server
+    answered no groups, then the Estrutura tab opened the dialog and the page stayed put.
+  - >-
+    Deep check: changed emptied (the false leave prompt) and load-failed (no retry). Checked against
+    the server: the save replaces the whole list, the last save wins, a template sits in one group
+    only (422) and a template of another Church is 404; deleting an Event template removes it from
+    its group. A group with no template can be saved. The back link appears for any cycleId in the
+    address, without checking the Cycle exists.
   - "Closing or reloading the browser tab with unsaved changes shows the browser's own leave warning."

@@ -65,10 +65,19 @@ tree:
                 leaf:
                   id: home.serving.next-shift-error
                   outcome: >-
-                    The card says "Não foi possível carregar sua escala. Tente novamente." with a retry, and the
-                    agenda below is left out.
+                    The card says "Não foi possível carregar sua escala. Tente novamente." with a retry; the
+                    agenda and "Sua participação" are left out, and the toast "Algo deu errado. Tente
+                    novamente." shows too.
                   coverage: not-compared
                   reason: 'transient failure: the schedule fails to load'
+              - when: The server cannot be reached
+                leaf:
+                  id: home.serving.next-shift-offline
+                  outcome: >-
+                    "Próxima escala" and "Próximas escalas" show empty placeholders under "Sem conexão com o
+                    servidor, reconectando…"; no error message.
+                  coverage: not-compared
+                  reason: 'transient failure: the server cannot be reached'
           - when: Your agenda after the next Shift's day
             branches:
               - when: There are more Shifts ahead
@@ -282,3 +291,13 @@ notes:
     (the card is titled "Notificações"; "O que mudou" is only the code's name); moved church-owner into
     the serving branch and admin.serving, and church-admin alone into admin.sections and admin.calm, since
     the seed has Helena serving in Projeção and Kids. Rendered Home for every signed-in persona.
+  - >-
+    Possible bug (CONFIRMED on a render): when only the notifications fail, the "Notificações" card
+    says "Não conseguimos carregar seu Início. Tente novamente." while the rest of Início is on
+    screen.
+  - >-
+    Deep check: rendered the serving section as a Volunteer with the dashboard, the availability
+    requests and the notifications each failing (500) and unreachable. Corrected
+    serving.next-shift-error ("Sua participação" goes too, plus the duplicate "Algo deu errado"
+    toast of the my-schedule bug) and added serving.next-shift-offline. checks-error also adds the
+    toast. The leadership and church widgets were not rechecked.

@@ -116,6 +116,92 @@ cd comparison && bun test
   objects (the Church logo) into its own `church-<host>-<side>` bucket; a machine that reuses the
   template copies each missing logo from another machine's bucket of the same side.
 
+## Journeys lane (#1564)
+
+Every inventory leaf with `coverage: harness` gets one journey: a typed script of steps,
+run on both sides and compared screen by screen after every step.
+
+```sh
+bun comparison/src/run.ts --ref <commit> --lanes journeys --journey <leaf id>  # just these
+bun comparison/src/run.ts --ref <commit> --lanes journeys                     # full: every journey
+bun comparison/src/run.ts --ref <commit> --base origin/develop-modules        # both lanes, affected journeys
+bun comparison/src/coverage.ts [--strict]                                     # the coverage check alone
+```
+
+### How to add a journey
+
+1. Pick a leaf in `inventory/<journey>.yaml` whose coverage is `harness`, e.g.
+   `sign-out.church-lobby`.
+2. Create the file its id names: `journeys/<journey>/<rest of the id>.ts`, so
+   `journeys/sign-out/church-lobby.ts`; `browse-people.admin.ministry` is
+   `journeys/browse-people/admin.ministry.ts`. The file's path is the registration: no list
+   to edit, and the coverage check counts it at once. Shared helpers go in files named
+   `_<name>.ts`, which are not journeys.
+3. Default-export the script:
+
+   ```ts
+   import { act, defineJourney, navigate, wait } from '@/journey';
+
+   export default defineJourney({
+     persona: 'church-owner', // a key of inventory/personas.yaml; signed in, Church selected
+     // viewport: 'phone',    // desktop unless the leaf is about the phone layout
+     steps: [
+       navigate('/app/ministries'),
+       act('press Novo ministério', ({ page }) =>
+         page.getByRole('button', { name: 'Novo ministério' }).click(),
+       ),
+       wait('the toast closes', ({ page }) =>
+         page.getByText('Ministério criado').first().waitFor({ state: 'detached' }),
+       ),
+     ],
+   });
+   ```
+
+   Steps: `navigate(path)`, `act(name, fn)`, `wait(name, fn)` and `signInAs(persona)`; each
+   `fn` gets `{ page, side, open, signIn }` (Playwright's page). Name steps in plain words,
+   unique in the journey: the report names a difference by journey and step. Find elements
+   by role and visible pt-BR text, as a person would. End an act on what the next screen
+   needs (`waitForURL`, a text): the screen is captured right after, once it settles.
+   A toast closes on a timer, so wait for it to go before the capture (or it flickers).
+4. Run it on `modules-baseline` against itself until it gives 0 differences (push the
+   branch first; run.ts checks the harness out at HEAD on each machine):
+   `bun comparison/src/run.ts --ref modules-baseline --lanes journeys --journey <id> --hosts pc`.
+   Never loosen a threshold for a flicker: add a wait or a mask (`MASKS` in `src/capture.ts`).
+5. `cd comparison && bun test` checks every journey file covers a `harness` leaf and loads.
+
+### How it works
+
+- **Runner** (`src/run-journey.ts`, through `run-unit.ts --lane journey`): each side gets a
+  fresh copy of its run's template database (`comparison_<run>_<side>_journey_<n>`,
+  `src/databases.ts`) and its own API server, started from the side's worktree on a free
+  port of the side's API host (`startServer` in `src/prepare-side.ts`). The browser still
+  calls the side's usual API origin; Playwright sends those requests on to the journey's
+  port, so origins, cookies and pages are the screens lane's. The persona signs in over
+  the API. Steps run in lockstep, each on both sides, then both screens are captured
+  (`captureSettled` in `src/capture.ts`) and compared with the screens lane's comparator.
+  A step that throws stops the journey. Servers and databases go when the unit ends, also
+  on SIGTERM; the run's cleanup drops any left.
+- **Report**: each differing or failing step is listed with its baseline, branch and diff
+  images, in report.md and in the PR comment. `journey:<leaf id>` log keys explain a
+  journey's steps (`*` matches any part, as in `journey:browse-people.*`). A step that
+  fails on both sides is the script's fault (`journey-broken`) and is never explained. A
+  selected journey with no result fails the run.
+- **Affected selection** (`src/journey-selection.ts`): a PR run (`pr-run.ts` passes
+  `--base origin/<PR base>`) takes only the journeys whose screens or server code the PR
+  touched, through `validate:affected`'s own planner (`classifyChanges`, loaded from the
+  branch's checkout): the PR's changes since the base select specs through JOURNEY_MAP; a
+  journey runs when the PR changed one of its screen files (its inventory journey's
+  `routes`) or a spec it maps to (its screen files' specs and its E2E leaves' specs). An
+  unmapped production change runs every journey. Without `--base` every journey runs.
+- **Queue**: journey units follow the screens units through the same queue
+  (`src/queue.ts`), at most `journeyLimit` (4) at once across the machines
+  (`src/capacity.ts`), under the same caps and `harness.lock`.
+- **Coverage** (`src/coverage.ts`, run with the journeys lane): a named E2E test missing on
+  the branch, a `not-compared` leaf without its reason, or a journey file for a leaf that
+  is not `harness` fails the run. A `harness` leaf without a journey is a gap: counted and
+  reported, and failing only with `--strict-coverage` until `GAPS_FAIL_BY_DEFAULT` is
+  flipped, once every leaf has its journey.
+
 ## PR runs (#1565)
 
 ```sh
@@ -127,9 +213,9 @@ bun comparison/src/pr-run.ts --pr <n> [--commit <sha>]   # one run, report on th
   "Develop Gate (Fast + Affected)" passes on a head commit not yet run, it starts
   `pr-run.ts` for it. A new push cancels the running run at once; the new head starts once
   its own gate passes. It stops when the PR is merged or closed. Plain scripts, no agents.
-- **Run** (`src/pr-run.ts`): resolves the PR's head commit, fetches `refs/pull/<n>/head`,
-  runs `run.ts --ref <commit>` (which runs the screens lane, and the journeys lane once it
-  exists) and writes the result into the PR's one comment, found again by the hidden marker
+- **Run** (`src/pr-run.ts`): resolves the PR's head commit, fetches `refs/pull/<n>/head`
+  and the PR's base, runs `run.ts --ref <commit> --base origin/<base>` (the screens lane,
+  then the journeys the PR affects) and writes the result into the PR's one comment, found again by the hidden marker
   `<!-- church-comparison-report -->` and updated in place: RUNNING when it starts, then
   PASS/FAIL/INVALID with the commit checked and the unexplained and explained differences,
   or CANCELLED/ERROR. Exits 0 only on a pass.

@@ -4694,7 +4694,8 @@ paths:
         scheduled Event, every active Ministry starts Not served at its Schedule
         stage, and affected leaders get an N10 Notification. Its Church-local
         start day must fall within the inclusive Cycle; its end may spill past
-        it.
+        it. A Sent Cycle refuses a start that is not in the future
+        (TIME_IN_PAST).
       requestBody:
         required: true
         content:

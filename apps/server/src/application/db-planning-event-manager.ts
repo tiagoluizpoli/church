@@ -75,6 +75,7 @@ import {
   IllegalStateTransitionError,
   LastRemainingEventTimeBlockError,
   PublicInfoLockedError,
+  TimeInPastError,
 } from '../domain/errors';
 import { eventTimeBlockEnvelope } from '../domain/services/planning/cycle-event-generator';
 import type {
@@ -415,11 +416,15 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         });
       }
 
-      assertEventGraph({
-        graph: toProposedGraph(input),
-        cycle,
-        timeZone: church.timezone,
-      });
+      const graph = toProposedGraph(input);
+      assertEventGraph({ graph, cycle, timeZone: church.timezone });
+      // Leaders are told of a new Event, so a Sent one must still lie ahead.
+      if (
+        !isDraft &&
+        compareInstants({ left: graph.start, right: now() }) <= 0
+      ) {
+        throw new TimeInPastError();
+      }
 
       const event = await this.eventRepository.createEvent({
         churchId: input.churchId,

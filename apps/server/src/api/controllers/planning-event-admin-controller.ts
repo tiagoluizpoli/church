@@ -121,7 +121,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'createPlanningEvent',
           summary: 'Create an Event with its Time blocks',
           description:
-            'Create a one-off or multi-day Event and every one of its EventTimeBlocks together, with its participation scaffold and no staffing. A Draft Cycle saves a Draft Event; a Sent Cycle saves a scheduled Event, every active Ministry starts Not served at its Schedule stage, and affected leaders get an N10 Notification. Its Church-local start day must fall within the inclusive Cycle; its end may spill past it.',
+            'Create a one-off or multi-day Event and every one of its EventTimeBlocks together, with its participation scaffold and no staffing. A Draft Cycle saves a Draft Event; a Sent Cycle saves a scheduled Event, every active Ministry starts Not served at its Schedule stage, and affected leaders get an N10 Notification. Its Church-local start day must fall within the inclusive Cycle; its end may spill past it. A Sent Cycle refuses a start that is not in the future (TIME_IN_PAST).',
           body: createPlanningEventBodySchema,
           response: {
             201: eventGraphResponseSchema,

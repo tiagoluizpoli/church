@@ -51,6 +51,7 @@ export * from './sector-name-in-use';
 export * from './shift-has-responses';
 export * from './shift-out-of-bounds';
 export * from './staffed-event-time-block-drop';
+export * from './time-in-past';
 export * from './undo-window-closed';
 export * from './upcoming-assignments';
 export * from './volunteers-in-another-church';

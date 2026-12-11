@@ -117,7 +117,7 @@ tree:
           - when: "It is the Main Address and other addresses exist"
             leaf:
               id: church-addresses.delete.main-blocked
-              outcome: "Delete is off with “Escolha outro endereço como principal antes de excluir este.”"
+              outcome: "Delete is off. “Escolha outro endereço como principal antes de excluir este.” is only the button's hover title: a computer shows it on hover, a phone never shows it."
               coverage: harness
           - when: "No Event Template or upcoming Event uses it (or it was never saved)"
             leaf:
@@ -129,7 +129,7 @@ tree:
               - when: "You pick what replaces it (Main Address by default, another address or “Sem local”) and press “Excluir e substituir”, then save"
                 leaf:
                   id: church-addresses.delete.replaced
-                  outcome: "“Excluir {name}?” listed the templates and Events using it; after saving the address is gone and those templates and Events point to the replacement."
+                  outcome: "“Excluir {name}?” listed the templates (“Modelo …”) and Events (“Evento …”, by title only, with no date, so a weekly service shows as the same line many times) using it; only saved addresses are offered as the replacement. After saving the address is gone and those templates and Events point to the replacement."
                   coverage: harness
               - when: "You press “Cancelar”"
                 leaf:
@@ -142,6 +142,16 @@ tree:
               outcome: "“Não foi possível ver onde este endereço é usado. Tente de novo.”; the address stays."
               coverage: not-compared
               reason: 'transient failure: the address''s usage fails to load'
+      - when: "You give an address a “Nome do local” (optional, e.g. Templo) or leave it empty, and save"
+        leaf:
+          id: church-addresses.named
+          outcome: "The row, the preview and the public page head the address with that name; without one the row says “Endereço {n}” and the public page heads it with the street."
+          coverage: harness
+      - when: "You add a 51st address and save"
+        leaf:
+          id: church-addresses.too-many
+          outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, but no address is marked and the reason shows nowhere."
+          coverage: harness
       - when: "You save and the server refuses an address field (required, too long, UF, CEP not 8 digits, pin)"
         leaf:
           id: church-addresses.save.refused
@@ -151,3 +161,18 @@ notes:
   - "The server can also refuse “Este endereço é usado em modelos ou em eventos públicos futuros. Escolha um substituto antes de excluí-lo.” when an address gets used between the delete and the save, and “Escolha outro endereço como principal antes de excluir o principal.” / “Só um endereço pode ser o principal.”; the screen prevents these itself, so they are not leaves. Confirm."
   - "Started Event time blocks keep their old place; only templates and blocks not yet started are listed and replaced."
   - "Google search and the map show only when the deployment has a Google Maps key; without it the search is CEP-only and there is no pin."
+  - >-
+    Deep check: added named (the optional “Nome do local”) and too-many (a 51st address); changed
+    delete.main-blocked (the reason is a hover title only, never seen on a phone) and
+    delete.replaced (Events are listed without dates; only saved addresses can replace). The
+    in-use dialog, the usage failure toast and the blocked delete were walked on a render.
+    Nothing removed.
+  - >-
+    Possible bug (CONFIRMED): the in-use dialog lists each Event by title only, so Igreja
+    Semente's “Salão anexo” shows “Evento Culto de Domingo” seven times with no dates.
+  - >-
+    Possible bug (CONFIRMED): on a phone the Main Address's delete button is simply off; its
+    reason exists only as a hover title.
+  - >-
+    Possible bug: a 51st address is refused at list level and, like contacts and Social Links
+    (reproduced there), the screen marks no field (address-section.tsx shows row errors only).

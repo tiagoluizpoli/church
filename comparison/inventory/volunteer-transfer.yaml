@@ -8,7 +8,7 @@ summary: >-
 routes: [/app/invitations/ministry/$invitationId]
 tree:
   - when: You accepted a Ministry invitation of another Church while being a Volunteer in your current Church
-    personas: [volunteer, leader, ministry-admin]
+    personas: [volunteer, leader, ministry-admin, church-owner, member]
     branches:
       - when: On "Você é membro de {nova Igreja}" you choose "Continuar para {nova Igreja} como membro"
         leaf:
@@ -27,7 +27,10 @@ tree:
               id: volunteer-transfer.review.load-failed
               outcome: >-
                 You see "Não foi possível carregar os detalhes da transferência. Este convite pode não
-                estar mais disponível." with "Voltar" to the choice.
+                estar mais disponível." with "Voltar" to the choice. A server error shows the same
+                notice after three quiet retries; with no connection the page instead stays on
+                "Verificando o que muda…" under the "Sem conexão com o servidor, reconectando…" banner
+                until the server answers.
               coverage: harness
           - when: You see what ends (Ministries you leave, future Assignments that will be cancelled, or "Nenhuma …" when there are none)
             branches:
@@ -73,7 +76,7 @@ tree:
                         "Este convite não está mais disponível." shows; nothing moves.
                       coverage: not-compared
                       reason: 'race: the invitation stops working while the form is open'
-                  - when: The request itself fails (server error or no answer)
+                  - when: The request itself fails (server error, no answer or too many requests)
                     leaf:
                       id: volunteer-transfer.confirm.request-failed
                       outcome: >-
@@ -84,9 +87,11 @@ tree:
                   - when: You tap "Voltar"
                     leaf:
                       id: volunteer-transfer.confirm.back
-                      outcome: You return to the review of what ends.
+                      outcome: >-
+                        You return to the review of what ends, with "Entendo que essas participações
+                        terminam…" unticked again, so "Continuar" is disabled until you tick it.
                       coverage: harness
-                  - when: The transfer goes through (or had already gone through)
+                  - when: The transfer goes through (or a second tap raced the first one)
                     leaf:
                       id: volunteer-transfer.confirm.moved
                       outcome: >-
@@ -97,6 +102,25 @@ tree:
                       coverage:
                         spec: tests/identity/volunteer-transfer-journey.spec.ts
                         test: "#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat"
+                  - when: >-
+                      The transfer goes through and you were the only leader of a Ministry you leave
+                    personas: [leader, ministry-admin]
+                    leaf:
+                      id: volunteer-transfer.confirm.moved-last-leader
+                      outcome: >-
+                        As above, but that Ministry has no leader left, so the former Church's admins
+                        are told instead of its leaders.
+                      coverage: harness
+                  - when: >-
+                      The transfer went through but its answer was lost on the way back, and you press
+                      the confirm button again
+                    leaf:
+                      id: volunteer-transfer.confirm.retry-after-moved
+                      outcome: >-
+                        "Este convite não está mais disponível." shows and you stay on the form, although
+                        your Volunteer profile already moved; reloading shows the invitation as accepted.
+                      coverage: not-compared
+                      reason: 'transient failure: the answer to a successful confirm is lost'
 notes:
   - >-
     The server also refuses when the typed Church name does not match (for example the Church was
@@ -108,5 +132,21 @@ notes:
   - >-
     Verification pass: added confirm.request-failed. Nothing changed or removed.
   - >-
-    Possible bug: when the confirm request itself fails (server error, no answer) the screen
-    shows no message; only the server's worded refusals are shown.
+    Possible bug (CONFIRMED): when the confirm request itself fails (server error, no answer, or
+    429) the screen shows no message; only the server's worded refusals are shown.
+  - >-
+    Deep check: personas church-owner (Helena volunteers in Igreja Semente) and member (Vitória
+    volunteers in Igreja Colheita) added, since anyone with an active Volunteer profile in another
+    Church reaches this flow. Added confirm.moved-last-leader and confirm.retry-after-moved;
+    changed review.load-failed (no connection waits under the banner), confirm.back (the box is
+    unticked again) and the confirm.moved condition (the "already went through" answer comes only
+    from two confirms racing, not from a later retry). Nothing removed.
+  - >-
+    Possible bug (CONFIRMED): the review lists the future Assignments that will be withdrawn in
+    UTC, not in the Church's time zone: an 18:30 São Paulo service shows as 21:30.
+  - >-
+    Possible bug (CONFIRMED): pressing confirm again after a transfer whose answer was lost says
+    "Este convite não está mais disponível." while the profile has in fact moved.
+  - >-
+    Possible bug: the confirm step checks the password with no rate limit (each miss is only
+    written to the security log), so a stolen session can guess the password here without limit.

@@ -37,9 +37,23 @@ tree:
       - when: "The same connection opens Church pages too many times in a short while"
         leaf:
           id: public-church-profile.too-many-visits
-          outcome: "The page shows the app's error screen instead of the Church; it works again after a while."
+          outcome: "The page shows “Algo deu errado nesta página” with “Tente de novo ou volte para a página inicial.”, “Tentar de novo” and “Ir para o início” instead of the Church; it works again after a while."
           coverage: not-compared
           reason: 'throttling: too many visits from one connection'
+      - when: "The page's data cannot be read"
+        branches:
+          - when: "The server answers with an error"
+            leaf:
+              id: public-church-profile.load-failed.server-error
+              outcome: "A blank page for a few seconds of quiet retries, then “Algo deu errado nesta página” with “Tentar de novo” and “Ir para o início”."
+              coverage: not-compared
+              reason: 'transient failure: the public profile request fails'
+          - when: "The server cannot be reached"
+            leaf:
+              id: public-church-profile.load-failed.no-connection
+              outcome: "The page stays blank, with no message and no reconnecting banner, until the server answers."
+              coverage: not-compared
+              reason: 'transient failure: the server cannot be reached while the page opens'
       - when: "It is the Church's current link"
         branches:
           - when: "Top of the page"
@@ -211,3 +225,15 @@ notes:
     addresses.directions-desktop ("Como chegar" opens a different map per device) and
     addresses.copied / addresses.copy-failed ("Copiar endereço"). The page was walked on a
     render (Igreja Semente, Igreja Colheita, /people). Nothing changed or removed.
+  - >-
+    Deep check: walked signed out on a desktop and a phone (no sideways scroll), an old link, /people,
+    /app-x, /ab and an unknown link; the public API is an allow-list (no private contact, no
+    private address, legal details only when public). Added load-failed.server-error and
+    load-failed.no-connection; changed too-many-visits to the real wording. Nothing removed.
+  - >-
+    Possible bug (CONFIRMED): opening a Church page while the server cannot be reached shows a
+    blank page with no message, forever; the first load never renders the shell that holds the
+    reconnecting banner.
+  - >-
+    Possible bug (CONFIRMED): the Church's website never shows here, although Identidade da
+    igreja counts it under “Visíveis ao público” (see church-identity-basics).

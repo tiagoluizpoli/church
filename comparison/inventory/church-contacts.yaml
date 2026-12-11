@@ -47,6 +47,11 @@ tree:
               id: church-contacts.group-too-long
               outcome: "Nothing is saved; the row says “O nome da pessoa ou ministério pode ter no máximo 60 caracteres.”"
               coverage: harness
+      - when: "You add a 51st contact and save"
+        leaf:
+          id: church-contacts.too-many
+          outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, but no contact is marked and the server's “Valor inválido.” shows nowhere."
+          coverage: harness
       - when: "You turn “Público” on for a contact"
         branches:
           - when: "You press “Tornar público” in “Tornar este contato público?”"
@@ -115,8 +120,17 @@ tree:
           coverage: harness
 notes:
   - "A group holding only private contacts shows “Nenhum contato público neste grupo.” in the preview and does not show on the public page."
-  - "More than 50 contacts would be refused by the server with “Valor inválido.”; the screen has no limit of its own. Not listed as a leaf; confirm whether it matters."
+  - "More than 50 contacts are refused by the server with “Valor inválido.”; the screen has no limit of its own. Now a leaf (too-many)."
   - "Whether the phone type (Celular/Fixo) must match the number is not checked by the server; only validity in Brazil is."
   - >-
     Verification pass: changed church-contacts.made-public to quote the LGPD warning of "Tornar
     este contato público?". Nothing added or removed.
+  - >-
+    Deep check: added too-many (a 51st contact, reproduced by sending 51 on a real save). The
+    phone, e-mail and "Nada foi salvo" messages were checked on a render; the server keeps
+    contacts private by default and the public API lists only public ones (allow-listed DTO).
+    Nothing changed or removed.
+  - >-
+    Possible bug (CONFIRMED): with 51 contacts the save says “Corrija o campo marcado abaixo”
+    and “1 campo com erro”, but no field is marked; the refusal is on the whole list, which the
+    screen never shows.

@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
+import { AxiosError } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
@@ -475,6 +476,23 @@ describe('the signed-in Church Invitation review route', () => {
         m.church_invitation_review_accept_retry_description(),
       ),
     ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    ).toBeEnabled();
+  });
+
+  it('when the accept request fails, says so and keeps Accept usable (#1578)', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    acceptChurchInvitation.mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+    const { user } = await setup();
+
+    await clickAccept(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
     expect(
       screen.getByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeEnabled();

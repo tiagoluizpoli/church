@@ -17,6 +17,7 @@ import {
   CHURCH_ACCESS_LABELS,
   DeclinedNotice,
   InvitationFact,
+  RequestFailedAlert,
   THROTTLED_STATUS,
   ThrottledNotice,
   UnavailableNotice,
@@ -256,6 +257,7 @@ function MinistryInvitationContent({
       declineOutcome={
         declineData && declineData.kind !== 'declined' ? declineData : null
       }
+      requestError={acceptMutation.error ?? declineMutation.error}
       onAccept={() => acceptMutation.mutate(status.reviewToken)}
       onRequestDecline={() => setConfirmingDecline(true)}
       onCancelDecline={() => setConfirmingDecline(false)}
@@ -406,6 +408,7 @@ function RedeemableInvitationCard({
   isDeclining,
   acceptOutcome,
   declineOutcome,
+  requestError,
   onAccept,
   onRequestDecline,
   onCancelDecline,
@@ -486,6 +489,8 @@ function RedeemableInvitationCard({
       {declineOutcome ? (
         <Alert>{describeDeclineFailure({ outcome: declineOutcome })}</Alert>
       ) : null}
+
+      {requestError ? <RequestFailedAlert error={requestError} /> : null}
 
       <Button
         className="w-full"

@@ -594,6 +594,21 @@ describe('the public Church Invitation join route', () => {
     });
   });
 
+  it.each([
+    500, 429,
+  ])('when the join request fails with %s, says so and keeps Participar usable (#1578)', async (status) => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    redeemChurchInvitation.mockRejectedValue(axiosErrorWithStatus(status));
+    const { user } = await openStepTwo();
+
+    await fillAndJoin({ user });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      status === 429 ? m.join_too_many_requests() : m.common_generic_error(),
+    );
+    expect(screen.getByRole('button', { name: m.join_submit() })).toBeEnabled();
+  });
+
   it('after a failed code, clears it and offers a new code', async () => {
     previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
     redeemChurchInvitation.mockResolvedValue({

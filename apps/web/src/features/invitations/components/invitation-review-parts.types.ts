@@ -30,3 +30,7 @@ export interface InvitationFactProps {
 export interface DeclinedNoticeProps {
   churchName: string;
 }
+
+export interface RequestFailedAlertProps {
+  error: unknown;
+}

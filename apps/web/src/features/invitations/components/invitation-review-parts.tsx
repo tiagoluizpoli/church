@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router';
+import { isAxiosError } from 'axios';
 import { ArrowRight, CircleAlert, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -10,6 +11,7 @@ import type {
   ChurchAccessLevel,
   DeclinedNoticeProps,
   InvitationFactProps,
+  RequestFailedAlertProps,
   ThrottledNoticeProps,
   WrongLoginNoticeProps,
 } from '@/features/invitations/components/invitation-review-parts.types';
@@ -32,6 +34,32 @@ export function Alert({ children }: AlertProps) {
       <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
       <div className="text-sm">{children}</div>
     </div>
+  );
+}
+
+/**
+ * An accept, decline or confirm request that failed outright (server error,
+ * no answer, too many requests): nothing changed, so the action stays
+ * usable (#1578).
+ */
+export function RequestFailedAlert({ error }: RequestFailedAlertProps) {
+  const throttled =
+    isAxiosError(error) && error.response?.status === THROTTLED_STATUS;
+  return (
+    <Alert>
+      {throttled ? (
+        <>
+          <p className="font-medium">
+            {m.ministry_invitation_throttled_title()}
+          </p>
+          <p className="text-muted-foreground">
+            {m.ministry_invitation_throttled_description()}
+          </p>
+        </>
+      ) : (
+        <p className="font-medium">{m.common_generic_error()}</p>
+      )}
+    </Alert>
   );
 }
 

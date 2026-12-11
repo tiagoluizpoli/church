@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
+import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
@@ -814,6 +815,66 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeVisible();
     expect(
       screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    ).toBeEnabled();
+  });
+
+  it.each([
+    [
+      'a server error',
+      new AxiosError('boom', '500', undefined, undefined, {
+        status: 500,
+        data: {},
+      } as never),
+    ],
+    ['no answer', new AxiosError('Network Error', 'ERR_NETWORK')],
+  ])('when the accept request fails with %s, says so and keeps Accept usable (#1578)', async (_label, error) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    acceptMinistryInvitation.mockRejectedValue(error);
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_accept(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    ).toBeEnabled();
+  });
+
+  it('when the decline request fails, says so and keeps "Sim, recusar" usable (#1578)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    declineMinistryInvitation.mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
     ).toBeEnabled();
   });
 

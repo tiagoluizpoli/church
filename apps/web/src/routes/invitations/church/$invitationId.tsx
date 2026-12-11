@@ -419,6 +419,16 @@ function ChurchInvitationJoinRoute() {
             {m.join_code_sent({ email: preview.email })}
           </p>
 
+          {redeemMutation.isError ? (
+            <Notice
+              title={
+                statusOf({ error: redeemMutation.error }) === 429
+                  ? m.join_too_many_requests()
+                  : m.common_generic_error()
+              }
+            />
+          ) : null}
+
           {failure ? (
             <Notice title={failure.title} description={failure.description}>
               {failure.offersSignedInReview ? (

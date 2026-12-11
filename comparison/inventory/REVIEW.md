@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 817 need a harness journey · 274 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 816 need a harness journey · 275 not compared**
 
 ## Who is who
 
@@ -99,7 +99,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Resolve a Swap request](#resolve-swap-request) | Schedules (leaders) | 32 | 5 | 18 | 9 |
 | [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
 | [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 24 | 5 |
-| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 31 | 6 |
+| [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 30 | 7 |
 | [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 18 | 8 |
 | [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 16 | 4 |
 | [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 16 | 7 |
@@ -4021,7 +4021,7 @@ Screens: `/app`, `/app/dashboard`
     - If the first thing waiting is people without a Ministry → The "Agora" card in "Igreja" says "N pessoa(s) ainda está sem ministério." with "Ver pessoas".
       <br>`home.admin.priority-people` · needs a harness journey
     - If nothing is waiting and you do not serve _(Church admin)_ → An "Agora · Tudo em dia." line at the top.
-      <br>`home.admin.calm` · needs a harness journey
+      <br>`home.admin.calm` · not compared: the non-serving admin counts as without a Ministry herself, so people always wait
   - If you arrive on Home carrying a message:
     - If A link pointed to a Church you cannot open → A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual." It shows again on every reload or back while the address keeps that message.
       <br>`home.arrival.access-denied` · needs a harness journey

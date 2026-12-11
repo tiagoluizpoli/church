@@ -259,7 +259,8 @@ tree:
             leaf:
               id: home.admin.calm
               outcome: An "Agora · Tudo em dia." line at the top.
-              coverage: harness
+              coverage: not-compared
+              reason: 'the non-serving admin counts as without a Ministry herself, so people always wait'
       - when: You arrive on Home carrying a message
         branches:
           - when: A link pointed to a Church you cannot open

@@ -346,7 +346,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     });
   }
 
-  /** Every stored winner/loser pair touching a selected template, with both templates loaded. */
+  /** The stored winner/loser pairs whose winner is selected, with both templates loaded. */
   private async loadPrecedencePairs({
     churchId,
     selected,
@@ -369,6 +369,7 @@ export class DbPlanningEventManager implements IPlanningEventManager {
     const known = new Map<string, EventTemplate>(
       selected.map((template) => [template.id, template]),
     );
+    const selectedIds = new Set(known.keys());
     const partnerIds = [...stored.values()]
       .flatMap(({ templateAId, templateBId }) => [templateAId, templateBId])
       .filter((id) => !known.has(id));
@@ -385,9 +386,12 @@ export class DbPlanningEventManager implements IPlanningEventManager {
         const a = known.get(templateAId);
         const b = known.get(templateBId);
         if (!a || !b || outcome === 'both') return [];
-        return outcome === 'a_wins'
-          ? [{ winner: a, loser: b }]
-          : [{ winner: b, loser: a }];
+        const pair =
+          outcome === 'a_wins'
+            ? { winner: a, loser: b }
+            : { winner: b, loser: a };
+        // A Precedence applies only when its winner is applied too.
+        return selectedIds.has(pair.winner.id) ? [pair] : [];
       },
     );
   }

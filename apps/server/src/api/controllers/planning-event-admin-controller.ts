@@ -90,7 +90,7 @@ export class PlanningEventAdminController implements FastifyController {
           operationId: 'applyPlanningTemplates',
           summary: 'Apply EventTemplates to a Cycle',
           description:
-            'Generate one Event per matching CalendarDay in the Cycle for each selected EventTemplate, with one EventTimeBlock per TemplateTimeBlock. A loser of a Template Precedence skips only its blocks overlapping the winner’s on days the winner’s Recurrence names; blocks already in the Cycle that would now lose are listed in `leftoverEventTimeBlocks` and never deleted.',
+            'Generate one Event per matching CalendarDay in the Cycle for each selected EventTemplate, with one EventTimeBlock per TemplateTimeBlock. A loser of a Template Precedence applied together with its winner skips only its blocks overlapping the winner’s on days the winner’s Recurrence names (applied alone, it keeps every block); blocks already in the Cycle that would now lose are listed in `leftoverEventTimeBlocks` and never deleted.',
           body: applyTemplatesBodySchema,
           response: {
             201: generatedPlanningCountsResponseSchema,

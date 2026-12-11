@@ -321,6 +321,22 @@ describe('Church Identity screen', () => {
     expect(saveBar()).toBeInTheDocument();
   });
 
+  it('never sends back the old link after another admin changed it while edits were unsaved', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderSettings();
+    await user.type(await nameField(), ' Viva');
+    getChurchSettings.mockResolvedValue({ ...SAVED, slug: 'semente-nova' });
+    await act(() => queryClient.invalidateQueries());
+
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(updateChurchSettings).toHaveBeenCalled());
+    expect(updateChurchSettings.mock.calls[0]?.[0]).not.toHaveProperty('slug');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('takes a background read of the settings while nothing is unsaved', async () => {
     const { queryClient } = renderSettings();
     await nameField();

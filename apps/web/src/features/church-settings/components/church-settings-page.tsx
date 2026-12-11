@@ -258,12 +258,17 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
   const adoptNextRead = React.useRef(false);
   React.useEffect(() => {
     const previous = JSON.stringify(lastSaved.current);
+    const previousSlug = lastSaved.current.slug;
     lastSaved.current = savedForm;
     const adopt = adoptNextRead.current;
     adoptNextRead.current = false;
-    setForm((current) =>
-      adopt || JSON.stringify(current) === previous ? savedForm : current,
-    );
+    setForm((current) => {
+      if (adopt || JSON.stringify(current) === previous) return savedForm;
+      // An untouched slug follows another admin's change, so a save never reverts it.
+      return current.slug === previousSlug && savedForm.slug !== previousSlug
+        ? { ...current, slug: savedForm.slug }
+        : current;
+    });
   }, [savedForm]);
 
   const groups = groupOrder({ form });

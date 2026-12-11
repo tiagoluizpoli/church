@@ -3,7 +3,7 @@ import { parseTimeOfDay } from '@church/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   formatTimeRange,
@@ -42,6 +42,7 @@ import {
 import { ShiftSplitEditor } from '@/features/scheduling/components/shift-split-editor/shift-split-editor';
 import type { SaveUsualSetupBlockBody } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { LeaveGuard } from '@/shared/components/leave-guard';
 import { adminApi } from '@/utils/api-instances';
 
 const WHOLE_BLOCK: UsualSetupEntry['shiftSplit'] = { kind: 'equal', count: 1 };
@@ -191,6 +192,11 @@ function UsualSetupBlockForm({
       params: { ministryId },
     });
 
+  // Whether anything differs from the block as it opened; a successful save leaves without asking.
+  const [opened] = useState(() => JSON.stringify({ serves, draft, values }));
+  const changed = JSON.stringify({ serves, draft, values }) !== opened;
+  const saved = useRef(false);
+
   const save = useMutation({
     mutationFn: (body: SaveUsualSetupBlockBody) =>
       adminApi.saveUsualSetupBlock(
@@ -203,6 +209,7 @@ function UsualSetupBlockForm({
         queryKey: usualSetupQueryKey({ churchId, ministryId }),
       });
       toast.success(m.usual_setup_saved_toast());
+      saved.current = true;
       await backToList();
     },
   });
@@ -227,146 +234,154 @@ function UsualSetupBlockForm({
   };
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canSave) submit();
-      }}
-    >
-      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-10">
-        {/* Left panel: block identity stays in view while editing numbers */}
-        <div className="space-y-4 lg:sticky lg:top-4">
-          <div className="space-y-1">
-            <h2 className="font-semibold text-lg">
-              {block.templateName} · {block.label}
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              {block.weekday === null
-                ? null
-                : `${formatWeekday({ weekday: block.weekday })} · `}
-              {formatTimeRange(block)}
-            </p>
-          </div>
+    <>
+      <LeaveGuard
+        shouldBlock={() => (changed || save.isPending) && !saved.current}
+        description={m.usual_setup_leave_description()}
+      />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSave) submit();
+        }}
+      >
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-10">
+          {/* Left panel: block identity stays in view while editing numbers */}
+          <div className="space-y-4 lg:sticky lg:top-4">
+            <div className="space-y-1">
+              <h2 className="font-semibold text-lg">
+                {block.templateName} · {block.label}
+              </h2>
+              <p className="text-muted-foreground text-sm">
+                {block.weekday === null
+                  ? null
+                  : `${formatWeekday({ weekday: block.weekday })} · `}
+                {formatTimeRange(block)}
+              </p>
+            </div>
 
-          {block.needsReview ? (
-            <Alert role="note">
-              <AlertDescription>
-                <strong>{m.usual_setup_needs_review()}.</strong>{' '}
-                {m.usual_setup_review_fallback()}{' '}
-                {m.usual_setup_review_repair({ range: formatTimeRange(block) })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
+            {block.needsReview ? (
+              <Alert role="note">
+                <AlertDescription>
+                  <strong>{m.usual_setup_needs_review()}.</strong>{' '}
+                  {m.usual_setup_review_fallback()}{' '}
+                  {m.usual_setup_review_repair({
+                    range: formatTimeRange(block),
+                  })}
+                </AlertDescription>
+              </Alert>
+            ) : null}
 
-          {/* Serves toggle — primary decision, elevated visually */}
-          <div className="surface-panel p-4">
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="usual-setup-serves"
-                className="mt-0.5"
-                checked={serves}
-                disabled={save.isPending}
-                onCheckedChange={(checked) => setServes(checked)}
-                aria-describedby="usual-setup-serves-help"
-              />
-              <div className="space-y-1">
-                <label
-                  htmlFor="usual-setup-serves"
-                  className="font-medium text-sm"
-                >
-                  {m.usual_setup_serves_label()}
-                </label>
-                <p
-                  id="usual-setup-serves-help"
-                  className="text-muted-foreground text-xs"
-                >
-                  {m.usual_setup_serves_help()}
-                </p>
+            {/* Serves toggle — primary decision, elevated visually */}
+            <div className="surface-panel p-4">
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="usual-setup-serves"
+                  className="mt-0.5"
+                  checked={serves}
+                  disabled={save.isPending}
+                  onCheckedChange={(checked) => setServes(checked)}
+                  aria-describedby="usual-setup-serves-help"
+                />
+                <div className="space-y-1">
+                  <label
+                    htmlFor="usual-setup-serves"
+                    className="font-medium text-sm"
+                  >
+                    {m.usual_setup_serves_label()}
+                  </label>
+                  <p
+                    id="usual-setup-serves-help"
+                    className="text-muted-foreground text-xs"
+                  >
+                    {m.usual_setup_serves_help()}
+                  </p>
+                </div>
               </div>
+            </div>
+
+            {serves ? (
+              <ShiftSplitEditor
+                draft={draft}
+                block={bounds}
+                problems={problems}
+                disabled={save.isPending}
+                onChange={setDraft}
+              />
+            ) : null}
+
+            {save.isError ? (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {saveErrorMessage({ error: save.error })}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            <div className="flex gap-2">
+              <Button type="submit" disabled={!canSave}>
+                {save.isPending ? <Spinner /> : null}
+                {save.isPending ? m.usual_setup_saving() : m.usual_setup_save()}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={save.isPending}
+                onClick={() => backToList()}
+              >
+                {m.usual_setup_cancel()}
+              </Button>
             </div>
           </div>
 
-          {serves ? (
-            <ShiftSplitEditor
-              draft={draft}
-              block={bounds}
-              problems={problems}
-              disabled={save.isPending}
-              onChange={setDraft}
-            />
-          ) : null}
-
-          {save.isError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {saveErrorMessage({ error: save.error })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          <div className="flex gap-2">
-            <Button type="submit" disabled={!canSave}>
-              {save.isPending ? <Spinner /> : null}
-              {save.isPending ? m.usual_setup_saving() : m.usual_setup_save()}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={save.isPending}
-              onClick={() => backToList()}
-            >
-              {m.usual_setup_cancel()}
-            </Button>
+          {/* Right panel: headcount grid */}
+          <div className="space-y-4">
+            {serves ? (
+              <>
+                <h3 className="font-medium text-sm">
+                  {m.usual_setup_people_needed()}
+                </h3>
+                <MissingCatalogs
+                  ministryId={ministryId}
+                  hasSectors={sectors.length > 0}
+                  hasRoles={roles.length > 0}
+                />
+                {hasCatalogs && !splitValid ? (
+                  <p className="text-muted-foreground text-sm" role="status">
+                    {m.shift_split_fix_times()}
+                  </p>
+                ) : null}
+                {hasCatalogs && splitValid ? (
+                  <HeadcountGrid
+                    sectors={sectors}
+                    roles={roles}
+                    shifts={shifts}
+                    values={values}
+                    disabled={save.isPending}
+                    onChange={({ value, ...cell }) =>
+                      setValues((current) => ({
+                        ...current,
+                        [headcountGridKey(cell)]: value,
+                      }))
+                    }
+                  />
+                ) : null}
+                {hasCatalogs && hasInvalid ? (
+                  <p className="text-destructive text-sm">
+                    {m.usual_setup_fix_invalid()}
+                  </p>
+                ) : null}
+                {hasCatalogs && splitValid && isEmpty ? (
+                  <p className="text-muted-foreground text-sm">
+                    {m.error_validation_usual_setup_empty()}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
           </div>
         </div>
-
-        {/* Right panel: headcount grid */}
-        <div className="space-y-4">
-          {serves ? (
-            <>
-              <h3 className="font-medium text-sm">
-                {m.usual_setup_people_needed()}
-              </h3>
-              <MissingCatalogs
-                ministryId={ministryId}
-                hasSectors={sectors.length > 0}
-                hasRoles={roles.length > 0}
-              />
-              {hasCatalogs && !splitValid ? (
-                <p className="text-muted-foreground text-sm" role="status">
-                  {m.shift_split_fix_times()}
-                </p>
-              ) : null}
-              {hasCatalogs && splitValid ? (
-                <HeadcountGrid
-                  sectors={sectors}
-                  roles={roles}
-                  shifts={shifts}
-                  values={values}
-                  disabled={save.isPending}
-                  onChange={({ value, ...cell }) =>
-                    setValues((current) => ({
-                      ...current,
-                      [headcountGridKey(cell)]: value,
-                    }))
-                  }
-                />
-              ) : null}
-              {hasCatalogs && hasInvalid ? (
-                <p className="text-destructive text-sm">
-                  {m.usual_setup_fix_invalid()}
-                </p>
-              ) : null}
-              {hasCatalogs && splitValid && isEmpty ? (
-                <p className="text-muted-foreground text-sm">
-                  {m.error_validation_usual_setup_empty()}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-      </div>
-    </form>
+      </form>
+    </>
   );
 }
 

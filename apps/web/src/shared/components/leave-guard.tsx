@@ -12,19 +12,20 @@ import {
 } from '@/components/ui/alert-dialog';
 
 /**
- * Asks before any navigation away (a link, browser Back, closing the tab) while `dirty`: "Sair sem salvar?",
+ * Asks before any navigation away (a link, browser Back, closing the tab) while `shouldBlock()`: "Sair sem salvar?",
  * with "Continuar editando" or "Descartar e sair".
  */
 export function LeaveGuard({
-  dirty,
+  shouldBlock,
   description,
 }: {
-  dirty: boolean;
+  /** Read at navigation time, so a save that navigates on success can let itself out. */
+  shouldBlock: () => boolean;
   description: string;
 }) {
   const blocker = useBlocker({
-    shouldBlockFn: () => dirty,
-    enableBeforeUnload: () => dirty,
+    shouldBlockFn: shouldBlock,
+    enableBeforeUnload: shouldBlock,
     withResolver: true,
   });
   return (

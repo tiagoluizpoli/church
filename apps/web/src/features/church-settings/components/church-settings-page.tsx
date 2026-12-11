@@ -714,7 +714,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
           </AlertDialogContent>
         </AlertDialog>
         <LeaveGuard
-          dirty={dirty || saveSettings.isPending}
+          shouldBlock={() => dirty || saveSettings.isPending}
           description={m.church_settings_leave_description()}
         />
         {dirty ? (

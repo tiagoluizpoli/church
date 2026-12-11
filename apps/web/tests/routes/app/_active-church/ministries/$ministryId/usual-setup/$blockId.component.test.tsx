@@ -317,9 +317,39 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     await user.click(
       screen.getByRole('button', { name: m.usual_setup_cancel() }),
     );
+    // Unsaved changes ask first; staying keeps the draft.
+    const leave = await screen.findByRole('alertdialog', {
+      name: m.leave_guard_title(),
+    });
+    expect(leave).toHaveTextContent(m.usual_setup_leave_description());
+    await user.click(
+      within(leave).getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    expect(cell('Stage')).toHaveValue(29);
+
+    await user.click(
+      screen.getByRole('button', { name: m.usual_setup_cancel() }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('alertdialog', { name: m.leave_guard_title() }),
+      ).getByRole('button', { name: m.leave_guard_confirm() }),
+    );
 
     expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
     expect(saveUsualSetupBlock).not.toHaveBeenCalled();
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    const user = userEvent.setup();
+    await openForm(SERVICE_ID);
+
+    await user.click(
+      screen.getByRole('button', { name: m.usual_setup_cancel() }),
+    );
+
+    expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('keeps an open draft when the reads refetch', async () => {

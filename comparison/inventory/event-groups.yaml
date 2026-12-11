@@ -1,17 +1,18 @@
 journey: event-groups
 title: Group a Ministry's Events for the exported Schedule
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or the Ministry's leader chooses whether the exported Schedule
   shows this Ministry's Events in one list by date, or in named groups of
   Event templates with a final catch-all group.
 routes: [/app/ministries/$ministryId/event-groups]
 tree:
-  - when: "You cannot open this Ministry"
+  - when: "You are a Volunteer or Member, or a leader of another Ministry (not this one)"
     personas: [volunteer, leader, member, ministry-admin]
     leaf:
       id: event-groups.cannot-open
-      outcome: "The Ministry does not open (see Open a Ministry)."
+      outcome: "The Ministry does not open (see Open a Ministry): Volunteers and Members are refused by the Ministry's page; a leader of another Ministry gets its “no access”. The leader personas lead Kids and do open Kids' tab."
       coverage: harness
   - when: "You are a Church admin or lead this Ministry, on the Grupos de eventos tab"
     personas: [church-owner, church-admin, ministry-admin, leader]
@@ -19,7 +20,7 @@ tree:
       - when: "The groups cannot be loaded"
         leaf:
           id: event-groups.load-failed
-          outcome: "“Não foi possível carregar os grupos.” shows, with no “Tentar novamente” (unlike the other tabs); only a reload tries again."
+          outcome: "“Não foi possível carregar os grupos.” shows with no button; after 3 quiet retries the toast “Algo deu errado. Tente novamente.” shows with its own “Tentar novamente”. With no answer at all the tab stays loading."
           coverage: not-compared
           reason: 'transient failure: the groups fail to load'
       - when: "You came from a Schedule's export"
@@ -34,7 +35,7 @@ tree:
               - when: "You name the group, add Event templates with “Adicionar modelo de evento”, and press “Salvar grupos”"
                 leaf:
                   id: event-groups.saved-new
-                  outcome: "“Grupos salvos.” shows; the export gets one table per group, then the catch-all for every other Event."
+                  outcome: "“Grupos salvos.” shows; the export gets one table per group that has Events, then the catch-all for every other Event (left out when it has none)."
                   coverage: harness
               - when: "The Church has no Event template"
                 leaf:
@@ -56,7 +57,7 @@ tree:
           - when: "You rename, reorder, delete groups, remove templates or rename the catch-all (“Grupo final”, “Outros” when blank), and save"
             leaf:
               id: event-groups.saved-changes
-              outcome: "“Grupos salvos.” shows and the export follows the new order and names, the catch-all always last."
+              outcome: "“Grupos salvos.” shows and the export follows the new order and names, the catch-all always last; a group (or the catch-all) with no Event in range gets no table."
               coverage: harness
           - when: "You choose “Uma lista só” and save"
             branches:
@@ -86,6 +87,11 @@ tree:
           outcome: "“Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay."
           coverage: not-compared
           reason: 'transient failure: saving fails'
+      - when: "Groups were saved with template T, T was deleted on Modelos de evento, and you come back to this tab within a few minutes"
+        leaf:
+          id: event-groups.stale-after-template-delete
+          outcome: "The form opens from the cached groups with T in its group; the refresh then drops T's name, so the group shows a nameless entry and the tab counts as unsaved. “Salvar grupos” fails every time with “Não foi possível salvar os grupos. Tente novamente.” until you remove the entry or reload."
+          coverage: harness
       - when: "You try to leave with unsaved changes (another tab, the back link, or browser Back)"
         branches:
           - when: "You choose “Continuar editando”"
@@ -98,18 +104,29 @@ tree:
               id: event-groups.leave-discard
               outcome: "You leave and the changes are lost."
               coverage: harness
+          - when: "A save is still running"
+            leaf:
+              id: event-groups.leave-while-saving
+              outcome: "The leave dialog opens with “Descartar e sair” disabled until the save ends."
+              coverage: not-compared
+              reason: 'race: leaving while a save is still in flight'
 notes:
   - "Deleting every group while on “Separar em grupos” clears the saved groups without the “Juntar tudo numa lista só?” confirmation; confirm whether that is intended."
   - >-
-    Possible bug (CONFIRMED): after saving with every group deleted on “Separar em grupos”, the tab
-    stays “unsaved”: the form keeps “Separar em grupos” while the saved setup is now one list, so
-    leaving (another tab, the back link, browser Back, closing the tab) asks “Sair sem salvar?” for
-    changes already saved (event-groups-editor.tsx:131-142 against :111-113). Rendered: the server
-    answered no groups, then the Estrutura tab opened the dialog and the page stayed put.
+    Bug (confirmed 2026-12-11): after saving with every group deleted on “Separar em grupos”, the
+    tab stays “unsaved” and leaving asks “Sair sem salvar?” for changes already saved
+    (event-groups.emptied).
   - >-
-    Deep check: changed emptied (the false leave prompt) and load-failed (no retry). Checked against
-    the server: the save replaces the whole list, the last save wins, a template sits in one group
-    only (422) and a template of another Church is 404; deleting an Event template removes it from
-    its group. A group with no template can be saved. The back link appears for any cycleId in the
-    address, without checking the Cycle exists.
+    Deep check: changed emptied (the false leave prompt) and load-failed (no retry in the panel; the
+    generic toast has one). Checked against the server: the save replaces the whole list, the last
+    save wins, a template sits in one group only (422) and a template of another Church is 404;
+    deleting an Event template removes it from its group. A group with no template can be saved. The
+    back link appears for any cycleId in the address, without checking the Cycle exists.
   - "Closing or reloading the browser tab with unsaved changes shows the browser's own leave warning."
+  - >-
+    Bug (confirmed 2026-12-11): the tab seeds its form once from the cached groups, so after a
+    grouped template is deleted it shows a nameless entry, a false unsaved state and a save that
+    always fails (event-groups.stale-after-template-delete).
+  - >-
+    Bug (confirmed 2026-12-11): a failed groups read shows its error twice, in the panel and as the
+    generic toast (event-groups.load-failed).

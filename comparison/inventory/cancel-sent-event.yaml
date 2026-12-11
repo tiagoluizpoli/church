@@ -1,6 +1,7 @@
 journey: cancel-sent-event
 title: Cancel a sent Event or one of its time blocks
 area: planning
+approved: 2026-12-11
 summary: >-
   After a Cycle is sent, a Church admin cancels an upcoming Event (or a single time block), sees
   who will be told, and confirms by typing the word "cancelar".
@@ -102,6 +103,13 @@ tree:
                 Only that block is cancelled, with the same impact, notices and Swap request closing as for
                 an Event, scoped to the block. Optionally hidden at once.
               coverage: harness
+          - when: You cancel every active time block of the Event, one by one
+            leaf:
+              id: cancel-sent-event.block.every-block
+              outcome: >-
+                Each block is cancelled on its own; the Event stays "Agendado" with no active block and
+                still offers "Cancelar evento", "Editar horários" and "Prever alteração de horário".
+              coverage: harness
           - when: The block starts before you confirm, or you choose "Manter bloco"
             leaf:
               id: cancel-sent-event.block.not-cancelled
@@ -120,26 +128,22 @@ notes:
     render for an Event: the dialog vanishes without the window-closed message; the block follows
     the same code). Nothing removed.
   - >-
-    Possible bug: on "Só é possível cancelar antes do início." the dialog refreshes the review, which
-    hides the cancel action and unmounts the dialog, so the admin sees no reason. NOT A BUG (deep
-    check): an Event that started while three dialogs were open (review on a computer, review on a
-    phone, Event page) got the 409 and every dialog kept showing the reason. The refreshed Cycle
-    reads the same as before, so nothing re-renders and the dialog stays.
+    Not a bug (refuted 2026-12-11): on "Só é possível cancelar antes do início." the refreshed Cycle
+    reads the same, so nothing re-renders and the dialog keeps showing the reason on every surface.
+    It is fragile: any later re-render of the row while the dialog is open would unmount it
+    (cancel-sent-event.event.started-meanwhile).
   - >-
-    Possible bug: a cancel refused because someone else cancelled first does not refresh the review,
-    which keeps showing the Event as "Agendado" with "Cancelar evento". CONFIRMED (deep check): 409
-    "Esta mudança não é permitida no estado atual." in the dialog, and after "Manter evento" the row
-    still reads "Agendado" (event-cancel-dialog.tsx:74-81 refreshes only on a closed window, :123
-    only after a success). Per the code a reload or the window regaining focus corrects it.
+    Bug (confirmed 2026-12-11): a cancel refused because someone else cancelled first does not
+    refresh the review, which keeps the Event as "Agendado"
+    (cancel-sent-event.event.cancelled-meanwhile).
   - >-
-    Possible bug: once an Event has started, the review keeps offering "Cancelar evento" (and the
-    dialog keeps "Cancelar evento" enabled after the refusal) until something re-renders the row; the
-    start is checked only when the row renders. CONFIRMED (deep check): after the refusal and "Manter
-    evento", the row's menu still listed "Cancelar evento".
+    Bug (confirmed 2026-12-11): a started Event still offers "Cancelar evento" until the row
+    re-renders, and the dialog never re-checks the start
+    (cancel-sent-event.event.started-meanwhile).
   - >-
-    Possible bug: after cancelling from the Event page and closing the result, the admin is left on
-    a page about editing Draft Events ("Só é possível editar um evento rascunho enquanto o ciclo é
-    um rascunho."), not told the Event is cancelled nor sent back to the Cycle. CONFIRMED (deep check).
+    Bug (confirmed 2026-12-11): after cancelling from the Event page and closing, the admin lands on
+    the Draft-edit copy instead of being told the Event is cancelled
+    (cancel-sent-event.event.from-page-done).
   - >-
     Deep check: changed cancel-sent-event.event.started-meanwhile and
     cancel-sent-event.block.not-cancelled (the verification pass's "dialog vanishes" did not

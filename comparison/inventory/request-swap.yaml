@@ -1,6 +1,7 @@
 journey: request-swap
 title: Ask for a swap
 area: serving
+approved: 2026-12-11
 summary: >-
   A Volunteer who cannot serve an upcoming Shift asks their Ministry leader for a swap from that
   Shift's page, follows the request, and may withdraw it or ask again.
@@ -126,10 +127,18 @@ tree:
               coverage:
                 spec: tests/scheduling/j9-swap-request.spec.ts
                 test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
-          - when: The leader answered and the undo window is still running
+          - when: The leader kept you on and the undo window is still running
             leaf:
               id: request-swap.open.answer-in-undo-window
               outcome: The request still reads as sent until the window ends; you are not told yet.
+              coverage: harness
+          - when: The leader covered the request (took you off) and the undo window is still running
+            leaf:
+              id: request-swap.open.covered-in-undo-window
+              outcome: >-
+                The page contradicts itself: the intro already reads "Sua vaga era…" and the roster lists
+                the replacement by name, while the banner still says "Pedido de troca enviado · Você
+                continua escalado até … mudar a escala."; "Desistir do pedido" is hidden.
               coverage: harness
           - when: The leader kept you on but pressed "Desfazer" within the window
             leaf:
@@ -155,7 +164,12 @@ tree:
               - when: The leader already decided meanwhile
                 leaf:
                   id: request-swap.withdraw.already-decided
-                  outcome: The dialog closes and the page shows the leader's decision instead.
+                  outcome: >-
+                    Within the undo window the decision is not shown yet. After a keep the dialog
+                    closes and the request still reads as open, with "Desistir do pedido" still there.
+                    After a cover "Não foi possível retirar seu pedido. Tente novamente." flashes, then
+                    the dialog vanishes when the page refreshes. Only after the window does the page
+                    show the decision.
                   coverage: not-compared
                   reason: 'race: the leader decides while the dialog is open'
               - when: Withdrawing fails for another reason
@@ -204,6 +218,13 @@ tree:
                   outcome: >-
                     A new open request, whose banner adds "Seu pedido anterior foi mantido em <date>."
                   coverage: harness
+          - when: The leader moved you to another spot on the board
+            leaf:
+              id: request-swap.moved
+              outcome: >-
+                "Pedido de troca atendido · seu líder fez a alteração"; you are on the new spot and
+                "Pedir troca" is offered again.
+              coverage: harness
           - when: The leader put someone else in (or just took you off)
             leaf:
               id: request-swap.covered
@@ -221,9 +242,8 @@ notes:
     J9 covers the covered outcome up to the notice landing on "Minha escala"; it does not open the
     "Você saiu desta escala" page itself.
   - >-
-    The server also has a "Pedido de troca atendido · seu líder fez a alteração" state for a covered
-    request whose requester is still on the Shift; no path in the UI seems to reach it. Confirm whether
-    it can happen.
+    The "Pedido de troca atendido · seu líder fez a alteração" state is reachable: a board move
+    keeps the Assignment and closes its open request as covered (request-swap.moved).
   - >-
     Verification pass: moved church-owner from not-serving to the serving branch (the seed has Helena
     as a Volunteer in Projeção and Kids). Rendered an upcoming Shift's page with "Pedir troca" and a past
@@ -246,3 +266,14 @@ notes:
   - >-
     Deep check (render), not reproduced (time box): the Shift page of the leader, ministry-admin and
     church-owner personas.
+  - >-
+    Bug (confirmed 2026-12-11): for about 10 seconds after a leader covers a request, the Shift page
+    says both "you were scheduled" and "you are still scheduled"
+    (request-swap.open.covered-in-undo-window).
+  - >-
+    Bug (confirmed 2026-12-11): withdrawing after a cover briefly shows a false failure message,
+    because only a 409 is treated as stale and a cover answers 404
+    (request-swap.withdraw.already-decided).
+  - >-
+    Bug (confirmed 2026-12-11): the reason hint reads "faltam 1" instead of the singular "falta 1"
+    (request-swap.reason-too-short).

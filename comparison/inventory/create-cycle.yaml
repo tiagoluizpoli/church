@@ -1,6 +1,7 @@
 journey: create-cycle
 title: Create a Cycle
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin creates the next Cycle from the Cycles list, usually the next month, to start
   planning its Events.
@@ -84,10 +85,8 @@ notes:
     Two admins creating overlapping Cycles at the same moment: the second gets the overlap message
     (the server serialises Cycle writes per Church).
   - >-
-    Possible bug: a Cycle whose days are all over can be created (the server checks only overlap and
-    order). It is born "Encerrado" and stays forever: nothing can edit, send or delete it.
-    CONFIRMED (deep check): created over the API with days 20 to 15 days ago; its page reads
-    "Encerrado" with no Draft buttons.
+    Bug (confirmed 2026-12-11): a Cycle whose days are all over can be created; it is born
+    "Encerrado" and nothing can edit, send or delete it (create-cycle.own.past).
   - >-
     Deep check: added create-cycle.own.past. The other leaves match the code (server overlap check
     under the Church lock, reversed and 255-character checks on both sides).

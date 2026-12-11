@@ -1,6 +1,7 @@
 journey: browse-schedules
 title: Browse the Schedules list
 area: schedules
+approved: 2026-12-11
 summary: >-
   A ChurchAdmin or a Ministry leader opens "Escalas dos ministérios" to see one row per
   Ministry and sent Cycle with its stage, filter the list, and open either screen of a
@@ -27,15 +28,16 @@ tree:
         leaf:
           id: browse-schedules.non-leader.no-menu-entry
           outcome: >-
-            "Escalas dos ministérios" is not in the menu (you see "Minha escala" and
-            "Disponibilidade" instead when you are a Volunteer).
+            "Escalas" is not in the menu (you see "Minha escala" and "Disponibilidade" instead
+            when you are a Volunteer).
           coverage: harness
       - when: You open /app/schedules by its address
         leaf:
           id: browse-schedules.non-leader.refused
           outcome: >-
-            The page stays at the address but shows only "Você não tem acesso a esta página.";
-            no Schedule, filter or count is shown.
+            The page stays at the address and shows "Você não tem acesso a esta página."; no
+            Schedule, filter or count is shown. The toast "Você não tem permissão para fazer isso."
+            also shows, with a "Tentar novamente" that only repeats the refusal.
           coverage:
             spec: tests/scheduling/planning-role-guard-matrix.spec.ts
             test: "Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder"
@@ -58,6 +60,13 @@ tree:
             "Algo deu errado. Tente novamente." shows too, with its own "Tentar novamente".
           coverage: not-compared
           reason: 'transient failure: the list fails to load'
+      - when: The list had loaded and a background refresh (e.g. on window focus) fails with a server error
+        leaf:
+          id: browse-schedules.refresh-error
+          outcome: >-
+            The rows, filters and counts already shown are replaced by the list's error message.
+          coverage: not-compared
+          reason: 'transient failure: a background refresh of the list fails'
       - when: The server cannot be reached (no connection, or 502/503/504)
         leaf:
           id: browse-schedules.load-offline
@@ -110,8 +119,8 @@ tree:
                 leaf:
                   id: browse-schedules.leader.open-prepare
                   outcome: >-
-                    Your Schedule opens on its time blocks; the menu shows "Escalas dos
-                    ministérios" but not Ciclos or Modelos de evento.
+                    Your Schedule opens on its time blocks; the menu shows "Escalas" but not Ciclos
+                    or Modelos de evento.
                   coverage:
                     spec: tests/scheduling/capability-index.spec.ts
                     test: a Ministry leader sees only their led Ministry workspace
@@ -120,8 +129,7 @@ tree:
                   id: browse-schedules.leader.open-assign
                   outcome: Your Schedule opens on its assignment board.
                   coverage: harness
-          - when: You lead several Ministries
-            personas: [ministry-admin, leader]
+          - when: You lead several Ministries (no seeded persona does; needs setup)
             leaf:
               id: browse-schedules.leader.several-ministries
               outcome: >-
@@ -158,6 +166,14 @@ tree:
               id: browse-schedules.row.assigning
               outcome: The row reads "Escalando".
               coverage: harness
+          - when: The Cycle has ended but no ChurchAdmin has opened Ciclos since, so it is not marked ended
+            leaf:
+              id: browse-schedules.row.ended-unmarked
+              outcome: >-
+                The row stays under "Atuais" with its old stage, is counted in the stage counts and can
+                match "Precisa de atenção", and is missing from "Passados" until a ChurchAdmin opens
+                Ciclos or that Cycle.
+              coverage: harness
           - when: The Schedule is published with nothing left to send
             leaf:
               id: browse-schedules.row.published
@@ -180,7 +196,8 @@ tree:
             leaf:
               id: browse-schedules.row.late-marks
               outcome: >-
-                A badge "N indisponibilidades após a escala" shows before the stage.
+                A badge "N indisponibilidades após a escala" shows before the stage (also for one:
+                "1 indisponibilidades após a escala").
               coverage: harness
       - when: You filter the list
         personas: [church-owner, church-admin, ministry-admin, leader]
@@ -251,7 +268,9 @@ tree:
         personas: [ministry-admin, leader]
         leaf:
           id: browse-schedules.picker.forbidden
-          outcome: The page says "Você não lidera nenhum ministério nesta igreja."
+          outcome: >-
+            The page says "Você não lidera nenhum ministério nesta igreja.", and the toast "Você não
+            tem permissão para fazer isso." shows too.
           coverage: harness
       - when: Your Ministries cannot be loaded
         leaf:
@@ -277,12 +296,12 @@ notes:
     count). The list, its counts and rows were walked on a render as church-owner, ministry-admin
     and volunteer and matched the other leaves. Nothing added or removed.
   - >-
-    Possible bug (CONFIRMED on a render): the row counts people ("affectedVolunteerCount") but says "alterações", while the
-    board's button says "Enviar atualizações (N pessoas)" for the same number.
+    Bug (confirmed 2026-12-11): the row counts people but says "alterações", while the board says
+    "(N pessoas)" for the same number (browse-schedules.row.published-unsent).
   - >-
-    Possible bug (CONFIRMED on a render): neither count has a singular. One person reads "Publicada
-    · 1 alterações não enviadas" on the row (pt-BR.json "schedules_unsent") and "Enviar atualizações
-    (1 pessoas)" on the board ("builder_send_updates").
+    Bug (confirmed 2026-12-11): these counts have no singular: "1 alterações não enviadas", "(1
+    pessoas)" and "1 indisponibilidades após a escala" (browse-schedules.row.published-unsent,
+    browse-schedules.row.late-marks).
   - >-
     Deep check: confirmed both suspects on a render (one Volunteer taken off two Shifts after
     publishing: the row says "1 alterações", the board "1 pessoas"). Split load-error: only a server
@@ -296,3 +315,19 @@ notes:
     1440x900. No page overflow; the stage counts, the filters (stacked) and every row's Horários
     and Montar escala are reachable. The rows match desktop, including "Publicada · 1 alterações
     não enviadas" (the plural bug already recorded). Screenshots sw-browse-schedules-*.png.
+  - >-
+    Setup: no seeded persona leads several Ministries (both leader personas lead only Kids), and the
+    Cycle-ready notice goes only to Ministry leaders, so church-admin never gets one and
+    church-owner reaches the picker only by its address. The several-Ministries and picker leaves
+    need that setup.
+  - >-
+    Bug (confirmed 2026-12-11): an ended Cycle stays "sent" until a ChurchAdmin opens Ciclos, so its
+    Schedule stays under "Atuais" and is missing from "Passados"
+    (browse-schedules.row.ended-unmarked).
+  - >-
+    Bug (confirmed 2026-12-11): a non-leader refused on the list also gets the "Você não tem
+    permissão para fazer isso." toast (browse-schedules.non-leader.refused,
+    browse-schedules.picker.forbidden).
+  - >-
+    Bug (confirmed 2026-12-11): a failed background refresh replaces a loaded list with the error
+    (browse-schedules.refresh-error).

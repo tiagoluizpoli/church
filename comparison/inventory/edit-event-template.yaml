@@ -1,6 +1,7 @@
 journey: edit-event-template
 title: Change an Event template
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin opens a saved Event template to rename it or change when it repeats and its time
   blocks.
@@ -60,7 +61,7 @@ tree:
               id: edit-event-template.usage-failed
               outcome: >-
                 "Não foi possível verificar quais ministérios usam os blocos removidos. Nada foi salvo."
-                Saving again retries.
+                plus the toast "Algo deu errado. Tente novamente." Saving again retries.
               coverage: not-compared
               reason: 'transient failure: the usage check for removed blocks fails'
           - when: The change makes it collide with a template it has no Template Precedence with
@@ -84,11 +85,28 @@ tree:
                 The same messages as when creating (name taken, equal times, repeated block names,
                 incomplete form); nothing is saved.
               coverage: harness
+          - when: You save without changing anything
+            leaf:
+              id: edit-event-template.saved-unchanged
+              outcome: >-
+                The unchanged template is still sent and "Modelo atualizado" shows; back on the list.
+              coverage: harness
           - when: You leave with unsaved changes
             leaf:
               id: edit-event-template.leave-dirty
               outcome: '"Sair sem salvar?" with "Continuar editando" or "Descartar e sair".'
               coverage: harness
+          - when: You leave without changing anything
+            leaf:
+              id: edit-event-template.leave.clean
+              outcome: The dialog closes back to the list.
+              coverage: harness
+          - when: You leave while a save is still running
+            leaf:
+              id: edit-event-template.leave.saving
+              outcome: '"Salvando este modelo de evento. Espere o resultado antes de sair."'
+              coverage: not-compared
+              reason: 'race: leaving while a save is still in flight'
 notes:
   - Refused personas are listed in planning-access.
   - Delete is not in this dialog; it lives in the list row's ⋯ menu (event-templates-list).
@@ -102,3 +120,12 @@ notes:
     Deep check: changed edit-event-template.load-failed (from the code, as on the templates list).
     Another Church's template answers 404 (not-found); places are checked against the Church's own
     addresses. Nothing added or removed.
+  - >-
+    Bug (confirmed 2026-12-11): the failed usage check for removed blocks shows its error twice, on
+    the form and as the generic toast (edit-event-template.usage-failed).
+  - >-
+    Bug (confirmed 2026-12-11): "Salvar alterações" on an unchanged template still saves and says
+    "Modelo atualizado" (edit-event-template.saved-unchanged).
+  - >-
+    Bug (confirmed 2026-12-11): a refusal from the server stays on the form after you change the
+    repeat or add or remove a block (edit-event-template.invalid).

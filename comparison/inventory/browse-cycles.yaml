@@ -1,6 +1,7 @@
 journey: browse-cycles
 title: Look through the Cycles
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin opens Cycles to see the current and upcoming Cycles, narrow them by name, state
   or dates, and open one.
@@ -22,8 +23,10 @@ tree:
           id: browse-cycles.open-failed
           outcome: >-
             The whole page is replaced by "Algo deu errado nesta página" with "Tentar de novo" and "Ir
-            para o início"; "Não foi possível carregar os ciclos." never shows. When that read gets no
-            answer, the page stays blank.
+            para o início", plus the toast "Algo deu errado. Tente novamente."; "Não foi possível
+            carregar os ciclos." never shows. When that read gets no answer, the page stays blank,
+            because the guarding read retries outages forever (it lacks the entry gate's
+            `retry: false`).
           coverage: not-compared
           reason: 'transient failure: the guarding Cycles read fails on open'
       - when: You keep the default view, "Atuais e futuros"
@@ -59,7 +62,8 @@ tree:
                   id: browse-cycles.default.filled.phone
                   outcome: >-
                     Each Cycle is a card with its name, days, Event count, state and a "Ver" button.
-                    Name, state and dates filters sit behind a "Período" toggle.
+                    The name and Situação filters are always shown; only the dates sit behind a
+                    "Período" toggle.
                   coverage:
                     spec: tests/scheduling/cycles-table-view.spec.ts
                     test: "Cycles table view — mobile no-regression (US3) › all three screens keep their card/list layout below the desktop breakpoint"
@@ -114,6 +118,8 @@ notes:
     (the planning route reads the Cycles before showing anything, _planning-admin.tsx:9-21); with that
     read cut, the screen stayed blank for 8 s, with no shell and no reconnecting banner. Rest matches.
   - >-
-    Possible bug: when the guarding Cycles read gets no answer on a direct open or reload, the page is
-    blank (no sidebar, no "Sem conexão" banner) for as long as it retries. CONFIRMED (deep check)
-    with only that request cut; a full outage may behave differently (see app-shell-resilience).
+    Bug (confirmed 2026-12-11): when the guarding Cycles read gets no answer, the page stays blank
+    (no sidebar, no "Sem conexão" banner) because it retries forever (browse-cycles.open-failed).
+  - >-
+    Bug (confirmed 2026-12-11): a 500 on the guarding Cycles read shows the page error and the
+    generic toast together (browse-cycles.open-failed).

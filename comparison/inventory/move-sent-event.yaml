@@ -1,6 +1,7 @@
 journey: move-sent-event
 title: Move a sent Event or one of its time blocks
 area: planning
+approved: 2026-12-11
 summary: >-
   After a Cycle is sent, a Church admin moves an upcoming Event (or just one time block) to a new
   start, previewing which Volunteers would clash before confirming.
@@ -85,11 +86,8 @@ notes:
     be confirmed); changed move-sent-event.block-only (computer vs phone, seen on a render). Nothing
     removed.
   - >-
-    Possible bug: a move to the current start is offered for confirmation, while "Editar horários"
-    answers "Sem alterações. Mude um horário ou um nome e preveja de novo." for the same case. CONFIRMED
-    (deep check), and worse: the server accepts the zero move (event-move.ts:53-61 refuses only a
-    past scope or target), so the leader received an "Event changed" notice (0 before, 1 after)
-    for a change that changed nothing.
+    Bug (confirmed 2026-12-11): a move to the current start can be confirmed and still sends leaders
+    an "Event changed" notice (move-sent-event.unchanged).
   - >-
     Deep check: changed move-sent-event.unchanged (confirming goes through and notifies leaders). A
     real move on a computer keeps its result in the dialog after the review refreshes. Rest matches

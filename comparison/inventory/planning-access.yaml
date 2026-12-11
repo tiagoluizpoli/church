@@ -1,6 +1,7 @@
 journey: planning-access
 title: Open the planning pages
 area: planning
+approved: 2026-12-11
 summary: >-
   Someone opens Cycles, Event templates, a Cycle or one of its Event pages, often from a
   link or a typed address. Only a Church admin gets in; everyone else is sent elsewhere.
@@ -34,6 +35,7 @@ tree:
           outcome: You are sent to the page that says you have no Church access yet.
           coverage: harness
   - when: You belong to several Churches and none is chosen yet
+    personas: [church-owner, ministry-admin, member]
     branches:
       - when: You open any planning page
         leaf:
@@ -79,9 +81,18 @@ tree:
           id: planning-access.admin.gate-failed
           outcome: >-
             Any planning page, Event templates included, is replaced by "Algo deu errado nesta página"
-            with "Tentar de novo" and "Ir para o início" (see browse-cycles.open-failed).
+            with "Tentar de novo" and "Ir para o início" (see browse-cycles.open-failed). The toast
+            "Algo deu errado. Tente novamente." with "Tentar novamente" also shows.
           coverage: not-compared
           reason: 'transient failure: the guarding Cycles read fails'
+      - when: You open a Cycle address whose id is malformed (typed by hand or a truncated link)
+        leaf:
+          id: planning-access.admin.malformed-id
+          outcome: >-
+            Instead of "not found" you see "Não foi possível carregar este ciclo." with a "Tentar
+            novamente" that cannot help, plus a toast with the server's validation message. The
+            same happens on /app/cycles/<bad id>/events/new.
+          coverage: harness
       - when: Your admin access is removed while a planning page is already open
         leaf:
           id: planning-access.admin.demoted-while-open
@@ -96,7 +107,9 @@ tree:
       - when: You open any planning page
         leaf:
           id: planning-access.ministry-leader
-          outcome: You are sent to Home. Planning never shows.
+          outcome: >-
+            You are sent to Home, where the toast "Você não tem permissão para fazer isso." also
+            shows. Planning never shows.
           coverage: harness
   - when: You are a Volunteer (with or without the "Líder" Role) or a plain Church Member
     personas: [volunteer, member]
@@ -104,7 +117,9 @@ tree:
       - when: You open any planning page
         leaf:
           id: planning-access.volunteer-or-member
-          outcome: You are sent to Home. Planning never shows.
+          outcome: >-
+            You are sent to Home, where the toast "Você não tem permissão para fazer isso." also
+            shows. Planning never shows.
           coverage:
             spec: tests/scheduling/qualification.spec.ts
             test: "a plain Volunteer › is refused by the planning-admin guard and lands on Home"
@@ -123,3 +138,13 @@ notes:
     time block and Event template endpoint sits behind the Church-admin hook and reads only the
     Active Church's rows (template places and precedences are checked against the same Church), so
     no other persona or Church can read or change planning data. Nothing else changed.
+  - >-
+    Bug (confirmed 2026-12-11): non-admins sent to Home from a planning page also get the
+    "Você não tem permissão para fazer isso." toast (planning-access.ministry-leader,
+    planning-access.volunteer-or-member).
+  - >-
+    Bug (confirmed 2026-12-11): a malformed Cycle id shows a retryable load error and a
+    validation toast instead of not-found (planning-access.admin.malformed-id).
+  - >-
+    Bug (confirmed 2026-12-11): a failed guarding Cycles read shows the page error and the
+    generic toast together (planning-access.admin.gate-failed).

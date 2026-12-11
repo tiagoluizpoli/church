@@ -1,6 +1,7 @@
 journey: ask-for-availability
 title: Ask for availability
 area: schedules
+approved: 2026-12-11
 summary: >-
   A Ministry leader (or a ChurchAdmin) asks the Ministry's Volunteers for their availability
   for a prepared Schedule, optionally with a deadline, then follows the answers, moves the
@@ -13,7 +14,7 @@ tree:
     personas: [volunteer, member]
     leaf:
       id: ask-for-availability.not-a-leader
-      outcome: "There is no way to ask: the Schedule page says “Você não tem acesso a esta página.” and “Montar escala” sends you to the no-access page."
+      outcome: "There is no way to ask: the Schedule page says “Você não tem acesso a esta página.” and “Montar escala” sends you to the no-access page, “Sem acesso à Igreja” / “Sua conta não está vinculada a uma Igreja ativa…”, whose only action is “Sair”."
       coverage: harness
   - when: "You lead another Ministry, not this one"
     personas: [ministry-admin, leader]
@@ -28,15 +29,20 @@ tree:
     branches:
       - when: "Asking, with “Pedir disponibilidade” on the Schedule page"
         branches:
-          - when: "Availability was already asked, the Schedule is published, or the Cycle has ended"
+          - when: "Availability was already asked, the Schedule is published, or the Cycle is marked ended (Past)"
             leaf:
               id: ask-for-availability.ask.not-offered
               outcome: "There is no “Pedir disponibilidade”; the action row holds only the screen switch."
               coverage: harness
+          - when: "The Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since), and you ask"
+            leaf:
+              id: ask-for-availability.ask.ended-unmarked
+              outcome: "“Pedir disponibilidade” still shows; asking is refused with the server's state-refusal message in the dialog."
+              coverage: harness
           - when: "The preview of the ask cannot load"
             leaf:
               id: ask-for-availability.ask.preview-failed
-              outcome: "The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button."
+              outcome: "The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button, plus the toast “Algo deu errado. Tente novamente.”"
               coverage: not-compared
               reason: 'transient failure: the preview of the ask fails to load'
           - when: "The Ministry serves no time block (no Shift to ask about)"
@@ -81,7 +87,7 @@ tree:
               - when: "Something changed meanwhile (it was already asked elsewhere, a Shift became flagged, nobody holds a needed Role any more, the Cycle ended)"
                 leaf:
                   id: ask-for-availability.ask.refused
-                  outcome: "The ask is refused with a message in the dialog (flagged time blocks listed as links), and the page refreshes to the current state."
+                  outcome: "When it was already asked elsewhere, the page refreshes to the new stage and the dialog closes with no message. Otherwise (a Shift flagged, nobody eligible, the Cycle ended but not marked) the ask is refused with a message in the dialog (flagged time blocks listed as links), and the page refreshes to the current state."
                   coverage: not-compared
                   reason: 'race: the Schedule or its Shifts change while the dialog is open'
       - when: "Following the answers on Montar escala"
@@ -94,7 +100,7 @@ tree:
           - when: "You press “Ver respostas”"
             leaf:
               id: ask-for-availability.answers.view
-              outcome: "A panel lists the asked Volunteers under “Todos”, then grouped as Disponíveis parcialmente, Disponíveis and Pendentes (in that order), with a name search; anyone who cannot serve at least one Shift is in Disponíveis parcialmente with “não pode em N”."
+              outcome: "A panel lists the asked Volunteers under “Todos”, then grouped as Disponíveis parcialmente, Disponíveis and Pendentes (in that order), with a name search; anyone who cannot serve at least one Shift is in Disponíveis parcialmente with “não pode em N” (a bug for those who cannot serve any Shift, see answers.unavailable-everywhere)."
               coverage:
                 spec: tests/scheduling/j6-leader-availability.spec.ts
                 test: "J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)"
@@ -108,7 +114,7 @@ tree:
           - when: "The Schedule is still asking or being assigned, and you set, move or clear the deadline"
             leaf:
               id: ask-for-availability.deadline.change
-              outcome: "The new deadline (or “Sem prazo”) is saved; “Alterar o prazo não envia notificações.” Once it passes with people still pending, it shows “Prazo vencido” and the meter “venceu dd/mm”."
+              outcome: "The new deadline (or “Sem prazo”) is saved; “Alterar o prazo não envia notificações.” Once it passes, Ver respostas shows “Prazo vencido” even when nobody is pending; the meter shows “venceu dd/mm” only while someone is pending."
               coverage: harness
           - when: "Saving the deadline fails"
             leaf:
@@ -116,17 +122,27 @@ tree:
               outcome: "The panel says “Não foi possível salvar o prazo. Tente novamente.”"
               coverage: not-compared
               reason: 'transient failure: saving the deadline fails'
-          - when: "The Schedule is published or the Cycle has ended"
+          - when: "The Schedule is published or the Cycle is marked ended (Past)"
             leaf:
               id: ask-for-availability.deadline.read-only
               outcome: "The deadline is shown but there is no “Editar prazo”."
               coverage: harness
+          - when: "The Cycle has ended but is not marked ended yet, and you change the deadline"
+            leaf:
+              id: ask-for-availability.deadline.ended-unmarked
+              outcome: "“Editar prazo” still shows; saving is refused with the server's state-refusal message."
+              coverage: harness
       - when: "Reminding who has not confirmed (“Lembrar”)"
         branches:
-          - when: "The Cycle has ended, or nobody it would reach is left (everyone confirmed, or after publishing nobody pending could fill an open spot)"
+          - when: "The Cycle is marked ended (Past), or nobody it would reach is left (everyone confirmed, or after publishing nobody pending could fill an open spot)"
             leaf:
               id: ask-for-availability.remind.not-offered
               outcome: "There is no “Lembrar” button."
+              coverage: harness
+          - when: "The Cycle has ended but is not marked ended yet, and you press “Lembrar (N)”"
+            leaf:
+              id: ask-for-availability.remind.ended-unmarked
+              outcome: "“Lembrar” still shows; reminding is refused with the server's state-refusal message."
               coverage: harness
           - when: "Before publishing, some Volunteers have not confirmed, and you press “Lembrar (N)”"
             leaf:
@@ -157,11 +173,8 @@ notes:
   - "There is no re-ask: a second ask is refused; Volunteers who become eligible later get their sheet automatically or with the next Lembrar."
   - "Any calendar day can be picked as deadline, including a past one; the server does not refuse it. Confirm this is intended."
   - >-
-    Possible bug (CONFIRMED on a render): a Volunteer who said they cannot serve any Shift shows
-    under "Disponíveis parcialmente" ("Davi Teles · não pode em 2" of 2). The server has only
-    "available" and "unavailable" (db-availability-check-manager.ts:94-101, any unavailable Shift)
-    and the panel labels "unavailable" as "Disponíveis parcialmente" (pt-BR.json
-    "answers_unavailable", availability-status-section.tsx:174-189).
+    Bug (confirmed 2026-12-11): a Volunteer who cannot serve any Shift shows under "Disponíveis
+    parcialmente" (ask-for-availability.answers.unavailable-everywhere).
   - >-
     Deep check: fixed answers.view (group order and meaning) and added
     answers.unavailable-everywhere, both seen on a render. The status endpoint checks Ministry
@@ -172,3 +185,21 @@ notes:
     disponibilidade" dialog ("Pedir a 151 Voluntários … 16 Turnos em 9 Eventos") and the "Ver
     respostas" sheet fit at 412px: the group tabs wrap to two rows and the chips are readable.
     Nothing is unreachable (sw-ask-*.png).
+  - >-
+    Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or
+    opens Cycles, so until then Ask, Editar prazo and Lembrar still show and are refused
+    (ask-for-availability.ask.ended-unmarked, ask-for-availability.deadline.ended-unmarked,
+    ask-for-availability.remind.ended-unmarked).
+  - >-
+    Bug (confirmed 2026-12-11): when the Schedule was already asked in another tab, the Ask dialog
+    vanishes without saying why (ask-for-availability.ask.refused).
+  - >-
+    Bug (confirmed 2026-12-11): Ver respostas shows "Prazo vencido" even when everyone has answered,
+    while the meter does not (ask-for-availability.deadline.change).
+  - >-
+    Bug (confirmed 2026-12-11): a failed ask preview shows its error twice, in the dialog and as the
+    generic toast (ask-for-availability.ask.preview-failed).
+  - >-
+    Bug (confirmed 2026-12-11): a Volunteer or Member sent from Montar escala to the no-access page
+    is told their account is not linked to any Church, with only "Sair"
+    (ask-for-availability.not-a-leader).

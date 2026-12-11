@@ -1,6 +1,7 @@
 journey: export-schedule
 title: Export a Schedule
 area: schedules
+approved: 2026-12-11
 summary: >-
   A Ministry leader or a ChurchAdmin opens "Exportar" on a Schedule's board to get it as
   images, one PDF or an Excel workbook, choosing dates, how it is split, its layout and
@@ -30,12 +31,15 @@ tree:
               id: export-schedule.published.all-sent
               outcome: The preview and the file show the Schedule without the Rascunho mark and without a notice.
               coverage: harness
-          - when: A served time block has nobody placed (for example one included after publishing)
+          - when: >-
+              A served time block has nobody placed (for example one included after publishing), also
+              in a split part (Setor or Função) whose spot in that block is unfilled; on a draft, a
+              block that needs nobody
             leaf:
               id: export-schedule.published.empty-block
               outcome: >-
-                The block is drawn as a narrow "Não haverá culto" strip with no time, like a
-                cancelled one, in every layout.
+                In images and PDFs the block is drawn as a narrow "Não haverá culto" strip with no
+                time, like a cancelled one, in every layout. In Excel the block is just missing.
               coverage: harness
           - when: There are changes not yet sent ("Enviar atualizações" still pending)
             leaf:
@@ -55,9 +59,11 @@ tree:
             leaf:
               id: export-schedule.cancelled.shown
               outcome: >-
-                A cancelled Event stays in the files marked "Não haverá culto". A cancelled time
-                block of a live Event is also drawn as its own narrow "Não haverá culto" strip,
-                without its time; "Cancelado" is never printed. Nobody is listed there.
+                In images and PDFs a cancelled Event stays marked "Não haverá culto", and a cancelled
+                time block of a live Event is also drawn as its own narrow "Não haverá culto" strip,
+                without its time; "Cancelado" is never printed. In Excel a cancelled block is a
+                "Cancelado" row and a cancelled Event a "Não haverá culto" row. Nobody is listed
+                there.
               coverage: harness
           - when: An admin hid it
             leaf:
@@ -68,9 +74,11 @@ tree:
         leaf:
           id: export-schedule.single-role-sector
           outcome: >-
-            No layout prints "Todos servem como <Role>" or "Todos servem em <Sector>". Only
-            "Cartões para celular" stops naming the single Role on each row; the other layouts
-            still name it on every row.
+            In images and PDFs no layout prints "Todos servem como <Role>" or "Todos servem em
+            <Sector>"; Excel prints it. Only "Cartões para celular" stops naming the single Role on
+            each row; the other layouts still name it on every row. With a single Sector, "Cartões
+            para celular" drops the Sector chip and "Datas em linhas" turns that Sector's Roles into
+            columns.
           coverage: harness
       - when: You choose the dates ("Datas")
         branches:
@@ -132,7 +140,10 @@ tree:
               - when: You pick a part above the preview and press "Baixar esta parte"
                 leaf:
                   id: export-schedule.split.per-file.one-part
-                  outcome: The preview shows the chosen part; only that part's files are saved, named after it.
+                  outcome: >-
+                    The preview shows the chosen part; only that part's files are saved, named after
+                    it. A part that is one file is saved and Exportar closes; a part with several files
+                    first asks .zip or separate files.
                   coverage: harness
               - when: You press "Baixar todas as partes"
                 leaf:
@@ -216,6 +227,22 @@ tree:
               outcome: The preview says "Não foi possível gerar a prévia. Tente novamente."
               coverage: not-compared
               reason: 'transient failure: the preview fails to render'
+          - when: The export data request fails (a server error, or the Schedule is not found)
+            leaf:
+              id: export-schedule.data-refused
+              outcome: >-
+                A red alert shows the server's message (the same alert as dates.pick-reversed); there
+                is no preview and "Baixar" stays off.
+              coverage: not-compared
+              reason: 'transient failure: the export data request fails'
+          - when: '"Baixar todas as partes" fails'
+            leaf:
+              id: export-schedule.file.all-parts-failed
+              outcome: >-
+                A toast shows the server's message or "Não foi possível baixar a escala. Tente
+                novamente."; nothing is saved.
+              coverage: not-compared
+              reason: 'transient failure: downloading every part fails'
           - when: The files cannot be prepared or saved
             leaf:
               id: export-schedule.download-failed
@@ -242,11 +269,9 @@ notes:
     only), groups.none, cancelled.hidden (Event and block hidden by API: both left out), look.layout
     for all four layouts, file.pdf. Changed: cancelled.shown, single-role-sector.
   - >-
-    Deep check (render), possible bugs: (1) a cancelled time block prints as a "Não haverá culto"
-    strip with no time, in all four layouts; the server sends "Cancelado" (t.cancelled) but no Typst
-    template uses it (ex-cancelled-shown-desktop.png). (2) "Todos servem como/em…" (part.single) is
-    computed in schedule-export-render.ts:74-94 but no template draws it; split by Função showed no
-    such line (ex-split-role-desktop pdf).
+    Bug (confirmed 2026-12-11): Excel, image and PDF word cancelled services and single-Role or
+    single-Sector parts differently: images and PDFs never print "Cancelado" or "Todos servem…",
+    Excel does (export-schedule.cancelled.shown, export-schedule.single-role-sector).
   - >-
     Deep check (render), render not reproduced (time box): dates.from-today, dates.pick,
     dates.pick-reversed, groups.some, groups.organize-and-back, split.*, look.short-names,
@@ -265,7 +290,8 @@ notes:
     preview), groups.some ("Domingos · Quartas · Outros"; Separar offers Grupo, Semana, Setor,
     Função), groups.organize-and-back (back on the board with Exportar open, Ciclo inteiro and
     Não separar), split.together, split.per-image, split.per-file.one-part ("… - Domingos.png";
-    Exportar stays open), split.per-file.all-parts (asks, then a .zip of both parts; Exportar
+    Exportar stayed open, most likely because that part had several image files: by code a
+    one-file part closes it), split.per-file.all-parts (asks, then a .zip of both parts; Exportar
     closes), split.second-level (under "Por imagem" the second level disables "Por arquivo"
     with the tooltip "Não dá para separar mais do que a escolha de cima."), file.many-images
     (Semana per image: 5 images, then "Usar PDF" gives "1 PDF, 5 páginas"), file.several.saved
@@ -279,11 +305,7 @@ notes:
     Martins", and "Aline Souza Leal" kept her full name because "Aline Leal" is also in the
     export.
   - >-
-    Deep check (render, part 2), possible bug, CONFIRMED: on a published Schedule a served block
-    with nobody placed prints "Não haverá culto", as if the service were cancelled. Kids
-    Janeiro 2027, after including the 08:00 blocks of 3 and 17 Jan (no people needed): both
-    showed the red strip in the image and the PDF (ex-split-group-together-desktop.png). Cause:
-    without empty spots (published), schedule-export-tree.ts:141-151 drops Shifts with no
-    people, and partServices (lines 266-276) draws a block with no Shifts left as cancelled.
-    Added published.empty-block. Screenshots in
+    Bug (confirmed 2026-12-11): a block or split part with nobody placed on a published Schedule
+    prints "Não haverá culto", so volunteers may think the service is cancelled
+    (export-schedule.published.empty-block). Screenshots in
     ~/.local/state/agent-runs/spec-1535/deep/schedules-render-2/ (ex-*.png).

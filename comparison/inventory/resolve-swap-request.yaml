@@ -1,6 +1,7 @@
 journey: resolve-swap-request
 title: Resolve a Swap request
 area: schedules
+approved: 2026-12-11
 summary: >-
   A Volunteer asked to be taken off a published Assignment. The Ministry's leader (or a
   ChurchAdmin) opens the request on the Schedule board and covers it with someone, leaves the
@@ -40,6 +41,14 @@ tree:
               coverage:
                 spec: tests/scheduling/j9-swap-request.spec.ts
                 test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: You lead the Ministry and asked for a swap on your own Shift
+            personas: [ministry-admin, leader]
+            leaf:
+              id: resolve-swap-request.alert.own-request
+              outcome: >-
+                You are alerted to your own request ("<you> pediu troca" with "Resolver") and can keep
+                or cover it yourself. The same holds for a ChurchAdmin on a Ministry with no leader.
+              coverage: harness
           - when: The Ministry has no leader
             personas: [church-owner, church-admin]
             leaf:
@@ -130,6 +139,20 @@ tree:
                   coverage:
                     spec: tests/scheduling/j9-swap-request.spec.ts
                     test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+              - when: You press "Desfazer" but the window has ended or the Schedule changed meanwhile
+                leaf:
+                  id: resolve-swap-request.keep.undo-refused
+                  outcome: >-
+                    A toast "Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi
+                    alterado."
+                  coverage: not-compared
+                  reason: 'race: the undo window ends, or the Schedule changes, before Desfazer lands'
+              - when: "\"Desfazer\" fails for another reason"
+                leaf:
+                  id: resolve-swap-request.keep.undo-failed
+                  outcome: A toast "Não foi possível desfazer. Tente de novo."
+                  coverage: not-compared
+                  reason: 'transient failure: the undo fails'
               - when: Saving fails
                 leaf:
                   id: resolve-swap-request.keep.failed
@@ -172,9 +195,15 @@ tree:
               - when: You press "Desfazer" but the window has ended or the Schedule changed meanwhile
                 leaf:
                   id: resolve-swap-request.cover.undo-refused
-                  outcome: '"Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi alterado."'
+                  outcome: 'A toast "Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi alterado."'
                   coverage: not-compared
                   reason: 'race: the undo window ends, or the Schedule changes, before Desfazer lands'
+              - when: "\"Desfazer\" fails for another reason"
+                leaf:
+                  id: resolve-swap-request.cover.undo-failed
+                  outcome: A toast "Não foi possível desfazer. Tente de novo."
+                  coverage: not-compared
+                  reason: 'transient failure: the undo fails'
               - when: The swap fails for another reason
                 leaf:
                   id: resolve-swap-request.cover.failed
@@ -215,12 +244,13 @@ notes:
   - '"Covered by board edit": per the server, remove and move tell the requester only; a reassign tells both. Confirm a move counts as "covered" (CONTEXT says so).'
   - A ChurchAdmin's move of the Event that withdraws the Assignment also covers the request; left to the move-event journey.
   - >-
-    Deep check: by code, the keep, cover, mark and undo failures show their own inline lines
-    (swap-request-flow.tsx:205-208,239,296-298,489-493) for any error that is not a 404/409, server
-    error or cut connection alike, so the failure leaves are right. The alerts go to the Ministry's
-    leaders, else its ChurchAdmins (db-swap-request-manager.ts:236-241). A request id of another
-    Ministry is not in the board's Ministry-scoped list, so it shows "Não encontramos este pedido de
-    troca.". No leaf changed; not rendered.
+    Deep check: by code, the keep, cover and mark failures show their own inline lines
+    (swap-request-flow.tsx:204-210,296-301,489-495) for any error that is not a 404/409, server
+    error or cut connection alike, so the failure leaves are right; undo failures are toasts
+    (swap-request-flow.tsx:236-241; corrected 2026-12-11). The alerts go to the Ministry's leaders,
+    else its ChurchAdmins (db-swap-request-manager.ts:236-241). A request id of another Ministry is
+    not in the board's Ministry-scoped list, so it shows "Não encontramos este pedido de troca.".
+    Not rendered.
   - >-
     Deep check (render): Kids Janeiro 2027 board, desktop and phone, as ministry-admin, leader,
     church-admin, volunteer and member. Confirmed: refused.other-ministry ("Esta página não
@@ -236,9 +266,10 @@ notes:
     people free on that Shift, so the refusal needs a race; reproduced by double-booking the
     picked person in SQL before "Confirmar troca": the message matches.
   - >-
-    Deep check (render), possible bug, reproduced 6 of 6 for member and 1 of 3 for volunteer: with
-    ?swapRequest= the refused board lands on /app/schedules/undefined/undefined/assign "Algo deu
-    errado nesta página" (sw-refused-q-*.png). assign.tsx:96-102 clears the search param with a
-    route-relative navigate while the 403 effect (assign.tsx:109) leaves for /app/no-access. Without
-    the param the no-access page shows, though it says "Sua conta não está vinculada a uma Igreja
-    ativa", which is wrong for someone in the Church.
+    Bug (confirmed 2026-12-11): a refused person following the alert link (with ?swapRequest=) can
+    land on /app/schedules/undefined/undefined/assign "Algo deu errado nesta página", and without it
+    on a no-access page that wrongly says their account is not linked to a Church
+    (resolve-swap-request.refused.no-authority).
+  - >-
+    Bug (confirmed 2026-12-11): a leader who asks for a swap is alerted to their own request and can
+    resolve it themselves; may be intended (resolve-swap-request.alert.own-request).

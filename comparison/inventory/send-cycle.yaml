@@ -1,6 +1,7 @@
 journey: send-cycle
 title: Send a Cycle to the Ministries
 area: planning
+approved: 2026-12-11
 summary: >-
   When a Draft Cycle is ready, a Church admin sends it with "Enviar aos ministérios": its Events
   become scheduled and every Ministry leader is told to start preparing.
@@ -22,8 +23,9 @@ tree:
             leaf:
               id: send-cycle.summary-failed
               outcome: >-
-                "Não foi possível carregar o que será enviado." with "Tentar novamente"; the send button
-                stays disabled.
+                "Não foi possível carregar o que será enviado." with "Tentar novamente", plus the toast
+                "Algo deu errado. Tente novamente."; the send button stays disabled. A 408 or 429 is not
+                retried.
               coverage: not-compared
               reason: 'transient failure: the counts fail to load'
           - when: The counts get no answer (no connection, or the server is unreachable)
@@ -38,8 +40,9 @@ tree:
             leaf:
               id: send-cycle.invalid-events
               outcome: >-
-                "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles.
-                Nothing is sent.
+                "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles,
+                as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing
+                is sent.
               coverage: harness
           - when: The Cycle was already sent or closed elsewhere
             leaf:
@@ -110,11 +113,13 @@ notes:
     the Cycle was sent over the API while the dialog was open; confirming closed the dialog with no
     message or toast and the page showed "Enviado"). Nothing added or removed.
   - >-
-    Possible bug: the refusal refreshes the Cycle, which hides "Enviar aos ministérios" and unmounts
-    its dialog before "Esta mudança não é permitida no estado atual." can show. CONFIRMED (deep
-    check): the send answers 409 with that message, the dialog vanishes and no alert or toast shows.
+    Bug (confirmed 2026-12-11): when the Cycle was already sent, the Send dialog unmounts before
+    "Esta mudança não é permitida no estado atual." can show (send-cycle.no-longer-draft).
   - >-
     Deep check: changed send-cycle.summary-failed (a server error, 408 or 429, not a connection
     problem) and added send-cycle.summary-unreachable (seen on a render). The possible bug
     reproduced. Rest matches the server (empty, invalid Events, earlier staffing, one send under
     the Church lock).
+  - >-
+    Bug (confirmed 2026-12-11): a failed counts read shows its error twice, in the dialog and as the
+    generic toast (send-cycle.summary-failed).

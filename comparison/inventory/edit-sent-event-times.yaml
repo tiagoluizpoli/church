@@ -1,9 +1,10 @@
 journey: edit-sent-event-times
 title: Change a sent Event's times and time blocks
 area: planning
+approved: 2026-12-11
 summary: >-
   After a Cycle is sent, a Church admin changes an Event's start or end and its time blocks (rename,
-  retime, add, remove) with "Editar horários", previewing the effect on Assignments first.
+  retime, add) with "Editar horários", previewing the effect on Assignments first.
 routes: [/app/cycles/$cycleId]
 tree:
   - when: You are a Church admin on a Sent Cycle
@@ -25,13 +26,6 @@ tree:
             leaf:
               id: edit-sent-event-times.invalid
               outcome: The rule's message shows beside that field; nothing can be confirmed.
-              coverage: harness
-          - when: You removed a time block that has Volunteers assigned
-            leaf:
-              id: edit-sent-event-times.staffed-block-removed
-              outcome: >-
-                "Este horário tem voluntários escalados. Cancele-o em vez de removê-lo na edição." Nothing
-                changes.
               coverage: harness
           - when: The Event ended meanwhile
             leaf:
@@ -57,11 +51,22 @@ tree:
                 The edit is saved and the clashing Assignments (rechecked at that moment) are withdrawn,
                 listed under "N escalas em conflito foram retiradas"; their open Swap requests close.
               coverage: harness
-          - when: You removed a time block nobody is assigned to, and you confirm
-            leaf:
-              id: edit-sent-event-times.unstaffed-block-removed
-              outcome: That block is cancelled, not deleted, and its Ministries are told.
-              coverage: harness
+          - when: You set the Event and its blocks to times that are already over, and you confirm
+            branches:
+              - when: The Event has no Shifts yet
+                leaf:
+                  id: edit-sent-event-times.into-past.no-shifts
+                  outcome: >-
+                    Nothing refuses it: the edit is saved and the Event is moved into the past, which
+                    "Prever alteração de horário" refuses.
+                  coverage: harness
+              - when: The Event has upcoming Shifts
+                leaf:
+                  id: edit-sent-event-times.into-past.with-shifts
+                  outcome: >-
+                    The save fails with a generic server error and nothing changes (the Shifts would end
+                    before they start, so the whole edit rolls back).
+                  coverage: harness
           - when: The Event is already running, and you confirm
             leaf:
               id: edit-sent-event-times.running
@@ -87,3 +92,10 @@ notes:
   - >-
     Deep check: no change. "Sem alterações" shows for an unchanged form (seen on a render), and the
     other leaves match the server's edit rules (until the end, staffed blocks, clash recheck).
+  - >-
+    A stored time block cannot be removed in "Editar horários": only a block added in the dialog has
+    a remove button. Cancel a stored block instead (cancel-sent-event).
+  - >-
+    Bug (confirmed 2026-12-11): "Editar horários" can move a sent Event into the past; with Shifts
+    the save fails with a generic error, without them the Event quietly moves
+    (edit-sent-event-times.into-past.no-shifts, edit-sent-event-times.into-past.with-shifts).

@@ -1,6 +1,7 @@
 journey: add-event
 title: Add an Event to a Cycle
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin adds a one-off Event (a retreat, a special service) to a Draft or Sent Cycle on its
   "Novo evento" page, with the time blocks Ministries will prepare.
@@ -15,6 +16,14 @@ tree:
           outcome: >-
             "Não é possível adicionar eventos a um ciclo passado." with "Voltar ao ciclo".
           coverage: harness
+      - when: The page's Cycle read fails with a server error
+        leaf:
+          id: add-event.cycle-read-failed
+          outcome: >-
+            "Não foi possível carregar este ciclo." with "Tentar novamente", plus the toast "Algo deu
+            errado. Tente novamente."
+          coverage: not-compared
+          reason: "transient failure: the Event page's Cycle read fails"
       - when: >-
           The Cycle is a Draft or Sent and you choose "Adicionar evento" (the form starts on the Cycle's
           first day, 19:00–21:00 in the Church Timezone, with one time block that follows the Event
@@ -60,15 +69,19 @@ tree:
                   id: add-event.saved.sent.in-past
                   outcome: >-
                     Nothing refuses it: "Evento adicionado ao ciclo." The Event is scheduled although it
-                    already started or ended, its ⋯ menu offers only "Prever alteração de horário"
-                    (which the server then refuses), and leaders are sent the "Event added" notice.
+                    already started or ended, and leaders are sent the "Event added" notice. Once it has
+                    ended its ⋯ menu offers only "Prever alteração de horário" (which the server then
+                    refuses); while it is still running "Editar horários" is offered too. The form starts
+                    on the Cycle's first day, so in a running Sent Cycle saving the default date takes
+                    this path.
                   coverage: harness
               - when: The Cycle closed while you were filling the form
                 leaf:
                   id: add-event.saved.cycle-closed
                   outcome: >-
-                    "Esta mudança não é permitida no estado atual." The page reloads and shows "Não é
-                    possível adicionar eventos a um ciclo passado."
+                    The refusal reloads the page, which swaps the form for "Não é possível adicionar
+                    eventos a um ciclo passado.", so "Esta mudança não é permitida no estado atual." is
+                    never seen.
                   coverage: not-compared
                   reason: 'race: the Cycle closes while the form is open'
           - when: The title or a time block's label is blank
@@ -117,10 +130,12 @@ notes:
     A Draft page left open while another admin sends the Cycle saves the Event as already scheduled and
     notifies leaders. Is that intended?
   - >-
-    Possible bug: an Event whose start has passed can be added to a Sent Cycle (neither the form nor
-    the server checks the start against now; db-planning-event-manager.ts createEvent). It is
-    scheduled and announced although it already happened. CONFIRMED (deep check): an Event that
-    started 10 minutes earlier was saved over the API as "scheduled" and shows in the review.
+    Bug (confirmed 2026-12-11): an Event whose start has passed can be added to a Sent Cycle, and
+    leaders are told; the default date makes it easy to do by accident
+    (add-event.saved.sent.in-past).
   - >-
     Deep check: added add-event.saved.sent.in-past. Rest matches the code; the place check
     ("O local precisa ser um dos endereços desta igreja.") is enforced by the server per Church.
+  - >-
+    Bug (confirmed 2026-12-11): a failed Cycle read on the Event page shows its error twice, on the
+    page and as the generic toast (add-event.cycle-read-failed).

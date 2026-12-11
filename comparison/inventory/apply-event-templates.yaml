@@ -1,6 +1,7 @@
 journey: apply-event-templates
 title: Fill a Draft Cycle from Event templates
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin applies some or all Event templates to a Draft Cycle so its recurring Events and
   time blocks appear without typing them one by one.
@@ -34,7 +35,9 @@ tree:
               id: apply-event-templates.no-templates
               outcome: >-
                 "Nenhum modelo de evento ainda. Crie um e volte para aplicá-lo aqui." with "Abrir modelos
-                de evento", which opens in a new tab; coming back to this tab refreshes the list.
+                de evento", which opens in a new tab; coming back to this tab refreshes the list, where a
+                template created in the other tab appears unticked, so "Aplicar modelos selecionados"
+                stays disabled until you tick it.
               coverage: harness
           - when: There are templates (all ticked when the dialog opens)
             branches:
@@ -61,11 +64,19 @@ tree:
                 leaf:
                   id: apply-event-templates.precedence.winner
                   outcome: >-
-                    On the shared days only the winning template's Event and blocks are added; the other
-                    template fills its remaining days as usual.
+                    On the shared days the loser's blocks that overlap a winner's block are skipped; its
+                    other blocks are still added (no Event if none is left); the winner adds its own as
+                    usual. The losing template fills its remaining days as usual.
                   coverage:
                     spec: tests/scheduling/template-precedence.spec.ts
                     test: a ChurchAdmin lets a 1st-Sunday template win over the weekly Sunday one and Apply generates the 1st Sunday from it only
+              - when: You tick the losing template of a Template Precedence but not the winner
+                leaf:
+                  id: apply-event-templates.precedence.loser-alone
+                  outcome: >-
+                    The loser's blocks that overlap the winner's are still skipped on the winner's days,
+                    so nothing fills that slot unless the winner is applied too.
+                  coverage: harness
               - when: Two ticked templates share days and their answer is "Manter os dois"
                 leaf:
                   id: apply-event-templates.precedence.both
@@ -76,8 +87,9 @@ tree:
                   id: apply-event-templates.leftovers
                   outcome: >-
                     The dialog stays open with "Blocos que agora perdem para uma Precedência de modelo",
-                    listing each block, Event, time and which template wins. Nothing is deleted; you
-                    remove them yourself. "Fechar" closes it.
+                    listing each block, Event, time and which template wins, and the "Adicionado…" or
+                    "Nada novo para adicionar" toast shows too. Nothing is deleted; you remove them
+                    yourself. "Fechar" closes it.
                   coverage: harness
               - when: The Cycle was sent or closed meanwhile
                 leaf:
@@ -105,3 +117,6 @@ notes:
     Deep check: changed apply-event-templates.load-failed (a server error, and the toast the same
     templates read raised on the Event templates page). The Draft-only rule, precedences and
     leftovers match the server. Nothing added or removed.
+  - >-
+    Bug (confirmed 2026-12-11): a template created in another tab after the dialog opened empty
+    comes back unticked (apply-event-templates.no-templates).

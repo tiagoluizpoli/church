@@ -1,6 +1,7 @@
 journey: assign-volunteers
 title: Assign Volunteers on the Schedule board
 area: schedules
+approved: 2026-12-11
 summary: >-
   A Ministry leader or a ChurchAdmin opens "Montar escala" for one Schedule and places
   Volunteers into each Shift's Roles, by hand or from a suggestion, and moves, swaps or
@@ -25,7 +26,9 @@ tree:
       id: assign-volunteers.open.no-leader-authority
       outcome: >-
         The board never shows, nor its "Publicar escala" button; you are sent to the
-        "Sem acesso à Igreja" page.
+        "Sem acesso à Igreja" page, which says "Sua conta não está vinculada a uma Igreja
+        ativa…" and offers only "Sair". The toast "Você não tem permissão para fazer isso." with
+        "Tentar novamente" probably shows too (from the code, not rendered).
       coverage:
         spec: tests/scheduling/planning-role-guard-matrix.spec.ts
         test: "Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder"
@@ -105,13 +108,21 @@ tree:
                 The board says "Nenhuma data corresponde a estes filtros" with "Limpar
                 filtros", which brings every date back.
               coverage: harness
-          - when: The Cycle is already over
+          - when: The Cycle is marked ended (Past)
             leaf:
               id: assign-volunteers.board.past-cycle
               outcome: >-
                 The header says "Este ciclo já terminou. A escala fica só para consulta.";
                 there is no "Sugerir escalas", "Publicar escala" or "Enviar atualizações",
                 and every Shift is read-only.
+              coverage: harness
+          - when: The Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since)
+            leaf:
+              id: assign-volunteers.board.ended-unmarked
+              outcome: >-
+                The board looks live: no "Este ciclo já terminou", and "Publicar escala" and "Sugerir
+                escalas" still show. Publishing is refused with "Esta mudança não é permitida no estado
+                atual."; "Enviar atualizações" has nothing to send, since every Shift has started.
               coverage: harness
           - when: Nobody in the Ministry is qualified for any Role a Shift needs
             leaf:
@@ -142,8 +153,10 @@ tree:
               id: assign-volunteers.board.card-roles
               outcome: >-
                 The card names the Roles the person is qualified for, their answer
-                (Disponível, Indisponível, Ainda sem resposta, Não perguntado) and how many
-                times they already serve.
+                (Disponível, Indisponível, Ainda não respondeu, Não consultado; an assigned person
+                who is no longer a candidate reads "Precisa responder") and how many times they
+                already serve. With no Role focused, the answer is the one for a single Shift (the
+                last one in board order), not an overall answer.
               coverage:
                 spec: tests/scheduling/qualification.spec.ts
                 test: "qualification governs candidacy › the volunteer rail states which roles each candidate is qualified for"
@@ -166,7 +179,8 @@ tree:
               id: assign-volunteers.board.full
               outcome: >-
                 The cell shows its count (e.g. "2/2") with no "Adicionar" and does not
-                accept a dropped card; its people can still be changed or removed.
+                accept a dropped Volunteer card (a placed chip from a sibling Sector is accepted,
+                see change.move-refused-full); its people can still be changed or removed.
               coverage: harness
       - when: You place a Volunteer in a Role of a Shift that has not started and has room
         branches:
@@ -195,7 +209,7 @@ tree:
                 Cells where they fit are highlighted; the person is placed in the cell you
                 chose and a message confirms it.
               coverage: harness
-          - when: On a phone or narrow screen you tap a Role
+          - when: On a screen narrower than 1280px (phones, tablets, small laptops) you tap a Role
             leaf:
               id: assign-volunteers.add.narrow-tap
               outcome: The cell's list of people opens straight away, since the Volunteer list sits far below.
@@ -218,8 +232,9 @@ tree:
             leaf:
               id: assign-volunteers.add.double-booked-blocked
               outcome: >-
-                Their card and list entry are greyed out with "Já está servindo em
-                <Ministério> <início>–<fim>" and cannot be picked or dragged.
+                While a Role is focused, or in that cell's list, their card and list entry are greyed
+                out with "Já está servindo em <Ministério> <início>–<fim>" and cannot be picked or
+                dragged.
               coverage: harness
           - when: Where the Schedule stands when you place someone
             branches:
@@ -231,7 +246,10 @@ tree:
               - when: Availability was asked
                 leaf:
                   id: assign-volunteers.add.while-asking
-                  outcome: The first placement moves the Schedule to assigning ("Escalando" on Escalas); answers are still accepted.
+                  outcome: >-
+                    The first placement moves only that Event's participation to assigning; Escalas
+                    keeps "Consultando" until every Event has a placement or the Schedule is published.
+                    Answers are still accepted.
                   coverage: harness
               - when: The Schedule is already published
                 leaf:
@@ -312,6 +330,13 @@ tree:
             leaf:
               id: assign-volunteers.change.move
               outcome: The person moves to that cell and a message says "<Nome> foi movido".
+              coverage: harness
+          - when: You choose "Mover" on their chip, or drag it, to a sibling Sector's cell that is already full
+            leaf:
+              id: assign-volunteers.change.move-refused-full
+              outcome: >-
+                The full cell is offered, then the move is refused with "Este Turno já tem todas as
+                pessoas necessárias…" and the "Não salvo" chip.
               coverage: harness
           - when: You choose "Remover escala" on their chip
             branches:
@@ -461,3 +486,20 @@ notes:
     of day columns is as tall as the tallest day, before "Lista de voluntários"
     (sw-board-scroll-*-phone.png). The volunteer cards cut their stats ("nunca ser…", "0 neste
     ci…"), which desktop shows in full.
+  - >-
+    Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or
+    opens Cycles, so until then its board looks live and "Publicar escala" fails with a vague
+    message (assign-volunteers.board.ended-unmarked).
+  - >-
+    Bug (confirmed 2026-12-11): with no Role focused, a Volunteer card's answer is for one arbitrary
+    Shift, so leaders can be misled about who is free (assign-volunteers.board.card-roles).
+  - >-
+    Bug (confirmed 2026-12-11): "Mover" and dragging a chip offer a full Sector cell, then the
+    server refuses (assign-volunteers.change.move-refused-full).
+  - >-
+    Bug (confirmed 2026-12-11): a Volunteer or Member sent to the no-access page is told their
+    account is not linked to any Church, with only "Sair", plus a permission toast
+    (assign-volunteers.open.no-leader-authority).
+  - >-
+    Bug (confirmed 2026-12-11): the API (not the screen) can delete a cancelled Assignment that
+    cancellation keeps for history; no leaf, the board never offers it.

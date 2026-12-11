@@ -962,6 +962,14 @@ export function AddressSection({
                   <p className="truncate text-muted-foreground text-sm">
                     {addressSummary({ address })}
                   </p>
+                  {mainBlocked ? (
+                    <p
+                      id={`${address.key}-main-blocked`}
+                      className="text-muted-foreground text-xs"
+                    >
+                      {m.church_settings_address_delete_main_blocked()}
+                    </p>
+                  ) : null}
                   {ownCount ? (
                     <p className="text-destructive text-sm" role="alert">
                       {ownCount === 1
@@ -1024,10 +1032,8 @@ export function AddressSection({
                     variant="ghost"
                     size={sizes.icon}
                     aria-label={m.church_settings_address_delete({ name })}
-                    title={
-                      mainBlocked
-                        ? m.church_settings_address_delete_main_blocked()
-                        : undefined
+                    aria-describedby={
+                      mainBlocked ? `${address.key}-main-blocked` : undefined
                     }
                     disabled={mainBlocked}
                     onClick={() => requestRemove(address)}

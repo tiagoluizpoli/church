@@ -1743,11 +1743,17 @@ describe('Church Settings addresses', () => {
     renderSettings();
     await nameField();
 
+    const blocked = screen.getByRole('button', {
+      name: m.church_settings_address_delete({ name: 'Templo' }),
+    });
+    expect(blocked).toBeDisabled();
+    // The reason is on screen and read with the button, not a hover title.
+    expect(blocked).toHaveAccessibleDescription(
+      m.church_settings_address_delete_main_blocked(),
+    );
     expect(
-      screen.getByRole('button', {
-        name: m.church_settings_address_delete({ name: 'Templo' }),
-      }),
-    ).toBeDisabled();
+      screen.getByText(m.church_settings_address_delete_main_blocked()),
+    ).toBeVisible();
     await user.click(
       screen.getByRole('button', {
         name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),

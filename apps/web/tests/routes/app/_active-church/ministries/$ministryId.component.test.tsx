@@ -1254,6 +1254,23 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
     expect(within(menu).queryAllByRole('menuitem')).toHaveLength(0);
   });
 
+  it('says the person already left and refreshes the stale list', async () => {
+    asLeader();
+    getPerson.mockResolvedValue({ ...anaDetail(), ministries: [] });
+    const { menu } = await openMenu();
+    const reads = listMinistryMembers.mock.calls.length;
+
+    expect(
+      await within(menu).findByText(m.ministry_members_actions_left()),
+    ).toBeVisible();
+    expect(
+      within(menu).queryByText(m.ministry_members_actions_none()),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(listMinistryMembers.mock.calls.length).toBeGreaterThan(reads),
+    );
+  });
+
   it('edits Roles without leaving the Ministry, then refreshes its list', async () => {
     asAdmin();
     setMinistryRoles.mockResolvedValue({ changed: true });

@@ -691,6 +691,7 @@
   "ministry_summary_roles_without_members": "Funções sem ninguém",
   "ministry_members_actions_label": "Ações de {name}",
   "ministry_members_actions_loading": "Carregando ações…",
+  "ministry_members_actions_left": "Esta pessoa não faz mais parte deste ministério.",
   "ministry_members_actions_none": "Nenhuma ação disponível",
   "ministry_members_actions_failed": "Não foi possível carregar as ações. Tente de novo.",
   "ministry_members_remove": "Remover do ministério",

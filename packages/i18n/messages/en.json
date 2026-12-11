@@ -691,6 +691,7 @@
   "ministry_summary_roles_without_members": "Roles with no one",
   "ministry_members_actions_label": "Actions for {name}",
   "ministry_members_actions_loading": "Loading actions…",
+  "ministry_members_actions_left": "This person is no longer in this Ministry.",
   "ministry_members_actions_none": "No actions available",
   "ministry_members_actions_failed": "Could not load the actions. Try again.",
   "ministry_members_remove": "Remove from ministry",

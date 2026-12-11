@@ -32,10 +32,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import type {
-  GetCycle200CycleState,
-  GetCycle200EventsItemEventStatus,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { GetCycle200CycleState } from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 interface CycleReviewCardProps {
@@ -48,7 +45,7 @@ interface CycleReviewCardProps {
 
 interface CanPreviewEventMoveInput {
   cycleState: GetCycle200CycleState;
-  eventStatus: GetCycle200EventsItemEventStatus;
+  eventStatus: string;
 }
 
 /** Only a scheduled Event of a Sent Cycle can be moved. */
@@ -335,12 +332,19 @@ export function CycleReviewCard({
                         calendarRowEventId({ visibleRow: item }),
                       ),
                       isReadOnly,
+                      // A single active block moves too, as on a phone.
                       canPreviewMove:
-                        item.kind === 'parent' &&
-                        canPreviewEventMove({
-                          cycleState: reviewedCycle.state,
-                          eventStatus: item.row.status,
-                        }),
+                        item.kind === 'parent'
+                          ? canPreviewEventMove({
+                              cycleState: reviewedCycle.state,
+                              eventStatus: item.row.status,
+                            })
+                          : item.kind === 'event-time-block' &&
+                            item.status === 'active' &&
+                            canPreviewEventMove({
+                              cycleState: reviewedCycle.state,
+                              eventStatus: item.parentStatus,
+                            }),
                       canEdit:
                         item.kind === 'parent' &&
                         canEditEvent({

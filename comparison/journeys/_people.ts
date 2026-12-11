@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { act, type Step } from '@/journey';
+import { act, type Step, type StepContext } from '@/journey';
 
 /**
  * Shared steps for the People and Ministries journeys (#1564, batch J3).
@@ -69,4 +69,110 @@ export function openMinistry(
         .click();
     }
   });
+}
+
+/** Seed ids, for links opened without the list (signed out, or out of a leader's reach). */
+export const SEED_MEMBER = {
+  beatriz: '7de035c0-dcdb-885f-8a17-7aeb9ea73a35',
+  aliceMartins: '5873b316-4b2f-8083-838b-4ad7394589d9',
+} as const;
+
+/** A well-formed id that names nothing. */
+export const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
+
+/** Waits for a toast with this text, then for it to close (it closes on a timer). */
+export async function toastCloses(page: Page, text: string | RegExp) {
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: text });
+  await toast.first().waitFor();
+  // An add's toast lasts its undo window (10 s); the default is shorter.
+  await toast.first().waitFor({ state: 'detached', timeout: 30_000 });
+}
+
+/** Opens a person's ⋯ menu on their row of one Ministry. */
+export async function openRowMenu(page: Page, ministry: string) {
+  await page
+    .getByRole('button', { name: new RegExp(`^Ações de .+ em ${ministry}$`) })
+    .click();
+}
+
+/** Opens a person's ⋯ menu on one Ministry row and picks an item. */
+export async function rowAction(page: Page, ministry: string, item: string) {
+  await openRowMenu(page, ministry);
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+type Api = StepContext['api'];
+
+async function json<T>(response: Awaited<ReturnType<Api>>): Promise<T> {
+  if (!response.ok()) {
+    throw new Error(
+      `${response.url()}: ${response.status()} ${await response.text()}`,
+    );
+  }
+  return (await response.json()) as T;
+}
+
+/** A Ministry's id by its name, as the persona sees the Ministries. */
+export async function ministryId(api: Api, name: string): Promise<string> {
+  const { ministries } = await json<{
+    ministries: { id: string; name: string }[];
+  }>(await api('/api/v1/ministries'));
+  const found = ministries.find((ministry) => ministry.name === name);
+  if (!found) throw new Error(`no Ministry named ${name}`);
+  return found.id;
+}
+
+/** Creates a Ministry (a Church admin's call) and answers its id. */
+export async function createMinistry(api: Api, name: string): Promise<string> {
+  const { id } = await json<{ id: string }>(
+    await api('/api/v1/ministries', { method: 'POST', data: { name } }),
+  );
+  return id;
+}
+
+/** The ids of a Ministry's active Roles, by name. */
+export async function roleIds(
+  api: Api,
+  ministry: string,
+  names: string[],
+): Promise<string[]> {
+  const id = await ministryId(api, ministry);
+  const { roles } = await json<{ roles: { id: string; name: string }[] }>(
+    await api(`/api/v1/ministries/${id}/roles`),
+  );
+  return names.map((name) => {
+    const role = roles.find((candidate) => candidate.name === name);
+    if (!role) throw new Error(`no Role ${name} in ${ministry}`);
+    return role.id;
+  });
+}
+
+/** Adds a Church Member to a Ministry over the API (setup the seed lacks). */
+export async function addMember(
+  api: Api,
+  input: {
+    memberId: string;
+    ministry: string;
+    level: 'volunteer' | 'leader';
+    roles?: string[];
+  },
+) {
+  const id = await ministryId(api, input.ministry);
+  await json(
+    await api(`/api/v1/ministries/${id}/members`, {
+      method: 'POST',
+      data: {
+        memberId: input.memberId,
+        ministryAccessLevel: input.level,
+        roleIds: await roleIds(api, input.ministry, input.roles ?? []),
+      },
+    }),
+  );
+}
+
+/** The Church Membership id of the person whose page is open. */
+export function shownMemberId(page: Page): string {
+  const id = /\/app\/people\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+  if (!id) throw new Error(`not on a person's page: ${page.url()}`);
+  return id;
 }

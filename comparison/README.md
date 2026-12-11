@@ -158,7 +158,8 @@ bun comparison/src/coverage.ts [--strict]                                     # 
    ```
 
    Steps: `navigate(path)`, `act(name, fn)`, `wait(name, fn)` and `signInAs(persona)`; each
-   `fn` gets `{ page, side, open, signIn }` (Playwright's page). Name steps in plain words,
+   `fn` gets `{ page, side, open, signIn, api }` (Playwright's page; `api(path, { method,
+   data })` calls the side's API as the persona, for setup the seed lacks). Name steps in plain words,
    unique in the journey: the report names a difference by journey and step. Find elements
    by role and visible pt-BR text, as a person would. End an act on what the next screen
    needs (`waitForURL`, a text): the screen is captured right after, once it settles.

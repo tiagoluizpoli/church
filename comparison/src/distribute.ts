@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { harnessPath, runPath } from '@/baseline';
+import { HARNESSES, harnessPath, runPath } from '@/baseline';
 import { parseProbe, probeScript } from '@/capacity';
 import { dropRunDatabases } from '@/databases';
 import { HOSTS, type HostConfig } from '@/hosts';
@@ -76,6 +76,9 @@ export interface RunPlan {
   run: string;
   /** Harness commit on prototype/modules-comparison every host checks out. */
   harnessRef: string;
+  /** Absolute path of the checkout `run.ts` runs from: the machine the queue
+   * runs on uses it as its harness, never a cache copy. */
+  localHarness: string;
   baselineRef: string;
   branchRef: string;
   anchor: string;
@@ -90,16 +93,62 @@ export interface RunPlan {
  */
 export const HARNESS_LOCK = '.local/state/church-comparison/harness.lock';
 
+/** Touched on every use of a harness copy; pruning reads its age. */
+const LAST_USED = '.last-used';
+
+/** The harness a host runs from: the run's own checkout on the queue's
+ * machine, elsewhere the copy at the run's harness commit. */
+export function harnessDir({
+  host,
+  plan,
+}: {
+  host: HostConfig;
+  plan: RunPlan;
+}) {
+  return host.ssh
+    ? harnessPath({ ref: plan.harnessRef })
+    : shellQuote(plan.localHarness);
+}
+
+/**
+ * Removes harness copies other than `keep` that no process runs in and that
+ * no run used for a day. `clone` forgets their worktrees afterwards.
+ */
+export function pruneHarnessesScript({
+  keep,
+  clone,
+}: {
+  keep: string;
+  clone: string;
+}) {
+  return `for d in "$HOME"/${HARNESSES}/*/; do
+  d=\${d%/}; [ "$d" = "$HOME/${harnessPath({ ref: keep })}" ] && continue
+  stamp="$d/${LAST_USED}"; [ -e "$stamp" ] || stamp="$d"
+  [ -n "$(find "$stamp" -maxdepth 0 -mmin +1440 2>/dev/null)" ] || continue
+  busy=; for c in /proc/[0-9]*/cwd; do
+    case "$(readlink "$c" 2>/dev/null)" in "$d"|"$d"/*) busy=1; break;; esac
+  done
+  [ -n "$busy" ] || rm -rf "$d"
+done
+git -C ${clone} worktree prune 2>/dev/null || true`;
+}
+
 export function lockScript({ run }: { run: string }) {
   return `mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds)" > ${HARNESS_LOCK}`;
 }
 
 /** Ends the run's prepare and units still running here, stops the sides it
  * served, then drops the run's lock (never another run's). */
-export function releaseScript({ plan }: { plan: RunPlan }) {
+export function releaseScript({
+  host,
+  plan,
+}: {
+  host: HostConfig;
+  plan: RunPlan;
+}) {
   const out = runPath({ run: plan.run });
   const stop = (side: string) =>
-    `[ -f "$HOME/${out}/${side}/side.json" ] && (cd ${harnessPath()} && bun comparison/src/prepare-side.ts --stop "$HOME/${out}/${side}/side.json") || true`;
+    `[ -f "$HOME/${out}/${side}/side.json" ] && (cd ${harnessDir({ host, plan })} && bun comparison/src/prepare-side.ts --stop "$HOME/${out}/${side}/side.json") || true`;
   // A cancelled queue leaves them running (ssh never forwards the signal):
   // left alone, a late prepare would serve again after the stop.
   // Bracketed so the patterns never match this script's own command line.
@@ -128,25 +177,40 @@ export function prepareScript({
   plan: RunPlan;
 }) {
   const clone = plan.clones[host.name] ?? 'workspaces/01-personal/church';
-  const harness = harnessPath();
+  const harness = harnessPath({ ref: plan.harnessRef });
   const out = runPath({ run: plan.run });
   const side = (name: string, ref: string) =>
     `bun comparison/src/prepare-side.ts --side ${name} --ref ${ref} --anchor ${plan.anchor} --run ${plan.run} --out "$HOME/${out}/${name}"`;
+  // The queue's machine runs from its own checkout, already installed.
+  const copy = [
+    `[ -d ${harness} ] || git -C ${clone} worktree add -q --detach "$HOME/${harness}" ${plan.harnessRef}`,
+    `touch ${harness}/${LAST_USED}`,
+    pruneHarnessesScript({ keep: plan.harnessRef, clone }),
+    `cd ${harness} && bun install --frozen-lockfile >/dev/null`,
+  ];
   return [
     'set -e',
     lockScript({ run: plan.run }),
     `git -C ${clone} fetch -q origin`,
-    `[ -d ${harness} ] || git -C ${clone} worktree add -q --detach "$HOME/${harness}" ${plan.harnessRef}`,
-    `cd ${harness} && git checkout -q --detach ${plan.harnessRef} && bun install --frozen-lockfile >/dev/null`,
+    ...(host.ssh ? copy : [`cd ${harnessDir({ host, plan })}`]),
     `mkdir -p "$HOME/${out}/units"`,
     side('baseline', plan.baselineRef),
     side('branch', plan.branchRef),
   ].join('\n');
 }
 
-export function unitScript({ plan, unit }: { plan: RunPlan; unit: Unit }) {
+export function unitScript({
+  host,
+  plan,
+  unit,
+}: {
+  host: HostConfig;
+  plan: RunPlan;
+  unit: Unit;
+}) {
   const out = runPath({ run: plan.run });
-  return `cd ${harnessPath()} && bun comparison/src/run-unit.ts ${unit.args.map(shellQuote).join(' ')} \
+  const touch = host.ssh ? `touch ${LAST_USED} && ` : '';
+  return `cd ${harnessDir({ host, plan })} && ${touch}bun comparison/src/run-unit.ts ${unit.args.map(shellQuote).join(' ')} \
 --baseline "$HOME/${out}/baseline/side.json" --branch "$HOME/${out}/branch/side.json" \
 --out "$HOME/${out}/units/${unit.id}"`;
 }
@@ -174,7 +238,7 @@ export function sshHost({
         await exec({ host, script: prepareScript({ host, plan }) });
       },
       runUnit: async (unit) => {
-        await exec({ host, script: unitScript({ plan, unit }) });
+        await exec({ host, script: unitScript({ host, plan, unit }) });
         if (!host.ssh) return;
         mkdirSync(localUnits, { recursive: true });
         const source = `${host.ssh}:${runPath({ run: plan.run })}/units/${unit.id}`;
@@ -222,7 +286,7 @@ export async function distributeRun(input: DistributeInput) {
   const cleanup = async () => {
     await Promise.allSettled(
       (input.hosts ?? HOSTS).map((host) =>
-        exec({ host, script: releaseScript({ plan: input.plan }) }),
+        exec({ host, script: releaseScript({ host, plan: input.plan }) }),
       ),
     );
     await dropRunDatabases({ serverUrl: input.serverUrl, run: input.plan.run });

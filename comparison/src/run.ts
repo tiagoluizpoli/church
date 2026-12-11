@@ -23,9 +23,9 @@ import { readSide, renderDay } from '@/side';
  *     [--hosts pc,laptop,homelab] [--lanes screens,journeys]
  *     [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage]
  *
- * Every machine checks the harness out at this checkout's HEAD (so it must be
- * pushed), prepares `modules-baseline` and the commit, and takes units from
- * the queue (`src/distribute.ts`): persona × viewport units on the screens
+ * This machine runs the harness from this checkout, the others from a copy at
+ * its HEAD (so it must be pushed). Each prepares `modules-baseline` and the
+ * commit and takes units from the queue (`src/distribute.ts`): persona × viewport units on the screens
  * lane first, then one unit per journey. Journeys: every registered one (full
  * mode), only those the commit's changes since `--base` affect
  * (`src/journey-selection.ts`), or the ones named. The coverage check runs
@@ -156,6 +156,7 @@ async function main() {
     plan: {
       run,
       harnessRef,
+      localHarness: git('rev-parse', '--show-toplevel'),
       baselineRef: git('rev-parse', `${BASELINE_TAG}^{commit}`),
       branchRef,
       anchor,

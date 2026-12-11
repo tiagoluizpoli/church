@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { SQL } from 'bun';
-import { BUILT_STAMP, ROOT, type Side, sideWorktree } from '@/baseline';
+import { BUILT_STAMP, type Side, sideWorktree } from '@/baseline';
 import {
   copyDatabase,
   copySeededDatabase,
@@ -20,6 +20,7 @@ import {
   sharedServerUrl,
   withAdmin,
 } from '@/databases';
+import { owningRun, runAlive } from '@/run-lock';
 import { ensureSeedPersonaUsers } from '@/seed-personas';
 import { readSide, renderDay, type SideInfo } from '@/side';
 import { ensureSeededObjects, type SideStorage } from '@/side-objects';
@@ -73,13 +74,13 @@ function registeredWorktrees(): string[] {
 
 /**
  * Every branch side shares one worktree identity (`branch`), so its ports and
- * databases are reused run after run; an older run's branch worktree must go
- * first, its servers with it.
+ * databases are reused run after run; an ended run's branch worktree must go
+ * first, its servers with it. A live run's worktree is never touched.
  */
 function removeStaleBranchWorktrees(current: string) {
-  const runs = path.join(homedir(), ROOT, 'runs');
   for (const worktree of registeredWorktrees()) {
-    if (!worktree.startsWith(`${runs}/`) || worktree === current) continue;
+    const run = owningRun({ worktree });
+    if (!run || worktree === current || runAlive({ run })) continue;
     const sideFile = path.join(worktree, 'side.json');
     if (existsSync(sideFile)) stopSide(readSide(sideFile));
     git(['worktree', 'remove', '--force', worktree]);

@@ -42,6 +42,16 @@ units to the machines in `src/hosts.ts` over ssh (plain scripts in a login shell
 laptop in `zsh -lic`) and copies each unit's results back to
 `~/.cache/church-comparison/runs/<run>/units/<id>`, the same path on every machine.
 
+- **Harness copies are per commit.** The machine `run.ts` runs on uses its own checkout
+  (the worktree it was started from) as the harness. Every machine reached over ssh runs
+  from `~/.cache/church-comparison/harnesses/<harness commit>` (`harnessDir` in
+  `src/distribute.ts`): runs at different commits never share a copy, so a PR run from
+  the PC can't swap the harness under a worker's own run on the laptop, and runs at the
+  same commit reuse it. Prepare and each unit touch `.last-used` in the copy; prepare
+  then removes copies of other commits unused for a day that no process runs in
+  (`pruneHarnessesScript`). The old single copy, `~/.cache/church-comparison/harness`,
+  is no longer used: remove it (`git worktree remove --force`) once no older run uses it.
+
 - Before each unit the queue probes the machine (`src/capacity.ts`): 1-minute load per
   core and `(MemTotal - MemAvailable) / MemTotal`. The PC takes a unit below 70% CPU
   and 80% memory, the laptop and homelab below 80%. Each machine has `slots` (most
@@ -62,6 +72,13 @@ laptop in `zsh -lic`) and copies each unit's results back to
   while it exists. The gates themselves don't check it: that hook would change repo
   tooling on `develop-modules`, which this prototype branch never touches. A lock whose
   run has no `run.ts` left on the PC is stale and can be removed.
+- **One run at a time.** Runs share each machine's baseline worktree and
+  `harness.lock`, so
+  `run.ts` (also when `pr-run.ts` or `watch-pr.ts` starts it) takes
+  `~/.local/state/church-comparison/run.lock` on the PC first (`run=<id> pid=<pid>`,
+  `src/run-lock.ts`). A second run logs `queued behind run <id>` and waits; a lock whose
+  pid is gone is taken over. A side's prepare removes another run's branch worktree only
+  when that machine's `harness.lock` no longer names its run.
 - `src/databases.ts` owns every harness database: `comparison_<run>_<side>_<template|screens|journey_N>`
   on the shared Postgres. A side seeds into its template; the screens lane serves a
   copy (`CREATE DATABASE … TEMPLATE` refuses a template with open sessions) and each
@@ -165,7 +182,7 @@ bun comparison/src/coverage.ts [--strict]                                     # 
    needs (`waitForURL`, a text): the screen is captured right after, once it settles.
    A toast closes on a timer, so wait for it to go before the capture (or it flickers).
 4. Run it on `modules-baseline` against itself until it gives 0 differences (push the
-   branch first; run.ts checks the harness out at HEAD on each machine):
+   branch first; the other machines run the harness from a copy at HEAD):
    `bun comparison/src/run.ts --ref modules-baseline --lanes journeys --journey <id> --hosts pc`.
    Never loosen a threshold for a flicker: add a wait or a mask (`MASKS` in `src/capture.ts`).
 5. `cd comparison && bun test` checks every journey file covers a `harness` leaf and loads.

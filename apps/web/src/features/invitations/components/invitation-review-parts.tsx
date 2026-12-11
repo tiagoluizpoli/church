@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { useCanGoBack, useRouter } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowRight, CircleAlert, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -7,10 +8,13 @@ import type {
   AlertProps,
   AlreadyAcceptedNoticeProps,
   ChurchAccessLevel,
+  DeclinedNoticeProps,
   InvitationFactProps,
   ThrottledNoticeProps,
   WrongLoginNoticeProps,
 } from '@/features/invitations/components/invitation-review-parts.types';
+import { useSignOut } from '@/shared/hooks/use-sign-out';
+import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 
 export const THROTTLED_STATUS = 429;
 
@@ -130,6 +134,44 @@ export function InvitationFact({ label, value }: InvitationFactProps) {
     <div className="flex justify-between gap-4 text-sm">
       <dt className="shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * A decline ends on the invitation itself, with one button to the person's
+ * home (#1575): the Active Church's Home, the Church lobby when none is
+ * chosen, or only "Sair" for someone with no Church.
+ */
+export function DeclinedNotice({ churchName }: DeclinedNoticeProps) {
+  const navigate = useNavigate();
+  const signOut = useSignOut();
+  const { data: gate } = useQuery(activeChurchStatusQuery());
+  const home =
+    gate?.status === 'resolved'
+      ? {
+          label: m.ministry_invitation_continue_home(),
+          onClick: () => void navigate({ to: '/app' }),
+        }
+      : gate?.status === 'selection_required'
+        ? {
+            label: m.invitation_declined_choose_church(),
+            onClick: () => void navigate({ to: '/app/select-church' }),
+          }
+        : { label: m.ministry_invitation_logout(), onClick: () => signOut() };
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5" role="status">
+        <h1 className="text-balance font-semibold text-2xl tracking-tight">
+          {m.join_declined_title()}
+        </h1>
+        <p className="text-pretty text-muted-foreground text-sm">
+          {m.invitation_declined_description({ churchName })}
+        </p>
+      </div>
+      <Button className="w-full" onClick={home.onClick}>
+        {home.label}
+      </Button>
     </div>
   );
 }

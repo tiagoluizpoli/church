@@ -883,6 +883,81 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     });
   });
 
+  it.each([
+    ['no Church at all', 'no_membership', m.ministry_invitation_logout()],
+    [
+      'several Churches and none chosen',
+      'selection_required',
+      m.invitation_declined_choose_church(),
+    ],
+  ] as const)('with %s, confirms the decline in place with one button home (#1575)', async (_label, gateStatus, buttonName) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getActiveChurchStatus.mockResolvedValue({ status: gateStatus });
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...REDEEMABLE,
+      invitationKind: 'chained',
+    });
+    declineMinistryInvitation.mockResolvedValue({ kind: 'declined' });
+
+    const { router } = renderRoute({
+      initialPath: '/app/invitations/ministry/invitation-1',
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        m.invitation_declined_description({ churchName: 'St. Peter' }),
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(m.join_declined_title())).toBeVisible();
+    expect(screen.getByRole('button', { name: buttonName })).toBeVisible();
+    expect(router.state.location.pathname).toBe(
+      '/app/invitations/ministry/invitation-1',
+    );
+  });
+
+  it('from the in-place decline, "Escolher igreja" opens the Church lobby (#1575)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getActiveChurchStatus.mockResolvedValue({ status: 'selection_required' });
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    declineMinistryInvitation.mockResolvedValue({ kind: 'declined' });
+    listActiveChurchOptions.mockResolvedValue({ churches: [CHURCH_OPTION] });
+
+    const { router } = renderRoute({
+      initialPath: '/app/invitations/ministry/invitation-1',
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.invitation_declined_choose_church(),
+      }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/select-church');
+    });
+  });
+
   it('cancels the decline confirmation without calling the API', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);

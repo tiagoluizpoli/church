@@ -592,6 +592,8 @@
   "join_decline_cancel": "Cancel",
   "join_declined_title": "Invitation declined",
   "join_declined_description": "You declined the invitation. You can close this page.",
+  "invitation_declined_description": "You declined the invitation to {churchName}.",
+  "invitation_declined_choose_church": "Choose a church",
   "auth_sign_in_title": "Welcome back",
   "auth_sign_in_invitation_only": "Access is invitation-only. Sign in with the account from your invitation.",
   "auth_password_label": "Password",

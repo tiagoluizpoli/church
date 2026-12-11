@@ -29,6 +29,7 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { DeclinedNotice } from '@/features/invitations/components/invitation-review-parts';
 import { RedemptionCard } from '@/features/invitations/components/redemption-card';
 import type {
   PreviewChurchInvitation200ChurchAccessLevel,
@@ -289,14 +290,18 @@ function ChurchInvitationJoinRoute() {
   if (declineMutation.isSuccess) {
     return (
       <RedemptionCard>
-        <div className="space-y-1.5">
-          <h1 className="font-semibold text-2xl tracking-tight">
-            {m.join_declined_title()}
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            {m.join_declined_description()}
-          </p>
-        </div>
+        {session.data ? (
+          <DeclinedNotice churchName={preview.churchName} />
+        ) : (
+          <div className="space-y-1.5">
+            <h1 className="font-semibold text-2xl tracking-tight">
+              {m.join_declined_title()}
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              {m.join_declined_description()}
+            </p>
+          </div>
+        )}
       </RedemptionCard>
     );
   }

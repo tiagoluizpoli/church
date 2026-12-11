@@ -526,6 +526,18 @@ describe('the signed-in Church Invitation review route', () => {
     expect(
       screen.queryByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeNull();
+    // #1575: a signed-in person gets a way home, not "Pode fechar esta página".
+    expect(
+      screen.getByText(
+        m.invitation_declined_description({ churchName: 'St. Peter' }),
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(m.join_declined_description())).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_continue_home(),
+      }),
+    ).toBeVisible();
   });
 
   it('cancels the decline confirmation without calling the API', async () => {

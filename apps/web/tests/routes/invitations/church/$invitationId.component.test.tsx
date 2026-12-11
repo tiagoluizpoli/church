@@ -281,6 +281,31 @@ describe('the public Church Invitation join route', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('gives a signed-in person a way home instead of "Pode fechar esta página" (#1575)', async () => {
+      useSession.mockReturnValue({
+        isPending: false,
+        data: { user: { email: 'invitee@example.test' } },
+      });
+      declineChurchInvitation.mockResolvedValue({ kind: 'declined' });
+      const user = await openDecline();
+
+      await user.click(
+        await screen.findByRole('button', { name: m.join_decline_confirm() }),
+      );
+
+      expect(
+        await screen.findByText(
+          m.invitation_declined_description({ churchName: 'St. Peter' }),
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(m.join_declined_description())).toBeNull();
+      expect(
+        await screen.findByRole('button', {
+          name: m.ministry_invitation_continue_home(),
+        }),
+      ).toBeVisible();
+    });
+
     it('shows the unavailable recovery UI when the invitation is gone', async () => {
       declineChurchInvitation.mockRejectedValue(axiosErrorWithStatus(404));
       const user = await openDecline();

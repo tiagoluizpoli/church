@@ -26,3 +26,7 @@ export interface InvitationFactProps {
   label: string;
   value: string;
 }
+
+export interface DeclinedNoticeProps {
+  churchName: string;
+}

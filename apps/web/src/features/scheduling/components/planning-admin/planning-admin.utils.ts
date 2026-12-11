@@ -366,8 +366,11 @@ export function timeBlockCountLabel({ count }: TimeBlockCountInput): string {
   });
 }
 
+/** A missing record, or a malformed id in its link: a read by id refuses
+ * that with 422 before looking, and no retry can find it. */
 export function isNotFoundError({ error }: ErrorStatusInput): boolean {
-  return isAxiosError(error) && error.response?.status === 404;
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  return status === 404 || status === 422;
 }
 
 const DAYS_IN_WEEK = 7;

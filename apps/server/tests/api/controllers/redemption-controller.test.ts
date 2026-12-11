@@ -675,6 +675,7 @@ describe('decline endpoints', () => {
     vi.mocked(volunteerTransferManager.getTransferPreview).mockResolvedValue({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
+      sourceChurchTimezone: 'America/Sao_Paulo',
       destinationChurchName: 'Northgate Community Church',
       endedMemberships: [{ ministryName: 'Hospitality' }],
       withdrawnAssignments: [
@@ -696,6 +697,7 @@ describe('decline endpoints', () => {
     expect(response.json()).toEqual({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
+      sourceChurchTimezone: 'America/Sao_Paulo',
       destinationChurchName: 'Northgate Community Church',
       endedMemberships: [{ ministryName: 'Hospitality' }],
       withdrawnAssignments: [

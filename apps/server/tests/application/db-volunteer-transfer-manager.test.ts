@@ -132,9 +132,10 @@ function createHarness(overrides: HarnessOverrides = {}) {
   } as unknown as RedemptionIdentityGateway;
 
   const churchRepository = {
-    getById: vi
-      .fn()
-      .mockResolvedValue({ name: 'Riverside Fellowship' } as Church),
+    getById: vi.fn().mockResolvedValue({
+      name: 'Riverside Fellowship',
+      timezone: 'America/Sao_Paulo',
+    } as Church),
     getBySlug: vi.fn(),
     listAdminUserIds: vi.fn(),
     findMemberEmail: vi.fn(),
@@ -230,6 +231,7 @@ describe('DbVolunteerTransferManager', () => {
       expect(preview).toEqual({
         kind: 'reviewable',
         sourceChurchName: 'Riverside Fellowship',
+        sourceChurchTimezone: 'America/Sao_Paulo',
         destinationChurchName: DESTINATION_CHURCH_NAME,
         endedMemberships: [{ ministryName: 'Hospitality' }],
         withdrawnAssignments: [

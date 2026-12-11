@@ -159,7 +159,10 @@ function TransferReview({
         })}
       </p>
       <AffectedMembershipsList memberships={preview.endedMemberships} />
-      <WithdrawnAssignmentsList assignments={preview.withdrawnAssignments} />
+      <WithdrawnAssignmentsList
+        assignments={preview.withdrawnAssignments}
+        timeZone={preview.sourceChurchTimezone}
+      />
       <div className="flex items-start gap-2 text-sm">
         <Checkbox
           id="transfer-acknowledge"
@@ -209,11 +212,9 @@ function AffectedMembershipsList({
   );
 }
 
-// This preview DTO carries no Church Timezone (the former Church isn't
-// resolvable as an "active" one from this pre-auth flow), so times display in
-// UTC rather than guessing the browser's zone.
 function WithdrawnAssignmentsList({
   assignments,
+  timeZone,
 }: WithdrawnAssignmentsListProps) {
   if (assignments.length === 0) {
     return (
@@ -235,7 +236,7 @@ function WithdrawnAssignmentsList({
             {assignment.eventName} ·{' '}
             {formatInstant({
               instant: parseInstant({ value: assignment.eventTimeBlockStart }),
-              timeZone: 'UTC',
+              timeZone,
             })}{' '}
             · {assignment.roleName}
           </li>

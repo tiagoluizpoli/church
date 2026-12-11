@@ -95,6 +95,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     return {
       kind: 'reviewable',
       sourceChurchName: sourceChurch.name,
+      sourceChurchTimezone: sourceChurch.timezone,
       destinationChurchName: resolved.destinationChurchName,
       endedMemberships: impact.endedMemberships.map(({ ministryName }) => ({
         ministryName,

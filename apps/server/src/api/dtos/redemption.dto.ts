@@ -274,6 +274,8 @@ export const transferPreviewResponseSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('reviewable'),
     sourceChurchName: z.string(),
+    /** The former Church's IANA zone; the withdrawn Shifts show in it. */
+    sourceChurchTimezone: z.string(),
     destinationChurchName: z.string(),
     endedMemberships: z.array(z.object({ ministryName: z.string() })),
     withdrawnAssignments: z.array(
@@ -384,6 +386,7 @@ export const redemptionMapper = {
     return {
       kind: preview.kind,
       sourceChurchName: preview.sourceChurchName,
+      sourceChurchTimezone: preview.sourceChurchTimezone,
       destinationChurchName: preview.destinationChurchName,
       endedMemberships: preview.endedMemberships,
       withdrawnAssignments: preview.withdrawnAssignments.map((assignment) => ({

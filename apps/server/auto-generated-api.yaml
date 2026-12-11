@@ -31605,6 +31605,8 @@ paths:
                           - reviewable
                       sourceChurchName:
                         type: string
+                      sourceChurchTimezone:
+                        type: string
                       destinationChurchName:
                         type: string
                       endedMemberships:
@@ -31638,6 +31640,7 @@ paths:
                     required:
                       - kind
                       - sourceChurchName
+                      - sourceChurchTimezone
                       - destinationChurchName
                       - endedMemberships
                       - withdrawnAssignments

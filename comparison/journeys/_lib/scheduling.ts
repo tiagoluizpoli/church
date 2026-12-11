@@ -171,3 +171,44 @@ export async function keepOpenSwapRequests(
     });
   }
 }
+
+/** Cancels an Event of a Sent Cycle and hides it from Volunteers. */
+export async function cancelAndHideEvent(
+  context: StepContext,
+  event: { id: string; cycleId: string },
+) {
+  await context.api({
+    method: 'POST',
+    path: `/api/v1/admin/cycles/${event.cycleId}/events/${event.id}/cancel`,
+    body: { confirmation: 'cancelar', hidden: true },
+  });
+}
+
+/** An Assignment of a persona's, by its position among them in start order (0 is the earliest). */
+export async function assignmentOf(
+  { query }: StepContext,
+  input: { email: string; where?: 'past' | 'upcoming'; index?: number },
+) {
+  const rows = await query(
+    `select a.id, p.ministry_id, e.cycle_id, e.id as event_id from assignment a
+     join volunteer v on v.id = a.volunteer_id join "user" u on u.id = v.user_id
+     join shift sh on sh.id = a.shift_id
+     join ministry_participation p on p.id = a.participation_id
+     join event e on e.id = p.event_id
+     where u.email = $1
+       and (($2 = 'past' and sh.end_time < now()) or ($2 = 'upcoming' and sh.start_time > now()))
+     order by sh.start_time, a.id`,
+    [input.email, input.where ?? 'upcoming'],
+  );
+  const row = rows[input.index ?? 0];
+  if (!row)
+    throw new Error(
+      `no ${input.where ?? 'upcoming'} Assignment of ${input.email}`,
+    );
+  return {
+    id: row.id as string,
+    ministryId: row.ministry_id as string,
+    cycleId: row.cycle_id as string,
+    eventId: row.event_id as string,
+  };
+}

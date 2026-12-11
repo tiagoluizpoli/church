@@ -19,6 +19,7 @@ import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volu
 import type {
   ExecuteVolunteerTransferOutcome,
   VolunteerTransferRepository,
+  VolunteerTransferResult,
 } from '@/domain/contracts/infrastructure/volunteer-transfer.repository';
 import type { Church } from '@/domain/entities/church';
 import { MinistryInvitation } from '@/domain/entities/ministry-invitation';
@@ -47,14 +48,16 @@ const AFFECTED_MINISTRY_ID = MinistryId.from(
 const LEADER_ID = UserId.from('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
 const TX = { label: 'transfer-tx' } as unknown as TransactionContext;
 
-function pendingInvitation(): MinistryInvitation {
+function pendingInvitation(
+  status: 'pending' | 'accepted' = 'pending',
+): MinistryInvitation {
   return new MinistryInvitation({
     props: {
       churchId: DESTINATION_CHURCH_ID,
       ministryId: MinistryId.from('77777777-7777-4777-8777-777777777777'),
       inviteeUserId: USER_ID,
       ministryAccessLevel: 'volunteer',
-      status: 'pending',
+      status,
       inviterId: UserId.from('88888888-8888-4888-8888-888888888888'),
       expiresAt: parseInstant({ value: '2026-12-01T00:00:00.000Z' }),
       roleIds: [],
@@ -69,6 +72,7 @@ interface HarnessOverrides {
   passwordValid?: boolean;
   executeOutcome?: ExecuteVolunteerTransferOutcome;
   invitation?: MinistryInvitation | null;
+  completedTransfer?: VolunteerTransferResult | null;
 }
 
 function createHarness(overrides: HarnessOverrides = {}) {
@@ -100,6 +104,7 @@ function createHarness(overrides: HarnessOverrides = {}) {
       },
     },
     invitation = pendingInvitation(),
+    completedTransfer = null,
   } = overrides;
 
   const invitationRepository = {
@@ -166,6 +171,7 @@ function createHarness(overrides: HarnessOverrides = {}) {
       ],
     }),
     executeTransfer: vi.fn().mockResolvedValue(executeOutcome),
+    findTransfer: vi.fn().mockResolvedValue(completedTransfer),
   } as unknown as VolunteerTransferRepository;
 
   const unitOfWork: UnitOfWork = {
@@ -387,6 +393,58 @@ describe('DbVolunteerTransferManager', () => {
         kind: 'terminal-failure',
         reason: 'INVITATION_UNAVAILABLE',
       });
+    });
+
+    it('replays the original success when the same person confirms again after a lost answer', async () => {
+      const { manager, identityGateway, volunteerTransferRepository } =
+        createHarness({
+          invitation: pendingInvitation('accepted'),
+          completedTransfer: {
+            volunteerTransferId: VolunteerId.from(
+              'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            ) as never,
+            sourceVolunteerId: SOURCE_VOLUNTEER_ID,
+            destinationVolunteerId: DESTINATION_VOLUNTEER_ID,
+            withdrawnAssignmentCount: 2,
+            endedMembershipCount: 1,
+          },
+        });
+
+      await expect(manager.confirmTransfer(confirmInput)).resolves.toEqual({
+        kind: 'already-transferred',
+        destinationVolunteerId: DESTINATION_VOLUNTEER_ID,
+      });
+      expect(volunteerTransferRepository.findTransfer).toHaveBeenCalledWith({
+        userId: USER_ID,
+        ministryInvitationId: MINISTRY_INVITATION_ID,
+      });
+      expect(identityGateway.verifyPassword).not.toHaveBeenCalled();
+      expect(
+        volunteerTransferRepository.executeTransfer,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('is still unavailable for a dead invitation this person never transferred with', async () => {
+      const { manager } = createHarness({
+        invitation: pendingInvitation('accepted'),
+      });
+
+      await expect(manager.confirmTransfer(confirmInput)).resolves.toEqual({
+        kind: 'terminal-failure',
+        reason: 'INVITATION_UNAVAILABLE',
+      });
+    });
+
+    it('is an identity mismatch, not a replay, for another person', async () => {
+      const { manager, volunteerTransferRepository } = createHarness({
+        addressed: false,
+        invitation: pendingInvitation('accepted'),
+      });
+
+      await expect(manager.confirmTransfer(confirmInput)).resolves.toEqual({
+        kind: 'identity-mismatch',
+      });
+      expect(volunteerTransferRepository.findTransfer).not.toHaveBeenCalled();
     });
   });
 });

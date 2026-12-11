@@ -127,6 +127,12 @@ export interface TransferDigestDetails {
   withdrawnAssignments: WithdrawnShift[];
 }
 
+/** One User's completed transfer through one Ministry Invitation. */
+export interface FindVolunteerTransferInput {
+  userId: UserId;
+  ministryInvitationId: MinistryInvitationId;
+}
+
 export interface VolunteerTransferRepository {
   getTransferImpact(input: GetTransferImpactInput): Promise<TransferImpact>;
   /**
@@ -138,6 +144,11 @@ export interface VolunteerTransferRepository {
   executeTransfer(
     input: ExecuteVolunteerTransferInput,
   ): Promise<ExecuteVolunteerTransferOutcome>;
+
+  /** This User's completed transfer through this invitation, if any. */
+  findTransfer(
+    input: FindVolunteerTransferInput,
+  ): Promise<VolunteerTransferResult | null>;
 
   /** Content for a transfer digest send, either kind (issue #60). */
   getDigestDetails(

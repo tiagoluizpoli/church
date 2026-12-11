@@ -1,4 +1,5 @@
 import { memberAction, openMembers } from '../_members';
+import { addMember, SEED_MEMBER } from '../_people';
 import { confirmWithToast, dialogOf } from '../_person-actions';
 import { act, defineJourney } from '@/journey';
 
@@ -6,13 +7,22 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'ministry-admin',
   steps: [
+    // Setup: Alice Martins (Intercessão) joins Kids, with nothing scheduled there.
+    act('add Alice Martins to Kids', ({ api }) =>
+      addMember(api, {
+        memberId: SEED_MEMBER.aliceMartins,
+        ministry: 'Kids',
+        level: 'volunteer',
+        roles: ['Auxiliar'],
+      }),
+    ),
     openMembers('Kids'),
-    memberAction('Beatriz Ferreira', 'Remover do ministério'),
+    memberAction('Alice Martins', 'Remover do ministério'),
     act('write a message', ({ page }) =>
       dialogOf(page)
         .getByRole('textbox', { name: 'Mensagem (opcional)' })
         .fill('Obrigada por servir no Kids!'),
     ),
-    confirmWithToast('Remover', 'Beatriz Ferreira não faz mais parte de Kids.'),
+    confirmWithToast('Remover', 'Alice Martins não faz mais parte de Kids.'),
   ],
 });

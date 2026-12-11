@@ -2,11 +2,11 @@ import { openMinistry } from '../_people';
 import { openArchive } from './_settings';
 import { act, defineJourney } from '@/journey';
 
-/** Leaf `rename-or-archive-ministry.archive-refused`: Recepção takes part in upcoming Events. */
+/** Leaf `rename-or-archive-ministry.archive-refused`: Kids takes part in upcoming Events. */
 export default defineJourney({
   persona: 'church-owner',
   steps: [
-    openMinistry('Recepção', 'Configurações'),
+    openMinistry('Kids', 'Configurações'),
     openArchive(),
     act('press Arquivar', async ({ page }) => {
       await page.getByRole('button', { name: 'Arquivar', exact: true }).click();

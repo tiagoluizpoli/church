@@ -26,7 +26,7 @@ export default defineJourney({
     navigate('/app/notifications', 'open his notifications'),
     act('wait for the notice about Projeção', async ({ page }) => {
       // The notice is written once the window ends; reload until it arrives.
-      const notice = page.getByText('Você agora faz parte de Projeção');
+      const notice = page.getByText('Você agora faz parte de Projeção').first();
       for (let attempt = 0; attempt < 10; attempt += 1) {
         if (await notice.isVisible()) return;
         await page.waitForTimeout(2_000);

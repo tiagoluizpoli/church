@@ -23,7 +23,10 @@ export default defineJourney({
         })
         .click();
       await page.waitForURL((url) => url.pathname.endsWith('/usual-setup'));
-      await page.getByText('Precisa de revisão').first().waitFor();
+      await page
+        .getByRole('row', { name: /^Culto 10:30/ })
+        .getByText('Precisa de revisão')
+        .waitFor();
     }),
   ],
 });

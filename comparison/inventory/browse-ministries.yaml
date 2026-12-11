@@ -47,7 +47,7 @@ tree:
           id: browse-ministries.admin.none
           outcome: "“Nenhum ministério ainda.” shows; the “Novo ministério” button is there to create the first one."
           coverage: not-compared
-          reason: 'unbuildable state: a Church with no Ministry; every seeded Ministry takes part in upcoming Events, so archiving is refused, and no persona can create a Church'
+          reason: 'unbuildable state: a Church with no Ministry; Kids, Intercessão, Estacionamento and Projeção take part in upcoming Events, so archiving them is refused, and no persona can create a Church'
       - when: "You are a Church admin and the Church has Ministries"
         personas: [church-owner, church-admin]
         branches:

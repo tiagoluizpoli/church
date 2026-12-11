@@ -1,4 +1,4 @@
-import { openPerson } from '../_people';
+import { addMember, openPerson, SEED_MEMBER } from '../_people';
 import {
   chooseRowAction,
   confirmWithToast,
@@ -10,16 +10,25 @@ import { act, defineJourney } from '@/journey';
 export default defineJourney({
   persona: 'church-admin',
   steps: [
-    openPerson('Beatriz Ferreira'),
-    chooseRowAction('Projeção', 'Remover do ministério'),
+    // Setup: Alice Martins (Intercessão) joins Recepção, with nothing scheduled there.
+    act('add Alice Martins to Recepção', ({ api }) =>
+      addMember(api, {
+        memberId: SEED_MEMBER.aliceMartins,
+        ministry: 'Recepção',
+        level: 'volunteer',
+        roles: ['Recepcionista'],
+      }),
+    ),
+    openPerson('Alice Martins'),
+    chooseRowAction('Recepção', 'Remover do ministério'),
     act('write a message', ({ page }) =>
       dialogOf(page)
         .getByRole('textbox', { name: 'Mensagem (opcional)' })
-        .fill('Obrigado por servir na Projeção!'),
+        .fill('Obrigado por servir na Recepção!'),
     ),
     confirmWithToast(
       'Remover',
-      'Beatriz Ferreira não faz mais parte de Projeção.',
+      'Alice Martins não faz mais parte de Recepção.',
     ),
   ],
 });

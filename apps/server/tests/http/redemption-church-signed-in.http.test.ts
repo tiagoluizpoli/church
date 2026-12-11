@@ -377,6 +377,23 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
   });
 
   describe('signed in with another email', () => {
+    it('reads unavailable, not identity-mismatch, for a dead invitation', async () => {
+      const invitationId = await inviteBrunoToChurchB({
+        churchAccessLevel: 'member',
+      });
+      await testDb
+        .update(churchInvitation)
+        .set({ status: 'canceled' })
+        .where(eq(churchInvitation.id, invitationId));
+      const cookie = await createSessionCookie({
+        userId: fixture.memberNoVolunteerA,
+      });
+
+      const status = await readStatus({ invitationId, cookie });
+
+      expect(status.json()).toEqual({ kind: 'unavailable' });
+    });
+
     it('reads identity-mismatch with the masked email and logs it', async () => {
       const invitationId = await inviteBrunoToChurchB({
         churchAccessLevel: 'member',

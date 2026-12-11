@@ -356,8 +356,20 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
         addedRoleIds,
         tx,
       });
-      if (target.ministryAccessLevel === 'volunteer' && requested.size === 0) {
-        throw new MinistryRoleRequiredError();
+      // A volunteer keeps an active Role (decision 6, #1599): added Roles are
+      // active once locked as grantable; held ones count unless archived.
+      if (target.ministryAccessLevel === 'volunteer') {
+        const held = await this.membershipRepository.listRoles({
+          churchId,
+          membershipId,
+          tx,
+        });
+        const keptActive = held.filter(
+          (r) => !r.archived && requested.has(RoleId.from(r.id)),
+        ).length;
+        if (addedRoleIds.length + keptActive === 0) {
+          throw new MinistryRoleRequiredError();
+        }
       }
       const changedAt = now();
       await this.guardUpcomingAssignments({

@@ -288,18 +288,26 @@ describe('Edit Roles', () => {
     });
   });
 
-  it('keeps a volunteer-level member on a Role before calling the server', async () => {
+  it('disables save and says why when a volunteer would keep no active Role', async () => {
     const { user, dialog } = await openDialog();
+    const save = () =>
+      within(dialog).getByRole('button', { name: m.people_roles_save() });
 
+    // Only the archived Role left: no active Role, so nothing can be saved.
     await user.click(box(dialog, 'Singer'));
-    await user.click(box(dialog, archivedName));
-    await user.click(
-      within(dialog).getByRole('button', { name: m.people_roles_save() }),
-    );
-
+    expect(save()).toBeDisabled();
     expect(
       within(dialog).getByText(m.error_ministry_role_required()),
     ).toBeVisible();
+
+    await user.click(box(dialog, archivedName));
+    expect(save()).toBeDisabled();
+
+    await user.click(box(dialog, 'Guitar'));
+    expect(save()).toBeEnabled();
+    expect(
+      within(dialog).queryByText(m.error_ministry_role_required()),
+    ).not.toBeInTheDocument();
     expect(setMinistryRoles).not.toHaveBeenCalled();
   });
 
@@ -346,6 +354,7 @@ describe('Edit Roles', () => {
     const { user, dialog } = await openDialog();
 
     await user.click(box(dialog, 'Singer'));
+    await user.click(box(dialog, 'Guitar'));
     await user.click(
       within(dialog).getByRole('button', { name: m.people_roles_save() }),
     );
@@ -371,6 +380,7 @@ describe('Edit Roles', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
     expect(box(dialog, 'Singer')).not.toBeChecked();
+    expect(box(dialog, 'Guitar')).toBeChecked();
     expect(box(dialog, archivedName)).toBeChecked();
   });
 

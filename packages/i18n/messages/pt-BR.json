@@ -91,7 +91,7 @@
   "error_invalid_invitation_role": "Uma ou mais funções não pertencem a este ministério.",
   "error_invalid_ministry_role": "Uma ou mais funções selecionadas não podem ser concedidas neste ministério.",
   "error_ministry_membership_inactive": "Esta pessoa não faz mais parte deste ministério. Atualize para ver os ministérios atuais.",
-  "error_ministry_role_required": "Um voluntário deste ministério precisa manter pelo menos uma função.",
+  "error_ministry_role_required": "Um voluntário deste ministério precisa manter pelo menos uma função ativa.",
   "error_headcount_below_assigned": "Pessoas necessárias não pode ficar abaixo dos Voluntários já escalados.",
   "error_headcount_below_assigned_count": "Já escalados: {count}. Pessoas necessárias não pode ficar abaixo desse número.",
   "error_shift_requirement_full": "Este Turno já tem todas as pessoas necessárias. Aumente as pessoas necessárias antes de escalar.",

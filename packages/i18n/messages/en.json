@@ -91,7 +91,7 @@
   "error_invalid_invitation_role": "One or more Roles do not belong to this Ministry.",
   "error_invalid_ministry_role": "One or more selected Roles can't be granted in this Ministry.",
   "error_ministry_membership_inactive": "This person is no longer in this Ministry. Refresh to see the current Ministries.",
-  "error_ministry_role_required": "A Volunteer in this Ministry must keep at least one Role.",
+  "error_ministry_role_required": "A Volunteer in this Ministry must keep at least one active Role.",
   "error_headcount_below_assigned": "People needed can't go below the Volunteers already assigned.",
   "error_headcount_below_assigned_count": "Already assigned: {count}. People needed can't go below that number.",
   "error_shift_requirement_full": "This Shift already has all the people it needs. Raise people needed first, then assign.",

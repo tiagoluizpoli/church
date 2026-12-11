@@ -28,7 +28,7 @@ tree:
             heading.
           coverage: harness
       - when: You lead a Ministry
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: app-navigation.menu.ministry-leader
           outcome: >-
@@ -37,7 +37,7 @@ tree:
             only.
           coverage: harness
       - when: You are a Volunteer
-        personas: [leader, volunteer]
+        personas: [volunteer]
         leaf:
           id: app-navigation.menu.volunteer
           outcome: '"Início" and "ESCALA DE VOLUNTÁRIOS" with "Minha escala" and "Disponibilidade"; no "IGREJA" group.'
@@ -110,4 +110,5 @@ notes:
   - >-
     Persona menus were read on the seed: church-owner is Helena (Igreja Semente, serves in Kids and
     Projeção), church-admin is Priscila (Igreja Colheita, serves nowhere), member is Vitória in
-    Igreja Semente.
+    Igreja Semente. Since #1561 church-admin is Sílvia Tavares (Igreja Semente only, serves
+    nowhere) and leader is Otávio Guimarães (Kids Ministry leader, Igreja Semente only).

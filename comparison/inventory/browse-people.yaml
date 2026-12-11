@@ -19,13 +19,13 @@ tree:
       outcome: "You are sent to the page that says you have no access to any Church."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin)"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: browse-people.no-access
       outcome: "The page shows “Você não tem acesso a esta página.” and no list."
       coverage: harness
   - when: "You are a Church admin or a Ministry leader"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The list cannot be loaded"
         leaf:
@@ -63,7 +63,7 @@ tree:
               outcome: "Only people with that access are listed; it combines with the search and the Ministry."
               coverage: harness
       - when: "You are a Ministry leader"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         branches:
           - when: "You just look"
             leaf:

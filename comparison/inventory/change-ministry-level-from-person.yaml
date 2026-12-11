@@ -7,13 +7,13 @@ summary: >-
 routes: [/app/people/$memberId/]
 tree:
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: change-ministry-level-from-person.no-access
       outcome: "The person's page shows “Você não tem acesso a esta página.”"
       coverage: harness
   - when: "You are a Ministry leader"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: change-ministry-level-from-person.leader-not-offered
       outcome: "Neither “Tornar líder” nor “Tornar voluntário” is offered on any row."

@@ -7,7 +7,7 @@ summary: >-
 routes: [/app/ministries/$ministryId/settings]
 tree:
   - when: "You are a Ministry leader of this Ministry"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: rename-or-archive-ministry.leader-refused
       outcome: "There is no “Configurações” tab; opening its address shows “Você não tem acesso a esta página.” under the Ministry's tabs."

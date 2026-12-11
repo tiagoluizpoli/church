@@ -14,7 +14,7 @@ tree:
       outcome: "The Ministry does not open (see Open a Ministry)."
       coverage: harness
   - when: "You are a Church admin or lead this Ministry, on the Configuração padrão tab"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The Church has no Event template yet"
         branches:
@@ -27,7 +27,7 @@ tree:
                 spec: tests/ministries/ministries-directory.spec.ts
                 test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
           - when: "You lead the Ministry"
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: usual-setup.no-templates.leader
               outcome: "The same message with “Peça a um administrador da igreja para criar um modelo de evento.” and no link."

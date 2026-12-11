@@ -8,7 +8,7 @@ summary: >-
 routes: [/app/schedules/$ministryId/$cycleId/assign, /app/ministries/$ministryId/event-groups]
 tree:
   - when: You are a ChurchAdmin or the Ministry's leader and open "Exportar" on the Schedule board (the work bar button or "Mais ações")
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: The Schedule was never published
         branches:

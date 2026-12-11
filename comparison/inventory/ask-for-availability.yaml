@@ -10,13 +10,13 @@ routes:
   - /app/schedules/$ministryId/$cycleId/assign
 tree:
   - when: "You lead no Ministry and are not a ChurchAdmin"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: ask-for-availability.not-a-leader
       outcome: "There is no way to ask: the Schedule page says “Você não tem acesso a esta página.” and “Montar escala” sends you to the no-access page."
       coverage: harness
   - when: "You lead another Ministry, not this one"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: ask-for-availability.other-ministry
       outcome: "The Schedule page shows a not-found message with no actions."
@@ -24,7 +24,7 @@ tree:
         spec: tests/scheduling/capability-index.spec.ts
         test: "a Ministry leader sees only their led Ministry workspace"
   - when: "You lead this Ministry or are a ChurchAdmin"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "Asking, with “Pedir disponibilidade” on the Schedule page"
         branches:

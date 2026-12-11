@@ -7,7 +7,7 @@ summary: >-
 routes: [/app/schedules/$ministryId/$cycleId/assign, /app/schedules]
 tree:
   - when: You are a ChurchAdmin or this Ministry's leader
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: The Schedule is not published yet
         leaf:

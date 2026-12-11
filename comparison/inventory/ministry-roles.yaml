@@ -13,7 +13,7 @@ tree:
       outcome: "The Ministry does not open (see Open a Ministry), so no Role can be changed."
       coverage: harness
   - when: "You are a Church admin or lead this Ministry"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You press “Adicionar função”"
         branches:

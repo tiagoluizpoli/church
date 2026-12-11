@@ -10,24 +10,24 @@ tree:
   - when: You follow a Swap request alert but cannot manage this Ministry
     branches:
       - when: You are a Volunteer or plain Church Member
-        personas: [volunteer, leader, member]
+        personas: [volunteer, member]
         leaf:
           id: resolve-swap-request.refused.no-authority
           outcome: You are sent to the "no access" page; the board does not open.
           coverage: harness
       - when: You lead another Ministry
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: resolve-swap-request.refused.other-ministry
           outcome: The page shows as not found; the request is never shown.
           coverage: harness
   - when: You are the Ministry's leader, or a ChurchAdmin
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: You are alerted to a new request
         branches:
           - when: The Ministry has leaders
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: resolve-swap-request.alert.leaders
               outcome: >-

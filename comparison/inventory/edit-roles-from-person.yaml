@@ -7,19 +7,19 @@ summary: >-
 routes: [/app/people/$memberId/]
 tree:
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: edit-roles-from-person.no-access
       outcome: "The person's page shows “Você não tem acesso a esta página.”"
       coverage: harness
   - when: "You are a Ministry leader looking at another leader's row in your Ministry"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: edit-roles-from-person.leader.other-leader
       outcome: "The row has no ⋯ menu; you cannot change that leader's Roles."
       coverage: harness
   - when: "You open “Editar funções” (admin: any row; leader: a Volunteer's row or your own row in a Ministry you lead)"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You tick another Role and save"
         leaf:

@@ -14,7 +14,7 @@ tree:
       outcome: "The Ministry does not open (see Open a Ministry)."
       coverage: harness
   - when: "You are a Church admin or lead this Ministry, on the Grupos de eventos tab"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The groups cannot be loaded"
         leaf:

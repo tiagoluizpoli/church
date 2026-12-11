@@ -599,9 +599,9 @@ Screens: `/app`
     <br>`app-navigation.menu.admin-serving` · needs a harness journey
   - If you are a Church admin who serves in no Ministry _(Church admin)_ → "Início"; "IGREJA" with "Identidade da igreja", "Ministérios" and "Pessoas"; "ESCALA DE VOLUNTÁRIOS" with "Modelos de evento", "Ciclos" and "Escalas" and no "Gerenciar" heading.
     <br>`app-navigation.menu.admin-not-serving` · needs a harness journey
-  - If you lead a Ministry _(Ministry admin)_ → "Início"; "IGREJA" with "Ministérios" and "Pessoas" (no "Identidade da igreja"); "ESCALA DE VOLUNTÁRIOS" with "Minha escala", "Disponibilidade", then "Gerenciar" with "Escalas" only.
+  - If you lead a Ministry _(Ministry admin, Leader)_ → "Início"; "IGREJA" with "Ministérios" and "Pessoas" (no "Identidade da igreja"); "ESCALA DE VOLUNTÁRIOS" with "Minha escala", "Disponibilidade", then "Gerenciar" with "Escalas" only.
     <br>`app-navigation.menu.ministry-leader` · needs a harness journey
-  - If you are a Volunteer _(Leader, Volunteer)_ → "Início" and "ESCALA DE VOLUNTÁRIOS" with "Minha escala" and "Disponibilidade"; no "IGREJA" group.
+  - If you are a Volunteer _(Volunteer)_ → "Início" and "ESCALA DE VOLUNTÁRIOS" with "Minha escala" and "Disponibilidade"; no "IGREJA" group.
     <br>`app-navigation.menu.volunteer` · needs a harness journey
   - If you are a plain Church Member, serving in no Ministry _(Member)_ → Only "Início".
     <br>`app-navigation.menu.member` · needs a harness journey
@@ -626,7 +626,7 @@ Screens: `/app`
 
 - Verification pass: new journey. Nothing in the inventory covered the menu per persona, the sidebar and drawer, breadcrumbs or the look; 12 leaves added from apps/web/src/components/ app-shell.tsx and walked on a baseline render (desktop 1440×900, phone 412×915).
 - The search ("Buscar", Ctrl K, command palette) is parked (appConfig.parked.commandPalette) and does not show, so it is not a path. The notifications bell belongs to notifications.
-- Persona menus were read on the seed: church-owner is Helena (Igreja Semente, serves in Kids and Projeção), church-admin is Priscila (Igreja Colheita, serves nowhere), member is Vitória in Igreja Semente.
+- Persona menus were read on the seed: church-owner is Helena (Igreja Semente, serves in Kids and Projeção), church-admin is Priscila (Igreja Colheita, serves nowhere), member is Vitória in Igreja Semente. Since #1561 church-admin is Sílvia Tavares (Igreja Semente only, serves nowhere) and leader is Otávio Guimarães (Kids Ministry leader, Igreja Semente only).
 
 <a id="app-shell-resilience"></a>
 ### Keep using the app when the connection or the server fails
@@ -828,10 +828,10 @@ Screens: `/app/church-identity`, `/login`, `/app/no-access`, `/app/select-church
     <br>`church-identity-access.admin.opens` · checked by E2E: `tests/church-identity/church-identity-journey.spec.ts` › “Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen”
   - If the Church Identity cannot be read → “Não foi possível carregar a identidade da igreja.” with “Tentar de novo”, which reads it again.
     <br>`church-identity-access.admin.load-failed` · needs a harness journey
-- If you lead a Ministry but are not a Church admin _(Ministry admin)_:
+- If you lead a Ministry but are not a Church admin _(Ministry admin, Leader)_:
   - If you open the address directly → No menu entry; the page says “Você não tem acesso a esta página.” and shows none of the settings.
     <br>`church-identity-access.ministry-leader.refused` · checked by E2E: `tests/church-identity/church-identity-journey.spec.ts` › “Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen”
-- If you are a Volunteer or a plain Church Member _(Leader, Volunteer, Member)_:
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_:
   - If you open the address directly → No menu entry; the page says “Você não tem acesso a esta página.” and shows none of the settings.
     <br>`church-identity-access.member.refused` · needs a harness journey
 
@@ -1111,14 +1111,14 @@ From a person's Ministérios tab, a Church admin or a Ministry leader adds that 
 
 Screens: `/app/people/$memberId/`
 
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The person's page shows “Você não tem acesso a esta página.”; there is nothing to add.
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The person's page shows “Você não tem acesso a esta página.”; there is nothing to add.
   <br>`add-to-ministry-from-person.no-access` · needs a harness journey
-- If the button is not offered _(Church Owner, Church admin, Ministry admin)_:
+- If the button is not offered _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the person volunteers in another Church → “Esta pessoa participa como voluntária em outra igreja, então não dá para adicionar aqui. Só ela pode pedir a transferência.” shows instead of the button.
     <br>`add-to-ministry-from-person.volunteers-elsewhere` · needs a harness journey
   - If the person is already in every Ministry you may add to → “Já está em todos os ministérios em que você pode adicionar.” shows instead of the button.
     <br>`add-to-ministry-from-person.in-all` · needs a harness journey
-- If you open “Adicionar a um ministério” _(Church Owner, Church admin, Ministry admin)_:
+- If you open “Adicionar a um ministério” _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you are a Church admin _(Church Owner, Church admin)_:
     - If you pick a Ministry, keep Voluntário and tick at least one Role → “Adicionar” adds them at once; the message “… agora faz parte de …” says “… recebe um aviso em N segundos.” with “Desfazer”; the new Ministry row appears on the page.
       <br>`add-to-ministry-from-person.admin.volunteer` · needs a harness journey
@@ -1126,7 +1126,7 @@ Screens: `/app/people/$memberId/`
       <br>`add-to-ministry-from-person.admin.leader` · needs a harness journey
     - If it is your own page → “Você agora faz parte de ….” shows with “Ninguém recebe aviso.” and “Desfazer”.
       <br>`add-to-ministry-from-person.admin.self` · needs a harness journey
-  - If you are a Ministry leader _(Ministry admin)_ → Only the Ministries you lead that they are not in are offered; the level is fixed (“Entra como voluntário.”); after ticking Roles, “Adicionar” adds them with the same message and “Desfazer”.
+  - If you are a Ministry leader _(Ministry admin, Leader)_ → Only the Ministries you lead that they are not in are offered; the level is fixed (“Entra como voluntário.”); after ticking Roles, “Adicionar” adds them with the same message and “Desfazer”.
     <br>`add-to-ministry-from-person.leader.volunteer` · needs a harness journey
   - If no Role is ticked for a Volunteer → “Adicionar” stays disabled with “Marque pelo menos uma função.”
     <br>`add-to-ministry-from-person.no-role` · needs a harness journey
@@ -1136,7 +1136,7 @@ Screens: `/app/people/$memberId/`
     <br>`add-to-ministry-from-person.roles-failed` · needs a harness journey
   - If you cancel → Nothing changes and the form is cleared.
     <br>`add-to-ministry-from-person.cancel` · needs a harness journey
-- If after adding, the “Desfazer” window _(Church Owner, Church admin, Ministry admin)_:
+- If after adding, the “Desfazer” window _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you do not use Desfazer → The window ends; the person stays in the Ministry and gets a bell and e-mail notice (none if you added yourself).
     <br>`add-to-ministry-from-person.undo.not-used` · needs a harness journey
   - If you use Desfazer in time → The add is taken back, no notice is sent, and the Ministry row disappears from the page.
@@ -1145,7 +1145,7 @@ Screens: `/app/people/$memberId/`
     <br>`add-to-ministry-from-person.undo.refused` · needs a harness journey
   - If desfazer fails for another reason → “Não foi possível desfazer. Tente de novo.” shows and the page refreshes.
     <br>`add-to-ministry-from-person.undo.failed` · needs a harness journey
-- If the add is refused _(Church Owner, Church admin, Ministry admin)_:
+- If the add is refused _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If someone else added them to that Ministry meanwhile → The form stays open with “Esta pessoa já faz parte deste ministério.” and the page refreshes.
     <br>`add-to-ministry-from-person.refused.already-member` · needs a harness journey
   - If they became a Volunteer in another Church meanwhile → The form stays open with “Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui. Só ela pode pedir a transferência.”
@@ -1175,9 +1175,9 @@ Screens: `/app/people`
   <br>`browse-people.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to the page that says you have no access to any Church.
   <br>`browse-people.no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin) _(Volunteer, Leader, Member)_ → The page shows “Você não tem acesso a esta página.” and no list.
+- If you are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin) _(Volunteer, Member)_ → The page shows “Você não tem acesso a esta página.” and no list.
   <br>`browse-people.no-access` · needs a harness journey
-- If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → “Não foi possível carregar as pessoas.” shows with “Tentar novamente”; trying again reloads the list.
     <br>`browse-people.load-failed` · needs a harness journey
   - If you are a Church admin _(Church Owner, Church admin)_:
@@ -1191,7 +1191,7 @@ Screens: `/app/people`
       <br>`browse-people.admin.without-ministry` · needs a harness journey
     - If you pick an “Acesso” (Administrador, Líder do ministério or Voluntário) → Only people with that access are listed; it combines with the search and the Ministry.
       <br>`browse-people.admin.access` · needs a harness journey
-  - If you are a Ministry leader _(Ministry admin)_:
+  - If you are a Ministry leader _(Ministry admin, Leader)_:
     - If you just look → Only people serving in the Ministries you lead are listed, showing only those Ministries; the “Ministério” filter offers only your Ministries (no “Sem ministério”), and “Sem ministério” counts 0.
       <br>`browse-people.leader.scope` · needs a harness journey
     - If you search or filter → The matching people within your Ministries are listed.
@@ -1224,9 +1224,9 @@ Screens: `/app/people/$memberId/access`
 
 - If you are signed out, or belong to no Church _(Signed out, Signed in, no Church)_ → Signed out: sent to sign in and back (with several Churches, to the lobby and then Home). No Church: sent to the no-access page.
   <br>`change-church-access.not-signed-in-or-no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The page shows “Você não tem acesso a esta página.”
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The page shows “Você não tem acesso a esta página.”
   <br>`change-church-access.no-access` · needs a harness journey
-- If you are a Ministry leader and open the Acesso link of someone in your Ministry _(Ministry admin)_ → You land on that person's Ministérios tab; there is no Acesso tab for you.
+- If you are a Ministry leader and open the Acesso link of someone in your Ministry _(Ministry admin, Leader)_ → You land on that person's Ministérios tab; there is no Acesso tab for you.
   <br>`change-church-access.leader-redirected` · needs a harness journey
 - If you are a Church admin on the Acesso tab _(Church Owner, Church admin)_:
   - If the person is a Membro da Igreja and you choose “Tornar Administrador”:
@@ -1269,9 +1269,9 @@ From a person's Ministérios tab, a Church admin uses ⋯ “Tornar líder” or
 
 Screens: `/app/people/$memberId/`
 
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The person's page shows “Você não tem acesso a esta página.”
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The person's page shows “Você não tem acesso a esta página.”
   <br>`change-ministry-level-from-person.no-access` · needs a harness journey
-- If you are a Ministry leader _(Ministry admin)_ → Neither “Tornar líder” nor “Tornar voluntário” is offered on any row.
+- If you are a Ministry leader _(Ministry admin, Leader)_ → Neither “Tornar líder” nor “Tornar voluntário” is offered on any row.
   <br>`change-ministry-level-from-person.leader-not-offered` · needs a harness journey
 - If you are a Church admin _(Church Owner, Church admin)_:
   - If the row is Voluntário and you choose “Tornar líder”:
@@ -1309,11 +1309,11 @@ From a person's Ministérios tab, a Church admin or a Ministry leader opens ⋯ 
 
 Screens: `/app/people/$memberId/`
 
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The person's page shows “Você não tem acesso a esta página.”
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The person's page shows “Você não tem acesso a esta página.”
   <br>`edit-roles-from-person.no-access` · needs a harness journey
-- If you are a Ministry leader looking at another leader's row in your Ministry _(Ministry admin)_ → The row has no ⋯ menu; you cannot change that leader's Roles.
+- If you are a Ministry leader looking at another leader's row in your Ministry _(Ministry admin, Leader)_ → The row has no ⋯ menu; you cannot change that leader's Roles.
   <br>`edit-roles-from-person.leader.other-leader` · needs a harness journey
-- If you open “Editar funções” (admin: any row; leader: a Volunteer's row or your own row in a Ministry you lead) _(Church Owner, Church admin, Ministry admin)_:
+- If you open “Editar funções” (admin: any row; leader: a Volunteer's row or your own row in a Ministry you lead) _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you tick another Role and save → “As funções de … foram salvas.” shows and the row lists the new Role, still there after a reload.
     <br>`edit-roles-from-person.add-role` · checked by E2E: `tests/people/people-journey.spec.ts` › “J2 — maintain People after joining › the admin adds a Volunteer's Role and makes the leader a ChurchAdmin”
   - If you untick a Role no upcoming Assignment needs and save → “As funções de … foram salvas.” shows; the Role is gone (an archived Role, shown “· Arquivada”, can be dropped but not taken back).
@@ -1346,13 +1346,13 @@ From Pessoas (Membros or Convites), a Church admin invites an e-mail address as 
 
 Screens: `/app/people`, `/app/people/invitations`
 
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → Pessoas shows “Você não tem acesso a esta página.”; there is no “Convidar pessoa” button.
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → Pessoas shows “Você não tem acesso a esta página.”; there is no “Convidar pessoa” button.
   <br>`invite-to-church.no-access` · needs a harness journey
-- If you open “Convidar pessoa” and the Ministries cannot be loaded _(Church Owner, Church admin, Ministry admin)_ → “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles.
+- If you open “Convidar pessoa” and the Ministries cannot be loaded _(Church Owner, Church admin, Ministry admin, Leader)_ → “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles.
   <br>`invite-to-church.options-failed` · needs a harness journey
-- If you type an e-mail that is not a valid address and send _(Church Owner, Church admin, Ministry admin)_ → “Informe um e-mail válido.” shows under the e-mail and it takes focus; a missing Ministry (“Escolha um ministério.”) is flagged at the same time; nothing is sent.
+- If you type an e-mail that is not a valid address and send _(Church Owner, Church admin, Ministry admin, Leader)_ → “Informe um e-mail válido.” shows under the e-mail and it takes focus; a missing Ministry (“Escolha um ministério.”) is flagged at the same time; nothing is sent.
   <br>`invite-to-church.bad-email` · needs a harness journey
-- If you close the form with “Cancelar” _(Church Owner, Church admin, Ministry admin)_ → Nothing is sent; reopening the form shows what you had typed.
+- If you close the form with “Cancelar” _(Church Owner, Church admin, Ministry admin, Leader)_ → Nothing is sent; reopening the form shows what you had typed.
   <br>`invite-to-church.cancel` · needs a harness journey
 - If you are a Church admin _(Church Owner, Church admin)_:
   - If you choose “Entra como: Administrador”:
@@ -1373,12 +1373,12 @@ Screens: `/app/people`, `/app/people/invitations`
       <br>`invite-to-church.admin.no-ministry` · needs a harness journey
     - If you switch to Administrador → The Ministry part goes away and you can send the Administrador invitation.
       <br>`invite-to-church.admin.no-ministry.as-admin` · needs a harness journey
-- If you are a Ministry leader _(Ministry admin)_:
+- If you are a Ministry leader _(Ministry admin, Leader)_:
   - If you lead exactly one Ministry → There is no “Entra como” choice: the form says “Entra como voluntário.”, your Ministry is already picked, and after you tick Roles and send, “Convite enviado para …” shows and the invitation is listed under Convites.
     <br>`invite-to-church.leader.one-ministry` · checked by E2E: `tests/identity/invitation-journey.spec.ts` › “J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority”
   - If you lead several Ministries → You pick one of the Ministries you lead (only those are offered), tick Roles and send; “Convite enviado para …” shows.
     <br>`invite-to-church.leader.several-ministries` · needs a harness journey
-- If you send a Ministry invitation (as Volunteer, or as leader for an admin) _(Church Owner, Church admin, Ministry admin)_:
+- If you send a Ministry invitation (as Volunteer, or as leader for an admin) _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you did not pick a Ministry → “Escolha um ministério.” shows under Ministério and it takes focus; nothing is sent.
     <br>`invite-to-church.ministry.no-ministry-picked` · needs a harness journey
   - If it is a Volunteer invitation and no Role is ticked → “Escolha pelo menos uma função para um convite de voluntário.” shows under the Roles; nothing is sent.
@@ -1402,7 +1402,7 @@ Screens: `/app/people`, `/app/people/invitations`
     <br>`invite-to-church.ministry.role-archived` · needs a harness journey
   - If the Ministry was archived while the form was open → The form stays open with “Ministério não encontrado.”
     <br>`invite-to-church.ministry.ministry-gone` · needs a harness journey
-- If sending fails for any other reason _(Church Owner, Church admin, Ministry admin)_ → The form stays open with everything filled in and “Não foi possível enviar o convite. Tente novamente.”
+- If sending fails for any other reason _(Church Owner, Church admin, Ministry admin, Leader)_ → The form stays open with everything filled in and “Não foi possível enviar o convite. Tente novamente.”
   <br>`invite-to-church.failed` · needs a harness journey
 
 **To confirm:**
@@ -1425,20 +1425,20 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
   <br>`manage-invitations.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to the page that says you have no access to any Church.
   <br>`manage-invitations.no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The page shows “Você não tem acesso a esta página.”
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The page shows “Você não tem acesso a esta página.”
   <br>`manage-invitations.no-access` · needs a harness journey
-- If you are a Church admin or a Ministry leader on the Convites list _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or a Ministry leader on the Convites list _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → “Não foi possível carregar os convites.” shows with “Tentar novamente”.
     <br>`manage-invitations.list.load-failed` · needs a harness journey
   - If nothing is waiting and no filter is set:
     - If you are a Church admin _(Church Owner, Church admin)_ → “Nenhum convite pendente. Convites oferecem acesso à igreja ou a um ministério.” shows; Pendentes and Expirados count 0.
       <br>`manage-invitations.list.admin-empty` · needs a harness journey
-    - If you are a Ministry leader (for example, after everyone you invited joined) _(Ministry admin)_ → “Nenhum convite pendente. …” shows; accepted invitations are never listed.
+    - If you are a Ministry leader (for example, after everyone you invited joined) _(Ministry admin, Leader)_ → “Nenhum convite pendente. …” shows; accepted invitations are never listed.
       <br>`manage-invitations.list.leader-empty` · checked by E2E: `tests/identity/invitation-journey.spec.ts` › “J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority”
   - If invitations are waiting:
     - If you are a Church admin _(Church Owner, Church admin)_ → Pendente and Expirado invitations are listed, expired ones first: Administrador offers and every Ministry invitation (one row per Ministry), each with what it grants and its expiry; member-level Church Invitations are not listed on their own. Header shows Pendentes and Expirados.
       <br>`manage-invitations.list.admin-filled` · checked by E2E: `tests/identity/invitation-journey.spec.ts` › “J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority”
-    - If you are a Ministry leader _(Ministry admin)_ → Only Ministry invitations of the Ministries you lead are listed (no Administrador offers); leader-level rows have only the eye, no ⋯ actions.
+    - If you are a Ministry leader _(Ministry admin, Leader)_ → Only Ministry invitations of the Ministries you lead are listed (no Administrador offers); leader-level rows have only the eye, no ⋯ actions.
       <br>`manage-invitations.list.leader-filled` · needs a harness journey
   - If you filter (Situação, Ministério, Convidado como, E-mail):
     - If something matches → Only matching invitations are listed and the filters are kept in the address; “Encerrado” brings in declined and revoked ones (newest first). Ministério shows for an admin, or for a leader of two or more Ministries; “Administrador” is offered in Convidado como only to an admin.
@@ -1447,7 +1447,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
       <br>`manage-invitations.list.filtered-empty` · needs a harness journey
   - If there are more invitations than one page holds → “Carregar mais” adds the next invitations; a failure shows “Não foi possível carregar os convites.” with “Tentar novamente” and keeps the rows.
     <br>`manage-invitations.list.load-more` · needs a harness journey
-- If you open one invitation _(Church Owner, Church admin, Ministry admin)_:
+- If you open one invitation _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the link is wrong, the invitation is in another Church, or it is outside what you may see (a leader opening an Administrador offer or another Ministry's invitation) → “Convite não encontrado” — “Ele pode não existir ou não estar ao seu alcance.” with “Voltar para Convites”.
     <br>`manage-invitations.detail.not-found` · needs a harness journey
   - If it cannot be loaded → “Não foi possível carregar o convite.” shows with “Tentar novamente”.
@@ -1460,7 +1460,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
     <br>`manage-invitations.detail.declined` · needs a harness journey
   - If it was revoked → It reads “Revogado” with who and when and the reason (“Revogado manualmente” or “Revogado: Ministério arquivado”); read-only.
     <br>`manage-invitations.detail.revoked` · needs a harness journey
-- If you resend (⋯ “Reenviar” in the list, or the button on the invitation) _(Church Owner, Church admin, Ministry admin)_:
+- If you resend (⋯ “Reenviar” in the list, or the button on the invitation) _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the person already joined the Church but this Ministry invitation is still waiting → Only Revogar is offered; there is no Reenviar.
     <br>`manage-invitations.resend.church-half-accepted` · needs a harness journey
   - If it is Pendente or Expirado and allowed → “E-mail do convite para … na fila” shows; the invitation's validity restarts (with every waiting invitation of the same offer), an expired one becomes Pendente again, and “Último reenvio” updates.
@@ -1473,7 +1473,7 @@ Screens: `/app/people/invitations`, `/app/people/invitations_/$invitationKind/$i
     <br>`manage-invitations.resend.no-longer-pending` · needs a harness journey
   - If resending fails for another reason → “Não foi possível reenviar o convite. Tente novamente.” shows.
     <br>`manage-invitations.resend.failed` · needs a harness journey
-- If you revoke (⋯ “Revogar” or the button) and see “Revogar o convite para …?” _(Church Owner, Church admin, Ministry admin)_:
+- If you revoke (⋯ “Revogar” or the button) and see “Revogar o convite para …?” _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you cancel → Nothing changes.
     <br>`manage-invitations.revoke.cancel` · needs a harness journey
   - If it is a Ministry invitation and you confirm “Revogar convite”:
@@ -1504,17 +1504,17 @@ From a person's Ministérios tab, a Church admin or a Ministry leader uses ⋯ �
 
 Screens: `/app/people/$memberId/`
 
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The person's page shows “Você não tem acesso a esta página.”
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The person's page shows “Você não tem acesso a esta página.”
   <br>`remove-from-ministry-from-person.no-access` · needs a harness journey
-- If you are a Ministry leader looking at a leader's row (another leader's or your own) _(Ministry admin)_ → “Remover do ministério” is not offered on that row.
+- If you are a Ministry leader looking at a leader's row (another leader's or your own) _(Ministry admin, Leader)_ → “Remover do ministério” is not offered on that row.
   <br>`remove-from-ministry-from-person.leader.not-offered` · needs a harness journey
-- If you choose “Remover do ministério” (admin: any row; leader: a Volunteer's row in a Ministry you lead) and see “Remover … de …?” _(Church Owner, Church admin, Ministry admin)_:
+- If you choose “Remover do ministério” (admin: any row; leader: a Volunteer's row in a Ministry you lead) and see “Remover … de …?” _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you cancel → Nothing changes.
     <br>`remove-from-ministry-from-person.cancel` · needs a harness journey
   - If no upcoming Assignment depends on it and you confirm “Remover” (with or without a message):
     - If the person is someone else and stays visible to you → “… não faz mais parte de ….” shows; the row disappears; their open availability questions for that Ministry are withdrawn; they get a bell and e-mail notice with your message; past service, other Ministries and Church Membership stay.
       <br>`remove-from-ministry-from-person.removed` · needs a harness journey
-    - If you are a leader and that was the only Ministry of yours they were in _(Ministry admin)_ → “… não faz mais parte de ….” shows, then the page says “Este membro não foi encontrado.” with “Voltar para Pessoas”, since they are no longer in your Ministries.
+    - If you are a leader and that was the only Ministry of yours they were in _(Ministry admin, Leader)_ → “… não faz mais parte de ….” shows, then the page says “Este membro não foi encontrado.” with “Voltar para Pessoas”, since they are no longer in your Ministries.
       <br>`remove-from-ministry-from-person.removed.out-of-reach` · needs a harness journey
     - If it is your own row (admin) _(Church Owner, Church admin)_ → “… não faz mais parte de ….” shows; nobody is notified; you stay on your page as you are still Administrador.
       <br>`remove-from-ministry-from-person.removed.self` · needs a harness journey
@@ -1538,9 +1538,9 @@ Screens: `/app/people/$memberId`, `/app/people/$memberId/`
   <br>`view-person.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to the page that says you have no access to any Church.
   <br>`view-person.no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → The page shows “Você não tem acesso a esta página.”
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → The page shows “Você não tem acesso a esta página.”
   <br>`view-person.no-access` · needs a harness journey
-- If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the person cannot be loaded → “Não foi possível carregar este membro.” shows with “Tentar novamente”.
     <br>`view-person.load-failed` · needs a harness journey
   - If the link is wrong, or the person left the Church or is in another Church → “Este membro não foi encontrado.” shows with “Voltar para Pessoas”; no name appears in the breadcrumb.
@@ -1554,7 +1554,7 @@ Screens: `/app/people/$memberId`, `/app/people/$memberId/`
       <br>`view-person.admin.volunteers-elsewhere` · needs a harness journey
     - If the person already serves in every Ministry → “Já está em todos os ministérios em que você pode adicionar.” shows instead of the add button.
       <br>`view-person.admin.in-all` · needs a harness journey
-  - If you are a Ministry leader _(Ministry admin)_:
+  - If you are a Ministry leader _(Ministry admin, Leader)_:
     - If the person serves in a Ministry you lead (a Church admin who serves there too) → Only the Ministries you lead appear (as cards and in the chips); there is no Acesso chip and no “Acesso e configurações” tab; the ⋯ menu offers only what you may do (Editar funções and Remover do ministério on Volunteers, Editar funções on your own card, nothing on another leader). When you lead one Ministry and they already serve in it, “Já está em todos os ministérios em que você pode adicionar.” replaces “Adicionar a um ministério”.
       <br>`view-person.leader.in-scope` · needs a harness journey
     - If the person serves in none of the Ministries you lead (including admins who serve elsewhere and plain Church Members) → “Este membro não foi encontrado.” shows with “Voltar para Pessoas”.
@@ -1580,9 +1580,9 @@ Screens: `/app/ministries/$ministryId/members`
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry), so nobody can be added.
   <br>`add-ministry-member.cannot-open` · needs a harness journey
-- If the person is not in the Church yet, and you press “Convidar pessoa” _(Church Owner, Church admin, Ministry admin)_ → The invite dialog opens with this Ministry already chosen (see Invite someone to the Church).
+- If the person is not in the Church yet, and you press “Convidar pessoa” _(Church Owner, Church admin, Ministry admin, Leader)_ → The invite dialog opens with this Ministry already chosen (see Invite someone to the Church).
   <br>`add-ministry-member.invite-instead` · needs a harness journey
-- If you press “Adicionar pessoa” _(Church Owner, Church admin, Ministry admin)_:
+- If you press “Adicionar pessoa” _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If everyone in the Church is already in this Ministry → “Todo mundo da igreja já está em …” shows with “Quem ainda não é da igreja entra por convite.” and a “Convidar em Pessoas” link to the People page.
     <br>`add-ministry-member.everyone-here` · needs a harness journey
   - If your search finds nobody outside the Ministry → “Ninguém da igreja com “…” fora de ….” shows with the same invite hint.
@@ -1594,7 +1594,7 @@ Screens: `/app/ministries/$ministryId/members`
   - If the person you want volunteers in another Church → Their row is greyed with “Participa como voluntário em outra igreja” and cannot be picked; only they can ask for a transfer.
     <br>`add-ministry-member.volunteers-elsewhere` · needs a harness journey
   - If you pick a person:
-    - If you lead this Ministry _(Ministry admin)_:
+    - If you lead this Ministry _(Ministry admin, Leader)_:
       - If you tick at least one Role and press “Adicionar …” → The level is fixed (“Entra como voluntário.”); they join at once as a Volunteer and the same added message with “Desfazer” shows (see the admin branches for undo).
         <br>`add-ministry-member.leader.added` · needs a harness journey
       - If you tick no Role → “Adicionar …” stays disabled with “Marque pelo menos uma função.”
@@ -1647,9 +1647,9 @@ Screens: `/app/ministries`
   <br>`browse-ministries.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to the page that says you have no access to any Church.
   <br>`browse-ministries.no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin) _(Volunteer, Leader, Member)_ → The page shows “Você não tem acesso a esta página.” and no list.
+- If you are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin) _(Volunteer, Member)_ → The page shows “Você não tem acesso a esta página.” and no list.
   <br>`browse-ministries.no-access` · needs a harness journey
-- If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or a Ministry leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the list cannot be loaded → “Não foi possível carregar os ministérios.” shows with “Tentar novamente”; trying again reloads the list.
     <br>`browse-ministries.load-failed` · needs a harness journey
   - If there is no Ministry at all _(Church Owner, Church admin)_ → “Nenhum ministério ainda.” shows; the “Novo ministério” button is there to create the first one.
@@ -1663,9 +1663,9 @@ Screens: `/app/ministries`
       <br>`browse-ministries.admin.status` · checked by E2E: `tests/ministries/ministries-directory.spec.ts` › “a ChurchAdmin searches and filters the Ministries page, then opens a Ministry”
     - If your search and Situação together match nothing → “Nenhum ministério corresponde aos filtros.” shows with “Limpar filtros”, which brings every Ministry back.
       <br>`browse-ministries.admin.no-match` · checked by E2E: `tests/ministries/ministries-directory.spec.ts` › “a ChurchAdmin searches and filters the Ministries page, then opens a Ministry”
-  - If you are a Ministry leader _(Ministry admin)_ → Only the Ministries you lead are listed (even just one, it is not opened for you); there is no “Novo ministério” button, and the counts cover only your Ministries.
+  - If you are a Ministry leader _(Ministry admin, Leader)_ → Only the Ministries you lead are listed (even just one, it is not opened for you); there is no “Novo ministério” button, and the counts cover only your Ministries.
     <br>`browse-ministries.leader.led-only` · needs a harness journey
-  - If you are a Ministry leader and search or pick a Situação _(Ministry admin)_ → The filters work as for an admin, over your Ministries only; when nothing matches, “Nenhum ministério corresponde aos filtros.” shows with “Limpar filtros”.
+  - If you are a Ministry leader and search or pick a Situação _(Ministry admin, Leader)_ → The filters work as for an admin, over your Ministries only; when nothing matches, “Nenhum ministério corresponde aos filtros.” shows with “Limpar filtros”.
     <br>`browse-ministries.leader.filtered` · needs a harness journey
   - If you look at the list on a phone → Each Ministry is a card with its name and “N setores · M funções” (or “Nenhum setor ainda”), the eye beside it, instead of the Setores and Funções columns.
     <br>`browse-ministries.phone-cards` · needs a harness journey
@@ -1695,10 +1695,10 @@ Screens: `/app/ministries/$ministryId/members`
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry), so nobody can be changed.
   <br>`change-ministry-member.cannot-open` · needs a harness journey
-- If you open a member's ⋯ menu _(Church Owner, Church admin, Ministry admin)_:
+- If you open a member's ⋯ menu _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If what you may do cannot be loaded → “Não foi possível carregar as ações. Tente de novo.” shows with “Tentar novamente”.
     <br>`change-ministry-member.menu-failed` · needs a harness journey
-  - If you lead this Ministry and the row is another leader _(Ministry admin)_ → The menu says “Nenhuma ação disponível”.
+  - If you lead this Ministry and the row is another leader _(Ministry admin, Leader)_ → The menu says “Nenhuma ação disponível”.
     <br>`change-ministry-member.leader.no-actions` · needs a harness journey
   - If you choose “Editar funções” (a Church admin on anyone; a Ministry leader on a Volunteer or on their own row):
     - If you change the ticked Roles and press “Salvar funções” → “As funções de … foram salvas.” shows and the row shows the new Roles; a leader-level member may be left with none.
@@ -1778,7 +1778,7 @@ Screens: `/app/ministries/$ministryId/event-groups`
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry).
   <br>`event-groups.cannot-open` · needs a harness journey
-- If you are a Church admin or lead this Ministry, on the Grupos de eventos tab _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or lead this Ministry, on the Grupos de eventos tab _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the groups cannot be loaded → “Não foi possível carregar os grupos.” shows.
     <br>`event-groups.load-failed` · needs a harness journey
   - If you came from a Schedule's export → “← Voltar à escala e exportar” takes you back to that Schedule's Assign board with the export open.
@@ -1829,7 +1829,7 @@ Screens: `/app/ministries/$ministryId/members`
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”
   <br>`ministry-members.cannot-open` · needs a harness journey
-- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If nobody is in the Ministry yet → “Ninguém neste ministério ainda.” shows; “Adicionar pessoa” and “Convidar pessoa” are above.
     <br>`ministry-members.empty` · needs a harness journey
   - If the Ministry has members:
@@ -1864,7 +1864,7 @@ Screens: `/app/ministries/$ministryId/operational`, `/app/ministries/$ministryId
 
 - If you cannot open this Ministry (Volunteer, plain Church Member, leader of another Ministry, or archived Ministry) _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”
   <br>`ministry-operational.cannot-open` · needs a harness journey
-- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you follow an old Setores or Funções link (…/sectors or …/roles) → The Estrutura tab opens in its place.
     <br>`ministry-operational.old-link` · needs a harness journey
   - If the Ministry has Sectors and Roles → Two panels, Setores and Funções, list the active ones by name, each row with a ⋯ menu (Renomear, Arquivar) and each panel with its add button.
@@ -1895,16 +1895,16 @@ Screens: `/app/ministries/$ministryId`, `/app/ministries/$ministryId/operational
   <br>`ministry-overview.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to the page that says you have no access to any Church.
   <br>`ministry-overview.no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member _(Volunteer, Leader, Member)_ → “Você não tem acesso a esta página.” shows instead of the Ministry.
+- If you are a Volunteer or a plain Church Member _(Volunteer, Member)_ → “Você não tem acesso a esta página.” shows instead of the Ministry.
   <br>`ministry-overview.no-access` · needs a harness journey
-- If you lead another Ministry, or the Ministry is archived or does not exist _(Ministry admin, Church Owner, Church admin)_ → “Este ministério não está disponível.” shows with “Voltar para ministérios”.
+- If you lead another Ministry, or the Ministry is archived or does not exist _(Ministry admin, Leader, Church Owner, Church admin)_ → “Este ministério não está disponível.” shows with “Voltar para ministérios”.
   <br>`ministry-overview.not-available` · needs a harness journey
-- If the Ministry cannot be loaded _(Church Owner, Church admin, Ministry admin)_ → “Não foi possível carregar os ministérios.” shows with “Tentar novamente”.
+- If the Ministry cannot be loaded _(Church Owner, Church admin, Ministry admin, Leader)_ → “Não foi possível carregar os ministérios.” shows with “Tentar novamente”.
   <br>`ministry-overview.load-failed` · needs a harness journey
-- If you open a Ministry you may manage (its plain address opens the Estrutura tab) _(Church Owner, Church admin, Ministry admin)_:
+- If you open a Ministry you may manage (its plain address opens the Estrutura tab) _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you are a Church admin _(Church Owner, Church admin)_ → The header shows the name and counts (Líderes, Voluntários, Setores, Funções, plus “Funções sem ninguém” only when a Role has nobody); the tabs are Estrutura, Membros, Configuração padrão, Grupos de eventos and Configurações.
     <br>`ministry-overview.admin-tabs` · needs a harness journey
-  - If you lead this Ministry _(Ministry admin)_ → The same header and tabs, without “Configurações”.
+  - If you lead this Ministry _(Ministry admin, Leader)_ → The same header and tabs, without “Configurações”.
     <br>`ministry-overview.leader-tabs` · needs a harness journey
   - If the Ministry has no Sector or no Role yet:
     - If you never dismissed the setup guide → “Configurando seu ministério” lists the steps: add Sectors, add Roles, set the Usual setup.
@@ -1934,7 +1934,7 @@ Screens: `/app/ministries/$ministryId/operational`
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry), so no Role can be changed.
   <br>`ministry-roles.cannot-open` · needs a harness journey
-- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you press “Adicionar função”:
     - If you type a new name and press “Adicionar função” → “Função adicionada” shows and the Role appears in the list, ready for invitations, memberships and headcounts.
       <br>`ministry-roles.added` · needs a harness journey
@@ -1970,7 +1970,7 @@ Screens: `/app/ministries/$ministryId/operational`
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry), so no Sector can be changed.
   <br>`ministry-sectors.cannot-open` · needs a harness journey
-- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or lead this Ministry _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you press “Adicionar setor”:
     - If you type a new name and press “Adicionar” → “Setor adicionado” shows and the Sector appears in the list, ready for Usual setup and new planning.
       <br>`ministry-sectors.added` · needs a harness journey
@@ -2009,7 +2009,7 @@ A Church admin opens a Ministry's Configurações tab to rename it, or to archiv
 
 Screens: `/app/ministries/$ministryId/settings`
 
-- If you are a Ministry leader of this Ministry _(Ministry admin)_ → There is no “Configurações” tab; opening its address shows “Você não tem acesso a esta página.” under the Ministry's tabs.
+- If you are a Ministry leader of this Ministry _(Ministry admin, Leader)_ → There is no “Configurações” tab; opening its address shows “Você não tem acesso a esta página.” under the Ministry's tabs.
   <br>`rename-or-archive-ministry.leader-refused` · needs a harness journey
 - If you are a Volunteer, a plain Church Member, or lead another Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”
   <br>`rename-or-archive-ministry.cannot-open` · needs a harness journey
@@ -2044,11 +2044,11 @@ Screens: `/app/ministries/$ministryId/usual-setup`, `/app/ministries/$ministryId
 
 - If you cannot open this Ministry _(Volunteer, Leader, Member, Ministry admin)_ → The Ministry does not open (see Open a Ministry).
   <br>`usual-setup.cannot-open` · needs a harness journey
-- If you are a Church admin or lead this Ministry, on the Configuração padrão tab _(Church Owner, Church admin, Ministry admin)_:
+- If you are a Church admin or lead this Ministry, on the Configuração padrão tab _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the Church has no Event template yet:
     - If you are a Church admin _(Church Owner, Church admin)_ → “Ainda não há modelos de evento…” shows with an “Abrir modelos de evento” link.
       <br>`usual-setup.no-templates.admin` · checked by E2E: `tests/ministries/ministries-directory.spec.ts` › “a ChurchAdmin searches and filters the Ministries page, then opens a Ministry”
-    - If you lead the Ministry _(Ministry admin)_ → The same message with “Peça a um administrador da igreja para criar um modelo de evento.” and no link.
+    - If you lead the Ministry _(Ministry admin, Leader)_ → The same message with “Peça a um administrador da igreja para criar um modelo de evento.” and no link.
       <br>`usual-setup.no-templates.leader` · needs a harness journey
   - If the setup cannot be loaded → “Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”.
     <br>`usual-setup.load-failed` · needs a harness journey
@@ -2655,10 +2655,10 @@ Screens: `/app/cycles`, `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/new
     <br>`planning-access.admin.event-not-in-cycle` · needs a harness journey
   - If your admin access is removed while a planning page is already open → The page is replaced by "O planejamento é só para administradores", asking you to request access from a Church admin. Next time you open it you are sent to Home.
     <br>`planning-access.admin.demoted-while-open` · needs a harness journey
-- If you are a Ministry leader _(Ministry admin)_:
+- If you are a Ministry leader _(Ministry admin, Leader)_:
   - If you open any planning page → You are sent to Home. Planning never shows.
     <br>`planning-access.ministry-leader` · needs a harness journey
-- If you are a Volunteer (with or without the "Líder" Role) or a plain Church Member _(Volunteer, Leader, Member)_:
+- If you are a Volunteer (with or without the "Líder" Role) or a plain Church Member _(Volunteer, Member)_:
   - If you open any planning page → You are sent to Home. Planning never shows.
     <br>`planning-access.volunteer-or-member` · checked by E2E: `tests/scheduling/qualification.spec.ts` › “a plain Volunteer › is refused by the planning-admin guard and lands on Home”
 
@@ -2818,11 +2818,11 @@ A Ministry leader (or a ChurchAdmin) asks the Ministry's Volunteers for their av
 
 Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cycleId/assign`
 
-- If you lead no Ministry and are not a ChurchAdmin _(Volunteer, Leader, Member)_ → There is no way to ask: the Schedule page says “Você não tem acesso a esta página.” and “Montar escala” sends you to the no-access page.
+- If you lead no Ministry and are not a ChurchAdmin _(Volunteer, Member)_ → There is no way to ask: the Schedule page says “Você não tem acesso a esta página.” and “Montar escala” sends you to the no-access page.
   <br>`ask-for-availability.not-a-leader` · needs a harness journey
-- If you lead another Ministry, not this one _(Ministry admin)_ → The Schedule page shows a not-found message with no actions.
+- If you lead another Ministry, not this one _(Ministry admin, Leader)_ → The Schedule page shows a not-found message with no actions.
   <br>`ask-for-availability.other-ministry` · checked by E2E: `tests/scheduling/capability-index.spec.ts` › “a Ministry leader sees only their led Ministry workspace”
-- If you lead this Ministry or are a ChurchAdmin _(Church Owner, Church admin, Ministry admin)_:
+- If you lead this Ministry or are a ChurchAdmin _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If asking, with “Pedir disponibilidade” on the Schedule page:
     - If availability was already asked, the Schedule is published, or the Cycle has ended → There is no “Pedir disponibilidade”; the action row holds only the screen switch.
       <br>`ask-for-availability.ask.not-offered` · needs a harness journey
@@ -2889,17 +2889,17 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`, `/app/s
   <br>`assign-volunteers.open.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You land on the "Sem acesso à Igreja" page and never see the board.
   <br>`assign-volunteers.open.no-church` · needs a harness journey
-- If you are a Volunteer or a plain Church Member and open the board's link _(Volunteer, Leader, Member)_ → The board never shows, nor its "Publicar escala" button; you are sent to the "Sem acesso à Igreja" page.
+- If you are a Volunteer or a plain Church Member and open the board's link _(Volunteer, Member)_ → The board never shows, nor its "Publicar escala" button; you are sent to the "Sem acesso à Igreja" page.
   <br>`assign-volunteers.open.no-leader-authority` · checked by E2E: `tests/scheduling/planning-role-guard-matrix.spec.ts` › “Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder”
-- If you lead a different Ministry and open this Ministry's board link _(Ministry admin)_ → You see the not-found screen, exactly as for a Schedule that does not exist.
+- If you lead a different Ministry and open this Ministry's board link _(Ministry admin, Leader)_ → You see the not-found screen, exactly as for a Schedule that does not exist.
   <br>`assign-volunteers.open.other-ministry` · needs a harness journey
-- If the link names a Cycle or Ministry that does not exist in your Church _(Church Owner, Church admin, Ministry admin)_ → You see the not-found screen.
+- If the link names a Cycle or Ministry that does not exist in your Church _(Church Owner, Church admin, Ministry admin, Leader)_ → You see the not-found screen.
   <br>`assign-volunteers.open.unknown` · needs a harness journey
-- If you are a ChurchAdmin or this Ministry's leader _(Church Owner, Church admin, Ministry admin)_:
+- If you are a ChurchAdmin or this Ministry's leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If how you get to the board:
     - If you open the Schedule's link directly _(Church Owner, Church admin)_ → The board loads with its Shifts, the Volunteer list and the work bar.
       <br>`assign-volunteers.open.admin-direct` · checked by E2E: `tests/scheduling/planning-role-guard-matrix.spec.ts` › “ChurchAdmin direct access to the other scheduling routes › a ChurchAdmin can load /schedules and the cycle builder directly”
-    - If you open the Schedule's link directly as the Ministry's leader _(Ministry admin)_ → The board loads with the date filters, the Shifts per date with their staffing percentage, the Volunteer list (below the board on a phone) and "Publicar escala".
+    - If you open the Schedule's link directly as the Ministry's leader _(Ministry admin, Leader)_ → The board loads with the date filters, the Shifts per date with their staffing percentage, the Volunteer list (below the board on a phone) and "Publicar escala".
       <br>`assign-volunteers.open.leader-direct` · checked by E2E: `tests/scheduling/smoke.spec.ts` › “builder renders the cycle board, volunteer rail, and publish control”
     - If you press "Montar escala" on the Schedule's row in Escalas → The board for that Schedule opens.
       <br>`assign-volunteers.open.from-list` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
@@ -3028,12 +3028,12 @@ Screens: `/app/schedules`
   <br>`browse-schedules.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to "Sem acesso à Igreja" and never see the list.
   <br>`browse-schedules.no-church` · needs a harness journey
-- If you are a Volunteer or plain Church Member, leading no Ministry _(Volunteer, Leader, Member)_:
+- If you are a Volunteer or plain Church Member, leading no Ministry _(Volunteer, Member)_:
   - If you look at the side menu → "Escalas dos ministérios" is not in the menu (you see "Minha escala" and "Disponibilidade" instead when you are a Volunteer).
     <br>`browse-schedules.non-leader.no-menu-entry` · needs a harness journey
   - If you open /app/schedules by its address → The page stays at the address but shows only "Você não tem acesso a esta página."; no Schedule, filter or count is shown.
     <br>`browse-schedules.non-leader.refused` · checked by E2E: `tests/scheduling/planning-role-guard-matrix.spec.ts` › “Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder”
-- If you are a ChurchAdmin or lead at least one Ministry _(Church Owner, Church admin, Ministry admin)_:
+- If you are a ChurchAdmin or lead at least one Ministry _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If no Cycle has been sent to your Ministries yet → The stage counts all read 0 and the page says "Nenhum Ciclo enviado aos seus Ministérios ainda."
     <br>`browse-schedules.empty` · needs a harness journey
   - If the list cannot be loaded → A message says the Schedules could not be loaded, with "Tentar novamente" to load them again.
@@ -3046,16 +3046,16 @@ Screens: `/app/schedules`
         <br>`browse-schedules.admin.open-prepare` · checked by E2E: `tests/scheduling/us2-leader-prepare.spec.ts` › “leader prepares one Time block and sees its saved Schedule summary”
       - If you choose "Montar escala" on a row → The Schedule opens on its assignment board for that Ministry and Cycle.
         <br>`browse-schedules.admin.open-assign` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
-    - If you lead one Ministry only _(Ministry admin)_:
+    - If you lead one Ministry only _(Ministry admin, Leader)_:
       - If you open the list → Only your Ministry's Schedules are listed; rows of Ministries you do not lead never appear, and the "Ministério" filter is not shown.
         <br>`browse-schedules.leader.one-ministry` · checked by E2E: `tests/scheduling/capability-index.spec.ts` › “a Ministry leader sees only their led Ministry workspace”
       - If you choose "Horários" on your row → Your Schedule opens on its time blocks; the menu shows "Escalas dos ministérios" but not Ciclos or Modelos de evento.
         <br>`browse-schedules.leader.open-prepare` · checked by E2E: `tests/scheduling/capability-index.spec.ts` › “a Ministry leader sees only their led Ministry workspace”
       - If you choose "Montar escala" on your row → Your Schedule opens on its assignment board.
         <br>`browse-schedules.leader.open-assign` · needs a harness journey
-    - If you lead several Ministries _(Ministry admin)_ → Rows of every Ministry you lead are listed, and the "Ministério" filter lists just those Ministries.
+    - If you lead several Ministries _(Ministry admin, Leader)_ → Rows of every Ministry you lead are listed, and the "Ministério" filter lists just those Ministries.
       <br>`browse-schedules.leader.several-ministries` · needs a harness journey
-  - If you read a row's status _(Church Owner, Church admin, Ministry admin)_:
+  - If you read a row's status _(Church Owner, Church admin, Ministry admin, Leader)_:
     - If the Ministry opted into no time block of the Cycle → The row reads "Não serve neste Ciclo" and is listed after the others.
       <br>`browse-schedules.row.not-serving` · needs a harness journey
     - If the Schedule is still being prepared → The row reads "A preparar".
@@ -3072,7 +3072,7 @@ Screens: `/app/schedules`
       <br>`browse-schedules.row.published-swap-requests` · needs a harness journey
     - If volunteers marked themselves unavailable after being assigned → A badge "N indisponibilidades após a escala" shows before the stage.
       <br>`browse-schedules.row.late-marks` · needs a harness journey
-  - If you filter the list _(Church Owner, Church admin, Ministry admin)_:
+  - If you filter the list _(Church Owner, Church admin, Ministry admin, Leader)_:
     - If you search by Ministry or Cycle name, pick a Ministry or a "Situação" → Only matching rows stay; the stage counts keep showing every current Schedule.
       <br>`browse-schedules.filter.match` · needs a harness journey
     - If you pick "Precisa de atenção" → Only current Schedules waiting on you stay: not yet published ones that serve, and published ones with an open Swap request.
@@ -3083,17 +3083,17 @@ Screens: `/app/schedules`
       <br>`browse-schedules.filter.no-match` · needs a harness journey
     - If you only switched the period and it has no Schedules → The page says "Nenhuma escala corresponde aos filtros." without "Limpar filtros".
       <br>`browse-schedules.filter.empty-period` · needs a harness journey
-  - If there are more Schedules than one page holds _(Church Owner, Church admin, Ministry admin)_:
+  - If there are more Schedules than one page holds _(Church Owner, Church admin, Ministry admin, Leader)_:
     - If you choose "Carregar mais" → The next Schedules are added below the ones already shown.
       <br>`browse-schedules.load-more` · needs a harness journey
     - If loading more fails → The rows already shown stay, with a message and "Tentar novamente" under them.
       <br>`browse-schedules.load-more-error` · needs a harness journey
-- If you open a Cycle-ready notice that names several of your Ministries _(Church Owner, Church admin, Ministry admin)_:
+- If you open a Cycle-ready notice that names several of your Ministries _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you still lead some of the Ministries it names → "Escolha um ministério para preparar" lists those Ministries; choosing one opens its Schedule for that Cycle.
     <br>`browse-schedules.picker.choose` · needs a harness journey
   - If you no longer lead any of them → The page says "Você não lidera mais nenhum destes ministérios."
     <br>`browse-schedules.picker.none-left` · needs a harness journey
-  - If you lead no Ministry in this Church any more _(Ministry admin)_ → The page says "Você não lidera nenhum ministério nesta igreja."
+  - If you lead no Ministry in this Church any more _(Ministry admin, Leader)_ → The page says "Você não lidera nenhum ministério nesta igreja."
     <br>`browse-schedules.picker.forbidden` · needs a harness journey
   - If your Ministries cannot be loaded → A message says your Ministries could not be loaded, with "Tentar novamente".
     <br>`browse-schedules.picker.load-error` · needs a harness journey
@@ -3115,7 +3115,7 @@ A Ministry leader or a ChurchAdmin opens "Exportar" on a Schedule's board to get
 
 Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/ministries/$ministryId/event-groups`
 
-- If you are a ChurchAdmin or the Ministry's leader and open "Exportar" on the Schedule board (the work bar button or "Mais ações") _(Church Owner, Church admin, Ministry admin)_:
+- If you are a ChurchAdmin or the Ministry's leader and open "Exportar" on the Schedule board (the work bar button or "Mais ações") _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the Schedule was never published:
     - If you keep the defaults (Ciclo inteiro, "Datas em colunas", Imagem) and press "Baixar" → The preview shows the first image; the footer says the Schedule was never published so the file is marked Rascunho and shows the open spots. "Baixar" saves one image named "Escala - <Ministry> - <Cycle> - Rascunho.png" at once and Exportar closes.
       <br>`export-schedule.draft.default-image` · checked by E2E: `tests/scheduling/schedule-export.spec.ts` › “a leader opens Exportar on the schedule builder, sees the preview and downloads a Datas em colunas image”
@@ -3204,11 +3204,11 @@ Screens: `/app/schedules/$ministryId/$cycleId`, `/app/schedules/$ministryId/$cyc
   <br>`prepare-schedule.signed-out` · needs a harness journey
 - If you are signed in but belong to no Church _(Signed in, no Church)_ → You are sent to the page saying you have no access to a Church.
   <br>`prepare-schedule.no-church` · needs a harness journey
-- If you lead no Ministry and are not a ChurchAdmin _(Volunteer, Leader, Member)_ → The page shows “Você não tem acesso a esta página.” and no time blocks.
+- If you lead no Ministry and are not a ChurchAdmin _(Volunteer, Member)_ → The page shows “Você não tem acesso a esta página.” and no time blocks.
   <br>`prepare-schedule.not-a-leader` · needs a harness journey
-- If you lead another Ministry, not this one _(Ministry admin)_ → The page shows a not-found message, with no screen switch and no time blocks.
+- If you lead another Ministry, not this one _(Ministry admin, Leader)_ → The page shows a not-found message, with no screen switch and no time blocks.
   <br>`prepare-schedule.other-ministry` · checked by E2E: `tests/scheduling/capability-index.spec.ts` › “a Ministry leader sees only their led Ministry workspace”
-- If you lead this Ministry or are a ChurchAdmin _(Church Owner, Church admin, Ministry admin)_:
+- If you lead this Ministry or are a ChurchAdmin _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the link names a Schedule that does not exist (unknown, still a Draft Cycle, or an archived Ministry) → The page shows “Não encontramos o que você pediu.”
     <br>`prepare-schedule.unknown-schedule` · needs a harness journey
   - If the Schedule cannot be loaded → The page says “Não foi possível carregar esta Escala. Tente novamente.” with a retry button.
@@ -3293,7 +3293,7 @@ A Ministry leader or a ChurchAdmin publishes the Schedule from "Montar escala", 
 
 Screens: `/app/schedules/$ministryId/$cycleId/assign`
 
-- If you are a ChurchAdmin or this Ministry's leader on the Schedule board _(Church Owner, Church admin, Ministry admin)_:
+- If you are a ChurchAdmin or this Ministry's leader on the Schedule board _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the Schedule has not asked for availability yet → There is no "Publicar escala" button; the Schedule must ask for availability first, even if you already placed people.
     <br>`publish-schedule.not-asked` · needs a harness journey
   - If the Cycle is already over → There is no "Publicar escala" button; the board is read-only.
@@ -3318,7 +3318,7 @@ Screens: `/app/schedules/$ministryId/$cycleId/assign`
       <br>`publish-schedule.state-changed` · needs a harness journey
     - If the connection fails → A message says "Publicação falhou"; you can try again.
       <br>`publish-schedule.network-failed` · needs a harness journey
-- If what happens once it is published _(Church Owner, Church admin, Ministry admin)_:
+- If what happens once it is published _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If for each Volunteer with at least one Assignment in it → They get "Escala de <Ministério> publicada" in the bell and by email, listing their Shifts; opening it takes them to Minha escala, which shows those Assignments.
     <br>`publish-schedule.notice-assigned` · checked by E2E: `tests/scheduling/us4-schedule-publish.spec.ts` › “DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished”
   - If for a Ministry member with no Assignment in it → They are not notified, but can see the published Schedule in the Ministry.
@@ -3342,13 +3342,13 @@ A Volunteer asked to be taken off a published Assignment. The Ministry's leader 
 Screens: `/app/schedules/$ministryId/$cycleId/assign`
 
 - If you follow a Swap request alert but cannot manage this Ministry:
-  - If you are a Volunteer or plain Church Member _(Volunteer, Leader, Member)_ → You are sent to the "no access" page; the board does not open.
+  - If you are a Volunteer or plain Church Member _(Volunteer, Member)_ → You are sent to the "no access" page; the board does not open.
     <br>`resolve-swap-request.refused.no-authority` · needs a harness journey
-  - If you lead another Ministry _(Ministry admin)_ → The page shows as not found; the request is never shown.
+  - If you lead another Ministry _(Ministry admin, Leader)_ → The page shows as not found; the request is never shown.
     <br>`resolve-swap-request.refused.other-ministry` · needs a harness journey
-- If you are the Ministry's leader, or a ChurchAdmin _(Church Owner, Church admin, Ministry admin)_:
+- If you are the Ministry's leader, or a ChurchAdmin _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If you are alerted to a new request:
-    - If the Ministry has leaders _(Ministry admin)_ → Every leader of the Ministry gets "<Volunteer> pediu troca" with "Resolver"; opening it lands on the Schedule board with the request's balloon open on the spot, showing the reason, and "Pedidos de troca" counts it.
+    - If the Ministry has leaders _(Ministry admin, Leader)_ → Every leader of the Ministry gets "<Volunteer> pediu troca" with "Resolver"; opening it lands on the Schedule board with the request's balloon open on the spot, showing the reason, and "Pedidos de troca" counts it.
       <br>`resolve-swap-request.alert.leaders` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
     - If the Ministry has no leader _(Church Owner, Church admin)_ → Every ChurchAdmin gets the alert instead, and opening it lands on the board the same way.
       <br>`resolve-swap-request.alert.no-leader-admins` · needs a harness journey
@@ -3424,7 +3424,7 @@ After a Schedule is published, a Ministry leader or a ChurchAdmin keeps changing
 
 Screens: `/app/schedules/$ministryId/$cycleId/assign`, `/app/schedules`
 
-- If you are a ChurchAdmin or this Ministry's leader _(Church Owner, Church admin, Ministry admin)_:
+- If you are a ChurchAdmin or this Ministry's leader _(Church Owner, Church admin, Ministry admin, Leader)_:
   - If the Schedule is not published yet → There is no "Enviar atualizações"; every change so far goes out with the publish notice.
     <br>`send-schedule-updates.not-published` · needs a harness journey
   - If the Cycle is already over → "Enviar atualizações" never shows, even with changes nobody was told about.
@@ -3597,7 +3597,7 @@ Screens: `/app`, `/app/dashboard`
         <br>`home.serving.updates-error` · needs a harness journey
     - If you look at Home on a phone → The two columns become one, in attention order: next Shift, the availability card, what else to answer, notifications, the agenda, then "Sua participação".
       <br>`home.serving.phone-order` · needs a harness journey
-  - If you lead a Ministry (and serve in it) _(Ministry admin)_:
+  - If you lead a Ministry (and serve in it) _(Ministry admin, Leader)_:
     - If you look at Home → Two titled sections: "Servindo" (as above) and "Liderança" ("Os ministérios que você lidera: escalas, ciclos e cobertura.") with the Schedules that need attention, the Cycle band, and the coverage and trend charts, for your Ministries only.
       <br>`home.leader.sections` · needs a harness journey
     - If the first thing waiting is a staffing gap in the focus Cycle → The "Agora" card in "Liderança" says "<Ministry>: falta N vaga(s) em <Cycle>." with "Abrir escala".
@@ -3718,7 +3718,7 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
 
 **To confirm:**
 
-- The second admin (church-admin, Priscila) holds no Ministry membership, so she is under "do not serve"; Helena (church-owner) volunteers in Projeção and Kids in the seed and follows the serving branch.
+- The second admin (church-admin, Sílvia Tavares) holds no Ministry membership, so she is under "do not serve"; Helena (church-owner) volunteers in Projeção and Kids in the seed and follows the serving branch.
 - "Escalas completas" lists only Schedules whose Cycle has not ended yet; past Cycles' Schedules are not reachable from the list (only by an old link).
 - An offline banner and a "Atualizado em segundo plano" note can also appear on the list after a background refresh; folded into the offline leaf, confirm whether it deserves its own.
 - Verification pass: moved church-owner from not-serving to the serving branch (the seed has Helena as a Volunteer in Projeção and Kids; her "Minha escala" shows the empty list with "Escalas completas"); added list.phone (filters behind "Filtros" on a phone); changed list.upcoming to mention the "Escalas completas" card, which shows below the list too, not only when it is empty. Rendered list, an upcoming and a past Shift, a published and an unpublished full Schedule as the Kids leader, the list on a phone as the volunteer and the refusal as the member.
@@ -3757,9 +3757,9 @@ Screens: `/app/notifications`
           <br>`notifications.open.swap-covered` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
         - If your swap request was answered, or you were placed in someone's spot → It is marked read and that Shift's page opens.
           <br>`notifications.open.swap-shift` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
-        - If A Volunteer asked for a swap (you lead that Ministry or are an admin) _(Church Owner, Church admin, Ministry admin)_ → It is marked read and "Montar escala" opens with that request's balloon.
+        - If A Volunteer asked for a swap (you lead that Ministry or are an admin) _(Church Owner, Church admin, Ministry admin, Leader)_ → It is marked read and "Montar escala" opens with that request's balloon.
           <br>`notifications.open.swap-request` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
-        - If A Cycle is ready to prepare, or an Event changed in a Cycle you schedule _(Church Owner, Church admin, Ministry admin)_ → It is marked read and the Schedule opens when one Ministry is named, or the Schedules list filtered to that Cycle and those Ministries when several are.
+        - If A Cycle is ready to prepare, or an Event changed in a Cycle you schedule _(Church Owner, Church admin, Ministry admin, Leader)_ → It is marked read and the Schedule opens when one Ministry is named, or the Schedules list filtered to that Cycle and those Ministries when several are.
           <br>`notifications.open.cycle` · needs a harness journey
         - If you were added to or removed from a Ministry, or your leader level changed → It is marked read and Home opens.
           <br>`notifications.open.ministry` · checked by E2E: `tests/people/people-journey.spec.ts` › “J2 — maintain People after joining › the admin adds a Church Member from the Membros tab, and they see it in the bell”

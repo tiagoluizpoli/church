@@ -7,13 +7,13 @@ summary: >-
 routes: [/app/people/$memberId/]
 tree:
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: add-to-ministry-from-person.no-access
       outcome: "The person's page shows “Você não tem acesso a esta página.”; there is nothing to add."
       coverage: harness
   - when: "The button is not offered"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The person volunteers in another Church"
         leaf:
@@ -26,7 +26,7 @@ tree:
           outcome: "“Já está em todos os ministérios em que você pode adicionar.” shows instead of the button."
           coverage: harness
   - when: "You open “Adicionar a um ministério”"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You are a Church admin"
         personas: [church-owner, church-admin]
@@ -47,7 +47,7 @@ tree:
               outcome: "“Você agora faz parte de ….” shows with “Ninguém recebe aviso.” and “Desfazer”."
               coverage: harness
       - when: "You are a Ministry leader"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: add-to-ministry-from-person.leader.volunteer
           outcome: "Only the Ministries you lead that they are not in are offered; the level is fixed (“Entra como voluntário.”); after ticking Roles, “Adicionar” adds them with the same message and “Desfazer”."
@@ -73,7 +73,7 @@ tree:
           outcome: "Nothing changes and the form is cleared."
           coverage: harness
   - when: "After adding, the “Desfazer” window"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You do not use Desfazer"
         leaf:
@@ -96,7 +96,7 @@ tree:
           outcome: "“Não foi possível desfazer. Tente de novo.” shows and the page refreshes."
           coverage: harness
   - when: "The add is refused"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "Someone else added them to that Ministry meanwhile"
         leaf:

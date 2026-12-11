@@ -14,7 +14,7 @@ tree:
       outcome: "The Ministry does not open (see Open a Ministry), so nobody can be changed."
       coverage: harness
   - when: "You open a member's ⋯ menu"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "What you may do cannot be loaded"
         leaf:
@@ -22,7 +22,7 @@ tree:
           outcome: "“Não foi possível carregar as ações. Tente de novo.” shows with “Tentar novamente”."
           coverage: harness
       - when: "You lead this Ministry and the row is another leader"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: change-ministry-member.leader.no-actions
           outcome: "The menu says “Nenhuma ação disponível”."

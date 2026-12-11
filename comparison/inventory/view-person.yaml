@@ -19,13 +19,13 @@ tree:
       outcome: "You are sent to the page that says you have no access to any Church."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: view-person.no-access
       outcome: "The page shows “Você não tem acesso a esta página.”"
       coverage: harness
   - when: "You are a Church admin or a Ministry leader"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The person cannot be loaded"
         leaf:
@@ -63,7 +63,7 @@ tree:
               outcome: "“Já está em todos os ministérios em que você pode adicionar.” shows instead of the add button."
               coverage: harness
       - when: "You are a Ministry leader"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         branches:
           - when: "The person serves in a Ministry you lead (a Church admin who serves there too)"
             leaf:

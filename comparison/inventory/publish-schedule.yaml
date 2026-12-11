@@ -7,7 +7,7 @@ summary: >-
 routes: [/app/schedules/$ministryId/$cycleId/assign]
 tree:
   - when: You are a ChurchAdmin or this Ministry's leader on the Schedule board
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: The Schedule has not asked for availability yet
         leaf:
@@ -86,7 +86,7 @@ tree:
               outcome: A message says "Publicação falhou"; you can try again.
               coverage: harness
   - when: What happens once it is published
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: For each Volunteer with at least one Assignment in it
         leaf:

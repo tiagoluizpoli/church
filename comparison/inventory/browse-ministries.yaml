@@ -19,13 +19,13 @@ tree:
       outcome: "You are sent to the page that says you have no access to any Church."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin)"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: browse-ministries.no-access
       outcome: "The page shows “Você não tem acesso a esta página.” and no list."
       coverage: harness
   - when: "You are a Church admin or a Ministry leader"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The list cannot be loaded"
         leaf:
@@ -68,13 +68,13 @@ tree:
                 spec: tests/ministries/ministries-directory.spec.ts
                 test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
       - when: "You are a Ministry leader"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: browse-ministries.leader.led-only
           outcome: "Only the Ministries you lead are listed (even just one, it is not opened for you); there is no “Novo ministério” button, and the counts cover only your Ministries."
           coverage: harness
       - when: "You are a Ministry leader and search or pick a Situação"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: browse-ministries.leader.filtered
           outcome: "The filters work as for an admin, over your Ministries only; when nothing matches, “Nenhum ministério corresponde aos filtros.” shows with “Limpar filtros”."

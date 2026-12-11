@@ -159,7 +159,7 @@ tree:
                 answer, notifications, the agenda, then "Sua participação".
               coverage: harness
       - when: You lead a Ministry (and serve in it)
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         branches:
           - when: You look at Home
             leaf:

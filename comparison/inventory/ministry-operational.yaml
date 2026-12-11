@@ -13,7 +13,7 @@ tree:
       outcome: "The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”"
       coverage: harness
   - when: "You are a Church admin or lead this Ministry"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You follow an old Setores or Funções link (…/sectors or …/roles)"
         leaf:

@@ -19,13 +19,13 @@ tree:
       outcome: "You are sent to the page that says you have no access to any Church."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: manage-invitations.no-access
       outcome: "The page shows “Você não tem acesso a esta página.”"
       coverage: harness
   - when: "You are a Church admin or a Ministry leader on the Convites list"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The list cannot be loaded"
         leaf:
@@ -41,7 +41,7 @@ tree:
               outcome: "“Nenhum convite pendente. Convites oferecem acesso à igreja ou a um ministério.” shows; Pendentes and Expirados count 0."
               coverage: harness
           - when: "You are a Ministry leader (for example, after everyone you invited joined)"
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: manage-invitations.list.leader-empty
               outcome: "“Nenhum convite pendente. …” shows; accepted invitations are never listed."
@@ -59,7 +59,7 @@ tree:
                 spec: tests/identity/invitation-journey.spec.ts
                 test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
           - when: "You are a Ministry leader"
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: manage-invitations.list.leader-filled
               outcome: "Only Ministry invitations of the Ministries you lead are listed (no Administrador offers); leader-level rows have only the eye, no ⋯ actions."
@@ -82,7 +82,7 @@ tree:
           outcome: "“Carregar mais” adds the next invitations; a failure shows “Não foi possível carregar os convites.” with “Tentar novamente” and keeps the rows."
           coverage: harness
   - when: "You open one invitation"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The link is wrong, the invitation is in another Church, or it is outside what you may see (a leader opening an Administrador offer or another Ministry's invitation)"
         leaf:
@@ -117,7 +117,7 @@ tree:
           outcome: "It reads “Revogado” with who and when and the reason (“Revogado manualmente” or “Revogado: Ministério arquivado”); read-only."
           coverage: harness
   - when: "You resend (⋯ “Reenviar” in the list, or the button on the invitation)"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The person already joined the Church but this Ministry invitation is still waiting"
         leaf:
@@ -150,7 +150,7 @@ tree:
           outcome: "“Não foi possível reenviar o convite. Tente novamente.” shows."
           coverage: harness
   - when: "You revoke (⋯ “Revogar” or the button) and see “Revogar o convite para …?”"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You cancel"
         leaf:

@@ -7,19 +7,20 @@ personas:
   - key: signed-out
     name: Signed out
     seedUser: null
-    notes: Nobody signed in.
+    notes: Nobody signed in. Churches - 0.
   - key: no-church
     name: Signed in, no Church
     seedUser: lucia.fontes@exemplo.test
     notes: >-
       Lúcia Fontes, a User with no Church Membership, added to the development seed for
-      this persona (owner decision on #1563).
+      this persona (owner decision on #1563). Churches - 0.
   - key: church-owner
     name: Church Owner
     seedUser: helena.duarte@igreja-semente.test
     notes: >-
       Helena Duarte, the ChurchAdmin of Igreja Semente who redeemed its provisioning
-      invitation. The app has no Owner today: same powers as any ChurchAdmin.
+      invitation. The app has no Owner today: same powers as any ChurchAdmin. Churches - 2
+      (also a plain Church Member of Igreja Colheita).
   - key: church-admin
     name: Church admin
     seedUser: silvia.tavares@igreja-semente.test
@@ -27,26 +28,28 @@ personas:
       Sílvia Tavares, the second ChurchAdmin of Igreja Semente, added to the development
       seed for this persona (owner decision on #1563). She did not redeem the
       provisioning invitation, so she is not the Owner. Same powers as church-owner today.
+      Serves in no Ministry. Churches - 1 (Igreja Semente).
   - key: ministry-admin
     name: Ministry admin
     seedUser: natalia.viana@igreja-semente.test
     notes: >-
       Natália Viana, leader of the Kids Ministry (Ministry Access Level "leader"). The
-      app has no Ministry admin today; a Ministry leader is the nearest.
+      app has no Ministry admin today; a Ministry leader is the nearest. Churches - 2 (also a
+      plain Church Member of Igreja Colheita).
   - key: leader
     name: Leader
     seedUser: otavio.guimaraes@igreja-semente.test
     notes: >-
       Otávio Guimarães, the other Kids Ministry leader (Ministry Access Level "leader"):
       Leader means a Ministry leader, not the Role named "Líder" (owner decision on
-      #1563). Same powers as ministry-admin today.
+      #1563). Same powers as ministry-admin today. Churches - 1 (Igreja Semente).
   - key: member
     name: Member
     seedUser: vitoria.ribeiro@igreja-colheita.test
     notes: >-
       Vitória Ribeiro, a plain Church Member of Igreja Semente (she volunteers in Igreja
-      Colheita), so she picks a Church after signing in.
+      Colheita), so she picks a Church after signing in. Churches - 2.
   - key: volunteer
     name: Volunteer
     seedUser: rafael.moura@igreja-semente.test
-    notes: Rafael Moura, a Volunteer in Igreja Semente.
+    notes: Rafael Moura, a Volunteer in Igreja Semente. Churches - 1.

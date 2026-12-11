@@ -82,7 +82,7 @@ tree:
             access from a Church admin. Next time you open it you are sent to Home.
           coverage: harness
   - when: You are a Ministry leader
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     branches:
       - when: You open any planning page
         leaf:
@@ -90,7 +90,7 @@ tree:
           outcome: You are sent to Home. Planning never shows.
           coverage: harness
   - when: You are a Volunteer (with or without the "Líder" Role) or a plain Church Member
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     branches:
       - when: You open any planning page
         leaf:

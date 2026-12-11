@@ -46,7 +46,7 @@ tree:
           outcome: "“Não foi possível carregar a identidade da igreja.” with “Tentar de novo”, which reads it again."
           coverage: harness
   - when: "You lead a Ministry but are not a Church admin"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     branches:
       - when: "You open the address directly"
         leaf:
@@ -56,7 +56,7 @@ tree:
             spec: tests/church-identity/church-identity-journey.spec.ts
             test: "Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen"
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [leader, volunteer, member]
+    personas: [volunteer, member]
     branches:
       - when: "You open the address directly"
         leaf:

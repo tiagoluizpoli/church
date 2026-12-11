@@ -85,7 +85,7 @@ tree:
                         spec: tests/scheduling/j9-swap-request.spec.ts
                         test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
                   - when: A Volunteer asked for a swap (you lead that Ministry or are an admin)
-                    personas: [church-owner, church-admin, ministry-admin]
+                    personas: [church-owner, church-admin, ministry-admin, leader]
                     leaf:
                       id: notifications.open.swap-request
                       outcome: It is marked read and "Montar escala" opens with that request's balloon.
@@ -93,7 +93,7 @@ tree:
                         spec: tests/scheduling/j9-swap-request.spec.ts
                         test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
                   - when: A Cycle is ready to prepare, or an Event changed in a Cycle you schedule
-                    personas: [church-owner, church-admin, ministry-admin]
+                    personas: [church-owner, church-admin, ministry-admin, leader]
                     leaf:
                       id: notifications.open.cycle
                       outcome: >-

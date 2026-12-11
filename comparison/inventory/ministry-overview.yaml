@@ -19,25 +19,25 @@ tree:
       outcome: "You are sent to the page that says you have no access to any Church."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: ministry-overview.no-access
       outcome: "“Você não tem acesso a esta página.” shows instead of the Ministry."
       coverage: harness
   - when: "You lead another Ministry, or the Ministry is archived or does not exist"
-    personas: [ministry-admin, church-owner, church-admin]
+    personas: [ministry-admin, leader, church-owner, church-admin]
     leaf:
       id: ministry-overview.not-available
       outcome: "“Este ministério não está disponível.” shows with “Voltar para ministérios”."
       coverage: harness
   - when: "The Ministry cannot be loaded"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
       id: ministry-overview.load-failed
       outcome: "“Não foi possível carregar os ministérios.” shows with “Tentar novamente”."
       coverage: harness
   - when: "You open a Ministry you may manage (its plain address opens the Estrutura tab)"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You are a Church admin"
         personas: [church-owner, church-admin]
@@ -46,7 +46,7 @@ tree:
           outcome: "The header shows the name and counts (Líderes, Voluntários, Setores, Funções, plus “Funções sem ninguém” only when a Role has nobody); the tabs are Estrutura, Membros, Configuração padrão, Grupos de eventos and Configurações."
           coverage: harness
       - when: "You lead this Ministry"
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: ministry-overview.leader-tabs
           outcome: "The same header and tabs, without “Configurações”."

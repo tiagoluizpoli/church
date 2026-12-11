@@ -7,19 +7,19 @@ summary: >-
 routes: [/app/people/$memberId/]
 tree:
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: remove-from-ministry-from-person.no-access
       outcome: "The person's page shows “Você não tem acesso a esta página.”"
       coverage: harness
   - when: "You are a Ministry leader looking at a leader's row (another leader's or your own)"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: remove-from-ministry-from-person.leader.not-offered
       outcome: "“Remover do ministério” is not offered on that row."
       coverage: harness
   - when: "You choose “Remover do ministério” (admin: any row; leader: a Volunteer's row in a Ministry you lead) and see “Remover … de …?”"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "You cancel"
         leaf:
@@ -34,7 +34,7 @@ tree:
               outcome: "“… não faz mais parte de ….” shows; the row disappears; their open availability questions for that Ministry are withdrawn; they get a bell and e-mail notice with your message; past service, other Ministries and Church Membership stay."
               coverage: harness
           - when: "You are a leader and that was the only Ministry of yours they were in"
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: remove-from-ministry-from-person.removed.out-of-reach
               outcome: "“… não faz mais parte de ….” shows, then the page says “Este membro não foi encontrado.” with “Voltar para Pessoas”, since they are no longer in your Ministries."

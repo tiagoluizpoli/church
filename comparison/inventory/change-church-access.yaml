@@ -13,13 +13,13 @@ tree:
       outcome: "Signed out: sent to sign in and back (with several Churches, to the lobby and then Home). No Church: sent to the no-access page."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: change-church-access.no-access
       outcome: "The page shows “Você não tem acesso a esta página.”"
       coverage: harness
   - when: "You are a Ministry leader and open the Acesso link of someone in your Ministry"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: change-church-access.leader-redirected
       outcome: "You land on that person's Ministérios tab; there is no Acesso tab for you."

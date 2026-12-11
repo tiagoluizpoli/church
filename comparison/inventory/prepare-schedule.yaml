@@ -22,13 +22,13 @@ tree:
       outcome: "You are sent to the page saying you have no access to a Church."
       coverage: harness
   - when: "You lead no Ministry and are not a ChurchAdmin"
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: prepare-schedule.not-a-leader
       outcome: "The page shows “Você não tem acesso a esta página.” and no time blocks."
       coverage: harness
   - when: "You lead another Ministry, not this one"
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: prepare-schedule.other-ministry
       outcome: "The page shows a not-found message, with no screen switch and no time blocks."
@@ -36,7 +36,7 @@ tree:
         spec: tests/scheduling/capability-index.spec.ts
         test: "a Ministry leader sees only their led Ministry workspace"
   - when: "You lead this Ministry or are a ChurchAdmin"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The link names a Schedule that does not exist (unknown, still a Draft Cycle, or an archived Ministry)"
         leaf:

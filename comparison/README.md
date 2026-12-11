@@ -103,6 +103,9 @@ cd comparison && bun test
 - **Persona Users** (`src/seed-personas.ts`): a side whose `development` recipe lacks the two
   Users added for #1561 (`modules-baseline`) gets them inserted into its template, same ids
   and data, so both sides render the same people.
+- **Seeded objects** (`src/side-objects.ts`): only the machine that seeds a template uploads its
+  objects (the Church logo) into its own `church-<host>-<side>` bucket; a machine that reuses the
+  template copies each missing logo from another machine's bucket of the same side.
 
 ## PR runs (#1565)
 

@@ -22,6 +22,7 @@ import {
 } from '@/databases';
 import { ensureSeedPersonaUsers } from '@/seed-personas';
 import { readSide, renderDay, type SideInfo } from '@/side';
+import { ensureSeededObjects, type SideStorage } from '@/side-objects';
 import { RENDER_TIME_ZONE } from '@/unit';
 
 /**
@@ -101,6 +102,7 @@ interface SideEnv {
   webUrl: string;
   /** The worktree's own development database, which its reseed targets. */
   developmentDatabase: string;
+  storage: SideStorage;
 }
 
 /** The values the side's own `env:local` generated. */
@@ -123,6 +125,13 @@ function readSideEnv(worktree: string): SideEnv {
     serverUrl: value('VITE_SERVER_URL'),
     webUrl: value('CORS_ORIGIN'),
     developmentDatabase: development,
+    storage: {
+      endpoint: value('S3_ENDPOINT'),
+      bucket: value('S3_BUCKET'),
+      accessKeyId: value('S3_ACCESS_KEY_ID'),
+      secretAccessKey: value('S3_SECRET_ACCESS_KEY'),
+      publicUrl: value('STORAGE_PUBLIC_URL'),
+    },
   };
 }
 
@@ -180,6 +189,22 @@ async function ensureScreensDatabase({
       serverUrl,
       run: (sql) => copyDatabase({ sql, template, name: screens }),
     });
+  }
+  const served = new SQL({
+    url: databaseUrl({ serverUrl, database: screens }),
+    max: 1,
+  });
+  try {
+    const copied = await ensureSeededObjects({
+      sql: served,
+      storage: env.storage,
+      side,
+    });
+    if (copied.length > 0) {
+      console.log(`prepare-side ${side}: copied ${copied.join(', ')}`);
+    }
+  } finally {
+    await served.close();
   }
   return screens;
 }

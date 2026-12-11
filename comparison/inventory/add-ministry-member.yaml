@@ -14,13 +14,13 @@ tree:
       outcome: "The Ministry does not open (see Open a Ministry), so nobody can be added."
       coverage: harness
   - when: "The person is not in the Church yet, and you press “Convidar pessoa”"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
       id: add-ministry-member.invite-instead
       outcome: "The invite dialog opens with this Ministry already chosen (see Invite someone to the Church)."
       coverage: harness
   - when: "You press “Adicionar pessoa”"
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "Everyone in the Church is already in this Ministry"
         leaf:
@@ -50,7 +50,7 @@ tree:
       - when: "You pick a person"
         branches:
           - when: "You lead this Ministry"
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             branches:
               - when: "You tick at least one Role and press “Adicionar …”"
                 leaf:

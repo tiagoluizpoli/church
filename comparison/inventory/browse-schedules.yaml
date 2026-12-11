@@ -21,7 +21,7 @@ tree:
         You are sent to "Sem acesso à Igreja" and never see the list.
       coverage: harness
   - when: You are a Volunteer or plain Church Member, leading no Ministry
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     branches:
       - when: You look at the side menu
         leaf:
@@ -40,7 +40,7 @@ tree:
             spec: tests/scheduling/planning-role-guard-matrix.spec.ts
             test: "Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder"
   - when: You are a ChurchAdmin or lead at least one Ministry
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: No Cycle has been sent to your Ministries yet
         leaf:
@@ -85,7 +85,7 @@ tree:
                     spec: tests/scheduling/us4-schedule-publish.spec.ts
                     test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
           - when: You lead one Ministry only
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             branches:
               - when: You open the list
                 leaf:
@@ -111,7 +111,7 @@ tree:
                   outcome: Your Schedule opens on its assignment board.
                   coverage: harness
           - when: You lead several Ministries
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: browse-schedules.leader.several-ministries
               outcome: >-
@@ -119,7 +119,7 @@ tree:
                 just those Ministries.
               coverage: harness
       - when: You read a row's status
-        personas: [church-owner, church-admin, ministry-admin]
+        personas: [church-owner, church-admin, ministry-admin, leader]
         branches:
           - when: The Ministry opted into no time block of the Cycle
             leaf:
@@ -168,7 +168,7 @@ tree:
                 A badge "N indisponibilidades após a escala" shows before the stage.
               coverage: harness
       - when: You filter the list
-        personas: [church-owner, church-admin, ministry-admin]
+        personas: [church-owner, church-admin, ministry-admin, leader]
         branches:
           - when: You search by Ministry or Cycle name, pick a Ministry or a "Situação"
             leaf:
@@ -203,7 +203,7 @@ tree:
                 The page says "Nenhuma escala corresponde aos filtros." without "Limpar filtros".
               coverage: harness
       - when: There are more Schedules than one page holds
-        personas: [church-owner, church-admin, ministry-admin]
+        personas: [church-owner, church-admin, ministry-admin, leader]
         branches:
           - when: You choose "Carregar mais"
             leaf:
@@ -217,7 +217,7 @@ tree:
                 The rows already shown stay, with a message and "Tentar novamente" under them.
               coverage: harness
   - when: You open a Cycle-ready notice that names several of your Ministries
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: You still lead some of the Ministries it names
         leaf:
@@ -232,7 +232,7 @@ tree:
           outcome: The page says "Você não lidera mais nenhum destes ministérios."
           coverage: harness
       - when: You lead no Ministry in this Church any more
-        personas: [ministry-admin]
+        personas: [ministry-admin, leader]
         leaf:
           id: browse-schedules.picker.forbidden
           outcome: The page says "Você não lidera nenhum ministério nesta igreja."

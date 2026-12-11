@@ -20,7 +20,7 @@ tree:
       outcome: You land on the "Sem acesso à Igreja" page and never see the board.
       coverage: harness
   - when: You are a Volunteer or a plain Church Member and open the board's link
-    personas: [volunteer, leader, member]
+    personas: [volunteer, member]
     leaf:
       id: assign-volunteers.open.no-leader-authority
       outcome: >-
@@ -30,19 +30,19 @@ tree:
         spec: tests/scheduling/planning-role-guard-matrix.spec.ts
         test: "Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder"
   - when: You lead a different Ministry and open this Ministry's board link
-    personas: [ministry-admin]
+    personas: [ministry-admin, leader]
     leaf:
       id: assign-volunteers.open.other-ministry
       outcome: You see the not-found screen, exactly as for a Schedule that does not exist.
       coverage: harness
   - when: The link names a Cycle or Ministry that does not exist in your Church
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
       id: assign-volunteers.open.unknown
       outcome: You see the not-found screen.
       coverage: harness
   - when: You are a ChurchAdmin or this Ministry's leader
-    personas: [church-owner, church-admin, ministry-admin]
+    personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: How you get to the board
         branches:
@@ -55,7 +55,7 @@ tree:
                 spec: tests/scheduling/planning-role-guard-matrix.spec.ts
                 test: "ChurchAdmin direct access to the other scheduling routes › a ChurchAdmin can load /schedules and the cycle builder directly"
           - when: You open the Schedule's link directly as the Ministry's leader
-            personas: [ministry-admin]
+            personas: [ministry-admin, leader]
             leaf:
               id: assign-volunteers.open.leader-direct
               outcome: >-

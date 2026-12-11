@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Ban } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import type {
   EventCancelDialogProps,
   RefusalBody,
@@ -43,6 +44,11 @@ export const CANCELLATION_READERS = [
   ['availability-check'],
 ] as const;
 
+const REFRESHING_REFUSALS = new Set([
+  'ADMIN_CANCELLATION_WINDOW_CLOSED',
+  'ILLEGAL_STATE_TRANSITION',
+]);
+
 /**
  * Irreversibly cancels a future scheduled Event of a Sent Cycle. Opening the
  * dialog previews the impact (who is told now, open SwapRequests); confirm
@@ -70,12 +76,13 @@ export function EventCancelDialog({
   const queryClient = useQueryClient();
   const refreshCancelled = () =>
     refreshPlanning({ queryClient, cycleId, readers: CANCELLATION_READERS });
-  // The scope has started: refresh so it shows read-only behind the refusal.
-  const refreshWhenWindowClosed = (error: Error) => {
-    if (
-      isAxiosError<RefusalBody>(error) &&
-      error.response?.data?.error === 'ADMIN_CANCELLATION_WINDOW_CLOSED'
-    ) {
+  // Started or changed elsewhere: refresh so the review drops "Cancelar",
+  // which unmounts this dialog, so its reason goes in a toast too.
+  const refreshWhenRefused = (error: Error) => {
+    if (!isAxiosError<RefusalBody>(error)) return;
+    const code = error.response?.data?.error;
+    if (code && REFRESHING_REFUSALS.has(code)) {
+      toast.error(requestErrorMessage(error));
       void refreshCancelled();
     }
   };
@@ -88,7 +95,7 @@ export function EventCancelDialog({
             eventTimeBlockId,
           )
         : adminApi.previewPlanningEventCancellation(cycleId, eventId),
-    onError: refreshWhenWindowClosed,
+    onError: refreshWhenRefused,
   });
   const cancel = useMutation({
     mutationFn: (confirmation: string) => {
@@ -102,7 +109,7 @@ export function EventCancelDialog({
           )
         : adminApi.cancelPlanningEvent(cycleId, eventId, body);
     },
-    onError: refreshWhenWindowClosed,
+    onError: refreshWhenRefused,
   });
   const impact = preview.data;
   const done = cancel.data;

@@ -159,6 +159,7 @@
   "shell_invitation_title": "Invitation",
   "shell_capabilities_error": "We couldn't check your access to this page.",
   "user_menu_sign_out": "Sign out",
+  "sign_out_failed": "Couldn't sign out. Try again.",
   "user_menu_sign_in": "Sign in",
   "user_menu_account_label": "Account menu for {name}",
   "no_access_title": "No Church access",

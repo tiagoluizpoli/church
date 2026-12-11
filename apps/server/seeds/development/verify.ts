@@ -299,6 +299,8 @@ function expectedPeople(): number {
     }
   }
   emails.add(DEVELOPMENT_BLUEPRINT.ministryStates.roleLessLeader.person.email);
+  emails.add(DEVELOPMENT_BLUEPRINT.secondPrimaryAdmin.email);
+  emails.add(DEVELOPMENT_BLUEPRINT.withoutChurch.email);
   return emails.size;
 }
 

@@ -955,6 +955,30 @@ export function createDevelopmentRecipe({
         volunteerIdByEmail: primary.volunteerIdByEmail,
       });
 
+      const secondAdminId = await buildPersonUser({
+        context: { db, churchId: church.id, passwordHash, userIdByEmail },
+        person: blueprint.secondPrimaryAdmin,
+      });
+      await buildNewChurchMemberships({
+        db,
+        churchId: church.id,
+        accessLevel: 'admin',
+        memberships: [
+          {
+            userId: secondAdminId,
+            id: deriveSeedId({
+              kind: 'church-membership',
+              parentIds: [church.id, secondAdminId],
+            }),
+          },
+        ],
+      });
+      // No Church Membership at all: signs in to the no-Church screens.
+      await buildPersonUser({
+        context: { db, churchId: church.id, passwordHash, userIdByEmail },
+        person: blueprint.withoutChurch,
+      });
+
       for (const persona of blueprint.keyPersonas) {
         requireId({
           ids: userIdByEmail,

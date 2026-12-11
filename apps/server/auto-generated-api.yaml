@@ -7294,11 +7294,12 @@ paths:
         (touching ends are compatible; of two of the Event's own, the earlier is
         kept). Advisory only: a later apply recalculates. Allowed while the
         Event runs. Refuses a Past Cycle or non-scheduled Event
-        (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a
-        proposal breaking the final-graph rules (VALIDATION_ERROR,
-        EVENT_OUTSIDE_CYCLE), a dropped block with active Assignments
-        (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an unknown or
-        foreign block (404)."
+        (ILLEGAL_STATE_TRANSITION), an ended Event (EDIT_WINDOW_CLOSED), a new
+        or changed time that is not in the future (TIME_IN_PAST: a past time may
+        only stay as stored), a proposal breaking the final-graph rules
+        (VALIDATION_ERROR, EVENT_OUTSIDE_CYCLE), a dropped block with active
+        Assignments (STAFFED_EVENT_TIME_BLOCK_DROP: cancel it instead) and an
+        unknown or foreign block (404)."
       requestBody:
         required: true
         content:

@@ -66,6 +66,13 @@ tree:
                 The same "Escolha qual modelo vence" question as when creating; answering saves, cancelling
                 saves nothing. Pairs already answered are never asked again.
               coverage: harness
+          - when: The change makes it stop sharing days and times with a template it had a Template Precedence with
+            leaf:
+              id: edit-event-template.collision-gone
+              outcome: >-
+                Saved as usual; that Template Precedence is deleted with the save, so "Precedências"
+                no longer lists the other template and a later collision asks again.
+              coverage: harness
           - when: The name is taken or a field is invalid
             leaf:
               id: edit-event-template.invalid
@@ -84,3 +91,6 @@ notes:
   - >-
     us1-admin-plan also renames a template through this dialog (same leaf as
     edit-event-template.saved).
+  - >-
+    Verification pass: added edit-event-template.collision-gone (the server drops stored answers for
+    pairs a save no longer makes collide). Nothing changed or removed.

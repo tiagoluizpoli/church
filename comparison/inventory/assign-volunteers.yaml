@@ -90,6 +90,14 @@ tree:
                 The board says "Ainda não há datas neste ciclo" and asks to add Events to
                 the Cycle.
               coverage: harness
+          - when: The Ministry serves none of the Cycle's time blocks ("Não serve neste Ciclo")
+            leaf:
+              id: assign-volunteers.board.not-serving
+              outcome: >-
+                The board still opens: the header reads "Não serve neste Ciclo" with 0 time blocks,
+                Shifts and Assignments, each date with Events shows its Events at 0% and "sem vagas",
+                and the Volunteer list says "Ainda não há voluntários elegíveis para este ciclo."
+              coverage: harness
           - when: Your date filter leaves no date
             leaf:
               id: assign-volunteers.board.filtered-empty
@@ -416,3 +424,7 @@ notes:
   - >-
     tests/scheduling/us5-leader-reassign.spec.ts reassigns after publishing only through
     the API, so it is not cited for the board leaf.
+  - >-
+    Verification pass: added assign-volunteers.board.not-serving (seen on a render as the Kids leader
+    on a sent Cycle Kids does not serve). Nothing changed or removed. The board's "Registro de
+    auditoria" panel is parked (appConfig.parked.auditPanel is off), so it is not listed.

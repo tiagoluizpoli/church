@@ -27,7 +27,7 @@ tree:
             leaf:
               id: browse-cycles.default.only-past
               outcome: >-
-                You see "Só 1 ciclo encerrado corresponde a estes filtros." (or "Só N ciclos
+                You see "Só um ciclo encerrado corresponde a estes filtros." (or "Só N ciclos
                 encerrados…") with "Ver encerrados", which switches the list to closed Cycles.
               coverage: harness
           - when: There are current or upcoming Cycles
@@ -93,3 +93,6 @@ notes:
   - >-
     Another Church's Cycles never appear in the list (cross-cutting "DL4-X1 church isolation › a
     churchB admin never sees churchA cycles..." checks this on a phone).
+  - >-
+    Verification pass: changed browse-cycles.default.only-past (the one-Cycle text reads "Só um
+    ciclo encerrado…", not "Só 1…", seen on a render). Nothing added or removed.

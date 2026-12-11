@@ -47,11 +47,24 @@ tree:
                     "N escalas em conflito foram retiradas" lists them. An open Swap request on a
                     withdrawn Assignment is closed. Leaders are notified as above.
                   coverage: harness
-              - when: You moved only one time block
+              - when: You moved only one time block (offered on a phone only)
                 leaf:
                   id: move-sent-event.block-only
                   outcome: >-
-                    Only that block moves; the Event stretches to contain it and never shrinks.
+                    Only that block moves; the Event stretches to contain it and never shrinks. On a
+                    computer a time block row has no "Prever alteração de horário".
+                  coverage: harness
+              - when: You kept the current start
+                leaf:
+                  id: move-sent-event.unchanged
+                  outcome: >-
+                    The preview shows the same "Horário atual" and "Novo horário" with "Nenhum
+                    voluntário teria conflito." and still offers "Confirmar alteração".
+                  coverage: harness
+              - when: You change the start after previewing
+                leaf:
+                  id: move-sent-event.changed-after-preview
+                  outcome: '"Confirmar alteração" goes away until you choose "Prever" again.'
                   coverage: harness
               - when: You close without confirming
                 leaf:
@@ -64,3 +77,11 @@ notes:
   - >-
     The menu item still shows after the Event has started (the screen checks only that the Cycle is
     Sent and the Event scheduled), so the window-closed refusal can be reached by clicking.
+  - >-
+    Verification pass: added move-sent-event.unchanged (seen on a render) and
+    move-sent-event.changed-after-preview (from the dialog's code: only the start just previewed can
+    be confirmed); changed move-sent-event.block-only (computer vs phone, seen on a render). Nothing
+    removed.
+  - >-
+    Possible bug: a move to the current start is offered for confirmation, while "Editar horários"
+    answers "Sem alterações. Mude um horário ou um nome e preveja de novo." for the same case.

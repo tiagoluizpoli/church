@@ -47,8 +47,16 @@ tree:
             leaf:
               id: edit-draft-cycle.edit.no-longer-draft
               outcome: >-
-                "Esta mudança não é permitida no estado atual." The page refreshes to the Cycle's real
-                state and the Draft buttons disappear.
+                The dialog closes on its own with no message: the page refreshes to the Cycle's real
+                state ("Enviado" or "Encerrado") and the Draft buttons disappear. Nothing changes.
+              coverage: harness
+          - when: The Cycle was deleted meanwhile (another tab or admin)
+            leaf:
+              id: edit-draft-cycle.edit.deleted-meanwhile
+              outcome: >-
+                The dialog stays open with "Não encontramos o que você pediu."; behind it the review
+                says "Este ciclo não existe ou não está mais disponível." while the header still shows
+                the Draft's name, "Rascunho" and its buttons.
               coverage: harness
           - when: The connection fails
             leaf:
@@ -80,8 +88,16 @@ tree:
             leaf:
               id: edit-draft-cycle.delete.no-longer-draft
               outcome: >-
-                "Esta mudança não é permitida no estado atual." in the dialog; the page refreshes to the
-                real state. Nothing is deleted.
+                The dialog closes on its own with no message; the page refreshes to the real state
+                ("Enviado" or "Encerrado"). Nothing is deleted.
+              coverage: harness
+          - when: The Cycle was already deleted meanwhile
+            leaf:
+              id: edit-draft-cycle.delete.deleted-meanwhile
+              outcome: >-
+                The dialog stays open with "Não encontramos o que você pediu."; behind it the review
+                says "Este ciclo não existe ou não está mais disponível." while the header still shows
+                the Draft's name and buttons. "Manter rascunho" closes it; you stay on that address.
               coverage: harness
           - when: The connection fails
             leaf:
@@ -93,3 +109,15 @@ tree:
 notes:
   - Refused personas are listed in planning-access.
   - No E2E test edits or deletes a Cycle through the screen today.
+  - >-
+    Verification pass: added edit-draft-cycle.edit.deleted-meanwhile and
+    edit-draft-cycle.delete.deleted-meanwhile (the server answers 404); changed
+    edit-draft-cycle.edit.no-longer-draft and edit-draft-cycle.delete.no-longer-draft (both seen on
+    a render: the dialog vanishes without "Esta mudança não é permitida…"). Nothing removed.
+  - >-
+    Possible bug: when the Cycle is sent elsewhere, the refusal refreshes the page, the Cycle stops
+    being a Draft and the Edit/Delete dialog unmounts before its message can show, so the admin
+    gets no explanation.
+  - >-
+    Possible bug: after a 404 the header keeps the deleted Draft's name, "Rascunho", "Aplicar
+    modelo", "Editar ciclo" and "Excluir rascunho" beside "Este ciclo não existe…".

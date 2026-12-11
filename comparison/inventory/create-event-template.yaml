@@ -72,6 +72,11 @@ tree:
           id: create-event-template.last-weekday
           outcome: 'It stays ticked with "Escolha ao menos um dia."'
           coverage: harness
+      - when: A monthly ("Todo mês") template is down to one day
+        leaf:
+          id: create-event-template.last-monthly-day
+          outcome: 'That day''s "Remover dia" is disabled, so a monthly template always keeps a day.'
+          coverage: harness
       - when: Another template already has this name
         leaf:
           id: create-event-template.name-taken
@@ -114,3 +119,6 @@ notes:
   - >-
     Each block can also be marked "Público" ("Aparece na programação da página pública") with a place;
     this changes nothing in this flow.
+  - >-
+    Verification pass: added create-event-template.last-monthly-day (from the recurrence editor's
+    code, which disables "Remover dia" on the only entry). Nothing changed or removed.

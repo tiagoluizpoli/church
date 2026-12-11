@@ -56,7 +56,7 @@
   }
   let rows = ()
   if c {
-    rows.push(block(width: 100%, fill: des-bg, inset: 6pt, align(center, text(size: 8.5pt, weight: "bold", fill: des, t.noService))))
+    rows.push(block(width: 100%, fill: des-bg, inset: 6pt, align(center, text(size: 8.5pt, weight: "bold", fill: des, t.cancelled))))
   } else {
     let boxed = s.shifts.len() > 1 or s.shifts.first().day != none
     for (sh, secs) in shown(s, only).map(x => (x.sh, x.secs)) {

@@ -111,7 +111,6 @@ function exportText({
       }),
     ),
     draft: m.export_draft({}, { locale }),
-    noService: m.export_no_service({}, { locale }),
     cancelled: m.export_block_cancelled({}, { locale }),
     emptySpot: m.export_empty_spot({}, { locale }),
     continued: m.export_continued({}, { locale }),

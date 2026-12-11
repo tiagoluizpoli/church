@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -30,6 +31,23 @@ export function CapabilityGate({
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-4 w-72" />
       </Pending>
+    );
+  }
+
+  // A failed read is not a refusal: say so and offer to try again.
+  if (capabilities.isError) {
+    return (
+      <div className="flex flex-wrap items-center gap-3" role="alert">
+        <p className="text-muted-foreground">{m.shell_capabilities_error()}</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={capabilities.retry}
+        >
+          {m.common_retry()}
+        </Button>
+      </div>
     );
   }
 

@@ -156,6 +156,7 @@
   "shell_coming_soon": "Em breve.",
   "shell_no_access": "Você não tem acesso a esta página.",
   "shell_not_serving": "Você ainda não serve em nenhum ministério.",
+  "shell_capabilities_error": "Não foi possível verificar o seu acesso a esta página.",
   "user_menu_sign_out": "Sair",
   "user_menu_sign_in": "Entrar",
   "user_menu_account_label": "Menu da conta de {name}",

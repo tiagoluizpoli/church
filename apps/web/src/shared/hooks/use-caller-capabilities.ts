@@ -63,11 +63,9 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
     };
   }
 
+  // A failed background re-read keeps the last answer for this Church.
   const capabilities = callerCapabilitiesQuery.data;
-  if (
-    callerCapabilitiesQuery.isError ||
-    capabilities?.churchId !== scope.churchId
-  ) {
+  if (capabilities?.churchId !== scope.churchId) {
     return {
       ...NO_CAPABILITIES,
       ledMinistryIds: NO_LED_MINISTRIES,

@@ -227,6 +227,18 @@ describe('Church Identity screen', () => {
     );
   });
 
+  it('offers a retry, not "no access", when what the caller may do cannot be read', async () => {
+    const user = userEvent.setup();
+    getCallerCapabilities.mockRejectedValueOnce(new Error('down'));
+    renderSettings();
+
+    expect(await screen.findByText(m.shell_capabilities_error())).toBeVisible();
+    expect(screen.queryByText(m.shell_no_access())).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+    expect(await nameField()).toBeVisible();
+  });
+
   it('refuses a Member who is not a ChurchAdmin without reading the settings', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),

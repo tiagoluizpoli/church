@@ -255,6 +255,7 @@ export function buildControllers({
     new VolunteerTransferController({
       volunteerTransferManager,
       sessionGateway,
+      config,
     }),
     new RedemptionDebugController({ redemptionManager }),
     new PublicChurchProfileController({

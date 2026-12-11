@@ -4,7 +4,8 @@ export type RateLimitBucket =
   | 'public-church-profile'
   | 'public-church-events'
   | 'public-church-page'
-  | 'error-report';
+  | 'error-report'
+  | 'volunteer-transfer-confirm';
 
 /** The configured window: at most `maxRequests` attempts per `windowMs`. */
 export interface RateLimitPolicy {

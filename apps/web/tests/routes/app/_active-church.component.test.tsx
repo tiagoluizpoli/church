@@ -262,6 +262,22 @@ describe('the Active Church guard (_active-church)', () => {
     expect(listCycles).not.toHaveBeenCalled();
   });
 
+  it('hands /select-church the page the visitor was opening, so choosing a Church lands there', async () => {
+    getSession.mockResolvedValue({
+      data: { user: { id: 'u1' }, session: { activeOrganizationId: null } },
+    });
+    getActiveChurchStatus.mockResolvedValue({ status: 'selection_required' });
+
+    const { router } = renderCycles();
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/select-church');
+    });
+    expect(router.state.location.search).toMatchObject({
+      redirect: '/app/cycles',
+    });
+  });
+
   it('forwards the former Church name to /select-church when the active Membership was removed and several remain', async () => {
     getSession.mockResolvedValue({
       data: {
@@ -279,7 +295,10 @@ describe('the Active Church guard (_active-church)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app/select-church');
     });
-    expect(router.state.location.search).toEqual({ removedFrom: 'Old Church' });
+    expect(router.state.location.search).toEqual({
+      removedFrom: 'Old Church',
+      redirect: '/app/cycles',
+    });
   });
 
   it('forwards the former Church name to /no-access when the active Membership was removed and none remain', async () => {

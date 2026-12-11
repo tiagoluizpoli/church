@@ -99,9 +99,10 @@ export const Route = createFileRoute('/app/_active-church')({
 
     if (status.status !== 'resolved') {
       if (status.status === 'selection_required') {
+        // The lobby lands on the page being opened once a Church is chosen (#1584).
         throw redirect({
           to: '/app/select-church',
-          search: removalSearch,
+          search: { ...removalSearch, redirect: location.href },
         });
       }
       throw redirect({

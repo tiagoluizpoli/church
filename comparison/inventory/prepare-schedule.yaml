@@ -231,3 +231,6 @@ notes:
     no connection the page waits under "Sem conexão com o servidor, reconectando…" (shared query
     policy, utils/api.ts:38, outage.ts:14-23; the same split was rendered on the Schedules list). No
     leaf changed; not rendered.
+  - >-
+    Deep check (render): render not reproduced (time box). Only not-a-leader was rendered
+    (Volunteer: "Você não tem acesso a esta página." on desktop and phone).

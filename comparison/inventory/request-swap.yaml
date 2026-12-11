@@ -234,3 +234,15 @@ notes:
     possível enviar seu pedido. Tente novamente." (swap-request-sheet.tsx:21-27,57-62), so the
     failure leaves are right. The reason is trimmed before the 10-character check. No leaf changed;
     not rendered.
+  - >-
+    Deep check (render): Rafael Moura's 31 Jan Kids Shift and his past 29 Nov Shift, desktop and
+    phone, plus Juliana Lima and Marcelo Teixeira. Confirmed: signed-out (back on the Shift after
+    sign-in), no-church, not-serving (member, church-admin), not-offered.started,
+    not-offered.left, reason-too-short, cancel, back (text kept), sent, looking-unshared,
+    looking-shared (the looking leader is named as deciding), answer-in-undo-window, kept-undone,
+    withdraw.keep, withdraw.done (no alert to the leader), expired (open request on a past Shift
+    set in SQL), event-cancelled ("Cancelado" in the list), event-moved (stays open at the new
+    time), kept, kept.ask-again, covered (notice opens Minha escala). No leaf changed.
+  - >-
+    Deep check (render), not reproduced (time box): the Shift page of the leader, ministry-admin and
+    church-owner personas.

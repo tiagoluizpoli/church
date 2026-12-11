@@ -13,7 +13,10 @@ tree:
         personas: [volunteer, member]
         leaf:
           id: resolve-swap-request.refused.no-authority
-          outcome: You are sent to the "no access" page; the board does not open.
+          outcome: >-
+            You are sent to the "no access" page; the board does not open. Following the alert's
+            link (with ?swapRequest=) can instead end on /app/schedules/undefined/undefined/assign
+            with "Algo deu errado nesta página".
           coverage: harness
       - when: You lead another Ministry
         personas: [ministry-admin, leader]
@@ -152,7 +155,8 @@ tree:
                     leaf:
                       id: resolve-swap-request.cover.replacement.refused
                       outcome: '"<replacement> não pode entrar nessa vaga. Escolha outra pessoa." Nothing changes.'
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'race: the person picked gets another spot on that Shift before confirming'
               - when: You choose "Só tirar" and press "Confirmar troca"
                 leaf:
                   id: resolve-swap-request.cover.left-open
@@ -217,3 +221,24 @@ notes:
     leaders, else its ChurchAdmins (db-swap-request-manager.ts:236-241). A request id of another
     Ministry is not in the board's Ministry-scoped list, so it shows "Não encontramos este pedido de
     troca.". No leaf changed; not rendered.
+  - >-
+    Deep check (render): Kids Janeiro 2027 board, desktop and phone, as ministry-admin, leader,
+    church-admin, volunteer and member. Confirmed: refused.other-ministry ("Esta página não
+    existe"), alert.leaders, alert.no-leader-admins (Kids leaders demoted for the test: Sílvia and
+    Helena alerted), closed.resolved (kept, covered, left open), closed.withdrawn, closed.expired,
+    closed.not-found (toast), open.off-board (?days=: only Manter), mark.private, mark.shared,
+    mark.take-over (shared choice kept), mark.clear, keep.done, keep.undone (nobody told),
+    cover.replacement.done (both told after the window, "Substituição"), cover.left-open,
+    cover.undone, board.removed-or-moved and board.reassigned (covered and told at once), expired
+    (no tag on the board), event-cancelled (closed as covered, only the cancellation is sent).
+  - >-
+    Deep check (render): cover.replacement.refused moved to not-compared. The rail lists only
+    people free on that Shift, so the refusal needs a race; reproduced by double-booking the
+    picked person in SQL before "Confirmar troca": the message matches.
+  - >-
+    Deep check (render), possible bug, reproduced 6 of 6 for member and 1 of 3 for volunteer: with
+    ?swapRequest= the refused board lands on /app/schedules/undefined/undefined/assign "Algo deu
+    errado nesta página" (sw-refused-q-*.png). assign.tsx:96-102 clears the search param with a
+    route-relative navigate while the 403 effect (assign.tsx:109) leaves for /app/no-access. Without
+    the param the no-access page shows, though it says "Sua conta não está vinculada a uma Igreja
+    ativa", which is wrong for someone in the Church.

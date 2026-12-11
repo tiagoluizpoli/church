@@ -48,8 +48,9 @@ tree:
             leaf:
               id: export-schedule.cancelled.shown
               outcome: >-
-                A cancelled Event stays in the files marked "Não haverá culto"; a cancelled time block
-                reads "Cancelado". Nobody is listed there.
+                A cancelled Event stays in the files marked "Não haverá culto". A cancelled time
+                block of a live Event is also drawn as its own narrow "Não haverá culto" strip,
+                without its time; "Cancelado" is never printed. Nobody is listed there.
               coverage: harness
           - when: An admin hid it
             leaf:
@@ -60,8 +61,9 @@ tree:
         leaf:
           id: export-schedule.single-role-sector
           outcome: >-
-            The part says "Todos servem como <Role>", "Todos servem em <Sector>" or both together, and stops
-            naming that Role or Sector on each row.
+            No layout prints "Todos servem como <Role>" or "Todos servem em <Sector>". Only
+            "Cartões para celular" stops naming the single Role on each row; the other layouts
+            still name it on every row.
           coverage: harness
       - when: You choose the dates ("Datas")
         branches:
@@ -225,3 +227,21 @@ notes:
     "Todos servem como…"). Not rendered. Copy for the owner: "Não haverá culto" is printed for any
     cancelled Event, also one that is not a worship service (a Kids meeting, a course). The export
     endpoints are behind the same Ministry authority as the board; nothing else changed.
+  - >-
+    Deep check (render): Kids and Projeção on the development seed, desktop 1440x900 and phone
+    412x915, as ministry-admin and church-owner. Confirmed: draft.default-image ("Escala - Kids -
+    Fevereiro 2027 - Rascunho.png", Exportar closes), published.all-sent (Projeção Novembro),
+    published.unsent-changes, duplicate-names, dates.no-from-today (Ciclo inteiro and Escolher
+    only), groups.none, cancelled.hidden (Event and block hidden by API: both left out), look.layout
+    for all four layouts, file.pdf. Changed: cancelled.shown, single-role-sector.
+  - >-
+    Deep check (render), possible bugs: (1) a cancelled time block prints as a "Não haverá culto"
+    strip with no time, in all four layouts; the server sends "Cancelado" (t.cancelled) but no Typst
+    template uses it (ex-cancelled-shown-desktop.png). (2) "Todos servem como/em…" (part.single) is
+    computed in schedule-export-render.ts:74-94 but no template draws it; split by Função showed no
+    such line (ex-split-role-desktop pdf).
+  - >-
+    Deep check (render), render not reproduced (time box): dates.from-today, dates.pick,
+    dates.pick-reversed, groups.some, groups.organize-and-back, split.*, look.short-names,
+    file.many-images, file.several.*, file.excel, file.share.sent. The seed has no Event groups
+    and no Cycle containing today.

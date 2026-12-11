@@ -94,12 +94,21 @@ export function lockScript({ run }: { run: string }) {
   return `mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds)" > ${HARNESS_LOCK}`;
 }
 
-/** Stops the sides this machine served for the run, then drops the run's lock (never another run's). */
+/** Ends the run's prepare and units still running here, stops the sides it
+ * served, then drops the run's lock (never another run's). */
 export function releaseScript({ plan }: { plan: RunPlan }) {
   const out = runPath({ run: plan.run });
   const stop = (side: string) =>
     `[ -f "$HOME/${out}/${side}/side.json" ] && (cd ${harnessPath()} && bun comparison/src/prepare-side.ts --stop "$HOME/${out}/${side}/side.json") || true`;
+  // A cancelled queue leaves them running (ssh never forwards the signal):
+  // left alone, a late prepare would serve again after the stop.
+  // Bracketed so the patterns never match this script's own command line.
+  const own = [
+    `[p]repare-side\\.ts .*--run ${plan.run}`,
+    `[r]un-unit\\.ts .*/runs/${plan.run}/`,
+  ];
   return [
+    ...own.map((pattern) => `pkill -f -- '${pattern}' || true`),
     stop('branch'),
     stop('baseline'),
     `if grep -q '^run=${plan.run} ' ${HARNESS_LOCK} 2>/dev/null; then rm -f ${HARNESS_LOCK}; fi`,

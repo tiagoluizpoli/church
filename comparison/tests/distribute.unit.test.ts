@@ -98,6 +98,29 @@ describe('harness lock', () => {
     expect(existsSync(lock)).toBe(false);
   });
 
+  test("release ends the run's own prepare and units there, never another run's", async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
+    const stand = (command: string) =>
+      Bun.spawn(['bash', '-c', `exec -a "${command}" sleep 60`]);
+    const prepare = stand(
+      'bun comparison/src/prepare-side.ts --side branch --ref r --anchor 2026-12-10 --run ab12cd34 --out x',
+    );
+    const unit = stand(
+      'bun comparison/src/run-unit.ts --lane screens --out /h/.cache/church-comparison/runs/ab12cd34/units/u',
+    );
+    const other = stand(
+      'bun comparison/src/run-unit.ts --lane screens --out /h/.cache/church-comparison/runs/ff00ff00/units/u',
+    );
+    await Bun.sleep(100);
+
+    await inHome(home, releaseScript({ plan }));
+
+    expect(await prepare.exited).not.toBe(0);
+    expect(await unit.exited).not.toBe(0);
+    expect(other.exitCode).toBeNull();
+    other.kill();
+  });
+
   test('release stops the sides a machine served and tolerates none', async () => {
     expect(releaseScript({ plan })).toContain(
       'prepare-side.ts --stop "$HOME/.cache/church-comparison/runs/ab12cd34/branch/side.json"',

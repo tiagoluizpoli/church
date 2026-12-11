@@ -156,7 +156,7 @@ describe('useCycleBuilderActions', () => {
     const writes = mutations();
     vi.mocked(writes.createAssignment.mutateAsync).mockRejectedValue({
       isAxiosError: true,
-      response: { data: { message: 'Escala recusada' } },
+      response: { status: 409, data: { message: 'Escala recusada' } },
     });
     vi.mocked(writes.deleteAssignment.mutateAsync).mockRejectedValue(
       new Error('Network Error'),

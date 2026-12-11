@@ -73,6 +73,17 @@ tree:
           id: browse-ministries.leader.led-only
           outcome: "Only the Ministries you lead are listed (even just one, it is not opened for you); there is no “Novo ministério” button, and the counts cover only your Ministries."
           coverage: harness
+      - when: "You are a Ministry leader and search or pick a Situação"
+        personas: [ministry-admin]
+        leaf:
+          id: browse-ministries.leader.filtered
+          outcome: "The filters work as for an admin, over your Ministries only; when nothing matches, “Nenhum ministério corresponde aos filtros.” shows with “Limpar filtros”."
+          coverage: harness
+      - when: "You look at the list on a phone"
+        leaf:
+          id: browse-ministries.phone-cards
+          outcome: "Each Ministry is a card with its name and “N setores · M funções” (or “Nenhum setor ainda”), the eye beside it, instead of the Setores and Funções columns."
+          coverage: harness
       - when: "There are more Ministries than one page holds"
         branches:
           - when: "You press “Carregar mais”"
@@ -99,3 +110,4 @@ tree:
           coverage: harness
 notes:
   - "A failed read of the caller's own capabilities also shows “Você não tem acesso a esta página.” (the gate fails closed); confirm that is the intended outcome."
+  - "Verification pass: added leader.filtered (a Ministry leader's search and Situação, which the tree only had for admins) and phone-cards (the phone list is cards with “N setores · M funções” or “Nenhum setor ainda”). Rendered as church-owner (desktop and phone), ministry-admin and volunteer: texts and counts match."

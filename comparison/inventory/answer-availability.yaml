@@ -21,13 +21,13 @@ tree:
       outcome: You are sent to the page that says you have no access to a Church yet.
       coverage: harness
   - when: You belong to the Church but do not serve in any Ministry
-    personas: [member, church-owner, church-admin]
+    personas: [member, church-admin]
     leaf:
       id: answer-availability.not-serving
       outcome: Both pages show only "Você ainda não serve em nenhum ministério."
       coverage: harness
   - when: You serve in at least one Ministry
-    personas: [volunteer, leader, ministry-admin]
+    personas: [volunteer, leader, ministry-admin, church-owner]
     branches:
       - when: You open "Disponibilidade" (the list)
         branches:
@@ -225,3 +225,8 @@ notes:
   - >-
     A Shift that has already ended is shown under "Dias que já passaram" and cannot change; folded into
     the general view rather than its own leaf.
+  - >-
+    Verification pass: moved church-owner from not-serving to the serving branch (the seed has Helena
+    as a Volunteer in Projeção and Kids, with two confirmed requests for Fevereiro 2027). Rendered her
+    list (all answered), a confirmed request ("Nada mais a fazer") and an unknown request ("Não
+    encontramos o que você pediu."), and the member's refusal on a phone; texts match.

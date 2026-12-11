@@ -42,7 +42,7 @@ tree:
           - when: "You look at the list"
             leaf:
               id: usual-setup.list
-              outcome: "Time blocks are grouped by template (with its weekday); each shows its time and “Não serve” or “N turnos · M pessoas necessárias”; a block whose manual Shifts no longer fit is marked “Precisa de revisão”."
+              outcome: "Time blocks are grouped by template (with its weekday when it has one, e.g. not for “Oração do Dia 15”); each shows its time and “Não serve” or “N turnos · M pessoas necessárias”; a block whose manual Shifts no longer fit is marked “Precisa de revisão”."
               coverage: harness
           - when: "You open a Time block"
             branches:
@@ -111,3 +111,4 @@ tree:
 notes:
   - "The missing Sector/Role links point to the old …/sectors and …/roles addresses, which open the Estrutura tab."
   - "Several specs save a Usual setup through the server directly (us2, us3, us5, j6, prepare-panel); none walks this screen."
+  - "Verification pass: changed list to say a template shows its weekday only when it has one (a monthly template such as “Oração do Dia 15” shows none). Rendered the list as the Kids leader and for Recepção (no Sector) as church-owner, a block's editor and an unknown block (“Este horário não existe mais.”); texts match."

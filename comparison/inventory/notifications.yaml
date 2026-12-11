@@ -234,3 +234,8 @@ notes:
     both rendered: the page itself skips the global toast (use-notification-inbox.ts:126) but the
     bell's unread query (use-unread-notifications.ts:37) does not, so a server error still shows
     "Algo deu errado" (see the my-schedule bug). Not rendered on a phone.
+  - >-
+    Deep check (render, part 2), phone sweep: /app/notifications as leader. No overflow; the type
+    and date filters fold into "Filtros", rows keep the eye and "⋯" buttons and "Marcar todas como
+    lidas" is reachable. Unlike the other pages, the top bar shows no page name under the Church
+    name (sw-notifications-leader-phone.png).

@@ -167,3 +167,8 @@ notes:
     answers.unavailable-everywhere, both seen on a render. The status endpoint checks Ministry
     authority (prepare-availability-controller.ts:233), so a leader of another Ministry cannot read
     the answers.
+  - >-
+    Deep check (render, part 2), phone sweep: on Kids Fevereiro 2027 as leader. The "Pedir
+    disponibilidade" dialog ("Pedir a 151 Voluntários … 16 Turnos em 9 Eventos") and the "Ver
+    respostas" sheet fit at 412px: the group tabs wrap to two rows and the chips are readable.
+    Nothing is unreachable (sw-ask-*.png).

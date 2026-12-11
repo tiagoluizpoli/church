@@ -281,3 +281,7 @@ notes:
     published Schedule. The Volunteer endpoints read only the caller's own Assignments and
     Ministries; nothing found leaking across Churches or people. The other leaves were checked
     against volunteers/components only, not rendered again.
+  - >-
+    Deep check (render, part 2), phone sweep: /app/my-schedule as volunteer. The next-Shift card,
+    search, Filtros, the month tree and "Escalas completas" fit with no overflow and the same
+    content as desktop; the filters fold into "Filtros" (sw-my-schedule-volunteer-*.png).

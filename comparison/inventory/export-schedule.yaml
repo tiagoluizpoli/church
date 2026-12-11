@@ -30,6 +30,13 @@ tree:
               id: export-schedule.published.all-sent
               outcome: The preview and the file show the Schedule without the Rascunho mark and without a notice.
               coverage: harness
+          - when: A served time block has nobody placed (for example one included after publishing)
+            leaf:
+              id: export-schedule.published.empty-block
+              outcome: >-
+                The block is drawn as a narrow "Não haverá culto" strip with no time, like a
+                cancelled one, in every layout.
+              coverage: harness
           - when: There are changes not yet sent ("Enviar atualizações" still pending)
             leaf:
               id: export-schedule.published.unsent-changes
@@ -245,3 +252,38 @@ notes:
     dates.pick-reversed, groups.some, groups.organize-and-back, split.*, look.short-names,
     file.many-images, file.several.*, file.excel, file.share.sent. The seed has no Event groups
     and no Cycle containing today.
+  - >-
+    Deep check (render, part 2): the rest rendered on the harness side at desktop 1440x900 and
+    phone 412x915, as leader. Kids Janeiro 2027 (published) with Event groups "Domingos" and
+    "Quartas" saved through the API, and Kids Dezembro 2026 (a Cycle containing today, sent
+    through the admin API). On the phone the dialog's sections are collapsed and the work bar
+    keeps Exportar under "⋯".
+  - >-
+    Deep check (render, part 2): confirmed on both viewports: dates.from-today ("11/12/2026 –
+    31/12/2026"), dates.pick (the pickers disable days outside the Cycle; 10–20/01 gave one
+    image), dates.pick-reversed ("A data de término não pode ser anterior à data de início.", no
+    preview), groups.some ("Domingos · Quartas · Outros"; Separar offers Grupo, Semana, Setor,
+    Função), groups.organize-and-back (back on the board with Exportar open, Ciclo inteiro and
+    Não separar), split.together, split.per-image, split.per-file.one-part ("… - Domingos.png";
+    Exportar stays open), split.per-file.all-parts (asks, then a .zip of both parts; Exportar
+    closes), split.second-level (under "Por imagem" the second level disables "Por arquivo"
+    with the tooltip "Não dá para separar mais do que a escolha de cima."), file.many-images
+    (Semana per image: 5 images, then "Usar PDF" gives "1 PDF, 5 páginas"), file.several.saved
+    (zip and five separate "parte N de 5" files), file.several.cancel, file.excel (the four
+    layouts disabled, the preview shows the sheet, one .xlsx), file.share.sent (with a stubbed
+    navigator.share, since headless Chromium has none: the two PNGs are shared, never a .zip;
+    closing the sheet keeps Exportar open, sending closes it).
+  - >-
+    Deep check (render, part 2): look.short-names confirmed after renaming two seed Users in SQL
+    (the seed has no three-part names). In the PDF "Caio Augusto Martins" printed as "Caio
+    Martins", and "Aline Souza Leal" kept her full name because "Aline Leal" is also in the
+    export.
+  - >-
+    Deep check (render, part 2), possible bug, CONFIRMED: on a published Schedule a served block
+    with nobody placed prints "Não haverá culto", as if the service were cancelled. Kids
+    Janeiro 2027, after including the 08:00 blocks of 3 and 17 Jan (no people needed): both
+    showed the red strip in the image and the PDF (ex-split-group-together-desktop.png). Cause:
+    without empty spots (published), schedule-export-tree.ts:141-151 drops Shifts with no
+    people, and partServices (lines 266-276) draws a block with no Shifts left as cancelled.
+    Added published.empty-block. Screenshots in
+    ~/.local/state/agent-runs/spec-1535/deep/schedules-render-2/ (ex-*.png).

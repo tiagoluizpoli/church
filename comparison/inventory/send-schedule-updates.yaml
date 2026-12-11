@@ -120,3 +120,8 @@ notes:
     also sits in "Mais ações" beside "Publicar escala" when part of the Schedule is still
     unpublished. An Event added after publishing joins the published Schedule
     (drizzle-planning-event.repository.ts:369-412), so its changes go out here too.
+  - >-
+    Deep check (render, part 2), phone sweep: one Kids Janeiro 2027 assignment was deleted in SQL
+    to leave an unsent change. On the phone "Enviar atualizações (1 pessoas)" is visible in the
+    work bar, as on desktop, and the Schedules row reads "Publicada · 1 alterações não enviadas ·
+    3 pedidos de troca" on both. No overflow (sw-send-updates-phone.png).

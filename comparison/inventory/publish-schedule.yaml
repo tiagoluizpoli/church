@@ -140,3 +140,8 @@ notes:
     errado. Tente novamente." (added server-error; the same helper was rendered for Enviar
     atualizações). The old-data note is settled by code: a new Event takes the state the Schedule's
     other live Events hold (drizzle-planning-event.repository.ts:369-412). No other leaf changed.
+  - >-
+    Deep check (render, part 2), phone sweep: on Kids Fevereiro 2027 as leader. "Publicar escala"
+    stays in the work bar. "Publicar esta escala?" opens as a bottom sheet with "162 vagas ainda
+    precisam de pessoas. Publicar mesmo assim?", Cancelar and Publicar escala, without desktop's
+    Fechar button. No overflow (sw-publish-dialog-phone.png).

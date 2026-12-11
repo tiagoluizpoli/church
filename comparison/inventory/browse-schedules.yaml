@@ -291,3 +291,8 @@ notes:
     (0/0 confirmados)", seen on a render). Leader scope, the Ministry filter and the stage counts
     match apps/server (prepare-schedule-controller.ts, db-schedule-read-model.ts); nothing leaks
     across Churches or Ministries.
+  - >-
+    Deep check (render, part 2), phone sweep: as leader and church-admin at 412x915 against
+    1440x900. No page overflow; the stage counts, the filters (stacked) and every row's Horários
+    and Montar escala are reachable. The rows match desktop, including "Publicada · 1 alterações
+    não enviadas" (the plural bug already recorded). Screenshots sw-browse-schedules-*.png.

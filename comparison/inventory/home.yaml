@@ -301,3 +301,7 @@ notes:
     serving.next-shift-error ("Sua participação" goes too, plus the duplicate "Algo deu errado"
     toast of the my-schedule bug) and added serving.next-shift-offline. checks-error also adds the
     toast. The leadership and church widgets were not rechecked.
+  - >-
+    Deep check (render, part 2), phone sweep: /app as volunteer and leader. Every card stacks in
+    one column with no overflow; leader cards (next Shift, notifications with Preparar and
+    Resolver, Schedules by stage) match desktop and every action is reachable (sw-home-*.png).

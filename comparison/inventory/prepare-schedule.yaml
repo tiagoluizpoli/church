@@ -79,10 +79,24 @@ tree:
                 spec: tests/scheduling/smoke.spec.ts
                 test: "prepare lets a leader reach the cycle builder"
       - when: "The Cycle has ended"
-        leaf:
-          id: prepare-schedule.past-cycle
-          outcome: "The list says “Este ciclo foi encerrado. A preparação está disponível apenas para consulta.”, there is no “Pedir disponibilidade”, and an opened time block shows its setup without any way to save."
-          coverage: harness
+        branches:
+          - when: "The Cycle is already marked ended (someone opened it in Ciclos since it ended)"
+            leaf:
+              id: prepare-schedule.past-cycle
+              outcome: >-
+                The list says “Este ciclo foi encerrado. A preparação está disponível apenas para
+                consulta.”, there is no “Pedir disponibilidade”, and an opened time block shows its
+                setup without any way to save.
+              coverage: harness
+          - when: >-
+              Nobody has opened the Cycle in Ciclos since it ended, so it is not marked ended yet
+            leaf:
+              id: prepare-schedule.past-cycle-unmarked
+              outcome: >-
+                The page still reads as before the end (for example “A escala já foi publicada…”,
+                stage “Publicada”) and the editor offers “Salvar”; saving is refused with “Esta
+                mudança não é permitida no estado atual.”
+              coverage: harness
       - when: "The time block (or its Event) was cancelled"
         leaf:
           id: prepare-schedule.cancelled-block
@@ -191,6 +205,16 @@ tree:
                   id: prepare-schedule.edit.after-ask
                   outcome: "The change is saved and the row is marked “As respostas dadas antes desta alteração não a abrangem”."
                   coverage: harness
+              - when: >-
+                  Availability was already asked and you start serving a block of an Event the
+                  Ministry did not serve yet
+                leaf:
+                  id: prepare-schedule.edit.after-ask-new-event
+                  outcome: >-
+                    The block is saved and marked “As respostas dadas antes desta alteração não a
+                    abrangem”; the whole Schedule goes back to “A preparar” on the page, the
+                    Schedules list and Início, and “Pedir disponibilidade” is offered again.
+                  coverage: harness
           - when: "The time block is served and you untick “Serve neste horário”"
             branches:
               - when: "You press “Cancelar” in “Deixar de servir neste horário?”"
@@ -234,3 +258,51 @@ notes:
   - >-
     Deep check (render): render not reproduced (time box). Only not-a-leader was rendered
     (Volunteer: "Você não tem acesso a esta página." on desktop and phone).
+  - >-
+    Deep check (render, part 2): every leaf that is not not-compared was rendered on the harness
+    side (development seed, anchor 2026-12-11) at desktop 1440x900 and phone 412x915. Signed-out,
+    no-church, member and volunteer, ministry-admin and leader on Projeção (other-ministry) and the
+    four leading personas on the list: as written. Running-Cycle leaves on a Dezembro 2026 Cycle
+    sent through the admin API (Kids, "A preparar"), after-ask and refused.has-responses on Kids
+    Fevereiro 2027 (asked), published.include and below-assigned on Kids Janeiro 2027.
+    no-time-blocks: a Cycle whose only Events were cancelled and hidden in SQL. unknown-schedule:
+    unknown id, the Draft Março 2027 Cycle and Recepção archived in SQL. no-catalog: Recepção (no
+    Sectors), as church-admin.
+  - >-
+    Deep check (render, part 2): confirmed as written: signed-out (returns to the Schedule),
+    no-church, not-a-leader, other-ministry, unknown-schedule, unknown-block, no-time-blocks,
+    filter.matches (name and day), filter.no-match, filter.needs-attention ("Pedir
+    disponibilidade" stays off under "Defina a quantidade de pessoas…"), switch-screen (back,
+    forward and reload), cancelled-block (row struck through, no link; the link shows the
+    read-only message), panel.wide-open-switch (title focused), panel.narrow-close (the title is
+    an h1; the row comes back focused just under the top bar), panel.step, panel.dirty-stay
+    (also on Escape and the arrows), no-catalog ("Configurar setores (abre em uma nova aba)"),
+    opt-in.flagged, opt-in.custom, edit.equal-split, edit.manual-split (labels kept),
+    edit.save-next, edit.invalid-split (count 0 or 99, overlap, outside the block, no Shift, zero
+    length), edit.nobody-needed, edit.below-assigned ("Pelo menos 7: já atribuídos."),
+    edit.after-ask, opt-out.cancel, opt-out.saved, refused.has-responses ("10 voluntários já
+    responderam para este turno." and "Turnos salvos afetados"), published.include.
+  - >-
+    Deep check (render, part 2): opt-in.from-usual-setup is right, but before saving the editor
+    shows no people ("Ninguém necessário neste turno ainda.") under the hint "Salve para começar
+    com a configuração padrão atual…"; the Usual setup's counts appear only after "Salvar".
+    panel.dirty-leave: leaving with the arrows and "Descartar alterações e sair" opens the other
+    block instead of returning to the list. On unknown-block the breadcrumb ends in "Slots", an
+    untranslated route name (ps-unknown-block-desktop.png).
+  - >-
+    Deep check (render, part 2), possible bug, CONFIRMED: an ended Cycle is marked ended only when
+    a ChurchAdmin opens it (ensureResolvedCycle in db-cycle-manager.ts:553-575, called from
+    getCycle and update/delete/send). The Schedule page reads cycle.state
+    (preparation-block-editor.tsx:187), so Kids Novembro 2026 (ended 30/11, still "sent") showed
+    "Publicada" and an editable editor; "Salvar" was refused by the server
+    (db-prepare-manager.ts:73-80) with the generic "Esta mudança não é permitida no estado
+    atual." on both viewports (ps-past-cycle-save-refused-*.png). After one GET of the Cycle as
+    church-admin the state became "past" and the page matched past-cycle
+    (ps-past-cycle-resolved-*.png). Added past-cycle-unmarked.
+  - >-
+    Deep check (render, part 2): added edit.after-ask-new-event. Starting to serve Oração do Dia
+    15 (15/02) after Kids Fevereiro 2027 was asked created a "preparing" participation. The page,
+    the Schedules list and Início then said "A preparar", and "Pedir disponibilidade" came back
+    (ps-feb-after-optin-desktop.png). This may be intended (the new Event was never asked), but
+    the owner should confirm. Screenshots are in
+    ~/.local/state/agent-runs/spec-1535/deep/schedules-render-2/ (ps-*.png).

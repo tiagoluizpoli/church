@@ -453,3 +453,11 @@ notes:
     failed on an ended Cycle the board does not know it is past; the server still refuses every
     write. Opening the board as a leader of another Ministry is a 404 and the Volunteer list and
     answers are Ministry-guarded on the server. Not rendered beyond publish/send updates.
+  - >-
+    Deep check (render, part 2), phone sweep: Kids Fevereiro 2027 and Janeiro 2027 as leader. No
+    page overflow and every action is reachable, but Exportar and Sugerir escalas move into "⋯"
+    (Mais ações) next to Publicar escala. The day columns scroll sideways. Two layout problems:
+    under a short day column (Qua. 03) there is a blank stretch of about 1,700px, because the row
+    of day columns is as tall as the tallest day, before "Lista de voluntários"
+    (sw-board-scroll-*-phone.png). The volunteer cards cut their stats ("nunca ser…", "0 neste
+    ci…"), which desktop shows in full.

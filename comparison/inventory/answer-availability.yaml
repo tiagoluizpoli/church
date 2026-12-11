@@ -252,3 +252,7 @@ notes:
     The local draft is keyed by user and request (use-local-availability-draft.ts:44), so another
     account on the same device never sees it; it does stay on the device after sign-out. Not
     rendered further.
+  - >-
+    Deep check (render, part 2), phone sweep: /app/availability as volunteer (two confirmed
+    checks). It fits at 412px, the summary chips wrap, the eye buttons are reachable and it
+    matches desktop (sw-answer-availability-volunteer-*.png).

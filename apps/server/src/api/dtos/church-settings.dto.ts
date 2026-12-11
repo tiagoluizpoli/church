@@ -27,6 +27,7 @@ import {
 } from '../../domain/church-settings';
 import { contactGroupOrderSchema } from '../../domain/contact-group';
 import { ChurchLegalDocumentTakenError } from '../../domain/errors/church-legal-document-taken';
+import { ChurchSettingsTakenError } from '../../domain/errors/church-settings-taken';
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
 import { socialLinksSchema } from '../../domain/social-link';
 import type { ErrorMessage } from '../utils/error-table.types';
@@ -323,6 +324,20 @@ export function saveRefusalFieldErrors({
   }
   if (error instanceof ChurchLegalDocumentTakenError) {
     return [
+      churchSettingsFieldError({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_TAKEN',
+        locale,
+      }),
+    ];
+  }
+  if (error instanceof ChurchSettingsTakenError) {
+    return [
+      churchSettingsFieldError({
+        field: 'slug',
+        code: 'CHURCH_SLUG_TAKEN',
+        locale,
+      }),
       churchSettingsFieldError({
         field: 'legalProfile.cnpj',
         code: 'CNPJ_TAKEN',

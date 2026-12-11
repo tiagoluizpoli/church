@@ -162,7 +162,7 @@
   "user_menu_sign_in": "Sign in",
   "user_menu_account_label": "Account menu for {name}",
   "no_access_title": "No Church access",
-  "no_access_generic_body": "Your account isn't currently linked to an active Church. Ask a Church admin to restore your Church Membership.",
+  "no_access_generic_body": "Your account isn't currently linked to an active Church. To join a Church, ask one of its admins for an invitation.",
   "no_access_sign_out": "Sign out",
   "nav_home": "Home",
   "nav_availability": "Availability",

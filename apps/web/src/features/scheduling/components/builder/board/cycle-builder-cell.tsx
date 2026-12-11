@@ -46,6 +46,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { requirementHasRoom } from '@/features/scheduling/utils/builder/cycle-builder-shift-lookup.utils';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
@@ -130,7 +131,8 @@ export function CycleBuilderCell({
     movingAssignment &&
       movingAssignment.shiftId === shift.shiftId &&
       movingAssignment.roleId === roleId &&
-      movingAssignment.shiftRequirementId !== shiftRequirementId,
+      movingAssignment.shiftRequirementId !== shiftRequirementId &&
+      hasRoom,
   );
   const draggedFit = draggedId
     ? volunteerFitForShiftRole({ shift, roleId, volunteerId: draggedId })
@@ -327,7 +329,11 @@ export function CycleBuilderCell({
             moveTargets={shift.requirements.filter(
               (requirement) =>
                 requirement.roleId === roleId &&
-                requirement.id !== shiftRequirementId,
+                requirement.id !== shiftRequirementId &&
+                requirementHasRoom({
+                  shift,
+                  shiftRequirementId: requirement.id,
+                }),
             )}
             onMove={(targetId) =>
               onMove?.({

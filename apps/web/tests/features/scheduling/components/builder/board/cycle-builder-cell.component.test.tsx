@@ -235,6 +235,32 @@ describe('CycleBuilderCell', () => {
     });
   });
 
+  it('leaves out a sector with no room when moving an assignment', async () => {
+    const user = userEvent.setup();
+    renderCell({
+      shift: {
+        ...shift,
+        requirements: [
+          ...shift.requirements,
+          { id: 'open', roleId: 'role-1', sectorName: 'Side', peopleNeeded: 1 },
+          { id: 'full', roleId: 'role-1', sectorName: 'Back', peopleNeeded: 1 },
+        ],
+        assignments: [
+          assignments[0],
+          { ...assignments[1], shiftRequirementId: 'full' },
+        ],
+      },
+      assignments: assignments.slice(0, 1),
+      onMove: vi.fn(),
+    });
+    await user.click(screen.getByTestId('assignment-chip'));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    expect(screen.getByRole('button', { name: 'Side' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows the move action in Portuguese', async () => {
     overwriteGetLocale(() => 'pt-BR');
     const user = userEvent.setup();

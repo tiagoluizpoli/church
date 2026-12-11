@@ -156,6 +156,7 @@
   "shell_coming_soon": "Coming soon.",
   "shell_no_access": "You don't have access to this page.",
   "shell_not_serving": "You don't serve in a Ministry yet.",
+  "shell_invitation_title": "Invitation",
   "shell_capabilities_error": "We couldn't check your access to this page.",
   "user_menu_sign_out": "Sign out",
   "user_menu_sign_in": "Sign in",

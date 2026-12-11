@@ -118,7 +118,7 @@ afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
 const names = { name: 'Ana Souza', ministry: 'Worship' };
 
-async function openDialog() {
+async function openDialog(title = m.people_remove_from_ministry_title(names)) {
   const user = userEvent.setup();
   renderRoute({
     initialPath: '/app/people/mem-1',
@@ -130,7 +130,7 @@ async function openDialog() {
     action: m.ministry_members_remove(),
   });
   const dialog = await screen.findByRole('alertdialog', {
-    name: m.people_remove_from_ministry_title(names),
+    name: title,
   });
   // The dialog settles its initial focus on Cancel before anyone types.
   await waitFor(() =>
@@ -399,7 +399,13 @@ describe('Remove from Ministry', () => {
       }),
     );
     endMinistryMembership.mockResolvedValue({ changed: true });
-    const { user, dialog } = await openDialog();
+    // Removing yourself reads in the first person, as self-demotion does.
+    const { user, dialog } = await openDialog(
+      m.people_remove_own_from_ministry_title({ ministry: 'Worship' }),
+    );
+    expect(dialog).toHaveTextContent(
+      m.people_remove_own_from_ministry_description({ ministry: 'Worship' }),
+    );
     const capabilityReads = getCallerCapabilities.mock.calls.length;
     getPerson.mockResolvedValue(
       detail([], {
@@ -419,6 +425,9 @@ describe('Remove from Ministry', () => {
     ).toBeVisible();
     expect(getCallerCapabilities.mock.calls.length).toBeGreaterThan(
       capabilityReads,
+    );
+    expect(toastSuccess).toHaveBeenCalledWith(
+      m.people_removed_own_from_ministry_toast({ ministry: 'Worship' }),
     );
   });
 

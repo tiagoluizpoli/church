@@ -24,7 +24,7 @@ tree:
       - when: "You tick another Role and save"
         leaf:
           id: edit-roles-from-person.add-role
-          outcome: "“As funções de … foram salvas.” shows and the row lists the new Role, still there after a reload."
+          outcome: "“As funções de … foram salvas.” shows and the row lists the new Role, still there after a reload; if a Cycle is collecting availability for that Ministry, the person is asked and told."
           coverage:
             spec: tests/people/people-journey.spec.ts
             test: "J2 — maintain People after joining › the admin adds a Volunteer's Role and makes the leader a ChurchAdmin"
@@ -53,11 +53,17 @@ tree:
           id: edit-roles-from-person.unchanged
           outcome: "“As funções de … foram salvas.” shows; nothing changes."
           coverage: harness
-      - when: "The Ministry has no Roles, or they cannot be loaded"
+      - when: "The Ministry has no Roles (a leader row with none)"
         leaf:
           id: edit-roles-from-person.no-roles-available
-          outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” or “Não foi possível carregar ministérios ou funções.” with “Tentar novamente”."
+          outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” shows."
           coverage: harness
+      - when: "The Roles cannot be loaded"
+        leaf:
+          id: edit-roles-from-person.roles-failed
+          outcome: "A server error: after three quiet retries “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente”, plus the toast “Algo deu errado. Tente novamente.”; “Salvar funções” stays enabled, and saving then says “As funções de … foram salvas.” without changing anything. No connection: the Roles stay loading under the reconnecting banner."
+          coverage: not-compared
+          reason: 'transient failure: the Roles fail to load'
       - when: "A newly ticked Role was archived meanwhile"
         leaf:
           id: edit-roles-from-person.role-archived
@@ -81,3 +87,10 @@ tree:
           id: edit-roles-from-person.cancel
           outcome: "Nothing changes; the next opening starts from the Roles held now."
           coverage: harness
+notes:
+  - >-
+    Deep check: split no-roles-available, whose "cannot be loaded" half is a transient failure,
+    into the new roles-failed (not-compared); add-role now says a new Role can open an
+    availability question the person is told about (settleChecks,
+    db-ministry-membership-manager.ts:581-612). Server checked: a leader editing another
+    leader's Roles directly is 403. No new suspects.

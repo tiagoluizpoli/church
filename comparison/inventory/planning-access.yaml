@@ -74,6 +74,14 @@ tree:
           outcome: >-
             You see "Este evento não foi encontrado neste ciclo." with "Voltar ao ciclo".
           coverage: harness
+      - when: The Cycles read that guards every planning page fails with a server error
+        leaf:
+          id: planning-access.admin.gate-failed
+          outcome: >-
+            Any planning page, Event templates included, is replaced by "Algo deu errado nesta página"
+            with "Tentar de novo" and "Ir para o início" (see browse-cycles.open-failed).
+          coverage: not-compared
+          reason: 'transient failure: the guarding Cycles read fails'
       - when: Your admin access is removed while a planning page is already open
         leaf:
           id: planning-access.admin.demoted-while-open
@@ -110,3 +118,8 @@ notes:
     page already let you in (e.g. a just-removed admin whose list is still cached). Please confirm this
     is the intended path for that card.
   - Event-template "not found" is listed in edit-event-template, not here.
+  - >-
+    Deep check: added planning-access.admin.gate-failed. Checked the server: every Cycle, Event,
+    time block and Event template endpoint sits behind the Church-admin hook and reads only the
+    Active Church's rows (template places and precedences are checked against the same Church), so
+    no other persona or Church can read or change planning data. Nothing else changed.

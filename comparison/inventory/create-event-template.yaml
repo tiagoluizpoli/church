@@ -124,3 +124,6 @@ notes:
   - >-
     Verification pass: added create-event-template.last-monthly-day (from the recurrence editor's
     code, which disables "Remover dia" on the only entry). Nothing changed or removed.
+  - >-
+    Deep check: no change. The leaves match the form and the server (block rules, unique name per
+    Church, collisions answered in the same save, places checked against the Church's addresses).

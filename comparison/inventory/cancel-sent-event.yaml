@@ -65,9 +65,10 @@ tree:
                 leaf:
                   id: cancel-sent-event.event.started-meanwhile
                   outcome: >-
-                    Nothing is cancelled. The refusal refreshes the review, the Event no longer offers
-                    "Cancelar evento" and the dialog closes on its own, so "Só é possível cancelar antes do
-                    início." never shows; the Event stays "Agendado".
+                    Nothing is cancelled. "Só é possível cancelar antes do início." shows above the impact
+                    and "Cancelar evento" stays enabled (the same on a computer, a phone and the Event
+                    page). After closing, the review still offers "Cancelar evento" for the started Event
+                    until the page reloads.
                   coverage: not-compared
                   reason: 'race: the Event starts while the dialog is open'
               - when: Another admin cancelled the Event before you confirm
@@ -79,6 +80,14 @@ tree:
                     shows the Event as "Agendado" until the page is reloaded.
                   coverage: not-compared
                   reason: 'race: another admin cancels the Event while the dialog is open'
+              - when: You cancelled from the Event page and choose "Fechar"
+                leaf:
+                  id: cancel-sent-event.event.from-page-done
+                  outcome: >-
+                    You stay on the Event's address, which now reads "Editar evento", "Altere quando o
+                    evento acontece…" and "Só é possível editar um evento rascunho enquanto o ciclo é um
+                    rascunho." with "Voltar ao ciclo".
+                  coverage: harness
               - when: You choose "Manter evento"
                 leaf:
                   id: cancel-sent-event.event.kept
@@ -98,8 +107,8 @@ tree:
               id: cancel-sent-event.block.not-cancelled
               outcome: >-
                 Nothing is cancelled. "Manter bloco" just closes; when the block started meanwhile the
-                refusal refreshes the review and the dialog closes on its own without "Só é possível
-                cancelar antes do início.".
+                dialog stays and shows "Só é possível cancelar antes do início." (the same dialog as for
+                an Event).
               coverage: harness
 notes:
   - Refused personas are listed in planning-access.
@@ -112,7 +121,27 @@ notes:
     the same code). Nothing removed.
   - >-
     Possible bug: on "Só é possível cancelar antes do início." the dialog refreshes the review, which
-    hides the cancel action and unmounts the dialog, so the admin sees no reason.
+    hides the cancel action and unmounts the dialog, so the admin sees no reason. NOT A BUG (deep
+    check): an Event that started while three dialogs were open (review on a computer, review on a
+    phone, Event page) got the 409 and every dialog kept showing the reason. The refreshed Cycle
+    reads the same as before, so nothing re-renders and the dialog stays.
   - >-
     Possible bug: a cancel refused because someone else cancelled first does not refresh the review,
-    which keeps showing the Event as "Agendado" with "Cancelar evento".
+    which keeps showing the Event as "Agendado" with "Cancelar evento". CONFIRMED (deep check): 409
+    "Esta mudança não é permitida no estado atual." in the dialog, and after "Manter evento" the row
+    still reads "Agendado" (event-cancel-dialog.tsx:74-81 refreshes only on a closed window, :123
+    only after a success). Per the code a reload or the window regaining focus corrects it.
+  - >-
+    Possible bug: once an Event has started, the review keeps offering "Cancelar evento" (and the
+    dialog keeps "Cancelar evento" enabled after the refusal) until something re-renders the row; the
+    start is checked only when the row renders. CONFIRMED (deep check): after the refusal and "Manter
+    evento", the row's menu still listed "Cancelar evento".
+  - >-
+    Possible bug: after cancelling from the Event page and closing the result, the admin is left on
+    a page about editing Draft Events ("Só é possível editar um evento rascunho enquanto o ciclo é
+    um rascunho."), not told the Event is cancelled nor sent back to the Cycle. CONFIRMED (deep check).
+  - >-
+    Deep check: changed cancel-sent-event.event.started-meanwhile and
+    cancel-sent-event.block.not-cancelled (the verification pass's "dialog vanishes" did not
+    reproduce on any surface), added cancel-sent-event.event.from-page-done. Rest matches the server
+    (typed word, window, impact recomputed under the locks).

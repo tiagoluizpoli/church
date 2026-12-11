@@ -9,12 +9,23 @@ tree:
   - when: You are a Church admin
     personas: [church-owner, church-admin]
     branches:
-      - when: The list cannot load
+      - when: The list fails with a server error after the page opened (e.g. after changing a filter)
         leaf:
           id: browse-cycles.load-failed
-          outcome: You see "Não foi possível carregar os ciclos." with "Tentar novamente".
+          outcome: >-
+            After three quiet retries you see "Não foi possível carregar os ciclos." with "Tentar
+            novamente" (no toast). With no answer at all the list keeps loading instead.
           coverage: not-compared
           reason: 'transient failure: the list fails to load'
+      - when: Opening Cycles fails with a server error (the read that guards every planning page)
+        leaf:
+          id: browse-cycles.open-failed
+          outcome: >-
+            The whole page is replaced by "Algo deu errado nesta página" with "Tentar de novo" and "Ir
+            para o início"; "Não foi possível carregar os ciclos." never shows. When that read gets no
+            answer, the page stays blank.
+          coverage: not-compared
+          reason: 'transient failure: the guarding Cycles read fails on open'
       - when: You keep the default view, "Atuais e futuros"
         branches:
           - when: The Church has no Cycle at all
@@ -97,3 +108,12 @@ notes:
   - >-
     Verification pass: changed browse-cycles.default.only-past (the one-Cycle text reads "Só um
     ciclo encerrado…", not "Só 1…", seen on a render). Nothing added or removed.
+  - >-
+    Deep check: changed browse-cycles.load-failed and added browse-cycles.open-failed. Seen on a
+    render: a 500 on the Cycles read at open gives the page error, not the list's own message
+    (the planning route reads the Cycles before showing anything, _planning-admin.tsx:9-21); with that
+    read cut, the screen stayed blank for 8 s, with no shell and no reconnecting banner. Rest matches.
+  - >-
+    Possible bug: when the guarding Cycles read gets no answer on a direct open or reload, the page is
+    blank (no sidebar, no "Sem conexão" banner) for as long as it retries. CONFIRMED (deep check)
+    with only that request cut; a full outage may behave differently (see app-shell-resilience).

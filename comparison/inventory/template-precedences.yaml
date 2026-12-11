@@ -9,10 +9,12 @@ tree:
   - when: You are a Church admin and choose "Precedências" in a template's ⋯ menu
     personas: [church-owner, church-admin]
     branches:
-      - when: They cannot load
+      - when: They fail to load with a server error
         leaf:
           id: template-precedences.load-failed
-          outcome: '"Não foi possível carregar as precedências." with a retry.'
+          outcome: >-
+            "Não foi possível carregar as precedências." with a retry, plus the generic toast "Algo
+            deu errado. Tente novamente." With no answer at all they keep loading instead.
           coverage: not-compared
           reason: 'transient failure: the precedences fail to load'
       - when: The template has none
@@ -39,3 +41,7 @@ tree:
 notes:
   - Refused personas are listed in planning-access.
   - The effect of an answer on Apply is in apply-event-templates.
+  - >-
+    Deep check: changed template-precedences.load-failed (from the code: the read has no own-error
+    flag, so the generic toast joins the message). The server changes an answer only between two
+    templates of the Active Church. Nothing added or removed.

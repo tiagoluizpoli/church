@@ -59,7 +59,9 @@ tree:
                   id: move-sent-event.unchanged
                   outcome: >-
                     The preview shows the same "Horário atual" and "Novo horário" with "Nenhum
-                    voluntário teria conflito." and still offers "Confirmar alteração".
+                    voluntário teria conflito." and still offers "Confirmar alteração". Confirming
+                    answers "Alterado para {range}." with the unchanged times, and the leaders still get
+                    an "Event changed" notice.
                   coverage: harness
               - when: You change the start after previewing
                 leaf:
@@ -84,4 +86,11 @@ notes:
     removed.
   - >-
     Possible bug: a move to the current start is offered for confirmation, while "Editar horários"
-    answers "Sem alterações. Mude um horário ou um nome e preveja de novo." for the same case.
+    answers "Sem alterações. Mude um horário ou um nome e preveja de novo." for the same case. CONFIRMED
+    (deep check), and worse: the server accepts the zero move (event-move.ts:53-61 refuses only a
+    past scope or target), so the leader received an "Event changed" notice (0 before, 1 after)
+    for a change that changed nothing.
+  - >-
+    Deep check: changed move-sent-event.unchanged (confirming goes through and notifies leaders). A
+    real move on a computer keeps its result in the dialog after the review refreshes. Rest matches
+    the server (window, Cycle day, clash recheck under the Church lock).

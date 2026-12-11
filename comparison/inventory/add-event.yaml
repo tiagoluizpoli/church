@@ -55,6 +55,14 @@ tree:
                     taking part get an "Event added" notice (the Church admins, when a Ministry has no
                     leader), and Ministries can prepare it.
                   coverage: harness
+              - when: The Cycle is Sent and the Event's start has already passed (earlier today or a past day of the Cycle)
+                leaf:
+                  id: add-event.saved.sent.in-past
+                  outcome: >-
+                    Nothing refuses it: "Evento adicionado ao ciclo." The Event is scheduled although it
+                    already started or ended, its ⋯ menu offers only "Prever alteração de horário"
+                    (which the server then refuses), and leaders are sent the "Event added" notice.
+                  coverage: harness
               - when: The Cycle closed while you were filling the form
                 leaf:
                   id: add-event.saved.cycle-closed
@@ -108,3 +116,11 @@ notes:
   - >-
     A Draft page left open while another admin sends the Cycle saves the Event as already scheduled and
     notifies leaders. Is that intended?
+  - >-
+    Possible bug: an Event whose start has passed can be added to a Sent Cycle (neither the form nor
+    the server checks the start against now; db-planning-event-manager.ts createEvent). It is
+    scheduled and announced although it already happened. CONFIRMED (deep check): an Event that
+    started 10 minutes earlier was saved over the API as "scheduled" and shows in the review.
+  - >-
+    Deep check: added add-event.saved.sent.in-past. Rest matches the code; the place check
+    ("O local precisa ser um dos endereços desta igreja.") is enforced by the server per Church.

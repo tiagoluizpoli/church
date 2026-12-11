@@ -9,10 +9,13 @@ tree:
   - when: You are a Church admin
     personas: [church-owner, church-admin]
     branches:
-      - when: The templates cannot load
+      - when: The templates fail to load with a server error
         leaf:
           id: event-templates-list.load-failed
-          outcome: '"Não foi possível carregar os modelos de evento." with "Tentar novamente".'
+          outcome: >-
+            After three quiet retries: "Não foi possível carregar os modelos de evento." with "Tentar
+            novamente", plus the toast "Algo deu errado. Tente novamente." with its own "Tentar
+            novamente". With no answer at all the table keeps loading instead.
           coverage: not-compared
           reason: 'transient failure: the templates fail to load'
       - when: The Church has no templates
@@ -80,3 +83,9 @@ tree:
 notes:
   - Refused personas are listed in planning-access.
   - Creating, editing and "Precedências" have their own journeys.
+  - >-
+    Possible bug: a failed templates read shows its message twice, the panel's and the generic
+    toast's, each with a retry. CONFIRMED (deep check) with a 500.
+  - >-
+    Deep check: changed event-templates-list.load-failed (a server error, plus the toast; seen on a
+    render). Delete and its usage check match the code. Nothing added or removed.

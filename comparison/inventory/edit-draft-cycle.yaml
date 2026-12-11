@@ -66,6 +66,13 @@ tree:
               outcome: The dialog stays open with your entries and "Algo deu errado. Tente novamente."
               coverage: not-compared
               reason: 'transient failure: the connection fails'
+          - when: The new days have all passed (the last day is before today)
+            leaf:
+              id: edit-draft-cycle.edit.into-past
+              outcome: >-
+                "Ciclo atualizado". Nothing refuses days that are over; on the next read the Cycle turns
+                "Encerrado" and becomes read-only, so it can no longer be sent or deleted.
+              coverage: harness
           - when: You cancel
             leaf:
               id: edit-draft-cycle.edit.cancelled
@@ -104,12 +111,12 @@ tree:
                 the Draft's name and buttons. "Manter rascunho" closes it; you stay on that address.
               coverage: not-compared
               reason: 'race: the Cycle is deleted elsewhere while the dialog is open'
-          - when: The connection fails
+          - when: The delete gets no answer or a server error
             leaf:
               id: edit-draft-cycle.delete.failed
               outcome: >-
-                "Não foi possível excluir o ciclo. Nada foi alterado. Tente novamente." The dialog stays
-                open to retry.
+                With no answer: "Não foi possível excluir o ciclo. Nada foi alterado. Tente novamente."
+                After a server error: "Algo deu errado. Tente novamente." The dialog stays open to retry.
               coverage: not-compared
               reason: 'transient failure: the connection fails'
 notes:
@@ -123,7 +130,14 @@ notes:
   - >-
     Possible bug: when the Cycle is sent elsewhere, the refusal refreshes the page, the Cycle stops
     being a Draft and the Edit/Delete dialog unmounts before its message can show, so the admin
-    gets no explanation.
+    gets no explanation. CONFIRMED (deep check): the server answers 409 "Esta mudança não é
+    permitida no estado atual.", both dialogs vanish and no alert or toast shows.
   - >-
     Possible bug: after a 404 the header keeps the deleted Draft's name, "Rascunho", "Aplicar
-    modelo", "Editar ciclo" and "Excluir rascunho" beside "Este ciclo não existe…".
+    modelo", "Editar ciclo" and "Excluir rascunho" beside "Este ciclo não existe…". CONFIRMED (deep
+    check): also "Adicionar evento" and the period and count chips stay after closing the dialog.
+  - >-
+    Deep check: both possible bugs reproduced on a render. Added edit-draft-cycle.edit.into-past (the
+    server accepts days that are over). Changed edit-draft-cycle.delete.failed (a server error shows
+    "Algo deu errado", only no answer shows "Não foi possível excluir o ciclo"). Rest matches the
+    code.

@@ -37,11 +37,11 @@ tree:
         leaf:
           id: home.member
           outcome: >-
-            The greeting, a "Notificações · <unread>" line to the Notifications page, and "Boas-vindas a
-            <Church>. Nada precisa de você agora."
+            The greeting, "Boas-vindas a <Church>. Nada precisa de você agora.", and a "Notificações · N
+            não lidas" line to the Notifications page.
           coverage: harness
       - when: You serve in a Ministry
-        personas: [volunteer, leader, ministry-admin]
+        personas: [volunteer, leader, ministry-admin, church-owner]
         branches:
           - when: Your next Shift
             branches:
@@ -49,8 +49,8 @@ tree:
                 leaf:
                   id: home.serving.next-shift
                   outcome: >-
-                    "Próxima escala" shows the date, Event, time, Ministry · Sector · Role, the team, a live
-                    countdown (or that it is happening now) and "Ver escala"; any other Shift that day is under
+                    "Próxima escala" shows the date, Event, time, Ministry · Sector · Role, the team ("Com
+                    você neste turno: …"), "Líder: <leader>", a live countdown (or that it is happening now) and "Ver escala"; any other Shift that day is under
                     "Também neste dia"; "Troca pedida" or "Substituição" marks show when they apply.
                   coverage: harness
               - when: You have none
@@ -105,7 +105,32 @@ tree:
                   outcome: >-
                     "Nenhum pedido aberto · Quando um ministério pedir sua disponibilidade, o pedido aparece aqui."
                   coverage: harness
-          - when: '"O que mudou" (your unread notifications)'
+              - when: Your requests cannot be loaded
+                leaf:
+                  id: home.serving.checks-error
+                  outcome: >-
+                    The "Disponibilidade para responder" card says "Não foi possível carregar as consultas de
+                    disponibilidade. Verifique sua conexão." with a retry.
+                  coverage: harness
+          - when: '"Sua participação" (your serving in numbers)'
+            branches:
+              - when: You served or are scheduled in the last six months or ahead
+                leaf:
+                  id: home.serving.participation
+                  outcome: >-
+                    The totals ("escalas nos últimos 6 meses", "por mês, em média", "agendadas daqui pra
+                    frente"), a month-by-month chart of served (filled) and scheduled (hatched) Shifts with
+                    your average line; a month opens a list of its Shifts by day, each opening the Shift, with
+                    "Ver mais" for a busy month; "Onde você serve" names your Ministries.
+                  coverage: harness
+              - when: You have not served and nothing is scheduled
+                leaf:
+                  id: home.serving.participation-empty
+                  outcome: >-
+                    The totals read 0 and "Seu histórico aparece aqui depois da sua primeira escala." sits over
+                    the empty months; "Onde você serve" still names your Ministries.
+                  coverage: harness
+          - when: The "Notificações" card (your unread notifications)
             branches:
               - when: Some are unread
                 leaf:
@@ -120,6 +145,19 @@ tree:
                   id: home.serving.updates-empty
                   outcome: The card shrinks to one line, "Nada novo · Ver notificações".
                   coverage: harness
+              - when: They cannot be loaded
+                leaf:
+                  id: home.serving.updates-error
+                  outcome: >-
+                    The card says "Não conseguimos carregar seu Início. Tente novamente." with a retry.
+                  coverage: harness
+          - when: You look at Home on a phone
+            leaf:
+              id: home.serving.phone-order
+              outcome: >-
+                The two columns become one, in attention order: next Shift, the availability card, what else to
+                answer, notifications, the agenda, then "Sua participação".
+              coverage: harness
       - when: You lead a Ministry (and serve in it)
         personas: [ministry-admin]
         branches:
@@ -159,6 +197,7 @@ tree:
         personas: [church-owner, church-admin]
         branches:
           - when: You do not serve in a Ministry
+            personas: [church-admin]
             leaf:
               id: home.admin.sections
               outcome: >-
@@ -166,11 +205,12 @@ tree:
                 Cycles and coverage) and "Igreja" (people counts, what needs attention, and the setup checklist).
               coverage: harness
           - when: You also serve in a Ministry
+            personas: [church-owner]
             leaf:
               id: home.admin.serving
               outcome: >-
                 Three titled sections, "Servindo", "Liderança" and "Igreja"; the notifications line is replaced
-                by "O que mudou" inside "Servindo".
+                by the "Notificações" card inside "Servindo".
               coverage: harness
           - when: The Church has never sent a Cycle
             leaf:
@@ -190,6 +230,7 @@ tree:
                 The "Agora" card in "Igreja" says "N pessoa(s) ainda está sem ministério." with "Ver pessoas".
               coverage: harness
           - when: Nothing is waiting and you do not serve
+            personas: [church-admin]
             leaf:
               id: home.admin.calm
               outcome: An "Agora · Tudo em dia." line at the top.
@@ -229,3 +270,11 @@ notes:
   - >-
     The arrival messages are outcomes of access and invitation journeys; kept here as what Home shows,
     but the owner may prefer them only in those journeys.
+  - >-
+    Verification pass: added serving.checks-error, serving.updates-error, serving.participation and
+    serving.participation-empty (the "Sua participação" chart and "Onde você serve", missing before) and
+    serving.phone-order; changed member (the welcome line comes before the notifications line),
+    serving.next-shift (names the team line and "Líder: …"), admin.serving and the notifications branch
+    (the card is titled "Notificações"; "O que mudou" is only the code's name); moved church-owner into
+    the serving branch and admin.serving, and church-admin alone into admin.sections and admin.calm, since
+    the seed has Helena serving in Projeção and Kids. Rendered Home for every signed-in persona.

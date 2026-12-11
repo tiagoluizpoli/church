@@ -25,7 +25,7 @@ tree:
           - when: "You just look"
             leaf:
               id: ministry-members.list
-              outcome: "Each member shows name (with “você” on your own row), Roles (or “Sem função”, archived ones flagged), and “Voluntário” or “Líder do ministério”, with an eye to open the person and a ⋯ menu."
+              outcome: "Each member shows name (with “você” on your own row), Roles (or “Sem função”, archived ones flagged), and “Voluntário” or “Líder do ministério”, with an eye to open the person and a ⋯ menu; on a phone each member is a card that also shows their email."
               coverage: harness
           - when: "You search by name or email, or filter by “Entra como” or “Função”"
             leaf:
@@ -59,3 +59,4 @@ tree:
           coverage: harness
 notes:
   - "Adding someone and changing someone's place from the ⋯ menu are separate journeys (add-ministry-member, change-ministry-member)."
+  - "Verification pass: changed list to say a phone shows each member as a card with their email (the desktop table has no email column). Rendered the Kids list as its leader and the empty Recepção list as church-owner: texts match."

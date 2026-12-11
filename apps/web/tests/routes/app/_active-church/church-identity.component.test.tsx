@@ -306,6 +306,30 @@ describe('Church Identity screen', () => {
     await waitFor(() => expect(saveBar()).not.toBeInTheDocument());
   });
 
+  it('sends a save made after the session ended to sign in, not "could not save"', async () => {
+    const user = userEvent.setup();
+    const onSessionExpired = vi.fn();
+    updateChurchSettings.mockRejectedValue(
+      new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 401,
+        data: { error: 'UNAUTHORIZED' },
+      } as AxiosResponse),
+    );
+    renderRoute({
+      initialPath: '/app/church-identity',
+      churchTimezone: 'UTC',
+      onSessionExpired,
+    });
+
+    await user.type(await nameField(), ' Viva');
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it('keeps unsaved edits when the settings are read again in the background', async () => {
     const user = userEvent.setup();
     const { queryClient } = renderSettings();

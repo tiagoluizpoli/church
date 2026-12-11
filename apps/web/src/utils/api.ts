@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { QueryCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { isOutageError } from '@/shared/utils/outage';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
@@ -49,6 +49,12 @@ export function createQueryClient({
   onSessionExpired = redirectToLogin,
 }: CreateQueryClientInput = {}): QueryClient {
   let sessionExpired = false;
+  /** Every request answers 401 once the session ends: redirect once, not per request. */
+  function expireSession() {
+    if (sessionExpired) return;
+    sessionExpired = true;
+    onSessionExpired();
+  }
   // Every query the toast announces, so its one Retry retries them all.
   const failed = new Set<string>();
   const client: QueryClient = new QueryClient({
@@ -64,11 +70,7 @@ export function createQueryClient({
         // Expected answers the page handles itself, not failures to announce.
         if (status !== undefined && QUIET_STATUSES.has(status)) return;
         if (status === 401) {
-          // Every failing query answers 401: redirect once, not per query.
-          if (!sessionExpired) {
-            sessionExpired = true;
-            onSessionExpired();
-          }
+          expireSession();
           return;
         }
         // The page renders its own error and retry, so a toast would repeat it.
@@ -90,6 +92,15 @@ export function createQueryClient({
             },
           },
         });
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        if (!isAxiosError(error) || error.response?.status !== 401) return;
+        expireSession();
+        // The page is leaving for sign-in: hold the save pending, so its screen
+        // shows no "could not save" (the cache's onError runs first, awaited).
+        return new Promise<never>(() => {});
       },
     }),
     defaultOptions: {

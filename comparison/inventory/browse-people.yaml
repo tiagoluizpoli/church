@@ -30,7 +30,7 @@ tree:
       - when: "The list cannot be loaded"
         leaf:
           id: browse-people.load-failed
-          outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”; trying again reloads the list."
+          outcome: "A server error: after three quiet retries “Não foi possível carregar as pessoas.” shows with “Tentar novamente”, and the toast “Algo deu errado. Tente novamente.” (with its own “Tentar novamente”) appears too. No connection, or 502/503/504: the skeleton stays under “Sem conexão com o servidor, reconectando…” and the list loads once the server answers."
           coverage: not-compared
           reason: 'transient failure: the list fails to load'
       - when: "You are a Church admin"
@@ -74,7 +74,7 @@ tree:
           - when: "You search or filter"
             leaf:
               id: browse-people.leader.filter
-              outcome: "The matching people within your Ministries are listed."
+              outcome: "The matching people within your Ministries are listed; “Acesso: Administrador” lists the Administradores who serve in your Ministries."
               coverage: harness
       - when: "Your filters match nobody"
         leaf:
@@ -86,10 +86,15 @@ tree:
           id: browse-people.load-more
           outcome: "“Carregar mais” (“Carregando…” while it works) adds the next people below; if that fails, “Não foi possível carregar as pessoas.” shows with “Tentar novamente” and the rows already shown stay."
           coverage: harness
-      - when: "You open a link whose filters are no longer valid (unknown Ministry, access or too-long search)"
+      - when: "You open a link whose filters are malformed (a Ministry value that is not an id, an unknown access or a too-long search)"
         leaf:
           id: browse-people.bad-link-filters
           outcome: "The bad filter is quietly dropped and the list shows as if it were not there."
+          coverage: harness
+      - when: "You open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead"
+        leaf:
+          id: browse-people.unknown-ministry-link
+          outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”, which fails again every time; the header counts are gone and there is no “Limpar filtros” (a leader does not even see the Ministério filter). Only the Membros tab or editing the address brings the list back."
           coverage: harness
       - when: "You open a person and come back"
         leaf:
@@ -110,3 +115,20 @@ notes:
     Verification pass: changed admin.all (rows read "· Líder do ministério", seen on a render),
     admin.access (option names) and load-more ("Carregando…"), and signed-out (several Churches
     land on Home). Nothing added or removed.
+  - >-
+    Deep check: added unknown-ministry-link (a saved or shared link with a Ministry id that no
+    longer resolves breaks the page instead of dropping the filter); narrowed bad-link-filters to
+    malformed values; corrected load-failed (a 500 shows the page error and a generic toast; no
+    connection shows the reconnecting banner); leader.filter now says Acesso Administrador lists
+    admins serving in the leader's Ministries. Permissions checked on the server: a Volunteer is
+    403, a leader asking for another Ministry is 404. Phone (412 px) has no overflow.
+  - >-
+    Possible bug (CONFIRMED): a link with a well-formed Ministry id that the server does not
+    accept (unknown, archived, or not led by this leader) shows "Não foi possível carregar as
+    pessoas." with a retry that always fails and no way to clear the filter
+    (drizzle-people-list.repository.ts:92-98 throws 404; routes/app/_active-church/people/index.tsx
+    accepts any uuid; people-directory-page.tsx:308 shows only the retry).
+  - >-
+    Possible bug (CONFIRMED, minor): a server error shows two messages with two retry buttons,
+    the page's own alert and the generic "Algo deu errado. Tente novamente." toast, because the
+    list query does not set meta.showsOwnError (utils/api.ts:75; people-queries.ts:521-533).

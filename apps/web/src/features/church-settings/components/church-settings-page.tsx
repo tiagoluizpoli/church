@@ -80,6 +80,7 @@ import { SocialSection } from '@/features/church-settings/components/social-sect
 import { groupOrder } from '@/features/church-settings/contact-groups';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { LeaveGuard } from '@/shared/components/leave-guard';
 
 const SECTIONS: readonly SectionKey[] = [
   'info',
@@ -712,6 +713,10 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <LeaveGuard
+          dirty={dirty || saveSettings.isPending}
+          description={m.church_settings_leave_description()}
+        />
         {dirty ? (
           <SaveBar
             errorCount={errorCount}

@@ -1040,6 +1040,46 @@ async function fillNewAddress(user: ReturnType<typeof userEvent.setup>) {
   return dialog;
 }
 
+describe('Church Identity leave guard', () => {
+  it('asks before leaving with unsaved edits, stays, then discards', async () => {
+    const user = userEvent.setup();
+    const { router } = renderSettings();
+    await user.type(await nameField(), ' Nova');
+
+    void router.navigate({ to: '/app/people' });
+    const leave = await screen.findByRole('alertdialog', {
+      name: m.leave_guard_title(),
+    });
+    await user.click(
+      within(leave).getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    expect(router.state.location.pathname).toBe('/app/church-identity');
+    expect(await nameField()).toHaveValue('Igreja Semente Nova');
+
+    void router.navigate({ to: '/app/people' });
+    await user.click(
+      within(
+        await screen.findByRole('alertdialog', {
+          name: m.leave_guard_title(),
+        }),
+      ).getByRole('button', { name: m.leave_guard_confirm() }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/app/people'),
+    );
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    const { router } = renderSettings();
+    await nameField();
+
+    await router.navigate({ to: '/app/people' });
+
+    expect(router.state.location.pathname).toBe('/app/people');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
 describe('Church Settings addresses', () => {
   async function openNewAddress(user: ReturnType<typeof userEvent.setup>) {
     await user.click(

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { HarnessWaitTimeoutError, waitForHarnessLock } from './harness-lock';
 
 /** One validation gate per machine: a per-user record shared by every worktree. */
 export const DEFAULT_LOCK_DIR = join(homedir(), '.local', 'state', 'church');
@@ -154,14 +155,22 @@ export async function holdValidateLock({
 }: HoldValidateLockInput): Promise<ValidateLock> {
   if (process.env.CI) return { release: () => {}, waitedMs: 0 };
   const fromEnv = Number(process.env.CHURCH_VALIDATE_LOCK_TIMEOUT_MS);
+  const timeoutMs = fromEnv > 0 ? fromEnv : DEFAULT_TIMEOUT_MS;
   try {
-    return await acquireValidateLock({
-      timeoutMs: fromEnv > 0 ? fromEnv : DEFAULT_TIMEOUT_MS,
+    // Modules effort (#1562): a comparison harness run goes first; drop at the landing (#1534).
+    const harness = await waitForHarnessLock({ timeoutMs });
+    const lock = await acquireValidateLock({
+      timeoutMs,
       tier,
       worktree: process.cwd(),
     });
+    return { ...lock, waitedMs: lock.waitedMs + harness.waitedMs };
   } catch (error) {
-    if (!(error instanceof ValidateSlotTimeoutError)) throw error;
+    if (
+      !(error instanceof ValidateSlotTimeoutError) &&
+      !(error instanceof HarnessWaitTimeoutError)
+    )
+      throw error;
     console.error(
       `${error.message}\nNothing was validated: this is a busy slot, not a check failure. Run the gate again to keep waiting (exit ${VALIDATE_SLOT_TIMEOUT_EXIT_CODE}).`,
     );

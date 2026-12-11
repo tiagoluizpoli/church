@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
-import { event } from '@church/db';
+import { assignment, event } from '@church/db';
 import { parseInstant, resetClock, setTestClock } from '@church/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -374,6 +374,24 @@ describe('Separar in the export data', () => {
       cancelled: true,
       timeBlocks: [],
     });
+  });
+
+  it('keeps a published service happening in a Sector whose spot nobody fills', async () => {
+    // Bruno Lima is Maternal's only Professor: without him, its spots are unfilled.
+    await db
+      .update(assignment)
+      .set({ status: 'cancelled' })
+      .where(eq(assignment.volunteerId, fixture.brunoId));
+
+    const response = await get('data', 'split=sector');
+
+    expect(response.statusCode).toBe(200);
+    const [, maternal] = response.json().parts as DataPartServices[];
+    expect(maternal?.services.map(serviceLine)).toEqual([
+      '2026-10-04 09:00–10:30 Culto da Família',
+      '2026-10-07 19:30–21:00 Culto de Quarta',
+      '2026-10-11 cancelled Culto da Família',
+    ]);
   });
 
   it('splits by Role alphabetically, each part holding only its Role', async () => {

@@ -12,6 +12,7 @@ import type {
   SectorActionsProps,
   SectorRegistryProps,
 } from './sector-registry.types';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -24,14 +25,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -103,7 +97,7 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
       </div>
       {sectors.isError ? (
         <div className="space-y-2" role="alert">
-          <p className="text-muted-foreground">{m.sectors_load_failed()}</p>
+          <p className="text-destructive text-sm">{m.sectors_load_failed()}</p>
           <Button
             type="button"
             variant="outline"
@@ -152,27 +146,72 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
         />
       )}
 
-      <Dialog
+      <ResponsiveFormSurface
         open={dialog.kind === 'add' || dialog.kind === 'rename'}
         onOpenChange={(open) => {
           if (!open) close();
         }}
+        title={
+          dialog.kind === 'rename' ? m.sectors_rename_title() : m.sectors_add()
+        }
+        description={
+          dialog.kind === 'add' ? m.sectors_add_description() : undefined
+        }
       >
-        <DialogContent showCloseButton={false}>
-          {dialog.kind === 'add' ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>{m.sectors_add()}</DialogTitle>
-                <DialogDescription>
-                  {m.sectors_add_description()}
-                </DialogDescription>
-              </DialogHeader>
-              <MinistryNameForm
-                initialName=""
-                autoFocus
-                onSave={add}
-                renderActions={(pending) => (
-                  <DialogFooter>
+        {dialog.kind === 'add' ? (
+          <>
+            <MinistryNameForm
+              initialName=""
+              autoFocus
+              onSave={add}
+              renderActions={(pending) => (
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={close}
+                  >
+                    {m.ministries_cancel()}
+                  </Button>
+                  <Button type="submit" disabled={pending}>
+                    {pending ? <Spinner /> : null}
+                    {m.sectors_add_submit()}
+                  </Button>
+                </DialogFooter>
+              )}
+            />
+          </>
+        ) : null}
+        {dialog.kind === 'rename' ? (
+          <>
+            <Alert>
+              <AlertTitle>{m.sectors_rename_warning_title()}</AlertTitle>
+              <AlertDescription>{m.sectors_rename_warning()}</AlertDescription>
+            </Alert>
+            <MinistryNameForm
+              key={dialog.sector.id}
+              initialName={dialog.sector.name}
+              autoFocus
+              onSave={rename(dialog.sector)}
+              renderActions={(pending) => (
+                <DialogFooter className="sm:justify-between">
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-0"
+                    disabled={pending}
+                    onClick={() =>
+                      setDialog({
+                        kind: 'archive',
+                        sector: dialog.sector,
+                        alternative: true,
+                      })
+                    }
+                  >
+                    {m.sectors_archive_instead()}
+                  </Button>
+                  <span className="flex gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -183,67 +222,15 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
                     </Button>
                     <Button type="submit" disabled={pending}>
                       {pending ? <Spinner /> : null}
-                      {m.sectors_add_submit()}
+                      {m.sectors_rename_submit()}
                     </Button>
-                  </DialogFooter>
-                )}
-              />
-            </>
-          ) : null}
-          {dialog.kind === 'rename' ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>{m.sectors_rename_title()}</DialogTitle>
-              </DialogHeader>
-              <Alert>
-                <AlertTitle>{m.sectors_rename_warning_title()}</AlertTitle>
-                <AlertDescription>
-                  {m.sectors_rename_warning()}
-                </AlertDescription>
-              </Alert>
-              <MinistryNameForm
-                key={dialog.sector.id}
-                initialName={dialog.sector.name}
-                autoFocus
-                onSave={rename(dialog.sector)}
-                renderActions={(pending) => (
-                  <DialogFooter className="sm:justify-between">
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="px-0"
-                      disabled={pending}
-                      onClick={() =>
-                        setDialog({
-                          kind: 'archive',
-                          sector: dialog.sector,
-                          alternative: true,
-                        })
-                      }
-                    >
-                      {m.sectors_archive_instead()}
-                    </Button>
-                    <span className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={pending}
-                        onClick={close}
-                      >
-                        {m.ministries_cancel()}
-                      </Button>
-                      <Button type="submit" disabled={pending}>
-                        {pending ? <Spinner /> : null}
-                        {m.sectors_rename_submit()}
-                      </Button>
-                    </span>
-                  </DialogFooter>
-                )}
-              />
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+                  </span>
+                </DialogFooter>
+              )}
+            />
+          </>
+        ) : null}
+      </ResponsiveFormSurface>
 
       {dialog.kind === 'archive' ? (
         <ArchiveSectorDialog

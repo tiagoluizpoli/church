@@ -1,6 +1,7 @@
 import { openIdentity } from '../_shared/identity';
 import { act, defineJourney } from '@/journey';
 
+/** Leaf `church-identity-basics.sections.collapsed`: “Recolher tudo” folds every section. */
 export default defineJourney({
   persona: 'church-owner',
   steps: [

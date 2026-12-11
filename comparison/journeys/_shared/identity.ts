@@ -113,3 +113,97 @@ export const uploadLogo = (name = 'upload a new logo'): Step =>
 
 export const waitFor = (name: string, text: string | RegExp): Step =>
   wait(name, ({ page }) => page.getByText(text).first().waitFor());
+
+/** Contact row `n` (1-based) of “Contatos”. */
+export const contactRow = (page: Page, n: number) =>
+  page.getByRole('listitem').filter({
+    has: page.getByRole('button', { name: `Remover contato ${n}` }),
+  });
+
+/** Social Link row `n` (1-based) of “Redes sociais”. */
+export const socialRow = (page: Page, n: number) =>
+  page.getByRole('listitem').filter({
+    has: page.getByRole('textbox', { name: `Link ${n}`, exact: true }),
+  });
+
+/** “+ Contato”: a new private Celular row at the end. */
+export const addContact = (page: Page) =>
+  page.getByRole('button', { name: '+ Contato' }).click();
+
+/** “+ Rede social” → a network (or “Colar um link…”). */
+export async function addSocial(page: Page, network: string) {
+  await page.getByRole('button', { name: 'Rede social' }).click();
+  await page.getByRole('menuitem', { name: network }).click();
+}
+
+/** Picks an option in a select-like combobox. */
+export async function choose(
+  page: Page,
+  combobox: ReturnType<Page['getByRole']>,
+  option: string,
+) {
+  await combobox.click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+export const addressDialog = (page: Page) =>
+  page.getByRole('dialog', { name: /^(Novo endereço|Editar endereço)$/ });
+
+/** “Adicionar endereço” → “Adicionar endereço manualmente”. */
+export async function openManualAddress(page: Page) {
+  await page
+    .getByRole('button', { name: 'Adicionar endereço', exact: true })
+    .click();
+  await addressDialog(page)
+    .getByRole('button', { name: 'Adicionar endereço manualmente' })
+    .click();
+}
+
+/** Fills the manual fields of the address dialog. */
+export async function fillAddress(
+  page: Page,
+  address: {
+    street: string;
+    number: string;
+    bairro: string;
+    city: string;
+    label?: string;
+  },
+) {
+  const dialog = addressDialog(page);
+  await dialog.getByRole('textbox', { name: 'Rua' }).fill(address.street);
+  await dialog.getByRole('textbox', { name: 'Número' }).fill(address.number);
+  await dialog.getByRole('textbox', { name: 'Bairro' }).fill(address.bairro);
+  await dialog.getByRole('textbox', { name: 'Cidade' }).fill(address.city);
+  await choose(page, dialog.getByRole('combobox', { name: 'UF' }), 'SP');
+  if (address.label)
+    await dialog
+      .getByRole('textbox', { name: 'Nome do local' })
+      .fill(address.label);
+}
+
+/** Presses the dialog's confirm button (“Adicionar” or “Aplicar”) and waits for it to close. */
+export async function confirmAddress(
+  page: Page,
+  button: 'Adicionar' | 'Aplicar',
+) {
+  await addressDialog(page)
+    .getByRole('button', { name: button, exact: true })
+    .click();
+  await addressDialog(page).waitFor({ state: 'detached' });
+}
+
+export const RUA_DAS_FLORES = {
+  street: 'Rua das Flores',
+  number: '120',
+  bairro: 'Taquaral',
+  city: 'Campinas',
+  label: 'Congregação Taquaral',
+};
+
+/** “Excluir {name}” on an address row. */
+export const deleteAddress = (page: Page, name: string) =>
+  page.getByRole('button', { name: `Excluir ${name}`, exact: true }).click();
+
+export const inUseDialog = (page: Page, name: string) =>
+  page.getByRole('dialog', { name: `Excluir ${name}?` });

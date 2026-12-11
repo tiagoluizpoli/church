@@ -19,6 +19,8 @@ export interface ChurchRepository {
   getBySlug(input: GetChurchBySlugInput): Promise<Church>;
   /** User ids of every ChurchAdmin of this Church. */
   listAdminUserIds(input: ListChurchAdminUserIdsInput): Promise<UserId[]>;
+  /** Every time zone some Church keeps its days in, each once. */
+  listTimeZones(): Promise<string[]>;
   /**
    * The User's email while they hold Church Membership in this Church;
    * `null` otherwise. Volunteer status plays no part.

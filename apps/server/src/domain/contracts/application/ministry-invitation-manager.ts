@@ -155,6 +155,10 @@ export interface MintChainedInput extends MintMinistryInvitationInput {
   tx: TransactionContext;
 }
 
+export interface MintForMemberInput extends MintChainedInput {
+  inviteeUserId: UserId;
+}
+
 export interface ResolveChainedChurchInvitationInput {
   churchId: MintMinistryInvitationInput['churchId'];
   email: string;

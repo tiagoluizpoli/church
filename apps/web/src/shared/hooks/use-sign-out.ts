@@ -18,8 +18,8 @@ export function useSignOut() {
   return async ({ to = '/login', search }: SignOutInput = {}) => {
     // An unreachable server rejects; a refusal resolves with an error. Either way the
     // person is still signed in, so say so and leave "Sair" to try again.
-    const result = await authClient
-      .signOut({
+    try {
+      const result = await authClient.signOut({
         fetchOptions: {
           onSuccess: async () => {
             // Leave the signed-in pages first: clearing while they are mounted
@@ -30,8 +30,10 @@ export function useSignOut() {
             clearMyScheduleCache();
           },
         },
-      })
-      .catch(() => undefined);
-    if (!result || result.error) toast.error(m.sign_out_failed());
+      });
+      if (result?.error) toast.error(m.sign_out_failed());
+    } catch {
+      toast.error(m.sign_out_failed());
+    }
   };
 }

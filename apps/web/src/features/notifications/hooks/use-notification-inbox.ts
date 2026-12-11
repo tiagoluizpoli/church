@@ -1,7 +1,9 @@
 import { appConfig } from '@church/app-config';
+import { m } from '@church/i18n/messages';
 import { now } from '@church/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useOnlineState } from '../../volunteers/hooks/use-online-state';
 import {
   notificationQueryKey,
@@ -306,6 +308,9 @@ export function useNotificationInbox({ filters }: UseNotificationInboxInput) {
           nextCursor: page.nextCursor,
         };
       });
+    } catch {
+      // A direct read, outside the QueryCache: say so here, or the button just stops.
+      toast.error(m.notification_load_more_error());
     } finally {
       setIsLoadingMore(false);
     }

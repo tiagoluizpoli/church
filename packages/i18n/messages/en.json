@@ -245,6 +245,7 @@
   "notification_retry": "Try again",
   "notification_load_more": "Load more",
   "notification_loading_more": "Loading…",
+  "notification_load_more_error": "Couldn't load more notifications. Try again.",
   "notification_open_unavailable": "That item is no longer available, so your notifications are shown instead.",
   "notification_ministry_invitation_title": "You were invited to {ministryName}",
   "notification_ministry_invitation_body": "You have a Ministry invitation to {ministryName}. Open it to review the invitation.",

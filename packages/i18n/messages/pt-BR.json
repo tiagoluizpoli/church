@@ -245,6 +245,7 @@
   "notification_retry": "Tentar novamente",
   "notification_load_more": "Carregar mais",
   "notification_loading_more": "Carregando…",
+  "notification_load_more_error": "Não foi possível carregar mais notificações. Tente novamente.",
   "notification_open_unavailable": "Esse item não está mais disponível, então mostramos as suas notificações.",
   "notification_ministry_invitation_title": "Você foi convidado para {ministryName}",
   "notification_ministry_invitation_body": "Você tem um convite para o ministério {ministryName}. Abra-o para conferir o convite.",

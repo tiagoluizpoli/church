@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { parseInstant, setTestClock } from '@church/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GetNotifications200,
@@ -349,6 +350,28 @@ describe('Notifications page', () => {
     expect(
       screen.getByRole('button', { name: m.notification_mark_all_read() }),
     ).toBeDisabled();
+  });
+
+  it('says so when "Carregar mais" fails, and lets it be tried again', async () => {
+    const toastError = vi.spyOn(toast, 'error');
+    getNotifications
+      .mockResolvedValueOnce(page([updated], { nextCursor: 'older' }))
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(page([added]));
+    renderPage();
+
+    await desktopRow('Escala de Louvor atualizada');
+    await userEvent.click(
+      screen.getByRole('button', { name: m.notification_load_more() }),
+    );
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(m.notification_load_more_error()),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: m.notification_load_more() }),
+    );
+    expect(await desktopRow('Você agora faz parte de Mídia')).toBeVisible();
   });
 
   it('loads older rows with the cursor on "Carregar mais"', async () => {

@@ -205,6 +205,7 @@ export async function runJourney(input: RunJourneyInput): Promise<JourneyUnit> {
           log: path.join(input.out, `${name}-server.log`),
           databaseUrl: databaseUrl({ serverUrl, database: side.database }),
           port,
+          captureEmail: true,
         });
         await waitUntilAnswers(`http://127.0.0.1:${port}/api/auth/get-session`);
       }),
@@ -330,15 +331,65 @@ async function openJourneySide(input: {
 
 function stepContext(side: JourneySide, sideName: Side): StepContext {
   const page = side.page as Page;
+  const context = side.context as BrowserContext;
   return {
     page,
     side: sideName,
     open: async (appPath) => {
       await page.goto(`${side.info.baseUrl}${appPath}`, { waitUntil: 'load' });
     },
-    signIn: (persona) =>
-      signInPersona({ context: side.context as BrowserContext, side, persona }),
+    signIn: (persona) => signInPersona({ context, side, persona }),
+    api: (request) =>
+      callApi({
+        context,
+        origin: side.journeyOrigin,
+        baseUrl: side.info.baseUrl,
+        ...request,
+      }),
+    query: (text, values = []) => queryJourneyDatabase(side, text, values),
   };
+}
+
+/** An API call with the page's cookies, straight to the journey's server. */
+export async function callApi(input: {
+  context: BrowserContext;
+  origin: string;
+  baseUrl: string;
+  method: string;
+  path: string;
+  body?: unknown;
+}): Promise<Record<string, unknown>> {
+  const response = await input.context.request.fetch(
+    `${input.origin}${input.path}`,
+    {
+      method: input.method,
+      headers: { Origin: input.baseUrl },
+      ...(input.body === undefined ? {} : { data: input.body }),
+    },
+  );
+  const text = await response.text();
+  if (!response.ok()) {
+    throw new Error(
+      `${input.method} ${input.path}: ${response.status()} ${text.slice(0, 300)}`,
+    );
+  }
+  return text ? JSON.parse(text) : {};
+}
+
+async function queryJourneyDatabase(
+  side: JourneySide,
+  text: string,
+  values: unknown[],
+): Promise<Record<string, unknown>[]> {
+  const sql = new SQL({
+    url: databaseUrl({ serverUrl: sharedServerUrl(), database: side.database }),
+    max: 1,
+  });
+  try {
+    return await sql.unsafe(text, values);
+  } finally {
+    await sql.close();
+  }
 }
 
 interface RunStepsInput {

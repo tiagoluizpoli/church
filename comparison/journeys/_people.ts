@@ -52,6 +52,14 @@ export function openPerson(name: string, stepName = `open ${name}`): Step {
   });
 }
 
+const TAB_PATHS = new Map([
+  ['Estrutura', '/operational'],
+  ['Membros', '/members'],
+  ['Configuração padrão', '/usual-setup'],
+  ['Grupos de eventos', '/event-groups'],
+  ['Configurações', '/settings'],
+]);
+
 /** Opens a Ministry from the Ministries page, on one of its tabs. */
 export function openMinistry(
   name: string,
@@ -65,8 +73,11 @@ export function openMinistry(
     if (tab) {
       await page
         .getByRole('navigation', { name: 'Seções do ministério' })
-        .getByRole('link', { name: tab })
+        .getByRole('link', { name: tab, exact: true })
         .click();
+      await page.waitForURL((url) =>
+        url.pathname.endsWith(TAB_PATHS.get(tab) ?? ''),
+      );
     }
   });
 }
@@ -75,6 +86,11 @@ export function openMinistry(
 export const SEED_MEMBER = {
   beatriz: '7de035c0-dcdb-885f-8a17-7aeb9ea73a35',
   aliceMartins: '5873b316-4b2f-8083-838b-4ad7394589d9',
+} as const;
+
+export const SEED_MINISTRY = {
+  kids: '45af790a-c58f-8a1b-b038-260b63660889',
+  intercessao: 'b8d0add3-7f85-844e-82f4-628ccc55ab73',
 } as const;
 
 /** A well-formed id that names nothing. */
@@ -175,4 +191,23 @@ export function shownMemberId(page: Page): string {
   const id = /\/app\/people\/([0-9a-f-]{36})/.exec(page.url())?.[1];
   if (!id) throw new Error(`not on a person's page: ${page.url()}`);
   return id;
+}
+
+/** Creates a Sector in a Ministry over the API (setup the seed lacks). */
+export async function createSector(api: Api, ministry: string, name: string) {
+  const id = await ministryId(api, ministry);
+  await json(
+    await api(`/api/v1/ministries/${id}/sectors`, {
+      method: 'POST',
+      data: { name },
+    }),
+  );
+}
+
+/** Opens the ⋯ menu of a Sector or Role row on Estrutura and picks an item. */
+export async function catalogAction(page: Page, row: string, item: string) {
+  await page
+    .getByRole('button', { name: `Ações de ${row}`, exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: item }).click();
 }

@@ -476,7 +476,7 @@
   "event_templates_remove_block_count_other": "{label}: a configuração padrão de {count} ministérios será removida",
   "event_templates_remove_blocks_confirm": "Remover e salvar",
   "event_templates_delete_title": "Excluir este modelo?",
-  "event_templates_delete_description": "Excluir remove o modelo e seus blocos. Os eventos existentes e suas escalas continuam como estão.",
+  "event_templates_delete_description": "Excluir remove o modelo, seus blocos, as prioridades dele com outros modelos e o seu lugar nos grupos de eventos dos ministérios. Os eventos existentes e suas escalas continuam como estão.",
   "event_templates_delete_count_one": "A configuração padrão de 1 ministério será removida.",
   "event_templates_delete_count_other": "A configuração padrão de {count} ministérios será removida.",
   "event_templates_delete_public_count_one": "1 item público será removido da Programação.",

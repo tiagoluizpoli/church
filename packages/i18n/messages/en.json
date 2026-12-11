@@ -476,7 +476,7 @@
   "event_templates_remove_block_count_other": "{label}: {count} Ministries' Usual setup will be removed",
   "event_templates_remove_blocks_confirm": "Remove and save",
   "event_templates_delete_title": "Delete this template?",
-  "event_templates_delete_description": "Deleting removes the template and its blocks. Existing Events and their staffing stay as they are.",
+  "event_templates_delete_description": "Deleting removes the template, its blocks, its priorities over or under other templates and its place in Ministries' event groups. Existing Events and their staffing stay as they are.",
   "event_templates_delete_count_one": "1 Ministry's Usual setup will be removed.",
   "event_templates_delete_count_other": "{count} Ministries' Usual setup will be removed.",
   "event_templates_delete_public_count_one": "1 public item will be removed from the Programme.",

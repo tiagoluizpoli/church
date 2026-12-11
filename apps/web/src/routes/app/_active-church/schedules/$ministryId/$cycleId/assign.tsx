@@ -1,9 +1,15 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  useRouter,
+} from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { z } from 'zod';
+import { buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
@@ -12,6 +18,7 @@ import { ScheduleExport } from '@/features/scheduling/components/prepare/schedul
 import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-screen-switch';
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
 
@@ -110,11 +117,23 @@ function EventBuilderRoute() {
         replace: true,
       });
     }
-    if (status === 403) void navigate({ to: '/app/no-access', replace: true });
   }, [status, navigate, router]);
 
   if (query.isError) {
-    if (status === 401 || status === 403) return null;
+    if (status === 401) return null;
+    // Said in place: a no-access redirect raced the swap link's search navigate (#1608).
+    if (status === 403) {
+      return (
+        <FallbackPanel
+          title={m.builder_leaders_only_title()}
+          description={m.builder_leaders_only_description()}
+        >
+          <Link to="/app" className={buttonVariants({ className: 'min-h-11' })}>
+            {m.shell_error_go_home()}
+          </Link>
+        </FallbackPanel>
+      );
+    }
     if (status === 404) throw notFound();
     throw query.error;
   }

@@ -561,18 +561,29 @@ describe('date strip selection in the URL', () => {
 it.each([
   'Volunteer',
   'TeamLeader',
-])('shows the no-access page for a %s receiving 403', async () => {
+])('says only leaders open the board, with a way home, for a %s receiving 403 (#1608)', async () => {
   getCycleBuilderData.mockRejectedValue(
     new AxiosError('Forbidden', undefined, undefined, undefined, {
       status: 403,
     } as AxiosResponse),
   );
+  // A swap alert link: consuming its search must not leave the page.
+  const path = '/app/schedules/ministry-1/cycle-1/assign';
   const { router } = renderRoute({
-    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    initialPath: `${path}?swapRequest=swap-1`,
     churchTimezone: 'UTC',
   });
-  expect(await screen.findByText(m.no_access_title())).toBeVisible();
-  expect(router.state.location.pathname).toBe('/app/no-access');
+  expect(
+    await screen.findByRole('heading', {
+      name: m.builder_leaders_only_title(),
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: m.shell_error_go_home() }),
+  ).toHaveAttribute('href', '/app');
+  expect(screen.queryByText(m.no_access_title())).not.toBeInTheDocument();
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(router.state.location.pathname).toBe(path);
 });
 
 it('shows indistinguishable not found for a foreign Ministry leader receiving 404', async () => {

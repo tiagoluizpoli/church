@@ -2014,6 +2014,8 @@
   "shell_church_loading": "Loading Church…",
   "shell_account_loading": "Loading account…",
   "builder_board_loading": "Loading Cycle board…",
+  "builder_leaders_only_title": "Only leaders can open this page",
+  "builder_leaders_only_description": "The schedule board is for the Ministry's leaders. Your own Shifts are on Home.",
   "prepare_block_loading": "Loading Time block…",
   "event_editor_loading": "Loading Event…",
   "ministries_loading": "Loading Ministries…",

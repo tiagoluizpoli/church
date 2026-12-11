@@ -2014,6 +2014,8 @@
   "shell_church_loading": "Carregando igreja…",
   "shell_account_loading": "Carregando conta…",
   "builder_board_loading": "Carregando quadro da escala…",
+  "builder_leaders_only_title": "Só líderes podem abrir esta página",
+  "builder_leaders_only_description": "O quadro da escala é dos líderes do Ministério. Suas escalas estão no Início.",
   "prepare_block_loading": "Carregando horário…",
   "event_editor_loading": "Carregando evento…",
   "ministries_loading": "Carregando ministérios…",

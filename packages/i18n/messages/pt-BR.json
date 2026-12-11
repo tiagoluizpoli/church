@@ -69,6 +69,7 @@
   "error_event_cancelled": "Este evento foi cancelado; não é mais possível prepará-lo nem escalar voluntários.",
   "error_event_time_block_cancelled": "Este horário foi cancelado; não é mais possível prepará-lo nem escalar voluntários.",
   "error_move_window_closed": "Só é possível alterar o horário antes do início, e apenas para um início no futuro.",
+  "error_move_unchanged": "O novo início é o atual, então nada mudaria.",
   "error_edit_window_closed": "Só é possível editar o evento até o seu término.",
   "error_time_in_past": "Esse horário já passou. Escolha um horário no futuro.",
   "error_cycle_already_ended": "Esse ciclo já terminou. Escolha um último dia a partir de hoje.",

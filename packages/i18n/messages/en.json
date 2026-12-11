@@ -69,6 +69,7 @@
   "error_event_cancelled": "This Event was cancelled; it can no longer be prepared or staffed.",
   "error_event_time_block_cancelled": "This Time block was cancelled; it can no longer be prepared or staffed.",
   "error_move_window_closed": "This can only be moved while it has not started, and only to a start in the future.",
+  "error_move_unchanged": "The new start is the current one, so nothing would move.",
   "error_edit_window_closed": "An Event can only be edited until it ends.",
   "error_time_in_past": "That time has already passed. Choose a time in the future.",
   "error_cycle_already_ended": "That Cycle has already ended. Choose a last day from today on.",

@@ -38,6 +38,7 @@ export * from './ministry-invitation-not-found';
 export * from './ministry-membership-inactive';
 export * from './ministry-name-in-use';
 export * from './ministry-role-required';
+export * from './move-unchanged';
 export * from './move-window-closed';
 export * from './overlapping-cycle';
 export * from './pending-church-invitation-exists';

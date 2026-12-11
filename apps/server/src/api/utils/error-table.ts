@@ -73,6 +73,7 @@ export const ERROR_TABLE: Record<ErrorCode, ErrorEntry> = {
     message: m.error_event_time_block_cancelled,
   },
   MOVE_WINDOW_CLOSED: { status: 409, message: m.error_move_window_closed },
+  MOVE_UNCHANGED: { status: 409, message: m.error_move_unchanged },
   EDIT_WINDOW_CLOSED: { status: 409, message: m.error_edit_window_closed },
   TIME_IN_PAST: { status: 409, message: m.error_time_in_past },
   CYCLE_ALREADY_ENDED: {

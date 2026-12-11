@@ -6953,7 +6953,8 @@ paths:
         is deleted. Kept Assignments keep their identity, UnavailableShifts and
         open SwapRequests; last-told snapshots are untouched, so Send updates
         tells Volunteers. Returns the moved graph and the actual withdrawals.
-        Refuses as preview does."
+        Refuses as preview does, and a start equal to the current one
+        (MOVE_UNCHANGED)."
       requestBody:
         required: true
         content:
@@ -8628,7 +8629,8 @@ paths:
         Only that block and its Shifts move; the Event bounds stretch, never
         shrink. Withdraws only the active Assignments of the block that would
         strictly overlap another active Assignment, with established removal
-        behavior. Returns the moved graph and the actual withdrawals.
+        behavior. Returns the moved graph and the actual withdrawals. Refuses a
+        start equal to the current one (MOVE_UNCHANGED).
       requestBody:
         required: true
         content:

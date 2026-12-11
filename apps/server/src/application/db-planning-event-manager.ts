@@ -75,6 +75,7 @@ import {
   EventCancelledError,
   IllegalStateTransitionError,
   LastRemainingEventTimeBlockError,
+  MoveUnchangedError,
   PublicInfoLockedError,
   TimeInPastError,
 } from '../domain/errors';
@@ -1008,6 +1009,8 @@ export class DbPlanningEventManager implements IPlanningEventManager {
       await this.eventRepository.lockParticipations({ churchId, eventId, tx });
       const computed = await this.computeMove({ input, church, tx });
       const { proposal, clashes } = computed;
+      // Confirming the current start would tell leaders of a move that never happened.
+      if (proposal.deltaMs === 0) throw new MoveUnchangedError();
 
       // Kept Assignments stay on their Shifts, so their identity,
       // UnavailableShifts and open SwapRequests move with them.

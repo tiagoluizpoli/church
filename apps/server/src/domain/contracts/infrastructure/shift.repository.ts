@@ -98,7 +98,12 @@ export interface DeleteShiftRequirementsInput {
 }
 
 /** `live` leaves out the requirements of a cancelled EventTimeBlock or Event. */
-export type RequirementSelection = 'live' | 'all';
+/**
+ * `live`: on a live EventTimeBlock. `upcoming`: also on a Shift that has not
+ * started, under a Sector and Role that are not archived (the Schedules list's
+ * gap rule).
+ */
+export type RequirementSelection = 'live' | 'upcoming' | 'all';
 
 export interface ListRequirementsByParticipationInput {
   churchId: ChurchId;

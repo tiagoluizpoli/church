@@ -1,6 +1,7 @@
 import { NotFoundError } from '@church/core';
 import {
   addMilliseconds,
+  compareCalendarDays,
   type Instant,
   millisecondsBetween,
   now,
@@ -20,6 +21,7 @@ import type {
   CompareRowsInput,
   CycleCheckStatuses,
   DbAvailabilityCheckManagerDependencies,
+  EnsureAnswerByAheadInput,
   EnsureCycleAskableInput,
   FlaggedBlocksOfInput,
   GetAskPreviewInput,
@@ -50,6 +52,7 @@ import type { MinistryParticipationRepository } from '../domain/contracts/infras
 import type { UnitOfWork } from '../domain/contracts/infrastructure/unit-of-work';
 import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import { IllegalStateTransitionError } from '../domain/errors';
+import { AnswerByPastError } from '../domain/errors/answer-by-past';
 import {
   AskBlockedFlaggedShiftsError,
   type FlaggedBlock,
@@ -89,6 +92,15 @@ function ensureCycleAskable({
   });
   if (refusal) {
     throw new IllegalStateTransitionError({ from: refusal, to: transition });
+  }
+}
+
+/** A Deadline must be the Church's today or later. */
+function ensureAnswerByAhead({ answerBy, timeZone }: EnsureAnswerByAheadInput) {
+  if (!answerBy) return;
+  const churchToday = today({ instant: now(), timeZone });
+  if (compareCalendarDays({ left: answerBy, right: churchToday }) < 0) {
+    throw new AnswerByPastError();
   }
 }
 
@@ -231,6 +243,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
         tx,
       });
       ensureCycleAskable({ cycle, timeZone, transition: ASK_TRANSITION });
+      ensureAnswerByAhead({ answerBy, timeZone });
 
       // Locked so a concurrent repeat Ask sees the moved state and refuses.
       const participations =
@@ -487,6 +500,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
         timeZone,
         transition: DEADLINE_TRANSITION,
       });
+      ensureAnswerByAhead({ answerBy, timeZone });
 
       await this.availabilityCheckRepository.setAnswerBy({
         ...scope,

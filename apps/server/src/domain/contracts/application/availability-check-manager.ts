@@ -156,6 +156,11 @@ export interface RemindAvailableAtInput {
   lastRemindedAt: Instant | null;
 }
 
+export interface EnsureAnswerByAheadInput {
+  answerBy?: CalendarDay | null;
+  timeZone: string;
+}
+
 export interface EnsureCycleAskableInput {
   cycle: Cycle;
   timeZone: string;

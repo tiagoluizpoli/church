@@ -858,7 +858,23 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
     expect(draft).toContain('• Vaga');
     expect(single).toContain('Berçário Professor');
-    expect(single).not.toContain('Todos servem');
+  });
+
+  it('says once in the header that everyone serves as the one Role in the one Sector, in every layout', async () => {
+    for (const layout of ['columns', 'rows', 'wall', 'phone']) {
+      const response = await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', { cycleId: fixture.novemberId })}?format=pdf&layout=${layout}`,
+        cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+      });
+      const text = poppler('pdftotext', response.rawPayload).replace(
+        /\s+/g,
+        ' ',
+      );
+
+      expect(text, layout).toContain('Todos servem como Professor em Berçário');
+      expect(text.match(/Todos servem/g), layout).toHaveLength(1);
+    }
   });
 
   it('suffixes a draft file name with Rascunho, in the locale', async () => {
@@ -1320,17 +1336,20 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       ['sex 11 dez', 'SEX 11 dez'],
       ['qua 16 dez', 'QUA 16 dez'],
     ];
-    // Every image: the Schedule, then its dates and n / total, then its card.
+    const single = 'Todos servem como Professor em Berçário';
+    // Every image: the Schedule, then its dates, the one Role and Sector
+    // everyone serves and n / total, then its card.
     expect(heads(whole.pages)).toEqual(
       days.map(
-        ([shows, card], index) => `${header} ${shows} ${index + 1} / 5 ${card}`,
+        ([shows, card], index) =>
+          `${header} ${shows} ${single} ${index + 1} / 5 ${card}`,
       ),
     );
     // A split export's PDF holds every part, each image naming its part.
     expect(heads(week.pages)).toEqual(
       days.map(
         ([shows, card], index) =>
-          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${index + 1} / 5 ${card}`,
+          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${single} ${index + 1} / 5 ${card}`,
       ),
     );
   });

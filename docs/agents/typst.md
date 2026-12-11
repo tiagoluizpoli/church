@@ -89,8 +89,9 @@ Official docs, fetched on demand. These cover everything the export uses:
   WhatsApp delivers. Names are 8pt (the floor), 4.5pt between names, 5pt
   inside rows; every other size is in proportion. Every page repeats the
   same two-line `page(header:)`: logo · Ministry · Cycle · dates, the part's
-  name and Rascunho; then the first and last date on that page and
-  "n / total", "1 / 1" included.
+  name and Rascunho; then the first and last date on that page, the
+  part's "Todos servem como … / em …" line when the parts sharing the
+  image have one (`section-single`), and "n / total", "1 / 1" included.
 - **Page header facts come from marks in the body.** Each row carries a
   `metadata(<iso day>) <export-row>`; the header queries the marks on its
   own page for the dates it shows. Each part starts with

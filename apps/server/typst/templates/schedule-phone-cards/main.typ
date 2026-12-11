@@ -88,7 +88,8 @@
     let sits = sittings(part, label: part-label(pi))
     if sits.len() == 0 { continue }
     let sample = day(sits.first().day) + " – " + day(sits.last().endDay)
-    let avail = max-height - height(header-bar(pn, sample, 99, 99)) - gap
+    let single = section-single(pi)
+    let avail = max-height - height(header-bar(pn, sample, 99, 99, single: single)) - gap
     // A card too tall for an image is cut (`cut-card`); every piece is
     // measured with both tags and its label, so it fits wherever it lands.
     let pieces(s) = {
@@ -103,7 +104,7 @@
     if current == none or fresh {
       fresh = false
       if current != none { pages.push(current) }
-      current = (pn: pn, days: (), cards: ())
+      current = (pn: pn, single: single, days: (), cards: ())
       used = 0pt
     }
     for s in sits {
@@ -113,7 +114,7 @@
         let h = height(c)
         if current.cards.len() > 0 and used + gap + h > avail {
           pages.push(current)
-          current = (pn: pn, days: (), cards: ())
+          current = (pn: pn, single: single, days: (), cards: ())
           used = 0pt
           c = item(true)
           h = height(c)
@@ -127,6 +128,6 @@
   if current != none { pages.push(current) }
   for (i, p) in pages.enumerate() {
     if i > 0 { pagebreak() }
-    stack(spacing: gap, header-bar(p.pn, day-span(p.days), i + 1, pages.len()), ..p.cards)
+    stack(spacing: gap, header-bar(p.pn, day-span(p.days), i + 1, pages.len(), single: p.single), ..p.cards)
   }
 }

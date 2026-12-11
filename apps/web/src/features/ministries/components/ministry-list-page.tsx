@@ -12,6 +12,7 @@ import {
   RowViewAction,
 } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -75,6 +76,10 @@ function roleCountLabel(ministry: MinistryRow) {
 }
 
 const REVIEW_TINT = 'bg-amber-50 dark:bg-amber-950/30';
+function ReviewBadge() {
+  return <Badge variant="outline">{m.ministries_filter_review()}</Badge>;
+}
+
 /** The row-actions standard: the eye opens the workspace; a needs-review row adds Revisar in the ⋯ menu. */
 function MinistryAction({ needsReview, id, name }: MinistryRow) {
   return (
@@ -273,7 +278,12 @@ export function MinistryListPage({
               renderCell={({ item, column }) => {
                 switch (column.id) {
                   case 'name':
-                    return item.name;
+                    return (
+                      <span className="flex items-center gap-2">
+                        {item.name}
+                        {item.needsReview ? <ReviewBadge /> : null}
+                      </span>
+                    );
                   case 'sectors':
                     return item.sectorCount;
                   case 'roles':
@@ -290,7 +300,10 @@ export function MinistryListPage({
                   )}
                 >
                   <div className="min-w-0 flex-1 basis-40 space-y-0.5">
-                    <p className="break-words font-medium">{item.name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="break-words font-medium">{item.name}</p>
+                      {item.needsReview ? <ReviewBadge /> : null}
+                    </div>
                     <p className="text-muted-foreground text-xs">
                       {item.sectorCount === 0
                         ? m.ministries_no_sectors()

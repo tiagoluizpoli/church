@@ -638,7 +638,7 @@
   "ministries_filters_label": "Filtros de ministérios",
   "ministries_filter_status": "Situação",
   "ministries_filter_all": "Todas",
-  "ministries_filter_review": "Precisa revisar",
+  "ministries_filter_review": "Precisa de revisão",
   "ministries_review": "Revisar",
   "ministries_review_label": "Revisar a configuração padrão de {name}",
   "ministries_filter_no_sectors": "Sem setores",

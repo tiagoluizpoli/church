@@ -54,6 +54,54 @@ describe('renderComment', () => {
     expect(body).toContain('### Explained (0)');
   });
 
+  test('a journey step is named by journey and step; journeys and coverage are summed up', () => {
+    const body = renderComment({
+      report: reportOf({
+        pass: false,
+        unexplained: [
+          finding({
+            kind: 'journey-step',
+            persona: 'church-owner',
+            viewport: 'desktop',
+            route: '/login',
+            journey: 'sign-out.account-menu',
+            step: { index: 3, name: 'choose Sair' },
+            images: { diff: 'c.png' },
+          }),
+        ],
+        counts: { units: 1, screens: 0, same: 0, journeys: 1, steps: 4 },
+        journeys: {
+          mode: 'affected',
+          selected: [{ id: 'sign-out.account-menu', reasons: ['x'] }],
+        },
+        coverage: {
+          pass: true,
+          strict: false,
+          errors: [],
+          gaps: ['people.b'],
+          counts: {
+            leaves: 3,
+            e2e: 1,
+            harness: 2,
+            journeys: 1,
+            notCompared: 0,
+          },
+        },
+      }),
+      repo: 'o/r',
+      run: 'run1',
+      imageUrl,
+    });
+    expect(body).toContain(
+      '- **journey-step** `journey:sign-out.account-menu` · step 3 “choose Sair” · church-owner · desktop — [diff](',
+    );
+    expect(body).toContain('1 journeys (4 steps)');
+    expect(body).toContain('Journeys (affected): 1 selected.');
+    expect(body).toContain(
+      'Coverage passes: 3 leaves: 1 E2E, 1/2 harness journeys written (1 to go), 0 not compared; 0 errors, gaps reported only.',
+    );
+  });
+
   test('an unexplained difference fails and links its three images', () => {
     const body = renderComment({
       report: reportOf({ pass: false, unexplained: [finding()] }),

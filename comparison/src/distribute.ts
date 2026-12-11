@@ -196,7 +196,11 @@ export function sshHost({
 
 export interface DistributeInput {
   plan: RunPlan;
-  units: Unit[];
+  /**
+   * The run's units, or a function that plans them once this PC's sides are
+   * prepared (the journeys lane reads the branch's worktree to choose).
+   */
+  units: Unit[] | (() => Promise<Unit[]>);
   serverUrl: string;
   hosts?: HostConfig[];
   journeyLimit?: number;
@@ -228,8 +232,10 @@ export async function distributeRun(input: DistributeInput) {
     body: async () => {
       await local.adapter.prepare();
       local.adapter.prepare = async () => {};
+      const units =
+        typeof input.units === 'function' ? await input.units() : input.units;
       return runQueue({
-        units: input.units,
+        units,
         hosts: [local, ...remote],
         journeyLimit: input.journeyLimit,
         log: input.log,

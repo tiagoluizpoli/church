@@ -1,5 +1,6 @@
-import type { Finding } from '@/decision';
+import { type Finding, whereOf } from '@/decision';
 import type { Report } from '@/report';
+import { countsLine, coverageSection, journeysSection } from '@/report-text';
 
 /**
  * The PR comment a run posts (#1565): one comment per PR, found again by this
@@ -29,7 +30,7 @@ function commitLink(repo: string, commit: string | null) {
 }
 
 function line(finding: Finding, input: CommentInput) {
-  const where = `\`${finding.route}\` · ${finding.persona} · ${finding.viewport}`;
+  const where = whereOf(finding);
   const why = finding.explainedBy
     ? ` — ${finding.explainedBy.change} (${finding.explainedBy.child}, \`${finding.explainedBy.key}\`)`
     : '';
@@ -84,8 +85,10 @@ export function renderComment(input: CommentInput): string {
     '',
     `Commit checked: ${commitLink(input.repo, report.commit)} against \`modules-baseline\` (run \`${input.run}\`).`,
     '',
-    `${report.counts.units} units, ${report.counts.screens} screens compared, ${report.counts.same} the same; ${report.unexplained.length} unexplained, ${report.explained.length} explained.`,
+    countsLine(report),
     ...(report.invalid ? ['', `**Invalid:** ${report.invalid}`] : []),
+    ...journeysSection(report),
+    ...coverageSection(report),
     '',
   ];
   const tail = [

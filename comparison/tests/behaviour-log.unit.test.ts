@@ -162,3 +162,40 @@ describe('explain', () => {
     ).toBeUndefined();
   });
 });
+
+describe('explain, journeys', () => {
+  const log = parseBehaviourLog(
+    logWith([
+      '| Sign-out moved | #1601 | no other way ([spec](https://x)) | `journey:sign-out.account-menu` |',
+      '| People reworked | #1602 | owner decided ([ok](https://x)) | `journey:browse-people.*` |',
+    ]),
+  );
+
+  test('a journey key explains that journey only', () => {
+    expect(
+      explain(log, { kind: 'journey', id: 'sign-out.account-menu' })?.entry
+        .child,
+    ).toBe('#1601');
+    expect(
+      explain(log, { kind: 'journey', id: 'sign-out.church-lobby' }),
+    ).toBeUndefined();
+  });
+
+  test('`*` in a journey key stands for any part of the id', () => {
+    expect(
+      explain(log, { kind: 'journey', id: 'browse-people.admin.ministry' })?.key
+        .text,
+    ).toBe('journey:browse-people.*');
+  });
+
+  test('a journey key never explains a screen', () => {
+    expect(
+      explain(log, {
+        kind: 'screen',
+        route: '/app/people',
+        persona: '*',
+        viewport: 'desktop',
+      }),
+    ).toBeUndefined();
+  });
+});

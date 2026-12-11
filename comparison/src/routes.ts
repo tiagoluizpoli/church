@@ -1,5 +1,8 @@
 import type { LogEntry } from '@/behaviour-log';
 
+/** Each side's route tree, relative to its worktree. */
+export const ROUTE_TREE = 'apps/web/src/routeTree.gen.ts';
+
 /**
  * The route list comes from each side's own route tree
  * (`apps/web/src/routeTree.gen.ts`): the `FileRoutesByTo` interface names every
@@ -61,4 +64,33 @@ export function planRoutes({
     .filter((route) => !paired.has(route))
     .map((route): PlannedRoute => ({ route, baseline: route, branch: null }));
   return [...planned, ...baselineOnly];
+}
+
+/**
+ * Each route's file, from the same route tree: `FileRoutesByTo` names the
+ * route's const (`XRoute`, or `XRouteWithChildren`), whose `XRouteImport`
+ * import names the file. Paths are relative to the repository root and carry
+ * no extension (`apps/web/src/routes/app/select-church`).
+ */
+export function parseRouteFiles(source: string): Map<string, string> {
+  const block = /export interface FileRoutesByTo \{([^}]*)\}/.exec(source);
+  if (!block) throw new Error('route tree: no FileRoutesByTo interface');
+  const imports = new Map(
+    [
+      ...source.matchAll(
+        /^import \{ Route as (\w+)Import \} from '\.\/([^']+)'/gm,
+      ),
+    ].map((match) => [
+      match[1] as string,
+      `apps/web/src/${match[2] as string}`,
+    ]),
+  );
+  const files = new Map<string, string>();
+  for (const match of (block[1] as string).matchAll(
+    /^\s*'([^']+)': typeof (\w+?)(?:WithChildren)?$/gm,
+  )) {
+    const file = imports.get(match[2] as string);
+    if (file) files.set(match[1] as string, file);
+  }
+  return files;
 }

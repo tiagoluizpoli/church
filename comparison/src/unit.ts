@@ -1,7 +1,7 @@
 /**
- * The unit the screens lane distributes (seam: one persona × viewport), as
- * `run-unit.ts` writes it to `<out>/unit.json`. Image paths are relative to
- * the unit's directory.
+ * The units a run distributes, as `run-unit.ts` writes them to
+ * `<out>/unit.json`: one persona × viewport on the screens lane, one journey
+ * on the journeys lane. Image paths are relative to the unit's directory.
  */
 
 /** The time zone every page renders in, and the one render days are counted in. */
@@ -36,10 +36,45 @@ export interface RenderedOn {
   end: string;
 }
 
-export interface Unit {
+export interface ScreensUnit {
   lane: 'screens';
   persona: string;
   viewport: Viewport;
   results: RouteResult[];
   renderedOn: RenderedOn;
 }
+
+/**
+ * `same`/`diff`: both sides ran the step and their screens were compared.
+ * `failed`: the step threw on one side or both; the journey stops there.
+ */
+export type StepStatus = 'same' | 'diff' | 'failed';
+
+export interface StepResult {
+  /** 1-based, in the journey's order. */
+  index: number;
+  name: string;
+  status: StepStatus;
+  /** The page's path after the step on each side; null when it never ran there. */
+  baselineUrl: string | null;
+  branchUrl: string | null;
+  /** For `failed`: the sides it failed on. */
+  failedOn?: ('baseline' | 'branch')[];
+  error?: string;
+  images?: Partial<RouteImages>;
+}
+
+/** One harness journey (#1564): its steps, run on both sides and compared after each. */
+export interface JourneyUnit {
+  lane: 'journey';
+  /** The inventory leaf id the journey covers. */
+  journey: string;
+  persona: string;
+  viewport: Viewport;
+  steps: StepResult[];
+  /** How many steps the script has; fewer results mean it stopped early. */
+  stepCount: number;
+  renderedOn: RenderedOn;
+}
+
+export type Unit = ScreensUnit | JourneyUnit;

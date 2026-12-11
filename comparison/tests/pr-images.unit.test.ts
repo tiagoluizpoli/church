@@ -29,6 +29,25 @@ describe('imageTarget', () => {
   });
 });
 
+describe('imageTarget, journeys', () => {
+  test('keeps one folder per journey, one file per step and side', () => {
+    expect(
+      imageTarget({
+        pr: 7,
+        commit: '0123456789abcdef',
+        finding: {
+          persona: 'church-owner',
+          viewport: 'desktop',
+          route: '/login',
+          journey: 'sign-out.account-menu',
+          step: { index: 3, name: 'choose Sair' },
+        },
+        side: 'branch',
+      }),
+    ).toBe('pr-7/0123456789ab/journeys/sign-out.account-menu/03.branch.png');
+  });
+});
+
 describe('imageUrl', () => {
   test('points at the raw file on the images branch, which GitHub renders', () => {
     expect(

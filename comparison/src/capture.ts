@@ -204,21 +204,64 @@ export async function capture(
 ): Promise<Capture> {
   const page = await context.newPage();
   try {
-    const { width, height } = VIEWPORTS[viewport];
     await page.goto(url, {
       waitUntil: 'load',
       timeout: NAVIGATION_TIMEOUT_MS,
     });
+    return await captureSettled({ page, viewport });
+  } finally {
+    await page.close();
+  }
+}
+
+export interface CaptureSettledInput {
+  page: Page;
+  viewport: Viewport;
+  /**
+   * For a journey's step: the page may still be changing screens, so the
+   * content's height is measured until two readings agree, and the viewport
+   * goes back to its own size afterwards, for the next step.
+   */
+  journeyStep?: boolean;
+}
+
+/** The overflow once two readings a settle interval apart agree. */
+async function steadyOverflow(page: Page): Promise<number> {
+  let extra = await page.evaluate(overflowHeight);
+  for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
+    await page.waitForTimeout(SETTLE_INTERVAL_MS);
     await settle(page);
-    const extra = await page.evaluate(overflowHeight);
-    if (extra > 0) {
-      await page.setViewportSize({
-        width,
-        height: Math.min(height + extra, MAX_HEIGHT),
-      });
-      await settle(page);
-    }
-    const host = new URL(url).host;
+    const again = await page.evaluate(overflowHeight);
+    if (again === extra) return extra;
+    extra = again;
+  }
+  return extra;
+}
+
+/**
+ * The page as it is now: waits for it to settle, grows the viewport to the
+ * content, and takes screenshots until two in a row are identical. The
+ * journeys lane (#1564) captures after every step this way.
+ */
+export async function captureSettled({
+  page,
+  viewport,
+  journeyStep = false,
+}: CaptureSettledInput): Promise<Capture> {
+  const { width, height } = VIEWPORTS[viewport];
+  await settle(page);
+  const extra = journeyStep
+    ? await steadyOverflow(page)
+    : await page.evaluate(overflowHeight);
+  if (extra > 0) {
+    await page.setViewportSize({
+      width,
+      height: Math.min(height + extra, MAX_HEIGHT),
+    });
+    await settle(page);
+  }
+  try {
+    const host = new URL(page.url()).host;
     let previous = await screenshot(page, host);
     for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
       await page.waitForTimeout(SETTLE_INTERVAL_MS);
@@ -230,6 +273,8 @@ export async function capture(
     }
     return { image: previous, finalUrl: page.url(), stable: false };
   } finally {
-    await page.close();
+    if (journeyStep && extra > 0) {
+      await page.setViewportSize({ width, height });
+    }
   }
 }

@@ -1,29 +1,40 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { BASELINE_TAG, runPath } from '@/baseline';
+import { BASELINE_TAG, runPath, sideWorktree } from '@/baseline';
 import { VIEWPORTS } from '@/capture';
+import { coverageFor, coverageSummary, GAPS_FAIL_BY_DEFAULT } from '@/coverage';
 import { newRunId, sharedServerUrl } from '@/databases';
 import { distributeRun } from '@/distribute';
 import { HOSTS } from '@/hosts';
+import { planJourneys, type Selection } from '@/journey-selection';
 import type { Unit } from '@/queue';
-import { writeReport } from '@/report';
-import { BEHAVIOUR_LOG, ROUTE_TREE } from '@/run-unit';
+import { type Lane, writeReport } from '@/report';
+import { ROUTE_TREE } from '@/routes';
+import { BEHAVIOUR_LOG } from '@/run-unit';
 import { screensPersonas } from '@/screens-personas';
 import { readSide, renderDay } from '@/side';
 
 /**
- * The screens lane, spread over the machines (#1561, #1562):
+ * A comparison run, spread over the machines (#1561, #1562, #1564):
  *
- *   bun comparison/src/run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab]
+ *   bun comparison/src/run.ts --ref <commit> [--anchor YYYY-MM-DD]
+ *     [--hosts pc,laptop,homelab] [--lanes screens,journeys]
+ *     [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage]
  *
  * Every machine checks the harness out at this checkout's HEAD (so it must be
- * pushed), prepares `modules-baseline` and the commit, and takes persona ×
- * viewport units from the queue (`src/distribute.ts`). Results come back to
+ * pushed), prepares `modules-baseline` and the commit, and takes units from
+ * the queue (`src/distribute.ts`): persona × viewport units on the screens
+ * lane first, then one unit per journey. Journeys: every registered one (full
+ * mode), only those the commit's changes since `--base` affect
+ * (`src/journey-selection.ts`), or the ones named. The coverage check runs
+ * with the journeys lane. Results come back to
  * `~/.cache/church-comparison/runs/<run>` here, where the one report is
  * written. Sides, locks and the run's databases are released at the end, also
  * on failure. Exits 0 only when the report passes.
  */
+
+const LANES: Lane[] = ['screens', 'journeys'];
 
 function git(...args: string[]) {
   const result = Bun.spawnSync(['git', ...args]);
@@ -38,14 +49,25 @@ async function main() {
       ref: { type: 'string' },
       anchor: { type: 'string' },
       hosts: { type: 'string' },
+      lanes: { type: 'string' },
+      base: { type: 'string' },
+      journey: { type: 'string', multiple: true },
+      'strict-coverage': { type: 'boolean' },
+      'no-strict-coverage': { type: 'boolean' },
     },
   });
-  if (!values.ref) {
+  const lanes = (values.lanes?.split(',') ?? LANES) as Lane[];
+  if (!values.ref || lanes.some((lane) => !LANES.includes(lane))) {
     console.error(
-      'usage: run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab]',
+      'usage: run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab] [--lanes screens,journeys] [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage]',
     );
     process.exit(2);
   }
+  const strictCoverage = values['strict-coverage']
+    ? true
+    : values['no-strict-coverage']
+      ? false
+      : GAPS_FAIL_BY_DEFAULT;
   const harnessRef = git('rev-parse', 'HEAD');
   // The other machines fetch the harness from origin.
   if (!git('branch', '-r', '--contains', harnessRef)) {
@@ -64,21 +86,73 @@ async function main() {
   console.log(
     `run ${run}: ${BASELINE_TAG} vs ${values.ref}, anchor ${anchor}, on ${hosts.map((h) => h.name).join(', ')}`,
   );
-  const units: Unit[] = screensPersonas()
-    .filter((persona) => persona.kind !== 'pending')
-    .flatMap(({ key }) =>
-      Object.keys(VIEWPORTS).map((viewport) => ({
-        id: `screens-${key}-${viewport}`,
-        kind: 'screens' as const,
-        args: ['--lane', 'screens', '--persona', key, '--viewport', viewport],
-      })),
+  const screensUnits: Unit[] = lanes.includes('screens')
+    ? screensPersonas()
+        .filter((persona) => persona.kind !== 'pending')
+        .flatMap(({ key }) =>
+          Object.keys(VIEWPORTS).map((viewport) => ({
+            id: `screens-${key}-${viewport}`,
+            kind: 'screens' as const,
+            args: [
+              '--lane',
+              'screens',
+              '--persona',
+              key,
+              '--viewport',
+              viewport,
+            ],
+          })),
+        )
+    : [];
+  const branchRef = git('rev-parse', `${values.ref}^{commit}`);
+  let journeys: Selection | undefined;
+  // Planned once this PC's branch worktree exists: affected mode reads it.
+  const units = async (): Promise<Unit[]> => {
+    if (!lanes.includes('journeys')) return screensUnits;
+    journeys = await planJourneys({
+      ids: values.journey,
+      base: values.base,
+      commit: branchRef,
+      baselineWorktree: path.join(
+        homedir(),
+        sideWorktree({ side: 'baseline', run }),
+      ),
+      branchWorktree: path.join(
+        homedir(),
+        sideWorktree({ side: 'branch', run }),
+      ),
+    });
+    const fallback = journeys.fallback
+      ? ` (every journey: ${journeys.fallback})`
+      : '';
+    console.log(
+      `journeys ${journeys.mode}: ${journeys.selected.length} selected${fallback}`,
     );
+    for (const { id, reasons } of journeys.selected) {
+      console.log(`  ${id}: ${reasons.join('; ')}`);
+    }
+    return [
+      ...screensUnits,
+      ...journeys.selected.map(({ id }, index) => ({
+        id: `journey-${id}`,
+        kind: 'journey' as const,
+        args: [
+          '--lane',
+          'journey',
+          '--journey',
+          id,
+          '--index',
+          String(index + 1),
+        ],
+      })),
+    ];
+  };
   const outcome = await distributeRun({
     plan: {
       run,
       harnessRef,
       baselineRef: git('rev-parse', `${BASELINE_TAG}^{commit}`),
-      branchRef: git('rev-parse', `${values.ref}^{commit}`),
+      branchRef,
       anchor,
       clones: {},
     },
@@ -97,16 +171,27 @@ async function main() {
   for (const { unit, host, error } of failed)
     console.error(`unit ${unit} failed on ${host}: ${error}`);
   const branch = readSide(path.join(out, 'branch', 'side.json'));
+  // The named E2E tests must still exist on the branch.
+  const coverage = lanes.includes('journeys')
+    ? coverageFor({
+        webDir: path.join(branch.worktree, 'apps', 'web'),
+        strict: strictCoverage,
+      })
+    : undefined;
+  if (coverage) console.log(`coverage: ${coverageSummary(coverage)}`);
   const report = await writeReport({
     unitDirs: [path.join(out, 'units')],
     logFile: path.join(branch.worktree, BEHAVIOUR_LOG),
     routesFile: path.join(branch.worktree, ROUTE_TREE),
     out: path.join(out, 'report'),
     commit: branch.commit,
+    lanes,
+    ...(journeys ? { journeys } : {}),
+    ...(coverage ? { coverage } : {}),
   });
   const minutes = ((performance.now() - started) / 60_000).toFixed(1);
   console.log(
-    `run ${run}: ${report.invalid ? 'INVALID' : report.pass ? 'PASS' : 'FAIL'} — ${report.counts.units} units, ${report.counts.screens} screens, ${report.unexplained.length} unexplained, ${report.explained.length} explained, ${minutes} min; ${path.join(out, 'report', 'report.md')}`,
+    `run ${run}: ${report.invalid ? 'INVALID' : report.pass ? 'PASS' : 'FAIL'} — ${report.counts.units} units, ${report.counts.screens} screens, ${report.counts.steps ?? 0} journey steps, ${report.unexplained.length} unexplained, ${report.explained.length} explained, ${minutes} min; ${path.join(out, 'report', 'report.md')}`,
   );
   process.exit(report.pass ? 0 : 1);
 }

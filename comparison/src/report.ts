@@ -8,7 +8,16 @@ import {
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { VIEWPORTS } from '@/capture';
-import { type Decision, decide, type Finding } from '@/decision';
+import type { Coverage } from '@/coverage';
+import {
+  type Decision,
+  decide,
+  type Finding,
+  unitHolds,
+  whereOf,
+} from '@/decision';
+import type { Selection } from '@/journey-selection';
+import { countsLine, coverageSection, journeysSection } from '@/report-text';
 import { parseRouteTree } from '@/routes';
 import { readLog } from '@/run-unit';
 import { screensPersonas } from '@/screens-personas';
@@ -22,7 +31,9 @@ import type { Unit } from '@/unit';
  *
  * Each `--units` is a unit directory (holding unit.json) or a folder of them.
  * Applies the log and the route-tree coverage rule and writes report.json
- * {pass, commit, explained, unexplained, invalid?, pending, counts} and report.md.
+ * {pass, commit, explained, unexplained, invalid?, pending, counts, journeys?,
+ * coverage?} and report.md. Journeys' findings are listed per step; the
+ * inventory coverage check (#1564) fails the run on its errors.
  */
 
 interface LoadedUnit {
@@ -52,8 +63,19 @@ export function loadUnits(dirs: string[]): LoadedUnit[] {
 export interface Report extends Decision {
   commit: string | null;
   pending: string[];
-  counts: { units: number; screens: number; same: number };
+  counts: {
+    units: number;
+    screens: number;
+    same: number;
+    journeys?: number;
+    steps?: number;
+  };
+  /** Which journeys ran and why; absent when the journeys lane did not run. */
+  journeys?: Selection;
+  coverage?: Coverage;
 }
+
+export type Lane = 'screens' | 'journeys';
 
 function imagesOf(finding: Finding, unitDir: string | undefined, out: string) {
   if (!finding.images || !unitDir) return '';
@@ -72,7 +94,7 @@ function line(
   dirOf: (finding: Finding) => string | undefined,
   out: string,
 ) {
-  const where = `\`${finding.route}\` · ${finding.persona} · ${finding.viewport}`;
+  const where = whereOf(finding);
   const why = finding.explainedBy
     ? ` — ${finding.explainedBy.change} (${finding.explainedBy.child}, \`${finding.explainedBy.key}\`)`
     : '';
@@ -88,12 +110,14 @@ export function renderMarkdown(
 ): string {
   const verdict = report.invalid ? 'INVALID' : report.pass ? 'PASS' : 'FAIL';
   return [
-    `# Screens comparison: ${verdict}`,
+    `# Comparison: ${verdict}`,
     '',
     `Commit: ${report.commit ?? 'unknown'}`,
     '',
-    `${report.counts.units} units, ${report.counts.screens} screens compared, ${report.counts.same} the same; ${report.unexplained.length} unexplained, ${report.explained.length} explained.`,
+    countsLine(report),
     ...(report.invalid ? ['', `**Invalid:** ${report.invalid}`] : []),
+    ...journeysSection(report),
+    ...coverageSection(report),
     '',
     '## Unexplained',
     '',
@@ -122,23 +146,40 @@ export interface WriteReportInput {
   routesFile: string;
   out: string;
   commit: string | null;
+  /** The lanes the run ran; each lane's expected units must be there. */
+  lanes?: Lane[];
+  journeys?: Selection;
+  coverage?: Coverage;
 }
 
 export function writeReport(input: WriteReportInput): Report {
   const loaded = loadUnits(input.unitDirs);
+  const lanes = input.lanes ?? ['screens'];
   const personas = screensPersonas();
   const runnable = personas.filter((persona) => persona.kind !== 'pending');
+  const units = loaded.map(({ unit }) => unit);
   const decision = decide({
-    units: loaded.map(({ unit }) => unit),
+    units,
     routes: parseRouteTree(readFileSync(input.routesFile, 'utf8')),
     log: readLog(input.logFile),
-    expected: runnable.flatMap(({ key }) =>
-      Object.keys(VIEWPORTS).map((viewport) => ({ persona: key, viewport })),
-    ),
+    expected: lanes.includes('screens')
+      ? runnable.flatMap(({ key }) =>
+          Object.keys(VIEWPORTS).map((viewport) => ({
+            persona: key,
+            viewport,
+          })),
+        )
+      : [],
+    expectedJourneys: input.journeys?.selected.map(({ id }) => id) ?? [],
   });
-  const results = loaded.flatMap(({ unit }) => unit.results);
+  const results = units.flatMap((unit) =>
+    unit.lane === 'screens' ? unit.results : [],
+  );
+  const journeyUnits = units.filter((unit) => unit.lane === 'journey');
+  const coverageFails = input.coverage ? !input.coverage.pass : false;
   const report: Report = {
     ...decision,
+    pass: decision.pass && !coverageFails,
     commit: input.commit,
     pending: personas.flatMap((persona) =>
       persona.kind === 'pending' ? [persona.reason] : [],
@@ -147,13 +188,21 @@ export function writeReport(input: WriteReportInput): Report {
       units: loaded.length,
       screens: results.length,
       same: results.filter((result) => result.status === 'same').length,
+      ...(lanes.includes('journeys')
+        ? {
+            journeys: journeyUnits.length,
+            steps: journeyUnits.reduce(
+              (sum, unit) => sum + unit.steps.length,
+              0,
+            ),
+          }
+        : {}),
     },
+    ...(input.journeys ? { journeys: input.journeys } : {}),
+    ...(input.coverage ? { coverage: input.coverage } : {}),
   };
   const dirOf = (finding: Finding) =>
-    loaded.find(
-      ({ unit }) =>
-        unit.persona === finding.persona && unit.viewport === finding.viewport,
-    )?.dir;
+    loaded.find(({ unit }) => unitHolds(unit, finding))?.dir;
   mkdirSync(input.out, { recursive: true });
   writeFileSync(
     path.join(input.out, 'report.json'),

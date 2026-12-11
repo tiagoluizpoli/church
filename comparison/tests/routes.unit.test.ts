@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { parseBehaviourLog } from '@/behaviour-log';
-import { parseRouteTree, planRoutes } from '@/routes';
+import { parseRouteFiles, parseRouteTree, planRoutes } from '@/routes';
 
 // The shape `@tanstack/router-plugin` writes to `routeTree.gen.ts`.
 const ROUTE_TREE = `
@@ -109,5 +109,25 @@ describe('planRoutes', () => {
     ).toEqual([
       { route: '/app/billing', baseline: null, branch: '/app/billing' },
     ]);
+  });
+});
+
+describe('parseRouteFiles', () => {
+  test("names each reachable route's file, through its const and import", () => {
+    const source = `import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppActiveChurchIndexRouteImport } from './routes/app/_active-church/index'
+import { Route as AppPeopleRouteImport } from './routes/app/people'
+export interface FileRoutesByTo {
+  '/app': typeof AppActiveChurchIndexRoute
+  '/login': typeof LoginRoute
+  '/app/people': typeof AppPeopleRouteWithChildren
+  '/app/people/$memberId': typeof AppPeopleMemberIdRoute
+}
+`;
+    expect(Object.fromEntries(parseRouteFiles(source))).toEqual({
+      '/app': 'apps/web/src/routes/app/_active-church/index',
+      '/login': 'apps/web/src/routes/login',
+      '/app/people': 'apps/web/src/routes/app/people',
+    });
   });
 });

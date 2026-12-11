@@ -19,11 +19,12 @@ export function gh(
 export interface PullRequest {
   state: 'OPEN' | 'CLOSED' | 'MERGED';
   headRefOid: string;
+  baseRefName: string;
 }
 
 export function viewPr(pr: number): PullRequest {
   return JSON.parse(
-    gh(['pr', 'view', String(pr), '--json', 'state,headRefOid']),
+    gh(['pr', 'view', String(pr), '--json', 'state,headRefOid,baseRefName']),
   ) as PullRequest;
 }
 

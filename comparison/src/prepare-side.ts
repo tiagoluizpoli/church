@@ -236,14 +236,7 @@ function healthUrls(env: SideEnv) {
 }
 
 async function waitUntilServed(env: SideEnv) {
-  const deadline = performance.now() + HEALTH_TIMEOUT_MS;
-  for (const url of healthUrls(env)) {
-    while (!(await answers(url))) {
-      if (performance.now() > deadline)
-        throw new Error(`${url} never answered`);
-      await Bun.sleep(1_000);
-    }
-  }
+  for (const url of healthUrls(env)) await waitUntilAnswers(url);
 }
 
 function alive(pid: number): boolean {
@@ -274,14 +267,22 @@ function startDetached(
   return child.pid;
 }
 
-function serve(
-  worktree: string,
-  out: string,
-  env: SideEnv,
-  databaseUrlValue: string,
-): number[] {
-  const common = { TZ: RENDER_TIME_ZONE };
-  const server = startDetached(
+export interface StartServerInput {
+  worktree: string;
+  log: string;
+  databaseUrl: string;
+  /** Another port than the worktree's own (a journey's server, #1564). */
+  port?: number;
+}
+
+/** Starts the side's API from source against a database; returns its group leader. */
+export function startServer({
+  worktree,
+  log,
+  databaseUrl: databaseUrlValue,
+  port,
+}: StartServerInput): number {
+  return startDetached(
     [
       'bunx',
       'varlock',
@@ -295,14 +296,37 @@ function serve(
       'src/main/server.ts',
     ],
     path.join(worktree, 'apps/server'),
-    path.join(out, 'server.log'),
+    log,
     {
-      ...common,
+      TZ: RENDER_TIME_ZONE,
       CHURCH_EXEC_PURPOSE: 'development',
       // Varlock never overrides a variable already in the environment.
       DATABASE_URL: databaseUrlValue,
+      ...(port ? { PORT: String(port) } : {}),
     },
   );
+}
+
+/** Waits until a URL answers below 500. */
+export async function waitUntilAnswers(url: string) {
+  const deadline = performance.now() + HEALTH_TIMEOUT_MS;
+  while (!(await answers(url))) {
+    if (performance.now() > deadline) throw new Error(`${url} never answered`);
+    await Bun.sleep(1_000);
+  }
+}
+
+function serve(
+  worktree: string,
+  out: string,
+  env: SideEnv,
+  databaseUrlValue: string,
+): number[] {
+  const server = startServer({
+    worktree,
+    log: path.join(out, 'server.log'),
+    databaseUrl: databaseUrlValue,
+  });
   const web = startDetached(
     [
       'bun',
@@ -315,7 +339,7 @@ function serve(
     ],
     path.join(worktree, 'apps/web'),
     path.join(out, 'web.log'),
-    common,
+    { TZ: RENDER_TIME_ZONE },
   );
   return [server, web];
 }

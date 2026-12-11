@@ -13,29 +13,39 @@ import {
 } from '@/capture';
 import { databaseUrl, sharedServerUrl } from '@/databases';
 import { type Entities, fillRoute, resolveEntities } from '@/params';
-import { type PlannedRoute, parseRouteTree, planRoutes } from '@/routes';
+import {
+  type PlannedRoute,
+  parseRouteTree,
+  planRoutes,
+  ROUTE_TREE,
+} from '@/routes';
+import { runJourney } from '@/run-journey';
 import {
   type ScreensPersona,
   screensPersonas,
   seedPassword,
 } from '@/screens-personas';
 import { readSide, renderDay, type SideInfo } from '@/side';
-import type { RouteResult, Unit, Viewport } from '@/unit';
+import type { RouteResult, ScreensUnit, Viewport } from '@/unit';
 
 /**
- * One screens-lane unit (seam): every route for one persona at one viewport,
- * rendered on both sides and compared.
+ * One unit (seam). On the screens lane: every route for one persona at one
+ * viewport, rendered on both sides and compared.
  *
  *   bun comparison/src/run-unit.ts --lane screens --persona <key>
  *     --viewport <desktop|phone> --baseline <side.json> --branch <side.json>
  *     --out <dir> [--log <file>] [--routes <routeTree.gen.ts>]
  *     [--baseline-routes <routeTree.gen.ts>] [--keep]
  *
+ * On the journeys lane: one harness journey (`src/run-journey.ts`).
+ *
+ *   bun comparison/src/run-unit.ts --lane journey --journey <leaf id>
+ *     --index <n> --baseline <side.json> --branch <side.json> --out <dir> [--keep]
+ *
  * The behaviour log and both route trees default to the sides' worktrees.
  * Writes `<out>/unit.json`; PNGs only for routes that differ (all with --keep).
  */
 
-export const ROUTE_TREE = 'apps/web/src/routeTree.gen.ts';
 export const BEHAVIOUR_LOG = 'docs/modules-behaviour-changes.md';
 
 /** The branch's log; a side that predates it (the baseline itself) logs nothing. */
@@ -194,7 +204,7 @@ export interface RunUnitInput {
   keep?: boolean;
 }
 
-export async function runUnit(input: RunUnitInput): Promise<Unit> {
+export async function runUnit(input: RunUnitInput): Promise<ScreensUnit> {
   const persona = screensPersonas().find(({ key }) => key === input.persona);
   if (!persona) throw new Error(`unknown persona "${input.persona}"`);
   if (persona.kind === 'pending') throw new Error(persona.reason);
@@ -244,7 +254,7 @@ export async function runUnit(input: RunUnitInput): Promise<Unit> {
   } finally {
     await browser.close();
   }
-  const unit: Unit = {
+  const unit: ScreensUnit = {
     lane: 'screens',
     persona: input.persona,
     viewport: input.viewport,
@@ -258,12 +268,45 @@ export async function runUnit(input: RunUnitInput): Promise<Unit> {
   return unit;
 }
 
+async function journeyMain(
+  values: Record<string, string | boolean | undefined>,
+) {
+  const index = Number(values.index);
+  if (
+    typeof values.journey !== 'string' ||
+    !Number.isInteger(index) ||
+    index < 1 ||
+    typeof values.baseline !== 'string' ||
+    typeof values.branch !== 'string' ||
+    typeof values.out !== 'string'
+  ) {
+    console.error(
+      'usage: run-unit.ts --lane journey --journey <leaf id> --index <n> --baseline <side.json> --branch <side.json> --out <dir> [--keep]',
+    );
+    process.exit(2);
+  }
+  const unit = await runJourney({
+    id: values.journey,
+    index,
+    baseline: readSide(values.baseline),
+    branch: readSide(values.branch),
+    out: path.resolve(values.out),
+    keep: values.keep === true,
+  });
+  const counts = Object.groupBy(unit.steps, (step) => step.status);
+  console.log(
+    `run-unit journey ${unit.journey}: ${unit.steps.length}/${unit.stepCount} steps, ${counts.same?.length ?? 0} same, ${counts.diff?.length ?? 0} diff, ${counts.failed?.length ?? 0} failed`,
+  );
+}
+
 if (import.meta.main) {
   const { values } = parseArgs({
     options: {
       lane: { type: 'string' },
       persona: { type: 'string' },
       viewport: { type: 'string' },
+      journey: { type: 'string' },
+      index: { type: 'string' },
       baseline: { type: 'string' },
       branch: { type: 'string' },
       out: { type: 'string' },
@@ -273,6 +316,10 @@ if (import.meta.main) {
       keep: { type: 'boolean' },
     },
   });
+  if (values.lane === 'journey') {
+    await journeyMain(values);
+    process.exit(0);
+  }
   const viewport = values.viewport;
   if (
     values.lane !== 'screens' ||

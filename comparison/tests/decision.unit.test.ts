@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseBehaviourLog } from '@/behaviour-log';
 import { decide } from '@/decision';
-import type { RouteResult, Unit } from '@/unit';
+import type { JourneyUnit, RouteResult, ScreensUnit, StepResult } from '@/unit';
 
 function logWith(rows: string[]) {
   return parseBehaviourLog(
@@ -24,7 +24,10 @@ function same(route: string): RouteResult {
   };
 }
 
-function unitOf(results: RouteResult[], overrides: Partial<Unit> = {}): Unit {
+function unitOf(
+  results: RouteResult[],
+  overrides: Partial<ScreensUnit> = {},
+): ScreensUnit {
   return {
     lane: 'screens',
     persona: 'volunteer',
@@ -268,5 +271,122 @@ describe('decide', () => {
         route: '*',
       },
     ]);
+  });
+});
+
+function journeyOf(steps: StepResult[], stepCount = steps.length): JourneyUnit {
+  return {
+    lane: 'journey',
+    journey: 'sign-out.account-menu',
+    persona: 'church-owner',
+    viewport: 'desktop',
+    steps,
+    stepCount,
+    renderedOn: { start: '2026-12-10', end: '2026-12-10' },
+  };
+}
+
+function step(index: number, overrides: Partial<StepResult> = {}): StepResult {
+  return {
+    index,
+    name: `step ${index}`,
+    status: 'same',
+    baselineUrl: '/app',
+    branchUrl: '/app',
+    ...overrides,
+  };
+}
+
+describe('decide, journeys', () => {
+  test('a journey whose steps all look the same passes', () => {
+    expect(
+      decide({
+        units: [journeyOf([step(1), step(2)])],
+        routes: [],
+        log: [],
+        expectedJourneys: ['sign-out.account-menu'],
+      }),
+    ).toEqual({ pass: true, explained: [], unexplained: [] });
+  });
+
+  test('a differing step fails, named by journey and step, unless the log explains it', () => {
+    const units = [
+      journeyOf([step(1), step(2, { status: 'diff', branchUrl: '/login' })]),
+    ];
+    const failing = decide({ units, routes: [], log: [] });
+    expect(failing.pass).toBe(false);
+    expect(failing.unexplained).toEqual([
+      {
+        kind: 'journey-step',
+        persona: 'church-owner',
+        viewport: 'desktop',
+        route: '/login',
+        baselineUrl: '/app',
+        branchUrl: '/login',
+        journey: 'sign-out.account-menu',
+        step: { index: 2, name: 'step 2' },
+      },
+    ]);
+    const passing = decide({
+      units,
+      routes: [],
+      log: logWith([
+        '| Sign-out lands elsewhere | #1601 | no other way ([spec](https://x)) | `journey:sign-out.*` |',
+      ]),
+    });
+    expect(passing.pass).toBe(true);
+    expect(passing.explained[0]?.explainedBy?.key).toBe('journey:sign-out.*');
+  });
+
+  test('a step failing on one side is explainable; on both, the script is broken', () => {
+    const log = logWith([
+      '| Sign-out changed | #1601 | no other way ([spec](https://x)) | `journey:sign-out.account-menu` |',
+    ]);
+    const oneSide = decide({
+      units: [
+        journeyOf([step(1, { status: 'failed', failedOn: ['branch'] })], 3),
+      ],
+      routes: [],
+      log,
+    });
+    expect(oneSide.pass).toBe(true);
+    const both = decide({
+      units: [
+        journeyOf(
+          [step(1, { status: 'failed', failedOn: ['baseline', 'branch'] })],
+          3,
+        ),
+      ],
+      routes: [],
+      log,
+    });
+    expect(both.pass).toBe(false);
+    expect(both.unexplained[0]?.kind).toBe('journey-broken');
+  });
+
+  test('a selected journey with no unit fails the run', () => {
+    const decision = decide({
+      units: [],
+      routes: [],
+      log: [],
+      expectedJourneys: ['create-ministry.created'],
+    });
+    expect(decision.pass).toBe(false);
+    expect(decision.unexplained).toEqual([
+      {
+        kind: 'unit-not-run',
+        persona: '*',
+        viewport: '*',
+        route: '*',
+        journey: 'create-ministry.created',
+      },
+    ]);
+  });
+
+  test('journey units are not held to the screens lane’s route list', () => {
+    expect(
+      decide({ units: [journeyOf([step(1)])], routes: ['/login'], log: [] })
+        .pass,
+    ).toBe(true);
   });
 });

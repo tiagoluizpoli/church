@@ -110,10 +110,11 @@ export function parseBehaviourLog(markdown: string): LogEntry[] {
   });
 }
 
-/** A screen that differs, or a route only one side has. */
+/** A screen that differs, a route only one side has, or a journey whose steps differ. */
 export type Difference =
   | { kind: 'screen'; route: string; persona: string; viewport: string }
-  | { kind: 'new' | 'removed'; route: string };
+  | { kind: 'new' | 'removed'; route: string }
+  | { kind: 'journey'; id: string };
 
 export interface Explanation {
   entry: LogEntry;
@@ -137,6 +138,9 @@ function keyExplains(key: LogKey, difference: Difference): boolean {
       matchesPattern(key.persona, difference.persona) &&
       matchesPattern(key.viewport, difference.viewport)
     );
+  }
+  if (difference.kind === 'journey') {
+    return key.kind === 'journey' && matchesPattern(key.id, difference.id);
   }
   return key.kind === difference.kind && key.route === difference.route;
 }

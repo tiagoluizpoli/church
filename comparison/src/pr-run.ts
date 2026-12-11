@@ -5,7 +5,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { now } from '@church/time';
 import { runPath } from '@/baseline';
-import type { Finding } from '@/decision';
+import { type Finding, unitHolds } from '@/decision';
 import { gh, repoName, viewPr } from '@/gh';
 import {
   findOwnComment,
@@ -24,7 +24,8 @@ import { loadUnits, type Report } from '@/report';
  *   bun comparison/src/pr-run.ts --pr <n> [--commit <sha>]
  *
  * Resolves the PR's head commit (or takes `--commit`), cancels the PR's
- * running run if it checks another commit, runs `run.ts --ref <commit>`, puts
+ * running run if it checks another commit, runs `run.ts --ref <commit> --base
+ * origin/<PR base>` (both lanes; affected journeys only), puts
  * the differences' images on the images branch and writes the report into
  * the PR's one marked comment, updated in place. Exits 0 only on a pass.
  */
@@ -74,13 +75,25 @@ function upsertComment(input: { repo: string; pr: number; body: string }) {
   }
 }
 
-/** Runs run.ts, echoing its output, and returns its exit code and run id. */
-async function runHarness(
-  commit: string,
-  onChild: (child: Bun.Subprocess) => void,
-) {
+/**
+ * Runs run.ts, echoing its output, and returns its exit code and run id. The
+ * journeys lane takes only the journeys the PR's changes since its base affect.
+ */
+async function runHarness(input: {
+  commit: string;
+  base: string;
+  onChild: (child: Bun.Subprocess) => void;
+}) {
+  const { commit, base, onChild } = input;
   const child = Bun.spawn(
-    ['bun', path.join(import.meta.dir, 'run.ts'), '--ref', commit],
+    [
+      'bun',
+      path.join(import.meta.dir, 'run.ts'),
+      '--ref',
+      commit,
+      '--base',
+      base,
+    ],
     {
       stdout: 'pipe',
       stderr: 'inherit',
@@ -107,14 +120,11 @@ function commentFor(input: {
   const runDir = path.join(homedir(), runPath({ run: input.run }));
   const units = loadUnits([path.join(runDir, 'units')]);
   const dirOf = (finding: Finding) =>
-    units.find(
-      ({ unit }) =>
-        unit.persona === finding.persona && unit.viewport === finding.viewport,
-    )?.dir;
+    units.find(({ unit }) => unitHolds(unit, finding))?.dir;
   const images: { source: string; target: string }[] = [];
   const targets = new Map<string, string>();
   const keyOf = (finding: Finding, side: ImageSide) =>
-    `${finding.persona}|${finding.viewport}|${finding.route}|${side}`;
+    `${finding.journey ?? ''}|${finding.step?.index ?? ''}|${finding.persona}|${finding.viewport}|${finding.route}|${side}`;
   for (const finding of [
     ...input.report.unexplained,
     ...input.report.explained,
@@ -160,7 +170,9 @@ async function main() {
     process.exit(2);
   }
   const repo = repoName();
-  const commit = values.commit ?? viewPr(pr).headRefOid;
+  const view = viewPr(pr);
+  const commit = values.commit ?? view.headRefOid;
+  const base = `origin/${view.baseRefName}`;
   const claim = await claimRun({ pr, commit, pid: process.pid });
   if (!claim.claimed) {
     console.log(
@@ -199,13 +211,25 @@ async function main() {
         detail: `Started ${now()}.`,
       }),
     });
-    // The commit may exist only on the PR's branch.
-    spawnSync('git', ['fetch', '-q', 'origin', `refs/pull/${pr}/head`], {
-      stdio: 'inherit',
-    });
-    const { code, run } = await runHarness(commit, (spawned) => {
-      child = spawned;
-      if (cancelled) spawned.kill('SIGTERM');
+    // The commit may exist only on the PR's branch; the base names what it changed.
+    spawnSync(
+      'git',
+      [
+        'fetch',
+        '-q',
+        'origin',
+        `refs/pull/${pr}/head`,
+        `+refs/heads/${view.baseRefName}:refs/remotes/${base}`,
+      ],
+      { stdio: 'inherit' },
+    );
+    const { code, run } = await runHarness({
+      commit,
+      base,
+      onChild: (spawned) => {
+        child = spawned;
+        if (cancelled) spawned.kill('SIGTERM');
+      },
     });
     if (cancelled) {
       return finish(

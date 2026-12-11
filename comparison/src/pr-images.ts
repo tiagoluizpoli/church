@@ -16,7 +16,10 @@ import type { ImageSide } from '@/pr-comment';
 
 export const IMAGES_BRANCH = 'comparison-report-images';
 
-type Where = Pick<Finding, 'persona' | 'viewport' | 'route'>;
+type Where = Pick<
+  Finding,
+  'persona' | 'viewport' | 'route' | 'journey' | 'step'
+>;
 
 function slug(route: string) {
   const trimmed = route.replace(/^\/+|\/+$/g, '');
@@ -30,8 +33,13 @@ export function imageTarget(input: {
   finding: Where;
   side: ImageSide;
 }): string {
-  const { persona, viewport, route } = input.finding;
-  return `pr-${input.pr}/${input.commit.slice(0, 12)}/${persona}-${viewport}/${slug(route)}.${input.side}.png`;
+  const { persona, viewport, route, journey, step } = input.finding;
+  const folder = `pr-${input.pr}/${input.commit.slice(0, 12)}`;
+  if (journey) {
+    const index = String(step?.index ?? 0).padStart(2, '0');
+    return `${folder}/journeys/${journey}/${index}.${input.side}.png`;
+  }
+  return `${folder}/${persona}-${viewport}/${slug(route)}.${input.side}.png`;
 }
 
 export function imageUrl(input: { repo: string; target: string }): string {

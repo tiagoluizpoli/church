@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { millisecondsBetween, now, parseInstant } from '@church/time';
+import { millisecondsBetween, parseInstant } from '@church/time';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type {
@@ -8,12 +8,13 @@ import type {
   UndoToastNoticeProps,
 } from './undo-toast.types';
 import { pluralMessage } from '@/shared/utils/plural';
+import { serverNow } from '@/shared/utils/server-clock';
 
 const SECOND_MS = 1000;
 
 function millisecondsLeft(endsAt: string): number {
   const end = parseInstant({ value: endsAt });
-  return Math.max(0, millisecondsBetween({ start: now(), end }));
+  return Math.max(0, millisecondsBetween({ start: serverNow(), end }));
 }
 
 /** Who gets a notice and in how many seconds, counted down from the server's window end. */

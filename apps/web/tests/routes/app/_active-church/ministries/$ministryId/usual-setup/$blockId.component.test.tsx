@@ -248,7 +248,7 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     });
     const list = await screen.findByTestId('data-table-mobile-list');
     expect(
-      within(list).getByRole('link', { name: 'Welcome' }),
+      within(list).getByRole('link', { name: /^Welcome/ }),
     ).toHaveTextContent(m.usual_setup_people_count_other({ count: 2 }));
   });
 
@@ -433,8 +433,10 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     listSectors.mockRejectedValue(new Error('offline'));
     renderEditor(WELCOME_ID);
 
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(m.usual_setup_load_failed())).toBeVisible();
+    // The workspace's own setup-check alert shows too; this one is the editor's.
+    const failed = await screen.findByText(m.usual_setup_load_failed());
+    expect(failed).toBeVisible();
+    expect(failed.closest('[role="alert"]')).not.toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });

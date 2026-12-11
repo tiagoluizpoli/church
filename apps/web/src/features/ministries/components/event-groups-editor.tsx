@@ -15,7 +15,6 @@ import type {
   Mode,
   TemplateAddition,
 } from './event-groups-editor.types';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +47,7 @@ import {
   eventGroupsQueryKey,
   useEventGroups,
 } from '@/features/ministries/ministry-queries';
+import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import type { GetEventGroups200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -84,9 +84,11 @@ export function EventGroupsEditor({
   }
   if (query.isError) {
     return (
-      <Alert variant="destructive">
-        <AlertDescription>{m.event_groups_load_failed()}</AlertDescription>
-      </Alert>
+      <RetryAlert
+        message={m.event_groups_load_failed()}
+        testId="event-groups-load-error"
+        onRetry={() => query.refetch()}
+      />
     );
   }
   return (

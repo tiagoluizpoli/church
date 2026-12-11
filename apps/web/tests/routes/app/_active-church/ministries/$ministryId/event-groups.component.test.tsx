@@ -128,6 +128,19 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     expect(tab).toHaveAttribute('data-status', 'active');
   });
 
+  it('offers "Tentar novamente" when the groups fail to load', async () => {
+    getEventGroups.mockRejectedValueOnce(new Error('offline'));
+    renderTab();
+
+    const alert = await screen.findByTestId('event-groups-load-error');
+    expect(alert).toHaveTextContent(m.event_groups_load_failed());
+    await userEvent.click(
+      within(alert).getByRole('button', { name: m.event_templates_retry() }),
+    );
+
+    expect(await groupNames()).toContain('Domingos');
+  });
+
   it('shows the groups in order with the catch-all fixed last, renamable and not deletable', async () => {
     renderTab();
 

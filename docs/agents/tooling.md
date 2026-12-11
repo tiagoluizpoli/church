@@ -5,6 +5,12 @@ in `package.json` and the `FROM oven/bun:<version>` images of
 `deployment/server.Dockerfile` and `deployment/web.Dockerfile` must name the same
 Bun (`bun run validate:bun-version`, part of `lint` and `validate:affected`).
 
+**Until the modules landing (#1534), `develop` is frozen and `develop-modules`
+is the integration and PR base**: branch from it, open pull requests into it,
+and read `develop` below as `develop-modules` wherever it names the branch work
+merges into. The base fallback, the worktree pre-switch hook and each clone's
+`wt` default branch name it; the landing PR changes them back.
+
 Run commands from the repository root through existing Bun scripts. Do not
 invoke package tools directly: root scripts carry required environment, filters,
 and task ordering.
@@ -662,11 +668,13 @@ applies wins:
 1. an explicit `--base` (the affected and constitution guards);
 2. the branch's `validateBase` git setting;
 3. the CI pull request's base, `origin/$GITHUB_BASE_REF`;
-4. `origin/develop`, since CI compares with it;
-5. local `develop`.
+4. `origin/develop-modules`, since CI compares with it;
+5. local `develop-modules`.
 
-So a stale or unpushed local `develop` never moves the base while
-`origin/develop` exists. CI passes `--base "origin/<base>"` to
+Steps 4 and 5 name `develop-modules` during the modules effort (#1534);
+the landing PR changes them back to `develop`. So a stale or unpushed local
+`develop-modules` never moves the base while `origin/develop-modules`
+exists. CI passes `--base "origin/<base>"` to
 `validate:affected`, and GitHub Actions sets `GITHUB_BASE_REF` on pull
 requests for lint's guards, so both compare with the pull request's base. On a wrapper run the coordinator sets
 `validateBase` when it creates each ticket worktree (nothing infers the
@@ -681,7 +689,7 @@ The dry run's `Base ref:` line shows the choice.
 
 These guards fail closed when the clone lacks the base (#1233). A `--base`,
 `validateBase` setting or CI base that is not a commit here exits 1 instead of
-falling through to `develop`, as does a clone with no base at all and, for the
+falling through to `develop-modules`, as does a clone with no base at all and, for the
 diffs, a base sharing no history with HEAD (a shallow checkout); each message
 names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
@@ -1347,7 +1355,9 @@ On the new machine:
    `~/.bash_profile` when that exists). Then run `mise trust && mise install`
    in the clone.
 4. `gh auth login`.
-5. In the clone: `wt config state default-branch set develop`.
+5. In the clone: `wt config state default-branch set develop-modules`
+   (`develop` again after the modules landing, #1534), so new worktrees
+   branch from it, as the pre-switch hook in `.config/wt.toml` expects.
 6. Install Docker and let that user reach it, or put the machine in
    [shared mode](#shared-services) and set `"services": "shared"`.
 7. If Orca places workers there, point the Orca project at the same clone

@@ -1,8 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
+import { HttpResponse, http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { mswServer } from '@/tests/setup/msw';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getPublicChurchProfile = vi.fn();
@@ -188,6 +190,24 @@ describe('/$slug', () => {
         'Confira o endereço. O link pode estar errado ou desatualizado.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('shows the reconnecting state, then the page, when the server is unreachable', async () => {
+    const readiness = 'http://localhost:3000/api/health';
+    mswServer.use(http.get(readiness, () => HttpResponse.error()));
+    getPublicChurchProfile.mockRejectedValueOnce(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+    getPublicChurchProfile.mockResolvedValue(PROFILE);
+    renderRoute({ initialPath: '/ib-esperanca' });
+
+    expect(await screen.findByText(m.shell_reconnecting_title())).toBeVisible();
+
+    mswServer.use(http.get(readiness, () => HttpResponse.json({ ok: true })));
+    window.dispatchEvent(new Event('online'));
+    expect(
+      await screen.findByRole('heading', { name: PROFILE.name }),
+    ).toBeVisible();
   });
 
   it('shows the not-found page for a slug no Church can hold, without a read', async () => {

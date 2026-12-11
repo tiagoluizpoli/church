@@ -4,7 +4,7 @@ import { isAxiosError } from 'axios';
 import { isOutageError } from '@/shared/utils/outage';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 
-const SERVER_ERROR_RETRIES = 3;
+export const SERVER_ERROR_RETRIES = 3;
 const QUERY_ERROR_TOAST_ID = 'query-error';
 const QUIET_STATUSES = new Set([404, 409, 410]);
 

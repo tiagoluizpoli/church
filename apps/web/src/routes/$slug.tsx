@@ -5,6 +5,9 @@ import {
   PublicChurchNotFound,
   PublicChurchPage,
 } from '@/features/public-church/components/public-church-page';
+import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
+import { isOutageError } from '@/shared/utils/outage';
+import { SERVER_ERROR_RETRIES, shouldRetry } from '@/utils/api';
 import { publicChurchProfileApi } from '@/utils/api-instances';
 
 const NOT_FOUND_STATUS = 404;
@@ -19,6 +22,14 @@ export const Route = createFileRoute('/$slug')({
         queryKey: ['public-church-profile', slug],
         queryFn: () => publicChurchProfileApi.getPublicChurchProfile(slug),
         meta: { showsOwnError: true },
+        // An outage fails at once and shows the reconnecting state, which retries on readiness.
+        retry: (failureCount, error) =>
+          !isOutageError(error) &&
+          shouldRetry({
+            failureCount,
+            error,
+            serverErrorRetries: SERVER_ERROR_RETRIES,
+          }),
       });
       // An old slug answers with the current one: move there, keeping no history entry.
       if (profile.slug !== slug) {
@@ -38,6 +49,7 @@ export const Route = createFileRoute('/$slug')({
   },
   component: PublicChurchRoute,
   notFoundComponent: PublicChurchNotFound,
+  errorComponent: ShellErrorFallback,
 });
 
 function PublicChurchRoute() {

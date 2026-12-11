@@ -44,6 +44,10 @@ class MockChurchRepository implements ChurchRepository {
     return [];
   }
 
+  async listTimeZones(): Promise<string[]> {
+    return [];
+  }
+
   async findMemberEmail(): Promise<string | null> {
     return null;
   }

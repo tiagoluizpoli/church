@@ -43,6 +43,7 @@ export function createCompositionRoot(
   return {
     controllers,
     outboxDrainer: managers.outboxDrainer,
+    elapsedCycleResolver: managers.elapsedCycleResolver,
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     locale: {

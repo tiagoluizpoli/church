@@ -46,3 +46,4 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| A Cycle counts as past once its last day is over, for everyone, without an admin opening Ciclos | #1588 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/app/schedules · persona:* · viewport:*`<br>`route:/app/schedules/$ministryId/$cycleId · persona:* · viewport:*`<br>`route:/app/schedules/$ministryId/$cycleId/assign · persona:* · viewport:*`<br>`route:/app/availability · persona:* · viewport:*`<br>`route:/app/availability/$checkId · persona:* · viewport:*` |

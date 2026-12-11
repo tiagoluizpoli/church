@@ -8,6 +8,7 @@ export { DbAvailabilityOpener } from './db-availability-opener';
 export { DbChurchAccessManager } from './db-church-access-manager';
 export { DbChurchSettingsManager } from './db-church-settings-manager';
 export { DbCycleManager } from './db-cycle-manager';
+export { DbElapsedCycleResolver } from './db-elapsed-cycle-resolver';
 export { DbEventGroupManager } from './db-event-group-manager';
 export { DbEventManager } from './db-event-manager';
 export { DbEventTemplateManager } from './db-event-template-manager';

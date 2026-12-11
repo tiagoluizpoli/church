@@ -1,5 +1,5 @@
 import { NotFoundError } from '@church/core';
-import { cycle, event } from '@church/db';
+import { church, cycle, event } from '@church/db';
 import { type CalendarDay, fromDateColumn, nowAsDate } from '@church/time';
 import {
   and,
@@ -32,6 +32,7 @@ import type {
   ListCyclesInput,
   RefuseExclusionRaceInput,
   ResolveElapsedCyclesInput,
+  ResolveElapsedCyclesInTimeZoneInput,
   UpdateCycleInput,
   UpdateCycleStateInput,
 } from '../../domain/contracts/infrastructure/cycle.repository';
@@ -140,6 +141,26 @@ export class DrizzleCycleRepository implements CycleRepository {
       .where(
         and(
           withChurchIsolation({ table: cycle, churchId: input.churchId }),
+          ne(cycle.state, 'past'),
+          // endDate is the Cycle's last day: it elapses on the following day.
+          lt(cycle.endDate, input.today),
+        ),
+      );
+  }
+
+  async resolveElapsedInTimeZone(
+    input: ResolveElapsedCyclesInTimeZoneInput,
+  ): Promise<void> {
+    const churchesInZone = getClient({ db: this.db })
+      .select({ id: church.id })
+      .from(church)
+      .where(eq(church.timezone, input.timeZone));
+    await getClient({ db: this.db })
+      .update(cycle)
+      .set({ state: 'past', updatedAt: nowAsDate() })
+      .where(
+        and(
+          inArray(cycle.churchId, churchesInZone),
           ne(cycle.state, 'past'),
           // endDate is the Cycle's last day: it elapses on the following day.
           lt(cycle.endDate, input.today),

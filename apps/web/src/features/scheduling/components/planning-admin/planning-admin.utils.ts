@@ -77,6 +77,11 @@ interface CycleFormValidityInput {
   cycleForm: CycleFormState;
 }
 
+interface CycleEndValidityInput extends CycleFormValidityInput {
+  /** The Church's today, `yyyy-MM-dd`. */
+  today: string;
+}
+
 interface TemplateFormValidityInput {
   templateForm: TemplateFormState;
 }
@@ -313,6 +318,14 @@ export function isCycleRangeReversed({
     cycleForm.endDate !== '' &&
     cycleForm.startDate > cycleForm.endDate
   );
+}
+
+/** The last day is chosen and before `today`: the Cycle would already be Past. */
+export function isCycleAlreadyEnded({
+  cycleForm,
+  today,
+}: CycleEndValidityInput): boolean {
+  return cycleForm.endDate !== '' && cycleForm.endDate < today;
 }
 
 export function canCreateCycle({ cycleForm }: CycleFormValidityInput): boolean {

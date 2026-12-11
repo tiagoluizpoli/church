@@ -67,7 +67,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getPlanning = () => {
 /**
- * Create a new Cycle over an inclusive CalendarDay range for the Church. A one-day Cycle starts and ends on the same day; a range sharing any day with another Cycle of the Church is refused.
+ * Create a new Cycle over an inclusive CalendarDay range for the Church. A one-day Cycle starts and ends on the same day; a range sharing any day with another Cycle of the Church is refused (OVERLAPPING_CYCLE), and so is one whose last day is before today in the Church Timezone (CYCLE_ALREADY_ENDED).
  * @summary Create a Cycle
  */
 const createCycle = (

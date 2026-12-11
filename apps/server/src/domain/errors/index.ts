@@ -8,6 +8,7 @@ export * from './church-logo';
 export * from './church-slug-taken';
 export * from './cross-church-volunteer-conflict';
 export * from './cross-ministry-scope';
+export * from './cycle-already-ended';
 export * from './draft-staffing-reconciliation-required';
 export * from './duplicate-headcount';
 export * from './edit-window-closed';

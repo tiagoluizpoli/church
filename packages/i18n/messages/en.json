@@ -71,6 +71,7 @@
   "error_move_window_closed": "This can only be moved while it has not started, and only to a start in the future.",
   "error_edit_window_closed": "An Event can only be edited until it ends.",
   "error_time_in_past": "That time has already passed. Choose a time in the future.",
+  "error_cycle_already_ended": "That Cycle has already ended. Choose a last day from today on.",
   "error_staffed_event_time_block_drop": "This Time block has assigned Volunteers. Cancel it instead of removing it from the edit.",
   "error_public_info_locked": "Público and place can only be changed before the time block starts.",
   "error_admin_cancellation_window_closed": "This can only be cancelled before it starts.",

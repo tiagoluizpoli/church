@@ -71,6 +71,7 @@
   "error_move_window_closed": "Só é possível alterar o horário antes do início, e apenas para um início no futuro.",
   "error_edit_window_closed": "Só é possível editar o evento até o seu término.",
   "error_time_in_past": "Esse horário já passou. Escolha um horário no futuro.",
+  "error_cycle_already_ended": "Esse ciclo já terminou. Escolha um último dia a partir de hoje.",
   "error_staffed_event_time_block_drop": "Este horário tem voluntários escalados. Cancele-o em vez de removê-lo na edição.",
   "error_public_info_locked": "Público e local só podem ser alterados antes do início do horário.",
   "error_admin_cancellation_window_closed": "Só é possível cancelar antes do início.",

@@ -95,7 +95,7 @@ function PlainWelcome({ churchId }: PlainWelcomeProps) {
     );
   return (
     <HomeError
-      message={m.home_load_error()}
+      message={m.home_welcome_load_error()}
       onRetry={() => optionsQuery.refetch()}
     />
   );

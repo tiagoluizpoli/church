@@ -196,11 +196,14 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
       : null;
   // The people card needs only its own read; the attention card needs all three.
   const peopleError = people.isError
-    ? { message: m.home_load_error(), retry: () => void people.refetch() }
+    ? {
+        message: m.home_people_load_error(),
+        retry: () => void people.refetch(),
+      }
     : undefined;
   const attentionError = error
     ? {
-        message: m.home_load_error(),
+        message: m.home_attention_load_error(),
         retry: () => {
           void people.refetch();
           void invitations.refetch();
@@ -368,7 +371,7 @@ export function NotificationSummary({ churchId, userId }: HomeSectionProps) {
   if (query.isError)
     return (
       <HomeError
-        message={m.home_load_error()}
+        message={m.home_notifications_load_error()}
         onRetry={() => query.refetch()}
       />
     );

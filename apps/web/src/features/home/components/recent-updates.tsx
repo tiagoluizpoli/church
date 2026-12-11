@@ -46,7 +46,10 @@ export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
       loading={rows.length === 0 && unread.isPending}
       error={
         rows.length === 0 && unread.isError
-          ? { message: m.home_load_error(), retry: unread.refetch }
+          ? {
+              message: m.home_notifications_load_error(),
+              retry: unread.refetch,
+            }
           : undefined
       }
       action={

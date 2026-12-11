@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { homeSectionQueryKey } from '@/features/home/lib/home-query-keys';
 import {
   HOME_USER_ID,
@@ -136,6 +136,13 @@ function givenCapabilities(
   );
 }
 
+/** Makes a read fail, keeping its usual answer to put back afterwards. */
+function rejecting(read: Mock) {
+  const answer = read.getMockImplementation();
+  read.mockRejectedValue(new Error('down'));
+  return { read, answer };
+}
+
 describe('HomePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -191,6 +198,49 @@ describe('HomePage', () => {
     expect(
       await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
     ).toBeVisible();
+  });
+
+  it.each([
+    {
+      part: 'the Notificações line',
+      input: {},
+      fail: () => rejecting(vi.mocked(notificationsApi.getNotifications)),
+      message: () => m.home_notifications_load_error(),
+    },
+    {
+      part: '"O que mudou"',
+      input: { hasVolunteerMembership: true },
+      fail: () => rejecting(vi.mocked(notificationsApi.getNotifications)),
+      message: () => m.home_notifications_load_error(),
+    },
+    {
+      part: 'the member welcome',
+      input: {},
+      fail: () => rejecting(activeChurchApiMock.listActiveChurchOptions),
+      message: () => m.home_welcome_load_error(),
+    },
+    {
+      part: 'the people counts',
+      input: { isChurchAdmin: true },
+      fail: () => rejecting(vi.mocked(peopleApi.listPeople)),
+      message: () => m.home_people_load_error(),
+    },
+  ])('names $part when only it fails, not the whole Home', async ({
+    input,
+    fail,
+    message,
+  }) => {
+    givenCapabilities(input);
+    const { read, answer } = fail();
+    try {
+      renderHomePage();
+
+      expect((await screen.findAllByText(message()))[0]).toBeVisible();
+      expect(screen.queryByText(m.home_load_error())).not.toBeInTheDocument();
+    } finally {
+      // The module mock's default answer serves the other tests.
+      read.mockImplementation(answer ?? (() => Promise.resolve()));
+    }
   });
 
   it.each([

@@ -44,6 +44,15 @@ laptop in `zsh -lic`) and copies each unit's results back to
 - Each machine keeps one baseline worktree at `~/.cache/church-comparison/baseline`,
   built once at `modules-baseline` (`src/baseline.ts`: `baselineReadyScript` /
   `markBuiltScript`); only the branch side is built per run.
+- **Harness units take priority over worker gates.** While a run uses a machine it holds
+  `~/.local/state/church-comparison/harness.lock` there (`run=<id> since=<time>`), written
+  when the machine is prepared and removed when the run ends, fails or is interrupted
+  (`lockScript` / `releaseScript` in `src/distribute.ts`, which also stop the sides it
+  served). Before starting a worker gate (`validate`, `validate:affected`, e2e) on a
+  machine, check `test -e ~/.local/state/church-comparison/harness.lock` there and wait
+  while it exists. The gates themselves don't check it: that hook would change repo
+  tooling on `develop-modules`, which this prototype branch never touches. A lock whose
+  run has no `run.ts` left on the PC is stale and can be removed.
 - `src/databases.ts` owns every harness database: `comparison_<run>_<side>_<template|screens|journey_N>`
   on the shared Postgres. A side seeds into its template; the screens lane serves a
   copy (`CREATE DATABASE … TEMPLATE` refuses a template with open sessions) and each
@@ -62,7 +71,7 @@ desktop (1440×900) and phone (412×915), in pt-BR, America/Sao_Paulo and reduce
 compared pixel by pixel between `modules-baseline` and a commit.
 
 ```sh
-bun comparison/src/run.ts --ref <commit>   # both sides, every unit here, report; exit 0 = pass
+bun comparison/src/run.ts --ref <commit> [--hosts pc,laptop,homelab]   # spread over the machines, report; exit 0 = pass
 bun comparison/src/prepare-side.ts --side <baseline|branch> --ref <commit> --anchor <YYYY-MM-DD> --run <id> --out <dir>
 bun comparison/src/prepare-side.ts --stop <side.json>
 bun comparison/src/run-unit.ts --lane screens --persona <key> --viewport <desktop|phone> \

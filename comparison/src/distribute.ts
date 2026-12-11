@@ -84,6 +84,29 @@ export interface RunPlan {
 }
 
 /**
+ * Held on a machine, relative to its home, while a run uses it: harness units
+ * take priority over worker gates, so whoever starts a gate there checks it
+ * first (`test -e ~/.local/state/church-comparison/harness.lock`; README).
+ */
+export const HARNESS_LOCK = '.local/state/church-comparison/harness.lock';
+
+export function lockScript({ run }: { run: string }) {
+  return `mkdir -p "$(dirname ${HARNESS_LOCK})" && echo "run=${run} since=$(date -Iseconds)" > ${HARNESS_LOCK}`;
+}
+
+/** Stops the sides this machine served for the run, then drops the run's lock (never another run's). */
+export function releaseScript({ plan }: { plan: RunPlan }) {
+  const out = runPath({ run: plan.run });
+  const stop = (side: string) =>
+    `[ -f "$HOME/${out}/${side}/side.json" ] && (cd ${harnessPath()} && bun comparison/src/prepare-side.ts --stop "$HOME/${out}/${side}/side.json") || true`;
+  return [
+    stop('branch'),
+    stop('baseline'),
+    `if grep -q '^run=${plan.run} ' ${HARNESS_LOCK} 2>/dev/null; then rm -f ${HARNESS_LOCK}; fi`,
+  ].join('\n');
+}
+
+/**
  * Puts the harness at the run's commit and prepares both sides there.
  * The side preparation is #1561's `prepare-side.ts`; `--run` lets it name
  * its template and screens databases with `databaseName` (seam addition).
@@ -102,6 +125,7 @@ export function prepareScript({
     `bun comparison/src/prepare-side.ts --side ${name} --ref ${ref} --anchor ${plan.anchor} --run ${plan.run} --out "$HOME/${out}/${name}"`;
   return [
     'set -e',
+    lockScript({ run: plan.run }),
     `git -C ${clone} fetch -q origin`,
     `[ -d ${harness} ] || git -C ${clone} worktree add -q --detach "$HOME/${harness}" ${plan.harnessRef}`,
     `cd ${harness} && git checkout -q --detach ${plan.harnessRef} && bun install --frozen-lockfile >/dev/null`,
@@ -181,8 +205,15 @@ export async function distributeRun(input: DistributeInput) {
     sshHost({ host, plan: input.plan }),
   );
   if (!local) throw new Error('no hosts');
-  const cleanup = () =>
-    dropRunDatabases({ serverUrl: input.serverUrl, run: input.plan.run });
+  // Servers stop (and locks go) before their databases are dropped.
+  const cleanup = async () => {
+    await Promise.allSettled(
+      (input.hosts ?? HOSTS).map((host) =>
+        exec({ host, script: releaseScript({ plan: input.plan }) }),
+      ),
+    );
+    await dropRunDatabases({ serverUrl: input.serverUrl, run: input.plan.run });
+  };
   const interrupted = async () => {
     await cleanup().catch(() => {});
     process.exit(130);

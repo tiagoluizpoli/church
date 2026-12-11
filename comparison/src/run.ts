@@ -3,60 +3,33 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { BASELINE_TAG, runPath } from '@/baseline';
 import { VIEWPORTS } from '@/capture';
-import { newRunId, sharedServerUrl, withRunDatabases } from '@/databases';
-import { prepareSide, stopSide } from '@/prepare-side';
+import { newRunId, sharedServerUrl } from '@/databases';
+import { distributeRun } from '@/distribute';
+import { HOSTS } from '@/hosts';
+import type { Unit } from '@/queue';
 import { writeReport } from '@/report';
 import { BEHAVIOUR_LOG, ROUTE_TREE } from '@/run-unit';
 import { screensPersonas } from '@/screens-personas';
-import { renderDay, type SideInfo } from '@/side';
+import { readSide, renderDay } from '@/side';
 
 /**
- * The screens lane on this machine (#1561):
+ * The screens lane, spread over the machines (#1561, #1562):
  *
- *   bun comparison/src/run.ts --ref <commit> [--anchor YYYY-MM-DD] [--concurrency N]
+ *   bun comparison/src/run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab]
  *
- * Prepares `modules-baseline` and the commit, runs every persona × viewport
- * unit here (#1562's queue replaces this loop), writes the report under
- * `~/.cache/church-comparison/runs/<run>/report`, then stops both sides and
- * drops the run's databases. Exits 0 only when the report passes.
+ * Every machine checks the harness out at this checkout's HEAD (so it must be
+ * pushed), prepares `modules-baseline` and the commit, and takes persona ×
+ * viewport units from the queue (`src/distribute.ts`). Results come back to
+ * `~/.cache/church-comparison/runs/<run>` here, where the one report is
+ * written. Sides, locks and the run's databases are released at the end, also
+ * on failure. Exits 0 only when the report passes.
  */
 
-const DEFAULT_CONCURRENCY = 2;
-
-interface UnitJob {
-  id: string;
-  args: string[];
-}
-
-async function runUnits(
-  jobs: UnitJob[],
-  sides: { baseline: string; branch: string },
-  unitsDir: string,
-  concurrency: number,
-) {
-  const queue = [...jobs];
-  const failures: string[] = [];
-  const worker = async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      const child = Bun.spawn(
-        [
-          'bun',
-          path.join(import.meta.dir, 'run-unit.ts'),
-          ...job.args,
-          '--baseline',
-          sides.baseline,
-          '--branch',
-          sides.branch,
-          '--out',
-          path.join(unitsDir, job.id),
-        ],
-        { stdout: 'inherit', stderr: 'inherit' },
-      );
-      if ((await child.exited) !== 0) failures.push(job.id);
-    }
-  };
-  await Promise.all(Array.from({ length: concurrency }, worker));
-  return failures;
+function git(...args: string[]) {
+  const result = Bun.spawnSync(['git', ...args]);
+  if (result.exitCode !== 0)
+    throw new Error(`git ${args.join(' ')}: ${result.stderr.toString()}`);
+  return result.stdout.toString().trim();
 }
 
 async function main() {
@@ -64,73 +37,76 @@ async function main() {
     options: {
       ref: { type: 'string' },
       anchor: { type: 'string' },
-      concurrency: { type: 'string' },
+      hosts: { type: 'string' },
     },
   });
   if (!values.ref) {
     console.error(
-      'usage: run.ts --ref <commit> [--anchor YYYY-MM-DD] [--concurrency N]',
+      'usage: run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab]',
     );
     process.exit(2);
   }
+  const harnessRef = git('rev-parse', 'HEAD');
+  // The other machines fetch the harness from origin.
+  if (!git('branch', '-r', '--contains', harnessRef)) {
+    throw new Error(
+      `push the harness first: ${harnessRef} is on no remote branch`,
+    );
+  }
+  const names = values.hosts?.split(',');
+  const hosts = names
+    ? HOSTS.filter((host) => names.includes(host.name))
+    : HOSTS;
   const run = newRunId();
   const anchor = values.anchor ?? renderDay();
   const out = path.join(homedir(), runPath({ run }));
-  const unitsDir = path.join(out, 'units');
-  const serverUrl = sharedServerUrl();
-  const sides: SideInfo[] = [];
-  console.log(`run ${run}: ${BASELINE_TAG} vs ${values.ref}, anchor ${anchor}`);
-  const report = await withRunDatabases({
-    serverUrl,
-    run,
-    body: async () => {
-      try {
-        const prepare = (side: 'baseline' | 'branch', ref: string) =>
-          prepareSide({ side, ref, anchor, run, out: path.join(out, side) });
-        sides.push(await prepare('baseline', BASELINE_TAG));
-        const branch = await prepare('branch', values.ref as string);
-        sides.push(branch);
-        const jobs = screensPersonas()
-          .filter((persona) => persona.kind !== 'pending')
-          .flatMap(({ key }) =>
-            Object.keys(VIEWPORTS).map((viewport) => ({
-              id: `screens-${key}-${viewport}`,
-              args: [
-                '--lane',
-                'screens',
-                '--persona',
-                key,
-                '--viewport',
-                viewport,
-              ],
-            })),
-          );
-        const failed = await runUnits(
-          jobs,
-          {
-            baseline: path.join(out, 'baseline', 'side.json'),
-            branch: path.join(out, 'branch', 'side.json'),
-          },
-          unitsDir,
-          Number(values.concurrency ?? DEFAULT_CONCURRENCY),
-        );
-        if (failed.length > 0)
-          console.error(`units that failed: ${failed.join(', ')}`);
-        return writeReport({
-          unitDirs: [unitsDir],
-          logFile: path.join(branch.worktree, BEHAVIOUR_LOG),
-          routesFile: path.join(branch.worktree, ROUTE_TREE),
-          out: path.join(out, 'report'),
-          commit: branch.commit,
-        });
-      } finally {
-        // Servers stop before their databases are dropped.
-        for (const side of sides) stopSide(side);
-      }
-    },
-  });
+  const started = performance.now();
   console.log(
-    `run ${run}: ${report.invalid ? 'INVALID' : report.pass ? 'PASS' : 'FAIL'} — ${report.counts.units} units, ${report.counts.screens} screens, ${report.unexplained.length} unexplained, ${report.explained.length} explained; ${path.join(out, 'report', 'report.md')}`,
+    `run ${run}: ${BASELINE_TAG} vs ${values.ref}, anchor ${anchor}, on ${hosts.map((h) => h.name).join(', ')}`,
+  );
+  const units: Unit[] = screensPersonas()
+    .filter((persona) => persona.kind !== 'pending')
+    .flatMap(({ key }) =>
+      Object.keys(VIEWPORTS).map((viewport) => ({
+        id: `screens-${key}-${viewport}`,
+        kind: 'screens' as const,
+        args: ['--lane', 'screens', '--persona', key, '--viewport', viewport],
+      })),
+    );
+  const outcome = await distributeRun({
+    plan: {
+      run,
+      harnessRef,
+      baselineRef: git('rev-parse', `${BASELINE_TAG}^{commit}`),
+      branchRef: git('rev-parse', `${values.ref}^{commit}`),
+      anchor,
+      clones: {},
+    },
+    units,
+    hosts,
+    serverUrl: sharedServerUrl(),
+    log: (line) => console.log(`queue ${line}`),
+  });
+  const perHost = Object.groupBy(outcome.results, (result) => result.host);
+  for (const [host, results = []] of Object.entries(perHost)) {
+    console.log(`${host}: ${results.map((r) => r.unit).join(', ')}`);
+  }
+  for (const { host, reason } of outcome.offline)
+    console.log(`${host}: offline (${reason})`);
+  const failed = outcome.results.filter((result) => !result.ok);
+  for (const { unit, host, error } of failed)
+    console.error(`unit ${unit} failed on ${host}: ${error}`);
+  const branch = readSide(path.join(out, 'branch', 'side.json'));
+  const report = await writeReport({
+    unitDirs: [path.join(out, 'units')],
+    logFile: path.join(branch.worktree, BEHAVIOUR_LOG),
+    routesFile: path.join(branch.worktree, ROUTE_TREE),
+    out: path.join(out, 'report'),
+    commit: branch.commit,
+  });
+  const minutes = ((performance.now() - started) / 60_000).toFixed(1);
+  console.log(
+    `run ${run}: ${report.invalid ? 'INVALID' : report.pass ? 'PASS' : 'FAIL'} — ${report.counts.units} units, ${report.counts.screens} screens, ${report.unexplained.length} unexplained, ${report.explained.length} explained, ${minutes} min; ${path.join(out, 'report', 'report.md')}`,
   );
   process.exit(report.pass ? 0 : 1);
 }

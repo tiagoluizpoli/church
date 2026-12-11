@@ -1,5 +1,15 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, test } from 'bun:test';
-import { hostCommand, type RunPlan, sshHost } from '@/distribute';
+import {
+  HARNESS_LOCK,
+  hostCommand,
+  lockScript,
+  type RunPlan,
+  releaseScript,
+  sshHost,
+} from '@/distribute';
 import type { HostConfig } from '@/hosts';
 import { HostOffline } from '@/queue';
 
@@ -59,5 +69,39 @@ describe('sshHost', () => {
     await expect(
       sshHost({ host, plan }).adapter.probe(),
     ).rejects.toBeInstanceOf(HostOffline);
+  });
+});
+
+describe('harness lock', () => {
+  /** Runs a host script the way `hostCommand` does, with `home` as $HOME. */
+  async function inHome(home: string, script: string) {
+    const child = Bun.spawn(['bash', '-c', `cd "$HOME" && ${script}`], {
+      env: { ...process.env, HOME: home },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    expect(await child.exited).toBe(0);
+  }
+
+  test('a run holds the lock while it uses a machine and releases only its own', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
+    const lock = path.join(home, HARNESS_LOCK);
+
+    await inHome(home, lockScript({ run: 'ab12cd34' }));
+    expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
+
+    await inHome(home, releaseScript({ plan: { ...plan, run: 'ff00ff00' } }));
+    expect(existsSync(lock)).toBe(true);
+
+    await inHome(home, releaseScript({ plan }));
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  test('release stops the sides a machine served and tolerates none', async () => {
+    expect(releaseScript({ plan })).toContain(
+      'prepare-side.ts --stop "$HOME/.cache/church-comparison/runs/ab12cd34/branch/side.json"',
+    );
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
+    await inHome(home, releaseScript({ plan }));
   });
 });

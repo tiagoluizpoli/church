@@ -384,7 +384,7 @@
   "church_switch_sync_title": "Igreja ativa alterada",
   "church_switch_sync_body": "Outra aba trocou a Igreja ativa para {churchName}. Esta aba pausou para evitar operar com dados desatualizados.",
   "church_switch_sync_continue": "Continuar",
-  "event_templates_description": "Mantenha aqui encontros semanais reutilizáveis e aplique-os a um ciclo quando for planejar.",
+  "event_templates_description": "Mantenha aqui encontros reutilizáveis e aplique-os a um ciclo quando for planejar.",
   "event_templates_new": "Novo modelo",
   "event_templates_library_title": "Modelos salvos",
   "event_templates_column_name": "Nome",

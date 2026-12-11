@@ -384,7 +384,7 @@
   "church_switch_sync_title": "Active Church changed",
   "church_switch_sync_body": "Another tab switched the Active Church to {churchName}. This tab paused to avoid acting on stale data.",
   "church_switch_sync_continue": "Continue",
-  "event_templates_description": "Keep reusable weekly gatherings here, then apply them to a Cycle when you plan.",
+  "event_templates_description": "Keep reusable gatherings here, then apply them to a Cycle when you plan.",
   "event_templates_new": "New template",
   "event_templates_library_title": "Saved templates",
   "event_templates_column_name": "Name",

@@ -84,3 +84,6 @@ notes:
   - >-
     The leaders told are those of every Ministry of the Event when its own start/end changed, and only
     those of the changed blocks otherwise.
+  - >-
+    Deep check: no change. "Sem alterações" shows for an unchanged form (seen on a render), and the
+    other leaves match the server's edit rules (until the end, staffed blocks, clash recheck).

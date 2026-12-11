@@ -40,3 +40,6 @@ tree:
 notes:
   - Refused personas are listed in planning-access.
   - Hiding and showing work on a closed Cycle too; they are the only action left there.
+  - >-
+    Deep check: no change. The server hides or shows without checking the Cycle state, which is why
+    it still works on a closed Cycle; only Church admins of the Active Church reach it.

@@ -20,12 +20,13 @@ tree:
             test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
       - when: The Cycle is a Draft and you choose "Aplicar modelo"
         branches:
-          - when: The templates cannot load
+          - when: The templates fail to load with a server error
             leaf:
               id: apply-event-templates.load-failed
               outcome: >-
                 "Não foi possível carregar os modelos de evento. Tente novamente." with "Tentar
-                novamente".
+                novamente", plus the generic toast "Algo deu errado. Tente novamente." With no answer
+                at all the dialog keeps loading instead.
               coverage: not-compared
               reason: 'transient failure: the templates fail to load'
           - when: The Church has no Event templates
@@ -100,3 +101,7 @@ notes:
   - >-
     The leftover text says "cancele-os (enviado)", but a Sent Cycle can never reach Apply. Is that copy
     stale?
+  - >-
+    Deep check: changed apply-event-templates.load-failed (a server error, and the toast the same
+    templates read raised on the Event templates page). The Draft-only rule, precedences and
+    leftovers match the server. Nothing added or removed.

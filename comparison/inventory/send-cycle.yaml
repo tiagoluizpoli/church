@@ -18,7 +18,7 @@ tree:
           coverage: harness
       - when: You choose "Enviar aos ministérios"
         branches:
-          - when: The counts cannot load (connection problem)
+          - when: The counts fail with a server error, or the request is throttled or times out
             leaf:
               id: send-cycle.summary-failed
               outcome: >-
@@ -26,6 +26,14 @@ tree:
                 stays disabled.
               coverage: not-compared
               reason: 'transient failure: the counts fail to load'
+          - when: The counts get no answer (no connection, or the server is unreachable)
+            leaf:
+              id: send-cycle.summary-unreachable
+              outcome: >-
+                The dialog keeps its loading lines under the "Sem conexão com o servidor,
+                reconectando…" banner and the send button stays disabled until the server answers.
+              coverage: not-compared
+              reason: 'transient failure: the counts get no answer'
           - when: Some saved Events break the Event rules
             leaf:
               id: send-cycle.invalid-events
@@ -103,4 +111,10 @@ notes:
     message or toast and the page showed "Enviado"). Nothing added or removed.
   - >-
     Possible bug: the refusal refreshes the Cycle, which hides "Enviar aos ministérios" and unmounts
-    its dialog before "Esta mudança não é permitida no estado atual." can show.
+    its dialog before "Esta mudança não é permitida no estado atual." can show. CONFIRMED (deep
+    check): the send answers 409 with that message, the dialog vanishes and no alert or toast shows.
+  - >-
+    Deep check: changed send-cycle.summary-failed (a server error, 408 or 429, not a connection
+    problem) and added send-cycle.summary-unreachable (seen on a render). The possible bug
+    reproduced. Rest matches the server (empty, invalid Events, earlier staffing, one send under
+    the Church lock).

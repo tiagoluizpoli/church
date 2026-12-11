@@ -16,10 +16,12 @@ tree:
             "Este modelo de evento não existe ou não está mais disponível." with "Voltar aos modelos de
             evento".
           coverage: harness
-      - when: The template cannot load
+      - when: The template fails to load with a server error
         leaf:
           id: edit-event-template.load-failed
-          outcome: '"Não foi possível carregar este modelo de evento." with a retry.'
+          outcome: >-
+            "Não foi possível carregar este modelo de evento." with a retry, plus the generic toast
+            "Algo deu errado. Tente novamente." With no answer at all it keeps loading instead.
           coverage: not-compared
           reason: 'transient failure: the template fails to load'
       - when: It opens filled in
@@ -96,3 +98,7 @@ notes:
   - >-
     Verification pass: added edit-event-template.collision-gone (the server drops stored answers for
     pairs a save no longer makes collide). Nothing changed or removed.
+  - >-
+    Deep check: changed edit-event-template.load-failed (from the code, as on the templates list).
+    Another Church's template answers 404 (not-found); places are checked against the Church's own
+    addresses. Nothing added or removed.

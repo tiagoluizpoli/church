@@ -43,8 +43,9 @@ tree:
         leaf:
           id: edit-sent-event-details.refused
           outcome: >-
-            The reason shows (e.g. "Esta mudança não é permitida no estado atual."); after a state change
-            the page reloads to the real state.
+            A plain failure shows its reason on the form. When the Cycle closed meanwhile, the refusal
+            reloads the page, which now reads "Só é possível editar um evento rascunho enquanto o ciclo é
+            um rascunho.", and "Esta mudança não é permitida no estado atual." is never seen.
           coverage: not-compared
           reason: 'race or transient failure: the Cycle closes meanwhile, or the save fails'
       - when: The Event has not started yet
@@ -60,3 +61,7 @@ notes:
     The Sent review has no "Ver" link, so this page is reached only by address, a breadcrumb, or by
     being sent here when a Draft Event's save loses a race with Send (edit-draft-event.sent-meanwhile).
     Is a link from the Sent review missing?
+  - >-
+    Deep check: changed edit-sent-event-details.refused (from the code: the state refusal refreshes
+    the Cycle and the details form unmounts, event-details-form.tsx:84-90, event-edit-page.tsx:70-85;
+    the same pattern reproduced for Draft Event deletes). Rest matches.

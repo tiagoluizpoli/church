@@ -2363,6 +2363,7 @@
   "church_settings_address_replacement_label": "Replace it with",
   "church_settings_address_replacement_none": "No place",
   "church_settings_address_in_use_confirm": "Delete and replace",
+  "church_settings_address_replacement_refused": "{name} was deleted, but its replacement can no longer be used. Discard and delete it again.",
   "church_settings_address_delete": "Delete {name}",
   "church_settings_address_public_toggle": "Public: {name}",
   "church_settings_address_delete_main_blocked": "Make another address the main one before deleting this one.",

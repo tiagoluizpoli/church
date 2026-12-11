@@ -46,6 +46,7 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| Deleting an address chosen as another deleted address's replacement asks again where their uses go, and a refused replacement is named in the address section | #1592 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:church-addresses.delete.replacement-then-deleted` |
 | A published export shows a service whose spots nobody fills (as in a split by Sector) as happening, never as cancelled | #1590 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:export-schedule.published.empty-block` |
 | Every export format prints "Cancelado" for a cancelled Event or block; "Não haverá culto" is gone | #1590 | owner decided ([decision 7](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:export-schedule.cancelled.shown` |
 | Images and PDF print the "Todos servem como … / em …" line in their header, as Excel does | #1590 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:export-schedule.single-role-sector` |

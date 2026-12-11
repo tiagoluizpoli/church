@@ -318,6 +318,7 @@ function AvailabilityStatusSectionView({
                   value={data.answerBy ?? ''}
                   aria-labelledby={deadlineLabelId}
                   placeholder={m.answers_no_deadline()}
+                  minDate={churchDay}
                   disabled={deadlineMutation.isPending}
                   onChange={(answerBy) => deadlineMutation.mutate(answerBy)}
                   onClear={() => deadlineMutation.mutate(null)}

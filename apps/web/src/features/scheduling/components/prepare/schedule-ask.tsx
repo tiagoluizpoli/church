@@ -1,3 +1,4 @@
+import { now, today } from '@church/time';
 import '@/components/dialog-list-fade.css';
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -213,6 +214,7 @@ export function ScheduleAsk({ ministryId, cycleId }: ScheduleAskProps) {
                   invalidDeadline ? `${deadlineId}-error` : `${deadlineId}-hint`
                 }
                 value={answerBy}
+                minDate={today({ instant: now(), timeZone: churchTimezone })}
                 disabled={ask.isPending}
                 onChange={setAnswerBy}
                 onClear={() => setAnswerBy('')}

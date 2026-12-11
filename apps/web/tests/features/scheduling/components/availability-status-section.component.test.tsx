@@ -503,6 +503,34 @@ it('sets, moves and clears the Deadline through the silent endpoint without any 
   expect(screen.queryByText(m.answers_overdue())).not.toBeInTheDocument();
 });
 
+it('offers no day before the Church today as the new Deadline (#1608)', async () => {
+  setTestClock({ instant: parseInstant({ value: '2027-01-05T03:00:00Z' }) });
+  const user = userEvent.setup();
+  renderWithProviders(
+    <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+    { churchTimezone: 'America/Sao_Paulo' },
+  );
+  await screen.findByRole('progressbar', { name: m.answers_title() });
+  await user.click(
+    screen.getByRole('button', { name: m.answers_edit_deadline() }),
+  );
+  await user.click(screen.getByRole('button', { name: m.answers_deadline() }));
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Choose the Month' }),
+    '0',
+  );
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Choose the Year' }),
+    '2027',
+  );
+  expect(
+    screen.getByRole('button', { name: /, 4 de janeiro de 2027$/ }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: /, 5 de janeiro de 2027$/ }),
+  ).not.toBeDisabled();
+});
+
 it('keeps Answers visible but removes Deadline editing when read-only', async () => {
   api.getCycleAvailabilityStatus.mockResolvedValue({
     ...ANSWERS,

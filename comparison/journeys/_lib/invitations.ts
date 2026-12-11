@@ -1,3 +1,4 @@
+import { PASSWORD } from './access';
 import type { Side } from '@/baseline';
 import type { StepContext } from '@/journey';
 
@@ -111,4 +112,78 @@ export async function invitationTo(
   const id = rows[0]?.id as string | undefined;
   if (!id) throw new Error(`no Church Invitation to ${email}`);
   return id;
+}
+
+/** A ChurchAdmin revokes a Church Invitation (and its pending Ministry offers). */
+export async function revokeChurchInvitation({ api }: StepContext, id: string) {
+  await api({
+    method: 'POST',
+    path: `/api/v1/invitations/church/${id}/revoke`,
+  });
+}
+
+/** The verification code the join page last sent, read back over the debug route. */
+export async function verificationCode(
+  { api }: StepContext,
+  churchInvitationId: string,
+): Promise<string> {
+  const answer = await api({
+    method: 'GET',
+    path: `/api/v1/redemption/church/${churchInvitationId}/debug-code`,
+  });
+  return String(answer.code);
+}
+
+/** The Kids Ministry of Igreja Semente offered to an address as Volunteer (Auxiliar). */
+export async function inviteToKids(
+  context: StepContext,
+  email: string,
+  church = 'igreja-semente',
+): Promise<{ ministryInvitation: string; churchInvitation: string }> {
+  const kids = await ministryId(context, 'Kids', church);
+  const ministryInvitation = await inviteToMinistry(context, {
+    ministryId: kids,
+    email,
+    level: 'volunteer',
+    roleIds: await roleIds(context, kids, ['Auxiliar']),
+  });
+  return {
+    ministryInvitation,
+    churchInvitation: await churchInvitationOf(context, ministryInvitation),
+  };
+}
+
+const COLHEITA_ADMIN = 'priscila.almeida@igreja-colheita.test';
+
+/**
+ * Signs the page in as Igreja Colheita's admin (no persona of its own) with
+ * Igreja Colheita active, for setup that only she can do.
+ */
+export async function signInAsColheitaAdmin(context: StepContext) {
+  await context.page.context().clearCookies();
+  await context.api({
+    method: 'POST',
+    path: '/api/auth/sign-in/email',
+    body: { email: COLHEITA_ADMIN, password: PASSWORD },
+  });
+  const rows = await context.query(
+    "select id from organization where slug = 'igreja-colheita'",
+  );
+  await context.api({
+    method: 'POST',
+    path: '/api/v1/active-church/select',
+    body: { churchId: rows[0]?.id },
+  });
+}
+
+/** An admin revokes a Ministry offer (its Church Invitation goes too when nothing else uses it). */
+export async function revokeMinistryInvitation(
+  context: StepContext,
+  input: { ministry: string; id: string },
+) {
+  const ministry = await ministryId(context, input.ministry);
+  await context.api({
+    method: 'POST',
+    path: `/api/v1/ministries/${ministry}/invitations/${input.id}/revoke`,
+  });
 }

@@ -46,4 +46,5 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| With no Shift selected, a board volunteer card shows the overall answer across Shifts ("Parcial" when free on only some) | #1591 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/app/schedules/$ministryId/$cycleId/assign · persona:* · viewport:*` |
 | A Cycle counts as past once its last day is over, for everyone, without an admin opening Ciclos; Home stops counting its Schedules as running | #1588 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/ · persona:* · viewport:*`<br>`route:/app · persona:* · viewport:*`<br>`route:/login · persona:* · viewport:*`<br>`route:/app/dashboard · persona:* · viewport:*`<br>`journey:sign-out.account-menu` |

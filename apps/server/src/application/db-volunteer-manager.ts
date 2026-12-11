@@ -1155,7 +1155,8 @@ export class DbVolunteerManager implements IVolunteerManager {
       ),
       leaderName: leaderName ?? null,
       roster,
-      leftSchedule: !assignment,
+      // While the cover can still be undone it reads as sent, like its notice.
+      leftSchedule: !assignment && !untold,
       swapRequest,
       replacing: replacing
         ? {

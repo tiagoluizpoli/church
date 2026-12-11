@@ -282,7 +282,7 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
             {reason}
           </blockquote>
         ) : null}
-        {/* Read-only once a cover took them off, even while it is still untold. */}
+        {/* Read-only once a cover took them off; while it can be undone it reads as sent. */}
         {detail.leftSchedule ? null : (
           <div className="pt-1">
             <SwapWithdrawButton assignmentId={detail.assignmentId} />

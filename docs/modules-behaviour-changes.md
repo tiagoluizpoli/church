@@ -46,4 +46,4 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
-| A Cycle counts as past once its last day is over, for everyone, without an admin opening Ciclos; Home stops counting its Schedules as running | #1588 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/ · persona:church-owner · viewport:*`<br>`route:/app · persona:church-owner · viewport:*`<br>`route:/login · persona:church-owner · viewport:*`<br>`route:/app/dashboard · persona:church-owner · viewport:*`<br>`journey:sign-out.account-menu` |
+| A Cycle counts as past once its last day is over, for everyone, without an admin opening Ciclos; Home stops counting its Schedules as running | #1588 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/ · persona:* · viewport:*`<br>`route:/app · persona:* · viewport:*`<br>`route:/login · persona:* · viewport:*`<br>`route:/app/dashboard · persona:* · viewport:*`<br>`journey:sign-out.account-menu` |

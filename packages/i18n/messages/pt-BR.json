@@ -1224,6 +1224,7 @@
   "event_details_updated_toast": "Detalhes do evento atualizados.",
   "event_details_description": "Corrija o título ou o local. Horários, turnos e escalas permanecem como estão e ninguém é notificado.",
   "event_editor_event_not_found": "Este evento não foi encontrado neste ciclo.",
+  "event_editor_event_cancelled": "Este evento foi cancelado e não pode mais ser editado.",
   "breadcrumb_new_event": "Novo evento",
   "cycle_review_expand_all": "Expandir tudo",
   "cycle_review_collapse_all": "Recolher tudo",

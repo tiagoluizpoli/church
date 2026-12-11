@@ -31,13 +31,21 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
     <EventEditorPage
       cycleId={cycleId}
       testId="event-edit"
-      title={m.event_editor_edit_title()}
+      // An Event no longer editable shows its own name, not "Editar evento".
+      title={({ cycle, events }) => {
+        const graph = findGraph({ events, eventId });
+        return graph && isReadOnly({ cycle, graph })
+          ? graph.event.title
+          : m.event_editor_edit_title();
+      }}
       // The Draft copy invites time and block changes a Sent Event refuses.
-      description={({ cycle, events }) =>
-        editsSentDetails({ cycle, graph: findGraph({ events, eventId }) })
+      description={({ cycle, events }) => {
+        const graph = findGraph({ events, eventId });
+        return editsSentDetails({ cycle, graph }) ||
+          (graph && isReadOnly({ cycle, graph }))
           ? null
-          : m.event_editor_edit_description()
-      }
+          : m.event_editor_edit_description();
+      }}
       action={({ cycle, events }) => {
         const graph = findGraph({ events, eventId });
         if (!graph) return null;
@@ -70,14 +78,16 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
         if (editsSentDetails({ cycle, graph })) {
           return <EventDetailsForm cycleId={cycleId} graph={graph} />;
         }
-        if (cycle.state !== 'draft' || graph.event.status !== 'draft') {
+        if (isReadOnly({ cycle, graph })) {
           return (
             <div
               className="flex flex-col items-start gap-3"
               data-testid="event-edit-not-draft"
             >
               <p className="text-muted-foreground text-sm">
-                {m.event_editor_edit_not_draft()}
+                {graph.event.status === 'cancelled'
+                  ? m.event_editor_event_cancelled()
+                  : m.event_editor_edit_not_draft()}
               </p>
               <BackToCycle cycleId={cycleId} />
             </div>
@@ -138,4 +148,15 @@ interface EditsSentDetailsInput {
 /** A Sent Cycle's scheduled Event edits its details only. */
 function editsSentDetails({ cycle, graph }: EditsSentDetailsInput) {
   return cycle.state === 'sent' && graph?.event.status === 'scheduled';
+}
+
+interface IsReadOnlyInput {
+  cycle: GetCycle200Cycle;
+  graph: GetCycle200EventsItem;
+}
+
+/** Neither a Draft Event of a Draft Cycle nor a Sent Event's details. */
+function isReadOnly({ cycle, graph }: IsReadOnlyInput) {
+  const isDraft = cycle.state === 'draft' && graph.event.status === 'draft';
+  return !isDraft && !editsSentDetails({ cycle, graph });
 }

@@ -22,7 +22,8 @@ export interface EventEditorPageProps {
   cycleId: string;
   /** Prefixes the page's test ids, e.g. `event-create`. */
   testId: string;
-  title: string;
+  /** A function picks the title once the Cycle is read. */
+  title: string | ((details: GetCycle200) => string);
   /** A function picks the copy once the Cycle is read; `null` shows none. */
   description: string | ((details: GetCycle200) => string | null);
   /** A header action once the Cycle is read, e.g. Cancel Event. */
@@ -80,6 +81,12 @@ export function EventEditorPage({
     queryFn: () => adminApi.getCycle(cycleId),
   });
   const { data: details } = cycleQuery;
+  const shownTitle =
+    typeof title === 'string'
+      ? title
+      : details
+        ? title(details)
+        : m.event_editor_loading();
   const shownDescription =
     typeof description === 'string'
       ? description
@@ -88,7 +95,7 @@ export function EventEditorPage({
   return (
     <Card className="surface-panel" data-testid={`${testId}-page`}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle>{shownTitle}</CardTitle>
         {shownDescription ? (
           <CardDescription>{shownDescription}</CardDescription>
         ) : null}

@@ -1224,6 +1224,7 @@
   "event_details_updated_toast": "Event details updated.",
   "event_details_description": "Correct the title or location. Time blocks, shifts and assignments stay as they are, and nobody is notified.",
   "event_editor_event_not_found": "This Event was not found in this Cycle.",
+  "event_editor_event_cancelled": "This Event was cancelled, so it can no longer be edited.",
   "breadcrumb_new_event": "New Event",
   "cycle_review_expand_all": "Expand all",
   "cycle_review_collapse_all": "Collapse all",

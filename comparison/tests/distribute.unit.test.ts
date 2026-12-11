@@ -9,6 +9,7 @@ import {
   type RunPlan,
   releaseScript,
   sshHost,
+  withCleanup,
 } from '@/distribute';
 import type { HostConfig } from '@/hosts';
 import { HostOffline } from '@/queue';
@@ -103,5 +104,41 @@ describe('harness lock', () => {
     );
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
     await inHome(home, releaseScript({ plan }));
+  });
+});
+
+describe('withCleanup', () => {
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    test(`a ${signal} mid-run releases the run before the process exits`, async () => {
+      const marker = path.join(
+        mkdtempSync(path.join(tmpdir(), 'interrupted-')),
+        'log',
+      );
+      const child = Bun.spawn(
+        [
+          'bun',
+          path.join(import.meta.dir, 'interrupted-run.fixture.ts'),
+          marker,
+        ],
+        { cwd: path.join(import.meta.dir, '..') },
+      );
+      while (!existsSync(marker)) await Bun.sleep(20);
+      child.kill(signal);
+
+      expect(await child.exited).toBe(130);
+      expect(readFileSync(marker, 'utf8')).toBe('running\nreleased\n');
+    });
+  }
+
+  test('a run that ends releases once and returns its result', async () => {
+    let released = 0;
+    const result = await withCleanup({
+      cleanup: async () => {
+        released += 1;
+      },
+      body: async () => 'done',
+    });
+    expect(result).toBe('done');
+    expect(released).toBe(1);
   });
 });

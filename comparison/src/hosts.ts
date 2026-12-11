@@ -58,9 +58,10 @@ export const HOSTS: HostConfig[] = [
     ssh: 'tiago@tiago-note',
     shell: 'zsh',
     caps: { cpu: 0.8, memory: 0.8 },
-    // shortcut: one browser until the laptop's parallel-browser measurement
-    // (#1562, after #1561 lands) sets the real number.
-    slots: 1,
+    // Measured 2026-12-10 (#1562), 16 cores / 15.3 GiB / 2 GiB swap: 3 browsers
+    // peaked at 65% memory, 48% CPU; 4 at 57% memory, 63% CPU, load 5.7;
+    // swap flat at 1.63 GiB, no swap-out, both times.
+    slots: 4,
   },
   {
     name: 'homelab',

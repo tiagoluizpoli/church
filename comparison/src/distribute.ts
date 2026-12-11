@@ -214,24 +214,41 @@ export async function distributeRun(input: DistributeInput) {
     );
     await dropRunDatabases({ serverUrl: input.serverUrl, run: input.plan.run });
   };
+  return withCleanup({
+    cleanup,
+    body: async () => {
+      await local.adapter.prepare();
+      local.adapter.prepare = async () => {};
+      return runQueue({
+        units: input.units,
+        hosts: [local, ...remote],
+        journeyLimit: input.journeyLimit,
+        log: input.log,
+      });
+    },
+  });
+}
+
+/**
+ * Runs `body`, then `cleanup` once, also when `body` throws or the process is
+ * interrupted: SIGINT, or SIGTERM from `pr-run.ts` cancelling a run, cleans up
+ * and exits 130.
+ */
+export async function withCleanup<T>(input: {
+  cleanup: () => Promise<void>;
+  body: () => Promise<T>;
+}): Promise<T> {
   const interrupted = async () => {
-    await cleanup().catch(() => {});
+    await input.cleanup().catch(() => {});
     process.exit(130);
   };
   process.once('SIGINT', interrupted);
   process.once('SIGTERM', interrupted);
   try {
-    await local.adapter.prepare();
-    local.adapter.prepare = async () => {};
-    return await runQueue({
-      units: input.units,
-      hosts: [local, ...remote],
-      journeyLimit: input.journeyLimit,
-      log: input.log,
-    });
+    return await input.body();
   } finally {
     process.off('SIGINT', interrupted);
     process.off('SIGTERM', interrupted);
-    await cleanup();
+    await input.cleanup();
   }
 }

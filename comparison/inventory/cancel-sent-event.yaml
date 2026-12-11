@@ -49,6 +49,9 @@ tree:
                   id: cancel-sent-event.event.no-volunteers
                   outcome: >-
                     "Cancelado. Nenhum voluntário precisou ser avisado." Ministry leaders are still told.
+                    The dialog stays on that message until "Fechar"; closing refreshes the review, where
+                    the Event is struck through with "Cancelado" and its ⋯ offers only "Ocultar evento
+                    cancelado".
                   coverage: harness
               - when: You also tick "Ocultar evento cancelado" and confirm
                 leaf:
@@ -60,7 +63,18 @@ tree:
               - when: The Event starts before you confirm
                 leaf:
                   id: cancel-sent-event.event.started-meanwhile
-                  outcome: '"Só é possível cancelar antes do início." The review refreshes; nothing is cancelled.'
+                  outcome: >-
+                    Nothing is cancelled. The refusal refreshes the review, the Event no longer offers
+                    "Cancelar evento" and the dialog closes on its own, so "Só é possível cancelar antes do
+                    início." never shows; the Event stays "Agendado".
+                  coverage: harness
+              - when: Another admin cancelled the Event before you confirm
+                leaf:
+                  id: cancel-sent-event.event.cancelled-meanwhile
+                  outcome: >-
+                    "Esta mudança não é permitida no estado atual." shows above the old impact and
+                    "Cancelar evento" stays enabled. Nothing more happens; after closing, the review still
+                    shows the Event as "Agendado" until the page is reloaded.
                   coverage: harness
               - when: You choose "Manter evento"
                 leaf:
@@ -80,8 +94,22 @@ tree:
             leaf:
               id: cancel-sent-event.block.not-cancelled
               outcome: >-
-                Nothing is cancelled ("Só é possível cancelar antes do início." when it started).
+                Nothing is cancelled. "Manter bloco" just closes; when the block started meanwhile the
+                refusal refreshes the review and the dialog closes on its own without "Só é possível
+                cancelar antes do início.".
               coverage: harness
 notes:
   - Refused personas are listed in planning-access.
   - The typed word is "cancelar" (any case); the server checks it too.
+  - >-
+    Verification pass: added cancel-sent-event.event.cancelled-meanwhile; changed
+    cancel-sent-event.event.no-volunteers (the dialog keeps the result until "Fechar"),
+    cancel-sent-event.event.started-meanwhile and cancel-sent-event.block.not-cancelled (seen on a
+    render for an Event: the dialog vanishes without the window-closed message; the block follows
+    the same code). Nothing removed.
+  - >-
+    Possible bug: on "Só é possível cancelar antes do início." the dialog refreshes the review, which
+    hides the cancel action and unmounts the dialog, so the admin sees no reason.
+  - >-
+    Possible bug: a cancel refused because someone else cancelled first does not refresh the review,
+    which keeps showing the Event as "Agendado" with "Cancelar evento".

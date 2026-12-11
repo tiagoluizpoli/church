@@ -12,7 +12,7 @@ tree:
       - when: "You open the address directly"
         leaf:
           id: church-identity-access.signed-out
-          outcome: "You are sent to the sign-in page; after signing in you come back to the Church Identity screen (or are refused there as below)."
+          outcome: "You are sent to the sign-in page; after signing in with one Church you come back to the Church Identity screen (or are refused there as below); with several Churches you choose one in the lobby and land on its Home instead."
           coverage: harness
   - when: "You are signed in but belong to no Church"
     personas: [no-church]
@@ -23,6 +23,7 @@ tree:
           outcome: "You are sent to the page that says you have no access to any Church."
           coverage: harness
   - when: "You belong to several Churches and none is chosen yet"
+    personas: [church-owner, ministry-admin, member]
     branches:
       - when: "You open the address directly"
         leaf:
@@ -66,3 +67,8 @@ notes:
   - "The no-access message is the same for a Ministry leader, a Volunteer and a plain Member; the E2E test walks only the Ministry leader, so the other personas are a separate harness leaf."
   - "The server also refuses every Church Identity read and save to non-admins; the screen never gets that far because it checks first."
   - "“Choose a Church first” applies to any signed-in person with several Churches and none active; it is the general Active Church gate, not specific to this screen."
+  - >-
+    Verification pass: changed signed-out (with several Churches you land on Home after the
+    lobby, not on this screen; walked on a render) and tagged choose-church-first with
+    church-owner, ministry-admin and member. The refusal text was checked on a render for a
+    Volunteer and a Ministry leader. Nothing added or removed.

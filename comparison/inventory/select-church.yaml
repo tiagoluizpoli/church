@@ -13,7 +13,8 @@ tree:
         "Não foi possível carregar suas igrejas." shows with "Tentar novamente", which loads the list
         again.
       coverage: harness
-  - when: You are on the way in (no Church open yet)
+  - when: You are on the way in (no Church open yet; "{Nome}, você participa de mais de uma igreja. Escolha uma para continuar.")
+    personas: [church-owner, ministry-admin, member]
     branches:
       - when: You pick a Church card (each shows logo, name, place, "Administrador" or "Membro" and "última visita …" or "Ainda não abriu")
         branches:
@@ -40,7 +41,8 @@ tree:
                 The opening screen adds "Está demorando mais que o normal. Recarregue a página para
                 ver em qual igreja você está." with "Recarregar a página", which reloads the app.
               coverage: harness
-  - when: You opened the lobby from inside a Church ("Abrir lista de igrejas" in the sidebar Church menu)
+  - when: You opened the lobby from inside a Church ("Abrir lista de igrejas" in the sidebar Church menu or the phone menu; "Você está em {Igreja}. Escolha a igreja que quer abrir.")
+    personas: [church-owner, ministry-admin, member]
     branches:
       - when: You pick the Church you are in (marked "Você está aqui") or tap "Voltar para {Igreja}"
         leaf:
@@ -74,3 +76,8 @@ notes:
     sua igreja para continuar.") exists but no path in the app leads a one-Church person there.
   - >-
     "Opening takes too long" also applies when choosing from inside the app; drafted only once here.
+  - >-
+    Verification pass: changed the two branch texts to quote the lobby intro ("{Nome}, você
+    participa de mais de uma igreja…" on the way in, "Você está em {Igreja}. Escolha a igreja
+    que quer abrir." from inside) and tagged both with church-owner, ministry-admin and member.
+    No leaf added or removed.

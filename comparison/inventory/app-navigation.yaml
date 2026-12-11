@@ -1,0 +1,113 @@
+journey: app-navigation
+title: Find my way around the app
+area: platform
+summary: >-
+  Inside a Church, the sidebar (desktop) or the "Abrir menu" drawer (phone) lists only the pages
+  the person may open; the top bar holds the breadcrumbs, the look ("Alternar tema"), the
+  notifications bell and the account menu.
+routes: [/app]
+tree:
+  - when: You look at the menu inside a Church
+    branches:
+      - when: You are a Church admin who also serves in a Ministry
+        personas: [church-owner]
+        leaf:
+          id: app-navigation.menu.admin-serving
+          outcome: >-
+            "Início"; "IGREJA" with "Identidade da igreja", "Ministérios" and "Pessoas"; "ESCALA DE
+            VOLUNTÁRIOS" with "Minha escala" and "Disponibilidade", then "Gerenciar" with "Modelos
+            de evento", "Ciclos" and "Escalas".
+          coverage: harness
+      - when: You are a Church admin who serves in no Ministry
+        personas: [church-admin]
+        leaf:
+          id: app-navigation.menu.admin-not-serving
+          outcome: >-
+            "Início"; "IGREJA" with "Identidade da igreja", "Ministérios" and "Pessoas"; "ESCALA DE
+            VOLUNTÁRIOS" with "Modelos de evento", "Ciclos" and "Escalas" and no "Gerenciar"
+            heading.
+          coverage: harness
+      - when: You lead a Ministry
+        personas: [ministry-admin]
+        leaf:
+          id: app-navigation.menu.ministry-leader
+          outcome: >-
+            "Início"; "IGREJA" with "Ministérios" and "Pessoas" (no "Identidade da igreja"); "ESCALA
+            DE VOLUNTÁRIOS" with "Minha escala", "Disponibilidade", then "Gerenciar" with "Escalas"
+            only.
+          coverage: harness
+      - when: You are a Volunteer
+        personas: [leader, volunteer]
+        leaf:
+          id: app-navigation.menu.volunteer
+          outcome: '"Início" and "ESCALA DE VOLUNTÁRIOS" with "Minha escala" and "Disponibilidade"; no "IGREJA" group.'
+          coverage: harness
+      - when: You are a plain Church Member, serving in no Ministry
+        personas: [member]
+        leaf:
+          id: app-navigation.menu.member
+          outcome: 'Only "Início".'
+          coverage: harness
+  - when: On a desktop
+    branches:
+      - when: You press "Recolher barra lateral" (or "Expandir barra lateral")
+        leaf:
+          id: app-navigation.desktop.collapse
+          outcome: >-
+            The sidebar shrinks to icons (or grows back); the choice is remembered on this device
+            after a reload.
+          coverage: harness
+      - when: You fold or unfold a group heading ("IGREJA", "ESCALA DE VOLUNTÁRIOS", "Gerenciar")
+        leaf:
+          id: app-navigation.desktop.fold-group
+          outcome: The group's pages hide or show; the folded groups are remembered on this device.
+          coverage: harness
+      - when: You follow a breadcrumb at the top ("Início › Pessoas › …")
+        leaf:
+          id: app-navigation.desktop.breadcrumb
+          outcome: >-
+            You go to that level; the last crumb is the page you are on and is not a link. Ids show
+            as names (the Ministry, the person) or are left out while unknown.
+          coverage: harness
+  - when: On a phone
+    branches:
+      - when: You tap "Abrir menu"
+        leaf:
+          id: app-navigation.phone.drawer
+          outcome: >-
+            "Navegação" opens from the bottom with "Alternar tema", "Abrir lista de igrejas" (only
+            with two or more Churches), the menu with only the group holding the current page
+            unfolded, and "Conta" with the account menu; picking a page closes it.
+          coverage: harness
+      - when: You look at the top bar
+        leaf:
+          id: app-navigation.phone.top-bar
+          outcome: >-
+            The Church logo and name with the current page's name under it, the notifications
+            bell and "Abrir menu"; with two or more Churches the name opens the "Suas igrejas"
+            menu (see switch-church).
+          coverage: harness
+  - when: You open "Alternar tema" and pick "Claro", "Escuro" or "Sistema"
+    leaf:
+      id: app-navigation.theme
+      outcome: >-
+        The app repaints at once in that look ("Sistema" follows the device) and keeps it on this
+        device, including the placeholder shown while the app starts.
+      coverage: harness
+  - when: You open the account menu (your initials)
+    leaf:
+      id: app-navigation.account-menu
+      outcome: Your name, your e-mail and "Sair" (see sign-out).
+      coverage: harness
+notes:
+  - >-
+    Verification pass: new journey. Nothing in the inventory covered the menu per persona, the
+    sidebar and drawer, breadcrumbs or the look; 12 leaves added from apps/web/src/components/
+    app-shell.tsx and walked on a baseline render (desktop 1440×900, phone 412×915).
+  - >-
+    The search ("Buscar", Ctrl K, command palette) is parked (appConfig.parked.commandPalette) and
+    does not show, so it is not a path. The notifications bell belongs to notifications.
+  - >-
+    Persona menus were read on the seed: church-owner is Helena (Igreja Semente, serves in Kids and
+    Projeção), church-admin is Priscila (Igreja Colheita, serves nowhere), member is Vitória in
+    Igreja Semente.

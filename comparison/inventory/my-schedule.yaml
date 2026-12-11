@@ -22,14 +22,14 @@ tree:
       outcome: You are sent to the page that says you have no access to a Church yet.
       coverage: harness
   - when: You belong to the Church but do not serve in any Ministry
-    personas: [member, church-owner, church-admin]
+    personas: [member, church-admin]
     leaf:
       id: my-schedule.not-serving
       outcome: >-
         Any of the three pages shows only "Você ainda não serve em nenhum ministério."
       coverage: harness
   - when: You serve in at least one Ministry
-    personas: [volunteer, leader, ministry-admin]
+    personas: [volunteer, leader, ministry-admin, church-owner]
     branches:
       - when: You open "Minha escala" (the list)
         branches:
@@ -63,10 +63,18 @@ tree:
                     and its countdown, and the list grouped by month (week and day optional) with each
                     Shift's time, Event, Role · Sector (and Ministry when you serve in more than one).
                     A Shift happening now carries "Em andamento"; one with your open Swap request carries
-                    "Troca pedida". Shifts that already ended are not listed.
+                    "Troca pedida". Shifts that already ended are not listed. Below the list, "Escalas
+                    completas" lists your Ministries' current published Schedules to open.
                   coverage:
                     spec: tests/scheduling/j10-admin-cancel.spec.ts
                     test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+              - when: You look at the list on a phone
+                leaf:
+                  id: my-schedule.list.phone
+                  outcome: >-
+                    Each Shift is a card; "Mês" and "Agrupar por" sit behind a "Filtros" button next to
+                    "Buscar evento", and the counters and "Próxima escala" stay on top.
+                  coverage: harness
               - when: You stepped in for someone through a Swap request
                 leaf:
                   id: my-schedule.list.replacement-mark
@@ -227,11 +235,23 @@ tree:
                       coverage: harness
 notes:
   - >-
-    The ChurchAdmin personas are listed under "do not serve" on the assumption Helena and the second
-    admin hold no Ministry membership; an admin who also serves follows the serving branch.
+    The second admin (church-admin, Priscila) holds no Ministry membership, so she is under "do not
+    serve"; Helena (church-owner) volunteers in Projeção and Kids in the seed and follows the serving
+    branch.
   - >-
     "Escalas completas" lists only Schedules whose Cycle has not ended yet; past Cycles' Schedules are
     not reachable from the list (only by an old link).
   - >-
     An offline banner and a "Atualizado em segundo plano" note can also appear on the list after a
     background refresh; folded into the offline leaf, confirm whether it deserves its own.
+  - >-
+    Verification pass: moved church-owner from not-serving to the serving branch (the seed has Helena
+    as a Volunteer in Projeção and Kids; her "Minha escala" shows the empty list with "Escalas
+    completas"); added list.phone (filters behind "Filtros" on a phone); changed list.upcoming to
+    mention the "Escalas completas" card, which shows below the list too, not only when it is empty.
+    Rendered list, an upcoming and a past Shift, a published and an unpublished full Schedule as the
+    Kids leader, the list on a phone as the volunteer and the refusal as the member.
+  - >-
+    For harness authors: the seed gives Natália (ministry-admin) a "Você vai substituir alguém"
+    notification for her 17 Jan Shift with no covered Swap request behind it, so her list shows no
+    "Substituição" mark; list.replacement-mark needs its own cover.

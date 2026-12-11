@@ -72,6 +72,19 @@ tree:
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
                 test: "Cycles table view — desktop (US1/US2) › sent cycle calendar review table stays read-only"
+          - when: You open the ⋯ menu of a time block that has not started
+            branches:
+              - when: You are on a computer (the Event's row expanded)
+                leaf:
+                  id: review-cycle.sent.block-menu.computer
+                  outcome: The block's ⋯ menu offers only "Cancelar bloco".
+                  coverage: harness
+              - when: You are on a phone (the Event's card)
+                leaf:
+                  id: review-cycle.sent.block-menu.phone
+                  outcome: >-
+                    The block's ⋯ menu offers "Prever alteração de horário" and "Cancelar bloco".
+                  coverage: harness
           - when: An Event is already running or has ended
             leaf:
               id: review-cycle.sent.started
@@ -102,3 +115,11 @@ notes:
   - >-
     After an Event has started (or ended) its ⋯ menu still lists "Prever alteração de horário"; the
     screen does not check the start time and the server refuses. Bug or intended?
+  - >-
+    Verification pass: added review-cycle.sent.block-menu.computer and
+    review-cycle.sent.block-menu.phone (both seen on a render of a Sent Cycle). Nothing changed or
+    removed.
+  - >-
+    Possible bug: on a computer a time block row never gets "Prever alteração de horário" (the table
+    passes the move permission to Event rows only), so moving a single time block is possible only
+    on a phone.

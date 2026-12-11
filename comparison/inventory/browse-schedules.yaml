@@ -151,7 +151,9 @@ tree:
           - when: The Schedule is published and changed since Volunteers were last told
             leaf:
               id: browse-schedules.row.published-unsent
-              outcome: The row reads "Publicada · N alterações não enviadas".
+              outcome: >-
+                The row reads "Publicada · N alterações não enviadas", where N is the number of
+                Volunteers the next "Enviar atualizações" would tell, not the number of changes.
               coverage: harness
           - when: A published Schedule has open Swap requests
             leaf:
@@ -253,3 +255,10 @@ notes:
   - >-
     The picker's "lead no Ministry" leaf depends on the Ministry list answering "no access" for
     someone who stopped leading; a ChurchAdmin always gets every named active Ministry.
+  - >-
+    Verification pass: changed browse-schedules.row.published-unsent (N is the affected Volunteer
+    count). The list, its counts and rows were walked on a render as church-owner, ministry-admin
+    and volunteer and matched the other leaves. Nothing added or removed.
+  - >-
+    Possible bug: the row counts people ("affectedVolunteerCount") but says "alterações", while the
+    board's button says "Enviar atualizações (N pessoas)" for the same number.

@@ -184,7 +184,8 @@ tree:
                       id: notifications.page.filtered
                       outcome: >-
                         Only matching notifications show and the filters stay in the address; under "Só não
-                        lidas" a row you read stays, dimmed, until the filters change.
+                        lidas" a row you read stays, dimmed, until the filters change. On a phone, Tipo,
+                        Ministério and Período sit behind a "Filtros" button next to "Só não lidas".
                       coverage: harness
                   - when: Nothing matches
                     leaf:
@@ -202,3 +203,7 @@ notes:
   - >-
     A plain Church Member gets the bell too; the kinds that reach them today are mainly Ministry
     invitations and Ministry added/removed.
+  - >-
+    Verification pass: changed page.filtered to say a phone keeps Tipo, Ministério and Período behind a
+    "Filtros" button. Rendered the page and the bell panel as the volunteer, and the empty page and the
+    all-read bell drawer ("O que você ainda não leu." · "Tudo lido") on a phone as the member; texts match.

@@ -36,7 +36,8 @@ tree:
             leaf:
               id: send-cycle.no-longer-draft
               outcome: >-
-                "Esta mudança não é permitida no estado atual." and the page refreshes to the real state.
+                The dialog closes on its own with no message and the page refreshes to the real state
+                ("Enviado" or "Encerrado", read-only).
               coverage: harness
           - when: >-
               The dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos
@@ -83,8 +84,8 @@ tree:
                 leaf:
                   id: send-cycle.double
                   outcome: >-
-                    Only one send happens. The later one is refused with "Esta mudança não é permitida no
-                    estado atual." and the page refreshes to "Enviado".
+                    Only one send happens. The later one is refused; its dialog closes on its own with no
+                    message and no toast, and the page refreshes to "Enviado".
                   coverage:
                     spec: tests/scheduling/cross-cutting.spec.ts
                     test: "DL4-X3 double-submit has no duplicate side effect › two concurrent send requests for the same cycle produce exactly one success"
@@ -92,5 +93,12 @@ notes:
   - Refused personas are listed in planning-access. Sent and closed Cycles show no send button.
   - >-
     send-cycle.double: the X3 test fires the two sends at the server directly, not through the dialog.
-    It proves exactly one send happens but not the message the second tab shows.
+    It proves exactly one send happens but not what the second tab shows.
   - A double click in one dialog cannot send twice; the button is disabled while sending.
+  - >-
+    Verification pass: changed send-cycle.no-longer-draft and send-cycle.double (seen on a render:
+    the Cycle was sent over the API while the dialog was open; confirming closed the dialog with no
+    message or toast and the page showed "Enviado"). Nothing added or removed.
+  - >-
+    Possible bug: the refusal refreshes the Cycle, which hides "Enviar aos ministérios" and unmounts
+    its dialog before "Esta mudança não é permitida no estado atual." can show.

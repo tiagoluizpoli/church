@@ -23,7 +23,7 @@ tree:
     personas: [church-owner, church-admin, ministry-admin]
     leaf:
       id: invite-to-church.bad-email
-      outcome: "“Informe um e-mail válido.” shows under the e-mail and it takes focus; nothing is sent."
+      outcome: "“Informe um e-mail válido.” shows under the e-mail and it takes focus; a missing Ministry (“Escolha um ministério.”) is flagged at the same time; nothing is sent."
       coverage: harness
   - when: "You close the form with “Cancelar”"
     personas: [church-owner, church-admin, ministry-admin]
@@ -167,3 +167,6 @@ notes:
   - "The server also refuses a leader inviting someone as leader (“Líderes de ministério não podem convidar alguém como líder.”), but the leader's form never offers that choice, so it is left out."
   - "Cross-Church probes (tests/identity/cross-tenant-invitation-isolation.spec.ts) only call the server directly; no screen path reaches another Church's Ministry, so no leaf cites them."
   - "Signed-out and no-Church paths are the same as for browse-people (sent to sign in / no-access page)."
+  - >-
+    Verification pass: changed bad-email (a missing Ministry is flagged at the same time; seen
+    on a render). Nothing added or removed.

@@ -10,7 +10,7 @@ tree:
     personas: [signed-out]
     leaf:
       id: manage-invitations.signed-out
-      outcome: "You are sent to sign in, and after signing in you come back to that page."
+      outcome: "You are sent to sign in, and after signing in you come back to that page (with several Churches you choose one in the lobby first and land on its Home instead)."
       coverage: harness
   - when: "You are signed in but belong to no Church"
     personas: [no-church]
@@ -97,12 +97,12 @@ tree:
       - when: "It is Pendente or Expirado"
         leaf:
           id: manage-invitations.detail.open
-          outcome: "The page shows the e-mail, status, what it grants, Roles, who invited, created, expiry, e-mail state (Na fila / Enviado em … / Falhou) and last resend, with “Reenviar” and “Revogar” where you may use them."
+          outcome: "The page shows the e-mail, status, what it grants, Roles, who invited, created, expiry, e-mail state (Na fila / Enviado em … / Falhou / Status do e-mail indisponível) and last resend (“Nunca reenviado” until then), with “Reenviar” and “Revogar” where you may use them."
           coverage: harness
       - when: "It was accepted (reached by a saved link)"
         leaf:
           id: manage-invitations.detail.accepted
-          outcome: "It reads “Aceito” with its Roles and “Aceito por … em …”; there is no Reenviar or Revogar."
+          outcome: "It reads “Aceito” with its Roles and, under “Encerrado”, “Aceito por … em …” (or “Aceito em …” when who accepted was not recorded); there is no Reenviar or Revogar."
           coverage:
             spec: tests/identity/invitation-journey.spec.ts
             test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
@@ -189,3 +189,7 @@ notes:
   - "A Ministry invitation row whose Ministry is no longer known shows no actions (isAddressable). Unclear when this happens in practice; not given its own leaf."
   - "Revocation reason “Revogado: substituído por adição direta” has a label but no server code path sets it today; left out."
   - "Confirm: when the last Ministry invitation of an upgraded (Administrador) offer is revoked, the Administrador Church Invitation is revoked too (invitation-revocation.ts says “admin-upgraded parents too”)."
+  - >-
+    Verification pass: changed detail.open ("Status do e-mail indisponível", "Nunca reenviado")
+    and detail.accepted ("Aceito em …" when who accepted is not recorded), both seen on a
+    render, and signed-out (several Churches land on Home). Nothing added or removed.

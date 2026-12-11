@@ -1,6 +1,7 @@
 journey: remove-from-ministry-from-person
 title: Take someone out of a Ministry from their page
 area: people
+approved: 2026-12-11
 summary: >-
   From a person's Ministérios tab, a Church admin or a Ministry leader uses ⋯ “Remover do ministério”
   to end that person's membership in one Ministry, with an optional message to them.
@@ -43,7 +44,7 @@ tree:
             personas: [church-owner, church-admin]
             leaf:
               id: remove-from-ministry-from-person.removed.self
-              outcome: "“… não faz mais parte de ….” shows; nobody is notified; you stay on your page as you are still Administrador."
+              outcome: "“… não faz mais parte de ….” shows, naming you in the third person (“Remover Helena Duarte de Kids?”, “Helena Duarte não faz mais parte de Kids.”); nobody is notified; you stay on your page as you are still Administrador."
               coverage: harness
       - when: "Upcoming Assignments still depend on them in this Ministry"
         leaf:

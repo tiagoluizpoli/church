@@ -1,6 +1,7 @@
 journey: public-church-profile
 title: Visit a Church's public page
 area: church
+approved: 2026-12-11
 summary: >-
   Anyone, signed in or not, opens a Church's public page at /{link}: its name and logo,
   public contacts and social links, legal details, addresses, Church Programme and upcoming
@@ -15,8 +16,9 @@ tree:
           - when: "It is the name of an old app page (people, ministries, schedules, …)"
             leaf:
               id: public-church-profile.old-app-page
-              outcome: "On the live site you are sent to the same page under /app/…; no Church page is shown."
-              coverage: harness
+              outcome: "On the live site you are sent to the same page under /app/…; no Church page is shown. Without the web server (local development, the harness's vite preview) it shows “Igreja não encontrada”, as for not-a-link."
+              coverage: not-compared
+              reason: 'not reproducible: the redirect is the production web server''s, absent in the harness'
           - when: "It is another word the app keeps for itself, or has the wrong length or characters"
             leaf:
               id: public-church-profile.not-a-link
@@ -42,16 +44,16 @@ tree:
           reason: 'throttling: too many visits from one connection'
       - when: "The page's data cannot be read"
         branches:
-          - when: "The server answers with an error"
+          - when: "The server answers with a 500-type error (502, 503 and 504 count as no connection)"
             leaf:
               id: public-church-profile.load-failed.server-error
               outcome: "A blank page for a few seconds of quiet retries, then “Algo deu errado nesta página” with “Tentar de novo” and “Ir para o início”."
               coverage: not-compared
               reason: 'transient failure: the public profile request fails'
-          - when: "The server cannot be reached"
+          - when: "The server cannot be reached (or answers 502, 503 or 504) on a navigation inside the app"
             leaf:
               id: public-church-profile.load-failed.no-connection
-              outcome: "The page stays blank, with no message and no reconnecting banner, until the server answers."
+              outcome: "The page stays blank, with no message and no reconnecting banner, until the server answers. A direct open in production gets the web server's own 502 page instead."
               coverage: not-compared
               reason: 'transient failure: the server cannot be reached while the page opens'
       - when: "It is the Church's current link"
@@ -155,7 +157,7 @@ tree:
               - when: "Templates have public time blocks"
                 leaf:
                   id: public-church-profile.programme.shown
-                  outcome: "“Programação” lists each regular activity, e.g. “Todo domingo · 19:00 · Culto”; the place shows only when it is not the Main Address."
+                  outcome: "“Programação” lists each regular activity, e.g. “Todo domingo · 19:00 · Culto”; the place shows only when it is not the Main Address, and a place at a private address shows only “bairro · Cidade/UF”."
                   coverage:
                     spec: tests/public-church/public-church-profile.spec.ts
                     test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
@@ -176,7 +178,7 @@ tree:
                   - when: "They are as planned"
                     leaf:
                       id: public-church-profile.events.shown
-                      outcome: "“Próximos eventos” lists them by start time, each with its public time blocks, times and places in the Church's time zone."
+                      outcome: "“Próximos eventos” lists them by start time, each with its public time blocks, times and places in the Church's time zone; a place at a private address shows only “bairro · Cidade/UF”."
                       coverage:
                         spec: tests/public-church/public-church-profile.spec.ts
                         test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
@@ -231,9 +233,9 @@ notes:
     private address, legal details only when public). Added load-failed.server-error and
     load-failed.no-connection; changed too-many-visits to the real wording. Nothing removed.
   - >-
-    Possible bug (CONFIRMED): opening a Church page while the server cannot be reached shows a
-    blank page with no message, forever; the first load never renders the shell that holds the
-    reconnecting banner.
+    Bug (confirmed 2026-12-11): opening a Church page while the API cannot be reached (no answer,
+    502, 503 or 504) shows a blank page with no message, forever; in production this happens on
+    a navigation inside the app, since a direct open gets the web server's 502.
   - >-
-    Possible bug (CONFIRMED): the Church's website never shows here, although Identidade da
+    Bug (confirmed 2026-12-11): the Church's website never shows here, although Identidade da
     igreja counts it under “Visíveis ao público” (see church-identity-basics).

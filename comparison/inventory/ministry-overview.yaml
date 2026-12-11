@@ -1,6 +1,7 @@
 journey: ministry-overview
 title: Open a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or a Ministry leader opens one Ministry and sees its name,
   its counts, the setup guide when it is not set up yet, and its tabs.
@@ -69,7 +70,7 @@ tree:
           - when: "You press “Dispensar” on the guide"
             leaf:
               id: ministry-overview.guide-dismissed
-              outcome: "The guide hides (and stays hidden in every Ministry on this device); a “Guia de configuração” link above the tabs brings it back, in every Ministry too."
+              outcome: "The guide hides through its icon-only X button, named “Dispensar” for screen readers (and stays hidden in every Ministry on this device); a “Guia de configuração” link above the tabs brings it back, in every Ministry too."
               coverage: harness
       - when: "The Ministry has at least one Sector and one Role"
         leaf:
@@ -82,6 +83,12 @@ tree:
           outcome: "The setup guide shows as if the Ministry had no Sector or Role (unless you dismissed it)."
           coverage: not-compared
           reason: 'transient failure: the Sectors or Roles fail to load'
+      - when: "The Ministry's summary cannot be loaded"
+        leaf:
+          id: ministry-overview.summary-failed
+          outcome: "The header shows the name with no count chips, and nothing says why."
+          coverage: not-compared
+          reason: 'transient failure: the Ministry summary fails to load'
       - when: "On a narrow phone (320px) a later tab such as Configurações is open"
         leaf:
           id: ministry-overview.narrow-later-tab
@@ -100,9 +107,13 @@ notes:
   - "The dark-theme and Membros variants of the narrow tab bar are covered by sibling tests in tests/ministries/ministry-tabs-narrow.spec.ts."
   - "A Church admin opening an archived or unknown Ministry gets the same “não está disponível” outcome as a leader of another Ministry."
   - >-
-    Possible bug (CONFIRMED): when the Sectors or the Roles read fails, a Ministry that is set up
-    shows “Configurando seu ministério” as if it had none (ministry-workspace.tsx:66-72 counts a
-    failed read as empty). Rendered with the Sectors read answering 500 on a Ministry with one Sector
+    signed-out: for a person in two or more Churches, "brought back to the Ministry" is false
+    today (filed as #1584); do not read the leaf as passing for church-owner, ministry-admin or
+    member.
+  - >-
+    Confirmed 2026-12-11 as deliberate, not a bug: when the Sectors or the Roles read fails, a
+    Ministry that is set up shows “Configurando seu ministério” as if it had none
+    (ministry-workspace.tsx:66-72 counts a failed read as empty; the comment at :69 chooses it). Rendered with the Sectors read answering 500 on a Ministry with one Sector
     and two Roles. Leaf guide-on-failed-read.
   - >-
     Deep check: added capabilities-failed (same cause as browse-ministries.capabilities-failed) and
@@ -111,3 +122,6 @@ notes:
     ministry-workspace.tsx:79-84). Checked against the server: a Volunteer gets 403 on the Ministry
     and every tab's read; a leader of another Ministry, and any admin or leader asking for a Ministry
     of another Church, gets 404 (the other-Church case rendered over the API), which the page shows as “não está disponível”.
+  - >-
+    Bug (confirmed 2026-12-11): a failed capabilities read shows “Você não tem acesso a esta
+    página.” with no retry (capabilities-failed); see browse-ministries.

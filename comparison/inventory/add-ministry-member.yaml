@@ -1,6 +1,7 @@
 journey: add-ministry-member
 title: Add a Church Member to a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   From a Ministry's Membros tab, a Church admin or the Ministry's leader adds
   someone who is already in the Church, at once and with no invitation, with
@@ -43,6 +44,12 @@ tree:
           id: add-ministry-member.candidates-more
           outcome: "The next people are added below the ones already listed."
           coverage: harness
+      - when: "You press “Carregar mais” and the next people cannot be loaded"
+        leaf:
+          id: add-ministry-member.candidates-more-failed
+          outcome: "The dialog shows no message and “Carregar mais” comes back; the global “Algo deu errado” toast with “Tentar novamente” shows."
+          coverage: not-compared
+          reason: 'transient failure: the next page of people fails to load'
       - when: "The person you want volunteers in another Church"
         leaf:
           id: add-ministry-member.volunteers-elsewhere
@@ -86,7 +93,7 @@ tree:
                   - when: "You let the “Desfazer” window pass"
                     leaf:
                       id: add-ministry-member.admin.volunteer-told
-                      outcome: "“… agora faz parte de ….” shows with a countdown to their notice; they are listed at once and, once the window ends, get a bell and email notice naming their Roles."
+                      outcome: "“… agora faz parte de ….” shows with a countdown to their notice; they are listed at once, and their availability checks for this Ministry's open requests open (or reopen) right away. Once the window ends they get a bell and email notice naming their Roles and listing those checks and any published Schedules."
                       coverage:
                         spec: tests/people/people-journey.spec.ts
                         test: "J2 — maintain People after joining › the admin adds a Church Member from the Membros tab, and they see it in the bell"
@@ -155,4 +162,11 @@ notes:
     (ADR-0019), worth a conscious owner yes. The “Desfazer” window comes from the server, but the
     countdown and how long the message stays use this device's clock (undo-toast.tsx:7-10,51-60), so
     a skewed clock shortens or stretches it.
+  - >-
+    Bug (confirmed 2026-12-11): a server error on adding shows the server's generic “Algo deu
+    errado. Tente novamente.”; only a request with no answer shows “Não foi possível adicionar a
+    pessoa…”.
+  - >-
+    Bug (confirmed 2026-12-11, risk): the undo countdown and the message's life use the device
+    clock; a clock running ahead past the window dismisses the message at once, with no “Desfazer”.
   - "Verification pass: added candidates-more (“Carregar mais” in the people list), leader.no-roles (a leader adding to a Ministry with no Role) and roles-failed (the Roles cannot be loaded in the dialog); changed everyone-here to say the “Convidar em Pessoas” link opens the People page. Walked on a render as the Kids leader: list, search with no match, picking a person (fixed “Entra como voluntário.”, “Adicionar <first name>” disabled until a Role is ticked)."

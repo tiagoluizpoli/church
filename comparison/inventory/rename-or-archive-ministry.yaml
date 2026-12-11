@@ -1,6 +1,7 @@
 journey: rename-or-archive-ministry
 title: Rename or archive a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin opens a Ministry's Configurações tab to rename it, or to archive
   it once it no longer takes part in any Event that has not ended.
@@ -59,12 +60,12 @@ tree:
           - when: "You confirm “Arquivar” and the Ministry takes part in no Event that has not ended"
             leaf:
               id: rename-or-archive-ministry.archived
-              outcome: "“Ministério arquivado.” shows and you are back on the Ministries page without it. Its pending invitations are cancelled (no one is told), memberships and past Schedules are kept, and its name can be used again."
+              outcome: "“Ministério arquivado.” shows and you are back on the Ministries page without it. Its pending invitations are cancelled (no one is told), and so is each pending Church Invitation that no other pending Ministry invitation still uses, so someone invited only to this Ministry loses the Church invitation too; memberships and past Schedules are kept, and its name can be used again."
               coverage: harness
           - when: "You confirm, but the Ministry still takes part in an Event that has not ended"
             leaf:
               id: rename-or-archive-ministry.archive-refused
-              outcome: "Nothing is archived; “Este ministério ainda participa de eventos que não terminaram…” shows with the blocking Cycles, each opening its Schedule in a new tab."
+              outcome: "Nothing is archived; the dialog closes and “Este ministério ainda participa de eventos que não terminaram…” shows on the Configurações page under the hint, with the blocking Cycles, each opening its Schedule in a new tab. Any participation counts, also a “Not served” one that every active Ministry gets for each Event added to a Sent Cycle, and no screen removes it."
               coverage: harness
           - when: "You confirm, but archiving fails for another reason"
             leaf:
@@ -81,3 +82,10 @@ notes:
     Cycles where the Ministry takes part, and revokes its pending invitations in the same step. The
     blocking Cycle links open in a new tab without the hidden “(abre em uma nova aba)” the Sector and Role
     refusals carry (ministry-archive.tsx:91-102).
+  - >-
+    Bug (confirmed 2026-12-11): the blocking Cycle links open in a new tab with no hidden
+    “(abre em uma nova aba)”, unlike the Sector and Role refusals.
+  - >-
+    Bug (confirmed 2026-12-11, owner call): archiving is refused by any upcoming participation,
+    also a “Not served” one, so a Ministry that serves nothing upcoming can be refused, and
+    “Resolva a participação” asks for something no screen offers (archive-refused).

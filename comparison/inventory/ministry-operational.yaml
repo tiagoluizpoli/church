@@ -1,6 +1,7 @@
 journey: ministry-operational
 title: See a Ministry's Sectors and Roles
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or the Ministry's leader opens the Estrutura tab to see the
   Ministry's active Sectors and Roles side by side.
@@ -53,4 +54,7 @@ notes:
     is its own read, so one failing leaves the other working (sector-registry.tsx:104-114,
     ministry-roles.tsx:101-113). Minor: the empty Funções text is not announced (no role="status",
     unlike Setores), and the Funções load error is red while the Setores one is grey.
+  - >-
+    Bug (confirmed 2026-12-11): the empty Funções text is not announced to screen readers, and the
+    two load errors use different colours.
   - "tests/ministries/ministry-tabs-narrow.spec.ts opens this tab but only checks the tab bar, so it is not counted here."

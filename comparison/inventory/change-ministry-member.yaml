@@ -1,6 +1,7 @@
 journey: change-ministry-member
 title: Change someone's place in a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   From a member's ⋯ menu on a Ministry's Membros tab, a Church admin or the
   Ministry's leader changes their Roles, makes them leader or Volunteer, or
@@ -55,7 +56,7 @@ tree:
         personas: [church-owner, church-admin]
         leaf:
           id: change-ministry-member.make-leader
-          outcome: "“… agora é líder de ….” shows; Roles and Schedules stay; the person is told."
+          outcome: "A “Tornar líder” confirmation comes first; after confirming, “… agora é líder de ….” shows; Roles and Schedules stay; the person is told when it is a real level change made by someone else."
           coverage: harness
       - when: "You are a Church admin and choose “Tornar voluntário” on a leader"
         personas: [church-owner, church-admin]
@@ -112,6 +113,12 @@ tree:
           outcome: "A message such as “Esta pessoa não faz mais parte deste ministério…” or “Você não tem permissão para fazer isso.” shows, the dialog closes and the list refreshes."
           coverage: not-compared
           reason: 'race: the person leaves, or permissions change, while the dialog is open'
+      - when: "The person left the Ministry after the list loaded, and you open their ⋯ menu"
+        leaf:
+          id: change-ministry-member.menu-after-left
+          outcome: "The menu says “Nenhuma ação disponível” and the stale row stays; someone who also left the Church gets “Não foi possível carregar as ações” with a retry that keeps failing."
+          coverage: not-compared
+          reason: 'race: the person leaves the Ministry after the list loaded'
 notes:
   - "These are the same dialogs as on a person's page in People; tests/people/people-journey.spec.ts edits Roles from the person's page, not from the Membros tab, so it is not counted here."
   - "A Ministry leader never sees “Tornar líder” / “Tornar voluntário”, and cannot remove another leader or themselves."
@@ -121,6 +128,9 @@ notes:
     anyone, themselves included; a Ministry leader may edit Roles of a Volunteer or of their own row,
     remove a Volunteer, and nothing else, which the tree already says. If the person left the Ministry
     before the menu loads, the menu says “Nenhuma ação disponível” rather than refreshing the list.
+  - >-
+    Bug (confirmed 2026-12-11): a member who left after the list loaded gets “Nenhuma ação
+    disponível” in the ⋯ menu and the stale row stays (menu-after-left).
     The dialogs are the People ones (edit-roles-from-person, change-ministry-level-from-person,
     remove-from-ministry-from-person), checked there.
   - "Saving other changes (level failure) shows “Não foi possível alterar o nível no ministério. Tente novamente.”; merged into the generic failures."

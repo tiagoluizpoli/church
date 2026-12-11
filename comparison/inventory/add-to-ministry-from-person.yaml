@@ -1,6 +1,7 @@
 journey: add-to-ministry-from-person
 title: Add a person to a Ministry from their page
 area: people
+approved: 2026-12-11
 summary: >-
   From a person's Ministérios tab, a Church admin or a Ministry leader adds that Church
   Member to a Ministry at once ("Adicionar a um ministério"), with a short window to undo it.
@@ -16,6 +17,7 @@ tree:
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "The person volunteers in another Church"
+        personas: [church-owner, church-admin]
         leaf:
           id: add-to-ministry-from-person.volunteers-elsewhere
           outcome: "“Esta pessoa participa como voluntária em outra igreja, então não dá para adicionar aqui. Só ela pode pedir a transferência.” shows instead of the button."
@@ -79,7 +81,7 @@ tree:
       - when: "You do not use Desfazer"
         leaf:
           id: add-to-ministry-from-person.undo.not-used
-          outcome: "The window ends; the person stays in the Ministry and gets a bell and e-mail notice (none if you added yourself)."
+          outcome: "The window ends; the person stays in the Ministry and gets a bell and e-mail notice (none if you added yourself), which also lists that Ministry's open availability questions and published Schedules."
           coverage: harness
       - when: "You use Desfazer in time"
         leaf:
@@ -104,7 +106,7 @@ tree:
       - when: "Someone else added them to that Ministry meanwhile"
         leaf:
           id: add-to-ministry-from-person.refused.already-member
-          outcome: "The form stays open with “Esta pessoa já faz parte deste ministério.” and the page refreshes."
+          outcome: "“Esta pessoa já faz parte deste ministério.” shows and the page refreshes; the form stays open, with the Ministry picker back on its placeholder and Roles and “Adicionar” as they were, unless no addable Ministry is left: then the dialog goes away unseen and the page shows “Já está em todos os ministérios…”."
           coverage: not-compared
           reason: 'race: someone else adds the person while the form is open'
       - when: "They became a Volunteer in another Church meanwhile"
@@ -122,9 +124,16 @@ tree:
       - when: "The Ministry was archived, or the person left the Church, meanwhile"
         leaf:
           id: add-to-ministry-from-person.refused.not-found
-          outcome: "The form stays open with “Não encontramos o que você pediu.” and the page refreshes."
+          outcome: "“Não encontramos o que você pediu.” shows and the page refreshes; if the person left the Church, the whole page becomes “Este membro não foi encontrado.”, otherwise the form stays open with the Ministry picker back on its placeholder."
           coverage: not-compared
           reason: 'race: the Ministry is archived or the person leaves while the form is open'
+      - when: "You lost Administrador meanwhile and chose Líder do ministério"
+        personas: [church-owner, church-admin]
+        leaf:
+          id: add-to-ministry-from-person.refused.forbidden
+          outcome: "“Você não tem permissão para fazer isso.” shows; the refresh then reads your access again and the page becomes “Você não tem acesso a esta página.” unless you lead a Ministry."
+          coverage: not-compared
+          reason: 'race: the admin loses Administrador access while the form is open'
       - when: "It fails for another reason"
         leaf:
           id: add-to-ministry-from-person.refused.failed

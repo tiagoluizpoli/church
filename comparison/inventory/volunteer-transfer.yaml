@@ -1,13 +1,14 @@
 journey: volunteer-transfer
 title: Move my Volunteer profile to another Church
 area: access
+approved: 2026-12-11
 summary: >-
   A Volunteer of one Church accepts a Ministry invitation from another Church. Their Volunteer
   profile can only be active in one Church, so they either continue in the new Church as a plain
   member or walk three confirmation steps to move their Volunteer profile there.
 routes: [/app/invitations/ministry/$invitationId]
 tree:
-  - when: You accepted a Ministry invitation of another Church while being a Volunteer in your current Church
+  - when: You accepted a Ministry invitation of another Church while being a Volunteer in another Church
     personas: [volunteer, leader, ministry-admin, church-owner, member]
     branches:
       - when: On "Você é membro de {nova Igreja}" you choose "Continuar para {nova Igreja} como membro"
@@ -15,8 +16,8 @@ tree:
           id: volunteer-transfer.continue-as-member
           outcome: >-
             You land on the new Church's Home as a Church Member. You stay a Volunteer in your former
-            Church, and the Ministry invitation keeps waiting; reopening it later brings you back to
-            this choice.
+            Church, and the Ministry invitation keeps waiting; reopening it shows the invitation
+            again, and accepting again brings back this choice.
           coverage:
             spec: tests/identity/volunteer-transfer-journey.spec.ts
             test: "#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat"
@@ -30,7 +31,8 @@ tree:
                 estar mais disponível." with "Voltar" to the choice. A server error shows the same
                 notice after three quiet retries; with no connection the page instead stays on
                 "Verificando o que muda…" under the "Sem conexão com o servidor, reconectando…" banner
-                until the server answers.
+                until the server answers. A server error also shows the global "Algo deu errado"
+                toast next to the notice.
               coverage: harness
           - when: You see what ends (Ministries you leave, future Assignments that will be cancelled, or "Nenhuma …" when there are none)
             branches:
@@ -84,6 +86,17 @@ tree:
                         no message; nothing moves.
                       coverage: not-compared
                       reason: 'transient failure: the request fails or gets no answer'
+                  - when: >-
+                      In production, the server's shared sign-in limit is full (more than three
+                      password checks from anyone in the last 10 seconds)
+                    leaf:
+                      id: volunteer-transfer.confirm.throttled
+                      outcome: >-
+                        "Essa senha não confere. Tente novamente." shows even for the right password,
+                        and the miss is written to the security log as a wrong password; nothing
+                        moves.
+                      coverage: not-compared
+                      reason: 'throttling: the shared production sign-in limit is full'
                   - when: You tap "Voltar"
                     leaf:
                       id: volunteer-transfer.confirm.back
@@ -98,7 +111,8 @@ tree:
                         Your Volunteer profile now lives in the new Church with the invited Ministry,
                         and you land on its Home. In the former Church your Ministries end, your
                         future Assignments are withdrawn and their seats open again, and that
-                        Church's leaders are told. The former Church cannot stop it.
+                        Church's leaders are told by e-mail only, with nothing in their bell. The
+                        former Church cannot stop it.
                       coverage:
                         spec: tests/identity/volunteer-transfer-journey.spec.ts
                         test: "#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat"
@@ -121,6 +135,13 @@ tree:
                         your Volunteer profile already moved; reloading shows the invitation as accepted.
                       coverage: not-compared
                       reason: 'transient failure: the answer to a successful confirm is lost'
+  - when: You reload the page during any of the three steps (choice, review or confirm)
+    leaf:
+      id: volunteer-transfer.reload-mid-flow
+      outcome: >-
+        You are back on the invitation card; the choice exists only in the accept answer, so you
+        accept again to reach it.
+      coverage: harness
 notes:
   - >-
     The server also refuses when the typed Church name does not match (for example the Church was
@@ -132,7 +153,7 @@ notes:
   - >-
     Verification pass: added confirm.request-failed. Nothing changed or removed.
   - >-
-    Possible bug (CONFIRMED): when the confirm request itself fails (server error, no answer, or
+    Bug (confirmed 2026-12-11): when the confirm request itself fails (server error, no answer or
     429) the screen shows no message; only the server's worded refusals are shown.
   - >-
     Deep check: personas church-owner (Helena volunteers in Igreja Semente) and member (Vitória
@@ -142,11 +163,13 @@ notes:
     unticked again) and the confirm.moved condition (the "already went through" answer comes only
     from two confirms racing, not from a later retry). Nothing removed.
   - >-
-    Possible bug (CONFIRMED): the review lists the future Assignments that will be withdrawn in
+    Bug (confirmed 2026-12-11): the review lists the future Assignments that will be withdrawn in
     UTC, not in the Church's time zone: an 18:30 São Paulo service shows as 21:30.
   - >-
-    Possible bug (CONFIRMED): pressing confirm again after a transfer whose answer was lost says
+    Bug (confirmed 2026-12-11): pressing confirm again after a transfer whose answer was lost says
     "Este convite não está mais disponível." while the profile has in fact moved.
   - >-
-    Possible bug: the confirm step checks the password with no rate limit (each miss is only
-    written to the security log), so a stolen session can guess the password here without limit.
+    Bug (confirmed 2026-12-11): the password check goes through Better Auth's sign-in, which in
+    production keys every call to one shared bucket (3 per 10 s, no client IP), so a full bucket
+    makes a correct password count as wrong here and in the last step of accepting an invitation
+    (confirm.throttled); outside production there is no limit at all.

@@ -1,6 +1,7 @@
 journey: invite-to-church
 title: Invite someone to the Church
 area: people
+approved: 2026-12-11
 summary: >-
   From Pessoas (Membros or Convites), a Church admin invites an e-mail address as a
   Volunteer, a Ministry leader or an Administrador; a Ministry leader invites Volunteers
@@ -18,6 +19,13 @@ tree:
     leaf:
       id: invite-to-church.options-failed
       outcome: "A server error: after three quiet retries “Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles, plus the toast “Algo deu errado. Tente novamente.”. No connection: the form waits under “Sem conexão com o servidor, reconectando…”."
+      coverage: not-compared
+      reason: 'transient failure: the Ministries fail to load'
+  - when: "The Ministries failed to load, you enter a valid e-mail, keep Voluntário and press “Enviar convite”"
+    personas: [church-owner, church-admin, ministry-admin, leader]
+    leaf:
+      id: invite-to-church.options-failed.send
+      outcome: "Nothing visible happens: the button stays enabled, the Ministry error has no field to mark, and the alert with “Tentar novamente” stays as it was; nothing is sent."
       coverage: not-compared
       reason: 'transient failure: the Ministries fail to load'
   - when: "You type an e-mail that is not a valid address and send"
@@ -44,7 +52,7 @@ tree:
               coverage:
                 spec: tests/identity/redemption-church-only-sign-in.spec.ts
                 test: "#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A"
-          - when: "The address already has a waiting Ministry invitation (a member-level Church Invitation)"
+          - when: "The address already has a waiting Ministry invitation (a member-level Church Invitation, even an expired one)"
             leaf:
               id: invite-to-church.admin.as-admin.upgrade
               outcome: "“O convite para … agora inclui acesso de Administrador” shows; the same offer now also grants Administrador, its validity restarts, its Ministry invitations stay, and one new e-mail goes out."
@@ -126,12 +134,12 @@ tree:
           - when: "That earlier offer is still valid"
             leaf:
               id: invite-to-church.ministry.joins-pending-offer
-              outcome: "The new Ministry invitation joins the same offer and shares its expiry; “Convite enviado para …” shows and a new row appears under Convites."
+              outcome: "The new Ministry invitation joins the same offer and shares its expiry; “Convite enviado para …” shows and a new row appears under Convites. When that offer is an Administrador one, accepting makes the person Administrador too."
               coverage: harness
           - when: "That earlier offer has expired"
             leaf:
               id: invite-to-church.ministry.joins-expired-offer
-              outcome: "The new Ministry invitation joins it and the whole offer's validity restarts, so the older Ministry invitation becomes Pendente again."
+              outcome: "The new Ministry invitation joins it and the whole offer's validity restarts, so the older Ministry invitation becomes Pendente again. This holds for an Administrador offer too, so a Ministry leader revives it, and accepting makes the person Administrador."
               coverage: harness
       - when: "The address already has a waiting invitation to this same Ministry (even an expired one)"
         leaf:
@@ -190,9 +198,19 @@ notes:
     pessoa, Vitória is listed but disabled. E-mails are trimmed and lower-cased before every
     check, so case does not create duplicates.
   - >-
-    Possible bug (CONFIRMED): inviting a Church Member who volunteers in another Church to a
+    Bug (confirmed 2026-12-11): inviting a Church Member who volunteers in another Church to a
     Ministry tells the inviter to add them instead, which no screen allows
-    (db-ministry-invitation-manager.ts:185 refuses with ADD_CHURCH_MEMBER_INSTEAD without
+    (db-ministry-invitation-manager.ts:186 refuses with ADD_CHURCH_MEMBER_INSTEAD without
     looking at the other Church; the add itself refuses VOLUNTEERS_IN_ANOTHER_CHURCH,
     db-ministry-membership-manager.ts:146-149). Neither path tells the inviter that only the
     person can ask for the transfer.
+  - >-
+    Bug (confirmed 2026-12-11): a failed Ministries read shows the form's own error and also the
+    global “Algo deu errado” toast (options-failed), since the read is not flagged.
+  - >-
+    Bug (confirmed 2026-12-11): with the Ministries failed, “Enviar convite” does nothing visible
+    (options-failed.send), though the dialog already shows the error with its retry.
+  - >-
+    Bug (confirmed 2026-12-11, owner call): a leader's Volunteer invite joins any pending Church
+    Invitation, Administrador included, so a leader can revive an expired Administrador offer,
+    resend it, or cancel it by revoking the last Ministry half (see manage-invitations).

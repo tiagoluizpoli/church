@@ -3,6 +3,9 @@
 # SEED_PERSONA_PASSWORD. Today the app knows only: signed out, signed in with no
 # Church, ChurchAdmin, Ministry leader, Volunteer and plain Church Member, so some
 # personas below behave the same until Access Roles (#1534) land. The notes say which.
+# Note: Sílvia Tavares (church-admin) and Lúcia Fontes (no-church) come from the
+# develop-modules development seed. This prototype branch's own seed lacks them;
+# comparison/src/seed-personas.ts inserts them on this branch, same ids and data.
 personas:
   - key: signed-out
     name: Signed out

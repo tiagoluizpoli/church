@@ -1,6 +1,7 @@
 journey: create-ministry
 title: Create a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin creates a new Ministry by giving it a name, then lands on its
   Estrutura tab to add Sectors and Roles.

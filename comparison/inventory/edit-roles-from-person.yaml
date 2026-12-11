@@ -1,6 +1,7 @@
 journey: edit-roles-from-person
 title: Change someone's Roles in a Ministry from their page
 area: people
+approved: 2026-12-11
 summary: >-
   From a person's Ministérios tab, a Church admin or a Ministry leader opens ⋯ “Editar funções”
   on one Ministry row and saves the Roles that person may serve in there.
@@ -31,14 +32,14 @@ tree:
       - when: "You untick a Role no upcoming Assignment needs and save"
         leaf:
           id: edit-roles-from-person.remove-role
-          outcome: "“As funções de … foram salvas.” shows; the Role is gone (an archived Role, shown “· Arquivada”, can be dropped but not taken back)."
+          outcome: "“As funções de … foram salvas.” shows; the Role is gone (an archived Role, shown “· Arquivada”, can be dropped but not taken back), and the person's availability questions they no longer qualify for are withdrawn without telling them."
           coverage: harness
       - when: "You untick a Role that upcoming Assignments depend on"
         leaf:
           id: edit-roles-from-person.blocked-by-assignments
           outcome: "The form stays open with “Escalas futuras precisam de uma função que você removeu”, each Assignment (event · time · Sector · Role) and “Abrir na montagem da escala” (new tab); nothing is saved."
           coverage: harness
-      - when: "You untick every Role of a Volunteer row and save"
+      - when: "You untick every Role of a Volunteer row, including archived ones, and save"
         leaf:
           id: edit-roles-from-person.volunteer-needs-role
           outcome: "“Um voluntário deste ministério precisa manter pelo menos uma função.” shows under the Roles; nothing is saved."

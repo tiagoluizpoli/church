@@ -1,6 +1,7 @@
 journey: notifications
 title: Read my notifications
 area: serving
+approved: 2026-12-11
 summary: >-
   Anyone signed in to a Church checks the bell for what is new, opens a notification to go where it
   points, or reads the full history on the Notifications page.
@@ -41,7 +42,9 @@ tree:
           - when: The unread list cannot be loaded
             leaf:
               id: notifications.bell.load-error
-              outcome: '"Não foi possível carregar as suas notificações." with "Tentar novamente".'
+              outcome: >-
+                "Não foi possível carregar as suas notificações." with "Tentar novamente", and the
+                global "Algo deu errado" toast too; the bell polls, so the toast can appear on any page.
               coverage: not-compared
               reason: 'transient failure: the unread list fails to load'
           - when: Some are unread
@@ -93,7 +96,9 @@ tree:
                       coverage:
                         spec: tests/scheduling/j9-swap-request.spec.ts
                         test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
-                  - when: A Volunteer asked for a swap (you lead that Ministry or are an admin)
+                  - when: >-
+                      A Volunteer asked for a swap (you lead that Ministry, or you are an admin and the
+                      Ministry has no leader)
                     personas: [church-owner, church-admin, ministry-admin, leader]
                     leaf:
                       id: notifications.open.swap-request
@@ -101,7 +106,10 @@ tree:
                       coverage:
                         spec: tests/scheduling/j9-swap-request.spec.ts
                         test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
-                  - when: A Cycle is ready to prepare, or an Event changed in a Cycle you schedule
+                  - when: >-
+                      A Cycle is ready to prepare (leaders only, no admin fallback), or an Event changed
+                      in a Cycle you schedule (an admin who leads nothing gets it only for a Ministry
+                      with no leader)
                     personas: [church-owner, church-admin, ministry-admin, leader]
                     leaf:
                       id: notifications.open.cycle
@@ -132,7 +140,7 @@ tree:
                       coverage: harness
       - when: You open the Notifications page
         branches:
-          - when: It fails with a server error
+          - when: It fails with a server error and nothing is stored on this device
             leaf:
               id: notifications.page.load-error
               outcome: >-
@@ -140,7 +148,7 @@ tree:
                 bell's own read fails too and adds the toast "Algo deu errado. Tente novamente.".
               coverage: not-compared
               reason: 'transient failure: the page fails to load'
-          - when: The server cannot be reached
+          - when: The server cannot be reached and nothing is stored on this device
             leaf:
               id: notifications.page.load-offline
               outcome: >-
@@ -148,6 +156,12 @@ tree:
                 no error message.
               coverage: not-compared
               reason: 'transient failure: the server cannot be reached'
+          - when: A copy of your inbox is stored on this device while the read fails or waits
+            leaf:
+              id: notifications.page.cached
+              outcome: >-
+                The stored notifications show; the error shows only when there are no rows to show.
+              coverage: harness
           - when: You have no notifications at all
             leaf:
               id: notifications.page.empty
@@ -164,6 +178,14 @@ tree:
                   coverage:
                     spec: tests/volunteer-dashboard/us-notification-bell.spec.ts
                     test: "US2: bell shows unread count, opens dropdown, deep-links, and views full history"
+              - when: You press "Carregar mais" and that page fails to load
+                leaf:
+                  id: notifications.page.load-more-failed
+                  outcome: >-
+                    The button stops spinning and nothing else happens: no message and no
+                    reconnecting banner; pressing it again tries again.
+                  coverage: not-compared
+                  reason: 'transient failure: the next page of notifications fails to load'
               - when: You expand a row with "Ver detalhes"
                 branches:
                   - when: It is a Schedule or swap notice
@@ -239,3 +261,12 @@ notes:
     and date filters fold into "Filtros", rows keep the eye and "⋯" buttons and "Marcar todas como
     lidas" is reachable. Unlike the other pages, the top bar shows no page name under the Church
     name (sw-notifications-leader-phone.png).
+  - >-
+    Bug (confirmed 2026-12-11): the bell's unread read is not flagged as showing its own error, so
+    a server error adds the global "Algo deu errado" toast on any page, the Notifications page too.
+  - >-
+    Bug (confirmed 2026-12-11): a failed "Carregar mais" is silent; the call has no catch and is
+    not a query, so neither a message nor the reconnecting banner shows (page.load-more-failed).
+  - >-
+    Bug (confirmed 2026-12-11): the intro says "Toque em um para ir direto ao assunto", but only the
+    eye button opens a row; tapping the row's text does nothing.

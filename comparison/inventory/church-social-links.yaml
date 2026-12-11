@@ -1,6 +1,7 @@
 journey: church-social-links
 title: Keep the Church's social links
 area: church
+approved: 2026-12-11
 summary: >-
   A Church admin adds, changes, orders and removes the Church's Social Links (Instagram,
   YouTube, …). They are always public; the network is recognised from the link. Changes
@@ -50,7 +51,7 @@ tree:
       - when: "You add a 51st link and save"
         leaf:
           id: church-social-links.too-many
-          outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, but no link is marked and the server's “Valor inválido.” shows nowhere."
+          outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”; the “Redes sociais” header shows “1 erro” and the section opens, but no link is marked and the server's “Valor inválido.” shows nowhere."
           coverage: harness
       - when: "You pick another network in a row's “Rede”"
         leaf:
@@ -79,5 +80,5 @@ notes:
     Deep check: added too-many (a 51st link, reproduced by sending 51 on a real save). The wa.me
     refusal was checked on a render. Nothing changed or removed.
   - >-
-    Possible bug (CONFIRMED): with 51 links the save says “Corrija o campo marcado abaixo” and
-    “1 campo com erro”, but no field is marked.
+    Bug (confirmed 2026-12-11): with 51 links the save says “Corrija o campo marcado abaixo” and
+    “1 campo com erro”, but no link is marked (the Redes sociais header does show “1 erro”).

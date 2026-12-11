@@ -1,6 +1,7 @@
 journey: church-identity-basics
 title: Change the Church's name, link, logo, website and colour
 area: church
+approved: 2026-12-11
 summary: >-
   A Church admin edits the “Informações” card of Identidade da igreja: the Church name, the
   Church Slug (“Link da igreja”), the logo, the website and the accent colour. Everything but
@@ -157,14 +158,21 @@ tree:
               - when: "The old logo can no longer be put back"
                 leaf:
                   id: church-identity-basics.logo.undo-refused
-                  outcome: "“Este logo não pertence à sua igreja.” under the logo; the Church stays without a logo."
-                  coverage: harness
+                  outcome: "“Este logo não pertence à sua igreja.” under the logo; the Church stays without a logo. Practically unreachable: logos are never deleted and the Desfazer key is always the Church's own."
+                  coverage: not-compared
+                  reason: 'unreachable with clicks: the Desfazer key is always the Church own logo'
       - when: "A logo upload or removal fails for another reason (connection, server)"
         leaf:
           id: church-identity-basics.logo.failed
           outcome: "“Não foi possível atualizar o logo. Tente de novo.” under the logo; nothing changes."
           coverage: not-compared
           reason: 'transient failure: the logo upload or removal fails (connection, server)'
+      - when: "A logo upload or removal is refused with a 4xx that carries a message (session ended, access lost)"
+        leaf:
+          id: church-identity-basics.logo.session-ended
+          outcome: "The server's own message shows under the logo, not “Não foi possível atualizar o logo”; nothing changes."
+          coverage: not-compared
+          reason: 'race: the session ends or the access changes while the screen is open'
       - when: "You have unsaved changes and press “Descartar”"
         leaf:
           id: church-identity-basics.save.discarded
@@ -197,7 +205,7 @@ tree:
           - when: "You have unsaved edits and save"
             leaf:
               id: church-identity-basics.other-admin.last-write-wins
-              outcome: "Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning: their name, website and colour go back to what you loaded, contacts, addresses and Social Links they added are removed, and the link changes only if you changed it. The logo is not touched."
+              outcome: "Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning: their name, website and colour go back to what you loaded, contacts, addresses and Social Links they added are removed, and the link changes only if you changed it. The logo is not touched. Two exceptions: if they deleted an address you still hold, your save is refused with an unexplained “1 erro neste endereço”; and after the screen reads the settings again with your edits kept, a link they changed counts as changed by you, so “Mudar o link da igreja?” appears and confirming puts your old link back."
               coverage: not-compared
               reason: 'race: another admin saves while the screen has unsaved edits'
       - when: "You look at the preview “Como sua igreja aparece”"
@@ -228,7 +236,7 @@ notes:
     sections.collapsed ("Recolher tudo"), logo.crop-small-image, logo.crop-transparent and
     logo.crop-whole; changed name.refused (error badges seen on a render). Nothing removed.
   - >-
-    Possible bug (CONFIRMED, by design): two admins editing at once overwrite each other
+    Bug (confirmed 2026-12-11): by design, two admins editing at once overwrite each other
     silently: the save sends the whole form (last write wins) with no warning that the Church
     Identity changed meanwhile.
   - >-
@@ -238,16 +246,21 @@ notes:
     other-admin.last-write-wins (what is lost). The last-write-wins suspect is real behaviour
     but deliberate: the API documents the save as "last write wins". Nothing removed.
   - >-
-    Possible bug (CONFIRMED): leaving Identidade da igreja with unsaved edits discards them with
+    Bug (confirmed 2026-12-11): leaving Identidade da igreja with unsaved edits discards them with
     no question.
   - >-
-    Possible bug (CONFIRMED): the website is stored, shown in the preview "Como sua igreja
+    Bug (confirmed 2026-12-11): the website is stored, shown in the preview "Como sua igreja
     aparece" and counted under "Visíveis ao público", but appears nowhere a visitor can see (not
     on the public page, not in e-mails).
   - >-
-    Possible bug (CONFIRMED): a save made after the session ended elsewhere shows "Não foi
+    Bug (confirmed 2026-12-11): a save made after the session ended elsewhere shows "Não foi
     possível salvar. Tente de novo." instead of sending you to sign in.
   - >-
-    Possible bug (CONFIRMED): over 50 contacts, Social Links or addresses, the save is refused
-    with "Nada foi salvo. Corrija o campo marcado abaixo" and "1 campo com erro", but no field is
-    marked and the server's "Valor inválido." shows nowhere.
+    Bug (confirmed 2026-12-11): over 50 contacts, Social Links or addresses, the save is refused
+    with "Nada foi salvo. Corrija o campo marcado abaixo" and "1 campo com erro", and the server's
+    "Valor inválido." shows nowhere; the Redes sociais and Endereço headers show "1 erro" and
+    open, Contatos gets no badge, and no row is marked.
+  - >-
+    Bug (confirmed 2026-12-11): if another admin changes the link while you hold unsaved edits, a
+    refetch keeps your old link in the form, so your save asks "Mudar o link da igreja?" and
+    confirming reverts their change (other-admin.last-write-wins).

@@ -1,6 +1,7 @@
 journey: app-shell-resilience
 title: Keep using the app when the connection or the server fails
 area: platform
+approved: 2026-12-11
 summary: >-
   What anyone sees while the app starts, when the server cannot be reached, when the device goes
   offline, or when a screen breaks.
@@ -96,16 +97,6 @@ tree:
         you stay on the page until the next page load redirects you.
       coverage: not-compared
       reason: 'race: the session ends from another tab or device while the app is open'
-  - when: Your device goes offline while My schedule is open
-    personas: [volunteer, leader]
-    leaf:
-      id: app-shell-resilience.device-offline.my-schedule
-      outcome: >-
-        "Modo offline" appears, the loaded schedule stays readable, and "Atualizar escala" answers
-        "Falha ao atualizar offline. Sua última escala conhecida continua disponível."
-      coverage:
-        spec: tests/volunteer-dashboard/us5-offline.spec.ts
-        test: "US5: volunteer keeps the loaded My schedule readable and sees the offline banner when the connection drops"
   - when: A screen breaks
     branches:
       - when: The app was updated and a part of it can no longer be loaded
@@ -129,8 +120,9 @@ notes:
     distinct outcome is named here. The light-on-dark, unknown-look and other failed-start variants
     are covered by sibling tests in sign-in-boot-shell.spec.ts.
   - >-
-    The "Modo offline" banner exists only on My schedule (owned by the serving area); it is listed
-    here because the brief asked for it. Owner may move it.
+    The "Modo offline" banner exists only on My schedule (owned by the serving area); its path is
+    my-schedule.list.offline. The duplicate device-offline.my-schedule leaf (same E2E test) was
+    removed in the 2026-12-11 validation.
   - >-
     Verification pass: added request-failed.toast (the app-wide failed-request toast with
     "Tentar novamente" and the reference code) and session-expired (a 401 sends you to sign in
@@ -142,5 +134,5 @@ notes:
     render. Added session-expired.on-save: only reads go to sign-in, saves never do. Nothing
     changed or removed.
   - >-
-    Possible bug (CONFIRMED): a save made after the session ended does not send you to sign in;
+    Bug (confirmed 2026-12-11): a save made after the session ended does not send you to sign in;
     the 401 handling lives only in the query cache (utils/api.ts), and saves have none.

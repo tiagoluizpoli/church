@@ -1,6 +1,7 @@
 journey: browse-people
 title: Find someone in People
 area: people
+approved: 2026-12-11
 summary: >-
   A Church admin or a Ministry leader opens Pessoas (tab "Membros"), searches or
   filters the people they may see, and opens one person or the Convites tab.
@@ -69,12 +70,17 @@ tree:
           - when: "You just look"
             leaf:
               id: browse-people.leader.scope
-              outcome: "Only people serving in the Ministries you lead are listed, showing only those Ministries; the “Ministério” filter offers only your Ministries (no “Sem ministério”), and “Sem ministério” counts 0."
+              outcome: "Only people serving in the Ministries you lead are listed, showing only those Ministries; the “Ministério” filter offers only your Ministries (no “Sem ministério”), and “Sem ministério” counts 0. “Convidar pessoa” is offered too, for a Volunteer invitation to a Ministry you lead."
               coverage: harness
           - when: "You search or filter"
             leaf:
               id: browse-people.leader.filter
               outcome: "The matching people within your Ministries are listed; “Acesso: Administrador” lists the Administradores who serve in your Ministries."
+              coverage: harness
+          - when: "You open a link with “Sem ministério” (ministryId=none)"
+            leaf:
+              id: browse-people.leader.without-ministry-link
+              outcome: "“Nenhum membro corresponde a estes filtros.” with “Limpar filtros”; the Ministério filter shows blank, since a leader has no “Sem ministério” option."
               coverage: harness
       - when: "Your filters match nobody"
         leaf:
@@ -94,7 +100,7 @@ tree:
       - when: "You open a link whose Ministry id is well formed but unknown, archived, or (for a leader) a Ministry you do not lead"
         leaf:
           id: browse-people.unknown-ministry-link
-          outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”, which fails again every time; the header counts are gone and there is no “Limpar filtros” (a leader does not even see the Ministério filter). Only the Membros tab or editing the address brings the list back."
+          outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”, which fails again every time; the header counts are gone and there is no “Limpar filtros”. An admin can still pick “Todos os ministérios” (the filter shows blank) to get the list back; a leader has no Ministério filter, so only the Membros tab or editing the address brings it back."
           coverage: harness
       - when: "You open a person and come back"
         leaf:
@@ -123,12 +129,16 @@ notes:
     admins serving in the leader's Ministries. Permissions checked on the server: a Volunteer is
     403, a leader asking for another Ministry is 404. Phone (412 px) has no overflow.
   - >-
-    Possible bug (CONFIRMED): a link with a well-formed Ministry id that the server does not
+    Bug (confirmed 2026-12-11): a link with a well-formed Ministry id that the server does not
     accept (unknown, archived, or not led by this leader) shows "Não foi possível carregar as
-    pessoas." with a retry that always fails and no way to clear the filter
+    pessoas." with a retry that always fails; a leader has no way to clear the filter on the
+    page, an admin only through "Todos os ministérios"
     (drizzle-people-list.repository.ts:92-98 throws 404; routes/app/_active-church/people/index.tsx
     accepts any uuid; people-directory-page.tsx:308 shows only the retry).
   - >-
-    Possible bug (CONFIRMED, minor): a server error shows two messages with two retry buttons,
+    Bug (confirmed 2026-12-11): a server error shows two messages with two retry buttons,
     the page's own alert and the generic "Algo deu errado. Tente novamente." toast, because the
     list query does not set meta.showsOwnError (utils/api.ts:75; people-queries.ts:38-50).
+  - >-
+    Bug (confirmed 2026-12-11): if the capabilities read fails, an admin or leader is told "Você
+    não tem acesso a esta página." on Pessoas instead of an error with a retry.

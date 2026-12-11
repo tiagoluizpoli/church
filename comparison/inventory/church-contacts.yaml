@@ -1,6 +1,7 @@
 journey: church-contacts
 title: Keep the Church's contacts
 area: church
+approved: 2026-12-11
 summary: >-
   A Church admin adds, changes, orders and removes Church Contacts (mobile, landline or
   email), decides which ones visitors may see, and groups them by person or Ministry
@@ -91,7 +92,7 @@ tree:
               id: church-contacts.group.assigned
               outcome: "A new name creates a Contact Group after the existing ones; a name already in use joins that group. The preview and the public page show the contact under that group."
               coverage: harness
-      - when: "You manage Contact Groups in the preview “Como sua igreja aparece”"
+      - when: "You manage Contact Groups in the preview “Como sua igreja aparece” (beside the form only from 1280 px wide; on a phone or a narrower window only through “Ver prévia”)"
         branches:
           - when: "You rename a group to a new name"
             leaf:
@@ -131,6 +132,6 @@ notes:
     contacts private by default and the public API lists only public ones (allow-listed DTO).
     Nothing changed or removed.
   - >-
-    Possible bug (CONFIRMED): with 51 contacts the save says “Corrija o campo marcado abaixo”
-    and “1 campo com erro”, but no field is marked; the refusal is on the whole list, which the
-    screen never shows.
+    Bug (confirmed 2026-12-11): with 51 contacts the save says “Corrija o campo marcado abaixo”
+    and “1 campo com erro”, but no field is marked and the Contatos header gets no badge; the
+    refusal is on the whole list, which the screen never shows.

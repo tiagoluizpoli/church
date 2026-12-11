@@ -1,6 +1,7 @@
 journey: ministry-roles
 title: Manage a Ministry's Roles
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or the Ministry's leader adds, renames or archives a Role
   (what a Volunteer does when serving) on the Estrutura tab.
@@ -45,11 +46,17 @@ tree:
               id: ministry-roles.renamed
               outcome: "“Função renomeada” shows; qualifications and history keep the Role under its new name."
               coverage: harness
-          - when: "The name is empty, used by another active Role, or saving fails"
+          - when: "The name is empty or used by another active Role"
             leaf:
               id: ministry-roles.rename-refused
-              outcome: "“Informe um nome.” or “Outra função ativa deste ministério já tem este nome…” shows beside the field (or “Não foi possível salvar. Tente novamente.” under it) and nothing changes."
+              outcome: "“Informe um nome.” or “Outra função ativa deste ministério já tem este nome…” shows beside the field and nothing changes."
               coverage: harness
+          - when: "Saving the new name fails"
+            leaf:
+              id: ministry-roles.rename-failed
+              outcome: "“Não foi possível salvar. Tente novamente.” shows under the field and nothing changes."
+              coverage: not-compared
+              reason: 'transient failure: saving the new name fails'
       - when: "You choose “Arquivar” in a Role's ⋯ menu"
         branches:
           - when: "You press “Cancelar”"
@@ -65,7 +72,7 @@ tree:
           - when: "You confirm, but an upcoming Schedule's headcount or a Usual setup still uses it"
             leaf:
               id: ministry-roles.archive-refused
-              outcome: "Nothing is archived; the dialog stays open with “Esta função ainda está em uso. Altere estes itens primeiro:” and each place (“Escala de … · …” or “Configuração padrão · …”) opening in a new tab."
+              outcome: "Nothing is archived; the dialog stays open with “Esta função ainda está em uso. Altere estes itens primeiro:” and each place (“Escala de … · …” or “Configuração padrão · …”) opening in a new tab. “Cancelar” and “Arquivar função” stay; pressing it again just refuses again."
               coverage: harness
           - when: "You confirm, but archiving fails for another reason"
             leaf:

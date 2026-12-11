@@ -1,6 +1,7 @@
 journey: change-church-access
 title: Make someone an Administrador, or remove it
 area: people
+approved: 2026-12-11
 summary: >-
   A Church admin opens a person's “Acesso e configurações” tab to make them an
   Administrador of the Church or take that access away, keeping at least one.
@@ -23,6 +24,12 @@ tree:
     leaf:
       id: change-church-access.leader-redirected
       outcome: "You land on that person's Ministérios tab; there is no Acesso tab for you."
+      coverage: harness
+  - when: "You are a Ministry leader and open the Acesso link of someone outside your Ministries"
+    personas: [ministry-admin, leader]
+    leaf:
+      id: change-church-access.leader-other-member
+      outcome: "The page says “Este membro não foi encontrado.”"
       coverage: harness
   - when: "You are a Church admin on the Acesso tab"
     personas: [church-owner, church-admin]
@@ -107,6 +114,6 @@ notes:
     is 403 before any lookup. Nobody is told when they become, or stop being, Administrador: the
     change sends no notice (db-church-access-manager.ts); confirm that is intended.
   - >-
-    Possible bug (CONFIRMED, minor): the confirmation can be closed with Escape while it is
+    Bug (confirmed 2026-12-11): the confirmation can be closed with Escape while it is
     saving; the change still lands and the toast appears afterwards. The other People dialogs
     ignore closing while pending (church-access-control.tsx:121 passes setOpen straight through).

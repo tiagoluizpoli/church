@@ -1,6 +1,7 @@
 journey: view-person
 title: Look at one person
 area: people
+approved: 2026-12-11
 summary: >-
   A Church admin or a Ministry leader opens a person from Pessoas to see where they
   serve, their Roles and (for an admin) their Church access.
@@ -22,7 +23,7 @@ tree:
     personas: [volunteer, member]
     leaf:
       id: view-person.no-access
-      outcome: "The page shows “Você não tem acesso a esta página.”"
+      outcome: "The page shows “Você não tem acesso a esta página.”, and the toast “Você não tem permissão para fazer isso.” appears too, with a “Tentar novamente” that fails again."
       coverage: harness
   - when: "You are a Church admin or a Ministry leader"
     personas: [church-owner, church-admin, ministry-admin, leader]
@@ -96,5 +97,12 @@ notes:
     leader's own page offers only Editar funções. Server checked: a member id of another Church, even the
     caller's own membership there, is 404; a Volunteer is 403. No phone overflow at 412 px.
   - >-
-    Possible bug (CONFIRMED, minor): a 500 shows the page's error and the generic toast, two
+    Bug (confirmed 2026-12-11): a 500 shows the page's error and the generic toast, two
     retry buttons for one failure (people-queries.ts:59-71 sets no meta.showsOwnError).
+  - >-
+    Bug (confirmed 2026-12-11): a Volunteer or member opening a person link also gets the toast
+    "Você não tem permissão para fazer isso.", since the breadcrumb reads the person with no
+    capability check and the 403 is not a quiet answer.
+  - >-
+    Bug (confirmed 2026-12-11): if the capabilities read fails, an admin or leader is told "Você
+    não tem acesso a esta página." on the person page instead of an error with a retry.

@@ -1,6 +1,7 @@
 journey: ministry-sectors
 title: Manage a Ministry's Sectors
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or the Ministry's leader adds, renames or archives a Sector
   (a place or task the Ministry covers) on the Estrutura tab.
@@ -45,11 +46,17 @@ tree:
               id: ministry-sectors.renamed
               outcome: "After the warning that history shows the new name too, “Setor renomeado” shows; past and future Schedules show the new name."
               coverage: harness
-          - when: "The name is empty, used by another active Sector, or saving fails"
+          - when: "The name is empty or used by another active Sector"
             leaf:
               id: ministry-sectors.rename-refused
-              outcome: "“Informe um nome.” or “Outro setor ativo deste ministério já tem este nome…” shows beside the field (or “Não foi possível salvar. Tente novamente.” under it) and nothing changes."
+              outcome: "“Informe um nome.” or “Outro setor ativo deste ministério já tem este nome…” shows beside the field and nothing changes."
               coverage: harness
+          - when: "Saving the new name fails"
+            leaf:
+              id: ministry-sectors.rename-failed
+              outcome: "“Não foi possível salvar. Tente novamente.” shows under the field and nothing changes."
+              coverage: not-compared
+              reason: 'transient failure: saving the new name fails'
           - when: "You press “Arquivar e criar um novo” instead, then “Arquivar e adicionar novo”"
             branches:
               - when: "Nothing still uses the Sector"
@@ -86,6 +93,9 @@ tree:
               coverage: not-compared
               reason: 'transient failure: archiving fails for another reason'
 notes:
+  - >-
+    Bug (confirmed 2026-12-11): an archive server error shows the server's generic text and only
+    “Fechar” (archive-failed), while a refused Role archive keeps its retry.
   - >-
     Deep check: changed archive-failed (a server error shows the server's “Algo deu errado. Tente
     novamente.”, sector-registry.tsx:284-290; rendered with the archive answering 500). Checked

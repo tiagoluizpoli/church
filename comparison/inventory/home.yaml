@@ -1,6 +1,7 @@
 journey: home
 title: See my Home
 area: serving
+approved: 2026-12-11
 summary: >-
   Everyone signed in to a Church lands on Início, which greets them and shows, by what they do in the
   Church, their next Shift, what they must answer, what changed, and what needs their leadership.
@@ -30,7 +31,8 @@ tree:
         leaf:
           id: home.load-error
           outcome: >-
-            The greeting and date, then "Não conseguimos carregar seu Início. Tente novamente." with a retry button.
+            The greeting and date, then "Não conseguimos carregar seu Início. Tente novamente." with a
+            retry button, and the global "Algo deu errado" toast after the retries.
           coverage: not-compared
           reason: 'transient failure: what the person can do in the Church fails to load'
       - when: You are a Church Member who neither serves, leads nor administers
@@ -41,6 +43,15 @@ tree:
             The greeting, "Boas-vindas a <Church>. Nada precisa de você agora.", and a "Notificações · N
             não lidas" line to the Notifications page.
           coverage: harness
+      - when: The welcome's Church read or the notifications line fails
+        personas: [member, church-admin]
+        leaf:
+          id: home.member.load-error
+          outcome: >-
+            "Não conseguimos carregar seu Início." shows in place of the welcome or the
+            "Notificações · N" line.
+          coverage: not-compared
+          reason: 'transient failure: the Church or the notifications count fails to load'
       - when: You serve in a Ministry
         personas: [volunteer, leader, ministry-admin, church-owner]
         branches:
@@ -70,12 +81,13 @@ tree:
                     novamente." shows too.
                   coverage: not-compared
                   reason: 'transient failure: the schedule fails to load'
-              - when: The server cannot be reached
+              - when: The server cannot be reached and nothing is stored on this device
                 leaf:
                   id: home.serving.next-shift-offline
                   outcome: >-
                     "Próxima escala" and "Próximas escalas" show empty placeholders under "Sem conexão com o
-                    servidor, reconectando…"; no error message.
+                    servidor, reconectando…"; no error message. With a stored copy on the device the last
+                    known Home shows instead.
                   coverage: not-compared
                   reason: 'transient failure: the server cannot be reached'
           - when: Your agenda after the next Shift's day
@@ -255,21 +267,24 @@ tree:
               id: home.arrival.access-denied
               outcome: >-
                 A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual."
+                It shows again on every reload or back while the address keeps that message.
               coverage: harness
           - when: You were just removed from a Church and another one was selected
             leaf:
               id: home.arrival.removed
-              outcome: A notice names the Church you were removed from.
+              outcome: A notice names the Church you were removed from; it shows again on every reload or back while the address keeps that message.
               coverage: harness
           - when: You joined the Church but the Ministry invitation could not be applied
             leaf:
               id: home.arrival.church-only
-              outcome: A notice says you joined the Church but not that Ministry.
+              outcome: A notice says you joined the Church but not that Ministry; it shows again on every reload or back while the address keeps that message.
               coverage: harness
           - when: You just accepted or declined a Ministry invitation
             leaf:
               id: home.arrival.invitation-result
-              outcome: A message confirms you joined the Ministry, or says "Convite recusado".
+              outcome: >-
+                A message confirms you joined the Ministry, or says "Convite recusado"; the joined
+                message shows again on every reload while the address keeps it.
               coverage: harness
 notes:
   - >-
@@ -292,9 +307,9 @@ notes:
     the serving branch and admin.serving, and church-admin alone into admin.sections and admin.calm, since
     the seed has Helena serving in Projeção and Kids. Rendered Home for every signed-in persona.
   - >-
-    Possible bug (CONFIRMED on a render): when only the notifications fail, the "Notificações" card
-    says "Não conseguimos carregar seu Início. Tente novamente." while the rest of Início is on
-    screen.
+    Bug (confirmed 2026-12-11): when only the notifications fail, the "Notificações" card says
+    "Não conseguimos carregar seu Início. Tente novamente." while the rest of Início is on screen;
+    the member welcome and the "Notificações · N" line use the same text (member.load-error).
   - >-
     Deep check: rendered the serving section as a Volunteer with the dashboard, the availability
     requests and the notifications each failing (500) and unreachable. Corrected
@@ -305,3 +320,10 @@ notes:
     Deep check (render, part 2), phone sweep: /app as volunteer and leader. Every card stacks in
     one column with no overflow; leader cards (next Shift, notifications with Preparar and
     Resolver, Schedules by stage) match desktop and every action is reachable (sw-home-*.png).
+  - >-
+    Bug (confirmed 2026-12-11): the arrival messages live in the address (removedFrom,
+    joinedChurch, joinedMinistry, accessDenied), so they come back on every reload or back and a
+    crafted link can show any Church name in them (plain text only).
+  - >-
+    Bug (confirmed 2026-12-11): a Home part that shows its own load error also gets the global
+    "Algo deu errado" toast, since its read is not flagged as showing its own error.

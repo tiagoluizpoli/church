@@ -1,6 +1,7 @@
 journey: browse-ministries
 title: Find and open a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or a Ministry leader opens the Ministries page, searches or
   filters the list, and opens one Ministry or jumps to a Usual setup that needs review.
@@ -119,13 +120,16 @@ tree:
           coverage: harness
 notes:
   - >-
-    Possible bug (CONFIRMED): a failed read of the caller's own capabilities (a server error, after
+    signed-out: for a person in two or more Churches, "you come back to the page" is false today
+    (filed as #1584); do not read the leaf as passing for church-owner, ministry-admin or member.
+  - >-
+    Bug (confirmed 2026-12-11): a failed read of the caller's own capabilities (a server error, after
     the quiet retries) shows an admin “Você não tem acesso a esta página.” with no retry, here and on
-    every Ministry tab (capability-gate.tsx:93-99 ignores the hook's isError and retry,
+    every Ministry tab (capability-gate.tsx:36-42 ignores the hook's isError and retry,
     use-caller-capabilities.ts:66-77). Rendered with /api/v1/caller-capabilities answering 500.
     Leaf capabilities-failed.
   - >-
-    Possible bug (CONFIRMED, accessibility): a Ministry needing review is told apart only by colour
+    Bug (confirmed 2026-12-11): a Ministry needing review is told apart only by colour
     (ministry-list-page.tsx:77,270-290) and by having a ⋯ menu at all; the row's text reads just
     name, Setores and Funções, so a screen reader or colour-blind user cannot tell which one needs
     review. Rendered on desktop and phone.

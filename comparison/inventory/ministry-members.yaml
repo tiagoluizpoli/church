@@ -1,6 +1,7 @@
 journey: ministry-members
 title: See who serves in a Ministry
 area: ministries
+approved: 2026-12-11
 summary: >-
   A Church admin or the Ministry's leader opens the Membros tab to see who is in
   the Ministry, at which level and with which Roles, and to find someone.
@@ -16,6 +17,7 @@ tree:
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
       - when: "Nobody is in the Ministry yet"
+        personas: [church-owner, church-admin]
         leaf:
           id: ministry-members.empty
           outcome: "“Ninguém neste ministério ainda.” shows; “Adicionar pessoa” and “Convidar pessoa” are above."
@@ -25,7 +27,7 @@ tree:
           - when: "You just look"
             leaf:
               id: ministry-members.list
-              outcome: "Each member shows name (with “você” on your own row), Roles (or “Sem função”, archived ones flagged), and “Voluntário” or “Líder do ministério”, with an eye to open the person and a ⋯ menu; on a phone each member is a card that also shows their email."
+              outcome: "Each member shows name (with “você” on your own row), Roles (or “Sem função”, archived ones flagged; on a desktop at most two, then a “+N” badge, the rest only for screen readers), and “Voluntário” or “Líder do ministério”, with an eye to open the person and a ⋯ menu; on a phone each member is a card that also shows their email."
               coverage: harness
           - when: "You search by name or email, or filter by “Entra como” or “Função”"
             leaf:
@@ -45,8 +47,14 @@ tree:
           - when: "There are more members than one page holds and you press “Carregar mais”"
             leaf:
               id: ministry-members.load-more
-              outcome: "The next members are added below; if that fails, “Não foi possível carregar os membros.” shows with “Tentar novamente” and the shown rows stay."
+              outcome: "The next members are added below."
               coverage: harness
+          - when: "You press “Carregar mais” and the next members cannot be loaded"
+            leaf:
+              id: ministry-members.load-more-failed
+              outcome: "“Não foi possível carregar os membros.” shows with “Tentar novamente” and the shown rows stay."
+              coverage: not-compared
+              reason: 'transient failure: the next page of members fails to load'
           - when: "You press a member's eye (on a phone, the card itself)"
             leaf:
               id: ministry-members.open-person
@@ -55,7 +63,7 @@ tree:
       - when: "The Ministry's Roles cannot be loaded"
         leaf:
           id: ministry-members.roles-failed
-          outcome: "The Função filter offers only “Todas as funções”, with no message; the list and the other filters still work."
+          outcome: "The Função filter offers only “Todas”, with no message; the list and the other filters still work. A Role filter already in the address stays applied while the trigger reads “Todas”."
           coverage: not-compared
           reason: 'transient failure: the Ministry''s Roles fail to load'
       - when: "The list cannot be loaded"
@@ -74,4 +82,7 @@ notes:
     substring; the Role filter drops an archived or foreign Role (route search schema plus
     ministry-members-tab.tsx:221-227). The ⋯ menu reads the person's page to decide its actions, so
     it shows a spinner, then the actions, on every open.
+  - >-
+    Bug (confirmed 2026-12-11): if the Roles fail to load, the Função filter reads “Todas” while
+    the list is still filtered by the Role in the address (roles-failed).
   - "Verification pass: changed list to say a phone shows each member as a card with their email (the desktop table has no email column). Rendered the Kids list as its leader and the empty Recepção list as church-owner: texts match."

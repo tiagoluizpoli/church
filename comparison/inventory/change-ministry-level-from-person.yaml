@@ -1,6 +1,7 @@
 journey: change-ministry-level-from-person
 title: Make someone a Ministry leader, or a Volunteer again, from their page
 area: people
+approved: 2026-12-11
 summary: >-
   From a person's Ministérios tab, a Church admin uses ⋯ “Tornar líder” or “Tornar voluntário”
   on one Ministry row to change their Ministry Access Level there.
@@ -45,7 +46,7 @@ tree:
               - when: "You tick at least one Role and confirm"
                 leaf:
                   id: change-ministry-level-from-person.demote.with-roles
-                  outcome: "The dialog asked “Um voluntário precisa de pelo menos uma função. …”; after confirming, “… agora é voluntário em ….” shows with the chosen Roles."
+                  outcome: "The dialog asked “Um voluntário precisa de pelo menos uma função. …”; after confirming, “… agora é voluntário em ….” shows with the chosen Roles. When the new Roles open an availability question, the person also gets that availability notice on top of the level notice."
                   coverage: harness
               - when: "You confirm without ticking an active Role"
                 leaf:

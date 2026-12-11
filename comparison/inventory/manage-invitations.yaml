@@ -1,6 +1,7 @@
 journey: manage-invitations
 title: Follow up on invitations
 area: people
+approved: 2026-12-11
 summary: >-
   A Church admin or a Ministry leader opens Pessoas → Convites to see the invitations
   still on the way in, opens one, and resends or revokes it where allowed.
@@ -136,6 +137,12 @@ tree:
           id: manage-invitations.resend.sent
           outcome: "“E-mail do convite para … na fila” shows; the invitation's validity restarts (with every waiting invitation of the same offer), an expired one becomes Pendente again, and “Último reenvio” updates."
           coverage: harness
+      - when: "You are a Ministry leader and the Ministry invitation rides on an Administrador offer"
+        personas: [ministry-admin, leader]
+        leaf:
+          id: manage-invitations.resend.sent.admin-parent
+          outcome: "As above: the Administrador offer's validity restarts too and the Administrador invitation e-mail goes out, although a leader never sees that offer."
+          coverage: harness
       - when: "You resent it less than a minute ago"
         leaf:
           id: manage-invitations.resend.cooldown
@@ -172,12 +179,12 @@ tree:
           - when: "Other invitations of the same offer are still waiting"
             leaf:
               id: manage-invitations.revoke.ministry.siblings-remain
-              outcome: "“Convite para … revogado” shows; only this row becomes Encerrado; the joining link still works for the other Ministry invitations."
+              outcome: "“Convite para … revogado” shows; only this row becomes Encerrado; the joining link still works for the other Ministry invitations, although the dialog said “O link do convite deixa de funcionar.”"
               coverage: harness
           - when: "It was the last waiting invitation of the offer"
             leaf:
               id: manage-invitations.revoke.ministry.last-half
-              outcome: "“Convite para … revogado” shows; the Church Invitation it rode on is revoked too, so the joining link stops working (an Administrador offer is revoked with it as well)."
+              outcome: "“Convite para … revogado” shows; the Church Invitation it rode on is revoked too, so the joining link stops working (an Administrador offer is revoked with it as well). This holds when a Ministry leader revokes it too: the Administrador offer they cannot see becomes Encerrado."
               coverage: harness
       - when: "It is an Administrador offer and you confirm"
         personas: [church-owner, church-admin]
@@ -200,7 +207,7 @@ tree:
 notes:
   - "A Ministry invitation row whose Ministry is no longer known shows no actions (isAddressable). Unclear when this happens in practice; not given its own leaf."
   - "Revocation reason “Revogado: substituído por adição direta” has a label but no server code path sets it today; left out."
-  - "Confirm: when the last Ministry invitation of an upgraded (Administrador) offer is revoked, the Administrador Church Invitation is revoked too (invitation-revocation.ts says “admin-upgraded parents too”)."
+  - "Confirmed 2026-12-11: when the last Ministry invitation of an upgraded (Administrador) offer is revoked, the Administrador Church Invitation is revoked too (invitation-revocation.ts, “admin-upgraded parents too”), also when a Ministry leader revokes it."
   - >-
     Verification pass: changed detail.open ("Status do e-mail indisponível", "Nunca reenviado")
     and detail.accepted ("Aceito em …" when who accepted is not recorded), both seen on a
@@ -213,11 +220,21 @@ notes:
     offer and the Projeção invitation. Server checked: a Volunteer is 403 on the list; leaders
     never see Church rows; action flags come from the same authority rule as the endpoints.
   - >-
-    Possible bug (CONFIRMED): a Convites link with a well-formed Ministry id the server does
-    not accept never loads and cannot be cleared on the page
+    Bug (confirmed 2026-12-11): a Convites link with a well-formed Ministry id the server does
+    not accept never loads and cannot be cleared on the page (the Ministério filter is hidden)
     (drizzle-invitation-list.repository.ts:155-161 answers 404; the route accepts any uuid,
     people/invitations.tsx:22).
   - >-
-    Possible bug (minor, from the code): the revoke confirmation can be closed while it is
-    revoking (invitation-parts.tsx:110 passes onOpenChange straight through); the result toast
-    still appears.
+    Bug (confirmed 2026-12-11): the revoke confirmation can be closed while it is revoking
+    (invitation-parts.tsx:110 passes onOpenChange straight through); the result toast still
+    appears.
+  - >-
+    Bug (confirmed 2026-12-11): a failed list or invitation read shows the page's own error and
+    also the global “Algo deu errado” toast, since those reads are not flagged.
+  - >-
+    Bug (confirmed 2026-12-11): revoking one Ministry invitation says “O link do convite deixa de
+    funcionar.”, but the link keeps working while other invitations of the offer wait.
+  - >-
+    Bug (confirmed 2026-12-11, owner call): a Ministry leader can resend or cancel an
+    Administrador offer through a Ministry invitation riding on it (resend.sent.admin-parent,
+    revoke.ministry.last-half); see invite-to-church.

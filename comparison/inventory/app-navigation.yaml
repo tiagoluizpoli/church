@@ -1,6 +1,7 @@
 journey: app-navigation
 title: Find my way around the app
 area: platform
+approved: 2026-12-11
 summary: >-
   Inside a Church, the sidebar (desktop) or the "Abrir menu" drawer (phone) lists only the pages
   the person may open; the top bar holds the breadcrumbs, the look ("Alternar tema"), the
@@ -53,8 +54,10 @@ tree:
     leaf:
       id: app-navigation.menu.capabilities-failed
       outcome: >-
-        After three quiet retries the menu shows only "Início", as for a plain Church Member; it
-        comes back after a reload once the server answers.
+        After three quiet retries the menu shows only "Início", as for a plain Church Member, and
+        the global "Algo deu errado" toast with "Tentar novamente" appears; it comes back after
+        that retry or a reload once the server answers. With no connection the menu also stays
+        "Início" only, under the reconnecting banner, until the server answers.
       coverage: not-compared
       reason: 'transient failure: the caller capabilities fail to load'
   - when: On a desktop
@@ -92,8 +95,9 @@ tree:
         leaf:
           id: app-navigation.phone.top-bar
           outcome: >-
-            The Church logo and name with the current page's name under it, the notifications
-            bell and "Abrir menu"; with two or more Churches the name opens the "Suas igrejas"
+            The Church logo and name with the current page's name under it (only for pages that
+            are menu entries; none on Notificações, invitation or no-access pages), the
+            notifications bell and "Abrir menu"; with two or more Churches the name opens the "Suas igrejas"
             menu (see switch-church).
           coverage: harness
   - when: You open "Alternar tema" and pick "Claro", "Escuro" or "Sistema"

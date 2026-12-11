@@ -1,6 +1,7 @@
 journey: my-schedule
 title: See my schedule
 area: serving
+approved: 2026-12-11
 summary: >-
   A Volunteer opens "Minha escala" to see when and where they serve next, opens one of their
   Shifts to see who serves with them, or opens a Ministry's full published Schedule.
@@ -28,6 +29,15 @@ tree:
       outcome: >-
         Any of the three pages shows only "Você ainda não serve em nenhum ministério."
       coverage: harness
+  - when: You serve in a Ministry, but what you may do in the Church cannot be read (server error)
+    personas: [volunteer, leader, ministry-admin, church-owner]
+    leaf:
+      id: my-schedule.capabilities-failed
+      outcome: >-
+        Any of the three pages shows "Você ainda não serve em nenhum ministério." instead of an error
+        with a retry, until a later read succeeds.
+      coverage: not-compared
+      reason: 'transient failure: the caller capabilities fail to load'
   - when: You serve in at least one Ministry
     personas: [volunteer, leader, ministry-admin, church-owner]
     branches:
@@ -41,6 +51,14 @@ tree:
                 plus the toast "Algo deu errado. Tente novamente." with a second "Tentar novamente".
               coverage: not-compared
               reason: 'transient failure: the list fails to load with nothing stored on the device'
+          - when: The list fails with a server error and a copy is stored on this device
+            leaf:
+              id: my-schedule.list.load-error-stored
+              outcome: >-
+                The stored list shows while the read retries, then the same error and toast as above
+                replace it once the retries end.
+              coverage: not-compared
+              reason: 'transient failure: the list fails to load with a copy stored on the device'
           - when: The server cannot be reached and nothing is stored on this device
             leaf:
               id: my-schedule.list.load-offline
@@ -202,7 +220,8 @@ tree:
             leaf:
               id: my-schedule.full.load-error
               outcome: >-
-                "Não foi possível carregar esta escala. Tente novamente em instantes." with a retry button.
+                "Não foi possível carregar esta escala. Tente novamente em instantes." with a retry
+                button, plus the global toast "Algo deu errado. Tente novamente.".
               coverage: not-compared
               reason: 'transient failure: the Schedule fails to load'
           - when: The Ministry has not published this Cycle's Schedule
@@ -229,6 +248,14 @@ tree:
                   coverage:
                     spec: tests/scheduling/us4-schedule-publish.spec.ts
                     test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+              - when: A refresh fails while the Schedule is on screen
+                leaf:
+                  id: my-schedule.full.refresh-failed
+                  outcome: >-
+                    "Falha ao atualizar. Sua última escala conhecida continua visível." shows and the
+                    Schedule stays.
+                  coverage: not-compared
+                  reason: 'transient failure: a refresh of the Schedule fails'
               - when: You came from one of your Shifts ("Ver escala completa")
                 leaf:
                   id: my-schedule.full.from-shift
@@ -269,7 +296,7 @@ notes:
     notification for her 17 Jan Shift with no covered Swap request behind it, so her list shows no
     "Substituição" mark; list.replacement-mark needs its own cover.
   - >-
-    Possible bug (CONFIRMED on a render): a server error on the list shows the page's own error and
+    Bug (confirmed 2026-12-11): a server error on the list shows the page's own error and
     retry and also the global toast "Algo deu errado. Tente novamente." with a second "Tentar
     novamente": the query (my-schedule-page.tsx:903-915) lacks meta.showsOwnError, which
     utils/api.ts:74-75 uses to skip the toast for pages that render their own error. The same double
@@ -285,3 +312,12 @@ notes:
     Deep check (render, part 2), phone sweep: /app/my-schedule as volunteer. The next-Shift card,
     search, Filtros, the month tree and "Escalas completas" fit with no overflow and the same
     content as desktop; the filters fold into "Filtros" (sw-my-schedule-volunteer-*.png).
+  - >-
+    Bug (confirmed 2026-12-11): the capability gate ignores a failed capabilities read, so a
+    Volunteer is told "Você ainda não serve em nenhum ministério." (capabilities-failed).
+  - >-
+    Bug (confirmed 2026-12-11): the Shift page's load error says "Verifique a conexão" although it
+    shows only after a server error; a real outage retries under the banner and never reaches it.
+  - >-
+    Bug (confirmed 2026-12-11): on a server error the list drops the stored copy it was showing for
+    the error, while offline it keeps it (list.load-error-stored).

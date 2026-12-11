@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import {
   activeChurchApiMock,
   resolvedActiveChurchStatus,
@@ -15,6 +16,13 @@ const { getActiveChurchStatus, listActiveChurchOptions, selectActiveChurch } =
 const listCycles = vi.fn();
 
 const reloadInto = vi.hoisted(() => vi.fn());
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
+
 vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -285,7 +293,8 @@ describe('switch-church-confirm route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toEqual({ accessDenied: true });
+    expect(router.state.location.search).toEqual({});
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ accessDenied: true });
   });
 
   it('opens the page without asking when the link is for the Church already active', async () => {

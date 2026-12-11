@@ -25,6 +25,7 @@ import {
   getCachedActiveChurchStatus,
   invalidateActiveChurchStatus,
 } from '@/shared/utils/entry-gate-cache';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/app/_active-church')({
@@ -91,10 +92,8 @@ export const Route = createFileRoute('/app/_active-church')({
       if (decision.kind === 'access-denied') {
         // Keep the current Active Church; a generic denial never reveals
         // whether the linked resource exists in the target Church.
-        throw redirect({
-          to: '/app',
-          search: { accessDenied: true },
-        });
+        leaveHomeNotice({ accessDenied: true });
+        throw redirect({ to: '/app' });
       }
     }
 
@@ -114,10 +113,8 @@ export const Route = createFileRoute('/app/_active-church')({
       // The one remaining Membership just auto-selected silently — land on
       // Home specifically (not whatever route was in flight) so the
       // explanation has a stable, always-reachable place to show.
-      throw redirect({
-        to: '/app',
-        search: removalSearch,
-      });
+      leaveHomeNotice({ removedFrom: membershipRemovedFrom });
+      throw redirect({ to: '/app' });
     }
 
     // Resolved through `beforeLoad`, which blocks: every route under the

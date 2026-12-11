@@ -49,17 +49,17 @@ import { membershipRemovedMessage } from '@/shared/utils/membership-removal';
 import { ministryJoinedMessage } from '@/shared/utils/ministry-invitation-result';
 import { activeChurchApi } from '@/utils/api-instances';
 
-function HomeBanners({ search }: HomeBannersProps) {
+function HomeBanners({ notice }: HomeBannersProps) {
   const banners: string[] = [];
-  if (search.accessDenied) banners.push(m.switch_church_access_denied());
-  if (search.removedFrom) {
-    banners.push(membershipRemovedMessage({ churchName: search.removedFrom }));
+  if (notice.accessDenied) banners.push(m.switch_church_access_denied());
+  if (notice.removedFrom) {
+    banners.push(membershipRemovedMessage({ churchName: notice.removedFrom }));
   }
-  if (search.joinedChurch && search.invitedMinistry) {
+  if (notice.joinedChurch && notice.invitedMinistry) {
     banners.push(
       churchOnlyWarningMessage({
-        churchName: search.joinedChurch,
-        ministryName: search.invitedMinistry,
+        churchName: notice.joinedChurch,
+        ministryName: notice.invitedMinistry,
       }),
     );
   }
@@ -194,7 +194,7 @@ function useClearStaleLeadershipScope(capacities: HomeCapacities | null) {
  * Priority shows in the section it belongs to. A plain Church Member sees a
  * neutral welcome only after the capability read succeeded.
  */
-export function HomePage({ search }: HomePageProps) {
+export function HomePage({ notice }: HomePageProps) {
   const scope = useCallerCapabilitiesScope();
   const { churchTimezone } = useTimezone();
   const { data: session } = authClient.useSession();
@@ -205,18 +205,18 @@ export function HomePage({ search }: HomePageProps) {
   useClearStaleLeadershipScope(capacities);
 
   useEffect(() => {
-    if (search.joinedMinistry) {
+    if (notice.joinedMinistry) {
       toast.success(
-        ministryJoinedMessage({ ministryName: search.joinedMinistry }),
+        ministryJoinedMessage({ ministryName: notice.joinedMinistry }),
       );
     }
-  }, [search.joinedMinistry]);
+  }, [notice.joinedMinistry]);
 
   useEffect(() => {
-    if (search.invitationDeclined) {
+    if (notice.invitationDeclined) {
       toast.success(m.ministry_invitation_declined_toast());
     }
-  }, [search.invitationDeclined]);
+  }, [notice.invitationDeclined]);
 
   const sectionProps = scope?.userId
     ? {
@@ -264,7 +264,7 @@ export function HomePage({ search }: HomePageProps) {
           {formatLongCalendarDay({ day: churchDay, locale: getLocale() })}
         </p>
       </header>
-      <HomeBanners search={search} />
+      <HomeBanners notice={notice} />
       {state.status === 'error' ? (
         <HomeError message={m.home_load_error()} onRetry={state.retry} />
       ) : !capacities || !sectionProps ? (

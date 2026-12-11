@@ -5,14 +5,14 @@ import {
   clearActiveChurchScopedCache,
   switchActiveChurch,
 } from '@/shared/utils/active-church-switch';
-import type { MinistryInvitationResultSearch } from '@/shared/utils/ministry-invitation-result';
+import { type HomeNotice, leaveHomeNotice } from '@/shared/utils/home-notice';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export interface ContinueToChurchInput {
   /** An explicit Church to make active; omitted, the entry gate resolves it. */
   churchId?: string;
   /** Result for Home to announce, e.g. the Ministry just joined. */
-  homeSearch?: MinistryInvitationResultSearch;
+  homeNotice?: HomeNotice;
 }
 
 /**
@@ -28,8 +28,9 @@ export function useContinueToChurch(): (
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  return async ({ churchId, homeSearch }) => {
+  return async ({ churchId, homeNotice }) => {
     await authClient.getSession();
+    if (homeNotice) leaveHomeNotice(homeNotice);
     const church = churchId
       ? (await activeChurchApi.listActiveChurchOptions()).churches.find(
           (option) => option.churchId === churchId,
@@ -37,7 +38,7 @@ export function useContinueToChurch(): (
       : undefined;
     if (!church) {
       await clearActiveChurchScopedCache({ queryClient });
-      navigate({ to: '/app', search: homeSearch });
+      navigate({ to: '/app' });
       return;
     }
     await switchActiveChurch({
@@ -45,8 +46,7 @@ export function useContinueToChurch(): (
       churchId: church.churchId,
       churchName: church.name,
       destination: '/app',
-      navigate: ({ destination }) =>
-        navigate({ to: destination, search: homeSearch }),
+      navigate: ({ destination }) => navigate({ to: destination }),
       queryClient,
       selectActiveChurch: async ({ churchId }) => {
         await activeChurchApi.selectActiveChurch({ churchId });

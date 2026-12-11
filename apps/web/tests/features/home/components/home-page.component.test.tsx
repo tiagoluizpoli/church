@@ -607,7 +607,7 @@ describe('HomePage', () => {
   it('shows access-denied, membership-removed and Church-only banners at the top', async () => {
     givenCapabilities({});
     renderHomePage({
-      search: {
+      notice: {
         accessDenied: true,
         removedFrom: 'Old Church',
         joinedChurch: 'St. Peter',
@@ -629,7 +629,7 @@ describe('HomePage', () => {
   it('announces joined and declined Ministry Invitations once', async () => {
     givenCapabilities({});
     renderHomePage({
-      search: { joinedMinistry: 'Care', invitationDeclined: true },
+      notice: { joinedMinistry: 'Care', invitationDeclined: true },
     });
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(2));

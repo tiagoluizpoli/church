@@ -3,6 +3,7 @@ import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
 
@@ -13,6 +14,13 @@ const previewChurchInvitation = vi.fn();
 const requestChurchInvitationVerificationCode = vi.fn();
 const redeemChurchInvitation = vi.fn();
 const declineChurchInvitation = vi.fn();
+
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -563,7 +571,7 @@ describe('the public Church Invitation join route', () => {
     await fillAndJoin({ user });
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app'));
-    expect(router.state.location.search).toMatchObject({
+    expect(leaveHomeNotice).toHaveBeenCalledWith({
       joinedChurch: 'St. Peter',
       invitedMinistry: 'Worship',
     });

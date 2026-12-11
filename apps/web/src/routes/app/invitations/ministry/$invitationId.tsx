@@ -126,7 +126,7 @@ function MinistryInvitationContent({
         statusQuery.data?.kind === 'redeemable'
       ) {
         await continueToChurch({
-          homeSearch: { joinedMinistry: statusQuery.data.ministryName },
+          homeNotice: { joinedMinistry: statusQuery.data.ministryName },
         });
         return;
       }
@@ -144,7 +144,7 @@ function MinistryInvitationContent({
     onSuccess: async (outcome) => {
       setConfirmingDecline(false);
       if (outcome.kind === 'declined') {
-        await continueToChurch({ homeSearch: { invitationDeclined: true } });
+        await continueToChurch({ homeNotice: { invitationDeclined: true } });
       }
     },
   });

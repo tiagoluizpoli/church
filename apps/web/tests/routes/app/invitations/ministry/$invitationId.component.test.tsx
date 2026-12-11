@@ -2,6 +2,7 @@ import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
   callerCapabilitiesApiMock,
@@ -24,6 +25,13 @@ const listActiveChurchOptions = vi.fn();
 const selectActiveChurch = vi.fn();
 const getActiveChurchStatus = vi.fn();
 const getNotifications = vi.fn();
+
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
 
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
@@ -503,9 +511,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toMatchObject({
-      joinedMinistry: 'Care',
-    });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ joinedMinistry: 'Care' });
     expect(selectActiveChurch).not.toHaveBeenCalled();
   });
 
@@ -869,9 +875,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toMatchObject({
-      invitationDeclined: true,
-    });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ invitationDeclined: true });
   });
 
   it('cancels the decline confirmation without calling the API', async () => {

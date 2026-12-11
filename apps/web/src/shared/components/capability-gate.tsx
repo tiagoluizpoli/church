@@ -3,10 +3,8 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  type CallerCapabilities,
-  useCallerCapabilities,
-} from '@/shared/hooks/use-caller-capabilities';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities.types';
 
 interface CapabilityGateProps {
   allow: (capabilities: CallerCapabilities) => boolean;

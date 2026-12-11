@@ -10,6 +10,7 @@ import type {
 import {
   getSelectedCycleIdOrThrow,
   isForbiddenError,
+  isNotFoundError,
 } from './planning-admin.utils';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';
 import {
@@ -77,8 +78,12 @@ export function usePlanningAdmin(): UsePlanningAdminResult {
 
   const cycles = cyclesQuery.data?.cycles ?? [];
   const templates = templatesQuery.data?.templates ?? [];
-  const selectedCycle = cycleDetailsQuery.data?.cycle ?? null;
-  const cycleEvents = cycleDetailsQuery.data?.events ?? [];
+  // A refetch that finds the Cycle gone must not leave its old data on screen.
+  const cycleDetails = isNotFoundError({ error: cycleDetailsQuery.error })
+    ? undefined
+    : cycleDetailsQuery.data;
+  const selectedCycle = cycleDetails?.cycle ?? null;
+  const cycleEvents = cycleDetails?.events ?? [];
 
   const isAccessDenied = useMemo(
     () =>
@@ -105,7 +110,7 @@ export function usePlanningAdmin(): UsePlanningAdminResult {
     selectedCycleId,
     selectedCycle,
     cycleEvents,
-    plannedCounts: cycleDetailsQuery.data?.counts ?? null,
+    plannedCounts: cycleDetails?.counts ?? null,
     cyclesLoading: cyclesQuery.isLoading,
     cyclesError: cyclesQuery.isError && !isAccessDenied,
     refetchCycles: () => void cyclesQuery.refetch(),

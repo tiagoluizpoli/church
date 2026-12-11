@@ -25,7 +25,11 @@ export const VIEWPORTS: Record<
  * where it runs, not what it does. A mask would not do: the two hosts differ
  * in length, so their boxes would too.
  */
-export const MASKS: string[] = [];
+export const MASKS: string[] = [
+  // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
+  // side's origin, an error naming that origin) come from Google, not the app.
+  'iframe[src^="https://www.google.com/maps/embed/"]',
+];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
 const COMPARISON = { threshold: 0.2, maxDiffPixels: 0 } as const;

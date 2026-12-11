@@ -309,6 +309,25 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     expect(await screen.findByText(m.answers_overdue())).toBeVisible();
   });
 
+  it('drops the overdue mark once everyone has answered, as the meter does', async () => {
+    overwriteGetLocale(() => locale);
+    setTestClock({ instant: parseInstant({ value: '2027-01-05T12:00:00Z' }) });
+    api.getCycleAvailabilityStatus.mockResolvedValue({
+      ...ANSWERS,
+      confirmed: 3,
+      answerBy: '2027-01-03',
+      counts: { pending: 0, available: 2, partial: 1, unavailable: 0 },
+    });
+    renderWithProviders(
+      <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+      { churchTimezone: 'America/Sao_Paulo' },
+    );
+    expect(
+      await screen.findByText('03/01/2027', { selector: 'time' }),
+    ).toBeVisible();
+    expect(screen.queryByText(m.answers_overdue())).not.toBeInTheDocument();
+  });
+
   it('summarizes groups in priority order and only requests names after disclosure', async () => {
     overwriteGetLocale(() => locale);
     renderWithProviders(

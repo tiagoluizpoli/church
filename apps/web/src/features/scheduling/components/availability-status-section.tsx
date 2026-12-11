@@ -152,9 +152,9 @@ function AvailabilityStatusSectionView({
   // Published: Lembrar stays while someone it would reach exists (server count).
   const showRemind =
     remindable && (!readOnly || (data !== undefined && data.remindable > 0));
-  const overdue =
-    data !== undefined &&
-    answersProgress({ answers: data, churchDay }).deadlinePassed;
+  const answers = data ? answersProgress({ answers: data, churchDay }) : null;
+  // The meter's rule: past the deadline only while someone has not answered.
+  const overdue = Boolean(answers?.deadlinePassed && answers.pending > 0);
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [activeGroup, setActiveGroup] = useState<
     'all' | 'pending' | 'available' | 'partial' | 'unavailable'

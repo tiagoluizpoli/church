@@ -58,23 +58,29 @@ describe('nextAction', () => {
 });
 
 describe('gateState', () => {
-  test('reads the Develop Gate check from gh pr checks', () => {
-    const checks = [
-      { name: 'Develop Gate / Fast + Affected (non-browser)', bucket: 'pass' },
-      { name: 'Develop Gate (Fast + Affected)', bucket: 'pass' },
-    ];
-    expect(gateState(checks)).toBe('pass');
-    expect(
-      gateState([{ name: 'Develop Gate (Fast + Affected)', bucket: 'fail' }]),
-    ).toBe('fail');
-    expect(
-      gateState([{ name: 'Develop Gate (Fast + Affected)', bucket: 'cancel' }]),
-    ).toBe('fail');
+  const run = (name: string, status: string, conclusion: string | null) => ({
+    name,
+    status,
+    conclusion,
+  });
+  const GATE = 'Develop Gate (Fast + Affected)';
+
+  test("reads the Develop Gate check from the head commit's check runs", () => {
     expect(
       gateState([
-        { name: 'Develop Gate (Fast + Affected)', bucket: 'pending' },
+        run(
+          'Develop Gate / Fast + Affected (non-browser)',
+          'completed',
+          'success',
+        ),
+        run(GATE, 'completed', 'success'),
       ]),
-    ).toBe('pending');
-    expect(gateState([{ name: 'other', bucket: 'pass' }])).toBe('pending');
+    ).toBe('pass');
+    expect(gateState([run(GATE, 'completed', 'failure')])).toBe('fail');
+    expect(gateState([run(GATE, 'completed', 'cancelled')])).toBe('fail');
+    expect(gateState([run(GATE, 'completed', 'timed_out')])).toBe('fail');
+    expect(gateState([run(GATE, 'in_progress', null)])).toBe('pending');
+    expect(gateState([run(GATE, 'queued', null)])).toBe('pending');
+    expect(gateState([run('other', 'completed', 'success')])).toBe('pending');
   });
 });

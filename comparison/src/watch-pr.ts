@@ -19,13 +19,17 @@ export const GATE_CHECK = 'Develop Gate (Fast + Affected)';
 
 export type Gate = 'pass' | 'fail' | 'pending';
 
-/** The gate's state from `gh pr checks --json name,bucket`. */
-export function gateState(checks: { name: string; bucket: string }[]): Gate {
+export interface CheckRun {
+  name: string;
+  status: string;
+  conclusion: string | null;
+}
+
+/** The gate's state from the head commit's check runs (GitHub REST API). */
+export function gateState(checks: CheckRun[]): Gate {
   const gate = checks.find((check) => check.name === GATE_CHECK);
-  if (!gate) return 'pending';
-  if (gate.bucket === 'pass') return 'pass';
-  if (gate.bucket === 'fail' || gate.bucket === 'cancel') return 'fail';
-  return 'pending';
+  if (!gate || gate.status !== 'completed') return 'pending';
+  return gate.conclusion === 'success' ? 'pass' : 'fail';
 }
 
 export interface WatchState {
@@ -47,14 +51,24 @@ export function nextAction(input: WatchState): Action {
   return input.gate === 'pass' ? 'start' : 'wait';
 }
 
-function readGate(pr: number): Gate {
-  // `gh pr checks` exits non-zero while checks are pending or failed.
-  const output = gh(['pr', 'checks', String(pr), '--json', 'name,bucket'], {
-    allowFail: true,
-  });
-  return output.trim()
-    ? gateState(JSON.parse(output) as { name: string; bucket: string }[])
-    : 'pending';
+// The check-runs API, not `gh pr checks --json`: older gh (2.45 on this PC) lacks --json there.
+function readGate(head: string): Gate {
+  const output = gh(
+    [
+      'api',
+      '--paginate',
+      `repos/{owner}/{repo}/commits/${head}/check-runs`,
+      '--jq',
+      '.check_runs[] | {name, status, conclusion}',
+    ],
+    { allowFail: true },
+  );
+  return gateState(
+    output
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as CheckRun),
+  );
 }
 
 async function main() {
@@ -70,7 +84,7 @@ async function main() {
   let started = readRecord({ pr })?.commit;
   for (;;) {
     const view = viewPr(pr);
-    const gate = view.state === 'OPEN' ? readGate(pr) : 'pending';
+    const gate = view.state === 'OPEN' ? readGate(view.headRefOid) : 'pending';
     // A push between the two reads: look again before acting on the gate.
     if (viewPr(pr).headRefOid !== view.headRefOid) continue;
     const running = runningRecord({ pr })?.commit;

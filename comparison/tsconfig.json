@@ -9,6 +9,7 @@
     "types": ["bun"],
     "baseUrl": ".",
     "paths": {
+      "@church/time": ["../packages/time/src/index.ts"],
       "@/tests/*": ["./tests/*"],
       "@/*": ["./src/*"]
     }

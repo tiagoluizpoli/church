@@ -124,6 +124,40 @@ export async function copyDatabase(input: {
   );
 }
 
+/** A side checkout's own development database, which its `db:reseed:dev` alone may seed. */
+const SEEDED_SOURCE = /^church_[a-z0-9_]+_dev$/;
+
+/**
+ * Copies the side's freshly seeded development database into the run's
+ * template (#1561): the side's own `db:reseed:dev` refuses any database but
+ * its worktree's `church_…_dev`, so the template is taken from there.
+ */
+export async function copySeededDatabase(input: {
+  sql: SQL;
+  source: string;
+  template: string;
+}) {
+  if (!SEEDED_SOURCE.test(input.source)) {
+    throw new Error(`not a worktree development database: "${input.source}"`);
+  }
+  await endSessions(input.sql, input.source);
+  await input.sql.unsafe(
+    `create database ${checked(input.template)} template "${input.source}"`,
+  );
+}
+
+export async function databaseExists({
+  sql,
+  name,
+}: {
+  sql: SQL;
+  name: string;
+}) {
+  const rows: unknown[] =
+    await sql`select 1 from pg_database where datname = ${name}`;
+  return rows.length > 0;
+}
+
 /** Same as `dropDatabase` in packages/db: never `WITH (FORCE)`, which a non-superuser can't use on autovacuum. */
 export async function dropDatabase({ sql, name }: { sql: SQL; name: string }) {
   const quoted = checked(name);

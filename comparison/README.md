@@ -54,3 +54,40 @@ laptop in `zsh -lic`) and copies each unit's results back to
 bun comparison/src/databases.ts --prove  # one template copy on the shared Postgres, then cleanup
 bun comparison/src/databases.ts --sweep  # drop every comparison_ database (after a killed run)
 ```
+
+## Screens lane (#1561)
+
+Every route of the branch's route tree, for every persona of `inventory/personas.yaml`, on
+desktop (1440×900) and phone (412×915), in pt-BR, America/Sao_Paulo and reduced motion,
+compared pixel by pixel between `modules-baseline` and a commit.
+
+```sh
+bun comparison/src/run.ts --ref <commit>   # both sides, every unit here, report; exit 0 = pass
+bun comparison/src/prepare-side.ts --side <baseline|branch> --ref <commit> --anchor <YYYY-MM-DD> --run <id> --out <dir>
+bun comparison/src/prepare-side.ts --stop <side.json>
+bun comparison/src/run-unit.ts --lane screens --persona <key> --viewport <desktop|phone> \
+  --baseline <side.json> --branch <side.json> --out <dir> [--keep]
+bun comparison/src/report.ts --units <dir>... --log <log> --routes <routeTree.gen.ts> --out <dir> [--commit <sha>]
+cd comparison && bun test
+```
+
+- **Sides** (`src/prepare-side.ts`): the worktree (`~/.cache/church-comparison/baseline`, or
+  `runs/<run>/branch`) is bootstrapped with its own `worktree:bootstrap`, seeded with its own
+  `db:reseed:dev --anchor` (which only targets the worktree's `church_…_dev`), copied into
+  the run's template and from there into the screens database (`src/databases.ts`). The web
+  app is built once per commit (`vite build`, served by `vite preview`); the API runs from
+  source against the screens database. Both run with `TZ=America/Sao_Paulo`.
+- **Routes** (`src/routes.ts`): `FileRoutesByTo` of each side's `routeTree.gen.ts`. A logged
+  `move:` compares the old path on the baseline with the new one on the branch.
+- **Parameters** (`src/params.ts`): one seeded entity per persona, read from the baseline's
+  screens database (the recipe derives ids, so both sides share them): the persona's own
+  where it has one in its Active Church, else that Church's first, else Igreja Semente's.
+- **Capture** (`src/capture.ts`): sign in and select the Active Church over the API, open the
+  route, wait for network idle, fonts and `aria-busy`, grow the viewport to the shell's
+  scroll height, then screenshot until two in a row match. Compared with Playwright's PNG
+  comparator (threshold 0.2, `maxDiffPixels: 0`). Volatile regions go in `MASKS`; a
+  flickering screen gets a mask or a settle wait, never a looser threshold.
+- **Decision** (`src/decision.ts`): a differing screen needs a `route:` key; a route only one
+  side has needs `new:`/`removed:`; a branch route a unit did not capture needs `new:` or
+  `removed:`; a failed capture always fails; units rendered on different São Paulo days make
+  the run invalid. Personas with no seed user (`no-church` today) are listed as pending.

@@ -1,0 +1,213 @@
+import { createRequire } from 'node:module';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { RENDER_TIME_ZONE, type Viewport } from '@/unit';
+
+/**
+ * Fixed rendering for both sides (#1561): one viewport per form factor, pt-BR,
+ * São Paulo time, reduced motion, light scheme, no service worker. Each route's
+ * first state is captured as a full-page screenshot once the page has settled.
+ */
+
+export const VIEWPORTS: Record<
+  Viewport,
+  { width: number; height: number; isMobile: boolean }
+> = {
+  desktop: { width: 1440, height: 900, isMobile: false },
+  phone: { width: 412, height: 915, isMobile: true },
+};
+
+/**
+ * Regions that change on their own between two renders of the same data.
+ * Masks hide them on both sides; never loosen the comparison instead.
+ * Besides these selectors, any text naming the side's own host is masked:
+ * each side is served from its own origin (e.g. the Church's public link on
+ * /app/church-identity shows it), which is where it runs, not what it does.
+ */
+export const MASKS: string[] = [];
+
+/** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */
+const COMPARISON = { threshold: 0.2, maxDiffPixels: 0 } as const;
+
+/** The app scrolls inside its shell, so the viewport grows to show it all. */
+const MAX_HEIGHT = 16_000;
+const SETTLE_INTERVAL_MS = 400;
+const SETTLE_ATTEMPTS = 15;
+const NAVIGATION_TIMEOUT_MS = 60_000;
+
+type PngComparator = (
+  actual: Buffer,
+  expected: Buffer,
+  options: typeof COMPARISON,
+) => { errorMessage: string; diff?: Buffer } | null;
+
+/** Playwright's comparator (`toHaveScreenshot`'s), from the hoisted test runner's core. */
+function pngComparator(): PngComparator {
+  const require = createRequire(import.meta.resolve('@playwright/test'));
+  const core = require('playwright-core/lib/coreBundle') as {
+    utils: { getComparator(mime: string): PngComparator };
+  };
+  return core.utils.getComparator('image/png');
+}
+
+const comparator = pngComparator();
+
+export interface Comparison {
+  same: boolean;
+  diff?: Buffer;
+  message?: string;
+}
+
+export function compareScreens(baseline: Buffer, branch: Buffer): Comparison {
+  const result = comparator(branch, baseline, COMPARISON);
+  if (!result) return { same: true };
+  return { same: false, diff: result.diff, message: result.errorMessage };
+}
+
+export async function newSideContext(
+  browser: Browser,
+  viewport: Viewport,
+): Promise<BrowserContext> {
+  const { width, height, isMobile } = VIEWPORTS[viewport];
+  return browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+    isMobile,
+    hasTouch: isMobile,
+    locale: 'pt-BR',
+    timezoneId: RENDER_TIME_ZONE,
+    reducedMotion: 'reduce',
+    colorScheme: 'light',
+    serviceWorkers: 'block',
+  });
+}
+
+export interface SignInInput {
+  context: BrowserContext;
+  serverUrl: string;
+  baseUrl: string;
+  email: string;
+  password: string;
+  churchId: string | null;
+}
+
+/** Signs in over HTTP and selects the Active Church before any page loads. */
+export async function signIn({
+  context,
+  serverUrl,
+  baseUrl,
+  email,
+  password,
+  churchId,
+}: SignInInput) {
+  const headers = { Origin: baseUrl };
+  const signedIn = await context.request.post(
+    `${serverUrl}/api/auth/sign-in/email`,
+    { data: { email, password }, headers },
+  );
+  if (!signedIn.ok()) {
+    throw new Error(
+      `sign-in of ${email} failed (${signedIn.status()}): ${await signedIn.text()}`,
+    );
+  }
+  if (!churchId) return;
+  const selected = await context.request.post(
+    `${serverUrl}/api/v1/active-church/select`,
+    { data: { churchId }, headers },
+  );
+  if (!selected.ok()) {
+    throw new Error(
+      `Active Church select for ${email} failed (${selected.status()}): ${await selected.text()}`,
+    );
+  }
+}
+
+/** The tallest scroll overflow on the page: the shell's, or the document's. */
+function overflowHeight(): number {
+  let extra = 0;
+  for (const element of document.querySelectorAll<HTMLElement>('*')) {
+    const style = getComputedStyle(element);
+    const scrolls = style.overflowY === 'auto' || style.overflowY === 'scroll';
+    if (scrolls || element === document.scrollingElement) {
+      extra = Math.max(extra, element.scrollHeight - element.clientHeight);
+    }
+  }
+  return extra;
+}
+
+/** No request in flight, fonts loaded, nothing marked busy. */
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle', {
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page
+    .waitForFunction(
+      () => !document.querySelector('[aria-busy="true"]'),
+      null,
+      {
+        timeout: 15_000,
+      },
+    )
+    .catch(() => undefined);
+}
+
+async function screenshot(page: Page, host: string): Promise<Buffer> {
+  return page.screenshot({
+    fullPage: true,
+    animations: 'disabled',
+    caret: 'hide',
+    mask: [
+      ...MASKS.map((selector) => page.locator(selector)),
+      page.getByText(host),
+    ],
+    maskColor: '#FF00FF',
+  });
+}
+
+export interface Capture {
+  image: Buffer;
+  finalUrl: string;
+  /** False when the page never rendered the same twice in a row. */
+  stable: boolean;
+}
+
+/**
+ * Opens the URL in a fresh page, waits for it to settle, grows the viewport to
+ * the content, and takes screenshots until two in a row are identical.
+ */
+export async function capture(
+  context: BrowserContext,
+  url: string,
+  viewport: Viewport,
+): Promise<Capture> {
+  const page = await context.newPage();
+  try {
+    const { width, height } = VIEWPORTS[viewport];
+    await page.goto(url, {
+      waitUntil: 'load',
+      timeout: NAVIGATION_TIMEOUT_MS,
+    });
+    await settle(page);
+    const extra = await page.evaluate(overflowHeight);
+    if (extra > 0) {
+      await page.setViewportSize({
+        width,
+        height: Math.min(height + extra, MAX_HEIGHT),
+      });
+      await settle(page);
+    }
+    const host = new URL(url).host;
+    let previous = await screenshot(page, host);
+    for (let attempt = 0; attempt < SETTLE_ATTEMPTS; attempt += 1) {
+      await page.waitForTimeout(SETTLE_INTERVAL_MS);
+      const current = await screenshot(page, host);
+      if (current.equals(previous)) {
+        return { image: current, finalUrl: page.url(), stable: true };
+      }
+      previous = current;
+    }
+    return { image: previous, finalUrl: page.url(), stable: false };
+  } finally {
+    await page.close();
+  }
+}

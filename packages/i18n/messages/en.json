@@ -398,6 +398,7 @@
   "event_templates_recurrence_entry_nth_weekday": "Weekday of the month (1st, 2nd…)",
   "event_templates_recurrence_entry_day_of_month": "Day of the month",
   "event_templates_recurrence_entry_last_day": "Last day of the month",
+  "event_templates_recurrence_late_day_hint": "Shorter months have no such day and get no Event. For the end of every month, use “Last day of the month”.",
   "event_templates_recurrence_ordinal_label": "Which",
   "event_templates_recurrence_day_label": "Day",
   "event_templates_recurrence_add_entry": "Add day",

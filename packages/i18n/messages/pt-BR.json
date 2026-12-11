@@ -398,6 +398,7 @@
   "event_templates_recurrence_entry_nth_weekday": "Dia da semana do mês (1º, 2º…)",
   "event_templates_recurrence_entry_day_of_month": "Dia do mês",
   "event_templates_recurrence_entry_last_day": "Último dia do mês",
+  "event_templates_recurrence_late_day_hint": "Meses mais curtos não têm este dia e ficam sem evento. Para o fim de todo mês, use “Último dia do mês”.",
   "event_templates_recurrence_ordinal_label": "Qual",
   "event_templates_recurrence_day_label": "Dia",
   "event_templates_recurrence_add_entry": "Adicionar dia",

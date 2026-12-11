@@ -3,6 +3,8 @@ import type { ListActiveChurchOptions200ChurchesItem } from '@/infrastructure/ap
 export interface UseChooseChurchInput {
   /** Where to land once the Church is active; the switch policy may fall back to Home. */
   destination: string;
+  /** The destination already belongs to the chosen Church: land on it as is. */
+  destinationInChurch?: boolean;
 }
 
 export interface ChooseChurchVariables {

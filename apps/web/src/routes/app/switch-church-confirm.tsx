@@ -139,7 +139,11 @@ function SwitchChurchConfirmRoute() {
     queryKey: ['active-church', 'options'],
     queryFn: () => activeChurchApi.listActiveChurchOptions(),
   });
-  const switchMutation = useChooseChurch({ destination });
+  // The link named this Church: its record exists there, so open it (#1586).
+  const switchMutation = useChooseChurch({
+    destination,
+    destinationInChurch: true,
+  });
   // Arriving here from a switch: lift the cover its reload painted.
   useEffect(() => {
     releaseBootOpening();

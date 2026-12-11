@@ -30,6 +30,9 @@ interface SwitchActiveChurchInput {
   churchId: string;
   churchName: string;
   destination: string;
+  /** The destination is the new Church's own page (a link that named it): land on it as is,
+   * rather than applying the policy for a page of the Church being left. */
+  destinationInChurch?: boolean;
   queryClient: QueryClient;
   selectActiveChurch: (input: SelectActiveChurchInput) => Promise<void> | void;
   navigate: (input: ActiveChurchNavigatorInput) => Promise<void> | void;
@@ -130,6 +133,7 @@ export async function switchActiveChurch({
   churchId,
   churchName,
   destination,
+  destinationInChurch = false,
   navigate,
   queryClient,
   selectActiveChurch,
@@ -138,7 +142,9 @@ export async function switchActiveChurch({
   await selectActiveChurch({ churchId });
   postActiveChurchSwitched({ availableAreas, churchId, churchName });
   await navigate({
-    destination: getActiveChurchDestination({ availableAreas, destination }),
+    destination: destinationInChurch
+      ? destination
+      : getActiveChurchDestination({ availableAreas, destination }),
   });
 }
 

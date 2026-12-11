@@ -178,12 +178,8 @@ describe('switch-church-confirm route', () => {
     });
   });
 
-  it('falls back to the dashboard, not the resource route, when the exact destination carries a Church-owned resource id', async () => {
-    // Deliberate: switchActiveChurch reuses the shared preserve-or-fallback
-    // route policy from #78 (active-church-switch.ts), same as the manual
-    // switcher. A resource-scoped path (e.g. a specific Cycle id)
-    // always falls back — the id belonged to the *former* Church's data,
-    // so it isn't safe to replay verbatim under the new one.
+  it('opens the linked record after the switch, since it belongs to the Church switched to', async () => {
+    // Unlike the menu switch, whose record belongs to the Church being left (#1586).
     const user = userEvent.setup();
     selectActiveChurch.mockResolvedValue(
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
@@ -207,7 +203,9 @@ describe('switch-church-confirm route', () => {
       expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-b' });
     });
     await waitFor(() => {
-      expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' });
+      expect(reloadInto).toHaveBeenCalledWith({
+        destination: '/app/cycles/cycle-1',
+      });
     });
   });
 

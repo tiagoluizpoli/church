@@ -34,7 +34,7 @@ tree:
       - when: "Another Church already holds this CNPJ"
         leaf:
           id: church-legal-profile.cnpj-taken
-          outcome: "Nothing is saved; the CNPJ says “Este CNPJ já está cadastrado; fale com o suporte.” without naming the other Church."
+          outcome: "Nothing is saved; the CNPJ says “Este CNPJ já está cadastrado; fale com o suporte.” without naming the other Church. When the same save also has a taken link, only the link is reported; the CNPJ refusal appears on the next save."
           coverage: harness
       - when: "The razão social is longer than 150 characters"
         leaf:
@@ -46,3 +46,10 @@ tree:
           id: church-legal-profile.cleared
           outcome: "The legal details are removed; the section reads “Nenhum dado jurídico” and the public page loses “Dados jurídicos”."
           coverage: harness
+notes:
+  - >-
+    Deep check: walked on a render: “CNPJ inválido.” as church-admin; as Igreja Colheita's admin
+    the empty section and Igreja Semente's CNPJ, refused without naming that Church. Changed
+    cnpj-taken (a taken link in the same save is reported first, alone). The server stores the 14
+    digits, and the public page shows the details only when “Público” is on. Nothing added or
+    removed.

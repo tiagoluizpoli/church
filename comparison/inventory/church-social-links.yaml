@@ -47,6 +47,11 @@ tree:
               id: church-social-links.group-too-long
               outcome: "Nothing is saved; the row says “O nome da pessoa ou ministério pode ter no máximo 60 caracteres.”"
               coverage: harness
+      - when: "You add a 51st link and save"
+        leaf:
+          id: church-social-links.too-many
+          outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and “1 campo com erro”, but no link is marked and the server's “Valor inválido.” shows nowhere."
+          coverage: harness
       - when: "You pick another network in a row's “Rede”"
         leaf:
           id: church-social-links.network-switched
@@ -70,3 +75,9 @@ tree:
 notes:
   - "Renaming, merging and ordering Contact Groups is shared with contacts; see church-contacts."
   - "Supported networks (server): Instagram, YouTube, Facebook, TikTok, Spotify, X, Threads, Telegram, WhatsApp channel and group, LinkedIn, Apple Podcasts, Deezer and Kwai. At most 50 links (over that the server answers “Valor inválido.”)."
+  - >-
+    Deep check: added too-many (a 51st link, reproduced by sending 51 on a real save). The wa.me
+    refusal was checked on a render. Nothing changed or removed.
+  - >-
+    Possible bug (CONFIRMED): with 51 links the save says “Corrija o campo marcado abaixo” and
+    “1 campo com erro”, but no field is marked.

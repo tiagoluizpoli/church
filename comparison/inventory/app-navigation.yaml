@@ -48,6 +48,15 @@ tree:
           id: app-navigation.menu.member
           outcome: 'Only "Início".'
           coverage: harness
+  - when: What you may do in this Church cannot be read (server error)
+    personas: [church-owner, church-admin, ministry-admin, leader, volunteer]
+    leaf:
+      id: app-navigation.menu.capabilities-failed
+      outcome: >-
+        After three quiet retries the menu shows only "Início", as for a plain Church Member; it
+        comes back after a reload once the server answers.
+      coverage: not-compared
+      reason: 'transient failure: the caller capabilities fail to load'
   - when: On a desktop
     branches:
       - when: You press "Recolher barra lateral" (or "Expandir barra lateral")
@@ -112,3 +121,8 @@ notes:
     Projeção), church-admin is Priscila (Igreja Colheita, serves nowhere), member is Vitória in
     Igreja Semente. Since #1561 church-admin is Sílvia Tavares (Igreja Semente only, serves
     nowhere) and leader is Otávio Guimarães (Kids Ministry leader, Igreja Semente only).
+  - >-
+    Deep check: walked the menu of all six in-Church personas on a desktop render and the phone
+    drawer for church-owner, volunteer and member (only the current page's group unfolded,
+    "Abrir lista de igrejas" with two or more Churches); collapse and theme survive a reload.
+    Added menu.capabilities-failed. Nothing changed or removed.

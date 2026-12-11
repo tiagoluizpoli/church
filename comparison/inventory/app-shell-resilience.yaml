@@ -86,6 +86,16 @@ tree:
         brings you back to it after you sign in.
       coverage: not-compared
       reason: 'race: the session ends from another tab or device while the app is open'
+  - when: Your session ended elsewhere and the next thing you do is a save, not a page load
+    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+    leaf:
+      id: app-shell-resilience.session-expired.on-save
+      outcome: >-
+        You are not sent to sign in: the save fails with its own message (on Identidade da igreja
+        "Não foi possível salvar. Tente de novo."; screens that word no failure show nothing) and
+        you stay on the page until the next page load redirects you.
+      coverage: not-compared
+      reason: 'race: the session ends from another tab or device while the app is open'
   - when: Your device goes offline while My schedule is open
     personas: [volunteer, leader]
     leaf:
@@ -126,3 +136,11 @@ notes:
     "Tentar novamente" and the reference code) and session-expired (a 401 sends you to sign in
     and back), both from apps/web/src/utils/api.ts. The menu, theme and breadcrumbs went to the
     new journey app-navigation. Nothing changed or removed.
+  - >-
+    Deep check: the failed-read toast ("Algo deu errado. Tente novamente." with "Tentar
+    novamente") and the 401 redirect after a real sign-out in another tab were walked on a
+    render. Added session-expired.on-save: only reads go to sign-in, saves never do. Nothing
+    changed or removed.
+  - >-
+    Possible bug (CONFIRMED): a save made after the session ended does not send you to sign in;
+    the 401 handling lives only in the query cache (utils/api.ts), and saves have none.

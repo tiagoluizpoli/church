@@ -11,6 +11,7 @@ import { planJourneys, type Selection } from '@/journey-selection';
 import type { Unit } from '@/queue';
 import { type Lane, writeReport } from '@/report';
 import { ROUTE_TREE } from '@/routes';
+import { acquireRunLock } from '@/run-lock';
 import { BEHAVIOUR_LOG } from '@/run-unit';
 import { screensPersonas } from '@/screens-personas';
 import { readSide, renderDay } from '@/side';
@@ -80,6 +81,10 @@ async function main() {
     ? HOSTS.filter((host) => names.includes(host.name))
     : HOSTS;
   const run = newRunId();
+  await acquireRunLock({
+    run,
+    log: (line) => console.log(`run ${run}: ${line}`),
+  });
   const anchor = values.anchor ?? renderDay();
   const out = path.join(homedir(), runPath({ run }));
   const started = performance.now();

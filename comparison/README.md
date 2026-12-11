@@ -62,6 +62,13 @@ laptop in `zsh -lic`) and copies each unit's results back to
   while it exists. The gates themselves don't check it: that hook would change repo
   tooling on `develop-modules`, which this prototype branch never touches. A lock whose
   run has no `run.ts` left on the PC is stale and can be removed.
+- **One run at a time.** Runs share each machine's harness checkout
+  (`~/.cache/church-comparison/harness`), baseline worktree and `harness.lock`, so
+  `run.ts` (also when `pr-run.ts` or `watch-pr.ts` starts it) takes
+  `~/.local/state/church-comparison/run.lock` on the PC first (`run=<id> pid=<pid>`,
+  `src/run-lock.ts`). A second run logs `queued behind run <id>` and waits; a lock whose
+  pid is gone is taken over. A side's prepare removes another run's branch worktree only
+  when that machine's `harness.lock` no longer names its run.
 - `src/databases.ts` owns every harness database: `comparison_<run>_<side>_<template|screens|journey_N>`
   on the shared Postgres. A side seeds into its template; the screens lane serves a
   copy (`CREATE DATABASE … TEMPLATE` refuses a template with open sessions) and each

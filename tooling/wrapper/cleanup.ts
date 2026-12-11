@@ -18,7 +18,7 @@ import { readWrapperTree } from './wrapper-tree';
  * - Candidates: the wrapper tree's ticket branches (`<type>/<ticket>-<slug>`),
  *   the integration branch, and `tmp/` and `throwaway/` branches.
  * - Deleted (with `--apply`): a candidate that is an ancestor of the machine's
- *   `origin/develop` after a fetch, or a throwaway branch whose every pull
+ *   `origin/develop-modules` after a fetch, or a throwaway branch whose every pull
  *   request is closed. A branch checked out in a worktree is never deleted.
  *   The rest are listed with the reason each was kept.
  * - Reported, never deleted: each machine's extra worktrees and the output of
@@ -31,7 +31,8 @@ import { readWrapperTree } from './wrapper-tree';
 const USAGE =
   'usage: bun run wrapper:cleanup <wrapper> [--apply] [--integration <branch>]';
 const APPLY_FLAG = '--apply';
-const DEVELOP = 'origin/develop';
+// develop-modules during the modules effort, changed back to develop at the landing (#1534).
+const DEVELOP = 'origin/develop-modules';
 const THROWAWAY_PREFIXES = ['tmp/', 'throwaway/'];
 const PULLS = 'repos/{owner}/{repo}/pulls';
 const LABEL_WIDTH = 14;

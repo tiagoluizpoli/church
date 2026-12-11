@@ -1,10 +1,17 @@
 import {
   keepPreviousData,
-  type QueryClient,
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
-import type { ListMinistryDirectoryParams } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  ChurchScopeInput,
+  InvalidateMinistryReadsInput,
+  MinistryDirectoryKeyInput,
+  MinistryScopeInput,
+  UseMinistryDirectoryInput,
+  UseMinistryInput,
+  UseMinistryListInput,
+} from '@/features/ministries/ministry-queries.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { adminApi } from '@/utils/api-instances';
@@ -21,14 +28,6 @@ const MINISTRY_NAME_READERS = [
   CALLER_CAPABILITIES_QUERY_KEY,
 ] as const;
 
-interface ChurchScopeInput {
-  churchId: string | undefined;
-}
-
-interface MinistryScopeInput extends ChurchScopeInput {
-  ministryId: string;
-}
-
 export function ministryListQueryKey({ churchId }: ChurchScopeInput) {
   return [...MINISTRIES_QUERY_KEY, churchId, 'list'] as const;
 }
@@ -40,10 +39,6 @@ export function ministryDetailQueryKey({
   return [...MINISTRIES_QUERY_KEY, churchId, 'detail', ministryId] as const;
 }
 
-interface UseMinistryListInput {
-  enabled: boolean;
-}
-
 export function useMinistryList({ enabled }: UseMinistryListInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   return useQuery({
@@ -51,15 +46,6 @@ export function useMinistryList({ enabled }: UseMinistryListInput) {
     queryFn: () => adminApi.listMinistries(),
     enabled,
   });
-}
-
-export type MinistryDirectoryFilters = Omit<
-  ListMinistryDirectoryParams,
-  'cursor' | 'limit'
->;
-
-interface MinistryDirectoryKeyInput extends ChurchScopeInput {
-  filters?: MinistryDirectoryFilters;
 }
 
 /** Church, then filters: a switch of either reads another key and restarts at the first page. */
@@ -73,10 +59,6 @@ export function ministryDirectoryQueryKey({
     'directory',
     filters ?? {},
   ] as const;
-}
-
-interface UseMinistryDirectoryInput {
-  filters: MinistryDirectoryFilters;
 }
 
 /** The Ministries page: server-filtered pages, alphabetical, with whole-scope counts. */
@@ -95,10 +77,6 @@ export function useMinistryDirectory({ filters }: UseMinistryDirectoryInput) {
   });
 }
 
-interface UseMinistryInput {
-  ministryId: string;
-}
-
 /** The workspace's resolved Ministry; every tab reads this one cache entry. */
 export function useMinistry({ ministryId }: UseMinistryInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
@@ -106,10 +84,6 @@ export function useMinistry({ ministryId }: UseMinistryInput) {
     queryKey: ministryDetailQueryKey({ churchId, ministryId }),
     queryFn: () => adminApi.getMinistry(ministryId),
   });
-}
-
-interface InvalidateMinistryReadsInput {
-  queryClient: QueryClient;
 }
 
 export async function invalidateMinistryReads({
@@ -165,6 +139,16 @@ export function eventGroupsQueryKey({
     'event-groups',
     ministryId,
   ] as const;
+}
+
+/** Every Ministry's Event groups, e.g. after an EventTemplate is deleted. */
+export async function invalidateEventGroupsReads({
+  queryClient,
+}: InvalidateMinistryReadsInput): Promise<void> {
+  await queryClient.invalidateQueries({
+    queryKey: MINISTRIES_QUERY_KEY,
+    predicate: ({ queryKey }) => queryKey[2] === 'event-groups',
+  });
 }
 
 /** The Ministry's Event groups and every EventTemplate they can hold. */

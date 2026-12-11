@@ -20,7 +20,7 @@ tree:
           - when: "The name is blank, shorter than 2 or longer than 80 characters, and you save"
             leaf:
               id: church-identity-basics.name.refused
-              outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and under the name “O nome deve ter entre 2 e 80 caracteres.”"
+              outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.”, “1 erro” on the “Informações” header, “1 campo com erro” in the save bar, and under the name “O nome deve ter entre 2 e 80 caracteres.”"
               coverage: harness
       - when: "You change the Church Slug (“Link da igreja”), typing it or with “Gerar do nome”"
         branches:
@@ -106,6 +106,21 @@ tree:
               coverage: harness
           - when: "It is an accepted image, and “Enquadrar o logo” opens"
             branches:
+              - when: "The image is smaller than the frame"
+                leaf:
+                  id: church-identity-basics.logo.crop-small-image
+                  outcome: "Zoom is off with “Esta imagem tem só {largura} × {altura} px, então não dá para aproximar. Uma imagem maior fica mais nítida.”; you can still frame and use it."
+                  coverage: harness
+              - when: "The image has transparent parts"
+                leaf:
+                  id: church-identity-basics.logo.crop-transparent
+                  outcome: "“Fundo” offers “Transparente”, “Branco” or “Cor da igreja” with “A imagem tem partes transparentes. Um fundo evita que um logo escuro suma em fundos escuros.”; “Como vai ficar” shows the result in the menu (light and dark) and the e-mail top."
+                  coverage: harness
+              - when: "You turn on “Mostrar o logo inteiro”"
+                leaf:
+                  id: church-identity-basics.logo.crop-whole
+                  outcome: "Zoom is off and the whole image fits the frame with bands, explained by “As faixas aparecem porque o formato da imagem não é o do quadro…”; “Fundo” appears to colour the bands."
+                  coverage: harness
               - when: "You press “Cancelar”"
                 leaf:
                   id: church-identity-basics.logo.crop-cancelled
@@ -159,8 +174,50 @@ tree:
           id: church-identity-basics.save.failed
           outcome: "“Não foi possível salvar. Tente de novo.”; your edits stay in the form."
           coverage: harness
+      - when: "Nothing has changed since the last save"
+        leaf:
+          id: church-identity-basics.save.nothing-changed
+          outcome: "No “Alterações não salvas” bar shows and Ctrl+S does nothing."
+          coverage: harness
+      - when: "Another admin saves the Church Identity while you have it open"
+        branches:
+          - when: "You have no unsaved edits"
+            leaf:
+              id: church-identity-basics.other-admin.no-edits
+              outcome: "When the screen reads the settings again (for example when you come back to the tab) the form shows the other admin's values."
+              coverage: harness
+          - when: "You have unsaved edits and save"
+            leaf:
+              id: church-identity-basics.other-admin.last-write-wins
+              outcome: "Your edits stay in the form while you work; saving stores the whole form, replacing the other admin's changes, with no warning."
+              coverage: harness
+      - when: "You look at the preview “Como sua igreja aparece”"
+        branches:
+          - when: "On a wide screen"
+            leaf:
+              id: church-identity-basics.preview.desktop
+              outcome: "The preview sits beside the form and follows every unsaved edit: “Topo dos e-mails”, the public addresses with “Como chegar” and “Copiar endereço”, “Contatos públicos”, “Só admins” and “Dados jurídicos” when public; “Modo claro” and “Modo escuro” show the logo on either background."
+              coverage: harness
+          - when: "On a phone or a narrower screen, you tap “Ver prévia”"
+            leaf:
+              id: church-identity-basics.preview.phone
+              outcome: "“Como sua igreja aparece” opens from the bottom with the same preview; it closes by swiping down or with Esc."
+              coverage: harness
+      - when: "You press “Recolher tudo” (or a section header)"
+        leaf:
+          id: church-identity-basics.sections.collapsed
+          outcome: "The sections fold to one line each with a summary (“Igreja Semente · {link}”, “4 contatos”, “3 endereços · Campinas/SP”, “8 redes sociais”, the razão social or “Nenhum dado jurídico”); the error count stays on a folded header; “Expandir tudo” opens them again."
+          coverage: harness
 notes:
   - "The save bar, “Descartar”, Ctrl+S and the “Nada foi salvo …” banner are shared by every section of the screen (contacts, addresses, social links, legal); they are listed here once."
   - "A refused save opens every section holding a refused field and shows a red error count on its header and on the save bar."
   - "The “taken” check on leaving the field is only a hint: when the check itself fails nothing shows, and the save still refuses a taken link."
   - "Server-side the logo is also refused as wrong-type or too-large when the bytes say so even if the file name/type looked fine; same messages as the browser checks. Ratio refusal (1:1 to 4:3) cannot happen after framing, so it is not a leaf."
+  - >-
+    Verification pass: added save.nothing-changed, other-admin.no-edits,
+    other-admin.last-write-wins, preview.desktop, preview.phone ("Ver prévia" drawer),
+    sections.collapsed ("Recolher tudo"), logo.crop-small-image, logo.crop-transparent and
+    logo.crop-whole; changed name.refused (error badges seen on a render). Nothing removed.
+  - >-
+    Possible bug: two admins editing at once overwrite each other silently: the save sends the
+    whole form (last write wins) with no warning that the Church Identity changed meanwhile.

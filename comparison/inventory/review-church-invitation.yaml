@@ -21,23 +21,31 @@ tree:
         leaf:
           id: review-church-invitation.throttled
           outcome: >-
-            You see "Aguarde um instante e tente novamente." with "Tentar novamente".
+            You see "Tentativas demais" ("Aguarde um instante e tente novamente.") with "Tentar
+            novamente".
           coverage: harness
-      - when: The invitation is not available (cancelled, expired, declined or unknown)
+      - when: The invitation cannot be read for another reason (server error)
+        leaf:
+          id: review-church-invitation.open-failed
+          outcome: >-
+            After a few quiet retries you see "Este convite não está disponível", the same as for a
+            dead invitation, and the app's "Algo deu errado. Tente novamente." toast.
+          coverage: harness
+      - when: The invitation is not available (cancelled, expired, declined or unknown) and was not addressed to another login
         leaf:
           id: review-church-invitation.unavailable
           outcome: >-
             You see "Este convite não está disponível" ("Ele pode ter vencido, sido cancelado ou já ter
-            sido usado…") with a way back.
+            sido usado…") with "Voltar".
           coverage: harness
-      - when: The invitation also brings Ministries
+      - when: The invitation is addressed to you, still open, and also brings Ministries
         leaf:
           id: review-church-invitation.has-ministries
           outcome: >-
             You are sent to the Ministry invitation review, which covers the whole offer (see
             ministry-invitation).
           coverage: harness
-      - when: The invitation was sent to another login
+      - when: The invitation was sent to another login (even one that is cancelled, expired or declined)
         leaf:
           id: review-church-invitation.wrong-login
           outcome: >-
@@ -87,7 +95,15 @@ tree:
                 leaf:
                   id: review-church-invitation.accept.retryable
                   outcome: >-
-                    "Algo deu errado" shows and "Aceitar" can be tapped again.
+                    "Algo deu errado" ("Não conseguimos concluir sua entrada na igreja. Tente
+                    novamente.") shows and "Aceitar" can be tapped again.
+                  coverage: harness
+              - when: The request itself fails (server error or no answer)
+                leaf:
+                  id: review-church-invitation.accept.request-failed
+                  outcome: >-
+                    Nothing is shown: "Aceitar" stops spinning and can be tapped again, with no
+                    message.
                   coverage: harness
           - when: You tap "Recusar"
             branches:
@@ -100,13 +116,16 @@ tree:
                 leaf:
                   id: review-church-invitation.decline.done
                   outcome: >-
-                    You see "Convite recusado"; the invitation cannot be accepted without a new one.
+                    The warning said "Recusar cancela seu convite para esta igreja, e você não poderá
+                    aceitá-lo depois sem um novo convite."; you see "Convite recusado"; the invitation
+                    cannot be accepted without a new one.
                   coverage: harness
-              - when: You confirm but the invitation stopped working meanwhile
+              - when: You confirm but the decline fails (the invitation stopped working, too many attempts, or any other failure)
                 leaf:
                   id: review-church-invitation.decline.unavailable
                   outcome: >-
-                    "Este convite não está disponível" shows on the review.
+                    "Este convite não está disponível" shows on the review, above the open
+                    confirmation; nothing tells a passing failure apart.
                   coverage: harness
 notes:
   - >-
@@ -115,3 +134,14 @@ notes:
   - >-
     Accepting can also report "sent to another login" when the login changed in another tab; it shows
     the same wrong-login notice as review-church-invitation.wrong-login, so it was merged.
+  - >-
+    Verification pass: added open-failed and accept.request-failed; changed throttled (title
+    "Tentativas demais"), accept.retryable and decline.done (their texts), decline.unavailable
+    (any decline failure lands there), unavailable ("Voltar"), and the branch texts of
+    unavailable, wrong-login and has-ministries (a dead invitation sent to another login shows
+    wrong-login; seen on a render). Nothing removed.
+  - >-
+    Possible bug: when the accept request itself fails (server error, no answer) the page shows
+    nothing at all. Possible bug: a cancelled, expired or declined invitation addressed to
+    another login still says "Este convite foi enviado para outro login… Saia e entre com esse
+    login", inviting a sign-in for an invitation that cannot be accepted.

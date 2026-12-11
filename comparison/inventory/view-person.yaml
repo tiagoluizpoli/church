@@ -10,7 +10,7 @@ tree:
     personas: [signed-out]
     leaf:
       id: view-person.signed-out
-      outcome: "You are sent to sign in, and after signing in you come back to that person."
+      outcome: "You are sent to sign in, and after signing in you come back to that person (with several Churches you choose one in the lobby first and land on its Home instead)."
       coverage: harness
   - when: "You are signed in but belong to no Church"
     personas: [no-church]
@@ -65,12 +65,12 @@ tree:
       - when: "You are a Ministry leader"
         personas: [ministry-admin]
         branches:
-          - when: "The person serves in a Ministry you lead"
+          - when: "The person serves in a Ministry you lead (a Church admin who serves there too)"
             leaf:
               id: view-person.leader.in-scope
-              outcome: "Only the Ministries you lead appear (as cards and in the chips); there is no Acesso chip and no “Acesso e configurações” tab; the ⋯ menu offers only what you may do (Editar funções and Remover do ministério on Volunteers, Editar funções on your own card, nothing on another leader)."
+              outcome: "Only the Ministries you lead appear (as cards and in the chips); there is no Acesso chip and no “Acesso e configurações” tab; the ⋯ menu offers only what you may do (Editar funções and Remover do ministério on Volunteers, Editar funções on your own card, nothing on another leader). When you lead one Ministry and they already serve in it, “Já está em todos os ministérios em que você pode adicionar.” replaces “Adicionar a um ministério”."
               coverage: harness
-          - when: "The person serves in none of the Ministries you lead (including admins and plain Church Members)"
+          - when: "The person serves in none of the Ministries you lead (including admins who serve elsewhere and plain Church Members)"
             leaf:
               id: view-person.leader.out-of-scope
               outcome: "“Este membro não foi encontrado.” shows with “Voltar para Pessoas”."
@@ -82,3 +82,8 @@ tree:
           coverage: harness
 notes:
   - "A 403 from the server shows “Você não tem acesso a esta página.” with “Voltar para Pessoas”; it would only happen if your authority changed while the page was open. Not given its own leaf."
+  - >-
+    Verification pass: changed leader.in-scope (a Church admin who serves in the leader's
+    Ministry is in scope; a one-Ministry leader sees "Já está em todos os ministérios em que
+    você pode adicionar."; both seen on a render as Natália), leader.out-of-scope's branch text
+    and signed-out (several Churches land on Home). Nothing added or removed.

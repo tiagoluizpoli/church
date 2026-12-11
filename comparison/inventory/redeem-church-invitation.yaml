@@ -22,12 +22,26 @@ tree:
       id: redeem-church-invitation.too-many-on-open
       outcome: You see "Muitas solicitações. Tente novamente em instantes."
       coverage: harness
+  - when: The invitation cannot be read for another reason (server error, no connection)
+    leaf:
+      id: redeem-church-invitation.open-failed
+      outcome: >-
+        After a few quiet retries you see "Este convite não está mais disponível", the same as for a
+        dead link, with no way to try again but the app's "Algo deu errado. Tente novamente." toast.
+      coverage: harness
   - when: You are already signed in with the invited e-mail and the invitation is for the Church only
     leaf:
       id: redeem-church-invitation.signed-in-as-invitee
       outcome: >-
         You are taken straight to the signed-in review of the invitation (see
         review-church-invitation).
+      coverage: harness
+  - when: You are already signed in with the invited e-mail and the invitation also brings Ministries
+    leaf:
+      id: redeem-church-invitation.signed-in-as-invitee-with-ministries
+      outcome: >-
+        You see the normal join page; "Entre para revisar e aceitar" opens the Ministry invitation
+        review at once, without signing in again (see ministry-invitation).
       coverage: harness
   - when: The invitation opens (Church name, "Membro" or "Administrador", each Ministry with its access and Roles, when it expires, and the invited e-mail)
     branches:
@@ -75,6 +89,12 @@ tree:
               outcome: >-
                 "Muitas solicitações. Tente novamente em instantes." shows and the invitation stays.
               coverage: harness
+          - when: You confirm but the decline fails for another reason (server error, no connection)
+            leaf:
+              id: redeem-church-invitation.decline.failed
+              outcome: >-
+                You see "Este convite não está mais disponível", although nothing was declined.
+              coverage: harness
       - when: You tap "Enviar código"
         branches:
           - when: The invitation stopped working meanwhile
@@ -88,7 +108,14 @@ tree:
               outcome: >-
                 "Muitas solicitações. Tente novamente em instantes." shows and no code is sent.
               coverage: harness
-          - when: The code is sent ("Enviamos um código para {e-mail}.") and you fill code, name and password
+          - when: Sending the code fails for another reason (server error, no connection)
+            leaf:
+              id: redeem-church-invitation.code.failed
+              outcome: >-
+                "Muitas solicitações. Tente novamente em instantes." shows, as if too many codes were
+                asked for; "Enviar código" can be tapped again.
+              coverage: harness
+          - when: The code is sent ("Enviamos um código para {e-mail}."; "Recusar" is no longer offered) and you fill code, name and password
             branches:
               - when: A field is not filled correctly (code is not 6 digits, name empty, password under 8 characters)
                 leaf:
@@ -102,12 +129,18 @@ tree:
                     The link reads "Reenviar em {N}s" until the wait is over, then "Enviar um novo
                     código" sends another code.
                   coverage: harness
+              - when: Asking for a new code fails (too many codes, or any other failure)
+                leaf:
+                  id: redeem-church-invitation.join.resend-failed
+                  outcome: >-
+                    "Muitas solicitações. Tente novamente em instantes." shows under the code field.
+                  coverage: harness
               - when: The code is wrong or expired
                 leaf:
                   id: redeem-church-invitation.join.bad-code
                   outcome: >-
-                    "Esse código não funcionou" shows, the code field is cleared and you can try
-                    again.
+                    "Esse código não funcionou" ("Peça um novo código e digite-o novamente para
+                    continuar.") shows, the code field is cleared and you can try again.
                   coverage: harness
               - when: The e-mail already has a login
                 leaf:
@@ -167,3 +200,13 @@ notes:
   - >-
     J4 (invitation-journey.spec.ts) also walks redeem-church-invitation.join.with-ministries for a
     leader and a Volunteer.
+  - >-
+    Verification pass: added open-failed, signed-in-as-invitee-with-ministries, decline.failed,
+    code.failed and join.resend-failed; changed join.bad-code (adds "Peça um novo código…") and
+    the code-sent branch ("Recusar" is gone once a code is sent), both seen on a render. Nothing
+    removed.
+  - >-
+    Possible bug: any failure to read the invitation or to decline it that is not "too many" (a
+    server error, no connection) shows "Este convite não está mais disponível", and any failure
+    to send a code that is not "unavailable" shows "Muitas solicitações…"; both tell the person
+    the wrong thing about a passing failure.

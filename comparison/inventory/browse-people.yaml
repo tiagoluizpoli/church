@@ -10,7 +10,7 @@ tree:
     personas: [signed-out]
     leaf:
       id: browse-people.signed-out
-      outcome: "You are sent to sign in, and after signing in you come back to Pessoas."
+      outcome: "You are sent to sign in, and after signing in you come back to Pessoas (with several Churches you choose one in the lobby first and land on its Home instead)."
       coverage: harness
   - when: "You are signed in but belong to no Church"
     personas: [no-church]
@@ -38,7 +38,7 @@ tree:
           - when: "You just look"
             leaf:
               id: browse-people.admin.all
-              outcome: "Every Church Member is listed by name with e-mail, an “Administrador” badge where it applies and their Ministries (with “· Líder” where they lead); people in no Ministry say so. The header counts (Pessoas, Administradores, Líderes, Voluntários, Sem ministério) cover the whole Church; “Convidar pessoa” is offered."
+              outcome: "Every Church Member is listed by name with e-mail, an “Administrador” badge where it applies and their Ministries (with “· Líder do ministério” where they lead); people in no Ministry say so. The header counts (Pessoas, Administradores, Líderes, Voluntários, Sem ministério) cover the whole Church; “Convidar pessoa” is offered."
               coverage: harness
           - when: "You type part of a name or e-mail and press Enter (or stop typing)"
             leaf:
@@ -57,7 +57,7 @@ tree:
               id: browse-people.admin.without-ministry
               outcome: "Only people who serve in no Ministry are listed (combined with Acesso Líder or Voluntário this matches nobody)."
               coverage: harness
-          - when: "You pick an “Acesso” (Administrador, Líder or Voluntário)"
+          - when: "You pick an “Acesso” (Administrador, Líder do ministério or Voluntário)"
             leaf:
               id: browse-people.admin.access
               outcome: "Only people with that access are listed; it combines with the search and the Ministry."
@@ -83,7 +83,7 @@ tree:
       - when: "There are more people than one page holds"
         leaf:
           id: browse-people.load-more
-          outcome: "“Carregar mais” adds the next people below; if that fails, “Não foi possível carregar as pessoas.” shows with “Tentar novamente” and the rows already shown stay."
+          outcome: "“Carregar mais” (“Carregando…” while it works) adds the next people below; if that fails, “Não foi possível carregar as pessoas.” shows with “Tentar novamente” and the rows already shown stay."
           coverage: harness
       - when: "You open a link whose filters are no longer valid (unknown Ministry, access or too-long search)"
         leaf:
@@ -105,3 +105,7 @@ tree:
 notes:
   - "“Nenhum membro ainda.” (empty, no filters) exists in the code but looks unreachable: an admin always sees at least themselves, and a leader at least themselves in the Ministry they lead. Left out of the tree."
   - "The header counts for a leader cover only their Ministries; confirm whether “Administradores” should show for a leader at all."
+  - >-
+    Verification pass: changed admin.all (rows read "· Líder do ministério", seen on a render),
+    admin.access (option names) and load-more ("Carregando…"), and signed-out (several Churches
+    land on Home). Nothing added or removed.

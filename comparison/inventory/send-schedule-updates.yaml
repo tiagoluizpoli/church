@@ -1,6 +1,7 @@
 journey: send-schedule-updates
 title: Send Schedule updates after publishing
 area: schedules
+approved: 2026-12-11
 summary: >-
   After a Schedule is published, a Ministry leader or a ChurchAdmin keeps changing it and
   then tells the affected Volunteers what changed with "Enviar atualizações".
@@ -16,11 +17,19 @@ tree:
             There is no "Enviar atualizações"; every change so far goes out with the
             publish notice.
           coverage: harness
+      - when: Part of the Schedule is published and part is not, and there are changes to send
+        leaf:
+          id: send-schedule-updates.partly-published
+          outcome: >-
+            "Publicar escala" holds the work bar's main slot and "Enviar atualizações" sits in
+            "Mais ações" beside it.
+          coverage: harness
       - when: The Cycle is already over
         leaf:
           id: send-schedule-updates.past-cycle
           outcome: >-
-            "Enviar atualizações" never shows, even with changes nobody was told about.
+            The board shows no "Enviar atualizações" and no unsent count. Once the Cycle is over every
+            Shift has started, so there is nothing left to send anyway.
           coverage: harness
       - when: The Schedule is published and you change who serves
         branches:
@@ -79,7 +88,8 @@ tree:
               outcome: >-
                 A message says "Atualizações da escala enviadas." and the button leaves.
                 Each affected Volunteer gets "Escala de <Ministério> atualizada" by bell and
-                email listing only their own net changes (Adicionado, Removido, or moved);
+                email listing only their own net changes (Adicionado, Removido, or a move as
+                "Alterado: <antes> → <depois>");
                 opening it takes them to Minha escala.
               coverage:
                 spec: tests/scheduling/us4-schedule-publish.spec.ts
@@ -87,7 +97,10 @@ tree:
           - when: They were already sent from another tab, or all undone meanwhile
             leaf:
               id: send-schedule-updates.nothing-to-send
-              outcome: A message says "Não há alterações de escala pendentes de envio."
+              outcome: >-
+                A message says "Não há alterações de escala pendentes de envio."; the button stays with
+                its old count until the board refreshes (up to 30 s, or on window focus), and pressing it
+                again gives the same message.
               coverage: not-compared
               reason: 'race: the updates are sent from another tab, or undone, meanwhile'
           - when: The connection fails
@@ -125,3 +138,6 @@ notes:
     to leave an unsent change. On the phone "Enviar atualizações (1 pessoas)" is visible in the
     work bar, as on desktop, and the Schedules row reads "Publicada · 1 alterações não enviadas ·
     3 pedidos de troca" on both. No overflow (sw-send-updates-phone.png).
+  - >-
+    Bug (confirmed 2026-12-11): after the updates were sent from another tab, "Enviar atualizações"
+    lingers with its old count and repeats the refusal (send-schedule-updates.nothing-to-send).

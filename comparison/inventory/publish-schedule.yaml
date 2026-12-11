@@ -1,6 +1,7 @@
 journey: publish-schedule
 title: Publish a Schedule
 area: schedules
+approved: 2026-12-11
 summary: >-
   A Ministry leader or a ChurchAdmin publishes the Schedule from "Montar escala", full or
   with places still open, so its Volunteers see their Assignments and are told.
@@ -16,10 +17,18 @@ tree:
             There is no "Publicar escala" button; the Schedule must ask for availability
             first, even if you already placed people.
           coverage: harness
-      - when: The Cycle is already over
+      - when: The Cycle is marked ended (Past)
         leaf:
           id: publish-schedule.past-cycle
           outcome: There is no "Publicar escala" button; the board is read-only.
+          coverage: harness
+      - when: The Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since), and you publish
+        leaf:
+          id: publish-schedule.ended-unmarked
+          outcome: >-
+            "Publicar escala" still shows; publishing is refused with "Esta mudança não é permitida no
+            estado atual." (as in state-changed, but every time), the dialog stays open and nothing is
+            published.
           coverage: harness
       - when: The Schedule is already published
         leaf:
@@ -40,7 +49,8 @@ tree:
               id: publish-schedule.no-assignments
               outcome: >-
                 A message says "Escale pelo menos uma pessoa voluntária antes de publicar."
-                and nothing is published.
+                and nothing is published. On a Schedule with no people needed at all, the dialog
+                first says "Todos os turnos incluídos atingiram a meta…" and refuses only then.
               coverage: harness
           - when: Every place is filled
             leaf:
@@ -63,6 +73,14 @@ tree:
                   coverage:
                     spec: tests/scheduling/us4-schedule-publish.spec.ts
                     test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: The Cycle is running and a Shift that has started still has an open place
+            leaf:
+              id: publish-schedule.started-gaps
+              outcome: >-
+                The dialog says "Todos os turnos incluídos atingiram a meta de voluntários.", then
+                publishing is not done: the dialog asks again with a count of open places that includes
+                the started Shifts nobody can fill any more; confirming publishes below full.
+              coverage: harness
           - when: The dialog said every place was filled, but a place opened meanwhile
             leaf:
               id: publish-schedule.gaps-recounted
@@ -74,13 +92,18 @@ tree:
           - when: The Schedule was published meanwhile, from another tab or by someone else
             leaf:
               id: publish-schedule.published-meanwhile
-              outcome: A message says "Esta escala já foi publicada."
+              outcome: >-
+                A message says "Esta escala já foi publicada."; the dialog stays open and the board is
+                not refreshed, so "Publicar escala" stays until a reload.
               coverage: not-compared
               reason: 'race: the Schedule is published from another tab or by someone else'
           - when: The Cycle ended or its state changed meanwhile
             leaf:
               id: publish-schedule.state-changed
-              outcome: A message says "Esta mudança não é permitida no estado atual." and nothing is published.
+              outcome: >-
+                A message says "Esta mudança não é permitida no estado atual." and nothing is published;
+                the dialog stays open and the board is not refreshed, so "Publicar escala" stays until a
+                reload.
               coverage: not-compared
               reason: 'race: the Cycle ends or changes state while the dialog is open'
           - when: The connection fails
@@ -145,3 +168,10 @@ notes:
     stays in the work bar. "Publicar esta escala?" opens as a bottom sheet with "162 vagas ainda
     precisam de pessoas. Publicar mesmo assim?", Cancelar and Publicar escala, without desktop's
     Fechar button. No overflow (sw-publish-dialog-phone.png).
+  - >-
+    Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or
+    opens Cycles, so until then "Publicar escala" still shows and fails with a vague message
+    (publish-schedule.ended-unmarked).
+  - >-
+    Bug (confirmed 2026-12-11): mid-Cycle the dialog says "all filled" and then asks again, counting
+    open places on started Shifts that nobody can fill (publish-schedule.started-gaps).

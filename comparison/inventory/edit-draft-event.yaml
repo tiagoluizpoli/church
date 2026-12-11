@@ -1,6 +1,7 @@
 journey: edit-draft-event
 title: Change or remove a Draft Event
 area: planning
+approved: 2026-12-11
 summary: >-
   Before a Cycle is sent, a Church admin corrects one of its Events on the Event's page, deletes it,
   or deletes one of its time blocks from the review.
@@ -16,6 +17,14 @@ tree:
             "Só é possível editar um evento rascunho enquanto o ciclo é um rascunho." with "Voltar ao
             ciclo".
           coverage: harness
+      - when: The page's Cycle read fails with a server error
+        leaf:
+          id: edit-draft-event.cycle-read-failed
+          outcome: >-
+            "Não foi possível carregar este ciclo." with "Tentar novamente", plus the toast "Algo deu
+            errado. Tente novamente."
+          coverage: not-compared
+          reason: "transient failure: the Event page's Cycle read fails"
       - when: The Cycle is a Draft and you choose "Ver" on an Event
         branches:
           - when: You change the title, times or a time block and choose "Salvar evento"
@@ -122,15 +131,15 @@ notes:
     Phone and computer reach the same Event page; the phone path is covered by cycles-table-view
     "draft cycle supports mobile add, nested edit and delete...".
   - >-
-    Possible bug: confirming "Excluir evento" after the Cycle was sent elsewhere gives no reason: the
-    refusal reloads the page as the Sent Event and the dialog unmounts with its message.
-    CONFIRMED (deep check): the delete answers 409, the page shows "Salvar detalhes" with no alert
-    or toast.
+    Bug (confirmed 2026-12-11): "Excluir evento" after the Cycle was sent elsewhere gives no reason;
+    the page reloads as the Sent Event and the dialog unmounts with its message
+    (edit-draft-event.delete.refused).
   - >-
-    Possible bug: a refused "Excluir horário" does not refresh the review
-    (use-planning-admin-mutations.ts:78-88 refreshes only on success), so after a send elsewhere the
-    Sent Cycle keeps showing as a Draft with every Draft control. CONFIRMED (deep check): toast "Esta
-    mudança não é permitida no estado atual.", header still "Rascunho".
+    Bug (confirmed 2026-12-11): a refused "Excluir horário" does not refresh the review, so a Cycle
+    sent elsewhere keeps showing as a Draft (edit-draft-event.block-delete.refused).
   - >-
     Deep check: changed edit-draft-event.delete.refused and edit-draft-event.block-delete.refused
     (both races reproduced on a render). Rest matches the code.
+  - >-
+    Bug (confirmed 2026-12-11): a failed Cycle read on the Event page shows its error twice, on the
+    page and as the generic toast (edit-draft-event.cycle-read-failed).

@@ -1,6 +1,7 @@
 journey: create-event-template
 title: Create an Event template
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin describes a recurring gathering (name, when it repeats, its time blocks) so it can
   be applied to Cycles later.
@@ -43,6 +44,12 @@ tree:
               coverage:
                 spec: tests/scheduling/template-precedence.spec.ts
                 test: a ChurchAdmin lets a 1st-Sunday template win over the weekly Sunday one and Apply generates the 1st Sunday from it only
+          - when: You have not answered every pair
+            leaf:
+              id: create-event-template.collision.unanswered
+              outcome: >-
+                "Salvar com estas respostas" stays disabled; nothing is preselected.
+              coverage: harness
           - when: You cancel the question
             leaf:
               id: create-event-template.collision.cancelled
@@ -60,12 +67,16 @@ tree:
       - when: A block starts and ends at the same time
         leaf:
           id: create-event-template.equal-times
-          outcome: '"Os horários de início e término devem ser diferentes."'
+          outcome: >-
+            "Os horários de início e término devem ser diferentes." beside the block, checked on the
+            form; "Criar modelo" is disabled with the "Preencha…" hint.
           coverage: harness
       - when: Two blocks have the same name
         leaf:
           id: create-event-template.duplicate-block-names
-          outcome: '"Dois blocos têm o mesmo rótulo. Dê a cada bloco um rótulo único."'
+          outcome: >-
+            "Dois blocos têm o mesmo rótulo. Dê a cada bloco um rótulo único." checked on the form;
+            "Criar modelo" is disabled with the "Preencha…" hint.
           coverage: harness
       - when: You try to untick the only weekday
         leaf:
@@ -127,3 +138,7 @@ notes:
   - >-
     Deep check: no change. The leaves match the form and the server (block rules, unique name per
     Church, collisions answered in the same save, places checked against the Church's addresses).
+  - >-
+    Bug (confirmed 2026-12-11): a refusal from the server (such as the name taken) stays on the form
+    after you change the repeat or add or remove a block (create-event-template.name-taken,
+    create-event-template.failed).

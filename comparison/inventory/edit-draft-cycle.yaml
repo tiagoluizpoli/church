@@ -1,6 +1,7 @@
 journey: edit-draft-cycle
 title: Rename, re-date or delete a Draft Cycle
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin fixes a Draft Cycle's name or days, or throws the whole Draft away with its
   Events, before it is sent.
@@ -128,14 +129,13 @@ notes:
     edit-draft-cycle.edit.no-longer-draft and edit-draft-cycle.delete.no-longer-draft (both seen on
     a render: the dialog vanishes without "Esta mudança não é permitida…"). Nothing removed.
   - >-
-    Possible bug: when the Cycle is sent elsewhere, the refusal refreshes the page, the Cycle stops
-    being a Draft and the Edit/Delete dialog unmounts before its message can show, so the admin
-    gets no explanation. CONFIRMED (deep check): the server answers 409 "Esta mudança não é
-    permitida no estado atual.", both dialogs vanish and no alert or toast shows.
+    Bug (confirmed 2026-12-11): when the Cycle is sent elsewhere, the Edit or Delete dialog unmounts
+    before its refusal can show, so the admin gets no reason (edit-draft-cycle.edit.no-longer-draft,
+    edit-draft-cycle.delete.no-longer-draft).
   - >-
-    Possible bug: after a 404 the header keeps the deleted Draft's name, "Rascunho", "Aplicar
-    modelo", "Editar ciclo" and "Excluir rascunho" beside "Este ciclo não existe…". CONFIRMED (deep
-    check): also "Adicionar evento" and the period and count chips stay after closing the dialog.
+    Bug (confirmed 2026-12-11): after a 404 the header keeps the deleted Draft's name, "Rascunho"
+    and its buttons beside "Este ciclo não existe…" (edit-draft-cycle.edit.deleted-meanwhile,
+    edit-draft-cycle.delete.deleted-meanwhile).
   - >-
     Deep check: both possible bugs reproduced on a render. Added edit-draft-cycle.edit.into-past (the
     server accepts days that are over). Changed edit-draft-cycle.delete.failed (a server error shows

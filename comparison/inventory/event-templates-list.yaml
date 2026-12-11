@@ -1,6 +1,7 @@
 journey: event-templates-list
 title: Look through and delete Event templates
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin opens Event templates to see the Church's reusable gatherings, then opens, deletes
   or manages the precedences of one.
@@ -52,8 +53,10 @@ tree:
                   id: event-templates-list.delete.confirmed
                   outcome: >-
                     The dialog first said how many Ministries' Usual setup and how many public items go
-                    with it. After confirming: "Modelo excluído" and it leaves the list. Existing Events
-                    and their schedules stay as they are.
+                    with it (each count only when above zero). After confirming: "Modelo excluído" and it
+                    leaves the list. Its Template Precedences and its place in every Ministry's Event
+                    groups go too, with no warning. Existing Events and their schedules stay, but lose
+                    their link to the template.
                   coverage:
                     spec: tests/scheduling/event-templates.spec.ts
                     test: church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation
@@ -69,7 +72,8 @@ tree:
                   id: event-templates-list.delete.usage-failed
                   outcome: >-
                     "Não foi possível verificar quais ministérios usam este modelo. Nada foi excluído." with
-                    a retry; "Excluir modelo" stays disabled.
+                    a retry, plus the toast "Algo deu errado. Tente novamente."; "Excluir modelo" stays
+                    disabled.
                   coverage: not-compared
                   reason: 'transient failure: the usage check fails'
               - when: The delete fails
@@ -84,8 +88,11 @@ notes:
   - Refused personas are listed in planning-access.
   - Creating, editing and "Precedências" have their own journeys.
   - >-
-    Possible bug: a failed templates read shows its message twice, the panel's and the generic
-    toast's, each with a retry. CONFIRMED (deep check) with a 500.
+    Bug (confirmed 2026-12-11): a failed templates read shows its error twice, in the panel and as
+    the generic toast, each with a retry (event-templates-list.load-failed).
   - >-
     Deep check: changed event-templates-list.load-failed (a server error, plus the toast; seen on a
     render). Delete and its usage check match the code. Nothing added or removed.
+  - >-
+    Bug (confirmed 2026-12-11): a failed usage check shows its error twice, in the dialog and as the
+    generic toast (event-templates-list.delete.usage-failed).

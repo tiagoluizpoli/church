@@ -1,6 +1,7 @@
 journey: answer-availability
 title: Answer my availability
 area: serving
+approved: 2026-12-11
 summary: >-
   A Volunteer opens the availability requests their Ministries sent for a Cycle and says which Shifts
   they cannot serve, then sends the answer (or changes it later).
@@ -42,14 +43,21 @@ tree:
             leaf:
               id: answer-availability.list.load-offline
               outcome: >-
-                Only the title and its description show, under "Sem conexão com o servidor, reconectando…";
-                no error message.
+                The title and its description show, then after 200 ms a two-bar loading skeleton, under
+                "Sem conexão com o servidor, reconectando…"; no error message.
               coverage: not-compared
               reason: 'transient failure: the server cannot be reached'
-          - when: No Ministry has asked you (or the requests were withdrawn, or their Cycle is over)
+          - when: No Ministry has asked you (or the requests were withdrawn, or their Cycle is marked ended)
             leaf:
               id: answer-availability.list.empty
               outcome: '"Nada para responder agora. Seu líder vai avisar você."'
+              coverage: harness
+          - when: A request's Cycle has ended but is not marked ended yet (no ChurchAdmin has opened Ciclos since)
+            leaf:
+              id: answer-availability.list.ended-unmarked
+              outcome: >-
+                The request stays listed as "Pendente" (or "Confirmada") and still counts in "Você tem N
+                consultas para responder."; opening it gives detail.nothing-left.
               coverage: harness
           - when: You have requests
             branches:
@@ -58,9 +66,10 @@ tree:
                   id: answer-availability.list.pending
                   outcome: >-
                     "Você tem N consultas para responder." with counters (Consultas, Pendentes, Confirmadas);
-                    unanswered ones come first by Deadline, marked "Pendente" with the Cycle's Shift count and
-                    the Deadline ("Responda até…", amber from three days before, "Responda hoje",
-                    "Sem prazo"); answered ones follow, marked "Confirmada" with what you said.
+                    unanswered ones come first by Deadline, marked "Pendente" with the count of Shifts still
+                    open to answer (all of them once none is open) and the Deadline ("Responda até…", amber
+                    from three days before, "Responda até amanhã", "Responda hoje", "Sem prazo"); answered
+                    ones follow, marked "Confirmada" with what you said.
                   coverage: harness
               - when: Every one is answered
                 leaf:
@@ -73,8 +82,8 @@ tree:
                 leaf:
                   id: answer-availability.list.overdue
                   outcome: >-
-                    The row says "Prazo passou (<date>) · ainda dá para responder" in amber and still opens
-                    to answer.
+                    The row says "Prazo passou (<date>) · ainda dá para responder" in amber. It opens to
+                    answer only while a Shift is still open; otherwise it opens to detail.nothing-left.
                   coverage: harness
       - when: You open one request
         branches:
@@ -87,15 +96,26 @@ tree:
             leaf:
               id: answer-availability.detail.load-error
               outcome: >-
-                "Não foi possível carregar a disponibilidade. Tente novamente." with a retry button.
+                "Não foi possível carregar a disponibilidade. Tente novamente." with a retry button, plus
+                the toast "Algo deu errado. Tente novamente."
               coverage: not-compared
               reason: 'transient failure: the request fails to load'
-          - when: Its Cycle is already over (reached by an old link)
+          - when: Its Cycle is marked ended (reached by an old link)
             leaf:
               id: answer-availability.detail.read-only
               outcome: >-
                 "Esta disponibilidade é somente leitura." and each Shift shows the answer as it stood;
                 nothing can be sent.
+              coverage: harness
+          - when: >-
+              No Shift is left open to answer and no day is published (every served Shift has ended,
+              or the Cycle ended but is not marked ended)
+            leaf:
+              id: answer-availability.detail.nothing-left
+              outcome: >-
+                The header still says "Desligue os turnos em que você não pode servir." (past the
+                Deadline also "Você ainda pode enviar sua resposta."), yet there is no switch and no send
+                button, only the "Dias que já passaram (N)" fold.
               coverage: harness
           - when: Every day still ahead is already on the published Schedule (nothing left to answer)
             leaf:
@@ -243,10 +263,8 @@ notes:
     list (all answered), a confirmed request ("Nada mais a fazer") and an unknown request ("Não
     encontramos o que você pediu."), and the member's refusal on a phone; texts match.
   - >-
-    Possible bug (CONFIRMED on a render): "Não foi possível carregar as consultas de
-    disponibilidade. Verifique sua conexão." only ever shows after a server error; a lost connection
-    never reaches it (the page waits under the reconnecting banner, utils/api.ts:38). The words send
-    the Volunteer to check a connection that works. Home's availability card uses the same line.
+    Bug (confirmed 2026-12-11): "…Verifique sua conexão." shows only after a server error, never for
+    a lost connection, so it blames a connection that works (answer-availability.list.load-error).
   - >-
     Deep check: split list.load-error from the new list.load-offline, both rendered as a Volunteer.
     The local draft is keyed by user and request (use-local-availability-draft.ts:44), so another
@@ -256,3 +274,13 @@ notes:
     Deep check (render, part 2), phone sweep: /app/availability as volunteer (two confirmed
     checks). It fits at 412px, the summary chips wrap, the eye buttons are reachable and it
     matches desktop (sw-answer-availability-volunteer-*.png).
+  - >-
+    Bug (confirmed 2026-12-11): a request with no open Shift and no published day still tells the
+    Volunteer to answer, with nothing to answer with (answer-availability.detail.nothing-left).
+  - >-
+    Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or
+    opens Cycles, so its request stays listed as waiting for an answer
+    (answer-availability.list.ended-unmarked).
+  - >-
+    Bug (confirmed 2026-12-11): a failed request read shows its error twice, on the page and as the
+    generic toast (answer-availability.detail.load-error).

@@ -1,6 +1,7 @@
 journey: edit-sent-event-details
 title: Correct a sent Event's title, location or public details
 area: planning
+approved: 2026-12-11
 summary: >-
   On a sent Event's page, a Church admin fixes its title or location and each time block's "Público"
   flag and place, without touching times or telling anyone.
@@ -48,6 +49,22 @@ tree:
             um rascunho.", and "Esta mudança não é permitida no estado atual." is never seen.
           coverage: not-compared
           reason: 'race or transient failure: the Cycle closes meanwhile, or the save fails'
+      - when: Another admin cancelled the Event while the page was open, and you save
+        leaf:
+          id: edit-sent-event-details.cancelled-meanwhile
+          outcome: >-
+            Nothing refuses it: "Detalhes do evento atualizados." The title, location, "Público" and
+            place are saved on the cancelled Event.
+          coverage: not-compared
+          reason: 'race: another admin cancels the Event while the page is open'
+      - when: The page's Cycle read fails with a server error
+        leaf:
+          id: edit-sent-event-details.cycle-read-failed
+          outcome: >-
+            "Não foi possível carregar este ciclo." with "Tentar novamente", plus the toast "Algo deu
+            errado. Tente novamente."
+          coverage: not-compared
+          reason: "transient failure: the Event page's Cycle read fails"
       - when: The Event has not started yet
         leaf:
           id: edit-sent-event-details.cancel-offered
@@ -65,3 +82,12 @@ notes:
     Deep check: changed edit-sent-event-details.refused (from the code: the state refusal refreshes
     the Cycle and the details form unmounts, event-details-form.tsx:84-90, event-edit-page.tsx:70-85;
     the same pattern reproduced for Draft Event deletes). Rest matches.
+  - >-
+    Bug (confirmed 2026-12-11): when the Cycle closes meanwhile, the refusal unmounts the details
+    form and its message (edit-sent-event-details.refused).
+  - >-
+    Bug (confirmed 2026-12-11): a sent Event's details still save after another admin cancelled it;
+    the server checks only the Cycle (edit-sent-event-details.cancelled-meanwhile).
+  - >-
+    Bug (confirmed 2026-12-11): a failed Cycle read on the Event page shows its error twice, on the
+    page and as the generic toast (edit-sent-event-details.cycle-read-failed).

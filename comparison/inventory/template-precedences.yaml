@@ -1,6 +1,7 @@
 journey: template-precedences
 title: Change which Event template wins on shared days
 area: planning
+approved: 2026-12-11
 summary: >-
   A Church admin reviews a template's Template Precedences and changes the answer for a pair that
   shares days and times.

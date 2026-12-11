@@ -1,6 +1,7 @@
 journey: prepare-schedule
 title: Prepare a Schedule
 area: schedules
+approved: 2026-12-11
 summary: >-
   A Ministry leader (or a ChurchAdmin) goes through the time blocks of their Ministry's
   Schedule, choosing which ones the Ministry serves, how each splits into Shifts and how
@@ -25,7 +26,7 @@ tree:
     personas: [volunteer, member]
     leaf:
       id: prepare-schedule.not-a-leader
-      outcome: "The page shows “Você não tem acesso a esta página.” and no time blocks."
+      outcome: "The page shows “Você não tem acesso a esta página.” and no time blocks, and the toast “Você não tem permissão para fazer isso.” shows too, with a “Tentar novamente” that only repeats the refusal."
       coverage: harness
   - when: "You lead another Ministry, not this one"
     personas: [ministry-admin, leader]
@@ -105,8 +106,14 @@ tree:
       - when: "The link names a time block that is not in this Schedule"
         leaf:
           id: prepare-schedule.unknown-block
-          outcome: "The editor shows “Não encontramos o que você pediu.” beside the list."
+          outcome: "The editor shows “Não encontramos o que você pediu.” beside the list; the breadcrumb ends in “Slots”, an untranslated route name."
           coverage: harness
+      - when: "An opened time block's own reads fail with a server error (Schedule, participation, Sectors or Roles)"
+        leaf:
+          id: prepare-schedule.block-load-failed
+          outcome: "The editor shows “Não foi possível carregar este horário. Tente novamente.” with “Tentar novamente”; the list stays."
+          coverage: not-compared
+          reason: "transient failure: the time block's reads fail"
       - when: "You open a time block of a Cycle still running"
         branches:
           - when: "Moving around the editor"
@@ -140,7 +147,7 @@ tree:
               - when: "You have unsaved changes and choose “Descartar alterações e sair”"
                 leaf:
                   id: prepare-schedule.panel.dirty-leave
-                  outcome: "The changes are dropped and the editor slides out (on a wide screen), leaving the list."
+                  outcome: "The changes are dropped and the blocked move goes ahead: closing slides the editor out (on a wide screen) back to the list, while the previous / next arrows open the neighbouring block."
                   coverage:
                     spec: tests/scheduling/prepare-panel.spec.ts
                     test: "panel closes with a slide-out, X is guarded, and has an h2 at xl"
@@ -204,16 +211,6 @@ tree:
                 leaf:
                   id: prepare-schedule.edit.after-ask
                   outcome: "The change is saved and the row is marked “As respostas dadas antes desta alteração não a abrangem”."
-                  coverage: harness
-              - when: >-
-                  Availability was already asked and you start serving a block of an Event the
-                  Ministry did not serve yet
-                leaf:
-                  id: prepare-schedule.edit.after-ask-new-event
-                  outcome: >-
-                    The block is saved and marked “As respostas dadas antes desta alteração não a
-                    abrangem”; the whole Schedule goes back to “A preparar” on the page, the
-                    Schedules list and Início, and “Pedir disponibilidade” is offered again.
                   coverage: harness
           - when: "The time block is served and you untick “Serve neste horário”"
             branches:
@@ -284,25 +281,27 @@ notes:
     responderam para este turno." and "Turnos salvos afetados"), published.include.
   - >-
     Deep check (render, part 2): opt-in.from-usual-setup is right, but before saving the editor
-    shows no people ("Ninguém necessário neste turno ainda.") under the hint "Salve para começar
-    com a configuração padrão atual…"; the Usual setup's counts appear only after "Salvar".
+    shows no people ("Ninguém necessário neste turno ainda.") under the hint "Salve para começar com
+    a configuração padrão atual…"; the Usual setup's counts appear only after "Salvar".
     panel.dirty-leave: leaving with the arrows and "Descartar alterações e sair" opens the other
-    block instead of returning to the list. On unknown-block the breadcrumb ends in "Slots", an
-    untranslated route name (ps-unknown-block-desktop.png).
+    block instead of returning to the list (intended: the blocked move goes ahead).
   - >-
-    Deep check (render, part 2), possible bug, CONFIRMED: an ended Cycle is marked ended only when
-    a ChurchAdmin opens it (ensureResolvedCycle in db-cycle-manager.ts:553-575, called from
-    getCycle and update/delete/send). The Schedule page reads cycle.state
-    (preparation-block-editor.tsx:187), so Kids Novembro 2026 (ended 30/11, still "sent") showed
-    "Publicada" and an editable editor; "Salvar" was refused by the server
-    (db-prepare-manager.ts:73-80) with the generic "Esta mudança não é permitida no estado
-    atual." on both viewports (ps-past-cycle-save-refused-*.png). After one GET of the Cycle as
-    church-admin the state became "past" and the page matched past-cycle
-    (ps-past-cycle-resolved-*.png). Added past-cycle-unmarked.
+    Bug (confirmed 2026-12-11): an ended Cycle is marked ended only when a ChurchAdmin lists or
+    opens Cycles, so until then the page looks live and saving is refused with the generic "Esta
+    mudança não é permitida no estado atual." (prepare-schedule.past-cycle-unmarked).
   - >-
-    Deep check (render, part 2): added edit.after-ask-new-event. Starting to serve Oração do Dia
-    15 (15/02) after Kids Fevereiro 2027 was asked created a "preparing" participation. The page,
-    the Schedules list and Início then said "A preparar", and "Pedir disponibilidade" came back
-    (ps-feb-after-optin-desktop.png). This may be intended (the new Event was never asked), but
-    the owner should confirm. Screenshots are in
-    ~/.local/state/agent-runs/spec-1535/deep/schedules-render-2/ (ps-*.png).
+    Removed edit.after-ask-new-event (validation 2026-12-11): the product cannot reach it. Every
+    active Ministry gets a participation for every Event when the Event is created, in the
+    Schedule's current state, and Ask moves them all together; the "A preparar" reset seen on the
+    render comes from the development seed, which skips participations for unserved Events.
+    Screenshots are in ~/.local/state/agent-runs/spec-1535/deep/schedules-render-2/ (ps-*.png).
+  - >-
+    Bug (confirmed 2026-12-11): on an unknown time block (also while it loads or fails) the
+    breadcrumb ends in the untranslated "Slots" (prepare-schedule.unknown-block).
+  - >-
+    Bug (confirmed 2026-12-11): a non-leader refused on a Schedule also gets the "Você não tem
+    permissão para fazer isso." toast (prepare-schedule.not-a-leader).
+  - >-
+    Bug (confirmed 2026-12-11): the development seed skips participations for Events a Ministry does
+    not serve, unlike the product, so runs on it can show stage resets real users cannot hit
+    (harness data only).

@@ -255,3 +255,44 @@ describe('CI setup phase bounds and reporting', () => {
     expect(requireWorkers?.run).toContain('!= "success"');
   });
 });
+
+describe('pull request triggers and bases (#1558)', () => {
+  const DEVELOP_BASES =
+    "(github.base_ref == 'develop' || github.base_ref == 'develop-modules')";
+
+  it('runs on pull requests into master, develop and develop-modules', () => {
+    expect(workflow.on.pull_request?.branches).toEqual([
+      'master',
+      'develop',
+      'develop-modules',
+    ]);
+  });
+
+  it('pushes stay develop only', () => {
+    expect(workflow.on.push?.branches).toEqual(['develop']);
+  });
+
+  it('runs the develop jobs for a develop or develop-modules base', () => {
+    expect(workflow.jobs['develop-fast']?.if).toBe(
+      `github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
+    );
+    expect(workflow.jobs['develop-browser']?.if).toBe(
+      `github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
+    );
+    expect(workflow.jobs['develop-gate']?.if).toBe(
+      `always() && github.event_name == 'pull_request' && ${DEVELOP_BASES}`,
+    );
+    expect(workflow.jobs['develop-gate']?.name).toBe(
+      'Develop Gate (Fast + Affected)',
+    );
+  });
+
+  it('keeps the release and push jobs on their own conditions', () => {
+    const releaseBase =
+      "github.event_name == 'pull_request' && github.base_ref == 'master'";
+
+    expect(workflow.jobs['release-gate']?.if).toBe(releaseBase);
+    expect(workflow.jobs['release-integration']?.if).toBe(releaseBase);
+    expect(workflow.jobs['fast-gate']?.if).toBe("github.event_name == 'push'");
+  });
+});

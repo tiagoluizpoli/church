@@ -417,7 +417,8 @@ describe('AssignmentDetailPage', () => {
     { status: 'kept', settled: 'Ana Leader kept you on the schedule' },
     {
       status: 'covered',
-      settled: 'Swap request covered · your leader made the change',
+      settled:
+        'Swap request covered · your leader moved you to Teacher in Babies Room',
     },
     {
       status: 'expired',
@@ -621,7 +622,7 @@ describe('AssignmentDetailPage', () => {
     expect(within(banner).queryByRole('blockquote')).toBeNull();
   });
 
-  it('keeps today’s covered line on a moved Assignment they still serve', async () => {
+  it('names the new spot on a moved Assignment they still serve (#1608)', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,
       swapRequest: { ...OPEN, status: 'covered' },
@@ -629,7 +630,7 @@ describe('AssignmentDetailPage', () => {
     renderPage();
     expect(
       await screen.findByText(
-        'Swap request covered · your leader made the change',
+        'Swap request covered · your leader moved you to Teacher in Babies Room',
       ),
     ).toBeVisible();
     expect(

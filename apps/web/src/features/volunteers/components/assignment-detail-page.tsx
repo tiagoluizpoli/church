@@ -323,7 +323,11 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
   return (
     <SwapBanner
       tone={swapTone[status]}
-      title={status === 'covered' ? m.swap_covered() : m.swap_expired()}
+      title={
+        status === 'covered'
+          ? m.swap_covered({ role: detail.roleName, sector: detail.sectorName })
+          : m.swap_expired()
+      }
       icon={status === 'covered' ? CheckCircle2 : ArrowLeftRight}
     />
   );

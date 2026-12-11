@@ -1733,7 +1733,7 @@
   "swap_progress_kept": "Kept",
   "swap_progress_covered": "Covered",
   "swap_left_title": "You left this schedule",
-  "swap_covered": "Swap request covered · your leader made the change",
+  "swap_covered": "Swap request covered · your leader moved you to {role} in {sector}",
   "swap_kept_leader": "{leader} kept you on the schedule",
   "swap_kept": "Your leader kept you on the schedule",
   "swap_kept_reply": "Message from your leader: {reply}",

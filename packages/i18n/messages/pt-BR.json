@@ -1733,7 +1733,7 @@
   "swap_progress_kept": "Mantido",
   "swap_progress_covered": "Atendido",
   "swap_left_title": "Você saiu desta escala",
-  "swap_covered": "Pedido de troca atendido · seu líder fez a alteração",
+  "swap_covered": "Pedido de troca atendido · seu líder mudou você para {role} em {sector}",
   "swap_kept_leader": "{leader} manteve você na escala",
   "swap_kept": "Seu líder manteve você na escala",
   "swap_kept_reply": "Mensagem do líder: {reply}",

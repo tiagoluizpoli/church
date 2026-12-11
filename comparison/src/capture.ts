@@ -29,6 +29,8 @@ export const MASKS: string[] = [
   // Google's embed, a fixed-size box: its tiles (or, where the key refuses the
   // side's origin, an error naming that origin) come from Google, not the app.
   'iframe[src^="https://www.google.com/maps/embed/"]',
+  // The address dialog's Google map: tiles, or Google's own error for the side's origin.
+  '[role="application"][aria-label="Mapa com pino arrastável"]',
 ];
 
 /** Playwright's own per-pixel colour tolerance; anti-aliased pixels are ignored. */

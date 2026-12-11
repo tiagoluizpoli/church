@@ -19,9 +19,11 @@ export const VIEWPORTS: Record<
 /**
  * Regions that change on their own between two renders of the same data.
  * Masks hide them on both sides; never loosen the comparison instead.
- * Besides these selectors, any text naming the side's own host is masked:
- * each side is served from its own origin (e.g. the Church's public link on
- * /app/church-identity shows it), which is where it runs, not what it does.
+ * Besides these, text naming the side's own host is rewritten to one
+ * placeholder before every screenshot: each side is served from its own
+ * origin (the Church's public link on /app/church-identity shows it), which is
+ * where it runs, not what it does. A mask would not do: the two hosts differ
+ * in length, so their boxes would too.
  */
 export const MASKS: string[] = [];
 
@@ -151,15 +153,31 @@ async function settle(page: Page) {
     .catch(() => undefined);
 }
 
+const HOST_PLACEHOLDER = 'side.localhost';
+
+/** Runs in the page: replaces `host` in every text node. */
+function replaceHost({
+  host,
+  placeholder,
+}: {
+  host: string;
+  placeholder: string;
+}) {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeValue?.includes(host)) {
+      node.nodeValue = node.nodeValue.replaceAll(host, placeholder);
+    }
+  }
+}
+
 async function screenshot(page: Page, host: string): Promise<Buffer> {
+  await page.evaluate(replaceHost, { host, placeholder: HOST_PLACEHOLDER });
   return page.screenshot({
     fullPage: true,
     animations: 'disabled',
     caret: 'hide',
-    mask: [
-      ...MASKS.map((selector) => page.locator(selector)),
-      page.getByText(host),
-    ],
+    mask: MASKS.map((selector) => page.locator(selector)),
     maskColor: '#FF00FF',
   });
 }

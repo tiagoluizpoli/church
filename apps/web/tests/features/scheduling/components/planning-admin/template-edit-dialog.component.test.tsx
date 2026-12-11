@@ -196,12 +196,28 @@ describe('TemplateEditDialog', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Modelo atualizado');
   });
 
+  it('returns to the list without sending or saying "updated" when nothing changed', async () => {
+    const user = await renderLoaded();
+
+    await user.click(screen.getByTestId('create-template-button'));
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith({
+        to: '/app/event-templates',
+        replace: true,
+      }),
+    );
+    expect(updateEventTemplate).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it('refreshes existing Usual setup reads after a successful save', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
     const user = await renderLoaded(queryClient);
+    await user.type(screen.getByTestId('template-name-input'), ' 2');
 
     await user.click(screen.getByTestId('create-template-button'));
 
@@ -427,6 +443,7 @@ describe('TemplateEditDialog loading', () => {
       )
       .mockResolvedValueOnce(template);
     const user = await renderLoaded();
+    await user.type(screen.getByTestId('template-name-input'), ' 2');
 
     await user.click(screen.getByTestId('create-template-button'));
     const dialog = await screen.findByTestId('template-collision-dialog');

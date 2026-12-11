@@ -44,7 +44,8 @@ export interface UseEditTemplateResult extends TemplateEditorState {
 
 /**
  * Edit-page state prefilled from the scoped detail read. Save sends the
- * complete desired state with persisted block ids; when persisted blocks were
+ * complete desired state with persisted block ids (an unchanged form only
+ * returns to the list); when persisted blocks were
  * removed it first reads fresh usage and asks for confirmation if any removed
  * block still carries Usual setup.
  */
@@ -127,6 +128,11 @@ export function useEditTemplate({
   function onSave() {
     if (pending) return;
     setRefusal({});
+    if (!dirty) {
+      // Nothing to send: leave as Cancel would, never claiming an update.
+      void navigate({ to: '/app/event-templates', replace: true });
+      return;
+    }
     if (removedBlocks.length === 0) {
       save.mutate();
     } else {

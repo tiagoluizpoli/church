@@ -2352,6 +2352,7 @@
   "church_settings_address_cep_failed": "Não foi possível consultar o CEP agora. Preencha o endereço manualmente.",
   "church_settings_address_cep_filled": "Endereço preenchido pelo CEP. Confira os campos antes de confirmar.",
   "church_settings_address_public": "Público",
+  "church_settings_address_main_private_hint": "Mesmo privado, o bairro e a cidade do endereço principal continuam visíveis na página da igreja.",
   "church_settings_address_public_hint": "Endereços públicos aparecem na página da igreja.",
   "church_settings_address_home_note": "Se a igreja se reúne em uma casa, deixe o endereço privado para proteger a privacidade de quem mora lá (LGPD). Mesmo privado, o bairro e a cidade do endereço principal ajudam a distinguir igrejas de mesmo nome.",
   "church_settings_address_main_badge": "Principal",

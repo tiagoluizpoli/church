@@ -1906,6 +1906,27 @@ describe('Church Settings addresses', () => {
     );
   };
 
+  it('says a private Main Address still shows its bairro and city publicly', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    renderSettings();
+    const toggle = await screen.findByRole('switch', {
+      name: m.church_settings_address_public_toggle({ name: 'Templo' }),
+    });
+    expect(
+      screen.queryByText(m.church_settings_address_main_private_hint()),
+    ).toBeNull();
+
+    await user.click(toggle);
+
+    expect(
+      screen.getByText(m.church_settings_address_main_private_hint()),
+    ).toBeVisible();
+    expect(toggle).toHaveAccessibleDescription(
+      m.church_settings_address_main_private_hint(),
+    );
+  });
+
   it('says the limit next to each list the server refused as too long', async () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);

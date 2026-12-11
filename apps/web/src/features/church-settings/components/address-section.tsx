@@ -961,6 +961,7 @@ export function AddressSection({
             const own = rowErrors({ errors, index });
             const ownCount = Object.keys(own).length;
             const mainBlocked = address.isMain && addresses.length > 1;
+            const mainPrivate = address.isMain && !address.isPublic;
             return (
               <li
                 key={address.key}
@@ -976,6 +977,14 @@ export function AddressSection({
                   <p className="truncate text-muted-foreground text-sm">
                     {addressSummary({ address })}
                   </p>
+                  {mainPrivate ? (
+                    <p
+                      id={`${address.key}-main-private`}
+                      className="text-muted-foreground text-xs"
+                    >
+                      {m.church_settings_address_main_private_hint()}
+                    </p>
+                  ) : null}
                   {mainBlocked ? (
                     <p
                       id={`${address.key}-main-blocked`}
@@ -1003,6 +1012,9 @@ export function AddressSection({
                     aria-label={m.church_settings_address_public_toggle({
                       name,
                     })}
+                    aria-describedby={
+                      mainPrivate ? `${address.key}-main-private` : undefined
+                    }
                     checked={address.isPublic}
                     onCheckedChange={(isPublic) =>
                       update({ key: address.key, changes: { isPublic } })

@@ -2352,6 +2352,7 @@
   "church_settings_address_cep_failed": "The CEP lookup is unavailable right now. Fill in the address manually.",
   "church_settings_address_cep_filled": "Address filled from the CEP. Check the fields before confirming.",
   "church_settings_address_public": "Public",
+  "church_settings_address_main_private_hint": "Even when private, the Main Address's neighbourhood and city stay visible on the Church page.",
   "church_settings_address_public_hint": "Public addresses show on the church page.",
   "church_settings_address_home_note": "If the church meets in a home, keep the address private to protect the privacy of whoever lives there (LGPD). Even when private, the main address's neighbourhood and city help tell same-named churches apart.",
   "church_settings_address_main_badge": "Main",

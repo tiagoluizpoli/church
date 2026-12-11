@@ -66,12 +66,22 @@ fix it on the prototype branch with a mask or a settle wait.
   `develop-modules` and merge `develop-modules` into it.
 - N+1 then needs its own clean report for its own final head commit.
 
+## Gates wait for harness runs
+
+Harness units take priority over worker gates. `bun run validate` and
+`bun run validate:affected` wait, with a status line, while a harness run
+holds `~/.local/state/church-comparison/harness.lock` on the machine. A lock
+with no harness process left on that machine is stale and ignored
+(`tooling/validation/harness-lock.ts`).
+
 ## Before the landing
 
 - **The owner's digest.** Collect every `no other way` row of
   `docs/modules-behaviour-changes.md` into one list (change, child, spec link,
   keys) and give it to the owner to review together, before the landing PR
   merges.
+- **Gate wait.** Delete `tooling/validation/harness-lock.ts`, its test and
+  its call in `holdValidateLock`.
 - **Report images.** The images sit on the orphan branch
   `comparison-report-images`. After the landing, delete it with the prototype
   branch, as the harness README's cleanup steps say:

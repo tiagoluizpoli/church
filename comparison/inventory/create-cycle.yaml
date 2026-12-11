@@ -41,6 +41,14 @@ tree:
                   coverage:
                     spec: tests/scheduling/us1-admin-plan.spec.ts
                     test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+              - when: The days have all passed (the last day is before today)
+                leaf:
+                  id: create-cycle.own.past
+                  outcome: >-
+                    Nothing refuses it: "Ciclo criado" and the new Cycle opens already "Encerrado",
+                    read-only, with no "Adicionar evento", "Editar ciclo" or "Excluir rascunho". It can
+                    never be edited, sent or deleted.
+                  coverage: harness
               - when: The end day is before the start day
                 leaf:
                   id: create-cycle.own.reversed
@@ -75,3 +83,11 @@ notes:
   - >-
     Two admins creating overlapping Cycles at the same moment: the second gets the overlap message
     (the server serialises Cycle writes per Church).
+  - >-
+    Possible bug: a Cycle whose days are all over can be created (the server checks only overlap and
+    order). It is born "Encerrado" and stays forever: nothing can edit, send or delete it.
+    CONFIRMED (deep check): created over the API with days 20 to 15 days ago; its page reads
+    "Encerrado" with no Draft buttons.
+  - >-
+    Deep check: added create-cycle.own.past. The other leaves match the code (server overlap check
+    under the Church lock, reversed and 255-character checks on both sides).

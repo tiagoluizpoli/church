@@ -86,8 +86,9 @@ tree:
                 leaf:
                   id: edit-draft-event.delete.refused
                   outcome: >-
-                    The dialog stays open with the reason (e.g. "Esta mudança não é permitida no estado
-                    atual."); after a send the page reloads as the Sent Event.
+                    When the delete just fails, the dialog stays open with the reason. When the Cycle
+                    was sent, the page reloads as the Sent Event's details page and the dialog vanishes
+                    with no message: "Esta mudança não é permitida no estado atual." never shows.
                   coverage: not-compared
                   reason: 'race or transient failure: the Cycle is sent meanwhile, or the delete fails'
       - when: The Cycle is a Draft and you open a time block's ⋯ menu in the review
@@ -109,7 +110,10 @@ tree:
           - when: The Cycle was sent meanwhile, or the delete fails
             leaf:
               id: edit-draft-event.block-delete.refused
-              outcome: A message with the reason; nothing is deleted.
+              outcome: >-
+                A toast with the reason (e.g. "Esta mudança não é permitida no estado atual."); nothing
+                is deleted. The review is not refreshed: after a send elsewhere it still reads
+                "Rascunho" with "Enviar aos ministérios", the Draft buttons and "Excluir horário".
               coverage: not-compared
               reason: 'race or transient failure: the Cycle is sent meanwhile, or the delete fails'
 notes:
@@ -117,3 +121,16 @@ notes:
   - >-
     Phone and computer reach the same Event page; the phone path is covered by cycles-table-view
     "draft cycle supports mobile add, nested edit and delete...".
+  - >-
+    Possible bug: confirming "Excluir evento" after the Cycle was sent elsewhere gives no reason: the
+    refusal reloads the page as the Sent Event and the dialog unmounts with its message.
+    CONFIRMED (deep check): the delete answers 409, the page shows "Salvar detalhes" with no alert
+    or toast.
+  - >-
+    Possible bug: a refused "Excluir horário" does not refresh the review
+    (use-planning-admin-mutations.ts:78-88 refreshes only on success), so after a send elsewhere the
+    Sent Cycle keeps showing as a Draft with every Draft control. CONFIRMED (deep check): toast "Esta
+    mudança não é permitida no estado atual.", header still "Rascunho".
+  - >-
+    Deep check: changed edit-draft-event.delete.refused and edit-draft-event.block-delete.refused
+    (both races reproduced on a render). Rest matches the code.

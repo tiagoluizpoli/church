@@ -24,6 +24,13 @@ tree:
       id: browse-ministries.no-access
       outcome: "The page shows “Você não tem acesso a esta página.” and no list."
       coverage: harness
+  - when: "You are a Church admin or a Ministry leader, but what you may do cannot be read"
+    personas: [church-owner, church-admin, ministry-admin, leader]
+    leaf:
+      id: browse-ministries.capabilities-failed
+      outcome: "After a few quiet retries the page says “Você não tem acesso a esta página.”, with no way to try again but reloading; the sidebar shows only “Início”."
+      coverage: not-compared
+      reason: 'transient failure: the caller''s capabilities fail to load'
   - when: "You are a Church admin or a Ministry leader"
     personas: [church-owner, church-admin, ministry-admin, leader]
     branches:
@@ -108,8 +115,24 @@ tree:
       - when: "A Ministry's row is highlighted because its Usual setup needs review, and you choose “Revisar a configuração padrão de …” in its ⋯ menu"
         leaf:
           id: browse-ministries.review
-          outcome: "That Ministry opens on its “Configuração padrão” tab, where the block needing review is marked."
+          outcome: "That Ministry opens on its “Configuração padrão” tab, where the block needing review is marked. The row is marked by its amber tint and this ⋯ menu only: no text says it needs review."
           coverage: harness
 notes:
-  - "A failed read of the caller's own capabilities also shows “Você não tem acesso a esta página.” (the gate fails closed); confirm that is the intended outcome."
+  - >-
+    Possible bug (CONFIRMED): a failed read of the caller's own capabilities (a server error, after
+    the quiet retries) shows an admin “Você não tem acesso a esta página.” with no retry, here and on
+    every Ministry tab (capability-gate.tsx:93-99 ignores the hook's isError and retry,
+    use-caller-capabilities.ts:66-77). Rendered with /api/v1/caller-capabilities answering 500.
+    Leaf capabilities-failed.
+  - >-
+    Possible bug (CONFIRMED, accessibility): a Ministry needing review is told apart only by colour
+    (ministry-list-page.tsx:77,270-290) and by having a ⋯ menu at all; the row's text reads just
+    name, Setores and Funções, so a screen reader or colour-blind user cannot tell which one needs
+    review. Rendered on desktop and phone.
+  - >-
+    Deep check: added capabilities-failed; review now says the row is marked by colour only.
+    Checked against the server: a Ministry leader's list and counts cover only the Ministries they
+    lead (resolveLeadershipScope); search is a trimmed literal name substring up to 255 characters
+    (a longer or blank value is dropped from the address). On a phone, a Ministry with no Sector shows
+    only “Nenhum setor ainda”, not its Role count.
   - "Verification pass: added leader.filtered (a Ministry leader's search and Situação, which the tree only had for admins) and phone-cards (the phone list is cards with “N setores · M funções” or “Nenhum setor ainda”). Rendered as church-owner (desktop and phone), ministry-admin and volunteer: texts and counts match."

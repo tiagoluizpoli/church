@@ -9,10 +9,13 @@ tree:
   - when: You are a Church admin
     personas: [church-owner, church-admin]
     branches:
-      - when: The Cycle cannot load
+      - when: The Cycle fails to load with a server error
         leaf:
           id: review-cycle.load-failed
-          outcome: You see "Não foi possível carregar este ciclo." with "Tentar novamente".
+          outcome: >-
+            After three quiet retries you see "Não foi possível carregar este ciclo." with "Tentar
+            novamente", and at the same time the toast "Algo deu errado. Tente novamente." with its own
+            "Tentar novamente". With no answer at all the review keeps loading instead.
           coverage: not-compared
           reason: 'transient failure: the Cycle fails to load'
       - when: The Cycle is a Draft
@@ -90,7 +93,8 @@ tree:
             leaf:
               id: review-cycle.sent.started
               outcome: >-
-                "Cancelar evento" is gone once the Event starts; "Editar horários" stays until it ends. A
+                "Cancelar evento" is gone once the Event starts (on the next render of the row; an open page
+                keeps it until then); "Editar horários" stays until it ends. A
                 block that has not started can still be cancelled while a sibling runs. "Prever
                 alteração de horário" is still listed, but a preview is refused (see move-sent-event).
               coverage: harness
@@ -123,4 +127,14 @@ notes:
   - >-
     Possible bug: on a computer a time block row never gets "Prever alteração de horário" (the table
     passes the move permission to Event rows only), so moving a single time block is possible only
-    on a phone.
+    on a phone. CONFIRMED (deep check): on a Sent Cycle the expanded block row's
+    menu lists only "Cancelar bloco"; the same block's menu on a phone lists "Prever alteração de
+    horário" and "Cancelar bloco".
+  - >-
+    Possible bug: a failed Cycle read shows its message twice: the panel's "Não foi possível carregar
+    este ciclo." and the generic toast, each with a "Tentar novamente". CONFIRMED (deep check) with a
+    500; the list of Cycles avoids this, the review does not.
+  - >-
+    Deep check: changed review-cycle.load-failed (a server error only, and the toast) and
+    review-cycle.sent.started (the start is checked only when the row renders). The menus
+    match the code for every Cycle state; the possible bug reproduced. Nothing added or removed.

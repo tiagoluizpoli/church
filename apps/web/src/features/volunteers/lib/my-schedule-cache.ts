@@ -70,6 +70,21 @@ export async function fetchAndCache<T>({
   return data;
 }
 
+interface ReadCachedCopyInput<T> {
+  scope: MyScheduleCacheScope | null;
+  key: string;
+  schema: z.ZodType<T>;
+}
+
+/** The last good read stored on this device, if any: kept on screen when a read fails. */
+export function readCachedCopy<T>({
+  scope,
+  key,
+  schema,
+}: ReadCachedCopyInput<T>): T | undefined {
+  return scope ? read({ scope, key, schema }) : undefined;
+}
+
 interface CachedReadOptionsInput<T> {
   scope: MyScheduleCacheScope | null;
   key: string;
@@ -87,7 +102,7 @@ export function cachedReadOptions<T>({
   isOnline,
   schema,
 }: CachedReadOptionsInput<T>) {
-  const readCached = () => (scope ? read({ scope, key, schema }) : undefined);
+  const readCached = () => readCachedCopy({ scope, key, schema });
   return {
     gcTime: GC_TIME_MS,
     initialData: isOnline ? undefined : readCached,

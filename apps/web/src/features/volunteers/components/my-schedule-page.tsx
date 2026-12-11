@@ -24,7 +24,11 @@ import {
   relativeDayName,
   startsIn,
 } from '../lib/assignment-day-label';
-import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
+import {
+  cachedReadOptions,
+  fetchAndCache,
+  readCachedCopy,
+} from '../lib/my-schedule-cache';
 import {
   DEFAULT_GROUPS,
   GROUP_LEVELS,
@@ -933,6 +937,27 @@ export function MySchedulePage({
     // The server's membership refusal mirrors the gate's not-serving state.
     if (isAxiosError(query.error) && query.error.response?.status === 403)
       return <p role="status">{m.shell_not_serving()}</p>;
+    // The stored copy is still the best answer: keep it, flagged as failed.
+    const saved = readCachedCopy({
+      scope: cacheScope,
+      key: 'schedule',
+      schema: cachedMyScheduleSchema,
+    });
+    if (saved)
+      return (
+        <MySchedule
+          data={saved}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          isStale={false}
+          lastUpdatedAt={saved.fetchedAt}
+          isCached
+          isRefreshError
+          onRefresh={async () => {
+            await query.refetch({ throwOnError: true });
+          }}
+        />
+      );
     return (
       <WorkspacePage>
         <MyScheduleIntro />

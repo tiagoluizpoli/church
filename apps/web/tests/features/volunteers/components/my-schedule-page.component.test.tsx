@@ -347,6 +347,26 @@ describe('MySchedulePage', () => {
     });
   });
 
+  it('keeps showing the stored copy, flagged, when the read fails with a server error', async () => {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(CACHED));
+    api.getPublishedVolunteerSchedule.mockRejectedValue(
+      new AxiosError('x', '500', undefined, undefined, {
+        status: 500,
+        data: {},
+        statusText: '',
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(m.my_schedule_refresh_failed()),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Mon 19 Oct' })).toBeVisible();
+    expect(screen.getByText('Last updated: 12/10/2026 09:00')).toBeVisible();
+    expect(screen.queryByText(m.my_schedule_load_error())).toBeNull();
+  });
+
   it("never shows another account's cached schedule as placeholder or offline data", async () => {
     window.localStorage.setItem(CACHE_KEY, JSON.stringify(CACHED));
     api.getPublishedVolunteerSchedule.mockReturnValue(new Promise(() => {}));

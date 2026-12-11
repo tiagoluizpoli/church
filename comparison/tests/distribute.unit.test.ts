@@ -1,14 +1,25 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import {
   HARNESS_LOCK,
+  harnessDir,
   hostCommand,
   lockScript,
+  prepareScript,
+  pruneHarnessesScript,
   type RunPlan,
   releaseScript,
   sshHost,
+  unitScript,
   withCleanup,
 } from '@/distribute';
 import type { HostConfig } from '@/hosts';
@@ -18,21 +29,104 @@ const caps = { cpu: 0.8, memory: 0.8 };
 const plan: RunPlan = {
   run: 'ab12cd34',
   harnessRef: 'h',
+  localHarness: '/work/my tree',
   baselineRef: 'b',
   branchRef: 'r',
   anchor: '2026-12-10',
   clones: {},
 };
 
+const pc: HostConfig = { name: 'pc', caps, slots: 1 };
+const laptop: HostConfig = {
+  name: 'laptop',
+  ssh: 'tiago@tiago-note',
+  shell: 'zsh',
+  caps,
+  slots: 1,
+};
+
+/** Runs a host script the way `hostCommand` does, with `home` as $HOME. */
+async function inHome(home: string, script: string) {
+  const child = Bun.spawn(['bash', '-c', `cd "$HOME" && ${script}`], {
+    env: { ...process.env, HOME: home },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  expect(await child.exited).toBe(0);
+}
+
+describe('harness copy', () => {
+  test('a remote machine runs from the copy at the run harness commit', () => {
+    expect(harnessDir({ host: laptop, plan })).toBe(
+      '.cache/church-comparison/harnesses/h',
+    );
+    expect(
+      harnessDir({ host: laptop, plan: { ...plan, harnessRef: 'k' } }),
+    ).toBe('.cache/church-comparison/harnesses/k');
+    const unit = { id: 'u', kind: 'screens' as const, args: [] };
+    expect(unitScript({ host: laptop, plan, unit })).toStartWith(
+      'cd .cache/church-comparison/harnesses/h && touch .last-used && bun ',
+    );
+    const prepare = prepareScript({ host: laptop, plan });
+    expect(prepare).toContain(
+      'worktree add -q --detach "$HOME/.cache/church-comparison/harnesses/h" h',
+    );
+    expect(prepare).not.toContain('checkout');
+  });
+
+  test('the machine run.ts runs on uses its own checkout, never a copy', () => {
+    expect(harnessDir({ host: pc, plan })).toBe("'/work/my tree'");
+    const unit = { id: 'u', kind: 'screens' as const, args: [] };
+    expect(unitScript({ host: pc, plan, unit })).toStartWith(
+      "cd '/work/my tree' && bun ",
+    );
+    const prepare = prepareScript({ host: pc, plan });
+    expect(prepare).toContain("cd '/work/my tree'");
+    expect(prepare).not.toContain('harnesses');
+    expect(releaseScript({ host: pc, plan })).toContain(
+      "cd '/work/my tree' && bun",
+    );
+  });
+
+  test('prune keeps the run copy, recent and busy copies, and drops the rest', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-prune-'));
+    const copies = path.join(home, '.cache/church-comparison/harnesses');
+    const day = 25 * 3600;
+    const copy = (ref: string, ageSeconds: number) => {
+      const dir = path.join(copies, ref);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, '.last-used'), '');
+      const at = Date.now() / 1000 - ageSeconds;
+      utimesSync(path.join(dir, '.last-used'), at, at);
+      return dir;
+    };
+    copy('keep', day);
+    copy('recent', 60);
+    copy('old', day);
+    const busy = copy('busy', day);
+    const running = Bun.spawn(['sleep', '60'], { cwd: busy });
+    await Bun.sleep(100);
+
+    await inHome(home, pruneHarnessesScript({ keep: 'keep', clone: home }));
+
+    expect(existsSync(path.join(copies, 'keep'))).toBe(true);
+    expect(existsSync(path.join(copies, 'recent'))).toBe(true);
+    expect(existsSync(busy)).toBe(true);
+    expect(existsSync(path.join(copies, 'old'))).toBe(false);
+    running.kill();
+  });
+
+  test('prune tolerates no copies yet', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'harness-prune-'));
+    await inHome(
+      home,
+      `set -e\n${pruneHarnessesScript({ keep: 'h', clone: home })}`,
+    );
+  });
+});
+
 describe('hostCommand', () => {
   test('runs a laptop script in a zsh login shell over ssh', () => {
-    const laptop: HostConfig = {
-      name: 'laptop',
-      ssh: 'tiago@tiago-note',
-      shell: 'zsh',
-      caps,
-      slots: 1,
-    };
     const argv = hostCommand({ host: laptop, script: "echo 'hi'" });
     expect(argv.slice(0, 1)).toEqual(['ssh']);
     expect(argv).toContain('BatchMode=yes');
@@ -41,7 +135,6 @@ describe('hostCommand', () => {
   });
 
   test('runs a local script without ssh', () => {
-    const pc: HostConfig = { name: 'pc', caps, slots: 1 };
     expect(hostCommand({ host: pc, script: 'true' })).toEqual([
       'bash',
       '-c',
@@ -74,16 +167,6 @@ describe('sshHost', () => {
 });
 
 describe('harness lock', () => {
-  /** Runs a host script the way `hostCommand` does, with `home` as $HOME. */
-  async function inHome(home: string, script: string) {
-    const child = Bun.spawn(['bash', '-c', `cd "$HOME" && ${script}`], {
-      env: { ...process.env, HOME: home },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-    expect(await child.exited).toBe(0);
-  }
-
   test('a run holds the lock while it uses a machine and releases only its own', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
     const lock = path.join(home, HARNESS_LOCK);
@@ -91,10 +174,13 @@ describe('harness lock', () => {
     await inHome(home, lockScript({ run: 'ab12cd34' }));
     expect(readFileSync(lock, 'utf8')).toStartWith('run=ab12cd34');
 
-    await inHome(home, releaseScript({ plan: { ...plan, run: 'ff00ff00' } }));
+    await inHome(
+      home,
+      releaseScript({ host: pc, plan: { ...plan, run: 'ff00ff00' } }),
+    );
     expect(existsSync(lock)).toBe(true);
 
-    await inHome(home, releaseScript({ plan }));
+    await inHome(home, releaseScript({ host: pc, plan }));
     expect(existsSync(lock)).toBe(false);
   });
 
@@ -113,7 +199,7 @@ describe('harness lock', () => {
     );
     await Bun.sleep(100);
 
-    await inHome(home, releaseScript({ plan }));
+    await inHome(home, releaseScript({ host: pc, plan }));
 
     expect(await prepare.exited).not.toBe(0);
     expect(await unit.exited).not.toBe(0);
@@ -122,11 +208,11 @@ describe('harness lock', () => {
   });
 
   test('release stops the sides a machine served and tolerates none', async () => {
-    expect(releaseScript({ plan })).toContain(
+    expect(releaseScript({ host: pc, plan })).toContain(
       'prepare-side.ts --stop "$HOME/.cache/church-comparison/runs/ab12cd34/branch/side.json"',
     );
     const home = mkdtempSync(path.join(tmpdir(), 'harness-lock-'));
-    await inHome(home, releaseScript({ plan }));
+    await inHome(home, releaseScript({ host: pc, plan }));
   });
 });
 

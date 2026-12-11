@@ -12,7 +12,10 @@ export const BUILT_STAMP = '.comparison-built';
 
 export type Side = 'baseline' | 'branch';
 
-export const harnessPath = () => `${ROOT}/harness`;
+/** Remote harness copies, one per harness commit: runs at different commits
+ * never share one, runs at the same commit reuse it. */
+export const HARNESSES = `${ROOT}/harnesses`;
+export const harnessPath = ({ ref }: { ref: string }) => `${HARNESSES}/${ref}`;
 export const runPath = ({ run }: { run: string }) => `${ROOT}/runs/${run}`;
 
 /** The side's worktree: the shared baseline, or this run's branch. */

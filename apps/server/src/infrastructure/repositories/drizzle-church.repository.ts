@@ -819,6 +819,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
         name: organization.name,
         accentColor: church.accentColor,
         logoKey: church.logoKey,
+        website: church.website,
       })
       .from(church)
       .innerJoin(organization, eq(organization.id, church.id))

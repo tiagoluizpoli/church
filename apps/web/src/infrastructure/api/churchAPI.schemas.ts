@@ -13725,6 +13725,8 @@ export type GetPublicChurchProfile200 = {
   logoUrl: string | null;
   /** @nullable */
   accentColor: string | null;
+  /** @nullable */
+  website: string | null;
   contactGroups: GetPublicChurchProfile200ContactGroupsItem[];
   /** @nullable */
   legalProfile: GetPublicChurchProfile200LegalProfile;

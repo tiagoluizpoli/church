@@ -31,6 +31,7 @@ const PROFILE = {
   name: 'Igreja Batista Esperança',
   logoUrl: 'https://storage.test/public/churches/a/logo/x.png',
   accentColor: '#1D4ED8',
+  website: null,
   programme: [],
   addresses: [],
   mainAddressArea: null,
@@ -71,6 +72,28 @@ describe('/$slug', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent(
       'Desenvolvido com Church',
     );
+  });
+
+  it('links the Church website under its name', async () => {
+    getPublicChurchProfile.mockResolvedValue({
+      ...PROFILE,
+      website: 'https://esperanca.test/culto',
+    });
+
+    renderRoute({ initialPath: '/ib-esperanca' });
+
+    expect(
+      await screen.findByRole('link', { name: 'esperanca.test/culto' }),
+    ).toHaveAttribute('href', 'https://esperanca.test/culto');
+  });
+
+  it('shows no website link when the Church has none', async () => {
+    getPublicChurchProfile.mockResolvedValue(PROFILE);
+
+    renderRoute({ initialPath: '/ib-esperanca' });
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('link', { name: /esperanca\.test/ })).toBeNull();
   });
 
   it('orders the sections contacts, legal, addresses, programme, events, and names the Main Address area', async () => {

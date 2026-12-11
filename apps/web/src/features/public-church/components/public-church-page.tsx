@@ -46,6 +46,16 @@ export function PublicChurchPage({ profile }: PublicChurchPageProps) {
                 {`${area.bairro} · ${area.city}/${area.uf}`}
               </p>
             ) : null}
+            {profile.website ? (
+              <a
+                href={profile.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary text-sm underline-offset-4 hover:underline"
+              >
+                {profile.website.replace(/^https:\/\//i, '')}
+              </a>
+            ) : null}
           </div>
         </header>
         {/* #1001 order: contacts with Social Links, legal, addresses, programme, events. */}

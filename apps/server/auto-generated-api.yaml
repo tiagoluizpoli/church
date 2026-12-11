@@ -32150,6 +32150,9 @@ paths:
                   accentColor:
                     nullable: true
                     type: string
+                  website:
+                    nullable: true
+                    type: string
                   contactGroups:
                     type: array
                     items:
@@ -32462,6 +32465,7 @@ paths:
                   - name
                   - logoUrl
                   - accentColor
+                  - website
                   - contactGroups
                   - legalProfile
                   - programme

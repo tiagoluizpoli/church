@@ -19,7 +19,7 @@ const ACTIVE_CHURCH: Record<string, string | null> = {
   'signed-out': null,
   'no-church': null,
   'church-owner': 'igreja-semente',
-  'church-admin': 'igreja-colheita',
+  'church-admin': 'igreja-semente',
   'ministry-admin': 'igreja-semente',
   leader: 'igreja-semente',
   member: 'igreja-semente',

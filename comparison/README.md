@@ -99,7 +99,10 @@ cd comparison && bun test
 - **Decision** (`src/decision.ts`): a differing screen needs a `route:` key; a route only one
   side has needs `new:`/`removed:`; a branch route a unit did not capture needs `new:` or
   `removed:`; a failed capture always fails; units rendered on different São Paulo days make
-  the run invalid. Personas with no seed user (`no-church` today) are listed as pending.
+  the run invalid. Personas with no seed user are listed as pending.
+- **Persona Users** (`src/seed-personas.ts`): a side whose `development` recipe lacks the two
+  Users added for #1561 (`modules-baseline`) gets them inserted into its template, same ids
+  and data, so both sides render the same people.
 
 ## PR runs (#1565)
 

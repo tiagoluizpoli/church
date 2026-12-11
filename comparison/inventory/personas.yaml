@@ -10,11 +10,10 @@ personas:
     notes: Nobody signed in.
   - key: no-church
     name: Signed in, no Church
-    seedUser: null
+    seedUser: lucia.fontes@exemplo.test
     notes: >-
-      The development seed has no User without a Church Membership. The E2E recipe
-      ministry-redemption has one. Open question: add one to the development seed, or
-      have the harness sign one up.
+      Lúcia Fontes, a User with no Church Membership, added to the development seed for
+      this persona (owner decision on #1563).
   - key: church-owner
     name: Church Owner
     seedUser: helena.duarte@igreja-semente.test
@@ -23,11 +22,11 @@ personas:
       invitation. The app has no Owner today: same powers as any ChurchAdmin.
   - key: church-admin
     name: Church admin
-    seedUser: priscila.almeida@igreja-colheita.test
+    seedUser: silvia.tavares@igreja-semente.test
     notes: >-
-      Igreja Semente has only one ChurchAdmin in the seed, so this is Priscila Almeida,
-      ChurchAdmin of Igreja Colheita (a Church with one Ministry and no Cycles). Same
-      powers as church-owner today. Open question: seed a second admin in Igreja Semente.
+      Sílvia Tavares, the second ChurchAdmin of Igreja Semente, added to the development
+      seed for this persona (owner decision on #1563). She did not redeem the
+      provisioning invitation, so she is not the Owner. Same powers as church-owner today.
   - key: ministry-admin
     name: Ministry admin
     seedUser: natalia.viana@igreja-semente.test
@@ -36,12 +35,11 @@ personas:
       app has no Ministry admin today; a Ministry leader is the nearest.
   - key: leader
     name: Leader
-    seedUser: patricia.cardoso@igreja-semente.test
+    seedUser: otavio.guimaraes@igreja-semente.test
     notes: >-
-      Patrícia Cardoso, a Kids Volunteer who holds the Role named "Líder" (the seed's
-      "Kids Líder" key persona). The Role gives no authority, so she behaves like a
-      Volunteer today. Open question: if "Leader" means a Ministry leader, swap this
-      with ministry-admin (Otávio Guimarães is the other Kids leader).
+      Otávio Guimarães, the other Kids Ministry leader (Ministry Access Level "leader"):
+      Leader means a Ministry leader, not the Role named "Líder" (owner decision on
+      #1563). Same powers as ministry-admin today.
   - key: member
     name: Member
     seedUser: vitoria.ribeiro@igreja-colheita.test

@@ -9,6 +9,7 @@ import {
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { SQL } from 'bun';
 import { BUILT_STAMP, ROOT, type Side, sideWorktree } from '@/baseline';
 import {
   copyDatabase,
@@ -19,6 +20,7 @@ import {
   sharedServerUrl,
   withAdmin,
 } from '@/databases';
+import { ensureSeedPersonaUsers } from '@/seed-personas';
 import { readSide, renderDay, type SideInfo } from '@/side';
 import { RENDER_TIME_ZONE } from '@/unit';
 
@@ -160,6 +162,18 @@ async function ensureScreensDatabase({
           template,
         }),
     });
+    const seeded = new SQL({
+      url: databaseUrl({ serverUrl, database: template }),
+      max: 1,
+    });
+    try {
+      const added = await ensureSeedPersonaUsers(seeded);
+      if (added.length > 0) {
+        console.log(`prepare-side ${side}: inserted ${added.join(', ')}`);
+      }
+    } finally {
+      await seeded.close();
+    }
   }
   if (!(await exists(screens))) {
     await withAdmin({

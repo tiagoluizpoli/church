@@ -18,11 +18,11 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | Persona | Who | Seed user |
 |---|---|---|
 | `signed-out` | Signed out | — none in the dev seed — |
-| `no-church` | Signed in, no Church | — none in the dev seed — |
+| `no-church` | Signed in, no Church | lucia.fontes@exemplo.test |
 | `church-owner` | Church Owner | helena.duarte@igreja-semente.test |
-| `church-admin` | Church admin | priscila.almeida@igreja-colheita.test |
+| `church-admin` | Church admin | silvia.tavares@igreja-semente.test |
 | `ministry-admin` | Ministry admin | natalia.viana@igreja-semente.test |
-| `leader` | Leader | patricia.cardoso@igreja-semente.test |
+| `leader` | Leader | otavio.guimaraes@igreja-semente.test |
 | `member` | Member | vitoria.ribeiro@igreja-colheita.test |
 | `volunteer` | Volunteer | rafael.moura@igreja-semente.test |
 

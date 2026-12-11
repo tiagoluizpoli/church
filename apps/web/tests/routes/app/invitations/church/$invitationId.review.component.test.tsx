@@ -558,6 +558,41 @@ describe('the signed-in Church Invitation review route', () => {
     ).toBeVisible();
   });
 
+  it.each([
+    [500, m.common_generic_error()],
+    [429, m.ministry_invitation_throttled_title()],
+  ])('when the decline fails with %s, says so instead of "not available" (#1581)', async (status, message) => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    declineChurchInvitation.mockRejectedValue(
+      new AxiosError('failed', String(status), undefined, undefined, {
+        status,
+        data: {},
+      } as never),
+    );
+    const { user } = await setup();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(
+      screen.queryByText(m.ministry_invitation_unavailable_title()),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    ).toBeEnabled();
+  });
+
   it('cancels the decline confirmation without calling the API', async () => {
     getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
     const { user } = await setup();

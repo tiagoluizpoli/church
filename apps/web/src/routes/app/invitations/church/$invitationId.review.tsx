@@ -20,6 +20,7 @@ import {
   CHURCH_ACCESS_LABELS,
   DeclinedNotice,
   InvitationFact,
+  isPassingFailure,
   RequestFailedAlert,
   THROTTLED_STATUS,
   ThrottledNotice,
@@ -271,7 +272,11 @@ function ChurchInvitationReviewContent({
       ) : null}
 
       {declineMutation.isError ? (
-        <Alert>{m.ministry_invitation_unavailable_title()}</Alert>
+        isPassingFailure(declineMutation.error) ? (
+          <RequestFailedAlert error={declineMutation.error} />
+        ) : (
+          <Alert>{m.ministry_invitation_unavailable_title()}</Alert>
+        )
       ) : null}
 
       <Button

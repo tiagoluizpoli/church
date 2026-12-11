@@ -320,6 +320,23 @@ describe('the public Church Invitation join route', () => {
       expect(screen.getByRole('link', { name: m.join_log_in() })).toBeVisible();
     });
 
+    it('on a server error, says so and keeps the invitation actionable (#1581)', async () => {
+      declineChurchInvitation.mockRejectedValue(axiosErrorWithStatus(500));
+      const user = await openDecline();
+
+      await user.click(
+        await screen.findByRole('button', { name: m.join_decline_confirm() }),
+      );
+
+      expect(await screen.findByText(m.common_generic_error())).toBeVisible();
+      expect(
+        screen.queryByText(m.redemption_failure_unavailable_title()),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: m.join_decline() }),
+      ).toBeVisible();
+    });
+
     it('says Too many requests when throttled and keeps the invitation actionable', async () => {
       declineChurchInvitation.mockRejectedValue(axiosErrorWithStatus(429));
       const user = await openDecline();
@@ -482,6 +499,50 @@ describe('the public Church Invitation join route', () => {
     expect(
       screen.queryByText(m.redemption_failure_unavailable_title()),
     ).not.toBeInTheDocument();
+  });
+
+  it('on a server error reading a valid invitation, offers a retry instead of the dead-link notice (#1581)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    previewChurchInvitation
+      .mockRejectedValueOnce(axiosErrorWithStatus(500))
+      .mockRejectedValueOnce(axiosErrorWithStatus(500))
+      .mockResolvedValue(PLAIN_PREVIEW);
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByText(m.common_generic_error(), undefined, {
+        timeout: 4000,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.redemption_failure_unavailable_title()),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+
+    expect(
+      await screen.findByRole('button', { name: m.join_send_code() }),
+    ).toBeVisible();
+  });
+
+  it('on a server error sending the code, says so, not "too many requests" (#1581)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    requestChurchInvitationVerificationCode.mockRejectedValue(
+      axiosErrorWithStatus(500),
+    );
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('button', { name: m.join_send_code() }),
+    );
+
+    expect(await screen.findByText(m.common_generic_error())).toBeVisible();
+    expect(screen.queryByText(m.join_too_many_requests())).toBeNull();
+    expect(
+      screen.getByRole('button', { name: m.join_send_code() }),
+    ).toBeEnabled();
   });
 
   it('moves to step 2 after Send code, keeps the email fixed and starts the resend cooldown', async () => {

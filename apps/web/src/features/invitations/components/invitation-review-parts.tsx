@@ -38,6 +38,16 @@ export function Alert({ children }: AlertProps) {
 }
 
 /**
+ * A failure that says nothing about the invitation (no answer, server error,
+ * too many requests): retrying may work, so it is never "not available" (#1581).
+ */
+export function isPassingFailure(error: unknown): boolean {
+  if (!isAxiosError(error) || !error.response) return true;
+  const { status } = error.response;
+  return status === THROTTLED_STATUS || status >= 500;
+}
+
+/**
  * An accept, decline or confirm request that failed outright (server error,
  * no answer, too many requests): nothing changed, so the action stays
  * usable (#1578).

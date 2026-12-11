@@ -29,7 +29,10 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { DeclinedNotice } from '@/features/invitations/components/invitation-review-parts';
+import {
+  DeclinedNotice,
+  isPassingFailure,
+} from '@/features/invitations/components/invitation-review-parts';
 import { RedemptionCard } from '@/features/invitations/components/redemption-card';
 import type {
   PreviewChurchInvitation200ChurchAccessLevel,
@@ -49,6 +52,7 @@ import type {
 } from '@/routes/invitations/church/-church-invitation.types';
 import { finishRedemptionAtHome } from '@/shared/utils/active-church-switch';
 import { randomId } from '@/shared/utils/id';
+import { shouldRetry } from '@/utils/api';
 import { redemptionApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/invitations/church/$invitationId')({
@@ -174,6 +178,10 @@ function ChurchInvitationJoinRoute() {
   const previewQuery = useQuery({
     queryKey: ['redemption', 'church-invitation', invitationId],
     queryFn: () => redemptionApi.previewChurchInvitation(invitationId),
+    // The page shows its own error and Retry, so nobody waits on a skeleton.
+    retry: (failureCount, error) =>
+      shouldRetry({ failureCount, error, serverErrorRetries: 1 }),
+    meta: { showsOwnError: true },
   });
 
   const requestCodeMutation = useMutation({
@@ -228,7 +236,8 @@ function ChurchInvitationJoinRoute() {
   const form = useForm({
     defaultValues: { code: '', name: '', password: '' },
     onSubmit: async ({ value }) => {
-      await redeemMutation.mutateAsync(value);
+      // A failed request shows through redeemMutation.isError; don't leak the rejection.
+      await redeemMutation.mutateAsync(value).catch(() => undefined);
     },
     validators: { onSubmit: joinFormSchema() },
   });
@@ -250,6 +259,17 @@ function ChurchInvitationJoinRoute() {
       <RedemptionCard>
         {statusOf({ error: previewQuery.error }) === 429 ? (
           <Notice title={m.join_too_many_requests()} />
+        ) : isPassingFailure(previewQuery.error) ? (
+          <Notice title={m.common_generic_error()}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={previewQuery.isFetching}
+              onClick={() => previewQuery.refetch()}
+            >
+              {m.common_retry()}
+            </Button>
+          </Notice>
         ) : (
           <UnavailableNotice />
         )}
@@ -306,10 +326,7 @@ function ChurchInvitationJoinRoute() {
     );
   }
 
-  if (
-    declineMutation.isError &&
-    statusOf({ error: declineMutation.error }) !== 429
-  ) {
+  if (declineMutation.isError && !isPassingFailure(declineMutation.error)) {
     return (
       <RedemptionCard>
         <UnavailableNotice />
@@ -324,9 +341,15 @@ function ChurchInvitationJoinRoute() {
       })
     : null;
   const cooldownSeconds = remainingCooldownSeconds({ codeSentAt, now });
-  const declineThrottled = declineMutation.isError;
+  // Only a real 429 says "too many requests"; any other passing failure is generic (#1581).
+  const passingFailures = [declineMutation, requestCodeMutation].filter(
+    (mutation) => mutation.isError,
+  );
   const codeRequestThrottled =
+    statusOf({ error: requestCodeMutation.error }) === 429;
+  const codeRequestFailed =
     requestCodeMutation.isError &&
+    !codeRequestThrottled &&
     statusOf({ error: requestCodeMutation.error }) !== 404;
   const codeRequestUnavailable =
     requestCodeMutation.isError &&
@@ -350,8 +373,16 @@ function ChurchInvitationJoinRoute() {
             <Label htmlFor="invitation-email">{m.join_email_label()}</Label>
             <Input id="invitation-email" value={preview.email} readOnly />
           </div>
-          {codeRequestThrottled || declineThrottled ? (
-            <Notice title={m.join_too_many_requests()} />
+          {passingFailures.length > 0 ? (
+            <Notice
+              title={
+                passingFailures.some(
+                  (mutation) => statusOf({ error: mutation.error }) === 429,
+                )
+                  ? m.join_too_many_requests()
+                  : m.common_generic_error()
+              }
+            />
           ) : null}
           <Button
             type="button"
@@ -471,9 +502,11 @@ function ChurchInvitationJoinRoute() {
                   onChange={(event) => field.handleChange(event.target.value)}
                 />
                 <FieldErrors errors={field.state.meta.errors} />
-                {codeRequestThrottled ? (
+                {codeRequestThrottled || codeRequestFailed ? (
                   <p className="text-destructive text-xs">
-                    {m.join_too_many_requests()}
+                    {codeRequestThrottled
+                      ? m.join_too_many_requests()
+                      : m.common_generic_error()}
                   </p>
                 ) : null}
               </div>

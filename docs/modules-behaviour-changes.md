@@ -46,3 +46,4 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| Deleting an address chosen as another deleted address's replacement asks again where their uses go, and a refused replacement is named in the address section | #1592 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:church-addresses.delete.replacement-then-deleted` |

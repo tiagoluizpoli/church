@@ -2363,6 +2363,7 @@
   "church_settings_address_replacement_label": "Substituir por",
   "church_settings_address_replacement_none": "Sem local",
   "church_settings_address_in_use_confirm": "Excluir e substituir",
+  "church_settings_address_replacement_refused": "{name} foi excluído, mas o substituto escolhido não pode mais ser usado. Descarte e exclua de novo.",
   "church_settings_address_delete": "Excluir {name}",
   "church_settings_address_public_toggle": "Público: {name}",
   "church_settings_address_delete_main_blocked": "Escolha outro endereço como principal antes de excluir este.",

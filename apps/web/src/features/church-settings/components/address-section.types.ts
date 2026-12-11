@@ -129,6 +129,8 @@ export interface AddressSectionProps {
   addresses: AddressDraft[];
   errors: FieldErrors;
   replacements: AddressReplacement[];
+  /** The addresses as last saved, to name a deleted one. */
+  saved: AddressDraft[];
   onChange: (addresses: AddressDraft[]) => void;
   /** A saved address deleted with its replacement; both stage into the save bar together. */
   onDelete: (change: AddressDeletion) => void;

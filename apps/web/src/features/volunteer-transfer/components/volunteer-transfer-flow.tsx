@@ -3,6 +3,16 @@ import { formatInstant, parseInstant } from '@church/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowRight, CircleAlert, Repeat2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type {
+  AffectedMembershipsListProps,
+  DescribeConfirmErrorInput,
+  SplitResultPanelProps,
+  Step,
+  TransferConfirmProps,
+  TransferReviewProps,
+  VolunteerTransferFlowProps,
+  WithdrawnAssignmentsListProps,
+} from './volunteer-transfer-flow.types';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -10,31 +20,9 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import type {
-  ConfirmVolunteerTransfer200,
-  GetVolunteerTransferPreview200,
-} from '@/infrastructure/api/churchAPI.schemas';
 import { randomId } from '@/shared/utils/id';
+import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { redemptionApi } from '@/utils/api-instances';
-
-type ReviewablePreview = Extract<
-  GetVolunteerTransferPreview200,
-  { kind: 'reviewable' }
->;
-
-type Step = 'split' | 'review' | 'confirm';
-
-export interface VolunteerTransferFlowProps {
-  invitationId: string;
-  /** The Church whose active Volunteer profile blocked the Ministry grant. */
-  sourceChurchName: string;
-  /** The Church the invitation belongs to — now the redeemer's Active Church. */
-  destinationChurchName: string;
-  /** "Continue as a member" — leave the split without transferring. */
-  onContinueAsMember: () => void;
-  /** Called once the transfer commits (or a replay reports it already did). */
-  onTransferred: () => void | Promise<void>;
-}
 
 /**
  * Spec §8.7's three deliberate layers: choose the move from the split result,
@@ -84,13 +72,6 @@ export function VolunteerTransferFlow({
   );
 }
 
-interface SplitResultPanelProps {
-  sourceChurchName: string;
-  destinationChurchName: string;
-  onMove: () => void;
-  onContinueAsMember: () => void;
-}
-
 function SplitResultPanel({
   sourceChurchName,
   destinationChurchName,
@@ -132,12 +113,6 @@ function SplitResultPanel({
       </div>
     </div>
   );
-}
-
-interface TransferReviewProps {
-  invitationId: string;
-  onBack: () => void;
-  onContinue: () => void;
 }
 
 function TransferReview({
@@ -209,10 +184,6 @@ function TransferReview({
   );
 }
 
-interface AffectedMembershipsListProps {
-  memberships: ReviewablePreview['endedMemberships'];
-}
-
 function AffectedMembershipsList({
   memberships,
 }: AffectedMembershipsListProps) {
@@ -235,10 +206,6 @@ function AffectedMembershipsList({
       </ul>
     </div>
   );
-}
-
-interface WithdrawnAssignmentsListProps {
-  assignments: ReviewablePreview['withdrawnAssignments'];
 }
 
 // This preview DTO carries no Church Timezone (the former Church isn't
@@ -277,14 +244,6 @@ function WithdrawnAssignmentsList({
   );
 }
 
-interface TransferConfirmProps {
-  invitationId: string;
-  destinationChurchName: string;
-  idempotencyKey: string;
-  onBack: () => void;
-  onTransferred: () => void | Promise<void>;
-}
-
 function TransferConfirm({
   invitationId,
   destinationChurchName,
@@ -314,9 +273,14 @@ function TransferConfirm({
 
   const nameMatches = typedName.trim() === destinationChurchName;
   const outcome = confirmMutation.data;
+  const requestError = confirmMutation.error;
+  // A refusal such as "too many attempts" shows the server's own message.
   const inlineError = useMemo(
-    () => describeConfirmError({ outcome }),
-    [outcome],
+    () =>
+      requestError
+        ? requestErrorMessage(requestError)
+        : describeConfirmError({ outcome }),
+    [requestError, outcome],
   );
 
   return (
@@ -389,10 +353,6 @@ function TransferConfirm({
       </div>
     </form>
   );
-}
-
-interface DescribeConfirmErrorInput {
-  outcome: ConfirmVolunteerTransfer200 | undefined;
 }
 
 function describeConfirmError({

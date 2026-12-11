@@ -755,4 +755,43 @@ describe('decline endpoints', () => {
       idempotencyKey: '55555555-5555-4555-8555-555555555555',
     });
   });
+
+  it('POST /redemption/transfer/:invitationId/confirm limits password attempts per person, never across people', async () => {
+    vi.mocked(volunteerTransferManager.confirmTransfer).mockResolvedValue({
+      kind: 'password-mismatch',
+    });
+    const confirmAs = (userId: string) => {
+      mockGetSession.mockResolvedValueOnce({
+        user: { id: userId },
+        session: { activeOrganizationId: null },
+      } as never);
+      return app.inject({
+        method: 'POST',
+        url: `/api/v1/redemption/transfer/${INVITATION_ID}/confirm`,
+        headers: { cookie: AUTH_COOKIE },
+        payload: {
+          destinationChurchName: 'Northgate Community Church',
+          password: 'wrong-password-here',
+          idempotencyKey: '55555555-5555-4555-8555-555555555555',
+        },
+      });
+    };
+
+    const { maxRequests } = appConfig.redemptionRateLimit;
+    for (let attempt = 0; attempt < maxRequests; attempt += 1) {
+      expect((await confirmAs('usr_guessing')).statusCode).toBe(200);
+    }
+    const refused = await confirmAs('usr_guessing');
+    const otherPerson = await confirmAs('usr_other');
+
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toEqual({
+      error: 'RATE_LIMITED',
+      message: 'Muitas tentativas. Tente novamente em instantes.',
+    });
+    expect(otherPerson.statusCode).toBe(200);
+    expect(volunteerTransferManager.confirmTransfer).toHaveBeenCalledTimes(
+      maxRequests + 1,
+    );
+  });
 });

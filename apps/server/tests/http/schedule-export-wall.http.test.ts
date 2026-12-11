@@ -163,8 +163,8 @@ describe('Mural de cartões (layout=wall)', () => {
         'Maternal Professor • Bruno Lima',
         '10h30–12h00 Berçário Professor • Ána Souza',
         'QUA 7 out 19h30–21h00 Maternal Professor • Bruno Lima',
-        'DOM 11 out Não haverá culto',
-        'QUA 14 out Não haverá culto',
+        'DOM 11 out Cancelado',
+        'QUA 14 out Cancelado',
         'SÁB 24 out – DOM 25 out 08h00–12h00 Retiro',
         'sáb 24 out · 08h00–12h00 Berçário Professor • Carla Dias',
         'dom 25 out · 08h00–12h00 Berçário Professor • Carla Dias',
@@ -265,7 +265,7 @@ describe('Mural de cartões (layout=wall)', () => {
       );
     expect(pages[0]).toBe(
       [
-        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 dom 7 fev – sáb 13 fev 1 / 2',
+        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 dom 7 fev – sáb 13 fev Todos servem como Monitor 1 / 2',
         'DOM 7 fev 09h00–12h00',
         ...[1, 2, 3, 4].map((sala) => sectorText(sala, 5)),
         'DOM 7 fev 14h00–17h00',
@@ -282,15 +282,15 @@ describe('Mural de cartões (layout=wall)', () => {
     );
     expect(pages[1]).toBe(
       [
-        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 sáb 13 fev – dom 21 fev 2 / 2',
+        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 sáb 13 fev – dom 21 fev Todos servem como Monitor 2 / 2',
         'SÁB 13 fev 08h00–12h00 Retiro continuação',
         ...sectors(5, 6),
-        'DOM 14 fev Não haverá culto',
+        'DOM 14 fev Cancelado',
         'DOM 21 fev 09h00–12h00',
         ...[1, 2, 3, 4].map((sala) => sectorText(sala, 5)),
         'DOM 21 fev 14h00–17h00',
         ...[1, 2, 3, 4].map((sala) => sectorText(sala, 7)),
-        'DOM 21 fev Não haverá culto',
+        'DOM 21 fev Cancelado',
       ].join(' '),
     );
   });

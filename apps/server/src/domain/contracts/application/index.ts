@@ -12,6 +12,7 @@ export * from './church-notifications';
 export * from './church-notifier';
 export * from './church-settings-manager';
 export * from './cycle-manager';
+export * from './elapsed-cycle-resolver';
 export * from './email-notification-sink';
 export * from './email-routing';
 export * from './event-group-manager';

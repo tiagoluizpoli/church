@@ -13574,6 +13574,18 @@ export type ConfirmVolunteerTransfer422 = {
   [key: string]: unknown;
 };
 
+export type ConfirmVolunteerTransfer429Error = typeof ConfirmVolunteerTransfer429Error[keyof typeof ConfirmVolunteerTransfer429Error];
+
+
+export const ConfirmVolunteerTransfer429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type ConfirmVolunteerTransfer429 = {
+  error: ConfirmVolunteerTransfer429Error;
+  message: string;
+};
+
 export type ConfirmVolunteerTransfer503Error = typeof ConfirmVolunteerTransfer503Error[keyof typeof ConfirmVolunteerTransfer503Error];
 
 

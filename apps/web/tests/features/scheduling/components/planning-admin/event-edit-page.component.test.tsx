@@ -60,7 +60,7 @@ const SAO_PAULO = 'America/Sao_Paulo';
 
 interface CycleResponseInput {
   state?: 'draft' | 'sent' | 'past';
-  eventStatus?: 'draft' | 'scheduled';
+  eventStatus?: 'draft' | 'scheduled' | 'cancelled';
 }
 
 /**

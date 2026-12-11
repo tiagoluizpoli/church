@@ -56,11 +56,19 @@ function usePlanningMutation<TVariables, TResult>({
         toast.success(message);
       }
     },
-    onError: (error) => {
+    onError: async (error) => {
       if (onError) {
         onError(error as Error);
       } else {
         toastRequestError({ error });
+      }
+      // A refusal means the Cycle changed elsewhere: reread it too.
+      if (Array.isArray(invalidateQueryKeys)) {
+        await Promise.all(
+          invalidateQueryKeys.map((queryKey) =>
+            queryClient.invalidateQueries({ queryKey }),
+          ),
+        );
       }
     },
   });

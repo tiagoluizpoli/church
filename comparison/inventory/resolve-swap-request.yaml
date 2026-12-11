@@ -210,3 +210,10 @@ notes:
   - The "Troca" tag and "Pedidos de troca" count also appear on the Schedules list (published rows) and Home; I treated those as entry points, not separate leaves.
   - '"Covered by board edit": per the server, remove and move tell the requester only; a reassign tells both. Confirm a move counts as "covered" (CONTEXT says so).'
   - A ChurchAdmin's move of the Event that withdraws the Assignment also covers the request; left to the move-event journey.
+  - >-
+    Deep check: by code, the keep, cover, mark and undo failures show their own inline lines
+    (swap-request-flow.tsx:205-208,239,296-298,489-493) for any error that is not a 404/409, server
+    error or cut connection alike, so the failure leaves are right. The alerts go to the Ministry's
+    leaders, else its ChurchAdmins (db-swap-request-manager.ts:236-241). A request id of another
+    Ministry is not in the board's Ministry-scoped list, so it shows "Não encontramos este pedido de
+    troca.". No leaf changed; not rendered.

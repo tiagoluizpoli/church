@@ -94,10 +94,15 @@ tree:
           - when: "You press “Ver respostas”"
             leaf:
               id: ask-for-availability.answers.view
-              outcome: "A panel lists the asked Volunteers grouped as Pendentes, Disponíveis and Disponíveis parcialmente, with a name search."
+              outcome: "A panel lists the asked Volunteers under “Todos”, then grouped as Disponíveis parcialmente, Disponíveis and Pendentes (in that order), with a name search; anyone who cannot serve at least one Shift is in Disponíveis parcialmente with “não pode em N”."
               coverage:
                 spec: tests/scheduling/j6-leader-availability.spec.ts
                 test: "J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)"
+          - when: "A Volunteer said they cannot serve any of the Shifts"
+            leaf:
+              id: ask-for-availability.answers.unavailable-everywhere
+              outcome: "They are listed under “Disponíveis parcialmente” with “não pode em N”, N being every Shift asked."
+              coverage: harness
       - when: "Changing the deadline (“Editar prazo” in Ver respostas)"
         branches:
           - when: "The Schedule is still asking or being assigned, and you set, move or clear the deadline"
@@ -151,3 +156,14 @@ notes:
   - "If everyone asked later leaves the Ministry, the meter says “ninguém consultado” and Ver respostas / Lembrar disappear; not listed as its own leaf."
   - "There is no re-ask: a second ask is refused; Volunteers who become eligible later get their sheet automatically or with the next Lembrar."
   - "Any calendar day can be picked as deadline, including a past one; the server does not refuse it. Confirm this is intended."
+  - >-
+    Possible bug (CONFIRMED on a render): a Volunteer who said they cannot serve any Shift shows
+    under "Disponíveis parcialmente" ("Davi Teles · não pode em 2" of 2). The server has only
+    "available" and "unavailable" (db-availability-check-manager.ts:94-101, any unavailable Shift)
+    and the panel labels "unavailable" as "Disponíveis parcialmente" (pt-BR.json
+    "answers_unavailable", availability-status-section.tsx:174-189).
+  - >-
+    Deep check: fixed answers.view (group order and meaning) and added
+    answers.unavailable-everywhere, both seen on a render. The status endpoint checks Ministry
+    authority (prepare-availability-controller.ts:233), so a leader of another Ministry cannot read
+    the answers.

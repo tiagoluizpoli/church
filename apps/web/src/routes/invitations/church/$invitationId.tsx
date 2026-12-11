@@ -73,6 +73,9 @@ function joinFormSchema() {
 
 type JoinFormValues = z.infer<ReturnType<typeof joinFormSchema>>;
 
+// In form order: a failed submit focuses the first invalid one.
+const JOIN_FIELDS = ['code', 'name', 'password'] as const;
+
 const CHURCH_ACCESS_LABELS: Record<
   PreviewChurchInvitation200ChurchAccessLevel,
   () => string
@@ -105,7 +108,6 @@ function statusOf({ error }: StatusOfInput): number | undefined {
 
 function describeRedemptionOutcome({
   outcome,
-  paired,
 }: DescribeRedemptionOutcomeInput): RedemptionFailureDescription {
   // Retryable failures rolled every write back, so the same form can resubmit.
   if (outcome.kind === 'retryable-failure') {
@@ -122,15 +124,6 @@ function describeRedemptionOutcome({
       description: m.redemption_failure_code_description(),
       canRetry: true,
       clearCode: true,
-    };
-  }
-  if (outcome.reason === 'EMAIL_ALREADY_REGISTERED' && paired) {
-    return {
-      title: m.redemption_failure_registered_title(),
-      description: m.redemption_failure_registered_paired_description(),
-      canRetry: false,
-      clearCode: false,
-      offersSignedInReview: true,
     };
   }
   if (outcome.reason === 'EMAIL_ALREADY_REGISTERED') {
@@ -226,8 +219,7 @@ function ChurchInvitationJoinRoute() {
         });
         return;
       }
-      const paired = (previewQuery.data?.ministries.length ?? 0) > 0;
-      if (describeRedemptionOutcome({ outcome, paired }).clearCode) {
+      if (describeRedemptionOutcome({ outcome }).clearCode) {
         form.setFieldValue('code', '');
       }
     },
@@ -240,6 +232,12 @@ function ChurchInvitationJoinRoute() {
       await redeemMutation.mutateAsync(value).catch(() => undefined);
     },
     validators: { onSubmit: joinFormSchema() },
+    onSubmitInvalid: ({ formApi }) => {
+      const firstInvalid = JOIN_FIELDS.find(
+        (name) => (formApi.getFieldMeta(name)?.errors.length ?? 0) > 0,
+      );
+      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+    },
   });
 
   if (previewQuery.isLoading) {
@@ -334,12 +332,7 @@ function ChurchInvitationJoinRoute() {
     );
   }
 
-  const failure = outcome
-    ? describeRedemptionOutcome({
-        outcome,
-        paired: reviewInvitationId !== undefined,
-      })
-    : null;
+  const failure = outcome ? describeRedemptionOutcome({ outcome }) : null;
   const cooldownSeconds = remainingCooldownSeconds({ codeSentAt, now });
   // Only a real 429 says "too many requests"; any other passing failure is generic (#1581).
   const passingFailures = [declineMutation, requestCodeMutation].filter(
@@ -500,15 +493,21 @@ function ChurchInvitationJoinRoute() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-messages`}
                 />
-                <FieldErrors errors={field.state.meta.errors} />
-                {codeRequestThrottled || codeRequestFailed ? (
-                  <p className="text-destructive text-xs">
-                    {codeRequestThrottled
-                      ? m.join_too_many_requests()
-                      : m.common_generic_error()}
-                  </p>
-                ) : null}
+                <FieldErrors
+                  id={`${field.name}-messages`}
+                  errors={field.state.meta.errors}
+                >
+                  {codeRequestThrottled || codeRequestFailed ? (
+                    <p role="alert" className="text-destructive text-xs">
+                      {codeRequestThrottled
+                        ? m.join_too_many_requests()
+                        : m.common_generic_error()}
+                    </p>
+                  ) : null}
+                </FieldErrors>
               </div>
             )}
           </form.Field>
@@ -524,8 +523,13 @@ function ChurchInvitationJoinRoute() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-messages`}
                 />
-                <FieldErrors errors={field.state.meta.errors} />
+                <FieldErrors
+                  id={`${field.name}-messages`}
+                  errors={field.state.meta.errors}
+                />
               </div>
             )}
           </form.Field>
@@ -542,14 +546,19 @@ function ChurchInvitationJoinRoute() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-messages`}
                 />
-                {field.state.meta.errors.length === 0 ? (
-                  <p className="text-muted-foreground text-xs">
-                    {m.join_password_hint()}
-                  </p>
-                ) : (
-                  <FieldErrors errors={field.state.meta.errors} />
-                )}
+                <FieldErrors
+                  id={`${field.name}-messages`}
+                  errors={field.state.meta.errors}
+                >
+                  {field.state.meta.errors.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">
+                      {m.join_password_hint()}
+                    </p>
+                  ) : null}
+                </FieldErrors>
               </div>
             )}
           </form.Field>
@@ -650,12 +659,18 @@ function InvitationSummary({ preview }: InvitationSummaryProps) {
   );
 }
 
-function FieldErrors({ errors }: FieldErrorsProps) {
-  return errors.map((error) => (
-    <p key={error?.message} className="text-destructive text-xs">
-      {error?.message}
-    </p>
-  ));
+/** A field's messages, in one element its input names as its description. */
+function FieldErrors({ id, errors, children }: FieldErrorsProps) {
+  return (
+    <div id={id} className="space-y-2 empty:hidden">
+      {errors.map((error) => (
+        <p key={error?.message} className="text-destructive text-xs">
+          {error?.message}
+        </p>
+      ))}
+      {children}
+    </div>
+  );
 }
 
 function Notice({ title, description, children }: NoticeProps) {

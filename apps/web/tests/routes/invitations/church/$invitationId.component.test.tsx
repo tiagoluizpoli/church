@@ -141,6 +141,7 @@ describe('the public Church Invitation join route', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('shows a skeleton on first load, then keeps the content during a refetch', async () => {
@@ -585,6 +586,51 @@ describe('the public Church Invitation join route', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('marks each invalid field, describes it by its error and focuses the first (#1582)', async () => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    const { user } = await openStepTwo();
+
+    await user.click(screen.getByRole('button', { name: m.join_submit() }));
+
+    const code = screen.getByLabelText(m.join_code_label());
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    expect(code).toHaveAccessibleDescription(m.join_validation_code());
+    expect(
+      screen.getByLabelText(m.join_name_label()),
+    ).toHaveAccessibleDescription(m.join_validation_name());
+    expect(screen.getByLabelText(m.join_password_label())).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(redeemChurchInvitation).not.toHaveBeenCalled();
+  });
+
+  it('announces a refused code resend under the code field (#1582)', async () => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    const { user } = await openStepTwo();
+    requestChurchInvitationVerificationCode.mockRejectedValue(
+      axiosErrorWithStatus(429),
+    );
+    // Only Date is faked, so the cooldown ticks over on the next real second.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 10 * 60 * 1000);
+
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: m.join_resend_code() },
+        { timeout: 3000 },
+      ),
+    );
+
+    const code = screen.getByLabelText(m.join_code_label());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.join_too_many_requests(),
+    );
+    expect(code).toHaveAccessibleDescription(m.join_too_many_requests());
+  });
+
   it('refuses a password shorter than eight characters without submitting', async () => {
     previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
     const { user } = await openStepTwo();
@@ -723,6 +769,10 @@ describe('the public Church Invitation join route', () => {
     expect(
       within(notice).getByText(m.redemption_failure_registered_description()),
     ).toBeVisible();
+    // The description doesn't repeat its title (#1582).
+    expect(
+      notice.textContent?.split(m.redemption_failure_registered_title()),
+    ).toHaveLength(2);
     expect(
       within(notice).getByRole('link', { name: m.join_sign_in_to_accept() }),
     ).toHaveAttribute('href', `/app${INITIAL_PATH}/review`);
@@ -743,9 +793,7 @@ describe('the public Church Invitation join route', () => {
 
     const notice = await screen.findByRole('alert');
     expect(
-      within(notice).getByText(
-        m.redemption_failure_registered_paired_description(),
-      ),
+      within(notice).getByText(m.redemption_failure_registered_description()),
     ).toBeVisible();
     expect(
       within(notice).getByRole('link', { name: m.join_sign_in_to_review() }),

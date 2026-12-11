@@ -1852,6 +1852,77 @@ describe('Church Settings addresses', () => {
     );
   });
 
+  const saveAfterToggle = async (user: ReturnType<typeof userEvent.setup>) => {
+    await nameField();
+    await user.click(
+      screen.getByRole('switch', {
+        name: m.church_settings_address_public_toggle({
+          name: 'Casa do Marcos',
+        }),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+  };
+
+  it('says the limit next to each list the server refused as too long', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    updateChurchSettings.mockRejectedValue(
+      refusedSave([
+        {
+          field: 'contacts',
+          code: 'CONTACTS_TOO_MANY',
+          message: m.error_church_settings_contacts_too_many(),
+        },
+        {
+          field: 'addresses',
+          code: 'ADDRESSES_TOO_MANY',
+          message: m.error_church_settings_addresses_too_many(),
+        },
+        {
+          field: 'socialLinks',
+          code: 'SOCIAL_LINKS_TOO_MANY',
+          message: m.error_church_settings_social_links_too_many(),
+        },
+      ]),
+    );
+    renderSettings();
+    await saveAfterToggle(user);
+
+    for (const message of [
+      m.error_church_settings_contacts_too_many(),
+      m.error_church_settings_addresses_too_many(),
+      m.error_church_settings_social_links_too_many(),
+    ]) {
+      expect(await screen.findByText(message)).toBeVisible();
+    }
+    expect(
+      screen.getAllByText(m.church_settings_section_errors_one()),
+    ).toHaveLength(3);
+  });
+
+  it('says on the row when another admin removed the address meanwhile', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    updateChurchSettings.mockRejectedValue(
+      refusedSave([
+        {
+          field: 'addresses.1.id',
+          code: 'INVALID',
+          message: m.error_church_settings_invalid(),
+        },
+      ]),
+    );
+    renderSettings();
+    await saveAfterToggle(user);
+
+    expect(
+      await screen.findByText(m.church_settings_address_row_gone()),
+    ).toBeVisible();
+  });
+
   it('marks the refused row, counts the errors in the section and reopens it', async () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);

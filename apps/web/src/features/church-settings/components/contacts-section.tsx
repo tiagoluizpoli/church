@@ -107,6 +107,11 @@ export function ContactsSection({
 
   return (
     <div className="space-y-3">
+      {errors.contacts ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errors.contacts}
+        </p>
+      ) : null}
       {contacts.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-muted-foreground text-sm">
           {m.church_settings_contacts_empty()}

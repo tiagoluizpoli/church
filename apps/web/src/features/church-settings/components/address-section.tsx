@@ -943,6 +943,11 @@ export function AddressSection({
 
   return (
     <div className="space-y-3">
+      {errors.addresses ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errors.addresses}
+        </p>
+      ) : null}
       {addresses.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-muted-foreground text-sm">
           {m.church_settings_address_empty()}
@@ -979,7 +984,11 @@ export function AddressSection({
                       {m.church_settings_address_delete_main_blocked()}
                     </p>
                   ) : null}
-                  {ownCount ? (
+                  {own.id ? (
+                    <p className="text-destructive text-sm" role="alert">
+                      {m.church_settings_address_row_gone()}
+                    </p>
+                  ) : ownCount ? (
                     <p className="text-destructive text-sm" role="alert">
                       {ownCount === 1
                         ? m.church_settings_address_row_errors_one()

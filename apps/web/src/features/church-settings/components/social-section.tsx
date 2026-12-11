@@ -121,6 +121,11 @@ export function SocialSection({
 
   return (
     <div className="space-y-3">
+      {errors.socialLinks ? (
+        <p className="text-destructive text-sm" role="alert">
+          {errors.socialLinks}
+        </p>
+      ) : null}
       <p className="text-muted-foreground text-sm">
         {m.church_settings_social_public_note()}{' '}
         {links.length ? m.church_settings_group_note() : null}

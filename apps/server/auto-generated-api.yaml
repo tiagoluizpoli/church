@@ -10989,6 +10989,9 @@ paths:
                             - CONTACT_EMAIL_INVALID
                             - CONTACT_DESCRIPTION_TOO_LONG
                             - CONTACT_GROUP_TOO_LONG
+                            - CONTACTS_TOO_MANY
+                            - ADDRESSES_TOO_MANY
+                            - SOCIAL_LINKS_TOO_MANY
                             - INVALID
                         message:
                           type: string

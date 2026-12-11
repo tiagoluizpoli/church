@@ -114,7 +114,7 @@ export const updateChurchSettingsBodySchema = z.object({
   ),
   contacts: z
     .array(churchContactSchema)
-    .max(CONTACTS_MAX)
+    .max(CONTACTS_MAX, 'CONTACTS_TOO_MANY')
     .describe(
       'Every Church Contact in order; the whole list replaces the stored one. Phones validated as allowed-country numbers and stored as E.164, emails lower-cased. A refused row is reported by index, e.g. contacts.1.value.',
     ),
@@ -219,6 +219,9 @@ const FIELD_CODE_MESSAGES: Record<ChurchSettingsFieldCode, ErrorMessage> = {
   CONTACT_DESCRIPTION_TOO_LONG:
     m.error_church_settings_contact_description_too_long,
   CONTACT_GROUP_TOO_LONG: m.error_church_settings_contact_group_too_long,
+  CONTACTS_TOO_MANY: m.error_church_settings_contacts_too_many,
+  ADDRESSES_TOO_MANY: m.error_church_settings_addresses_too_many,
+  SOCIAL_LINKS_TOO_MANY: m.error_church_settings_social_links_too_many,
   INVALID: m.error_church_settings_invalid,
 };
 

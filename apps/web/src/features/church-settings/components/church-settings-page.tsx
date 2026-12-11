@@ -91,6 +91,9 @@ const SECTIONS: readonly SectionKey[] = [
 
 const INFO_FIELDS = ['name', 'slug', 'website', 'accentColor'];
 const CONTACTS_PREFIX = 'contacts.';
+/** A Contact row's refusal, or the list's own (too many). */
+const inContacts = (field: string) =>
+  field === 'contacts' || field.startsWith(CONTACTS_PREFIX);
 /** Below Tailwind's `md` breakpoint: the phone layout with touch targets. */
 const MOBILE_QUERY = '(max-width: 767px)';
 
@@ -285,7 +288,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
     field.startsWith('addresses'),
   ).length;
   const contactErrors = Object.keys(errors).filter((field) =>
-    field.startsWith(CONTACTS_PREFIX),
+    inContacts(field),
   ).length;
   const socialErrors = Object.keys(errors).filter((field) =>
     field.startsWith('socialLinks'),
@@ -406,9 +409,7 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
           info: current.info || INFO_FIELDS.some((field) => field in refused),
           contacts:
             current.contacts ||
-            Object.keys(refused).some((field) =>
-              field.startsWith(CONTACTS_PREFIX),
-            ),
+            Object.keys(refused).some((field) => inContacts(field)),
           address:
             current.address ||
             Object.keys(refused).some((field) => field.startsWith('addresses')),

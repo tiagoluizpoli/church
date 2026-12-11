@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import {
+  addCalendarDays,
   compareCalendarDays,
   compareInstants,
   type Instant,
@@ -63,12 +64,26 @@ interface CreateEventFormInput {
   timeZone: string;
 }
 
-/** A new Event on the Cycle's first day, with one row covering all of it. */
+/**
+ * A new Event with one row covering all of it, on tomorrow kept within the
+ * Cycle: its first day before it starts, its last day once tomorrow is past it.
+ */
 export function createEventForm({
   cycle,
   timeZone,
 }: CreateEventFormInput): EventEditorFormState {
-  const day = parseCalendarDay({ value: cycle.startDate.slice(0, 10) });
+  const firstDay = parseCalendarDay({ value: cycle.startDate.slice(0, 10) });
+  const lastDay = parseCalendarDay({ value: cycle.endDate.slice(0, 10) });
+  const tomorrow = addCalendarDays({
+    day: today({ instant: now(), timeZone }),
+    days: 1,
+  });
+  const day =
+    compareCalendarDays({ left: tomorrow, right: firstDay }) < 0
+      ? firstDay
+      : compareCalendarDays({ left: tomorrow, right: lastDay }) > 0
+        ? lastDay
+        : tomorrow;
   const start = toInstant({ day, time: DEFAULT_EVENT_START_TIME, timeZone });
   const end = toInstant({ day, time: DEFAULT_EVENT_END_TIME, timeZone });
   return {

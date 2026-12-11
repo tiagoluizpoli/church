@@ -123,21 +123,28 @@ function NotificationDetail({ item }: NotificationItemProps) {
   );
 }
 
-/** Title, summary and verb tag, read as one line; the eye opens the target. */
+/** Title, summary and verb tag, read as one line. Tapping it opens the target; it stays out of
+ * the tab order, where the row's eye is the same action. */
 function NotificationText({
   item,
   className,
+  onOpen,
   children,
 }: NotificationTextProps) {
   return (
-    <span className={cn('min-w-0 text-left', className)}>
+    <button
+      type="button"
+      tabIndex={-1}
+      onClick={onOpen}
+      className={cn('min-w-0 cursor-pointer text-left', className)}
+    >
       {item.isUnread ? (
         <>
           <span className="sr-only">{`${m.notification_unread_badge()}:`}</span>{' '}
         </>
       ) : null}
       {children}
-    </span>
+    </button>
   );
 }
 
@@ -477,6 +484,7 @@ export function NotificationsPage() {
                   return (
                     <NotificationText
                       item={item}
+                      onOpen={() => open(item)}
                       className="flex w-full max-w-4xl items-center gap-3"
                     >
                       <Title item={item} title={words.title} />
@@ -516,6 +524,7 @@ export function NotificationsPage() {
                         />
                         <NotificationText
                           item={item}
+                          onOpen={() => open(item)}
                           className="grid flex-1 gap-1"
                         >
                           <Title item={item} title={words.title} wrap />

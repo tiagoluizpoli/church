@@ -244,6 +244,40 @@ describe('Notifications page', () => {
     );
   });
 
+  it('marks a row read and goes to its target when the row itself is tapped', async () => {
+    getNotifications.mockResolvedValue(page([updated, invitation]));
+    const { router } = renderPage();
+
+    const row = await desktopRow('Você foi convidado para Recepção');
+    await userEvent.click(
+      within(row).getByText('Você foi convidado para Recepção'),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('invitation');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/invitations/ministry/${INVITATION_ID}`,
+      ),
+    );
+  });
+
+  it('goes to the target when a phone card itself is tapped', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    const { router } = renderPage();
+
+    const list = await mobileList();
+    await userEvent.click(
+      within(list).getByText('Você foi convidado para Recepção'),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('invitation');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/invitations/ministry/${INVITATION_ID}`,
+      ),
+    );
+  });
+
   it('expands the labelled lines in place and marks the row read', async () => {
     getNotifications.mockResolvedValue(page([updated, added]));
     renderPage();

@@ -1,7 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { isNotFoundError } from './planning-admin.utils';
 import { RetryAlert } from './retry-alert';
 import { buttonVariants } from '@/components/ui/button';
@@ -15,24 +14,15 @@ import {
 } from '@/components/ui/card';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { GetCycle200 } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  BackToCycleProps,
+  CancelToCycleProps,
+  EventEditorPageProps,
+} from '@/features/scheduling/components/planning-admin/event-editor-page.types';
 import { adminApi } from '@/utils/api-instances';
 
-export interface EventEditorPageProps {
-  cycleId: string;
-  /** Prefixes the page's test ids, e.g. `event-create`. */
-  testId: string;
-  title: string;
-  /** A function picks the copy once the Cycle is read; `null` shows none. */
-  description: string | ((details: GetCycle200) => string | null);
-  /** A header action once the Cycle is read, e.g. Cancel Event. */
-  action?: (details: GetCycle200) => ReactNode;
-  children: (details: GetCycle200) => ReactNode;
-}
-
-interface BackToCycleProps {
-  cycleId: string;
-}
+// Importers keep their path; the types live beside this file.
+export type { EventEditorPageProps } from '@/features/scheduling/components/planning-admin/event-editor-page.types';
 
 export function BackToCycle({ cycleId }: BackToCycleProps) {
   return (
@@ -44,10 +34,6 @@ export function BackToCycle({ cycleId }: BackToCycleProps) {
       {m.event_editor_back_to_cycle()}
     </Link>
   );
-}
-
-interface CancelToCycleProps {
-  cycleId: string;
 }
 
 /** Leaves the editor without a write. */

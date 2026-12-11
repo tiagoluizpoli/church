@@ -1,24 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import type {
+  CallerCapabilities,
+  CallerCapabilitiesState,
+} from '@/shared/hooks/use-caller-capabilities.types';
 import { callerCapabilitiesApi } from '@/utils/api-instances';
 
-export interface CallerCapabilities {
-  isChurchAdmin: boolean;
-  leadsMinistries: boolean;
-  hasVolunteerMembership: boolean;
-}
+// Importers keep their path; the types live beside this file.
+export type {
+  CallerCapabilities,
+  CallerCapabilitiesState,
+} from '@/shared/hooks/use-caller-capabilities.types';
 
 export const isAdminOrLeader = (capabilities: CallerCapabilities) =>
   capabilities.isChurchAdmin || capabilities.leadsMinistries;
-
-export interface CallerCapabilitiesState extends CallerCapabilities {
-  isResolving: boolean;
-  /** Ministries the caller leads, for scoping reads that narrow with authority. */
-  ledMinistryIds: string[];
-  /** The read failed (or answered for another Church): all capabilities are false, but this is not a "no capacity" result. */
-  isError: boolean;
-  retry: () => void;
-}
 
 /** Root of every caller-capabilities read; reset it when the caller's own authority changes. */
 export const CALLER_CAPABILITIES_QUERY_KEY = ['caller-capabilities'] as const;

@@ -63,7 +63,7 @@ const OWN_ERROR_READS: Read[] = [
   { name: 'Person', useRead: () => usePerson({ memberId: 'p1' }) },
   {
     name: 'Schedule list',
-    useRead: () => useScheduleList({ filters: { status: 'current' } }),
+    useRead: () => useScheduleList({ filters: {} }),
   },
   {
     name: 'Schedule',

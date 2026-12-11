@@ -15,25 +15,19 @@ import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WorkspacePage } from '@/components/workspace-page';
-import {
-  type UseAvailabilityAnswerInput,
-  useAvailabilityAnswer,
-} from '@/features/volunteers/hooks/use-availability-answer';
+import type {
+  AvailabilityAnswerViewProps,
+  AvailabilityDetailPageProps,
+} from '@/features/volunteers/components/availability-detail-page.types';
+import { useAvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { volunteerApi } from '@/utils/api-instances';
 
-export interface AvailabilityDetailPageProps {
-  checkId: string;
-  onAnswered: () => void | Promise<void>;
-}
-
-interface AvailabilityAnswerViewProps extends UseAvailabilityAnswerInput {
-  /** From lg up the answer sits in a side panel beside the days; below it, a bottom bar. */
-  wide: boolean;
-}
+// Importers keep their path; the types live beside this file.
+export type { AvailabilityDetailPageProps } from '@/features/volunteers/components/availability-detail-page.types';
 
 function AvailabilityAnswerView({
   wide,

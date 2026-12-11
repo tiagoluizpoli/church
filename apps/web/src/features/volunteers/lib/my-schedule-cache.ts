@@ -1,19 +1,17 @@
-import type { z } from 'zod';
+import type {
+  CachedFetchInput,
+  CachedReadOptionsInput,
+  ReadCachedCopyInput,
+  ReadInput,
+  StorageKeyInput,
+} from '@/features/volunteers/lib/my-schedule-cache.types';
 import { MY_SCHEDULE_STORAGE_PREFIX } from '@/shared/utils/my-schedule-storage';
+
+// Importers keep their path; the types live beside this file.
+export type { MyScheduleCacheScope } from '@/features/volunteers/lib/my-schedule-cache.types';
 
 const GC_TIME_MS = 30 * 60 * 1000;
 const REFRESH_INTERVAL_MS = 2 * 60 * 1000;
-
-/** One signed-in User in one Active Church; a different pair is a different cache. */
-export interface MyScheduleCacheScope {
-  userId: string;
-  churchId: string;
-}
-
-interface StorageKeyInput {
-  scope: MyScheduleCacheScope;
-  key: string;
-}
 
 function storageKey({ scope, key }: StorageKeyInput): string {
   const { userId, churchId } = scope;
@@ -26,10 +24,6 @@ function storage(): Storage | undefined {
   } catch {
     return undefined;
   }
-}
-
-interface ReadInput<T> extends StorageKeyInput {
-  schema: z.ZodType<T>;
 }
 
 /** Stored text is untrusted: anything that fails the schema is dropped. */
@@ -48,12 +42,6 @@ function read<T>({ scope, key, schema }: ReadInput<T>): T | undefined {
   return undefined;
 }
 
-interface CachedFetchInput<T> {
-  scope: MyScheduleCacheScope | null;
-  key: string;
-  fetch: () => Promise<T>;
-}
-
 /** Fetch and keep the last good read so a reload while offline can still show it. */
 export async function fetchAndCache<T>({
   scope,
@@ -70,12 +58,6 @@ export async function fetchAndCache<T>({
   return data;
 }
 
-interface ReadCachedCopyInput<T> {
-  scope: MyScheduleCacheScope | null;
-  key: string;
-  schema: z.ZodType<T>;
-}
-
 /** The last good read stored on this device, if any: kept on screen when a read fails. */
 export function readCachedCopy<T>({
   scope,
@@ -83,13 +65,6 @@ export function readCachedCopy<T>({
   schema,
 }: ReadCachedCopyInput<T>): T | undefined {
   return scope ? read({ scope, key, schema }) : undefined;
-}
-
-interface CachedReadOptionsInput<T> {
-  scope: MyScheduleCacheScope | null;
-  key: string;
-  isOnline: boolean;
-  schema: z.ZodType<T>;
 }
 
 /**

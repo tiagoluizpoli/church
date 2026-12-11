@@ -2,9 +2,8 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { PlanningTemplateSummary } from './planning-admin.types';
 import { RetryAlert } from './retry-alert';
 import { TemplateBlockRemovalDialog } from './template-block-removal-dialog';
 import { TemplateCollisionDialog } from './template-collision-dialog';
@@ -19,20 +18,17 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import type {
+  EditSurfaceProps,
+  TemplateEditDialogProps,
+  TemplateEditFormProps,
+} from '@/features/scheduling/components/planning-admin/template-edit-dialog.types';
 import { adminApi } from '@/utils/api-instances';
 
+// Importers keep their path; the types live beside this file.
+export type { TemplateEditDialogProps } from '@/features/scheduling/components/planning-admin/template-edit-dialog.types';
+
 const HTTP_NOT_FOUND = 404;
-
-export interface TemplateEditDialogProps {
-  templateId: string;
-}
-
-interface EditSurfaceProps {
-  onClose: () => void;
-  closeDisabled?: boolean;
-  footer?: ReactNode;
-  children: ReactNode;
-}
 
 function EditSurface({
   onClose,
@@ -126,13 +122,6 @@ export function TemplateEditDialog({ templateId }: TemplateEditDialogProps) {
       )}
     </EditSurface>
   );
-}
-
-interface TemplateEditFormProps {
-  template: PlanningTemplateSummary;
-  footerSlot: HTMLDivElement | null;
-  onPendingChange: (pending: boolean) => void;
-  onClose: () => void;
 }
 
 function TemplateEditForm({

@@ -979,7 +979,7 @@ describe('A check after publishing', () => {
     expect(answers.json()).toMatchObject({
       asked: 1,
       confirmed: 1,
-      counts: { pending: 0, available: 0, unavailable: 1 },
+      counts: { pending: 0, available: 0, partial: 1, unavailable: 0 },
       statuses: [
         {
           volunteerId: member.volunteer.id,

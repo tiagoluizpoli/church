@@ -373,7 +373,7 @@ describe('Prepare participation routes', () => {
       remindable: 1,
       answerBy: parseCalendarDay({ value: '2026-08-20' }),
       remindAvailableAt: parseInstant({ value: '2026-08-04T10:00:00.000Z' }),
-      counts: { pending: 1, available: 0, unavailable: 1 },
+      counts: { pending: 1, available: 0, partial: 1, unavailable: 0 },
       nextCursor: null,
       statuses: [
         {
@@ -406,7 +406,7 @@ describe('Prepare participation routes', () => {
       remindable: 1,
       answerBy: '2026-08-20',
       remindAvailableAt: '2026-08-04T10:00:00.000Z',
-      counts: { pending: 1, available: 0, unavailable: 1 },
+      counts: { pending: 1, available: 0, partial: 1, unavailable: 0 },
       nextCursor: null,
       statuses: [
         {

@@ -430,6 +430,7 @@ export const answersResponseSchema = z.object({
   counts: z.object({
     pending: z.number().int(),
     available: z.number().int(),
+    partial: z.number().int(),
     unavailable: z.number().int(),
   }),
   nextCursor: z.string().nullable(),

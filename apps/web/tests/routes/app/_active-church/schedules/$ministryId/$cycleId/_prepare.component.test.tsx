@@ -62,7 +62,7 @@ beforeEach(() => {
   api.getCycleAvailabilityStatus.mockResolvedValue({
     asked: 151,
     confirmed: 1,
-    counts: { pending: 150, available: 1, unavailable: 0 },
+    counts: { pending: 150, available: 1, partial: 0, unavailable: 0 },
     answerBy: null,
     remindAvailableAt: null,
     statuses: [],
@@ -299,7 +299,7 @@ it('counts the served days, blocks of all and Shifts beside the stage and "preci
   api.getCycleAvailabilityStatus.mockResolvedValue({
     asked: 18,
     confirmed: 12,
-    counts: { pending: 6, available: 10, unavailable: 2 },
+    counts: { pending: 6, available: 10, partial: 2, unavailable: 0 },
     answerBy: '2027-01-02',
     remindAvailableAt: null,
     statuses: [],

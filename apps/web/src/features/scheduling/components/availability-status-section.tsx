@@ -10,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { CheckIcon, CircleIcon } from 'lucide-react';
+import { CheckIcon, CircleIcon, XIcon } from 'lucide-react';
 import { memo, useId, useRef, useState } from 'react';
 import { AnswersRemindButton } from './answers-remind-button';
 import type {
@@ -61,6 +61,15 @@ function PartialAnswerIcon() {
       <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none" />
     </svg>
   );
+}
+
+/** The server's grouping (#1614): off every Shift is unavailable, off some is partial. */
+function answerGroupOf(status: GetCycleAvailabilityStatus200StatusesItem) {
+  if (status.state !== 'confirmed') return 'pending';
+  if (status.unavailableShiftCount === 0) return 'available';
+  return status.unavailableShiftCount >= status.shiftCount
+    ? 'unavailable'
+    : 'partial';
 }
 
 function AnswerDetailsChip({
@@ -148,7 +157,7 @@ function AvailabilityStatusSectionView({
     answersProgress({ answers: data, churchDay }).deadlinePassed;
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [activeGroup, setActiveGroup] = useState<
-    'all' | 'pending' | 'available' | 'unavailable'
+    'all' | 'pending' | 'available' | 'partial' | 'unavailable'
   >('all');
   const [rosterToggled, setRosterOpen] = useState(false);
   const rosterOpen = rosterAlwaysOpen || rosterToggled;
@@ -169,18 +178,23 @@ function AvailabilityStatusSectionView({
       }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
-  // Who the admin acts on first: partial answers, then the available, then
-  // the (usually largest) pending group.
+  // Who the admin acts on first: partial answers, then the available, the
+  // unavailable, then the (usually largest) pending group.
   const groups = [
     {
-      id: 'unavailable',
-      label: m.answers_unavailable(),
-      count: data?.counts.unavailable ?? 0,
+      id: 'partial',
+      label: m.answers_partial(),
+      count: data?.counts.partial ?? 0,
     },
     {
       id: 'available',
       label: m.answers_available(),
       count: data?.counts.available ?? 0,
+    },
+    {
+      id: 'unavailable',
+      label: m.answers_unavailable(),
+      count: data?.counts.unavailable ?? 0,
     },
     {
       id: 'pending',
@@ -347,11 +361,12 @@ function AvailabilityStatusSectionView({
                       value === 'all' ||
                       value === 'pending' ||
                       value === 'available' ||
+                      value === 'partial' ||
                       value === 'unavailable'
                     )
                       setActiveGroup(value);
                   }}
-                  // Even rows on a phone: two segments per row, never a lone straggler.
+                  // Even rows on a phone: "Todos" spans a row, then two segments per row.
                   className="radius-control flex w-full flex-wrap gap-1 bg-muted p-[3px] max-md:grid max-md:grid-cols-2"
                 >
                   {[
@@ -361,7 +376,10 @@ function AvailabilityStatusSectionView({
                     <Radio.Root
                       key={group.id}
                       value={group.id}
-                      className="radius-control inline-flex min-h-11 items-center gap-1.5 border border-transparent px-3 font-medium text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-border data-checked:bg-background data-checked:text-foreground md:min-h-8"
+                      className={cn(
+                        'radius-control inline-flex min-h-11 items-center gap-1.5 border border-transparent px-3 font-medium text-muted-foreground text-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-checked:border-border data-checked:bg-background data-checked:text-foreground md:min-h-8',
+                        group.id === 'all' && 'max-md:col-span-2',
+                      )}
                     >
                       {group.id === 'pending' ? (
                         <CircleIcon className="size-3" aria-hidden="true" />
@@ -370,8 +388,13 @@ function AvailabilityStatusSectionView({
                           className="size-3 text-green-800 dark:text-green-300"
                           aria-hidden="true"
                         />
-                      ) : group.id === 'unavailable' ? (
+                      ) : group.id === 'partial' ? (
                         <PartialAnswerIcon />
+                      ) : group.id === 'unavailable' ? (
+                        <XIcon
+                          className="size-3 text-destructive"
+                          aria-hidden="true"
+                        />
                       ) : null}
                       {group.label} · {group.count}
                     </Radio.Root>
@@ -397,21 +420,17 @@ function AvailabilityStatusSectionView({
                   )
                   .map((group) => {
                     const members = people.filter(
-                      (person) =>
-                        group.id ===
-                        (person.state !== 'confirmed'
-                          ? 'pending'
-                          : person.unavailableShiftCount > 0
-                            ? 'unavailable'
-                            : 'available'),
+                      (person) => group.id === answerGroupOf(person),
                     );
                     if (!members.length) return null;
                     const StatusIcon =
                       group.id === 'available'
                         ? CheckIcon
-                        : group.id === 'unavailable'
+                        : group.id === 'partial'
                           ? PartialAnswerIcon
-                          : CircleIcon;
+                          : group.id === 'unavailable'
+                            ? XIcon
+                            : CircleIcon;
                     return (
                       <div key={group.id} className="space-y-2">
                         {activeGroup === 'all' ? (
@@ -434,9 +453,11 @@ function AvailabilityStatusSectionView({
                                   'radius-control inline-flex min-h-7 items-center gap-1.5 border px-2 py-1 text-xs',
                                   group.id === 'available'
                                     ? 'border-green-700/30 bg-green-500/10 text-green-800 dark:text-green-300'
-                                    : group.id === 'unavailable'
+                                    : group.id === 'partial'
                                       ? 'border-amber-700/30 bg-amber-500/10 text-amber-900 dark:text-amber-200'
-                                      : 'border-border text-foreground',
+                                      : group.id === 'unavailable'
+                                        ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                                        : 'border-border text-foreground',
                                 )}
                               >
                                 <StatusIcon

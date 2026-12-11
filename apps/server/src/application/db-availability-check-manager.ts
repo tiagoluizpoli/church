@@ -95,9 +95,11 @@ function ensureCycleAskable({
 function answerStatusOf({
   state,
   unavailableShiftCount,
+  shiftCount,
 }: CheckStatusRow): AnswerStatus {
   if (state !== 'confirmed') return 'pending';
-  return unavailableShiftCount > 0 ? 'unavailable' : 'available';
+  if (unavailableShiftCount === 0) return 'available';
+  return unavailableShiftCount >= shiftCount ? 'unavailable' : 'partial';
 }
 
 function compareRows({ left, right }: CompareRowsInput): number {
@@ -575,6 +577,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
     const counts: Record<AnswerStatus, number> = {
       pending: 0,
       available: 0,
+      partial: 0,
       unavailable: 0,
     };
     for (const row of statuses) counts[answerStatusOf(row)] += 1;
@@ -588,7 +591,7 @@ export class DbAvailabilityCheckManager implements IAvailabilityCheckManager {
 
     return {
       asked: statuses.length,
-      confirmed: counts.available + counts.unavailable,
+      confirmed: statuses.length - counts.pending,
       remindable,
       answerBy,
       remindAvailableAt: this.remindAvailableAt({

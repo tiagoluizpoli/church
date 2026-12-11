@@ -20685,6 +20685,7 @@ paths:
             enum:
               - pending
               - available
+              - partial
               - unavailable
           in: query
           name: status
@@ -20752,6 +20753,10 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
+                      partial:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                       unavailable:
                         type: integer
                         minimum: -9007199254740991
@@ -20759,6 +20764,7 @@ paths:
                     required:
                       - pending
                       - available
+                      - partial
                       - unavailable
                     additionalProperties: false
                   nextCursor:

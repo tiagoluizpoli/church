@@ -24,11 +24,11 @@ const ANSWERS: GetCycleAvailabilityStatus200 = {
   remindable: 1,
   answerBy: null,
   remindAvailableAt: null,
-  counts: { pending: 1, available: 1, unavailable: 1 },
+  counts: { pending: 1, available: 1, partial: 1, unavailable: 0 },
   nextCursor: null,
   statuses: [
     {
-      volunteerId: 'unavailable',
+      volunteerId: 'partial',
       volunteerName: 'Ana',
       state: 'confirmed',
       unavailableShiftCount: 2,
@@ -350,18 +350,59 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     expect(
       screen.getByRole('radio', { name: `${m.answers_all()} · 3` }),
     ).toHaveAttribute('aria-checked', 'true');
-    // Actionable groups lead: partial answers, available, then pending.
+    // Actionable groups lead: partial answers, available, unavailable, then pending.
     expect(
       within(screen.getByRole('radiogroup', { name: m.answers_view_roster() }))
         .getAllByRole('radio')
         .map((radio) => radio.textContent),
     ).toEqual([
       `${m.answers_all()} · 3`,
-      `${m.answers_unavailable()} · ${ANSWERS.counts.unavailable}`,
+      `${m.answers_partial()} · ${ANSWERS.counts.partial}`,
       `${m.answers_available()} · ${ANSWERS.counts.available}`,
+      `${m.answers_unavailable()} · ${ANSWERS.counts.unavailable}`,
       `${m.answers_pending()} · ${ANSWERS.counts.pending}`,
     ]);
     expect(screen.queryByText('Ana')).not.toBeInTheDocument();
+  });
+
+  it('lists someone off every Shift as unavailable and someone off some as partial (#1614)', async () => {
+    overwriteGetLocale(() => locale);
+    api.getCycleAvailabilityStatus.mockResolvedValue({
+      ...ANSWERS,
+      asked: 4,
+      confirmed: 3,
+      counts: { pending: 1, available: 1, partial: 1, unavailable: 1 },
+      statuses: [
+        ...ANSWERS.statuses,
+        {
+          volunteerId: 'unavailable',
+          volunteerName: 'Duda',
+          state: 'confirmed',
+          unavailableShiftCount: 3,
+          shiftCount: 3,
+        },
+      ],
+    });
+    renderWithProviders(
+      <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: m.answers_view_roster() }),
+    );
+    const listed = async (name: string) =>
+      within(await screen.findByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(await listed(m.answers_unavailable())).toEqual([
+      expect.stringContaining('Duda'),
+    ]);
+    expect(await listed(m.answers_partial())).toEqual([
+      expect.stringContaining('Ana'),
+    ]);
+    expect(await listed(m.answers_available())).toEqual(['Bia']);
+    expect(
+      screen.getByRole('radio', { name: `${m.answers_unavailable()} · 1` }),
+    ).toBeVisible();
   });
 });
 
@@ -491,7 +532,7 @@ it('drops Remind from a read-only Schedule once everyone has confirmed', async (
     ...ANSWERS,
     confirmed: 3,
     remindable: 0,
-    counts: { pending: 0, available: 2, unavailable: 1 },
+    counts: { pending: 0, available: 2, partial: 1, unavailable: 0 },
   });
   renderWithProviders(
     <AvailabilityStatusSection
@@ -512,7 +553,7 @@ it('counts on a read-only Schedule only the people Remind would reach', async ()
     ...ANSWERS,
     confirmed: 1,
     remindable: 1,
-    counts: { pending: 2, available: 0, unavailable: 1 },
+    counts: { pending: 2, available: 0, partial: 1, unavailable: 0 },
   });
   renderWithProviders(
     <AvailabilityStatusSection
@@ -641,7 +682,7 @@ it('preserves the saved Deadline and surfaces a refusal when an edit fails', asy
 it('uses server status, search and cursors, keeps names collapsed and hides empty groups', async () => {
   const first = {
     ...ANSWERS,
-    counts: { pending: 2, available: 1, unavailable: 0 },
+    counts: { pending: 2, available: 1, partial: 0, unavailable: 0 },
     statuses: [ANSWERS.statuses[2]],
     nextCursor: 'next-page',
   };

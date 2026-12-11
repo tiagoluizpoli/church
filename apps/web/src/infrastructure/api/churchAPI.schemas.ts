@@ -9046,6 +9046,7 @@ export type GetCycleAvailabilityStatusStatus = typeof GetCycleAvailabilityStatus
 export const GetCycleAvailabilityStatusStatus = {
   pending: 'pending',
   available: 'available',
+  partial: 'partial',
   unavailable: 'unavailable',
 } as const;
 
@@ -9060,6 +9061,11 @@ export type GetCycleAvailabilityStatus200Counts = {
      * @maximum 9007199254740991
      */
   available: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  partial: number;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991

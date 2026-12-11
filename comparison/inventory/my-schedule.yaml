@@ -33,13 +33,22 @@ tree:
     branches:
       - when: You open "Minha escala" (the list)
         branches:
-          - when: The list cannot be loaded and nothing is stored on this device
+          - when: The list fails with a server error and nothing is stored on this device
             leaf:
               id: my-schedule.list.load-error
               outcome: >-
-                "Não foi possível carregar sua escala. Tente novamente." with a "Tentar novamente" button.
+                "Não foi possível carregar sua escala. Tente novamente." with a "Tentar novamente" button,
+                plus the toast "Algo deu errado. Tente novamente." with a second "Tentar novamente".
               coverage: not-compared
               reason: 'transient failure: the list fails to load with nothing stored on the device'
+          - when: The server cannot be reached and nothing is stored on this device
+            leaf:
+              id: my-schedule.list.load-offline
+              outcome: >-
+                Only the title and its description show, under "Sem conexão com o servidor, reconectando…";
+                no error message, and the list fills in once the server answers.
+              coverage: not-compared
+              reason: 'transient failure: the server cannot be reached'
           - when: You have no upcoming Assignment and no Ministry of yours has a published Schedule
             leaf:
               id: my-schedule.list.empty
@@ -259,3 +268,16 @@ notes:
     For harness authors: the seed gives Natália (ministry-admin) a "Você vai substituir alguém"
     notification for her 17 Jan Shift with no covered Swap request behind it, so her list shows no
     "Substituição" mark; list.replacement-mark needs its own cover.
+  - >-
+    Possible bug (CONFIRMED on a render): a server error on the list shows the page's own error and
+    retry and also the global toast "Algo deu errado. Tente novamente." with a second "Tentar
+    novamente": the query (my-schedule-page.tsx:903-915) lacks meta.showsOwnError, which
+    utils/api.ts:74-75 uses to skip the toast for pages that render their own error. The same double
+    message was rendered on Home's next Shift and availability cards, on Notifications (from the
+    bell's query) and on Escalas dos ministérios.
+  - >-
+    Deep check: split list.load-error (server error, with the duplicate toast) from the new
+    list.load-offline (no connection: banner and nothing else), both rendered as the Volunteer of a
+    published Schedule. The Volunteer endpoints read only the caller's own Assignments and
+    Ministries; nothing found leaking across Churches or people. The other leaves were checked
+    against volunteers/components only, not rendered again.

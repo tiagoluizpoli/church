@@ -49,14 +49,23 @@ tree:
             The stage counts all read 0 and the page says "Nenhum Ciclo enviado aos seus
             Ministérios ainda."
           coverage: harness
-      - when: The list cannot be loaded
+      - when: The list fails with a server error
         leaf:
           id: browse-schedules.load-error
           outcome: >-
-            A message says the Schedules could not be loaded, with "Tentar novamente" to load
-            them again.
+            After three quiet retries the filters and counts go and a message says "Não foi possível
+            carregar as Escalas dos ministérios. Tente novamente." with "Tentar novamente"; the toast
+            "Algo deu errado. Tente novamente." shows too, with its own "Tentar novamente".
           coverage: not-compared
           reason: 'transient failure: the list fails to load'
+      - when: The server cannot be reached (no connection, or 502/503/504)
+        leaf:
+          id: browse-schedules.load-offline
+          outcome: >-
+            No error message: the filters stay, the list waits on its loading skeleton under "Sem
+            conexão com o servidor, reconectando…" and fills in once the server answers.
+          coverage: not-compared
+          reason: 'transient failure: the server cannot be reached'
       - when: Schedules exist for sent Cycles
         branches:
           - when: You are a ChurchAdmin
@@ -138,6 +147,11 @@ tree:
               outcome: >-
                 The row reads "Consultando (N/M confirmados)", counting confirmed availability
                 checks against those asked.
+              coverage: harness
+          - when: Availability was asked but nobody holds a request any more (everyone asked left)
+            leaf:
+              id: browse-schedules.row.asking-nobody
+              outcome: The row reads "Consultando (0/0 confirmados)".
               coverage: harness
           - when: Assignments are being made
             leaf:
@@ -263,5 +277,17 @@ notes:
     count). The list, its counts and rows were walked on a render as church-owner, ministry-admin
     and volunteer and matched the other leaves. Nothing added or removed.
   - >-
-    Possible bug: the row counts people ("affectedVolunteerCount") but says "alterações", while the
+    Possible bug (CONFIRMED on a render): the row counts people ("affectedVolunteerCount") but says "alterações", while the
     board's button says "Enviar atualizações (N pessoas)" for the same number.
+  - >-
+    Possible bug (CONFIRMED on a render): neither count has a singular. One person reads "Publicada
+    · 1 alterações não enviadas" on the row (pt-BR.json "schedules_unsent") and "Enviar atualizações
+    (1 pessoas)" on the board ("builder_send_updates").
+  - >-
+    Deep check: confirmed both suspects on a render (one Volunteer taken off two Shifts after
+    publishing: the row says "1 alterações", the board "1 pessoas"). Split load-error: only a server
+    error shows the message (with a second "Algo deu errado" toast); no connection keeps the
+    skeleton under the reconnecting banner (new load-offline). Added row.asking-nobody ("Consultando
+    (0/0 confirmados)", seen on a render). Leader scope, the Ministry filter and the stage counts
+    match apps/server (prepare-schedule-controller.ts, db-schedule-read-model.ts); nothing leaks
+    across Churches or Ministries.

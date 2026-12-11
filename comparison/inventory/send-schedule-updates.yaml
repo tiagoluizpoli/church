@@ -98,9 +98,25 @@ tree:
                 button stays so you can try again.
               coverage: not-compared
               reason: 'transient failure: the connection fails'
+          - when: The server answers with an error
+            leaf:
+              id: send-schedule-updates.server-error
+              outcome: >-
+                A message says "Algo deu errado. Tente novamente." (the server's own words, not the
+                "Não foi possível enviar…" line); the button stays so you can try again.
+              coverage: not-compared
+              reason: 'transient failure: the server fails while sending'
 notes:
   - >-
     There is no confirmation step before sending, and the button is disabled while a board
     change is still saving.
   - >-
     The cannot-open-the-board paths are the same as in assign-volunteers and are not repeated.
+  - >-
+    Deep check: rendered the pending button ("Enviar atualizações (1 pessoas)", see the singular bug
+    in browse-schedules), then a cut connection (the "Não foi possível enviar…" toast) and a 500
+    (the generic "Algo deu errado. Tente novamente." toast, since builderErrorMessage shows any
+    server message): added server-error. By code (cycle-builder.tsx:483-533), "Enviar atualizações"
+    also sits in "Mais ações" beside "Publicar escala" when part of the Schedule is still
+    unpublished. An Event added after publishing joins the published Schedule
+    (drizzle-planning-event.repository.ts:369-412), so its changes go out here too.

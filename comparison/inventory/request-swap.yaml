@@ -228,3 +228,9 @@ notes:
     Verification pass: moved church-owner from not-serving to the serving branch (the seed has Helena
     as a Volunteer in Projeção and Kids). Rendered an upcoming Shift's page with "Pedir troca" and a past
     one without it as the Kids leader; texts match.
+  - >-
+    Deep check: by code, the sheet shows the server's words only for a stale refusal (404/409) and
+    then closes; any other failure, server error or cut connection, keeps it open with "Não foi
+    possível enviar seu pedido. Tente novamente." (swap-request-sheet.tsx:21-27,57-62), so the
+    failure leaves are right. The reason is trimmed before the 10-character check. No leaf changed;
+    not rendered.

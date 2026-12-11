@@ -22,6 +22,14 @@ tree:
   - when: You belong to the Church (any role)
     personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
     branches:
+      - when: You belong to another Church too
+        personas: [church-owner, ministry-admin, member]
+        leaf:
+          id: notifications.other-church
+          outcome: >-
+            The bell, its count and the page hold only the Active Church's notifications; the other
+            Church's show after switching to it.
+          coverage: harness
       - when: You open the bell
         branches:
           - when: Nothing is unread
@@ -124,12 +132,22 @@ tree:
                       coverage: harness
       - when: You open the Notifications page
         branches:
-          - when: It cannot be loaded
+          - when: It fails with a server error
             leaf:
               id: notifications.page.load-error
-              outcome: '"Não foi possível carregar as suas notificações." with a retry button.'
+              outcome: >-
+                "Não foi possível carregar as suas notificações." with a retry button under the filters; the
+                bell's own read fails too and adds the toast "Algo deu errado. Tente novamente.".
               coverage: not-compared
               reason: 'transient failure: the page fails to load'
+          - when: The server cannot be reached
+            leaf:
+              id: notifications.page.load-offline
+              outcome: >-
+                The filters show with nothing under them, under "Sem conexão com o servidor, reconectando…";
+                no error message.
+              coverage: not-compared
+              reason: 'transient failure: the server cannot be reached'
           - when: You have no notifications at all
             leaf:
               id: notifications.page.empty
@@ -209,3 +227,10 @@ notes:
     Verification pass: changed page.filtered to say a phone keeps Tipo, Ministério and Período behind a
     "Filtros" button. Rendered the page and the bell panel as the volunteer, and the empty page and the
     all-read bell drawer ("O que você ainda não leu." · "Tudo lido") on a phone as the member; texts match.
+  - >-
+    Deep check: added other-church (the list, count and read-all are scoped to the Active Church:
+    notification-controller.ts:105-106,129-130,155-156,177-178;
+    drizzle-notification.repository.ts:63-66) and page.load-offline, and corrected page.load-error,
+    both rendered: the page itself skips the global toast (use-notification-inbox.ts:126) but the
+    bell's unread query (use-unread-notifications.ts:37) does not, so a server error still shows
+    "Algo deu errado" (see the my-schedule bug). Not rendered on a phone.

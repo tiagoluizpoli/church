@@ -223,3 +223,11 @@ notes:
   - "Opening the page as a Volunteer, Church Member or no-leader shows an inline “no access” message rather than sending you to Home or the no-access page (only Montar escala redirects). Confirm this is intended."
   - "A Shift with no people needed can only come from opting in with no Usual setup entry (or from Send's seeding); the editor itself never saves an empty Shift."
   - "Whether a block included after publishing becomes part of the published Schedule (and reaches Volunteers through “Enviar atualizações”) was not traced here; it belongs to publish/send-updates."
+  - >-
+    Deep check: the open question in the last note is settled by code: an Event added after
+    publishing joins the published Schedule (drizzle-planning-event.repository.ts:369-412), so
+    blocks included there are assigned like any other and reach Volunteers at once (first placement)
+    or through "Enviar atualizações". load-failed shows its message only after a server error; with
+    no connection the page waits under "Sem conexão com o servidor, reconectando…" (shared query
+    policy, utils/api.ts:38, outage.ts:14-23; the same split was rendered on the Schedules list). No
+    leaf changed; not rendered.

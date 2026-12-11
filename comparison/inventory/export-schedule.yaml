@@ -42,6 +42,27 @@ tree:
           id: export-schedule.duplicate-names
           outcome: A notice "Dois voluntários com o mesmo nome" lists them, so the leader can tell them apart.
           coverage: harness
+      - when: An Event or time block in the chosen dates was cancelled
+        branches:
+          - when: It is still shown to Volunteers
+            leaf:
+              id: export-schedule.cancelled.shown
+              outcome: >-
+                A cancelled Event stays in the files marked "Não haverá culto"; a cancelled time block
+                reads "Cancelado". Nobody is listed there.
+              coverage: harness
+          - when: An admin hid it
+            leaf:
+              id: export-schedule.cancelled.hidden
+              outcome: It is left out of the preview and the files.
+              coverage: harness
+      - when: Every place in a part has the same Role or Sector
+        leaf:
+          id: export-schedule.single-role-sector
+          outcome: >-
+            The part says "Todos servem como <Role>", "Todos servem em <Sector>" or both together, and stops
+            naming that Role or Sector on each row.
+          coverage: harness
       - when: You choose the dates ("Datas")
         branches:
           - when: Today is inside the Cycle and you choose "De hoje em diante"
@@ -197,3 +218,10 @@ notes:
   - The server refuses an export for a Ministry with no Schedule in the Cycle ("EXPORT_SCHEDULE_NOT_FOUND"); I found no screen path that reaches it, since the board itself needs the Schedule. Confirm whether a leaf is wanted.
   - '"Separar" offers Função only when the Ministry has more than one Role, and Grupo only with Event groups; I folded that into the split leaves rather than separate leaves.'
   - Chosen dates with no Events in them render what the server returns; I did not find a distinct empty message, so no leaf.
+  - >-
+    Deep check: added cancelled.shown, cancelled.hidden and single-role-sector from the code
+    (drizzle-schedule-export.repository.ts:99-103,162 keeps shown cancelled blocks and drops hidden
+    ones; schedule-export-render.ts:85-115 and the Typst templates draw "Não haverá culto" and
+    "Todos servem como…"). Not rendered. Copy for the owner: "Não haverá culto" is printed for any
+    cancelled Event, also one that is not a worship service (a Kids meeting, a course). The export
+    endpoints are behind the same Ministry authority as the board; nothing else changed.

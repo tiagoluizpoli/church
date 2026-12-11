@@ -69,7 +69,8 @@ tree:
                   outcome: >-
                     You join the Ministry and land on Home with the message "Você entrou em
                     {Ministério}".
-                  coverage: harness
+                  coverage: not-compared
+                  reason: 'a Ministry-only invitation cannot be minted (paired-only, ADR-0019); seed has none'
               - when: It is a whole offer (Church and Ministries), and it works
                 leaf:
                   id: ministry-invitation.accept.whole-offer

@@ -72,21 +72,24 @@ tree:
               outcome: >-
                 You land on "Sem acesso à Igreja" saying "Você não tem mais acesso a {Igreja}. Seu
                 acesso à Igreja foi removido."
-              coverage: harness
+              coverage: not-compared
+              reason: 'no screen or API removes a Church Membership; only a database write builds it'
           - when: You belong to exactly one other Church
             leaf:
               id: open-app-entry.removed.one-other
               outcome: >-
                 You land on Home of your other Church, which becomes active, with the same "Você não
                 tem mais acesso a {Igreja}" notice on top.
-              coverage: harness
+              coverage: not-compared
+              reason: 'no screen or API removes a Church Membership; only a database write builds it'
           - when: You belong to two or more other Churches
             leaf:
               id: open-app-entry.removed.several-others
               outcome: >-
                 You land in the Church lobby with the "Você não tem mais acesso a {Igreja}" notice
                 above the list.
-              coverage: harness
+              coverage: not-compared
+              reason: 'no API removes a Church Membership and the seed has two Churches only'
       - when: You open an app address that does not exist
         leaf:
           id: open-app-entry.signed-in.unknown-page

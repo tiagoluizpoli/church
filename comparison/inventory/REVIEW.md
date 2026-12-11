@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 823 need a harness journey · 268 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 818 need a harness journey · 273 not compared**
 
 ## Who is who
 
@@ -32,10 +32,10 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 
 | Journey | Area | Paths | E2E | Harness | Not compared |
 |---|---|---|---|---|---|
-| [Review and accept a Ministry invitation](#ministry-invitation) | Getting in | 20 | 4 | 7 | 9 |
-| [Open the app](#open-app-entry) | Getting in | 11 | 3 | 8 | 0 |
+| [Review and accept a Ministry invitation](#ministry-invitation) | Getting in | 20 | 4 | 6 | 10 |
+| [Open the app](#open-app-entry) | Getting in | 11 | 3 | 5 | 3 |
 | [Recover a forgotten password](#recover-password) | Getting in | 12 | 0 | 9 | 3 |
-| [Join a Church from an invitation link](#redeem-church-invitation) | Getting in | 26 | 5 | 9 | 12 |
+| [Join a Church from an invitation link](#redeem-church-invitation) | Getting in | 26 | 5 | 8 | 13 |
 | [Review and accept a Church invitation while signed in](#review-church-invitation) | Getting in | 16 | 2 | 6 | 8 |
 | [Choose a Church in the Church lobby](#select-church) | Getting in | 8 | 1 | 3 | 4 |
 | [Sign in](#sign-in) | Getting in | 13 | 3 | 9 | 1 |
@@ -131,7 +131,7 @@ Screens: `/app/invitations/ministry/$invitationId`
   - If it is waiting for you (Church, Church access, then per Ministry its access, Roles, who invited and when it expires):
     - If you tap "Aceitar":
       - If it is an invitation to a Ministry of a Church you already belong to, and it works → You join the Ministry and land on Home with the message "Você entrou em {Ministério}".
-        <br>`ministry-invitation.accept.ministry-only` · needs a harness journey
+        <br>`ministry-invitation.accept.ministry-only` · not compared: a Ministry-only invitation cannot be minted (paired-only, ADR-0019); seed has none
       - If it is a whole offer (Church and Ministries), and it works → You join the Church and every listed Ministry in one go and land on that Church's Home, now your Active Church, with "Você entrou em {Ministério}".
         <br>`ministry-invitation.accept.whole-offer` · needs a harness journey
       - If the offer changed after you opened the page (for example the Church access was raised) → Nothing is granted; "Este convite mudou" shows above the refreshed offer, and "Aceitar" then accepts the new offer and lands you on that Church's Home.
@@ -196,11 +196,11 @@ Screens: `/`, `/app`, `/app/no-access`, `/login`
     <br>`open-app-entry.signed-in.no-church` · needs a harness journey
   - If your access to the Church you were in was removed since your last visit:
     - If you belong to no other Church → You land on "Sem acesso à Igreja" saying "Você não tem mais acesso a {Igreja}. Seu acesso à Igreja foi removido."
-      <br>`open-app-entry.removed.no-other` · needs a harness journey
+      <br>`open-app-entry.removed.no-other` · not compared: no screen or API removes a Church Membership; only a database write builds it
     - If you belong to exactly one other Church → You land on Home of your other Church, which becomes active, with the same "Você não tem mais acesso a {Igreja}" notice on top.
-      <br>`open-app-entry.removed.one-other` · needs a harness journey
+      <br>`open-app-entry.removed.one-other` · not compared: no screen or API removes a Church Membership; only a database write builds it
     - If you belong to two or more other Churches → You land in the Church lobby with the "Você não tem mais acesso a {Igreja}" notice above the list.
-      <br>`open-app-entry.removed.several-others` · needs a harness journey
+      <br>`open-app-entry.removed.several-others` · not compared: no API removes a Church Membership and the seed has two Churches only
   - If you open an app address that does not exist → You see "Esta página não existe" with "Ir para o início".
     <br>`open-app-entry.signed-in.unknown-page` · needs a harness journey
 
@@ -316,7 +316,7 @@ Screens: `/invitations/church/$invitationId`
       - If something failed for a moment → "Algo deu errado" shows with "Tente novamente"; nothing was created, so sending again is safe.
         <br>`redeem-church-invitation.join.retryable` · not compared: transient failure: joining fails for a moment ("Algo deu errado")
       - If you join and the invitation is for the Church only as "Membro" → Your login is created, you become a Church Member and land on Home with that Church active.
-        <br>`redeem-church-invitation.join.member` · needs a harness journey
+        <br>`redeem-church-invitation.join.member` · not compared: no API mints a Church-only Membro invitation and the seed has no pending one
       - If you join and the invitation is for the Church only as "Administrador" (for example the first ChurchAdmin of a newly set-up Church, from the printed link) → Your login is created, you become a ChurchAdmin and land on Home with that Church active, as its only Church.
         <br>`redeem-church-invitation.join.admin` · checked by E2E: `tests/identity/first-admin-onboarding.spec.ts` › “J0→J1 — the first ChurchAdmin joins a provisioned Church › opens the printed link, verifies a code, joins and lands on Home with the Church active”
       - If you join and the invitation also brings Ministries → Your login is created, you become a Church Member and a Volunteer (or leader) of each Ministry with the offered Roles, and land on Home with that Church active.

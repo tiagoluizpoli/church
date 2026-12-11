@@ -1384,7 +1384,7 @@
   "availability_detail_published_retry": "Alguns turnos foram publicados. Revise as alterações restantes e tente novamente.",
   "availability_list_empty": "Nada para responder agora. Seu líder vai avisar você.",
   "availability_list_loading": "Carregando consultas de disponibilidade…",
-  "availability_list_error": "Não foi possível carregar as consultas de disponibilidade. Verifique sua conexão.",
+  "availability_list_error": "Não foi possível carregar as consultas de disponibilidade. O problema é do nosso lado; tente novamente.",
   "availability_list_answer_by": "Responda até {date}",
   "availability_list_description": "Conte ao seu líder em quais datas você pode servir.",
   "availability_list_due_today": "Responda hoje",

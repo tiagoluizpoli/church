@@ -1384,7 +1384,7 @@
   "availability_detail_published_retry": "Some Shifts were published. Review your remaining changes and try again.",
   "availability_list_empty": "Nothing to answer right now. Your leader will let you know.",
   "availability_list_loading": "Loading availability checks…",
-  "availability_list_error": "Could not load availability checks. Check your connection.",
+  "availability_list_error": "Could not load availability checks. The problem is on our side; try again.",
   "availability_list_answer_by": "Answer by {date}",
   "availability_list_description": "Tell your leader which dates you can serve.",
   "availability_list_due_today": "Answer today",

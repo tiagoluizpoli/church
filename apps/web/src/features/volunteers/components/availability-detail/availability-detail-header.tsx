@@ -27,7 +27,7 @@ export function AvailabilityDetailHeader({
   answer,
 }: AvailabilityDetailHeaderProps) {
   const { churchTimezone } = useTimezone();
-  const { check, confirmed, allPublished } = answer;
+  const { check, confirmed, allPublished, canEdit } = answer;
   const daysLeft = check.answerBy
     ? calendarDaysBetween({
         start: today({ instant: now(), timeZone: churchTimezone }),
@@ -40,12 +40,14 @@ export function AvailabilityDetailHeader({
     ? m.availability_detail_read_only()
     : allPublished
       ? m.availability_detail_help_locked()
-      : [
-          m.availability_detail_help_covers(),
-          overdue ? m.availability_detail_overdue_hint() : null,
-        ]
-          .filter(Boolean)
-          .join(' ');
+      : !canEdit
+        ? m.availability_detail_nothing_open()
+        : [
+            m.availability_detail_help_covers(),
+            overdue ? m.availability_detail_overdue_hint() : null,
+          ]
+            .filter(Boolean)
+            .join(' ');
 
   return (
     <WorkspaceIntroPanel

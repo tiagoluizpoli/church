@@ -2064,6 +2064,7 @@
   "availability_detail_published_day": "Schedule published",
   "availability_detail_send_error": "Could not send. Your marks are kept; try again.",
   "availability_detail_help_locked": "Shifts with a lock are already on the published schedule and can't change here.",
+  "availability_detail_nothing_open": "There are no Shifts left to answer in this request.",
   "availability_detail_published_days": "Already published ({count} days)",
   "availability_detail_published_days_one": "Already published (1 day)",
   "my_schedule_column_role_ministry": "Role · Sector · Ministry",

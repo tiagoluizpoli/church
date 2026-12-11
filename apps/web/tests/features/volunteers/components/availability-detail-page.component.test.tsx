@@ -70,9 +70,7 @@ function toDetail(check: FlatCheck | undefined): GetAvailabilityCheck200 {
     });
     const { openSpot = false, ...apiShift } = shift;
     const answerable =
-      !check.readOnly &&
-      !ended(shift) &&
-      (!shift.published || (check.state === 'pending' && openSpot));
+      !check.readOnly && !ended(shift) && (!shift.published || openSpot);
     byDay.set(date, [...(byDay.get(date) ?? []), { ...apiShift, answerable }]);
   }
   const days = [...byDay.entries()]
@@ -266,6 +264,25 @@ describe('Availability check page', () => {
     );
     expect(days).toHaveTextContent('Dias disponíveis1/2');
     expect(available).toHaveTextContent('Turnos disponíveis1/3');
+  });
+
+  it('says nothing is left to answer once every Shift has ended', async () => {
+    setTestClock({ instant: parseInstant({ value: '2026-10-06T12:00:00Z' }) });
+    api.getAvailabilityCheck.mockResolvedValue(CHECK);
+    renderPage();
+    await screen.findByText('Kids · Outubro 2026');
+    expect(
+      screen.getByText(m.availability_detail_nothing_open()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.availability_detail_help_covers(), { exact: false }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(m.availability_detail_overdue_hint(), {
+        exact: false,
+      }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
   it('shows a past day as its answers only, without switches or a place in the counts', async () => {

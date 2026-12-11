@@ -2064,6 +2064,7 @@
   "availability_detail_published_day": "Escala publicada",
   "availability_detail_send_error": "Não foi possível enviar. Suas marcações foram mantidas; tente de novo.",
   "availability_detail_help_locked": "Turnos com cadeado já estão na escala publicada e não mudam por aqui.",
+  "availability_detail_nothing_open": "Não há mais turnos para responder nesta consulta.",
   "availability_detail_published_days": "Já publicados ({count} dias)",
   "availability_detail_published_days_one": "Já publicado (1 dia)",
   "my_schedule_column_role_ministry": "Função · Setor · Ministério",

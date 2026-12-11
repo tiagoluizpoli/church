@@ -6,7 +6,7 @@ summary: >-
   shown before a Church is open.
 routes: [/app, /app/select-church, /app/no-access, /app/invitations/church/$invitationId/review, /app/invitations/ministry/$invitationId]
 tree:
-  - when: You open the account menu (your initials at the top) inside a Church and choose "Sair"
+  - when: You open the account menu (your initials at the top; on a phone under "Conta" in "Abrir menu") inside a Church and choose "Sair"
     personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
     leaf:
       id: sign-out.account-menu
@@ -45,3 +45,6 @@ notes:
   - >-
     sign-out.server-unreachable comes from the code (nothing handles a failed sign-out, no message is
     shown). Owner to confirm whether a message is wanted.
+  - >-
+    Verification pass: changed sign-out.account-menu's branch to name the phone path ("Conta" in
+    "Abrir menu"). Nothing added or removed.

@@ -35,7 +35,7 @@ tree:
             spec: tests/identity/route-protection.spec.ts
             test: "#66 — route protection and deep-link return › already signed in › an authenticated visitor to sign-in is redirected onward"
       - when: You open the site address or the app and belong to one Church
-        personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+        personas: [church-admin, leader, volunteer]
         leaf:
           id: open-app-entry.signed-in.one-church
           outcome: You land on Home in your Church.
@@ -43,6 +43,7 @@ tree:
             spec: tests/identity/route-protection.spec.ts
             test: "#66 — route protection and deep-link return › already signed in › the root route sends a signed-in visitor to Home"
       - when: You open the app and belong to two or more Churches
+        personas: [church-owner, ministry-admin, member]
         branches:
           - when: You already chose a Church since signing in
             leaf:
@@ -96,3 +97,8 @@ notes:
     over; that path is in app-shell-resilience.
   - >-
     A removed-access notice is shown once: the next visit no longer mentions the removed Church.
+  - >-
+    Verification pass: changed personas only. The seed gives church-owner (Helena),
+    ministry-admin (Natália) and member (Vitória) two Churches each, so signed-in.one-church now
+    lists church-admin, leader and volunteer, and the two-or-more branch lists the other three
+    (checked in the seed database and on a render). No leaf added or removed.

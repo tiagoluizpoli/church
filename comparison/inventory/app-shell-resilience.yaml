@@ -66,6 +66,23 @@ tree:
             página assim que o servidor voltar.", then opens the page you asked for when the server
             answers.
           coverage: harness
+  - when: The server answers with an error while a page loads its data (not an outage)
+    leaf:
+      id: app-shell-resilience.request-failed.toast
+      outcome: >-
+        After up to three quiet retries a toast shows the server's message, or "Algo deu errado. Tente
+        novamente." with "Código de referência: {código}" for an unexpected server error, and
+        "Tentar novamente", which loads every failed part again. Pages that show their own error
+        (and "not found" or conflict answers) show no toast.
+      coverage: harness
+  - when: Your session ends while you use the app (signed out on another tab, password changed elsewhere)
+    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer, no-church]
+    leaf:
+      id: app-shell-resilience.session-expired
+      outcome: >-
+        The next thing the page loads sends you to the sign-in page, which remembers the page and
+        brings you back to it after you sign in.
+      coverage: harness
   - when: Your device goes offline while My schedule is open
     personas: [volunteer, leader]
     leaf:
@@ -99,3 +116,8 @@ notes:
   - >-
     The "Modo offline" banner exists only on My schedule (owned by the serving area); it is listed
     here because the brief asked for it. Owner may move it.
+  - >-
+    Verification pass: added request-failed.toast (the app-wide failed-request toast with
+    "Tentar novamente" and the reference code) and session-expired (a 401 sends you to sign in
+    and back), both from apps/web/src/utils/api.ts. The menu, theme and breadcrumbs went to the
+    new journey app-navigation. Nothing changed or removed.

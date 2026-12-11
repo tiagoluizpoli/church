@@ -10,7 +10,7 @@ tree:
     personas: [signed-out, no-church]
     leaf:
       id: change-church-access.not-signed-in-or-no-church
-      outcome: "Signed out: sent to sign in and back. No Church: sent to the no-access page."
+      outcome: "Signed out: sent to sign in and back (with several Churches, to the lobby and then Home). No Church: sent to the no-access page."
       coverage: harness
   - when: "You are a Volunteer or a plain Church Member"
     personas: [volunteer, leader, member]
@@ -92,3 +92,7 @@ tree:
           id: change-church-access.failed
           outcome: "“Não foi possível alterar o acesso à Igreja. Tente novamente.” shows."
           coverage: harness
+notes:
+  - >-
+    Verification pass: changed not-signed-in-or-no-church (several Churches land on Home after
+    the lobby). The self last-admin path was checked on a render. Nothing added or removed.

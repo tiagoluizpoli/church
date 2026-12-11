@@ -7,12 +7,13 @@ summary: >-
 routes: [/app, /app/switch-church-confirm]
 tree:
   - when: You belong to only one Church
-    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+    personas: [church-admin, leader, volunteer]
     leaf:
       id: switch-church.one-church
       outcome: The sidebar shows your Church's name with no "Trocar de igreja" menu.
       coverage: harness
-  - when: You open "Trocar de igreja" in the sidebar and pick from "Suas igrejas"
+  - when: You open "Trocar de igreja" in the sidebar (on a phone, the Church name at the top) and pick from "Suas igrejas"
+    personas: [church-owner, ministry-admin, member]
     branches:
       - when: You pick the Church you are in
         leaf:
@@ -130,3 +131,8 @@ notes:
   - >-
     The #945 E2E test also switches Church through the menu from Home but only checks the Active
     Church on the server, not where the page lands, so it is not counted for switch-church.menu.same-page.
+  - >-
+    Verification pass: changed personas: one-church now lists church-admin, leader and
+    volunteer; the menu branch lists church-owner, ministry-admin and member (two Churches each
+    in the seed). The menu branch also names the phone path (the Church name at the top). No
+    leaf added or removed.

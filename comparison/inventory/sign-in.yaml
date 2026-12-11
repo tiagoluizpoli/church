@@ -47,12 +47,13 @@ tree:
       - when: You opened the sign-in page yourself (no page to return to)
         branches:
           - when: You belong to one Church
-            personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+            personas: [church-admin, leader, volunteer]
             leaf:
               id: sign-in.direct.one-church
               outcome: You land on Home inside your Church, which becomes your Active Church.
               coverage: harness
           - when: You belong to two or more Churches
+            personas: [church-owner, ministry-admin, member]
             leaf:
               id: sign-in.direct.several-churches
               outcome: >-
@@ -78,6 +79,7 @@ tree:
                 spec: tests/identity/route-protection.spec.ts
                 test: "#66 — route protection and deep-link return › signed out › an unauthenticated deep link to a scheduling page returns to that exact page after sign-in"
           - when: The page is inside a Church and you belong to two or more Churches
+            personas: [church-owner, ministry-admin, member]
             leaf:
               id: sign-in.return.several-churches
               outcome: >-
@@ -116,3 +118,8 @@ notes:
   - >-
     sign-in.return.several-churches: the Church lobby is not handed the remembered page, so after
     choosing a Church the person lands on Home. Owner to confirm this is intended.
+  - >-
+    Verification pass: changed personas on direct.one-church (church-admin, leader, volunteer),
+    direct.several-churches and return.several-churches (church-owner, ministry-admin, member);
+    return.several-churches was walked on a render (deep link to /app/people, sign in, lobby,
+    Home). No leaf added or removed.

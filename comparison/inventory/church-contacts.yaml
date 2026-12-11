@@ -52,7 +52,7 @@ tree:
           - when: "You press “Tornar público” in “Tornar este contato público?”"
             leaf:
               id: church-contacts.made-public
-              outcome: "The contact turns public; after saving it shows on the public page under its group and counts under “Visíveis ao público”."
+              outcome: "The dialog warned “Qualquer visitante da página pública verá {contato}. É um dado pessoal (LGPD): confirme só se a pessoa concordou.”; the contact turns public, and after saving it shows on the public page under its group and counts under “Visíveis ao público”."
               coverage: harness
           - when: "You press “Manter privado”"
             leaf:
@@ -117,3 +117,6 @@ notes:
   - "A group holding only private contacts shows “Nenhum contato público neste grupo.” in the preview and does not show on the public page."
   - "More than 50 contacts would be refused by the server with “Valor inválido.”; the screen has no limit of its own. Not listed as a leaf; confirm whether it matters."
   - "Whether the phone type (Celular/Fixo) must match the number is not checked by the server; only validity in Brazil is."
+  - >-
+    Verification pass: changed church-contacts.made-public to quote the LGPD warning of "Tornar
+    este contato público?". Nothing added or removed.

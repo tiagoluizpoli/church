@@ -135,6 +135,19 @@ describe('the forgot-password route', () => {
     ).toBeEnabled();
   });
 
+  it('sends a signed-in visitor on into the app, as Login does', async () => {
+    getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
+
+    const { router } = renderRecovery('/forgot-password');
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/app/),
+    );
+    expect(
+      screen.queryByLabelText(m.password_recovery_email_label()),
+    ).not.toBeInTheDocument();
+  });
+
   it('refuses an invalid email without calling the server', async () => {
     renderRecovery('/forgot-password');
 
@@ -181,6 +194,17 @@ describe('the reset-password route', () => {
     expect(
       await screen.findByText(m.password_recovery_password_changed()),
     ).toBeVisible();
+  });
+
+  it('keeps the e-mailed reset form for a signed-in visitor', async () => {
+    getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
+
+    const { router } = renderRecovery('/reset-password?token=abc');
+
+    expect(
+      await screen.findByLabelText(m.password_recovery_new_password_label()),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe('/reset-password');
   });
 
   it('enforces the eight character minimum in the form', async () => {

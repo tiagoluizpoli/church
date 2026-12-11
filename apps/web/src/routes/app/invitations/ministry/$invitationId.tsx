@@ -211,13 +211,19 @@ function MinistryInvitationContent({
     // A user action after accept: covers the already-member split, where the server leaves the Active Church alone; idempotent otherwise.
     const continueToDestination = (): Promise<void> =>
       continueToChurch({ churchId: split.destinationChurchId });
+    // The transfer also grants the Ministry: announce it as a plain accept does.
+    const continueAfterTransfer = (): Promise<void> =>
+      continueToChurch({
+        churchId: split.destinationChurchId,
+        homeNotice: { joinedMinistry: status.ministryName },
+      });
     return (
       <VolunteerTransferFlow
         invitationId={invitationId}
         sourceChurchName={split.sourceChurchName}
         destinationChurchName={split.destinationChurchName}
         onContinueAsMember={continueToDestination}
-        onTransferred={continueToDestination}
+        onTransferred={continueAfterTransfer}
       />
     );
   }

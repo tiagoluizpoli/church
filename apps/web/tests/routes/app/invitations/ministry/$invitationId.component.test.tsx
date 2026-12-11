@@ -671,7 +671,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     return { router, user };
   }
 
-  it('after the transfer commits, continues to Home with the destination Church active', async () => {
+  it('after the transfer commits, continues to Home with the destination Church active and the joined Ministry announced', async () => {
     getVolunteerTransferPreview.mockResolvedValue({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
@@ -714,6 +714,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ joinedMinistry: 'Care' });
   });
 
   it('continuing as a member continues to Home with the destination Church active', async () => {
@@ -731,6 +732,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
+    expect(leaveHomeNotice).not.toHaveBeenCalled();
   });
 
   it('falls back to Home, selecting nothing, when an explicit Church is not among the caller options', async () => {

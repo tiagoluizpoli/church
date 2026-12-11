@@ -800,6 +800,45 @@ describe('development seed recipe', () => {
     ]);
   });
 
+  it('gives Igreja Semente a second ChurchAdmin who did not redeem its provisioning invitation', async () => {
+    const admins = await testDb
+      .select({ email: user.email })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(
+        and(
+          eq(member.organizationId, seeded.church.id),
+          eq(member.role, 'admin'),
+        ),
+      )
+      .orderBy(asc(user.email));
+    expect(admins).toEqual([
+      { email: 'helena.duarte@igreja-semente.test' },
+      { email: 'silvia.tavares@igreja-semente.test' },
+    ]);
+
+    const silviaInvitations = await testDb
+      .select({ value: count() })
+      .from(invitation)
+      .where(eq(invitation.email, 'silvia.tavares@igreja-semente.test'));
+    expect(silviaInvitations[0]?.value).toBe(0);
+  });
+
+  it('keeps a signed-in User who belongs to no Church', async () => {
+    const churchless = await testDb.execute<{
+      email: string;
+      memberships: number;
+      volunteers: number;
+    }>(sql`
+      select u.email,
+        (select count(*)::int from ${member} cm where cm.user_id = u.id) as memberships,
+        (select count(*)::int from ${volunteer} v where v.user_id = u.id) as volunteers
+      from ${user} u where u.email = 'lucia.fontes@exemplo.test'`);
+    expect(churchless.rows).toEqual([
+      { email: 'lucia.fontes@exemplo.test', memberships: 0, volunteers: 0 },
+    ]);
+  });
+
   it('keeps every Church-scoped row inside its own Church', async () => {
     expect(
       await queryCount({

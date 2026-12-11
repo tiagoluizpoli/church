@@ -11,6 +11,7 @@ import type {
   ChurchDirectoryBlueprint,
   KeyPersona,
   MultiChurchMembershipGroup,
+  Person,
 } from './directory/types';
 import {
   type GatheringsBlueprint,
@@ -171,6 +172,10 @@ export interface DevelopmentBlueprint {
   invitations: InvitationsBlueprint;
   /** The primary Church's Membros and member-inbox states outside the schedules. */
   ministryStates: MinistryStatesBlueprint;
+  /** A second ChurchAdmin of the primary Church: not its Owner, who redeemed the provisioning invitation. */
+  secondPrimaryAdmin: Person;
+  /** A User who signs in but holds no Church Membership. */
+  withoutChurch: Person;
 }
 
 /** The scenario `db:reseed:dev` loads. */
@@ -183,8 +188,18 @@ export const DEVELOPMENT_BLUEPRINT: DevelopmentBlueprint = {
   history: IGREJA_SEMENTE_HISTORY,
   invitations: IGREJA_SEMENTE_INVITATIONS,
   ministryStates: IGREJA_SEMENTE_MINISTRY_STATES,
+  secondPrimaryAdmin: {
+    name: 'Sílvia Tavares',
+    email: 'silvia.tavares@igreja-semente.test',
+  },
+  withoutChurch: { name: 'Lúcia Fontes', email: 'lucia.fontes@exemplo.test' },
   keyPersonas: [
     { label: 'ChurchAdmin', email: 'helena.duarte@igreja-semente.test' },
+    {
+      label: 'Second ChurchAdmin',
+      email: 'silvia.tavares@igreja-semente.test',
+    },
+    { label: 'No Church', email: 'lucia.fontes@exemplo.test' },
     { label: 'Kids leader', email: 'natalia.viana@igreja-semente.test' },
     { label: 'Kids leader', email: 'otavio.guimaraes@igreja-semente.test' },
     { label: 'Kids Líder', email: 'patricia.cardoso@igreja-semente.test' },

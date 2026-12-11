@@ -767,6 +767,7 @@
   "sectors_archive_and_create_confirm": "Archive and add new",
   "sectors_archiving": "Archiving…",
   "sectors_archived_toast": "Sector archived",
+  "sectors_archive_failed": "Couldn't archive the Sector. Try again.",
   "sectors_close": "Close",
   "sectors_opens_new_tab": "(opens in a new tab)",
   "prepare_cycle_picker_title": "Choose a Ministry to prepare",

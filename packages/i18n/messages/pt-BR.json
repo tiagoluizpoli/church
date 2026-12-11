@@ -767,6 +767,7 @@
   "sectors_archive_and_create_confirm": "Arquivar e adicionar novo",
   "sectors_archiving": "Arquivando…",
   "sectors_archived_toast": "Setor arquivado",
+  "sectors_archive_failed": "Não foi possível arquivar o setor. Tente novamente.",
   "sectors_close": "Fechar",
   "sectors_opens_new_tab": "(abre em uma nova aba)",
   "prepare_cycle_picker_title": "Escolha um ministério para preparar",

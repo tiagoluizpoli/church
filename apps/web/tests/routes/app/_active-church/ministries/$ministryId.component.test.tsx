@@ -1819,6 +1819,27 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     ).toBeVisible();
   });
 
+  it('says the person could not be added when the server fails, not its generic message', async () => {
+    asAdmin();
+    addMinistryMember.mockRejectedValue(
+      refusal(500, { error: 'INTERNAL', message: 'Algo deu errado.' }),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Baixo' }));
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Carla' }),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(m.ministry_add_member_failed()),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Algo deu errado.')).toBeNull();
+  });
+
   it("shows the server's refusal in the dialog and keeps it open", async () => {
     asAdmin();
     addMinistryMember.mockRejectedValue(

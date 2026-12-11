@@ -281,11 +281,16 @@ function ArchiveSectorDialog({
       toast.success(m.sectors_archived_toast());
       onArchived();
     } catch (error) {
-      const body = isAxiosError<ArchiveSector409>(error)
-        ? error.response?.data
+      const response = isAxiosError<ArchiveSector409>(error)
+        ? error.response
         : undefined;
+      const refusedByRule =
+        response && response.status >= 400 && response.status < 500;
       setRefused({
-        message: body?.message ?? m.ministries_save_failed(),
+        message:
+          (refusedByRule && response.data?.message) ||
+          m.sectors_archive_failed(),
+        retryable: !refusedByRule,
         blockers: archiveBlockersOf({ error }) ?? [],
       });
     } finally {
@@ -324,7 +329,7 @@ function ArchiveSectorDialog({
           )
         ) : null}
         <AlertDialogFooter>
-          {refused ? (
+          {refused && !refused.retryable ? (
             <Button type="button" variant="outline" onClick={onClose}>
               {m.sectors_close()}
             </Button>

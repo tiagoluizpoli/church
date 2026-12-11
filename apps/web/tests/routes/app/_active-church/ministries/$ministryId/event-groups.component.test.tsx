@@ -356,6 +356,46 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     );
   });
 
+  it('saves a split with every group emptied as one plain list, asking first', async () => {
+    renderTab();
+    await groupNames();
+    for (const [template, group] of [
+      [SUNDAY, 'Domingos'],
+      [SUPPER, 'Domingos'],
+      [WEDNESDAY, 'Quartas'],
+    ] as const) {
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: m.event_groups_remove_template({
+            template: template.name,
+            group,
+          }),
+        }),
+      );
+    }
+    await save();
+
+    const confirm = await screen.findByRole('alertdialog', {
+      name: m.event_groups_clear_title(),
+    });
+    expect(saveEventGroups).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(confirm).getByRole('button', {
+        name: m.event_groups_clear_confirm(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(saveEventGroups).toHaveBeenCalledExactlyOnceWith(MINISTRY_ID, {
+        groups: [],
+        catchAllName: null,
+      }),
+    );
+    expect(
+      await screen.findByRole('radio', { name: m.event_groups_mode_single() }),
+    ).toBeChecked();
+  });
+
   it('asks for a name before saving a nameless group', async () => {
     renderTab();
     await groupNames();

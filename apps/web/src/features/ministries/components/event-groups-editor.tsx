@@ -146,6 +146,11 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
       setCatchAllName(saved.catchAllName ?? '');
     }
   }
+  // A split whose groups are all empty saves as one plain list.
+  const savedAs: Mode =
+    mode === 'split' && groups.every((group) => group.templateIds.length === 0)
+      ? 'single'
+      : mode;
   const templateById = new Map(
     saved.templates.map((template) => [template.id, template]),
   );
@@ -154,7 +159,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
     mutationFn: () =>
       adminApi.saveEventGroups(ministryId, {
         groups:
-          mode === 'single'
+          savedAs === 'single'
             ? []
             : groups.map((group) => ({
                 name: group.name.trim(),
@@ -163,6 +168,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
         catchAllName: catchAllName.trim() || null,
       }),
     onSuccess: (data) => {
+      setMode(savedMode(data));
       queryClient.setQueryData(
         eventGroupsQueryKey({ churchId, ministryId }),
         data,
@@ -225,11 +231,11 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
 
   function submit() {
     const unnamed =
-      mode === 'split' && groups.some((group) => group.name.trim() === '');
+      savedAs === 'split' && groups.some((group) => group.name.trim() === '');
     setNameMissing(unnamed);
     if (unnamed) return;
     // Going back to one list deletes the saved groups: confirm it first.
-    if (mode === 'single' && saved.groups.length > 0) setConfirmClear(true);
+    if (savedAs === 'single' && saved.groups.length > 0) setConfirmClear(true);
     else save.mutate();
   }
 

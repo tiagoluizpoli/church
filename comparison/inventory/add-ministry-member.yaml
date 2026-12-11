@@ -25,7 +25,7 @@ tree:
       - when: "Everyone in the Church is already in this Ministry"
         leaf:
           id: add-ministry-member.everyone-here
-          outcome: "“Todo mundo da igreja já está em …” shows with “Quem ainda não é da igreja entra por convite.” and a “Convidar em Pessoas” link."
+          outcome: "“Todo mundo da igreja já está em …” shows with “Quem ainda não é da igreja entra por convite.” and a “Convidar em Pessoas” link to the People page."
           coverage: harness
       - when: "Your search finds nobody outside the Ministry"
         leaf:
@@ -36,6 +36,11 @@ tree:
         leaf:
           id: add-ministry-member.candidates-failed
           outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "More people are outside the Ministry than one page holds, and you press “Carregar mais”"
+        leaf:
+          id: add-ministry-member.candidates-more
+          outcome: "The next people are added below the ones already listed."
           coverage: harness
       - when: "The person you want volunteers in another Church"
         leaf:
@@ -56,6 +61,11 @@ tree:
                 leaf:
                   id: add-ministry-member.leader.role-required
                   outcome: "“Adicionar …” stays disabled with “Marque pelo menos uma função.”"
+                  coverage: harness
+              - when: "The Ministry has no Role yet"
+                leaf:
+                  id: add-ministry-member.leader.no-roles
+                  outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” shows and nobody can be added."
                   coverage: harness
           - when: "You are a Church admin"
             personas: [church-owner, church-admin]
@@ -104,6 +114,11 @@ tree:
                   id: add-ministry-member.admin.self
                   outcome: "“Você agora faz parte de ….” shows with “Ninguém recebe aviso.” and “Desfazer”; nobody is told."
                   coverage: harness
+          - when: "The Ministry's Roles cannot be loaded"
+            leaf:
+              id: add-ministry-member.roles-failed
+              outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” where the Roles go."
+              coverage: harness
           - when: "Someone else added them while the dialog was open"
             leaf:
               id: add-ministry-member.already-member
@@ -122,3 +137,4 @@ tree:
 notes:
   - "On a phone the picked person collapses to a card with “Trocar”; same outcomes."
   - "A Ministry leader's undo works the same as the admin's; the undo branches are listed once under the admin."
+  - "Verification pass: added candidates-more (“Carregar mais” in the people list), leader.no-roles (a leader adding to a Ministry with no Role) and roles-failed (the Roles cannot be loaded in the dialog); changed everyone-here to say the “Convidar em Pessoas” link opens the People page. Walked on a render as the Kids leader: list, search with no match, picking a person (fixed “Entra como voluntário.”, “Adicionar <first name>” disabled until a Role is ticked)."

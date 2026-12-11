@@ -101,7 +101,6 @@
   "apps/web/src/shared/components/timezone-provider.tsx": 2,
   "apps/web/src/shared/hooks/use-debounced-search.ts": 2,
   "apps/web/src/shared/utils/active-church-broadcast.ts": 2,
-  "apps/web/src/shared/utils/active-church-switch.ts": 9,
   "apps/web/src/shared/utils/church-time.ts": 3,
   "apps/web/src/shared/utils/cross-church-link.ts": 5,
   "apps/web/src/shared/utils/directions.ts": 5,

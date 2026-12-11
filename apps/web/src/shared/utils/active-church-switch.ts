@@ -1,46 +1,16 @@
-import type { Query, QueryClient } from '@tanstack/react-query';
+import type { Query } from '@tanstack/react-query';
 import { postActiveChurchSwitched } from '@/shared/utils/active-church-broadcast';
+import type {
+  ActiveChurchRoutePolicy,
+  ClearActiveChurchScopedCacheInput,
+  FinishRedemptionAtHomeInput,
+  GetActiveChurchDestinationInput,
+  GetDestinationPathnameInput,
+  SwitchActiveChurchInput,
+} from '@/shared/utils/active-church-switch.types';
 import { ACTIVE_CHURCH_STATUS_QUERY_KEY } from '@/shared/utils/entry-gate-cache';
 
-export type ActiveChurchArea = 'dashboard' | 'scheduling';
-
-type ActiveChurchRoutePolicy =
-  | { pattern: RegExp; policy: 'fallback' }
-  | { pattern: RegExp; policy: 'preserve'; requiredArea: ActiveChurchArea };
-
-interface GetActiveChurchDestinationInput {
-  availableAreas: ActiveChurchArea[];
-  destination: string;
-}
-
-interface GetDestinationPathnameInput {
-  destination: string;
-}
-
-interface SelectActiveChurchInput {
-  churchId: string;
-}
-
-interface ActiveChurchNavigatorInput {
-  destination: string;
-}
-
-interface SwitchActiveChurchInput {
-  availableAreas: ActiveChurchArea[];
-  churchId: string;
-  churchName: string;
-  destination: string;
-  /** The destination is the new Church's own page (a link that named it): land on it as is,
-   * rather than applying the policy for a page of the Church being left. */
-  destinationInChurch?: boolean;
-  queryClient: QueryClient;
-  selectActiveChurch: (input: SelectActiveChurchInput) => Promise<void> | void;
-  navigate: (input: ActiveChurchNavigatorInput) => Promise<void> | void;
-}
-
-interface ClearActiveChurchScopedCacheInput {
-  queryClient: QueryClient;
-}
+export type { ActiveChurchArea } from '@/shared/utils/active-church-switch.types';
 
 const HOME_DESTINATION = '/app';
 const DESTINATION_BASE_URL = 'https://church.local';
@@ -146,13 +116,6 @@ export async function switchActiveChurch({
       ? destination
       : getActiveChurchDestination({ availableAreas, destination }),
   });
-}
-
-interface FinishRedemptionAtHomeInput {
-  queryClient: QueryClient;
-  /** Typically `authClient.getSession` — refreshes the client's session cache. */
-  getSession: () => Promise<unknown>;
-  navigateToHome: () => void;
 }
 
 /**

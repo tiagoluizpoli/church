@@ -180,6 +180,10 @@ export async function fillAddress(
     await dialog
       .getByRole('textbox', { name: 'Nome do local' })
       .fill(address.label);
+  // Google's map may take the focus while it fails to load: end on no focused field.
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
 }
 
 /** Presses the dialog's confirm button (“Adicionar” or “Aplicar”) and waits for it to close. */

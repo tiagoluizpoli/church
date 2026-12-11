@@ -1,6 +1,7 @@
 journey: switch-church
 title: Switch the Active Church
 area: access
+approved: 2026-12-11
 summary: >-
   Someone who belongs to two or more Churches moves from one Church to another with the sidebar
   Church menu, through a link that names another Church, or because another browser tab switched.
@@ -129,8 +130,8 @@ tree:
 notes:
   - >-
     Church-naming links: the app knows how to handle a link carrying a Church, but no screen,
-    e-mail or notification builds such a link today. Owner to confirm whether to keep these branches
-    in the inventory.
+    e-mail or notification builds such a link today. Owner review: keep the link.* leaves as
+    harness; they are compared by opening ?church= addresses directly.
   - >-
     switch-church.link.confirm.switch: the same page rule as the menu switch applies, so a link to a
     single item (one Cycle, one Schedule) lands on the other Church's Home rather than on the item.

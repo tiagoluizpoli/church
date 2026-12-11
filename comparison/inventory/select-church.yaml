@@ -1,6 +1,7 @@
 journey: select-church
 title: Choose a Church in the Church lobby
 area: access
+approved: 2026-12-11
 summary: >-
   Someone who belongs to two or more Churches picks which one to open, either on the way in after
   signing in or from "Abrir lista de igrejas" inside the app.

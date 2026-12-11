@@ -1,6 +1,7 @@
 journey: redeem-church-invitation
 title: Join a Church from an invitation link
 area: access
+approved: 2026-12-11
 summary: >-
   Someone opens the link of a Church Invitation they received ("Participar de {Igreja}"). A new
   person proves their e-mail with a code, creates their login and joins; someone who already has a
@@ -23,14 +24,22 @@ tree:
       outcome: You see "Muitas solicitações. Tente novamente em instantes."
       coverage: not-compared
       reason: 'throttling: too many attempts from the connection'
-  - when: The invitation cannot be read for another reason (server error, no connection)
+  - when: The invitation cannot be read because of a server error (500, 501 or another 5xx except 502, 503 and 504)
     leaf:
       id: redeem-church-invitation.open-failed
       outcome: >-
         After a few quiet retries you see "Este convite não está mais disponível", the same as for a
         dead link, with no way to try again but the app's "Algo deu errado. Tente novamente." toast.
       coverage: not-compared
-      reason: 'transient failure: the invitation fails to load (server error, no connection)'
+      reason: 'transient failure: the invitation fails to load (server error)'
+  - when: The invitation cannot be read because there is no connection, or the answer is 502, 503 or 504
+    leaf:
+      id: redeem-church-invitation.open-offline
+      outcome: >-
+        The app's reconnecting banner shows instead of the "Este convite não está mais disponível"
+        notice (see app-shell-resilience).
+      coverage: not-compared
+      reason: 'transient failure: no connection, or 502/503/504, while the invitation loads'
   - when: You are already signed in with the invited e-mail and the invitation is for the Church only
     leaf:
       id: redeem-church-invitation.signed-in-as-invitee
@@ -123,7 +132,7 @@ tree:
                 asked for; "Enviar código" can be tapped again.
               coverage: not-compared
               reason: 'transient failure: sending the code fails (server error, no connection)'
-          - when: The code is sent ("Enviamos um código para {e-mail}."; "Recusar" is no longer offered) and you fill code, name and password
+          - when: The code is sent ("Enviamos um código para {e-mail}."; "Recusar" and the "Já tem uma conta?" prompt are no longer offered) and you fill code, name and password
             branches:
               - when: A field is not filled correctly (code is not 6 digits, name empty, password under 8 characters)
                 leaf:
@@ -216,6 +225,13 @@ notes:
     code.failed and join.resend-failed; changed join.bad-code (adds "Peça um novo código…") and
     the code-sent branch ("Recusar" is gone once a code is sent), both seen on a render. Nothing
     removed.
+  - >-
+    Owner review: open-failed now covers only 500, 501 and other 5xx except 502, 503 and 504; no
+    connection and 502/503/504 show the reconnecting banner (open-offline, not compared; it may
+    move to app-shell-resilience). After the code is sent "Já tem uma conta?" disappears with
+    "Recusar". Bug check of the "joined the Church but not the Ministry" result: for a new login it
+    is unreachable (admitNewPerson creates the user in the same transaction, and only a Volunteer
+    in another Church raises CrossChurchVolunteerConflictError), so no leaf was added.
   - >-
     Possible bug: any failure to read the invitation or to decline it that is not "too many" (a
     server error, no connection) shows "Este convite não está mais disponível", and any failure

@@ -1,6 +1,7 @@
 journey: review-church-invitation
 title: Review and accept a Church invitation while signed in
 area: access
+approved: 2026-12-11
 summary: >-
   Someone who already has a login reviews a Church Invitation addressed to them ("Convite para
   {Igreja}") and accepts or declines it. It opens inside their current Church when they have one,

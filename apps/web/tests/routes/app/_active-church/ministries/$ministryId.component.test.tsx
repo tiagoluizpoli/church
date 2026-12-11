@@ -1110,6 +1110,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
           ministryId: MINISTRY_ID,
           ministryName: 'Worship',
           ministryAccessLevel: 'volunteer',
+          isLastLeader: false,
           roles: [{ id: BASS, name: 'Baixo', archived: false }],
           canEditRoles: true,
           canChangeMinistryAccess: true,

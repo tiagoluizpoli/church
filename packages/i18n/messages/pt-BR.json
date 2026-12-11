@@ -1045,6 +1045,7 @@
   "people_roles_blocked_title": "Escalas futuras precisam de uma função que você removeu",
   "people_roles_blocker": "{event} · {time} · {sector} · {role}",
   "people_roles_blocker_link": "Abrir na montagem da escala",
+  "people_last_leader_warning": "Depois disso, {ministry} fica sem nenhum líder.",
   "people_remove_from_ministry_title": "Remover {name} de {ministry}?",
   "people_remove_from_ministry_description": "{name} deixa de servir em {ministry}, e as consultas de disponibilidade em aberto deste ministério são retiradas. O serviço anterior, as funções e os outros ministérios continuam. Para voltar, adicione a pessoa ao ministério de novo.",
   "people_remove_from_ministry_message_label": "Mensagem (opcional)",

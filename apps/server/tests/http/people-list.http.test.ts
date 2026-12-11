@@ -674,6 +674,27 @@ describe('GET /people/{memberId}', () => {
     });
   });
 
+  it('flags the cards where the person is the Ministry’s only leader', async () => {
+    signIn('admin');
+    const leader = await get(member('ml'));
+    expect(
+      leader.body.ministries.map(
+        (card: { ministryName: string; isLastLeader: boolean }) => [
+          card.ministryName,
+          card.isLastLeader,
+        ],
+      ),
+    ).toEqual([
+      ['Kids', true],
+      ['Worship', false],
+    ]);
+    const volunteerCard = (await get(member('kidsvol'))).body.ministries[0];
+    expect(volunteerCard).toMatchObject({
+      ministryName: 'Kids',
+      isLastLeader: false,
+    });
+  });
+
   it('omits ended, retired and archived-Ministry memberships', async () => {
     signIn('admin');
     for (const key of ['ended', 'retired', 'archived']) {

@@ -74,6 +74,7 @@ function card(
     ministryId: 'm-worship',
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
+    isLastLeader: false,
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: false,
@@ -146,6 +147,30 @@ const confirmButton = (dialog: HTMLElement) =>
   });
 
 describe('Remove from Ministry', () => {
+  it('warns that the Ministry will have no leader only when removing its last leader', async () => {
+    getPerson.mockResolvedValue(
+      detail([card({ ministryAccessLevel: 'leader', isLastLeader: true })]),
+    );
+    const last = await openDialog();
+    expect(
+      within(last.dialog).getByText(
+        m.people_last_leader_warning({ ministry: 'Worship' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows no leaderless warning for a leader with another leader beside them', async () => {
+    getPerson.mockResolvedValue(
+      detail([card({ ministryAccessLevel: 'leader' })]),
+    );
+    const { dialog } = await openDialog();
+    expect(
+      within(dialog).queryByText(
+        m.people_last_leader_warning({ ministry: 'Worship' }),
+      ),
+    ).not.toBeInTheDocument();
+  });
+
   it('offers removal only on cards the gatekeeper allows', async () => {
     getPerson.mockResolvedValue(
       detail([

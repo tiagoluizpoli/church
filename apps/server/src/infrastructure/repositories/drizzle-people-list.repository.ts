@@ -18,11 +18,13 @@ import {
   isNull,
   ne,
   not,
+  notExists,
   notInArray,
   or,
   type SQL,
   sql,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { UserId } from '../../domain/branded-ids';
 import type {
   GetPersonInput,
@@ -216,6 +218,28 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         ministryId: ministry.id,
         ministryName: ministry.name,
         ministryAccessLevel: ministryMembership.ministryAccessLevel,
+        isLastLeader: sql<boolean>`${and(
+          eq(ministryMembership.ministryAccessLevel, 'leader'),
+          notExists(
+            client
+              .select({ one: sql`1` })
+              .from(otherLeader)
+              .innerJoin(
+                otherLeaderVolunteer,
+                eq(otherLeaderVolunteer.id, otherLeader.volunteerId),
+              )
+              .where(
+                and(
+                  eq(otherLeader.ministryId, ministryMembership.ministryId),
+                  ne(otherLeader.id, ministryMembership.id),
+                  eq(otherLeader.ministryAccessLevel, 'leader'),
+                  eq(otherLeader.status, 'active'),
+                  isNull(otherLeader.leftAt),
+                  isNull(otherLeaderVolunteer.leftAt),
+                ),
+              ),
+          ),
+        )}`.mapWith(Boolean),
       })
       .from(ministryMembership)
       .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
@@ -420,6 +444,10 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
 }
 
 /** Rows that are an active Ministry Membership of a current Volunteer in a live Ministry of the Church, within the scope. */
+/** Another membership of the card's Ministry, for the only-leader check. */
+const otherLeader = alias(ministryMembership, 'other_leader');
+const otherLeaderVolunteer = alias(volunteer, 'other_leader_volunteer');
+
 function activeMembershipVisible({
   churchId,
   scope,

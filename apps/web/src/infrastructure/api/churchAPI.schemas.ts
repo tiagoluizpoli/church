@@ -12658,6 +12658,7 @@ export type GetPerson200MinistriesItem = {
   ministryId: string;
   ministryName: string;
   ministryAccessLevel: GetPerson200MinistriesItemMinistryAccessLevel;
+  isLastLeader: boolean;
   roles: GetPerson200MinistriesItemRolesItem[];
   canEditRoles: boolean;
   canEndMembership: boolean;

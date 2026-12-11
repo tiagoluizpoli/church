@@ -107,6 +107,13 @@ export function RemoveFromMinistryDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="space-y-4">
+          {card.isLastLeader ? (
+            <Alert role="status">
+              <AlertDescription>
+                {m.people_last_leader_warning(names)}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor={`remove-message-${card.membershipId}`}>
               {m.people_remove_from_ministry_message_label()}

@@ -75,6 +75,7 @@ function card(
     ministryId: 'm-worship',
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
+    isLastLeader: false,
     roles: [
       { id: 'r-singer', name: 'Singer', archived: false },
       { id: 'r-keys', name: 'Keys', archived: true },
@@ -174,6 +175,7 @@ describe('Edit Roles', () => {
           ministryId: 'm-kids',
           ministryName: 'Kids',
           ministryAccessLevel: 'leader',
+          isLastLeader: false,
           canEditRoles: false,
         }),
       ]),

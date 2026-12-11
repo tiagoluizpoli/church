@@ -72,6 +72,8 @@ export interface PersonDetailMinistry {
   ministryId: string;
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
+  /** A leader with no other active leader in the Ministry; demoting or removing leaves it leaderless. */
+  isLastLeader: boolean;
   roles: PersonDetailRole[];
 }
 

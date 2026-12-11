@@ -29499,6 +29499,8 @@ paths:
                           enum:
                             - leader
                             - volunteer
+                        isLastLeader:
+                          type: boolean
                         roles:
                           type: array
                           items:
@@ -29526,6 +29528,7 @@ paths:
                         - ministryId
                         - ministryName
                         - ministryAccessLevel
+                        - isLastLeader
                         - roles
                         - canEditRoles
                         - canEndMembership

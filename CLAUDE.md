@@ -28,4 +28,6 @@ seeds as `@/seeds/…`; a relative import only for a file in the same folder.
 - Frontend or UI: [frontend guidance](docs/agents/frontend.md).
 - Schedule export rendering, Typst templates: [Typst guidance](docs/agents/typst.md).
 - GitHub issue work: [issue tracker](docs/agents/issue-tracker.md).
+- Modules effort child PRs into `develop-modules` (harness runs, merge rule,
+  stacking): [modules harness](docs/agents/modules-harness.md).
 - Triage: [triage labels](docs/agents/triage-labels.md).

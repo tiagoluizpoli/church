@@ -2,11 +2,15 @@ import { m } from '@church/i18n/messages';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VolunteerTransferFlow } from '@/features/volunteer-transfer/components/volunteer-transfer-flow';
 import { renderWithProviders } from '@/tests/setup/render';
 
-const api = vi.hoisted(() => ({ getVolunteerTransferPreview: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getVolunteerTransferPreview: vi.fn(),
+  confirmVolunteerTransfer: vi.fn(),
+}));
 vi.mock('@/utils/api-instances', () => ({ redemptionApi: api }));
 
 beforeEach(() => vi.resetAllMocks());
@@ -68,6 +72,65 @@ describe('VolunteerTransferFlow loading', () => {
     expect(screen.getByText('Kids')).toBeVisible();
     expect(
       screen.queryByRole('status', { name: m.volunteer_transfer_checking() }),
+    ).toBeNull();
+  });
+});
+
+describe('VolunteerTransferFlow confirm', () => {
+  it('reports a rate-limited confirm as "try again", not as a wrong password', async () => {
+    const user = userEvent.setup();
+    api.getVolunteerTransferPreview.mockResolvedValue({
+      kind: 'reviewable',
+      sourceChurchName: 'Old',
+      destinationChurchName: 'New',
+      endedMemberships: [],
+      withdrawnAssignments: [],
+    });
+    api.confirmVolunteerTransfer.mockRejectedValue(
+      new AxiosError('refused', '429', undefined, undefined, {
+        status: 429,
+        data: { error: 'RATE_LIMITED', message: m.error_rate_limited() },
+      } as AxiosResponse),
+    );
+    renderWithProviders(
+      <VolunteerTransferFlow
+        invitationId="inv-1"
+        sourceChurchName="Old"
+        destinationChurchName="New"
+        onContinueAsMember={vi.fn()}
+        onTransferred={vi.fn()}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_move_action() }),
+    );
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: m.volunteer_transfer_acknowledge(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.volunteer_transfer_continue() }),
+    );
+    await user.type(
+      screen.getByLabelText(m.volunteer_transfer_password_label()),
+      'correct horse battery staple',
+    );
+    await user.type(
+      screen.getByLabelText(
+        m.volunteer_transfer_type_name({ churchName: 'New' }),
+      ),
+      'New',
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.volunteer_transfer_confirm_title(),
+      }),
+    );
+
+    expect(await screen.findByText(m.error_rate_limited())).toBeVisible();
+    expect(
+      screen.queryByText(m.volunteer_transfer_password_mismatch()),
     ).toBeNull();
   });
 });

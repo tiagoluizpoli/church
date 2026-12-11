@@ -1,3 +1,4 @@
+import type { AppConfig } from '@church/app-config';
 import type { IVolunteerTransferManager } from '../../domain/contracts/application/volunteer-transfer-manager';
 import type { SessionGateway } from '../../domain/contracts/infrastructure';
 import type { FastifyTypedInstance } from '../../main/fastify/types';
@@ -7,11 +8,13 @@ import {
   confirmTransferBodySchema,
   confirmTransferOutcomeResponseSchema,
   ministryInvitationRedemptionParamsSchema,
+  rateLimitedResponseSchema,
   redemptionMapper,
   transferPreviewResponseSchema,
   unauthorizedResponseSchema,
 } from '../dtos/redemption.dto';
 import { serviceUnavailableResponseSchema } from '../dtos/service-unavailable.dto';
+import { assertNotRateLimited } from '../utils/rate-limit';
 import type { VolunteerTransferControllerDependencies } from './volunteer-transfer-controller.types';
 
 /**
@@ -23,13 +26,16 @@ export class VolunteerTransferController implements FastifyController {
 
   private readonly volunteerTransferManager: IVolunteerTransferManager;
   private readonly sessionGateway: SessionGateway;
+  private readonly rateLimit: AppConfig['redemptionRateLimit'];
 
   constructor({
     volunteerTransferManager,
     sessionGateway,
+    config,
   }: VolunteerTransferControllerDependencies) {
     this.sessionGateway = sessionGateway;
     this.volunteerTransferManager = volunteerTransferManager;
+    this.rateLimit = config.redemptionRateLimit;
   }
 
   // named-parameters-ignore: Fastify plugin signature (instance, opts); registered through app.register
@@ -82,6 +88,7 @@ export class VolunteerTransferController implements FastifyController {
           response: {
             200: confirmTransferOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
         },
@@ -90,6 +97,12 @@ export class VolunteerTransferController implements FastifyController {
         const redeemer = await requireRedeemer({
           sessionGateway: this.sessionGateway,
           request,
+        });
+        // Per person, so one person's password guesses never block another's.
+        assertNotRateLimited({
+          bucket: 'volunteer-transfer-confirm',
+          key: redeemer.userId,
+          limit: this.rateLimit,
         });
         const params = request.params;
         const body = request.body;

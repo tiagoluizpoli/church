@@ -1,4 +1,5 @@
 import type { Auth } from '@church/auth';
+import { isAPIError } from 'better-auth/api';
 import { UserId } from '../../domain/branded-ids';
 import type {
   AcceptChurchInvitationInput,
@@ -16,6 +17,9 @@ import type {
   BetterAuthRedemptionIdentityGatewayInput,
   TransactionAuthFactory,
 } from './better-auth-redemption-identity-gateway.types';
+
+/** Better Auth's answer to a wrong email or password. */
+const UNAUTHORIZED = 401;
 
 export class BetterAuthRedemptionIdentityGateway
   implements RedemptionIdentityGateway
@@ -95,30 +99,12 @@ export class BetterAuthRedemptionIdentityGateway
     password,
   }: VerifyPasswordInput): Promise<boolean> {
     // Spec §8.7 layer 3: prove the password server-side without leaving a new
-    // session behind. Better Auth's `sign-in/email` is the only credential
-    // check available, and — with the database session strategy this app
-    // uses — it persists a session row as a side effect of success, before
-    // any cookie is returned. Discarding the `set-cookie` only stops the
-    // *caller* from ever holding that session; the row would otherwise sit
-    // valid and unused until it expires. So a successful check immediately
-    // signs that session back out, deleting the row, before reporting true.
-    const response = await this.auth.handler(
-      new Request('http://localhost/api/auth/sign-in/email', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      }),
-    );
-    if (!response.ok) return false;
-    const cookie = response.headers.get('set-cookie');
-    if (cookie) {
-      await this.auth.handler(
-        new Request('http://localhost/api/auth/sign-out', {
-          method: 'POST',
-          headers: { cookie },
-        }),
-      );
-    }
+    // session behind. Sign-in is the only credential check Better Auth has,
+    // and with database sessions it persists a session row on success, so a
+    // successful check signs that session straight back out.
+    const cookie = await this.signIn({ email, password });
+    if (cookie === null) return false;
+    await this.auth.api.signOut({ headers: new Headers({ cookie }) });
     return true;
   }
 
@@ -126,14 +112,18 @@ export class BetterAuthRedemptionIdentityGateway
     email,
     password,
   }: VerifyPasswordInput): Promise<string | null> {
-    const response = await this.auth.handler(
-      new Request('http://localhost/api/auth/sign-in/email', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      }),
-    );
-    return response.ok ? response.headers.get('set-cookie') : null;
+    // The server API, not the HTTP handler: the handler's limiter has no
+    // client IP here, so every person's check would share one bucket (#1589).
+    try {
+      const { headers } = await this.auth.api.signInEmail({
+        body: { email, password },
+        returnHeaders: true,
+      });
+      return headers.get('set-cookie');
+    } catch (error) {
+      if (isAPIError(error) && error.statusCode === UNAUTHORIZED) return null;
+      throw error;
+    }
   }
 
   private authFor({ tx }: AuthForInput): Auth {

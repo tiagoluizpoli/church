@@ -2,6 +2,7 @@ import {
   invitation as churchInvitation,
   identityAudit,
   invitationVerificationCode,
+  member,
   ministry,
   ministryInvitation,
   ministryInvitationRole,
@@ -146,6 +147,16 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     ) {
       throw new PendingMinistryInvitationNotFoundError();
     }
+    // A Ministry is never granted without Church Membership (#1576).
+    // list-order: an existence check by the unique (church, user) pair
+    const [membership] = await db
+      .select({ id: member.id })
+      .from(member)
+      .where(
+        and(eq(member.organizationId, churchId), eq(member.userId, userId)),
+      )
+      .limit(1);
+    if (!membership) throw new PendingMinistryInvitationNotFoundError();
 
     const invitationGrant: PersistedInvitationGrant = invitationRow;
     // list-order: a set of role ids, checked and granted; order unused
@@ -266,31 +277,47 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
       )
       .returning({ id: ministryInvitation.id });
     if (!declined) throw new PendingMinistryInvitationNotFoundError();
+    const parentId = db
+      .select({ id: ministryInvitation.churchInvitationId })
+      .from(ministryInvitation)
+      .where(eq(ministryInvitation.id, ministryInvitationId));
     // The session-rejected Church half of a chained offer carries the same facts.
-    await db
+    const [rejectedParent] = await db
       .update(churchInvitation)
       .set({ declinedAt, declinedById: userId })
       .where(
         and(
-          eq(
-            churchInvitation.id,
-            db
-              .select({ id: ministryInvitation.churchInvitationId })
-              .from(ministryInvitation)
-              .where(eq(ministryInvitation.id, ministryInvitationId)),
-          ),
+          eq(churchInvitation.id, parentId),
           eq(churchInvitation.status, 'rejected'),
           isNull(churchInvitation.declinedAt),
         ),
-      );
-    await db.insert(identityAudit).values({
-      churchId,
-      ministryInvitationId,
-      actorId: userId,
-      action: 'decline',
-      correlationId,
-      timestamp: declinedAt,
-    });
+      )
+      .returning({ id: churchInvitation.id });
+    // Declining the whole offer rejects every other Ministry half too (#1576),
+    // as the public decline does, so no half is left without its Church half.
+    const siblings = rejectedParent
+      ? await db
+          .update(ministryInvitation)
+          .set({ status: 'rejected', declinedAt })
+          .where(
+            and(
+              withChurchIsolation({ table: ministryInvitation, churchId }),
+              eq(ministryInvitation.churchInvitationId, rejectedParent.id),
+              eq(ministryInvitation.status, 'pending'),
+            ),
+          )
+          .returning({ id: ministryInvitation.id })
+      : [];
+    await db.insert(identityAudit).values(
+      [{ id: ministryInvitationId }, ...siblings].map(({ id }) => ({
+        churchId,
+        ministryInvitationId: id,
+        actorId: userId,
+        action: 'decline' as const,
+        correlationId,
+        timestamp: declinedAt,
+      })),
+    );
   }
 
   async declineChurchInvitation({

@@ -1243,7 +1243,6 @@ export class DbVolunteerManager implements IVolunteerManager {
     );
     const { days, counts } = groupCheckDays({
       readOnly: context.readOnly,
-      checkState: context.check.state,
       shifts: checkShifts,
       now: nowInstant(),
       timeZone: context.timeZone,
@@ -1299,7 +1298,6 @@ export class DbVolunteerManager implements IVolunteerManager {
       const openShifts = shifts.filter((shift) =>
         isShiftAnswerable({
           readOnly: context.readOnly,
-          checkState: context.check.state,
           shift,
           now,
         }),
@@ -1389,8 +1387,8 @@ export class DbVolunteerManager implements IVolunteerManager {
       });
 
       const now = nowInstant();
-      // After publishing only a not-confirmed check's open-spot Shifts take answers;
-      // any other published Shift keeps today's refusal (CONTEXT.md, AvailabilityCheck).
+      // After publishing only open-spot Shifts take answers; any other published
+      // Shift keeps today's refusal (CONTEXT.md, AvailabilityCheck).
       const publishedShiftIds = shifts
         .filter(
           (shift) =>
@@ -1398,7 +1396,6 @@ export class DbVolunteerManager implements IVolunteerManager {
             requestedShiftIds.includes(shift.shiftId) &&
             !isShiftAnswerable({
               readOnly: false,
-              checkState: context.check.state,
               shift,
               now,
             }),
@@ -1430,7 +1427,6 @@ export class DbVolunteerManager implements IVolunteerManager {
             (shift) =>
               !isShiftAnswerable({
                 readOnly: false,
-                checkState: context.check.state,
                 shift,
                 now,
               }),

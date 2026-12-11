@@ -1640,7 +1640,7 @@
   "error_assignment_proposal_exclusion_invalid": "Alguma atribuição excluída não faz parte da sugestão revisada, ou não sobrou nenhuma para aplicar.",
   "error_assignment_proposal_stale": "A sugestão está desatualizada, então nada foi adicionado. Revise uma nova sugestão.",
   "assignment_detail_loading": "Carregando escala…",
-  "assignment_detail_load_error": "Não foi possível carregar este turno. Verifique a conexão e tente de novo.",
+  "assignment_detail_load_error": "Não foi possível carregar este turno. O problema é do nosso lado; tente de novo em instantes.",
   "assignment_stale": "Este turno não está mais na sua escala.",
   "assignment_stale_back": "Voltar para minha escala",
   "assignment_field_event": "Evento",

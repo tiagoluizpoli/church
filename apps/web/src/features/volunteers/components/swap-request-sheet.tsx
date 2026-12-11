@@ -157,7 +157,9 @@ export function SwapRequestSheet({
             className="text-muted-foreground text-sm tabular-nums"
           >
             {short
-              ? m.swap_reason_left({ min, count: min - trimmed.length })
+              ? min - trimmed.length === 1
+                ? m.swap_reason_left_one({ min })
+                : m.swap_reason_left({ min, count: min - trimmed.length })
               : m.swap_reason_count({ count: trimmed.length, max })}
           </p>
           <p id="swap-reason-private" className="text-sm">

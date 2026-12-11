@@ -257,6 +257,24 @@ describe('Schedules list', () => {
     ).toBeVisible();
   });
 
+  it('words one late mark and one person to notify in the singular', async () => {
+    listSchedules.mockResolvedValue(
+      page([
+        schedule({
+          stage: 'published',
+          lateMarkCount: 1,
+          affectedVolunteerCount: 1,
+        }),
+      ]),
+    );
+    renderPrepareIndex();
+    const row = await scheduleItem(/Kids · Outubro/);
+    expect(
+      within(row).getByText(m.schedule_late_mark_count_one()),
+    ).toBeVisible();
+    expect(within(row).getByText(m.schedules_unsent_one())).toBeVisible();
+  });
+
   it.each([
     { count: 1, label: m.schedules_swap_request_one() },
     { count: 3, label: m.schedules_swap_requests_other({ count: 3 }) },

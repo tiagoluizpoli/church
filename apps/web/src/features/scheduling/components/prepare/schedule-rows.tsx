@@ -36,9 +36,10 @@ function stageLabel({ row, showOutstanding }: StageLabelInput): string {
         ? m.schedules_assigning_gaps({ count: gapCount })
         : m.schedules_assigning();
     case 'published':
-      return affectedVolunteerCount > 0
-        ? m.schedules_unsent({ count: affectedVolunteerCount })
-        : m.schedules_published();
+      if (affectedVolunteerCount === 0) return m.schedules_published();
+      return affectedVolunteerCount === 1
+        ? m.schedules_unsent_one()
+        : m.schedules_unsent({ count: affectedVolunteerCount });
     case 'not_serving':
       return m.schedules_not_serving();
   }
@@ -60,7 +61,9 @@ export function ScheduleStatus({ row, showOutstanding }: StageLabelInput) {
     <span className="flex flex-wrap items-center gap-2">
       {row.lateMarkCount > 0 ? (
         <Badge variant="outline">
-          {m.schedule_late_mark_count({ count: row.lateMarkCount })}
+          {row.lateMarkCount === 1
+            ? m.schedule_late_mark_count_one()
+            : m.schedule_late_mark_count({ count: row.lateMarkCount })}
         </Badge>
       ) : null}
       <Badge variant={row.stage === 'not_serving' ? 'outline' : 'secondary'}>

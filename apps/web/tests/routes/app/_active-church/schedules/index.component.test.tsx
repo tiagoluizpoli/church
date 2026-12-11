@@ -370,6 +370,25 @@ describe('Schedules list', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps the loaded rows when a background refresh fails', async () => {
+    listSchedules.mockResolvedValue(page([schedule()]));
+    const { queryClient } = renderPrepareIndex();
+    const name = m.schedules_open_prepare_label({
+      name: 'Kids · Outubro 2026',
+    });
+    expect(
+      (await scheduleList()).getByRole('link', { name }),
+    ).toBeInTheDocument();
+
+    listSchedules.mockRejectedValue(new Error('Network Error'));
+    await act(() => queryClient.refetchQueries());
+
+    expect(
+      (await scheduleList()).getByRole('link', { name }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(m.schedules_error())).not.toBeInTheDocument();
+  });
+
   it('keeps a failed read distinct from empty and retries into the real list', async () => {
     listSchedules
       .mockRejectedValueOnce(new Error('Network Error'))

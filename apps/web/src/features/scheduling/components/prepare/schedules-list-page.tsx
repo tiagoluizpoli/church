@@ -273,8 +273,9 @@ export function SchedulesListPage({
   onFiltersChange,
 }: SchedulesListPageProps) {
   const query = useScheduleList({ filters });
-  const data =
-    query.isError && !query.isFetchNextPageError ? undefined : query.data;
+  // A failed background refresh keeps the loaded list, as the prepare page does;
+  // only a read that never loaded shows the error.
+  const { data } = query;
   const rows = data?.pages.flatMap((page) => page.schedules) ?? [];
   const counts = data?.pages[0]?.counts;
   const options = data?.pages[0]?.options;

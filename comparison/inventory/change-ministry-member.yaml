@@ -115,4 +115,12 @@ tree:
 notes:
   - "These are the same dialogs as on a person's page in People; tests/people/people-journey.spec.ts edits Roles from the person's page, not from the Membros tab, so it is not counted here."
   - "A Ministry leader never sees “Tornar líder” / “Tornar voluntário”, and cannot remove another leader or themselves."
+  - >-
+    Deep check: no leaf changed. The ⋯ menu's actions come from the server's own rules for the person's
+    page (db-people-list-manager.ts:35-56, authority-service.ts:182-206): an admin may do everything to
+    anyone, themselves included; a Ministry leader may edit Roles of a Volunteer or of their own row,
+    remove a Volunteer, and nothing else, which the tree already says. If the person left the Ministry
+    before the menu loads, the menu says “Nenhuma ação disponível” rather than refreshing the list.
+    The dialogs are the People ones (edit-roles-from-person, change-ministry-level-from-person,
+    remove-from-ministry-from-person), checked there.
   - "Saving other changes (level failure) shows “Não foi possível alterar o nível no ministério. Tente novamente.”; merged into the generic failures."

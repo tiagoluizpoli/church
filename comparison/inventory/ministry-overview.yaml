@@ -30,6 +30,13 @@ tree:
       id: ministry-overview.not-available
       outcome: "“Este ministério não está disponível.” shows with “Voltar para ministérios”."
       coverage: harness
+  - when: "What you may do cannot be read"
+    personas: [church-owner, church-admin, ministry-admin, leader]
+    leaf:
+      id: ministry-overview.capabilities-failed
+      outcome: "After a few quiet retries “Você não tem acesso a esta página.” shows instead of the Ministry, with no way to try again but reloading."
+      coverage: not-compared
+      reason: 'transient failure: the caller''s capabilities fail to load'
   - when: "The Ministry cannot be loaded"
     personas: [church-owner, church-admin, ministry-admin, leader]
     leaf:
@@ -57,18 +64,24 @@ tree:
           - when: "You never dismissed the setup guide"
             leaf:
               id: ministry-overview.guide-shown
-              outcome: "“Configurando seu ministério” lists the steps: add Sectors, add Roles, set the Usual setup."
+              outcome: "“Configurando seu ministério” lists the steps: add Sectors, add Roles, set the Usual setup. It sits above the tabs, so it shows on every tab."
               coverage: harness
           - when: "You press “Dispensar” on the guide"
             leaf:
               id: ministry-overview.guide-dismissed
-              outcome: "The guide hides (and stays hidden in every Ministry on this device); a “Guia de configuração” link above the tabs brings it back."
+              outcome: "The guide hides (and stays hidden in every Ministry on this device); a “Guia de configuração” link above the tabs brings it back, in every Ministry too."
               coverage: harness
       - when: "The Ministry has at least one Sector and one Role"
         leaf:
           id: ministry-overview.configured
           outcome: "No setup guide and no “Guia de configuração” link."
           coverage: harness
+      - when: "The Ministry is set up, but its Sectors or Roles cannot be loaded"
+        leaf:
+          id: ministry-overview.guide-on-failed-read
+          outcome: "The setup guide shows as if the Ministry had no Sector or Role (unless you dismissed it)."
+          coverage: not-compared
+          reason: 'transient failure: the Sectors or Roles fail to load'
       - when: "On a narrow phone (320px) a later tab such as Configurações is open"
         leaf:
           id: ministry-overview.narrow-later-tab
@@ -86,3 +99,15 @@ tree:
 notes:
   - "The dark-theme and Membros variants of the narrow tab bar are covered by sibling tests in tests/ministries/ministry-tabs-narrow.spec.ts."
   - "A Church admin opening an archived or unknown Ministry gets the same “não está disponível” outcome as a leader of another Ministry."
+  - >-
+    Possible bug (CONFIRMED): when the Sectors or the Roles read fails, a Ministry that is set up
+    shows “Configurando seu ministério” as if it had none (ministry-workspace.tsx:66-72 counts a
+    failed read as empty). Rendered with the Sectors read answering 500 on a Ministry with one Sector
+    and two Roles. Leaf guide-on-failed-read.
+  - >-
+    Deep check: added capabilities-failed (same cause as browse-ministries.capabilities-failed) and
+    guide-on-failed-read; guide-shown says the guide shows on every tab; guide-dismissed says
+    “Guia de configuração” brings it back in every Ministry (one device-wide key,
+    ministry-workspace.tsx:79-84). Checked against the server: a Volunteer gets 403 on the Ministry
+    and every tab's read; a leader of another Ministry, and any admin or leader asking for a Ministry
+    of another Church, gets 404 (the other-Church case rendered over the API), which the page shows as “não está disponível”.

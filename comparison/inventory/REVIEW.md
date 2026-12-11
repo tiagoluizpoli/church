@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 816 need a harness journey · 275 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 814 need a harness journey · 277 not compared**
 
 ## Who is who
 
@@ -100,8 +100,8 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Send Schedule updates after publishing](#send-schedule-updates) | Schedules (leaders) | 13 | 4 | 6 | 3 |
 | [Answer my availability](#answer-availability) | Serving (everyone, day to day) | 32 | 3 | 24 | 5 |
 | [See my Home](#home) | Serving (everyone, day to day) | 37 | 0 | 30 | 7 |
-| [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 18 | 8 |
-| [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 16 | 4 |
+| [See my schedule](#my-schedule) | Serving (everyone, day to day) | 34 | 8 | 17 | 9 |
+| [Read my notifications](#notifications) | Serving (everyone, day to day) | 29 | 9 | 15 | 5 |
 | [Ask for a swap](#request-swap) | Serving (everyone, day to day) | 30 | 7 | 16 | 7 |
 
 ## Getting in
@@ -4101,7 +4101,7 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
     - If the Shift is still ahead → The Event title, "Você serve como <Role> no setor <Sector>…", when it is with the countdown, the Ministry leader, "Quem está servindo" with every Role's people and open places, a "Ver escala completa" link, and "Pedir troca" (see Request a swap).
       <br>`my-schedule.shift.upcoming` · checked by E2E: `tests/scheduling/j9-swap-request.spec.ts` › “J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window”
     - If the Shift is happening now → The page says "acontecendo agora" and offers no "Pedir troca".
-      <br>`my-schedule.shift.running` · needs a harness journey
+      <br>`my-schedule.shift.running` · not compared: no Cycle covers the run day; a Shift running now needs a new Cycle sent and published at the clock time
     - If the Shift already ended (opened from an old link) → "Você serviu como…", "já aconteceu", the roster headed "Quem serviu", and no "Pedir troca".
       <br>`my-schedule.shift.past` · needs a harness journey
     - If you took this Shift over through a Swap request → A "Você entrou no lugar de alguém que pediu troca" note with "Quem organizou: <leader>" and the leader's message; it never names who asked or why.
@@ -4186,7 +4186,7 @@ Screens: `/app/notifications`
         - If you were added to or removed from a Ministry, or your leader level changed → It is marked read and Home opens.
           <br>`notifications.open.ministry` · checked by E2E: `tests/people/people-journey.spec.ts` › “J2 — maintain People after joining › the admin adds a Church Member from the Membros tab, and they see it in the bell”
         - If it is a kind this app version does not know → It is marked read, the Notifications page opens, and a message says "Esse item não está mais disponível, então mostramos as suas notificações."
-          <br>`notifications.open.unknown` · needs a harness journey
+          <br>`notifications.open.unknown` · not compared: every kind the server sends is known to the app; only a database write makes another
         - If where it points is gone (request withdrawn, Shift removed) → It is marked read and the destination shows its own not-found message (for example "Não encontramos o que você pediu." or "Turno não encontrado").
           <br>`notifications.open.target-gone` · needs a harness journey
   - If you open the Notifications page:

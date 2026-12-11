@@ -185,7 +185,8 @@ tree:
             leaf:
               id: my-schedule.shift.running
               outcome: The page says "acontecendo agora" and offers no "Pedir troca".
-              coverage: harness
+              coverage: not-compared
+              reason: 'no Cycle covers the run day; a Shift running now needs a new Cycle sent and published at the clock time'
           - when: The Shift already ended (opened from an old link)
             leaf:
               id: my-schedule.shift.past

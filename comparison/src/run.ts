@@ -11,6 +11,7 @@ import { planJourneys, type Selection } from '@/journey-selection';
 import type { Unit } from '@/queue';
 import { type Lane, writeReport } from '@/report';
 import { ROUTE_TREE } from '@/routes';
+import { acquireRunLock } from '@/run-lock';
 import { BEHAVIOUR_LOG } from '@/run-unit';
 import { screensPersonas } from '@/screens-personas';
 import { readSide, renderDay } from '@/side';
@@ -22,9 +23,9 @@ import { readSide, renderDay } from '@/side';
  *     [--hosts pc,laptop,homelab] [--lanes screens,journeys]
  *     [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage]
  *
- * Every machine checks the harness out at this checkout's HEAD (so it must be
- * pushed), prepares `modules-baseline` and the commit, and takes units from
- * the queue (`src/distribute.ts`): persona × viewport units on the screens
+ * This machine runs the harness from this checkout, the others from a copy at
+ * its HEAD (so it must be pushed). Each prepares `modules-baseline` and the
+ * commit and takes units from the queue (`src/distribute.ts`): persona × viewport units on the screens
  * lane first, then one unit per journey. Journeys: every registered one (full
  * mode), only those the commit's changes since `--base` affect
  * (`src/journey-selection.ts`), or the ones named. The coverage check runs
@@ -80,6 +81,10 @@ async function main() {
     ? HOSTS.filter((host) => names.includes(host.name))
     : HOSTS;
   const run = newRunId();
+  await acquireRunLock({
+    run,
+    log: (line) => console.log(`run ${run}: ${line}`),
+  });
   const anchor = values.anchor ?? renderDay();
   const out = path.join(homedir(), runPath({ run }));
   const started = performance.now();
@@ -151,6 +156,7 @@ async function main() {
     plan: {
       run,
       harnessRef,
+      localHarness: git('rev-parse', '--show-toplevel'),
       baselineRef: git('rev-parse', `${BASELINE_TAG}^{commit}`),
       branchRef,
       anchor,

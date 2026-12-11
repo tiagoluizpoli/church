@@ -46,5 +46,8 @@ Example row, for the format only:
 
 | Change | Child | Reason | Explains |
 | --- | --- | --- | --- |
+| A published export shows a service whose spots nobody fills (as in a split by Sector) as happening, never as cancelled | #1590 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:export-schedule.published.empty-block` |
+| Every export format prints "Cancelado" for a cancelled Event or block; "Não haverá culto" is gone | #1590 | owner decided ([decision 7](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:export-schedule.cancelled.shown` |
+| Images and PDF print the "Todos servem como … / em …" line in their header, as Excel does | #1590 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `journey:export-schedule.single-role-sector` |
 | With no Shift selected, a board volunteer card shows the overall answer across Shifts ("Parcial" when free on only some) | #1591 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/app/schedules/$ministryId/$cycleId/assign · persona:* · viewport:*` |
 | A correct password in the Volunteer Transfer confirm or the last redemption step is accepted even when other people checked theirs just before; too many attempts by one person show "try again" instead of a wrong password or a final failure | #1589 | owner decided ([decisions](https://github.com/tiagoluizpoli/church/issues/1563#issuecomment-7632617161)) | `route:/app/invitations/ministry/$invitationId · persona:* · viewport:*`<br>`route:/invitations/church/$invitationId · persona:* · viewport:*` |

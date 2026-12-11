@@ -124,7 +124,7 @@
     if s.cancelled {
       cells.push(date-cell(lead.len()))
       cells.push(table.cell(colspan: width, fill: des-bg, stroke: (top: top), align: center + horizon,
-        text(size: 8.5pt, weight: "bold", fill: des, t.noService)))
+        text(size: 8.5pt, weight: "bold", fill: des, t.cancelled)))
       return cells
     }
     if not split { cells.push(date-cell(if multi and n == 1 { 2 } else { 1 })) }

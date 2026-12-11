@@ -56,8 +56,9 @@
 #let document-title = t.kicker + " · " + data.ministry.name + " · " + data.cycle.name
 
 // Line one: logo · Ministry · Cycle · dates, the part and Rascunho; line two:
-// the first and last date on this image, and "n / total".
-#let header-bar(part-name, shows, n, total) = {
+// the first and last date on this image, "Todos servem como …" when it
+// applies, and "n / total".
+#let header-bar(part-name, shows, n, total, single: none) = {
   grid(
     columns: (auto, 1fr, auto),
     column-gutter: 9pt,
@@ -77,6 +78,10 @@
       }
       linebreak()
       text(size: 8pt, weight: "bold", fill: pri, shows)
+      if single != none {
+        h(7pt)
+        text(size: 8pt, fill: mfg, single)
+      }
     },
     text(size: 8pt, weight: "bold", fill: mfg, [#n / #total]),
   )
@@ -89,12 +94,24 @@
 // the header names it.
 #let row-mark(s) = [#metadata(s.day) <export-row>#metadata(s.endDay) <export-row>]
 #let part-mark(index) = [#metadata(index) <export-part>]
+// "Todos servem como …" for the parts that share images with part `pi`
+// (from a `fresh` part to the next): their one line, none when they differ.
+#let section-single(pi) = {
+  let lo = pi
+  while lo > 0 and not t.parts.at(lo).fresh { lo -= 1 }
+  let hi = pi + 1
+  while hi < t.parts.len() and not t.parts.at(hi).fresh { hi += 1 }
+  let singles = range(lo, hi).map(i => t.parts.at(i).single).dedup()
+  if singles.len() == 1 { singles.first() } else { none }
+}
 #let page-header = context {
   let pg = here().page()
   let days = query(<export-row>).filter(m => m.location().page() == pg).map(m => m.value)
   let starts = query(<export-part>).filter(m => m.location().page() <= pg)
-  let pn = if starts.len() == 0 { none } else { t.parts.at(starts.last().value).header }
-  header-bar(pn, day-span(days), counter(page).display(), counter(page).final().first())
+  let pi = if starts.len() == 0 { none } else { starts.last().value }
+  let pn = if pi == none { none } else { t.parts.at(pi).header }
+  let single = if pi == none { none } else { section-single(pi) }
+  header-bar(pn, day-span(days), counter(page).display(), counter(page).final().first(), single: single)
 }
 
 // A landscape A4 page is one 1600×1131 px image.

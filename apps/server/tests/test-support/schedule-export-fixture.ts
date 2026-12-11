@@ -554,6 +554,7 @@ export async function seedScheduleExport() {
     bercarioId: bercario.id,
     professorId: professor.id,
     carlaId: people['Carla Dias'] as string,
+    brunoId: people['Bruno Lima'] as string,
     worshipId: worship.id,
     foreignMinistryId: foreign.id,
     octoberId: october.id,

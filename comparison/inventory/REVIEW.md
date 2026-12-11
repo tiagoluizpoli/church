@@ -13,7 +13,7 @@ race) that stays listed but that the harness does not run.
 To review: go journey by journey. Tick its box when the tree matches how the app
 works, or comment on the ticket with what is missing or wrong (quote the id).
 
-**71 journeys · 1256 paths · 165 checked by E2E · 818 need a harness journey · 273 not compared**
+**71 journeys · 1256 paths · 165 checked by E2E · 817 need a harness journey · 274 not compared**
 
 ## Who is who
 
@@ -41,7 +41,7 @@ works, or comment on the ticket with what is missing or wrong (quote the id).
 | [Sign in](#sign-in) | Getting in | 13 | 3 | 9 | 1 |
 | [Sign out](#sign-out) | Getting in | 5 | 0 | 4 | 1 |
 | [Switch the Active Church](#switch-church) | Getting in | 16 | 1 | 8 | 7 |
-| [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 16 | 2 | 10 | 4 |
+| [Move my Volunteer profile to another Church](#volunteer-transfer) | Getting in | 16 | 2 | 9 | 5 |
 | [Find my way around the app](#app-navigation) | The app as a whole | 13 | 0 | 12 | 1 |
 | [Keep using the app when the connection or the server fails](#app-shell-resilience) | The app as a whole | 12 | 6 | 0 | 6 |
 | [Keep the Church's addresses](#church-addresses) | The Church | 27 | 0 | 24 | 3 |
@@ -575,7 +575,7 @@ Screens: `/app/invitations/ministry/$invitationId`
         - If the invitation is for another login → "Este convite pertence a outra conta." shows; nothing moves.
           <br>`volunteer-transfer.confirm.wrong-login` · needs a harness journey
         - If you are no longer a Volunteer anywhere else → "Não há nada para transferir." shows; nothing moves.
-          <br>`volunteer-transfer.confirm.nothing-to-move` · needs a harness journey
+          <br>`volunteer-transfer.confirm.nothing-to-move` · not compared: a Volunteer profile ends only inside the 10 s undo of its add; too short to drive
         - If the invitation stopped working meanwhile → "Este convite não está mais disponível." shows; nothing moves.
           <br>`volunteer-transfer.confirm.unavailable` · not compared: race: the invitation stops working while the form is open
         - If the request itself fails (server error, no answer or too many requests) → Nothing is shown: the button stops spinning and can be pressed again, with no message; nothing moves.

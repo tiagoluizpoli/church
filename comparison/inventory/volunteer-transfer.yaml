@@ -70,7 +70,8 @@ tree:
                       id: volunteer-transfer.confirm.nothing-to-move
                       outcome: >-
                         "Não há nada para transferir." shows; nothing moves.
-                      coverage: harness
+                      coverage: not-compared
+                      reason: 'a Volunteer profile ends only inside the 10 s undo of its add; too short to drive'
                   - when: The invitation stopped working meanwhile
                     leaf:
                       id: volunteer-transfer.confirm.unavailable

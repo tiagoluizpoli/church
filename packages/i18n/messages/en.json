@@ -47,7 +47,7 @@
   "error_invalid_recurrence": "Pick valid days for the recurrence.",
   "error_not_found": "We could not find what you asked for.",
   "error_ministry_not_found": "Ministry not found.",
-  "error_ministry_in_use": "This Ministry still takes part in Events that have not ended. Resolve its participation in the Cycles below, then archive it.",
+  "error_ministry_in_use": "This Ministry still serves in Events that have not ended. In each Cycle below, take the Ministry out of those Events or wait for them to end. Then archive it.",
   "error_ministry_name_in_use": "Another active Ministry in this Church already has this name. Choose a different name.",
   "error_role_name_in_use": "Another active Role in this Ministry already has this name. Choose a different name.",
   "error_role_in_use": "This Role is still used by upcoming schedules or a usual setup. Change them before archiving it.",

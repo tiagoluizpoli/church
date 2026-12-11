@@ -47,7 +47,7 @@
   "error_invalid_recurrence": "Escolha dias válidos para a recorrência.",
   "error_not_found": "Não encontramos o que você pediu.",
   "error_ministry_not_found": "Ministério não encontrado.",
-  "error_ministry_in_use": "Este ministério ainda participa de eventos que não terminaram. Resolva a participação nos ciclos abaixo e depois arquive-o.",
+  "error_ministry_in_use": "Este ministério ainda serve em eventos que não terminaram. Em cada ciclo abaixo, tire o ministério desses eventos ou espere eles terminarem. Depois, arquive-o.",
   "error_ministry_name_in_use": "Outro ministério ativo desta igreja já tem este nome. Escolha outro nome.",
   "error_role_name_in_use": "Outra função ativa deste ministério já tem este nome. Escolha outro nome.",
   "error_role_in_use": "Esta função ainda é usada em escalas futuras ou em uma configuração padrão. Altere-as antes de arquivá-la.",

@@ -31,6 +31,7 @@ import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
 import {
   buildCycle,
   buildEvent,
+  buildEventTimeBlock,
   buildMinistryParticipation,
 } from '@/seeds/builders/scheduling';
 import {
@@ -466,13 +467,20 @@ describe('POST /ministries/:ministryId/archive — refusals and rollback', () =>
       end: parseInstant({ value: '2030-02-01T14:00:00.000Z' }),
       status: 'scheduled',
     });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: eventRow.id,
+      start: parseInstant({ value: '2030-02-01T12:00:00.000Z' }),
+      end: parseInstant({ value: '2030-02-01T14:00:00.000Z' }),
+    });
     await buildMinistryParticipation({
       db,
       churchId: CHURCH_A,
       ministryId: fx.worshipId,
       eventId: eventRow.id,
       state: 'preparing',
-      eventTimeBlockIds: [],
+      eventTimeBlockIds: [block.id],
     });
     await churchOffer({ id: 'ci-blocked', email: 'blocked@archive.test' });
     await ministryOffer({ churchInvitationId: 'ci-blocked' });

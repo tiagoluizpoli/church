@@ -31,6 +31,7 @@ import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-rol
 import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
 import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { getClient } from '@/infrastructure/repositories/helpers';
 import { createFastify } from '@/main/fastify/setup';
 import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
@@ -39,7 +40,9 @@ import { buildMinistry } from '@/seeds/builders/ministry';
 import {
   buildCycle,
   buildEvent,
+  buildEventTimeBlock,
   buildMinistryParticipation,
+  buildParticipationInclusions,
 } from '@/seeds/builders/scheduling';
 import {
   buildMinistryMembership,
@@ -516,6 +519,8 @@ describe('POST /ministries/:ministryId/archive', () => {
     startMinutes: number;
     endMinutes: number;
     status?: 'draft' | 'scheduled' | 'cancelled' | 'past';
+    /** `false` is "Não serve": a participation that includes no block. */
+    serves?: boolean;
   }
 
   /** A Cycle (one per name) with one Event the Ministry participates in. */
@@ -525,6 +530,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     startMinutes,
     endMinutes,
     status = 'scheduled',
+    serves = true,
   }: ParticipateInput) {
     const db = schedulingTestDb;
     const existing = await db
@@ -551,13 +557,22 @@ describe('POST /ministries/:ministryId/archive', () => {
       end: at(endMinutes),
       status,
     });
+    const block = serves
+      ? await buildEventTimeBlock({
+          db,
+          churchId: CHURCH_A,
+          eventId: eventRow.id,
+          start: at(startMinutes),
+          end: at(endMinutes),
+        })
+      : null;
     await buildMinistryParticipation({
       db,
       churchId: CHURCH_A,
       ministryId,
       eventId: eventRow.id,
       state: 'preparing',
-      eventTimeBlockIds: [],
+      eventTimeBlockIds: block ? [block.id] : [],
     });
     return { cycleId: cycleRow.id, eventId: eventRow.id };
   }
@@ -590,6 +605,22 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect((await archive(fixture.worshipId)).statusCode).toBe(404);
   });
 
+  it('archives a Ministry that is only "Não serve" in upcoming Events', async () => {
+    await participate({
+      ministryId: fixture.worshipId,
+      cycleName: 'June',
+      startMinutes: 60,
+      endMinutes: 120,
+      serves: false,
+    });
+    signIn('admin');
+
+    const res = await archive(fixture.worshipId);
+
+    expect(res.statusCode).toBe(204);
+    expect(await listedNames()).toEqual(['kids']);
+  });
+
   it('keeps the identity, name, memberships and participation for historical reads, and frees the name', async () => {
     const { eventId } = await participate({
       ministryId: fixture.worshipId,
@@ -619,7 +650,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect((await create({ name: 'worship' })).statusCode).toBe(201);
   });
 
-  it('refuses with the distinct Cycles of future, ongoing, cancelled and stale-status Events, localized', async () => {
+  it('refuses with the distinct Cycles it serves in future, ongoing and stale-status Events, localized', async () => {
     const june = await participate({
       ministryId: fixture.worshipId,
       cycleName: 'June',
@@ -631,7 +662,21 @@ describe('POST /ministries/:ministryId/archive', () => {
       cycleName: 'June',
       startMinutes: 1440,
       endMinutes: 1500,
+      serves: false,
+    });
+    await participate({
+      ministryId: fixture.worshipId,
+      cycleName: 'Cancelled',
+      startMinutes: 1440,
+      endMinutes: 1500,
       status: 'cancelled',
+    });
+    await participate({
+      ministryId: fixture.worshipId,
+      cycleName: 'Not served',
+      startMinutes: 60,
+      endMinutes: 120,
+      serves: false,
     });
     const ongoing = await participate({
       ministryId: fixture.worshipId,
@@ -722,7 +767,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect((await archive(fixture.worshipId)).statusCode).toBe(401);
   });
 
-  it('waits for an in-flight new-use write and then refuses with its Cycle', async () => {
+  it('waits for an in-flight serving write and then refuses with its Cycle', async () => {
     const db = schedulingTestDb;
     const cycleRow = await buildCycle({
       db,
@@ -756,6 +801,25 @@ describe('POST /ministries/:ministryId/archive', () => {
         cycleId: eventRow.cycleId as never,
         eventId: eventRow.id as never,
         tx,
+      });
+      // Only serving blocks archiving, so the in-flight write serves a block.
+      const writer = getClient({ db, tx });
+      const block = await buildEventTimeBlock({
+        db: writer,
+        churchId: CHURCH_A,
+        eventId: eventRow.id,
+        start: at(60),
+        end: at(120),
+      });
+      const [participation] = await writer
+        .select({ id: ministryParticipation.id })
+        .from(ministryParticipation)
+        .where(eq(ministryParticipation.ministryId, fixture.worshipId));
+      await buildParticipationInclusions({
+        db: writer,
+        churchId: CHURCH_A,
+        participationId: participation?.id ?? '',
+        eventTimeBlockIds: [block.id],
       });
       seeded();
       await new Promise<void>((resolve) => {

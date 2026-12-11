@@ -6,21 +6,20 @@ import {
   today,
 } from '@church/time';
 import { CircleCheck, Clock } from 'lucide-react';
+import type {
+  AvailabilityCountersProps,
+  AvailabilityDetailHeaderProps,
+} from './availability-detail-header.types';
 import { MyScheduleLink } from './published-notice';
 import { SECONDARY_TONE } from './style';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { WorkspaceIntroPanel } from '@/components/workspace-page';
-import type { AvailabilityAnswer } from '@/features/volunteers/hooks/use-availability-answer';
 import { formatDeadlineCountdown } from '@/features/volunteers/lib/availability-format';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   formatCalendarDateOnly,
   formatDayOf,
 } from '@/shared/utils/church-time';
-
-export interface AvailabilityDetailHeaderProps {
-  answer: AvailabilityAnswer;
-}
 
 /** The standard workspace header: title, one instruction, and where the check stands. */
 export function AvailabilityDetailHeader({
@@ -138,11 +137,6 @@ export function AvailabilityDetailHeader({
       }
     />
   );
-}
-
-/** Where the cycle stands; the server counts the days, the live toggles fill in "available". */
-interface AvailabilityCountersProps {
-  answer: AvailabilityAnswer;
 }
 
 function AvailabilityCounters({ answer }: AvailabilityCountersProps) {

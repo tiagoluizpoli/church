@@ -1,23 +1,16 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
+import type {
+  ScheduleRowsProps,
+  ScheduleStageLabelInput,
+  StageLabelInput,
+} from './schedule-rows.types';
 import { Badge } from '@/components/ui/badge';
-import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
-
-export interface ScheduleRowsProps {
-  schedules: ListSchedules200SchedulesItem[];
-  /** Home: name what is outstanding (unanswered, unfilled) instead of the bare stage. */
-  showOutstanding?: boolean;
-}
 
 export function swapRequestCountLabel(count: number): string {
   return count === 1
     ? m.schedules_swap_request_one()
     : m.schedules_swap_requests_other({ count });
-}
-
-interface StageLabelInput {
-  row: ListSchedules200SchedulesItem;
-  showOutstanding: boolean;
 }
 
 function stageLabel({ row, showOutstanding }: StageLabelInput): string {
@@ -95,9 +88,6 @@ export function ScheduleRows({
   );
 }
 
-interface ScheduleStageLabelInput {
-  stage: ListSchedules200SchedulesItem['stage'];
-}
 export function scheduleStageLabel({ stage }: ScheduleStageLabelInput): string {
   const labels = {
     ['to_prepare']: m.schedules_to_prepare(),

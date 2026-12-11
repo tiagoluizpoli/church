@@ -1,0 +1,169 @@
+journey: invite-to-church
+title: Invite someone to the Church
+area: people
+summary: >-
+  From Pessoas (Membros or Convites), a Church admin invites an e-mail address as a
+  Volunteer, a Ministry leader or an Administrador; a Ministry leader invites Volunteers
+  into a Ministry they lead. A Ministry invitation for someone new rides on a Church Invitation.
+routes: [/app/people, /app/people/invitations]
+tree:
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: invite-to-church.no-access
+      outcome: "Pessoas shows “Você não tem acesso a esta página.”; there is no “Convidar pessoa” button."
+      coverage: harness
+  - when: "You open “Convidar pessoa” and the Ministries cannot be loaded"
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: invite-to-church.options-failed
+      outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente” in place of the Ministry and Roles."
+      coverage: harness
+  - when: "You type an e-mail that is not a valid address and send"
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: invite-to-church.bad-email
+      outcome: "“Informe um e-mail válido.” shows under the e-mail and it takes focus; nothing is sent."
+      coverage: harness
+  - when: "You close the form with “Cancelar”"
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: invite-to-church.cancel
+      outcome: "Nothing is sent; reopening the form shows what you had typed."
+      coverage: harness
+  - when: "You are a Church admin"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "You choose “Entra como: Administrador”"
+        branches:
+          - when: "The address has no Church Membership and no waiting invitation"
+            leaf:
+              id: invite-to-church.admin.as-admin.new
+              outcome: "“Convite enviado para …” shows; an Administrador invitation (no Ministry) is listed under Convites as Pendente and one e-mail goes out."
+              coverage:
+                spec: tests/identity/redemption-church-only-sign-in.spec.ts
+                test: "#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A"
+          - when: "The address already has a waiting Ministry invitation (a member-level Church Invitation)"
+            leaf:
+              id: invite-to-church.admin.as-admin.upgrade
+              outcome: "“O convite para … agora inclui acesso de Administrador” shows; the same offer now also grants Administrador, its validity restarts, its Ministry invitations stay, and one new e-mail goes out."
+              coverage: harness
+          - when: "The address already has a waiting Administrador invitation (even an expired one)"
+            leaf:
+              id: invite-to-church.admin.as-admin.already-pending
+              outcome: "The form stays open with “Esta pessoa já tem um convite pendente de Administrador para esta igreja.”"
+              coverage: harness
+          - when: "The address belongs to someone already in the Church"
+            leaf:
+              id: invite-to-church.admin.as-admin.already-member
+              outcome: "The form stays open with “Esta pessoa já é membro desta igreja. Torne-a Administrador em Pessoas.”"
+              coverage: harness
+      - when: "You choose “Entra como: Líder do ministério” and pick a Ministry (Roles optional)"
+        leaf:
+          id: invite-to-church.admin.as-leader.new
+          outcome: "“Convite enviado para …” shows; the invitation is listed under Convites as “Ministério · Líder”, Pendente."
+          coverage:
+            spec: tests/identity/invitation-journey.spec.ts
+            test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
+      - when: "You choose “Entra como: Voluntário”, pick a Ministry and at least one Role"
+        leaf:
+          id: invite-to-church.admin.as-volunteer.new
+          outcome: "“Convite enviado para …” shows; the invitation is listed under Convites as “Ministério · Voluntário”, Pendente."
+          coverage: harness
+      - when: "The Church has no Ministry yet"
+        branches:
+          - when: "You keep Voluntário or Líder do ministério"
+            leaf:
+              id: invite-to-church.admin.no-ministry
+              outcome: "“Crie um ministério primeiro.” shows with “Criar ministério” (opens in a new tab); “Enviar convite” stays disabled."
+              coverage: harness
+          - when: "You switch to Administrador"
+            leaf:
+              id: invite-to-church.admin.no-ministry.as-admin
+              outcome: "The Ministry part goes away and you can send the Administrador invitation."
+              coverage: harness
+  - when: "You are a Ministry leader"
+    personas: [ministry-admin]
+    branches:
+      - when: "You lead exactly one Ministry"
+        leaf:
+          id: invite-to-church.leader.one-ministry
+          outcome: "There is no “Entra como” choice: the form says “Entra como voluntário.”, your Ministry is already picked, and after you tick Roles and send, “Convite enviado para …” shows and the invitation is listed under Convites."
+          coverage:
+            spec: tests/identity/invitation-journey.spec.ts
+            test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
+      - when: "You lead several Ministries"
+        leaf:
+          id: invite-to-church.leader.several-ministries
+          outcome: "You pick one of the Ministries you lead (only those are offered), tick Roles and send; “Convite enviado para …” shows."
+          coverage: harness
+  - when: "You send a Ministry invitation (as Volunteer, or as leader for an admin)"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You did not pick a Ministry"
+        leaf:
+          id: invite-to-church.ministry.no-ministry-picked
+          outcome: "“Escolha um ministério.” shows under Ministério and it takes focus; nothing is sent."
+          coverage: harness
+      - when: "It is a Volunteer invitation and no Role is ticked"
+        leaf:
+          id: invite-to-church.ministry.no-role
+          outcome: "“Escolha pelo menos uma função para um convite de voluntário.” shows under the Roles; nothing is sent."
+          coverage: harness
+      - when: "The chosen Ministry has no Roles"
+        leaf:
+          id: invite-to-church.ministry.ministry-without-roles
+          outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” shows with “Abrir funções” (new tab); a Volunteer invitation cannot be sent until a Role exists (a leader invitation can)."
+          coverage: harness
+      - when: "The address is new to the Church and has no waiting invitation"
+        leaf:
+          id: invite-to-church.ministry.new-person
+          outcome: "The Ministry invitation is created together with a member-level Church Invitation (one joining link); “Convite enviado para …” shows."
+          coverage: harness
+      - when: "The address is new to the Church but already has a waiting invitation (to another Ministry or as Administrador)"
+        branches:
+          - when: "That earlier offer is still valid"
+            leaf:
+              id: invite-to-church.ministry.joins-pending-offer
+              outcome: "The new Ministry invitation joins the same offer and shares its expiry; “Convite enviado para …” shows and a new row appears under Convites."
+              coverage: harness
+          - when: "That earlier offer has expired"
+            leaf:
+              id: invite-to-church.ministry.joins-expired-offer
+              outcome: "The new Ministry invitation joins it and the whole offer's validity restarts, so the older Ministry invitation becomes Pendente again."
+              coverage: harness
+      - when: "The address already has a waiting invitation to this same Ministry (even an expired one)"
+        leaf:
+          id: invite-to-church.ministry.already-invited
+          outcome: "The form stays open with “Já convidado em <data>.”; nothing new is sent (use Reenviar under Convites instead)."
+          coverage: harness
+      - when: "The address belongs to a Church Member who already serves in this Ministry"
+        leaf:
+          id: invite-to-church.ministry.already-in-ministry
+          outcome: "The form stays open with “Esta pessoa já faz parte deste ministério. Altere as funções dela em Pessoas.”"
+          coverage: harness
+      - when: "The address belongs to a Church Member who does not serve in this Ministry"
+        leaf:
+          id: invite-to-church.ministry.add-instead
+          outcome: "The form stays open with “Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.” (add them from their person page instead)."
+          coverage: harness
+      - when: "A ticked Role was archived while the form was open"
+        leaf:
+          id: invite-to-church.ministry.role-archived
+          outcome: "The form stays open with “Uma ou mais funções não pertencem a este ministério.”"
+          coverage: harness
+      - when: "The Ministry was archived while the form was open"
+        leaf:
+          id: invite-to-church.ministry.ministry-gone
+          outcome: "The form stays open with “Ministério não encontrado.”"
+          coverage: harness
+  - when: "Sending fails for any other reason"
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: invite-to-church.failed
+      outcome: "The form stays open with everything filled in and “Não foi possível enviar o convite. Tente novamente.”"
+      coverage: harness
+notes:
+  - "The server also refuses a leader inviting someone as leader (“Líderes de ministério não podem convidar alguém como líder.”), but the leader's form never offers that choice, so it is left out."
+  - "Cross-Church probes (tests/identity/cross-tenant-invitation-isolation.spec.ts) only call the server directly; no screen path reaches another Church's Ministry, so no leaf cites them."
+  - "Signed-out and no-Church paths are the same as for browse-people (sent to sign in / no-access page)."

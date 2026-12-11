@@ -1,0 +1,41 @@
+journey: show-hide-cancelled
+title: Hide or show a cancelled Event or time block
+area: planning
+summary: >-
+  A Church admin hides a cancellation from Volunteers, leaders and the public page, or shows it
+  again, from the Cycle's review.
+routes: [/app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin on a Cycle with cancellations (Sent or already closed)
+    personas: [church-owner, church-admin]
+    branches:
+      - when: A cancelled Event is visible and you confirm "Ocultar evento cancelado"
+        leaf:
+          id: show-hide-cancelled.event.hide
+          outcome: >-
+            Volunteers, leaders and the public stop seeing the cancellation. You still see it here, marked
+            as hidden. E-mails already sent cannot be recalled.
+          coverage: harness
+      - when: A cancelled Event is hidden and you confirm "Mostrar evento cancelado"
+        leaf:
+          id: show-hide-cancelled.event.show
+          outcome: Everyone sees it as cancelled again. Nobody is notified.
+          coverage: harness
+      - when: A cancelled time block of a visible Event and you choose "Ocultar horário cancelado" or "Mostrar horário cancelado"
+        leaf:
+          id: show-hide-cancelled.block
+          outcome: The same as for an Event, for that block only.
+          coverage: harness
+      - when: The time block's Event is itself hidden
+        leaf:
+          id: show-hide-cancelled.block.parent-hidden
+          outcome: The block offers no hide or show of its own.
+          coverage: harness
+      - when: The change fails
+        leaf:
+          id: show-hide-cancelled.failed
+          outcome: The dialog stays open with the reason; nothing changes.
+          coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - Hiding and showing work on a closed Cycle too; they are the only action left there.

@@ -1,0 +1,178 @@
+journey: public-church-profile
+title: Visit a Church's public page
+area: church
+summary: >-
+  Anyone, signed in or not, opens a Church's public page at /{link}: its name and logo,
+  public contacts and social links, legal details, addresses, Church Programme and upcoming
+  Public Events. Each section shows only when it has something public.
+routes: [/$slug]
+tree:
+  - when: "Anyone opens /{link} (signed in or not; the page is the same for everyone)"
+    personas: [signed-out, no-church, church-owner, church-admin, ministry-admin, leader, volunteer, member]
+    branches:
+      - when: "The link cannot be a Church's link"
+        branches:
+          - when: "It is the name of an old app page (people, ministries, schedules, …)"
+            leaf:
+              id: public-church-profile.old-app-page
+              outcome: "On the live site you are sent to the same page under /app/…; no Church page is shown."
+              coverage: harness
+          - when: "It is another word the app keeps for itself, or has the wrong length or characters"
+            leaf:
+              id: public-church-profile.not-a-link
+              outcome: "“Igreja não encontrada” with “Confira o endereço. O link pode estar errado ou desatualizado.”"
+              coverage: harness
+      - when: "No Church has or had this link"
+        leaf:
+          id: public-church-profile.unknown
+          outcome: "“Igreja não encontrada” with “Confira o endereço. O link pode estar errado ou desatualizado.”"
+          coverage: harness
+      - when: "It is a link the Church used before"
+        leaf:
+          id: public-church-profile.old-link
+          outcome: "You are moved to the Church's current link (the old one is not kept in the browser history) and see its page."
+          coverage:
+            spec: tests/public-church/public-church-profile.spec.ts
+            test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
+      - when: "The same connection opens Church pages too many times in a short while"
+        leaf:
+          id: public-church-profile.too-many-visits
+          outcome: "The page shows the app's error screen instead of the Church; it works again after a while."
+          coverage: harness
+      - when: "It is the Church's current link"
+        branches:
+          - when: "Top of the page"
+            branches:
+              - when: "The Church has a Main Address (public or private)"
+                leaf:
+                  id: public-church-profile.header.with-area
+                  outcome: "The Church name, its logo and accent colour when set, and “bairro · Cidade/UF” of the Main Address under the name; “Desenvolvido com …” at the foot."
+                  coverage: harness
+              - when: "The Church has no address"
+                leaf:
+                  id: public-church-profile.header.no-area
+                  outcome: "The Church name (with logo and colour when set) and no place line."
+                  coverage: harness
+          - when: "Contacts and Social Links"
+            branches:
+              - when: "No contact is public and there is no Social Link"
+                leaf:
+                  id: public-church-profile.contacts.none
+                  outcome: "No “Contatos” section."
+                  coverage: harness
+              - when: "Some contacts are public or there are Social Links"
+                leaf:
+                  id: public-church-profile.contacts.shown
+                  outcome: "“Contatos” lists them by Contact Group, “Da igreja” first, then the groups in the Church's order; private contacts and groups holding only private contacts never show."
+                  coverage:
+                    spec: tests/public-church/public-church-profile.spec.ts
+                    test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
+              - when: "A public phone is marked WhatsApp"
+                leaf:
+                  id: public-church-profile.contacts.whatsapp
+                  outcome: "Tapping the number opens a WhatsApp chat, and “Ligar” beside it calls the number."
+                  coverage: harness
+          - when: "Legal details"
+            branches:
+              - when: "The Church made them public"
+                leaf:
+                  id: public-church-profile.legal.shown
+                  outcome: "“Dados jurídicos” shows the razão social and the masked CNPJ."
+                  coverage: harness
+              - when: "They are private or missing"
+                leaf:
+                  id: public-church-profile.legal.hidden
+                  outcome: "No “Dados jurídicos” section."
+                  coverage: harness
+          - when: "Addresses"
+            branches:
+              - when: "No address is public"
+                leaf:
+                  id: public-church-profile.addresses.none
+                  outcome: "No “Endereço” section."
+                  coverage: harness
+              - when: "The Main Address is public"
+                leaf:
+                  id: public-church-profile.addresses.main-public
+                  outcome: "“Endereço” lists the Main Address first, then the other public ones, each with directions; a map of the Main Address shows above when the site has a map key."
+                  coverage: harness
+              - when: "The Main Address is private but others are public"
+                leaf:
+                  id: public-church-profile.addresses.main-private
+                  outcome: "“Endereço” lists only the public addresses, with directions and no map."
+                  coverage: harness
+          - when: "Church Programme"
+            branches:
+              - when: "No Event Template has a public time block"
+                leaf:
+                  id: public-church-profile.programme.none
+                  outcome: "No “Programação” section."
+                  coverage: harness
+              - when: "Templates have public time blocks"
+                leaf:
+                  id: public-church-profile.programme.shown
+                  outcome: "“Programação” lists each regular activity, e.g. “Todo domingo · 19:00 · Culto”; the place shows only when it is not the Main Address."
+                  coverage:
+                    spec: tests/public-church/public-church-profile.spec.ts
+                    test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
+              - when: "Another template replaces this one on some weeks"
+                leaf:
+                  id: public-church-profile.programme.except
+                  outcome: "The activity says which weeks it skips (“exceto …”)."
+                  coverage: harness
+          - when: "Public Events"
+            branches:
+              - when: "Nothing public is coming up"
+                leaf:
+                  id: public-church-profile.events.none
+                  outcome: "No “Próximos eventos” section."
+                  coverage: harness
+              - when: "Public Events are coming up"
+                branches:
+                  - when: "They are as planned"
+                    leaf:
+                      id: public-church-profile.events.shown
+                      outcome: "“Próximos eventos” lists them by start time, each with its public time blocks, times and places in the Church's time zone."
+                      coverage:
+                        spec: tests/public-church/public-church-profile.spec.ts
+                        test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
+                  - when: "An Event is past, hidden, still a draft, in a Cycle not yet sent, or has only private time blocks"
+                    leaf:
+                      id: public-church-profile.events.not-shown
+                      outcome: "That Event never appears (hidden or private time blocks of a shown Event are left out too)."
+                      coverage: harness
+                  - when: "A time block was moved once"
+                    leaf:
+                      id: public-church-profile.events.moved-once
+                      outcome: "The original time is struck through, then “→” and the new time."
+                      coverage:
+                        spec: tests/public-church/public-church-profile.spec.ts
+                        test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
+                  - when: "A time block was moved more than once"
+                    leaf:
+                      id: public-church-profile.events.moved-often
+                      outcome: "The current time with “Ver histórico”, which shows every earlier time struck through."
+                      coverage: harness
+                  - when: "The Event, or every public time block in it, is cancelled"
+                    leaf:
+                      id: public-church-profile.events.cancelled
+                      outcome: "The Event stays listed with “Cancelado” until its last start time passes."
+                      coverage:
+                        spec: tests/public-church/public-church-profile.spec.ts
+                        test: "Public Church Profile › a signed-out visitor sees the Programme and Public Events, never a private contact; an old slug redirects"
+                  - when: "Only some of its time blocks are cancelled"
+                    leaf:
+                      id: public-church-profile.events.block-cancelled
+                      outcome: "The Event shows normally and the cancelled time block carries “Cancelado”."
+                      coverage: harness
+                  - when: "There are more than 20"
+                    leaf:
+                      id: public-church-profile.events.load-more
+                      outcome: "“Carregar mais” brings the next 20."
+                      coverage: harness
+notes:
+  - "The page has no signed-in variant: the E2E test walks it signed out, and its covered leaves are listed for every visitor because the outcome is the same."
+  - "The old-app-page redirect is done by the web server in production (deployment/Caddyfile); in local development the same address shows “Igreja não encontrada”. Confirm whether this belongs here."
+  - "The too-many-visits limit is per connection and shared by the page and its data; the exact screen shown is the app's general error screen. Confirm wording."
+  - "If the Public Events cannot be read, the section is simply missing, the same as when there are none."
+  - "Search engines get a real permanent redirect for an old link (with its tracking parameters kept) and real page titles; not a visitor-visible branch."

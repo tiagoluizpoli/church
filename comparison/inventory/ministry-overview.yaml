@@ -1,0 +1,87 @@
+journey: ministry-overview
+title: Open a Ministry
+area: ministries
+summary: >-
+  A Church admin or a Ministry leader opens one Ministry and sees its name,
+  its counts, the setup guide when it is not set up yet, and its tabs.
+routes: [/app/ministries/$ministryId, /app/ministries/$ministryId/operational]
+tree:
+  - when: "You are signed out"
+    personas: [signed-out]
+    leaf:
+      id: ministry-overview.signed-out
+      outcome: "You are sent to sign in, then brought back to the Ministry."
+      coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    leaf:
+      id: ministry-overview.no-church
+      outcome: "You are sent to the page that says you have no access to any Church."
+      coverage: harness
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: ministry-overview.no-access
+      outcome: "“Você não tem acesso a esta página.” shows instead of the Ministry."
+      coverage: harness
+  - when: "You lead another Ministry, or the Ministry is archived or does not exist"
+    personas: [ministry-admin, church-owner, church-admin]
+    leaf:
+      id: ministry-overview.not-available
+      outcome: "“Este ministério não está disponível.” shows with “Voltar para ministérios”."
+      coverage: harness
+  - when: "The Ministry cannot be loaded"
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: ministry-overview.load-failed
+      outcome: "“Não foi possível carregar os ministérios.” shows with “Tentar novamente”."
+      coverage: harness
+  - when: "You open a Ministry you may manage (its plain address opens the Estrutura tab)"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You are a Church admin"
+        personas: [church-owner, church-admin]
+        leaf:
+          id: ministry-overview.admin-tabs
+          outcome: "The header shows the name and counts (Líderes, Voluntários, Setores, Funções, plus “Funções sem ninguém” only when a Role has nobody); the tabs are Estrutura, Membros, Configuração padrão, Grupos de eventos and Configurações."
+          coverage: harness
+      - when: "You lead this Ministry"
+        personas: [ministry-admin]
+        leaf:
+          id: ministry-overview.leader-tabs
+          outcome: "The same header and tabs, without “Configurações”."
+          coverage: harness
+      - when: "The Ministry has no Sector or no Role yet"
+        branches:
+          - when: "You never dismissed the setup guide"
+            leaf:
+              id: ministry-overview.guide-shown
+              outcome: "“Configurando seu ministério” lists the steps: add Sectors, add Roles, set the Usual setup."
+              coverage: harness
+          - when: "You press “Dispensar” on the guide"
+            leaf:
+              id: ministry-overview.guide-dismissed
+              outcome: "The guide hides (and stays hidden in every Ministry on this device); a “Guia de configuração” link above the tabs brings it back."
+              coverage: harness
+      - when: "The Ministry has at least one Sector and one Role"
+        leaf:
+          id: ministry-overview.configured
+          outcome: "No setup guide and no “Guia de configuração” link."
+          coverage: harness
+      - when: "On a narrow phone (320px) a later tab such as Configurações is open"
+        leaf:
+          id: ministry-overview.narrow-later-tab
+          outcome: "The tab bar scrolls sideways (never down) with the open tab fully on screen, and every tab's focus ring and underline stay visible, in light and dark."
+          coverage:
+            spec: tests/ministries/ministry-tabs-narrow.spec.ts
+            test: "the Ministry tab bar fits a 320px viewport (light)"
+      - when: "On a narrow phone (320px) Estrutura or Membros is open"
+        leaf:
+          id: ministry-overview.narrow-first-tabs
+          outcome: "The open tab is on screen with the tab bar not scrolled."
+          coverage:
+            spec: tests/ministries/ministry-tabs-narrow.spec.ts
+            test: "the operational tab is on screen at 320px with the bar unscrolled"
+notes:
+  - "The dark-theme and Membros variants of the narrow tab bar are covered by sibling tests in tests/ministries/ministry-tabs-narrow.spec.ts."
+  - "A Church admin opening an archived or unknown Ministry gets the same “não está disponível” outcome as a leader of another Ministry."

@@ -1,0 +1,80 @@
+journey: edit-roles-from-person
+title: Change someone's Roles in a Ministry from their page
+area: people
+summary: >-
+  From a person's Ministérios tab, a Church admin or a Ministry leader opens ⋯ “Editar funções”
+  on one Ministry row and saves the Roles that person may serve in there.
+routes: [/app/people/$memberId/]
+tree:
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: edit-roles-from-person.no-access
+      outcome: "The person's page shows “Você não tem acesso a esta página.”"
+      coverage: harness
+  - when: "You are a Ministry leader looking at another leader's row in your Ministry"
+    personas: [ministry-admin]
+    leaf:
+      id: edit-roles-from-person.leader.other-leader
+      outcome: "The row has no ⋯ menu; you cannot change that leader's Roles."
+      coverage: harness
+  - when: "You open “Editar funções” (admin: any row; leader: a Volunteer's row or your own row in a Ministry you lead)"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You tick another Role and save"
+        leaf:
+          id: edit-roles-from-person.add-role
+          outcome: "“As funções de … foram salvas.” shows and the row lists the new Role, still there after a reload."
+          coverage:
+            spec: tests/people/people-journey.spec.ts
+            test: "J2 — maintain People after joining › the admin adds a Volunteer's Role and makes the leader a ChurchAdmin"
+      - when: "You untick a Role no upcoming Assignment needs and save"
+        leaf:
+          id: edit-roles-from-person.remove-role
+          outcome: "“As funções de … foram salvas.” shows; the Role is gone (an archived Role, shown “· Arquivada”, can be dropped but not taken back)."
+          coverage: harness
+      - when: "You untick a Role that upcoming Assignments depend on"
+        leaf:
+          id: edit-roles-from-person.blocked-by-assignments
+          outcome: "The form stays open with “Escalas futuras precisam de uma função que você removeu”, each Assignment (event · time · Sector · Role) and “Abrir na montagem da escala” (new tab); nothing is saved."
+          coverage: harness
+      - when: "You untick every Role of a Volunteer row and save"
+        leaf:
+          id: edit-roles-from-person.volunteer-needs-role
+          outcome: "“Um voluntário deste ministério precisa manter pelo menos uma função.” shows under the Roles; nothing is saved."
+          coverage: harness
+      - when: "You untick every Role of a leader row and save"
+        leaf:
+          id: edit-roles-from-person.leader-no-roles
+          outcome: "Saved: a leader may have no Role; the row then reads “Sem funções”."
+          coverage: harness
+      - when: "You save without changing anything"
+        leaf:
+          id: edit-roles-from-person.unchanged
+          outcome: "“As funções de … foram salvas.” shows; nothing changes."
+          coverage: harness
+      - when: "The Ministry has no Roles, or they cannot be loaded"
+        leaf:
+          id: edit-roles-from-person.no-roles-available
+          outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” or “Não foi possível carregar ministérios ou funções.” with “Tentar novamente”."
+          coverage: harness
+      - when: "A newly ticked Role was archived meanwhile"
+        leaf:
+          id: edit-roles-from-person.role-archived
+          outcome: "The form stays open with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”"
+          coverage: harness
+      - when: "Meanwhile the person left this Ministry, left the Church, or you lost the right to change it"
+        leaf:
+          id: edit-roles-from-person.stale
+          outcome: "The form closes with “Esta pessoa não faz mais parte deste ministério. …”, “Este membro não foi encontrado.” or “Você não tem permissão para fazer isso.”, and the page refreshes."
+          coverage: harness
+      - when: "Saving fails for another reason"
+        leaf:
+          id: edit-roles-from-person.failed
+          outcome: "The form stays open with “Não foi possível salvar as funções. Tente novamente.”"
+          coverage: harness
+      - when: "You cancel"
+        leaf:
+          id: edit-roles-from-person.cancel
+          outcome: "Nothing changes; the next opening starts from the Roles held now."
+          coverage: harness

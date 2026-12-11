@@ -1,0 +1,124 @@
+journey: add-ministry-member
+title: Add a Church Member to a Ministry
+area: ministries
+summary: >-
+  From a Ministry's Membros tab, a Church admin or the Ministry's leader adds
+  someone who is already in the Church, at once and with no invitation, with
+  a short window to undo.
+routes: [/app/ministries/$ministryId/members]
+tree:
+  - when: "You cannot open this Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: add-ministry-member.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry), so nobody can be added."
+      coverage: harness
+  - when: "The person is not in the Church yet, and you press “Convidar pessoa”"
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: add-ministry-member.invite-instead
+      outcome: "The invite dialog opens with this Ministry already chosen (see Invite someone to the Church)."
+      coverage: harness
+  - when: "You press “Adicionar pessoa”"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "Everyone in the Church is already in this Ministry"
+        leaf:
+          id: add-ministry-member.everyone-here
+          outcome: "“Todo mundo da igreja já está em …” shows with “Quem ainda não é da igreja entra por convite.” and a “Convidar em Pessoas” link."
+          coverage: harness
+      - when: "Your search finds nobody outside the Ministry"
+        leaf:
+          id: add-ministry-member.no-match
+          outcome: "“Ninguém da igreja com “…” fora de ….” shows with the same invite hint."
+          coverage: harness
+      - when: "The people cannot be loaded"
+        leaf:
+          id: add-ministry-member.candidates-failed
+          outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "The person you want volunteers in another Church"
+        leaf:
+          id: add-ministry-member.volunteers-elsewhere
+          outcome: "Their row is greyed with “Participa como voluntário em outra igreja” and cannot be picked; only they can ask for a transfer."
+          coverage: harness
+      - when: "You pick a person"
+        branches:
+          - when: "You lead this Ministry"
+            personas: [ministry-admin]
+            branches:
+              - when: "You tick at least one Role and press “Adicionar …”"
+                leaf:
+                  id: add-ministry-member.leader.added
+                  outcome: "The level is fixed (“Entra como voluntário.”); they join at once as a Volunteer and the same added message with “Desfazer” shows (see the admin branches for undo)."
+                  coverage: harness
+              - when: "You tick no Role"
+                leaf:
+                  id: add-ministry-member.leader.role-required
+                  outcome: "“Adicionar …” stays disabled with “Marque pelo menos uma função.”"
+                  coverage: harness
+          - when: "You are a Church admin"
+            personas: [church-owner, church-admin]
+            branches:
+              - when: "You keep “Voluntário” and tick no Role"
+                leaf:
+                  id: add-ministry-member.admin.role-required
+                  outcome: "“Adicionar …” stays disabled with “Marque pelo menos uma função.”"
+                  coverage: harness
+              - when: "You keep “Voluntário”, but the Ministry has no Role yet"
+                leaf:
+                  id: add-ministry-member.admin.no-roles
+                  outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” shows and a Volunteer cannot be added."
+                  coverage: harness
+              - when: "You keep “Voluntário”, tick a Role and press “Adicionar …”"
+                branches:
+                  - when: "You let the “Desfazer” window pass"
+                    leaf:
+                      id: add-ministry-member.admin.volunteer-told
+                      outcome: "“… agora faz parte de ….” shows with a countdown to their notice; they are listed at once and, once the window ends, get a bell and email notice naming their Roles."
+                      coverage:
+                        spec: tests/people/people-journey.spec.ts
+                        test: "J2 — maintain People after joining › the admin adds a Church Member from the Membros tab, and they see it in the bell"
+                  - when: "You press “Desfazer” in time"
+                    leaf:
+                      id: add-ministry-member.admin.undone
+                      outcome: "They are taken back out as if never added (a Volunteer profile made just for this is removed) and are never told."
+                      coverage: harness
+                  - when: "You press “Desfazer”, but the window just ended or they already have an Assignment"
+                    leaf:
+                      id: add-ministry-member.admin.undo-refused
+                      outcome: "“Não deu para desfazer: o tempo acabou ou … já tem uma escala. Nada foi alterado.” shows; they stay in the Ministry."
+                      coverage: harness
+                  - when: "You press “Desfazer”, but it fails for another reason"
+                    leaf:
+                      id: add-ministry-member.admin.undo-failed
+                      outcome: "“Não foi possível desfazer. Tente de novo.” shows and the list refreshes."
+                      coverage: harness
+              - when: "You choose “Líder do ministério” (Roles optional) and press “Adicionar …”"
+                leaf:
+                  id: add-ministry-member.admin.as-leader
+                  outcome: "They join at once as a leader of this Ministry, with or without Roles; the added message with “Desfazer” shows and they are told after the window."
+                  coverage: harness
+              - when: "You pick yourself"
+                leaf:
+                  id: add-ministry-member.admin.self
+                  outcome: "“Você agora faz parte de ….” shows with “Ninguém recebe aviso.” and “Desfazer”; nobody is told."
+                  coverage: harness
+          - when: "Someone else added them while the dialog was open"
+            leaf:
+              id: add-ministry-member.already-member
+              outcome: "“Esta pessoa já faz parte deste ministério.” shows in the dialog and the lists refresh."
+              coverage: harness
+          - when: "They became a Volunteer in another Church while the dialog was open"
+            leaf:
+              id: add-ministry-member.volunteers-elsewhere-now
+              outcome: "“Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui…” shows; nothing is added."
+              coverage: harness
+          - when: "Adding fails for another reason"
+            leaf:
+              id: add-ministry-member.failed
+              outcome: "“Não foi possível adicionar a pessoa. Tente de novo.” shows in the dialog; your choices stay."
+              coverage: harness
+notes:
+  - "On a phone the picked person collapses to a card with “Trocar”; same outcomes."
+  - "A Ministry leader's undo works the same as the admin's; the undo branches are listed once under the admin."

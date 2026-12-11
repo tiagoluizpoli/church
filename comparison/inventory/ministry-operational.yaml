@@ -1,0 +1,49 @@
+journey: ministry-operational
+title: See a Ministry's Sectors and Roles
+area: ministries
+summary: >-
+  A Church admin or the Ministry's leader opens the Estrutura tab to see the
+  Ministry's active Sectors and Roles side by side.
+routes: [/app/ministries/$ministryId/operational, /app/ministries/$ministryId/sectors, /app/ministries/$ministryId/roles]
+tree:
+  - when: "You cannot open this Ministry (Volunteer, plain Church Member, leader of another Ministry, or archived Ministry)"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: ministry-operational.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”"
+      coverage: harness
+  - when: "You are a Church admin or lead this Ministry"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You follow an old Setores or Funções link (…/sectors or …/roles)"
+        leaf:
+          id: ministry-operational.old-link
+          outcome: "The Estrutura tab opens in its place."
+          coverage: harness
+      - when: "The Ministry has Sectors and Roles"
+        leaf:
+          id: ministry-operational.filled
+          outcome: "Two panels, Setores and Funções, list the active ones by name, each row with a ⋯ menu (Renomear, Arquivar) and each panel with its add button."
+          coverage: harness
+      - when: "The Ministry has no Sector yet"
+        leaf:
+          id: ministry-operational.no-sectors
+          outcome: "The Setores panel says “Adicione um setor e, depois, as funções.”"
+          coverage: harness
+      - when: "The Ministry has no Role yet"
+        leaf:
+          id: ministry-operational.no-roles
+          outcome: "The Funções panel says “Nenhuma função ainda. Adicione as funções em que os voluntários servem.”"
+          coverage: harness
+      - when: "The Sectors cannot be loaded"
+        leaf:
+          id: ministry-operational.sectors-failed
+          outcome: "“Não foi possível carregar os setores.” shows with “Tentar novamente”; the Funções panel still works."
+          coverage: harness
+      - when: "The Roles cannot be loaded"
+        leaf:
+          id: ministry-operational.roles-failed
+          outcome: "“Não foi possível carregar as funções.” shows with “Tentar novamente”; the Setores panel still works."
+          coverage: harness
+notes:
+  - "tests/ministries/ministry-tabs-narrow.spec.ts opens this tab but only checks the tab bar, so it is not counted here."

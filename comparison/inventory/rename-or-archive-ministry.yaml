@@ -1,0 +1,67 @@
+journey: rename-or-archive-ministry
+title: Rename or archive a Ministry
+area: ministries
+summary: >-
+  A Church admin opens a Ministry's Configurações tab to rename it, or to archive
+  it once it no longer takes part in any Event that has not ended.
+routes: [/app/ministries/$ministryId/settings]
+tree:
+  - when: "You are a Ministry leader of this Ministry"
+    personas: [ministry-admin]
+    leaf:
+      id: rename-or-archive-ministry.leader-refused
+      outcome: "There is no “Configurações” tab; opening its address shows “Você não tem acesso a esta página.” under the Ministry's tabs."
+      coverage: harness
+  - when: "You are a Volunteer, a plain Church Member, or lead another Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: rename-or-archive-ministry.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”"
+      coverage: harness
+  - when: "You are a Church admin on the Configurações tab"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "You change the name and press “Salvar”"
+        branches:
+          - when: "The name is free"
+            leaf:
+              id: rename-or-archive-ministry.renamed
+              outcome: "“Ministério renomeado” shows; the Ministry keeps its history and every screen, past Schedules included, shows the new name."
+              coverage: harness
+          - when: "The name is empty"
+            leaf:
+              id: rename-or-archive-ministry.name-required
+              outcome: "“Informe um nome.” shows beside the field and nothing changes."
+              coverage: harness
+          - when: "Another active Ministry already has that name"
+            leaf:
+              id: rename-or-archive-ministry.name-in-use
+              outcome: "“Outro ministério ativo desta igreja já tem este nome. Escolha outro nome.” shows beside the field; the typed name is kept."
+              coverage: harness
+          - when: "Saving fails for another reason"
+            leaf:
+              id: rename-or-archive-ministry.rename-failed
+              outcome: "“Não foi possível salvar. Tente novamente.” shows; the typed name is kept."
+              coverage: harness
+      - when: "You press “Arquivar ministério”"
+        branches:
+          - when: "You press “Cancelar” in the confirmation"
+            leaf:
+              id: rename-or-archive-ministry.archive-cancel
+              outcome: "Nothing changes."
+              coverage: harness
+          - when: "You confirm “Arquivar” and the Ministry takes part in no Event that has not ended"
+            leaf:
+              id: rename-or-archive-ministry.archived
+              outcome: "“Ministério arquivado.” shows and you are back on the Ministries page without it. Its pending invitations are cancelled (no one is told), memberships and past Schedules are kept, and its name can be used again."
+              coverage: harness
+          - when: "You confirm, but the Ministry still takes part in an Event that has not ended"
+            leaf:
+              id: rename-or-archive-ministry.archive-refused
+              outcome: "Nothing is archived; “Este ministério ainda participa de eventos que não terminaram…” shows with the blocking Cycles, each opening its Schedule in a new tab."
+              coverage: harness
+          - when: "You confirm, but archiving fails for another reason"
+            leaf:
+              id: rename-or-archive-ministry.archive-failed
+              outcome: "“Não foi possível arquivar. Tente novamente.” shows and nothing changes."
+              coverage: harness

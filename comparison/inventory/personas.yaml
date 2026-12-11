@@ -1,0 +1,54 @@
+# The eight personas the screens lane (#1561) and the journeys use, taken from the
+# `development` seed (apps/server/seeds/blueprints). Every seeded sign-in uses
+# SEED_PERSONA_PASSWORD. Today the app knows only: signed out, signed in with no
+# Church, ChurchAdmin, Ministry leader, Volunteer and plain Church Member, so some
+# personas below behave the same until Access Roles (#1534) land. The notes say which.
+personas:
+  - key: signed-out
+    name: Signed out
+    seedUser: null
+    notes: Nobody signed in.
+  - key: no-church
+    name: Signed in, no Church
+    seedUser: null
+    notes: >-
+      The development seed has no User without a Church Membership. The E2E recipe
+      ministry-redemption has one. Open question: add one to the development seed, or
+      have the harness sign one up.
+  - key: church-owner
+    name: Church Owner
+    seedUser: helena.duarte@igreja-semente.test
+    notes: >-
+      Helena Duarte, the ChurchAdmin of Igreja Semente who redeemed its provisioning
+      invitation. The app has no Owner today: same powers as any ChurchAdmin.
+  - key: church-admin
+    name: Church admin
+    seedUser: priscila.almeida@igreja-colheita.test
+    notes: >-
+      Igreja Semente has only one ChurchAdmin in the seed, so this is Priscila Almeida,
+      ChurchAdmin of Igreja Colheita (a Church with one Ministry and no Cycles). Same
+      powers as church-owner today. Open question: seed a second admin in Igreja Semente.
+  - key: ministry-admin
+    name: Ministry admin
+    seedUser: natalia.viana@igreja-semente.test
+    notes: >-
+      Natália Viana, leader of the Kids Ministry (Ministry Access Level "leader"). The
+      app has no Ministry admin today; a Ministry leader is the nearest.
+  - key: leader
+    name: Leader
+    seedUser: patricia.cardoso@igreja-semente.test
+    notes: >-
+      Patrícia Cardoso, a Kids Volunteer who holds the Role named "Líder" (the seed's
+      "Kids Líder" key persona). The Role gives no authority, so she behaves like a
+      Volunteer today. Open question: if "Leader" means a Ministry leader, swap this
+      with ministry-admin (Otávio Guimarães is the other Kids leader).
+  - key: member
+    name: Member
+    seedUser: vitoria.ribeiro@igreja-colheita.test
+    notes: >-
+      Vitória Ribeiro, a plain Church Member of Igreja Semente (she volunteers in Igreja
+      Colheita), so she picks a Church after signing in.
+  - key: volunteer
+    name: Volunteer
+    seedUser: rafael.moura@igreja-semente.test
+    notes: Rafael Moura, a Volunteer in Igreja Semente.

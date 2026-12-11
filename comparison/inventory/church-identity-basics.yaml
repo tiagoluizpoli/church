@@ -1,0 +1,166 @@
+journey: church-identity-basics
+title: Change the Church's name, link, logo, website and colour
+area: church
+summary: >-
+  A Church admin edits the “Informações” card of Identidade da igreja: the Church name, the
+  Church Slug (“Link da igreja”), the logo, the website and the accent colour. Everything but
+  the logo waits in the “Alterações não salvas” bar until saved; the logo applies at once.
+routes: [/app/church-identity]
+tree:
+  - when: "You are a Church admin on Identidade da igreja"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "You change the Church name"
+        branches:
+          - when: "The name has 2 to 80 characters and you save"
+            leaf:
+              id: church-identity-basics.name.saved
+              outcome: "“Configurações salvas”; the new name shows in the preview, the app menu and the Church switcher. The link does not change with it."
+              coverage: harness
+          - when: "The name is blank, shorter than 2 or longer than 80 characters, and you save"
+            leaf:
+              id: church-identity-basics.name.refused
+              outcome: "Nothing is saved; “Nada foi salvo. Corrija o campo marcado abaixo e salve de novo.” and under the name “O nome deve ter entre 2 e 80 caracteres.”"
+              coverage: harness
+      - when: "You change the Church Slug (“Link da igreja”), typing it or with “Gerar do nome”"
+        branches:
+          - when: "It is too short or long, or uses characters other than lower-case letters, numbers and single hyphens"
+            leaf:
+              id: church-identity-basics.slug.malformed
+              outcome: "As you type, the field says “O link deve ter entre 3 e 63 caracteres.” or “Use só letras minúsculas, números e hífens, sem começar ou terminar com hífen.”; saving does nothing until it is fixed."
+              coverage: harness
+          - when: "It is a word the app keeps for itself (app, login, admin, people, …)"
+            leaf:
+              id: church-identity-basics.slug.reserved
+              outcome: "As you type, the field says “Esse link é reservado pelo app. Escolha outro.”; saving does nothing until it is fixed."
+              coverage: harness
+          - when: "Another Church uses it now or used it before"
+            leaf:
+              id: church-identity-basics.slug.taken
+              outcome: "When you leave the field it says “Esse link não está disponível. Escolha outro.”; if you save anyway and confirm, nothing is saved and the same message stays on the field."
+              coverage: harness
+          - when: "It is free and you save"
+            branches:
+              - when: "You press “Voltar” in “Mudar o link da igreja?”"
+                leaf:
+                  id: church-identity-basics.slug.confirm-back
+                  outcome: "The dialog closes; nothing is saved and your edits stay in the form."
+                  coverage: harness
+              - when: "You press “Mudar o link”"
+                leaf:
+                  id: church-identity-basics.slug.changed
+                  outcome: "“Configurações salvas”; the public page now lives at the new link, and anyone opening the old link is moved to the new one."
+                  coverage: harness
+          - when: "It is a link this Church used before, you save and confirm “Mudar o link”"
+            leaf:
+              id: church-identity-basics.slug.take-back-previous
+              outcome: "Accepted like a free link: the Church takes its old link back and the link it had until now becomes an old link that moves visitors to it."
+              coverage: harness
+      - when: "You change the website"
+        branches:
+          - when: "You type an address with or without https:// and save"
+            leaf:
+              id: church-identity-basics.website.saved
+              outcome: "“Configurações salvas”; https:// is added when missing, and the field shows the full address after a reload."
+              coverage:
+                spec: tests/church-identity/church-identity-journey.spec.ts
+                test: "Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen"
+          - when: "You empty the field and save"
+            leaf:
+              id: church-identity-basics.website.cleared
+              outcome: "“Configurações salvas”; the Church has no website."
+              coverage: harness
+          - when: "The address starts with http:// (or another scheme) and you save"
+            leaf:
+              id: church-identity-basics.website.not-https
+              outcome: "Nothing is saved; the field says “Use um endereço que comece com https://.”"
+              coverage: harness
+          - when: "It is not a real web address, or longer than 2048 characters, and you save"
+            leaf:
+              id: church-identity-basics.website.invalid
+              outcome: "Nothing is saved; the field says “Informe um endereço de site válido.” or “O endereço pode ter no máximo 2048 caracteres.”"
+              coverage: harness
+      - when: "You change the accent colour (“Cor de destaque”)"
+        branches:
+          - when: "You pick “Padrão do app”, a named colour or one from the colour picker, and save"
+            leaf:
+              id: church-identity-basics.accent.saved
+              outcome: "The preview changes as you pick; after saving, the colour shows behind the logo, at the top of emails and on the public page (“Padrão do app” removes it)."
+              coverage: harness
+          - when: "You type a colour code that is not #rrggbb and save"
+            leaf:
+              id: church-identity-basics.accent.invalid
+              outcome: "Nothing is saved; the colour says “Escolha uma cor no formato #rrggbb.”"
+              coverage: harness
+      - when: "You pick a logo file with “Enviar logo” or “Trocar”"
+        branches:
+          - when: "It is not a PNG, JPEG or WebP"
+            leaf:
+              id: church-identity-basics.logo.wrong-type
+              outcome: "“Formato não aceito. Envie uma imagem PNG, JPEG ou WebP.” under the logo; nothing is sent."
+              coverage: harness
+          - when: "It is larger than 5 MB"
+            leaf:
+              id: church-identity-basics.logo.too-large
+              outcome: "“A imagem passa de 5 MB. Envie um arquivo menor.” under the logo; nothing is sent."
+              coverage: harness
+          - when: "It is an accepted image, and “Enquadrar o logo” opens"
+            branches:
+              - when: "You press “Cancelar”"
+                leaf:
+                  id: church-identity-basics.logo.crop-cancelled
+                  outcome: "The dialog closes and the logo stays as it was."
+                  coverage: harness
+              - when: "You frame it (square or 4:3, zoom, background) and press “Usar recorte”"
+                branches:
+                  - when: "The image is accepted"
+                    leaf:
+                      id: church-identity-basics.logo.uploaded
+                      outcome: "“Logo atualizado”; the new logo shows at once in the card, the preview and the app menu, without saving, and unsaved edits elsewhere stay."
+                      coverage:
+                        spec: tests/church-identity/church-identity-journey.spec.ts
+                        test: "Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen"
+                  - when: "The image is refused (too small, unreadable or too many pixels)"
+                    leaf:
+                      id: church-identity-basics.logo.refused
+                      outcome: "The reason shows under the logo, e.g. “A imagem é pequena demais: o lado maior precisa ter pelo menos 128 px.”; the logo stays as it was."
+                      coverage: harness
+      - when: "The Church has a logo and you press “Remover”"
+        branches:
+          - when: "You leave it removed"
+            leaf:
+              id: church-identity-basics.logo.removed
+              outcome: "“Logo removido” with “Desfazer”; the card shows “Sem logo” at once, without saving."
+              coverage: harness
+          - when: "You press “Desfazer” on the message"
+            branches:
+              - when: "The old logo can be put back"
+                leaf:
+                  id: church-identity-basics.logo.removal-undone
+                  outcome: "The previous logo is back everywhere."
+                  coverage: harness
+              - when: "The old logo can no longer be put back"
+                leaf:
+                  id: church-identity-basics.logo.undo-refused
+                  outcome: "“Este logo não pertence à sua igreja.” under the logo; the Church stays without a logo."
+                  coverage: harness
+      - when: "A logo upload or removal fails for another reason (connection, server)"
+        leaf:
+          id: church-identity-basics.logo.failed
+          outcome: "“Não foi possível atualizar o logo. Tente de novo.” under the logo; nothing changes."
+          coverage: harness
+      - when: "You have unsaved changes and press “Descartar”"
+        leaf:
+          id: church-identity-basics.save.discarded
+          outcome: "Every field goes back to what is saved, errors clear and the “Alterações não salvas” bar disappears."
+          coverage: harness
+      - when: "You save (button or Ctrl+S) and the save fails for a reason that is not a field"
+        leaf:
+          id: church-identity-basics.save.failed
+          outcome: "“Não foi possível salvar. Tente de novo.”; your edits stay in the form."
+          coverage: harness
+notes:
+  - "The save bar, “Descartar”, Ctrl+S and the “Nada foi salvo …” banner are shared by every section of the screen (contacts, addresses, social links, legal); they are listed here once."
+  - "A refused save opens every section holding a refused field and shows a red error count on its header and on the save bar."
+  - "The “taken” check on leaving the field is only a hint: when the check itself fails nothing shows, and the save still refuses a taken link."
+  - "Server-side the logo is also refused as wrong-type or too-large when the bytes say so even if the file name/type looked fine; same messages as the browser checks. Ratio refusal (1:1 to 4:3) cannot happen after framing, so it is not a leaf."

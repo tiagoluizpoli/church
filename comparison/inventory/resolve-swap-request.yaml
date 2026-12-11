@@ -1,0 +1,207 @@
+journey: resolve-swap-request
+title: Resolve a Swap request
+area: schedules
+summary: >-
+  A Volunteer asked to be taken off a published Assignment. The Ministry's leader (or a
+  ChurchAdmin) opens the request on the Schedule board and covers it with someone, leaves the
+  spot open, or keeps the Volunteer on, with a short Undo window before anyone is told.
+routes: [/app/schedules/$ministryId/$cycleId/assign]
+tree:
+  - when: You follow a Swap request alert but cannot manage this Ministry
+    branches:
+      - when: You are a Volunteer or plain Church Member
+        personas: [volunteer, leader, member]
+        leaf:
+          id: resolve-swap-request.refused.no-authority
+          outcome: You are sent to the "no access" page; the board does not open.
+          coverage: harness
+      - when: You lead another Ministry
+        personas: [ministry-admin]
+        leaf:
+          id: resolve-swap-request.refused.other-ministry
+          outcome: The page shows as not found; the request is never shown.
+          coverage: harness
+  - when: You are the Ministry's leader, or a ChurchAdmin
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: You are alerted to a new request
+        branches:
+          - when: The Ministry has leaders
+            personas: [ministry-admin]
+            leaf:
+              id: resolve-swap-request.alert.leaders
+              outcome: >-
+                Every leader of the Ministry gets "<Volunteer> pediu troca" with "Resolver";
+                opening it lands on the Schedule board with the request's balloon open on the
+                spot, showing the reason, and "Pedidos de troca" counts it.
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: The Ministry has no leader
+            personas: [church-owner, church-admin]
+            leaf:
+              id: resolve-swap-request.alert.no-leader-admins
+              outcome: Every ChurchAdmin gets the alert instead, and opening it lands on the board the same way.
+              coverage: harness
+      - when: The request is no longer open when you open its alert
+        branches:
+          - when: It was covered or kept
+            leaf:
+              id: resolve-swap-request.closed.resolved
+              outcome: >-
+                The balloon shows what happened, read-only: "Coberto por <name>", "Vaga deixada
+                aberta" or "Mantido", by whom and when, with the messages sent.
+              coverage: harness
+          - when: The Volunteer withdrew it
+            leaf:
+              id: resolve-swap-request.closed.withdrawn
+              outcome: The balloon shows "O voluntário desistiu do pedido", read-only.
+              coverage: harness
+          - when: The Shift already started
+            leaf:
+              id: resolve-swap-request.closed.expired
+              outcome: The request has expired; the balloon shows "O turno já começou", read-only, and it no longer counts as open.
+              coverage: harness
+          - when: The request cannot be found (unknown or another Ministry's)
+            leaf:
+              id: resolve-swap-request.closed.not-found
+              outcome: A message says "Não encontramos este pedido de troca." and the board shows with nothing open.
+              coverage: harness
+      - when: You open an open request (from the alert, its "Troca" tag on the spot, or "Pedidos de troca · Ver próximo")
+        branches:
+          - when: Its spot is hidden by the board's day filter
+            leaf:
+              id: resolve-swap-request.open.off-board
+              outcome: The request opens in a dialog (or sheet on a phone) offering only "Manter"; to swap, show its day on the board first.
+              coverage: harness
+          - when: You mark it as being looked into
+            branches:
+              - when: Nobody is looking and you press "Vou ver"
+                leaf:
+                  id: resolve-swap-request.mark.private
+                  outcome: >-
+                    The button reads "Estou vendo"; the other leaders and ChurchAdmins see you are on
+                    it, the Volunteer does not, and nothing is sent.
+                  coverage:
+                    spec: tests/scheduling/j9-swap-request.spec.ts
+                    test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+              - when: You tick "Avisar <name> que estou vendo", and later untick it
+                leaf:
+                  id: resolve-swap-request.mark.shared
+                  outcome: >-
+                    While ticked, the Volunteer's request progress shows that you are looking;
+                    unticked, that step disappears again.
+                  coverage:
+                    spec: tests/scheduling/j9-swap-request.spec.ts
+                    test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+              - when: Someone else is looking and you press "Assumir"
+                leaf:
+                  id: resolve-swap-request.mark.take-over
+                  outcome: You become the one looking; their choice to show it to the Volunteer is kept.
+                  coverage: harness
+              - when: You press "Estou vendo" again
+                leaf:
+                  id: resolve-swap-request.mark.clear
+                  outcome: The mark is cleared and, if it was shown to the Volunteer, they no longer see it.
+                  coverage: harness
+              - when: Saving the mark fails
+                leaf:
+                  id: resolve-swap-request.mark.failed
+                  outcome: '"Não foi possível salvar. Tente de novo." The mark stays as it was.'
+                  coverage: harness
+          - when: You keep the Volunteer on ("Manter <name>"), with or without a message
+            branches:
+              - when: You let the Undo window end
+                leaf:
+                  id: resolve-swap-request.keep.done
+                  outcome: >-
+                    "<name> continua na escala." The Volunteer stays assigned and is then told,
+                    with your message; they may ask again later, and a new request notes that you
+                    kept an earlier one.
+                  coverage: harness
+              - when: You press "Desfazer" within the window
+                leaf:
+                  id: resolve-swap-request.keep.undone
+                  outcome: The request reopens with its balloon, and the Volunteer is never told.
+                  coverage:
+                    spec: tests/scheduling/j9-swap-request.spec.ts
+                    test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+              - when: Saving fails
+                leaf:
+                  id: resolve-swap-request.keep.failed
+                  outcome: '"Não foi possível salvar sua resposta. Tente de novo." The request stays open.'
+                  coverage: harness
+          - when: You swap the Volunteer out ("Trocar <name>")
+            branches:
+              - when: You choose who comes in (the rail's "Escolher" or the spot's picker) and press "Confirmar troca"
+                branches:
+                  - when: You let the Undo window end
+                    leaf:
+                      id: resolve-swap-request.cover.replacement.done
+                      outcome: >-
+                        "<name> saiu e <replacement> entrou." The replacement is on the spot at once;
+                        after the window the Volunteer is told with your message and the
+                        replacement is told it is a swap (never who left), their Assignment marked
+                        "Substituição" with your message to them.
+                      coverage:
+                        spec: tests/scheduling/j9-swap-request.spec.ts
+                        test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+                  - when: The person chosen cannot take the spot (double-booked or not able to serve it)
+                    leaf:
+                      id: resolve-swap-request.cover.replacement.refused
+                      outcome: '"<replacement> não pode entrar nessa vaga. Escolha outra pessoa." Nothing changes.'
+                      coverage: harness
+              - when: You choose "Só tirar" and press "Confirmar troca"
+                leaf:
+                  id: resolve-swap-request.cover.left-open
+                  outcome: >-
+                    "<name> saiu. A vaga ficou aberta." The spot shows as open; after the window
+                    only the Volunteer is told.
+                  coverage: harness
+              - when: You press "Desfazer" within the window
+                leaf:
+                  id: resolve-swap-request.cover.undone
+                  outcome: The Volunteer is back on the spot, any replacement is taken off, the request reopens, and nobody is told.
+                  coverage: harness
+              - when: You press "Desfazer" but the window has ended or the Schedule changed meanwhile
+                leaf:
+                  id: resolve-swap-request.cover.undo-refused
+                  outcome: '"Não deu para desfazer: o tempo acabou ou a escala mudou. Nada foi alterado."'
+                  coverage: harness
+              - when: The swap fails for another reason
+                leaf:
+                  id: resolve-swap-request.cover.failed
+                  outcome: '"Não foi possível fazer a troca. Tente de novo." The request stays open.'
+                  coverage: harness
+          - when: Someone else closes it while you have it open (another leader resolves it, or the Volunteer withdraws)
+            leaf:
+              id: resolve-swap-request.open.closed-meanwhile
+              outcome: Your keep, swap or mark is refused and the balloon shows what happened instead, read-only.
+              coverage: harness
+      - when: Instead of answering the request, you change the spot on the board
+        branches:
+          - when: You remove the Volunteer or move them to another spot
+            leaf:
+              id: resolve-swap-request.board.removed-or-moved
+              outcome: The request counts as covered at once, with no Undo window, and the Volunteer is told at once.
+              coverage: harness
+          - when: You put someone else in their place
+            leaf:
+              id: resolve-swap-request.board.reassigned
+              outcome: The request counts as covered at once; the Volunteer and the new person are both told at once, outside "Enviar atualizações".
+              coverage: harness
+      - when: Nobody answers and the Shift starts
+        leaf:
+          id: resolve-swap-request.expired
+          outcome: The request expires; its tag leaves the board and the Volunteer stays assigned.
+          coverage: harness
+      - when: A ChurchAdmin cancels the Event or time block
+        leaf:
+          id: resolve-swap-request.event-cancelled
+          outcome: The request closes with the cancellation; nothing is sent about the request itself.
+          coverage: harness
+notes:
+  - Only the person who closed a request can undo it; the Undo button only shows to them, so no separate leaf.
+  - The "Troca" tag and "Pedidos de troca" count also appear on the Schedules list (published rows) and Home; I treated those as entry points, not separate leaves.
+  - '"Covered by board edit": per the server, remove and move tell the requester only; a reassign tells both. Confirm a move counts as "covered" (CONTEXT says so).'
+  - A ChurchAdmin's move of the Event that withdraws the Assignment also covers the request; left to the move-event journey.

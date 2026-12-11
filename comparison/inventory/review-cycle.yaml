@@ -1,0 +1,104 @@
+journey: review-cycle
+title: Review a Cycle
+area: planning
+summary: >-
+  A Church admin opens one Cycle to see its Events week by week and what can still be done with
+  it, which depends on whether it is a Draft, Sent or closed.
+routes: [/app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Cycle cannot load
+        leaf:
+          id: review-cycle.load-failed
+          outcome: You see "Não foi possível carregar este ciclo." with "Tentar novamente".
+          coverage: harness
+      - when: The Cycle is a Draft
+        branches:
+          - when: It has no Events yet
+            leaf:
+              id: review-cycle.draft.empty
+              outcome: >-
+                You see "Ainda não há eventos neste ciclo. Aplique modelos de evento ou adicione um
+                evento." "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes
+                de enviar este ciclo." "Aplicar modelo", "Adicionar evento", "Editar ciclo" and "Excluir
+                rascunho" are offered.
+              coverage: harness
+          - when: It has Events
+            branches:
+              - when: You are on a computer
+                leaf:
+                  id: review-cycle.draft.filled.computer
+                  outcome: >-
+                    A table groups Events by week ("Semana de … a …"). Each row expands to its time
+                    blocks, and "Expandir tudo" / "Recolher tudo" open or close every row once. Each Event
+                    has "Ver" to its page; each time block has "Excluir horário". The header shows the
+                    period and Event and time block counts.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles table view — desktop (US1/US2) › calendar review renders expandable rows and stays independent per row"
+              - when: You are on a phone
+                leaf:
+                  id: review-cycle.draft.filled.phone
+                  outcome: >-
+                    Each Event is a card listing its time blocks, with "Ver" and each block's own menu.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles table view — mobile no-regression (US3) › all three screens keep their card/list layout below the desktop breakpoint"
+              - when: Your device is set to another time zone than the Church
+                leaf:
+                  id: review-cycle.draft.filled.church-timezone
+                  outcome: Every day and time still shows in the Church Timezone.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles mobile timezone formatting (US2, 021) › the card list shows the Worship block at its Church Timezone time, not the browser zone"
+              - when: You resize the window across the phone/computer width
+                leaf:
+                  id: review-cycle.draft.filled.resize
+                  outcome: The layout switches between table and cards and the same Cycle stays open.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles table view — breakpoint crossing (US3) › crossing the desktop breakpoint switches layout without losing the selected cycle"
+      - when: The Cycle has been sent ("Enviado")
+        branches:
+          - when: Its Events have not started yet
+            leaf:
+              id: review-cycle.sent.upcoming
+              outcome: >-
+                The review is read-only: no "Enviar aos ministérios", "Aplicar modelo", "Editar ciclo",
+                "Excluir rascunho", "Ver" or "Excluir horário". "Adicionar evento" stays. Each Event's ⋯
+                menu offers "Prever alteração de horário", "Editar horários" and "Cancelar evento".
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles table view — desktop (US1/US2) › sent cycle calendar review table stays read-only"
+          - when: An Event is already running or has ended
+            leaf:
+              id: review-cycle.sent.started
+              outcome: >-
+                "Cancelar evento" is gone once the Event starts; "Editar horários" stays until it ends. A
+                block that has not started can still be cancelled while a sibling runs. "Prever
+                alteração de horário" is still listed, but a preview is refused (see move-sent-event).
+              coverage: harness
+          - when: Some Events or time blocks were cancelled
+            leaf:
+              id: review-cycle.sent.cancelled
+              outcome: >-
+                They stay listed, struck through with "Cancelado", and hidden ones are marked as hidden.
+                Their ⋯ menu offers only showing or hiding them.
+              coverage: harness
+      - when: The Cycle is closed ("Encerrado"), including a Draft or Sent one whose last day has passed
+        leaf:
+          id: review-cycle.past
+          outcome: >-
+            Fully read-only, with no "Adicionar evento". Only cancelled Events and blocks can still be
+            hidden or shown.
+          coverage: harness
+notes:
+  - Refused personas and unknown or foreign Cycle ids are listed in planning-access.
+  - >-
+    On a Sent Cycle there is no "Ver" link to an Event's page, yet the page itself still opens by
+    address (see edit-sent-event-details). Please confirm this is intended.
+  - >-
+    After an Event has started (or ended) its ⋯ menu still lists "Prever alteração de horário"; the
+    screen does not check the start time and the server refuses. Bug or intended?

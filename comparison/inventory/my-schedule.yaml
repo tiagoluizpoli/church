@@ -1,0 +1,237 @@
+journey: my-schedule
+title: See my schedule
+area: serving
+summary: >-
+  A Volunteer opens "Minha escala" to see when and where they serve next, opens one of their
+  Shifts to see who serves with them, or opens a Ministry's full published Schedule.
+routes:
+  - /app/my-schedule
+  - /app/my-schedule/$assignmentId
+  - /app/my-schedule/$ministryId/$cycleId
+tree:
+  - when: You are not signed in
+    personas: [signed-out]
+    leaf:
+      id: my-schedule.signed-out
+      outcome: You are sent to sign in and come back to the page you asked for afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: my-schedule.no-church
+      outcome: You are sent to the page that says you have no access to a Church yet.
+      coverage: harness
+  - when: You belong to the Church but do not serve in any Ministry
+    personas: [member, church-owner, church-admin]
+    leaf:
+      id: my-schedule.not-serving
+      outcome: >-
+        Any of the three pages shows only "Você ainda não serve em nenhum ministério."
+      coverage: harness
+  - when: You serve in at least one Ministry
+    personas: [volunteer, leader, ministry-admin]
+    branches:
+      - when: You open "Minha escala" (the list)
+        branches:
+          - when: The list cannot be loaded and nothing is stored on this device
+            leaf:
+              id: my-schedule.list.load-error
+              outcome: >-
+                "Não foi possível carregar sua escala. Tente novamente." with a "Tentar novamente" button.
+              coverage: harness
+          - when: You have no upcoming Assignment and no Ministry of yours has a published Schedule
+            leaf:
+              id: my-schedule.list.empty
+              outcome: >-
+                "Você ainda não está em nenhuma escala. Você receberá um aviso quando seu líder publicar
+                uma." with a "Responder disponibilidade" button; counters at zero and no filters.
+              coverage: harness
+          - when: You have no upcoming Assignment but a Ministry you belong to has a published Schedule
+            leaf:
+              id: my-schedule.list.empty-with-schedules
+              outcome: >-
+                The same empty message, plus an "Escalas completas" card listing each of your Ministries'
+                current published Schedules (Ministry · Cycle) to open.
+              coverage: harness
+          - when: You have upcoming Assignments
+            branches:
+              - when: You look at the list as it comes
+                leaf:
+                  id: my-schedule.list.upcoming
+                  outcome: >-
+                    Counters (Próximas, Este mês, Trocas), a "Próxima escala" panel with the soonest Shift
+                    and its countdown, and the list grouped by month (week and day optional) with each
+                    Shift's time, Event, Role · Sector (and Ministry when you serve in more than one).
+                    A Shift happening now carries "Em andamento"; one with your open Swap request carries
+                    "Troca pedida". Shifts that already ended are not listed.
+                  coverage:
+                    spec: tests/scheduling/j10-admin-cancel.spec.ts
+                    test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+              - when: You stepped in for someone through a Swap request
+                leaf:
+                  id: my-schedule.list.replacement-mark
+                  outcome: The Shift you took over carries the "Substituição" mark in the list.
+                  coverage:
+                    spec: tests/scheduling/j9-swap-request.spec.ts
+                    test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+              - when: An Event you serve in was cancelled and is still shown to Volunteers
+                leaf:
+                  id: my-schedule.list.cancelled
+                  outcome: >-
+                    The Shift stays in the list, struck through with "Cancelado" and nothing to open, until
+                    its start time; it no longer counts in the counters or as your next Shift.
+                  coverage:
+                    spec: tests/scheduling/j10-admin-cancel.spec.ts
+                    test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+              - when: An Event you serve in was cancelled and an admin hid it
+                leaf:
+                  id: my-schedule.list.cancelled-hidden
+                  outcome: The Shift is gone from the list entirely.
+                  coverage: harness
+              - when: An admin changed the time of an Event you serve in
+                leaf:
+                  id: my-schedule.list.event-moved
+                  outcome: The Shift stays in your list at its new time.
+                  coverage:
+                    spec: tests/scheduling/j11-admin-edit-event.spec.ts
+                    test: "J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
+              - when: You search by Event, pick a month or (with more than one Ministry) a Ministry
+                branches:
+                  - when: Something matches
+                    leaf:
+                      id: my-schedule.list.filtered
+                      outcome: >-
+                        The list narrows; the counters and the "Próxima escala" panel still cover everything.
+                      coverage: harness
+                  - when: Nothing matches
+                    leaf:
+                      id: my-schedule.list.filtered-empty
+                      outcome: >-
+                        "Nenhuma escala corresponde a estes filtros." with "Limpar filtros", which clears
+                        them and keeps your grouping.
+                      coverage: harness
+              - when: The connection drops while the list is open
+                leaf:
+                  id: my-schedule.list.offline
+                  outcome: >-
+                    A "Modo offline" banner appears, the last loaded list stays readable and the filters
+                    are disabled; "Atualizar escala" says "Falha ao atualizar offline. Sua última escala
+                    conhecida continua disponível."
+                  coverage:
+                    spec: tests/volunteer-dashboard/us5-offline.spec.ts
+                    test: "US5: volunteer keeps the loaded My schedule readable and sees the offline banner when the connection drops"
+      - when: You open one of your Shifts (/app/my-schedule/<Assignment>)
+        branches:
+          - when: The Shift is not yours, was cancelled, is no longer on the schedule, or its Schedule is not published
+            leaf:
+              id: my-schedule.shift.not-found
+              outcome: >-
+                "Turno não encontrado · Este turno não está mais na sua escala." with "Voltar para minha escala".
+              coverage: harness
+          - when: The Shift cannot be loaded for another reason
+            leaf:
+              id: my-schedule.shift.load-error
+              outcome: >-
+                "Não foi possível carregar este turno. Verifique a conexão e tente de novo." with a retry button.
+              coverage: harness
+          - when: The Shift is still ahead
+            leaf:
+              id: my-schedule.shift.upcoming
+              outcome: >-
+                The Event title, "Você serve como <Role> no setor <Sector>…", when it is with the countdown,
+                the Ministry leader, "Quem está servindo" with every Role's people and open places, a
+                "Ver escala completa" link, and "Pedir troca" (see Request a swap).
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: The Shift is happening now
+            leaf:
+              id: my-schedule.shift.running
+              outcome: The page says "acontecendo agora" and offers no "Pedir troca".
+              coverage: harness
+          - when: The Shift already ended (opened from an old link)
+            leaf:
+              id: my-schedule.shift.past
+              outcome: >-
+                "Você serviu como…", "já aconteceu", the roster headed "Quem serviu", and no "Pedir troca".
+              coverage: harness
+          - when: You took this Shift over through a Swap request
+            leaf:
+              id: my-schedule.shift.replacing
+              outcome: >-
+                A "Você entrou no lugar de alguém que pediu troca" note with "Quem organizou: <leader>" and
+                the leader's message; it never names who asked or why.
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: You are offline and the Shift was opened before on this device
+            leaf:
+              id: my-schedule.shift.offline
+              outcome: >-
+                The stored copy shows with the offline banner; "Pedir troca" is disabled.
+              coverage: harness
+      - when: You open a Ministry's full Schedule (/app/my-schedule/<Ministry>/<Cycle>)
+        branches:
+          - when: You are not in that Ministry, or the Cycle does not exist
+            leaf:
+              id: my-schedule.full.unavailable
+              outcome: >-
+                "Esta escala não está disponível para você." with the way back; no retry.
+              coverage: harness
+          - when: The Schedule cannot be loaded for another reason
+            leaf:
+              id: my-schedule.full.load-error
+              outcome: >-
+                "Não foi possível carregar esta escala. Tente novamente em instantes." with a retry button.
+              coverage: harness
+          - when: The Ministry has not published this Cycle's Schedule
+            leaf:
+              id: my-schedule.full.unpublished
+              outcome: '"Esta escala ainda não foi publicada." with the way back.'
+              coverage: harness
+          - when: It is published but has no Events
+            leaf:
+              id: my-schedule.full.no-events
+              outcome: '"Ainda não há nada marcado nesta escala."'
+              coverage: harness
+          - when: It is published with Events
+            branches:
+              - when: You look at it as it comes
+                leaf:
+                  id: my-schedule.full.filled
+                  outcome: >-
+                    Counters (Seus turnos, Datas, Vagas em aberto, Pessoas servindo) and one card per date
+                    with who serves in each Sector and Role and the open places; your own Shifts have
+                    "Ver seu turno"; an Event nobody serves yet says "Ainda sem ninguém escalado"; past
+                    dates say "Já aconteceu" with "Ver quem serviu" folded; cancelled work is struck
+                    through until it would have started; hidden cancelled work is not shown.
+                  coverage:
+                    spec: tests/scheduling/us4-schedule-publish.spec.ts
+                    test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+              - when: You came from one of your Shifts ("Ver escala completa")
+                leaf:
+                  id: my-schedule.full.from-shift
+                  outcome: That Shift's card offers "Voltar ao seu turno" instead of "Ver seu turno".
+                  coverage: harness
+              - when: You filter by person, date, Sector or "Só as minhas datas"
+                branches:
+                  - when: Something matches
+                    leaf:
+                      id: my-schedule.full.filtered
+                      outcome: Only the matching dates stay.
+                      coverage: harness
+                  - when: Nothing matches
+                    leaf:
+                      id: my-schedule.full.filtered-empty
+                      outcome: '"Nada nesta escala com esses filtros." with "Limpar filtros".'
+                      coverage: harness
+notes:
+  - >-
+    The ChurchAdmin personas are listed under "do not serve" on the assumption Helena and the second
+    admin hold no Ministry membership; an admin who also serves follows the serving branch.
+  - >-
+    "Escalas completas" lists only Schedules whose Cycle has not ended yet; past Cycles' Schedules are
+    not reachable from the list (only by an old link).
+  - >-
+    An offline banner and a "Atualizado em segundo plano" note can also appear on the list after a
+    background refresh; folded into the offline leaf, confirm whether it deserves its own.

@@ -1,0 +1,85 @@
+journey: ministry-sectors
+title: Manage a Ministry's Sectors
+area: ministries
+summary: >-
+  A Church admin or the Ministry's leader adds, renames or archives a Sector
+  (a place or task the Ministry covers) on the Estrutura tab.
+routes: [/app/ministries/$ministryId/operational]
+tree:
+  - when: "You cannot open this Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: ministry-sectors.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry), so no Sector can be changed."
+      coverage: harness
+  - when: "You are a Church admin or lead this Ministry"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You press “Adicionar setor”"
+        branches:
+          - when: "You type a new name and press “Adicionar”"
+            leaf:
+              id: ministry-sectors.added
+              outcome: "“Setor adicionado” shows and the Sector appears in the list, ready for Usual setup and new planning."
+              coverage: harness
+          - when: "The name is empty"
+            leaf:
+              id: ministry-sectors.add-name-required
+              outcome: "“Informe um nome.” shows beside the field and nothing is added."
+              coverage: harness
+          - when: "Another active Sector of this Ministry has that name"
+            leaf:
+              id: ministry-sectors.add-name-in-use
+              outcome: "“Outro setor ativo deste ministério já tem este nome. Escolha outro nome.” shows beside the field."
+              coverage: harness
+          - when: "Saving fails (for example the Ministry was archived meanwhile)"
+            leaf:
+              id: ministry-sectors.add-failed
+              outcome: "“Não foi possível salvar. Tente novamente.” shows; the typed name is kept."
+              coverage: harness
+      - when: "You choose “Renomear” in a Sector's ⋯ menu"
+        branches:
+          - when: "You type a new free name and press “Salvar”"
+            leaf:
+              id: ministry-sectors.renamed
+              outcome: "After the warning that history shows the new name too, “Setor renomeado” shows; past and future Schedules show the new name."
+              coverage: harness
+          - when: "The name is empty, used by another active Sector, or saving fails"
+            leaf:
+              id: ministry-sectors.rename-refused
+              outcome: "“Informe um nome.” or “Outro setor ativo deste ministério já tem este nome…” shows beside the field (or “Não foi possível salvar. Tente novamente.” under it) and nothing changes."
+              coverage: harness
+          - when: "You press “Arquivar e criar um novo” instead, then “Arquivar e adicionar novo”"
+            branches:
+              - when: "Nothing still uses the Sector"
+                leaf:
+                  id: ministry-sectors.archive-and-create
+                  outcome: "“Setor arquivado” shows and the “Adicionar setor” dialog opens for the new one."
+                  coverage: harness
+              - when: "Upcoming planning or a Usual setup still uses it"
+                leaf:
+                  id: ministry-sectors.archive-and-create-refused
+                  outcome: "Nothing is archived; the same refusal with the list of places that use it shows, and only “Fechar” is offered."
+                  coverage: harness
+      - when: "You choose “Arquivar” in a Sector's ⋯ menu"
+        branches:
+          - when: "You press “Cancelar”"
+            leaf:
+              id: ministry-sectors.archive-cancel
+              outcome: "Nothing changes."
+              coverage: harness
+          - when: "You confirm and nothing upcoming uses the Sector"
+            leaf:
+              id: ministry-sectors.archived
+              outcome: "“Setor arquivado” shows; it leaves the list and new planning, while past Schedules still show it."
+              coverage: harness
+          - when: "You confirm, but an upcoming Schedule's headcount or a Usual setup still uses it"
+            leaf:
+              id: ministry-sectors.archive-refused
+              outcome: "Nothing is archived; “Este setor ainda é usado no planejamento futuro ou em uma configuração padrão…” shows with each place (“Escala de … · …” or “Configuração padrão · …”) opening in a new tab; only “Fechar” is offered."
+              coverage: harness
+          - when: "You confirm, but archiving fails for another reason"
+            leaf:
+              id: ministry-sectors.archive-failed
+              outcome: "“Não foi possível salvar. Tente novamente.” shows and only “Fechar” is offered."
+              coverage: harness

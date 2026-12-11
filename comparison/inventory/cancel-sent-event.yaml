@@ -1,0 +1,87 @@
+journey: cancel-sent-event
+title: Cancel a sent Event or one of its time blocks
+area: planning
+summary: >-
+  After a Cycle is sent, a Church admin cancels an upcoming Event (or a single time block), sees
+  who will be told, and confirms by typing the word "cancelar".
+routes: [/app/cycles/$cycleId, /app/cycles/$cycleId/events/$eventId]
+tree:
+  - when: You are a Church admin on a Sent Cycle
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Event or block has started, is already cancelled, or the Cycle is a Draft or closed
+        leaf:
+          id: cancel-sent-event.not-offered
+          outcome: >-
+            No "Cancelar evento" / "Cancelar bloco" is offered (a Draft Event is deleted instead).
+          coverage: harness
+      - when: You choose "Cancelar evento" (⋯ menu in the review, or the Event page header) on an Event that has not started
+        branches:
+          - when: The impact cannot load or is refused
+            leaf:
+              id: cancel-sent-event.event.impact-failed
+              outcome: The dialog shows the reason and nothing can be confirmed.
+              coverage: harness
+          - when: >-
+              The dialog shows the dates, how many published Volunteers will be told and in how many
+              Ministries, how many open Swap requests close, and "O cancelamento não pode ser desfeito."
+            branches:
+              - when: You have not typed "cancelar"
+                leaf:
+                  id: cancel-sent-event.event.word-missing
+                  outcome: The confirm button stays disabled.
+                  coverage:
+                    spec: tests/scheduling/j10-admin-cancel.spec.ts
+                    test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+              - when: Volunteers are assigned and told, and you type "cancelar" and confirm
+                leaf:
+                  id: cancel-sent-event.event.with-volunteers
+                  outcome: >-
+                    "Cancelado. N voluntários foram avisados." Each told Volunteer gets an "Event
+                    cancelled" notice and sees the Assignment as cancelled; leaders of the Ministries get
+                    an "Event changed" notice; open Swap requests close without an answer; nothing is left
+                    for the leader's "Send updates".
+                  coverage:
+                    spec: tests/scheduling/j10-admin-cancel.spec.ts
+                    test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+              - when: No published Volunteer is assigned, and you confirm
+                leaf:
+                  id: cancel-sent-event.event.no-volunteers
+                  outcome: >-
+                    "Cancelado. Nenhum voluntário precisou ser avisado." Ministry leaders are still told.
+                  coverage: harness
+              - when: You also tick "Ocultar evento cancelado" and confirm
+                leaf:
+                  id: cancel-sent-event.event.hidden
+                  outcome: >-
+                    The Event is cancelled and hidden at once: Volunteers, leaders and the public no longer
+                    see it; you still see it here, marked as hidden.
+                  coverage: harness
+              - when: The Event starts before you confirm
+                leaf:
+                  id: cancel-sent-event.event.started-meanwhile
+                  outcome: '"Só é possível cancelar antes do início." The review refreshes; nothing is cancelled.'
+                  coverage: harness
+              - when: You choose "Manter evento"
+                leaf:
+                  id: cancel-sent-event.event.kept
+                  outcome: Nothing changes.
+                  coverage: harness
+      - when: You choose "Cancelar bloco" on an active time block that has not started (other blocks may already be running)
+        branches:
+          - when: You type "cancelar" and confirm
+            leaf:
+              id: cancel-sent-event.block.confirmed
+              outcome: >-
+                Only that block is cancelled, with the same impact, notices and Swap request closing as for
+                an Event, scoped to the block. Optionally hidden at once.
+              coverage: harness
+          - when: The block starts before you confirm, or you choose "Manter bloco"
+            leaf:
+              id: cancel-sent-event.block.not-cancelled
+              outcome: >-
+                Nothing is cancelled ("Só é possível cancelar antes do início." when it started).
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - The typed word is "cancelar" (any case); the server checks it too.

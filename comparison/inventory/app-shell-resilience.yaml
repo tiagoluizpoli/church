@@ -1,0 +1,101 @@
+journey: app-shell-resilience
+title: Keep using the app when the connection or the server fails
+area: platform
+summary: >-
+  What anyone sees while the app starts, when the server cannot be reached, when the device goes
+  offline, or when a screen breaks.
+routes: [/login, /forgot-password, /reset-password, /app]
+tree:
+  - when: The app starts on the sign-in, forgot-password or reset-password page
+    personas: [signed-out]
+    branches:
+      - when: The app loads normally
+        leaf:
+          id: app-shell-resilience.boot.shape-matches
+          outcome: >-
+            A placeholder of the page appears at once, in your language, and the real page replaces
+            it with every line and field in the same place.
+          coverage:
+            spec: tests/identity/sign-in-boot-shell.spec.ts
+            test: "sign-in boot shell › /login in pt-BR at 390x844: every bar lands on its element"
+      - when: You chose the dark look on this device
+        leaf:
+          id: app-shell-resilience.boot.theme-dark
+          outcome: The placeholder and the page both paint dark.
+          coverage:
+            spec: tests/identity/sign-in-boot-shell.spec.ts
+            test: "sign-in boot shell › a stored theme of dark on a light system: boot shell and app paint dark"
+      - when: You chose to follow the device look
+        leaf:
+          id: app-shell-resilience.boot.theme-system
+          outcome: The placeholder and the page follow the device (dark here).
+          coverage:
+            spec: tests/identity/sign-in-boot-shell.spec.ts
+            test: "sign-in boot shell › a stored theme of system on a dark system: boot shell and app paint dark"
+      - when: No look was chosen, or the saved choice is not one the app knows
+        leaf:
+          id: app-shell-resilience.boot.theme-default
+          outcome: The placeholder and the page paint light, even on a dark device.
+          coverage:
+            spec: tests/identity/sign-in-boot-shell.spec.ts
+            test: "sign-in boot shell › a stored theme of null on a dark system: boot shell and app paint light"
+      - when: The app fails to start
+        leaf:
+          id: app-shell-resilience.boot.failed-start
+          outcome: The placeholder goes away instead of staying over the page.
+          coverage:
+            spec: tests/identity/sign-in-boot-shell.spec.ts
+            test: "sign-in boot shell › a failed start never leaves the boot shell over the page › the entry fails to load"
+  - when: The server cannot be reached
+    branches:
+      - when: It happens while you are on a page that already loaded
+        leaf:
+          id: app-shell-resilience.offline-server.banner
+          outcome: >-
+            One banner "Sem conexão com o servidor, reconectando…" appears at the top, the page keeps
+            what it showed, you stay signed in, and the banner goes away by itself when the server
+            answers again.
+          coverage:
+            spec: tests/resilience/reconnecting-banner.spec.ts
+            test: "an unreachable API shows one reconnecting banner and the page recovers by itself"
+      - when: It happens while the app is opening a page and checking who you are or which Church is open
+        leaf:
+          id: app-shell-resilience.offline-server.full-screen
+          outcome: >-
+            A full screen says "Sem conexão com o servidor, reconectando…" and "Vamos levar você à sua
+            página assim que o servidor voltar.", then opens the page you asked for when the server
+            answers.
+          coverage: harness
+  - when: Your device goes offline while My schedule is open
+    personas: [volunteer, leader]
+    leaf:
+      id: app-shell-resilience.device-offline.my-schedule
+      outcome: >-
+        "Modo offline" appears, the loaded schedule stays readable, and "Atualizar escala" answers
+        "Falha ao atualizar offline. Sua última escala conhecida continua disponível."
+      coverage:
+        spec: tests/volunteer-dashboard/us5-offline.spec.ts
+        test: "US5: volunteer keeps the loaded My schedule readable and sees the offline banner when the connection drops"
+  - when: A screen breaks
+    branches:
+      - when: The app was updated and a part of it can no longer be loaded
+        leaf:
+          id: app-shell-resilience.crash.new-version
+          outcome: The page reloads once by itself to get the new version.
+          coverage: harness
+      - when: Anything else goes wrong
+        leaf:
+          id: app-shell-resilience.crash.error-panel
+          outcome: >-
+            "Algo deu errado nesta página" shows (inside the app when only the page broke, full screen
+            when the app frame broke) with a reference code when the team was told, "Tentar de novo"
+            and "Ir para o início".
+          coverage: harness
+notes:
+  - >-
+    Many more boot-shell tests exist (each page, language and screen size, each saved look); one per
+    distinct outcome is named here. The light-on-dark, unknown-look and other failed-start variants
+    are covered by sibling tests in sign-in-boot-shell.spec.ts.
+  - >-
+    The "Modo offline" banner exists only on My schedule (owned by the serving area); it is listed
+    here because the brief asked for it. Owner may move it.

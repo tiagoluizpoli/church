@@ -1,0 +1,94 @@
+journey: change-church-access
+title: Make someone an Administrador, or remove it
+area: people
+summary: >-
+  A Church admin opens a person's “Acesso e configurações” tab to make them an
+  Administrador of the Church or take that access away, keeping at least one.
+routes: [/app/people/$memberId/access]
+tree:
+  - when: "You are signed out, or belong to no Church"
+    personas: [signed-out, no-church]
+    leaf:
+      id: change-church-access.not-signed-in-or-no-church
+      outcome: "Signed out: sent to sign in and back. No Church: sent to the no-access page."
+      coverage: harness
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: change-church-access.no-access
+      outcome: "The page shows “Você não tem acesso a esta página.”"
+      coverage: harness
+  - when: "You are a Ministry leader and open the Acesso link of someone in your Ministry"
+    personas: [ministry-admin]
+    leaf:
+      id: change-church-access.leader-redirected
+      outcome: "You land on that person's Ministérios tab; there is no Acesso tab for you."
+      coverage: harness
+  - when: "You are a Church admin on the Acesso tab"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "The person is a Membro da Igreja and you choose “Tornar Administrador”"
+        branches:
+          - when: "You confirm in “Tornar … Administrador?”"
+            leaf:
+              id: change-church-access.raise.confirmed
+              outcome: "“… agora é Administrador.” shows; the tab and chip read Administrador da Igreja; Ministries and Roles stay; the person can now manage the whole Church on their next action."
+              coverage:
+                spec: tests/people/people-journey.spec.ts
+                test: "J2 — maintain People after joining › the admin adds a Volunteer's Role and makes the leader a ChurchAdmin"
+          - when: "You cancel"
+            leaf:
+              id: change-church-access.raise.cancel
+              outcome: "Nothing changes."
+              coverage: harness
+      - when: "The person is another Administrador and you choose “Remover Administrador”"
+        branches:
+          - when: "You confirm"
+            leaf:
+              id: change-church-access.lower.confirmed
+              outcome: "“… não é mais Administrador.” shows; they stay a Membro da Igreja with their Ministries and Roles."
+              coverage: harness
+          - when: "Meanwhile every other Administrador lost that access, so this is now the last one"
+            leaf:
+              id: change-church-access.lower.became-last
+              outcome: "“A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” shows and the page refreshes."
+              coverage: harness
+      - when: "It is your own page"
+        branches:
+          - when: "You are the only Administrador"
+            leaf:
+              id: change-church-access.self.last-admin
+              outcome: "The tab says “O único Administrador desta Igreja.”; choosing “Remover Administrador” and confirming shows “A Igreja precisa de pelo menos um Administrador. Torne outra pessoa Administrador primeiro.” and nothing changes."
+              coverage: harness
+          - when: "There is another Administrador and you confirm “Remover seu próprio acesso de Administrador?”"
+            branches:
+              - when: "You still lead a Ministry"
+                leaf:
+                  id: change-church-access.self.lower.still-leader
+                  outcome: "“Você não é mais Administrador desta Igreja.” shows; you stay on your page, now without the Acesso tab, seeing only the Ministries you lead."
+                  coverage: harness
+              - when: "You lead no Ministry"
+                leaf:
+                  id: change-church-access.self.lower.home
+                  outcome: "“Você não é mais Administrador desta Igreja.” shows and you are taken to Início."
+                  coverage: harness
+      - when: "Meanwhile the person left the Church"
+        leaf:
+          id: change-church-access.person-gone
+          outcome: "“Este membro não foi encontrado.” shows and the page refreshes."
+          coverage: harness
+      - when: "Meanwhile you lost your own Administrador access"
+        leaf:
+          id: change-church-access.lost-authority
+          outcome: "“Você não tem permissão para fazer isso.” shows and the page refreshes."
+          coverage: harness
+      - when: "Meanwhile someone else already made the same change"
+        leaf:
+          id: change-church-access.already-done
+          outcome: "The success message shows as if you had made it; nothing else changes."
+          coverage: harness
+      - when: "Saving fails for another reason"
+        leaf:
+          id: change-church-access.failed
+          outcome: "“Não foi possível alterar o acesso à Igreja. Tente novamente.” shows."
+          coverage: harness

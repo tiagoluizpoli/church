@@ -1,0 +1,231 @@
+journey: home
+title: See my Home
+area: serving
+summary: >-
+  Everyone signed in to a Church lands on Início, which greets them and shows, by what they do in the
+  Church, their next Shift, what they must answer, what changed, and what needs their leadership.
+routes: [/app, /app/dashboard]
+tree:
+  - when: You are not signed in
+    personas: [signed-out]
+    leaf:
+      id: home.signed-out
+      outcome: You are sent to sign in and land on Home afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: home.no-church
+      outcome: You are sent to the page that says you have no access to a Church yet.
+      coverage: harness
+  - when: You belong to the Church
+    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+    branches:
+      - when: You open an old "/app/dashboard" link
+        leaf:
+          id: home.dashboard-link
+          outcome: You are moved to Home ("/app") with the same message, if any.
+          coverage: harness
+      - when: What you can do in the Church cannot be read
+        leaf:
+          id: home.load-error
+          outcome: >-
+            The greeting and date, then "Não conseguimos carregar seu Início. Tente novamente." with a retry button.
+          coverage: harness
+      - when: You are a Church Member who neither serves, leads nor administers
+        personas: [member]
+        leaf:
+          id: home.member
+          outcome: >-
+            The greeting, a "Notificações · <unread>" line to the Notifications page, and "Boas-vindas a
+            <Church>. Nada precisa de você agora."
+          coverage: harness
+      - when: You serve in a Ministry
+        personas: [volunteer, leader, ministry-admin]
+        branches:
+          - when: Your next Shift
+            branches:
+              - when: You have an upcoming Shift
+                leaf:
+                  id: home.serving.next-shift
+                  outcome: >-
+                    "Próxima escala" shows the date, Event, time, Ministry · Sector · Role, the team, a live
+                    countdown (or that it is happening now) and "Ver escala"; any other Shift that day is under
+                    "Também neste dia"; "Troca pedida" or "Substituição" marks show when they apply.
+                  coverage: harness
+              - when: You have none
+                leaf:
+                  id: home.serving.next-shift-empty
+                  outcome: >-
+                    "Nenhuma escala marcada · Quando seu líder publicar uma escala com você, ela aparece aqui
+                    com a contagem regressiva."
+                  coverage: harness
+              - when: Your schedule cannot be loaded
+                leaf:
+                  id: home.serving.next-shift-error
+                  outcome: >-
+                    The card says "Não foi possível carregar sua escala. Tente novamente." with a retry, and the
+                    agenda below is left out.
+                  coverage: harness
+          - when: Your agenda after the next Shift's day
+            branches:
+              - when: There are more Shifts ahead
+                leaf:
+                  id: home.serving.agenda
+                  outcome: >-
+                    "Próximas escalas" groups them by "Esta semana", "Próxima semana", "Semana de <date>" and
+                    day, each opening its Shift, with "Ver tudo" to "Minha escala".
+                  coverage: harness
+              - when: There are none
+                leaf:
+                  id: home.serving.agenda-empty
+                  outcome: '"Nada mais à frente · As escalas depois da próxima aparecem aqui, semana a semana."'
+                  coverage: harness
+          - when: Your availability requests
+            branches:
+              - when: One is past its Deadline and unanswered
+                leaf:
+                  id: home.serving.check-overdue
+                  outcome: >-
+                    An "Agora" card says "O prazo da sua disponibilidade para <Ministry> · <Cycle> passou, mas
+                    ainda dá para responder." with its Shift and day counts and "Responder"; any other
+                    unanswered requests are listed under "Disponibilidade para responder".
+                  coverage: harness
+              - when: Some are unanswered, none overdue
+                leaf:
+                  id: home.serving.check-pending
+                  outcome: >-
+                    The "Agora" card asks "Responda sua disponibilidade para <Ministry> · <Cycle>." for the one
+                    with the nearest Deadline, with a countdown and "Responder"; the others are listed with
+                    their Deadlines.
+                  coverage: harness
+              - when: None is unanswered
+                leaf:
+                  id: home.serving.checks-empty
+                  outcome: >-
+                    "Nenhum pedido aberto · Quando um ministério pedir sua disponibilidade, o pedido aparece aqui."
+                  coverage: harness
+          - when: '"O que mudou" (your unread notifications)'
+            branches:
+              - when: Some are unread
+                leaf:
+                  id: home.serving.updates
+                  outcome: >-
+                    "Notificações" shows the unread count, the newest four and "e mais N não lidas", with
+                    "Ver todas"; clicking one marks it read (it stays, dimmed, until you leave Home) and opens
+                    where it points.
+                  coverage: harness
+              - when: Nothing is unread
+                leaf:
+                  id: home.serving.updates-empty
+                  outcome: The card shrinks to one line, "Nada novo · Ver notificações".
+                  coverage: harness
+      - when: You lead a Ministry (and serve in it)
+        personas: [ministry-admin]
+        branches:
+          - when: You look at Home
+            leaf:
+              id: home.leader.sections
+              outcome: >-
+                Two titled sections: "Servindo" (as above) and "Liderança" ("Os ministérios que você lidera:
+                escalas, ciclos e cobertura.") with the Schedules that need attention, the Cycle band, and the
+                coverage and trend charts, for your Ministries only.
+              coverage: harness
+          - when: The first thing waiting is a staffing gap in the focus Cycle
+            leaf:
+              id: home.leader.priority-gap
+              outcome: >-
+                The "Agora" card in "Liderança" says "<Ministry>: falta N vaga(s) em <Cycle>." with "Abrir escala".
+              coverage: harness
+          - when: The first thing waiting is people who have not answered availability
+            leaf:
+              id: home.leader.priority-unanswered
+              outcome: >-
+                The "Agora" card says "N pessoa(s) ainda não respondeu a disponibilidade de <Cycle>." with
+                "Ver escalas".
+              coverage: harness
+          - when: Your own overdue availability comes first
+            leaf:
+              id: home.leader.priority-own-overdue
+              outcome: >-
+                The "Agora" card sits in "Servindo"; "Liderança" shows only its list, without a card.
+              coverage: harness
+          - when: No Schedule needs you
+            leaf:
+              id: home.leader.calm
+              outcome: The attention list says "Nada precisa de você agora."
+              coverage: harness
+      - when: You are a ChurchAdmin
+        personas: [church-owner, church-admin]
+        branches:
+          - when: You do not serve in a Ministry
+            leaf:
+              id: home.admin.sections
+              outcome: >-
+                A "Notificações · <unread>" line at the top, then "Liderança" (every Ministry's Schedules,
+                Cycles and coverage) and "Igreja" (people counts, what needs attention, and the setup checklist).
+              coverage: harness
+          - when: You also serve in a Ministry
+            leaf:
+              id: home.admin.serving
+              outcome: >-
+                Three titled sections, "Servindo", "Liderança" and "Igreja"; the notifications line is replaced
+                by "O que mudou" inside "Servindo".
+              coverage: harness
+          - when: The Church has never sent a Cycle
+            leaf:
+              id: home.admin.priority-setup
+              outcome: >-
+                The "Agora" card in "Igreja" says "A configuração da igreja ainda não terminou." with "Ver os passos".
+              coverage: harness
+          - when: The first thing waiting is a staffing gap or unanswered availability
+            leaf:
+              id: home.admin.priority-scheduling
+              outcome: The "Agora" card sits in "Liderança", as for a Ministry leader, across all Ministries.
+              coverage: harness
+          - when: The first thing waiting is people without a Ministry
+            leaf:
+              id: home.admin.priority-people
+              outcome: >-
+                The "Agora" card in "Igreja" says "N pessoa(s) ainda está sem ministério." with "Ver pessoas".
+              coverage: harness
+          - when: Nothing is waiting and you do not serve
+            leaf:
+              id: home.admin.calm
+              outcome: An "Agora · Tudo em dia." line at the top.
+              coverage: harness
+      - when: You arrive on Home carrying a message
+        branches:
+          - when: A link pointed to a Church you cannot open
+            leaf:
+              id: home.arrival.access-denied
+              outcome: >-
+                A notice "Este link não está disponível para sua conta. Você continua na sua igreja atual."
+              coverage: harness
+          - when: You were just removed from a Church and another one was selected
+            leaf:
+              id: home.arrival.removed
+              outcome: A notice names the Church you were removed from.
+              coverage: harness
+          - when: You joined the Church but the Ministry invitation could not be applied
+            leaf:
+              id: home.arrival.church-only
+              outcome: A notice says you joined the Church but not that Ministry.
+              coverage: harness
+          - when: You just accepted or declined a Ministry invitation
+            leaf:
+              id: home.arrival.invitation-result
+              outcome: A message confirms you joined the Ministry, or says "Convite recusado".
+              coverage: harness
+notes:
+  - >-
+    The leadership and church widgets (Schedules needing attention, Cycle band, coverage and trend,
+    people summary, setup checklist) are only summarized here; their own branches likely belong to the
+    planning and church areas. Confirm the split.
+  - >-
+    Home's "Agora" picks one thing in a fixed order: your own overdue availability, unfinished setup,
+    the focus Cycle's biggest gap, its unanswered availability, your next availability answer, people
+    without a Ministry, else calm.
+  - >-
+    The arrival messages are outcomes of access and invitation journeys; kept here as what Home shows,
+    but the owner may prefer them only in those journeys.

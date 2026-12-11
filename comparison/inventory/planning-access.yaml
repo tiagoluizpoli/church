@@ -1,0 +1,111 @@
+journey: planning-access
+title: Open the planning pages
+area: planning
+summary: >-
+  Someone opens Cycles, Event templates, a Cycle or one of its Event pages, often from a
+  link or a typed address. Only a Church admin gets in; everyone else is sent elsewhere.
+routes:
+  - /app/cycles
+  - /app/cycles/$cycleId
+  - /app/cycles/$cycleId/events/new
+  - /app/cycles/$cycleId/events/$eventId
+  - /app/event-templates
+  - /app/event-templates/new
+  - /app/event-templates/$templateId
+tree:
+  - when: Nobody is signed in
+    personas: [signed-out]
+    branches:
+      - when: You open any planning page
+        leaf:
+          id: planning-access.signed-out
+          outcome: >-
+            You are sent to sign in. After you sign in as a Church admin you land back on the page you
+            asked for.
+          coverage:
+            spec: tests/identity/route-protection.spec.ts
+            test: "#66 — route protection and deep-link return › signed out › an unauthenticated deep link to a scheduling page returns to that exact page after sign-in"
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    branches:
+      - when: You open any planning page
+        leaf:
+          id: planning-access.no-church
+          outcome: You are sent to the page that says you have no Church access yet.
+          coverage: harness
+  - when: You belong to several Churches and none is chosen yet
+    branches:
+      - when: You open any planning page
+        leaf:
+          id: planning-access.choose-church
+          outcome: You are sent to choose which Church to work in first.
+          coverage: harness
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: You open Cycles or Event templates
+        leaf:
+          id: planning-access.admin.opens
+          outcome: >-
+            The page opens with this Church's Cycles or Event templates, and each page keeps its own
+            address so back and forward work.
+          coverage:
+            spec: tests/scheduling/planning-nav-restructure.spec.ts
+            test: "New cycle is a plain dialog over /cycles, and the new Cycle gets its own URL with working back/forward (FR-015, FR-016, SC-007)"
+      - when: You open a Cycle address that belongs to another Church or no longer exists
+        leaf:
+          id: planning-access.admin.foreign-cycle
+          outcome: >-
+            You see "Este ciclo não existe ou não está mais disponível." Nothing of the other Church is
+            shown.
+          coverage:
+            spec: tests/scheduling/planning-cross-tenant-isolation.spec.ts
+            test: "DL4-X1 cross-tenant isolation on the $cycleId route › a churchA admin visiting /cycles/:cycleId with a churchB id sees no churchB data"
+      - when: You open a New or Edit Event page under a Cycle of another Church or a deleted one
+        leaf:
+          id: planning-access.admin.foreign-cycle-event-page
+          outcome: >-
+            You see "Este ciclo não existe ou não está mais disponível." with a "Ciclos" button back to
+            the list.
+          coverage: harness
+      - when: You open an Event address that is not in that Cycle
+        leaf:
+          id: planning-access.admin.event-not-in-cycle
+          outcome: >-
+            You see "Este evento não foi encontrado neste ciclo." with "Voltar ao ciclo".
+          coverage: harness
+      - when: Your admin access is removed while a planning page is already open
+        leaf:
+          id: planning-access.admin.demoted-while-open
+          outcome: >-
+            The page is replaced by "O planejamento é só para administradores", asking you to request
+            access from a Church admin. Next time you open it you are sent to Home.
+          coverage: harness
+  - when: You are a Ministry leader
+    personas: [ministry-admin]
+    branches:
+      - when: You open any planning page
+        leaf:
+          id: planning-access.ministry-leader
+          outcome: You are sent to Home. Planning never shows.
+          coverage: harness
+  - when: You are a Volunteer (with or without the "Líder" Role) or a plain Church Member
+    personas: [volunteer, leader, member]
+    branches:
+      - when: You open any planning page
+        leaf:
+          id: planning-access.volunteer-or-member
+          outcome: You are sent to Home. Planning never shows.
+          coverage:
+            spec: tests/scheduling/qualification.spec.ts
+            test: "a plain Volunteer › is refused by the planning-admin guard and lands on Home"
+notes:
+  - >-
+    The refusal for everyone but Church admins is one rule: the server refuses the Cycles list and
+    the page sends them to Home. Only the Volunteer case is E2E-tested (also by planning-role-guard-matrix
+    "a Volunteer is denied at /cycles..."); Ministry leaders, "Líder" Role holders and plain Members are untested.
+  - >-
+    The "O planejamento é só para administradores" card only shows when the server refuses after the
+    page already let you in (e.g. a just-removed admin whose list is still cached). Please confirm this
+    is the intended path for that card.
+  - Event-template "not found" is listed in edit-event-template, not here.

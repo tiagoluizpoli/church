@@ -1,0 +1,101 @@
+journey: event-groups
+title: Group a Ministry's Events for the exported Schedule
+area: ministries
+summary: >-
+  A Church admin or the Ministry's leader chooses whether the exported Schedule
+  shows this Ministry's Events in one list by date, or in named groups of
+  Event templates with a final catch-all group.
+routes: [/app/ministries/$ministryId/event-groups]
+tree:
+  - when: "You cannot open this Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: event-groups.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry)."
+      coverage: harness
+  - when: "You are a Church admin or lead this Ministry, on the Grupos de eventos tab"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The groups cannot be loaded"
+        leaf:
+          id: event-groups.load-failed
+          outcome: "“Não foi possível carregar os grupos.” shows."
+          coverage: harness
+      - when: "You came from a Schedule's export"
+        leaf:
+          id: event-groups.back-to-export
+          outcome: "“← Voltar à escala e exportar” takes you back to that Schedule's Assign board with the export open."
+          coverage: harness
+      - when: "No groups are saved yet (“Uma lista só”)"
+        branches:
+          - when: "You choose “Separar em grupos”"
+            branches:
+              - when: "You name the group, add Event templates with “Adicionar modelo de evento”, and press “Salvar grupos”"
+                leaf:
+                  id: event-groups.saved-new
+                  outcome: "“Grupos salvos.” shows; the export gets one table per group, then the catch-all for every other Event."
+                  coverage: harness
+              - when: "The Church has no Event template"
+                leaf:
+                  id: event-groups.no-templates
+                  outcome: "The “Adicionar modelo de evento” choice is disabled and the group says “Nenhum modelo neste grupo ainda.”"
+                  coverage: harness
+          - when: "You save without changing anything"
+            leaf:
+              id: event-groups.single-kept
+              outcome: "“Grupos salvos.” shows and the export stays one list by date."
+              coverage: harness
+      - when: "Groups are saved (“Separar em grupos”)"
+        branches:
+          - when: "You add to a group a template that sits in another group"
+            leaf:
+              id: event-groups.template-moves
+              outcome: "The choice reads “… (sai de …)”; after saving, the template is only in the new group."
+              coverage: harness
+          - when: "You rename, reorder, delete groups, remove templates or rename the catch-all (“Grupo final”, “Outros” when blank), and save"
+            leaf:
+              id: event-groups.saved-changes
+              outcome: "“Grupos salvos.” shows and the export follows the new order and names, the catch-all always last."
+              coverage: harness
+          - when: "You choose “Uma lista só” and save"
+            branches:
+              - when: "You confirm “Apagar grupos e salvar”"
+                leaf:
+                  id: event-groups.cleared
+                  outcome: "The saved groups are deleted and the export goes back to one list by date."
+                  coverage: harness
+              - when: "You choose “Continuar editando”"
+                leaf:
+                  id: event-groups.clear-cancelled
+                  outcome: "Nothing is saved; your edits stay."
+                  coverage: harness
+          - when: "You delete every group and save while still on “Separar em grupos”"
+            leaf:
+              id: event-groups.emptied
+              outcome: "The groups are removed without the confirmation and the export becomes one list by date."
+              coverage: harness
+      - when: "A group's name is left empty and you save"
+        leaf:
+          id: event-groups.name-required
+          outcome: "“Dê um nome a cada grupo.” shows and nothing is saved."
+          coverage: harness
+      - when: "Saving fails"
+        leaf:
+          id: event-groups.save-failed
+          outcome: "“Não foi possível salvar os grupos. Tente novamente.” shows; your edits stay."
+          coverage: harness
+      - when: "You try to leave with unsaved changes (another tab, the back link, or browser Back)"
+        branches:
+          - when: "You choose “Continuar editando”"
+            leaf:
+              id: event-groups.leave-stay
+              outcome: "You stay with your edits."
+              coverage: harness
+          - when: "You choose “Descartar e sair”"
+            leaf:
+              id: event-groups.leave-discard
+              outcome: "You leave and the changes are lost."
+              coverage: harness
+notes:
+  - "Deleting every group while on “Separar em grupos” clears the saved groups without the “Juntar tudo numa lista só?” confirmation; confirm whether that is intended."
+  - "Closing or reloading the browser tab with unsaved changes shows the browser's own leave warning."

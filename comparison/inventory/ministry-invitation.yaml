@@ -1,0 +1,149 @@
+journey: ministry-invitation
+title: Review and accept a Ministry invitation
+area: access
+summary: >-
+  Someone with a login reviews a Ministry Invitation addressed to them and accepts or declines it.
+  It is either an invitation to one Ministry of a Church they already belong to ("Convite para
+  {Ministério}") or a whole offer bringing the Church and its Ministries together ("Convite para
+  {Igreja}").
+routes: [/app/invitations/ministry/$invitationId]
+tree:
+  - when: You are signed out
+    personas: [signed-out]
+    leaf:
+      id: ministry-invitation.signed-out
+      outcome: You go to the sign-in page and come back to this invitation after signing in.
+      coverage:
+        spec: tests/identity/redemption-church-offer.spec.ts
+        test: "#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › a wrong login sees no offer details, and a revoked Church link grants nothing"
+  - when: You are signed in
+    branches:
+      - when: Too many attempts were made
+        leaf:
+          id: ministry-invitation.throttled
+          outcome: >-
+            You see "Aguarde um instante e tente novamente." with "Tentar novamente".
+          coverage: harness
+      - when: The invitation is not available (cancelled, expired, declined or unknown)
+        leaf:
+          id: ministry-invitation.unavailable
+          outcome: >-
+            You see "Este convite não está disponível" ("Ele pode ter vencido, sido cancelado ou já ter
+            sido usado…") with a way back.
+          coverage: harness
+      - when: The invitation was sent to another login
+        leaf:
+          id: ministry-invitation.wrong-login
+          outcome: >-
+            You see "Este convite foi enviado para outro login" with the invited e-mail partly hidden,
+            no Ministry names and no "Aceitar"; "Sair" signs you out and brings you back here after
+            you sign in again.
+          coverage:
+            spec: tests/identity/redemption-church-offer.spec.ts
+            test: "#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › a wrong login sees no offer details, and a revoked Church link grants nothing"
+      - when: You already accepted it
+        leaf:
+          id: ministry-invitation.already-accepted
+          outcome: >-
+            You see "Você aceitou em {data}", who invited you, the Ministry, whether you joined as
+            leader or Volunteer and your Roles, with "Continuar" to Home in that Church.
+          coverage: harness
+      - when: It is waiting for you (Church, Church access, then per Ministry its access, Roles, who invited and when it expires)
+        branches:
+          - when: You tap "Aceitar"
+            branches:
+              - when: It is an invitation to a Ministry of a Church you already belong to, and it works
+                leaf:
+                  id: ministry-invitation.accept.ministry-only
+                  outcome: >-
+                    You join the Ministry and land on Home with the message "Você entrou em
+                    {Ministério}".
+                  coverage: harness
+              - when: It is a whole offer (Church and Ministries), and it works
+                leaf:
+                  id: ministry-invitation.accept.whole-offer
+                  outcome: >-
+                    You join the Church and every listed Ministry in one go and land on that Church's
+                    Home, now your Active Church, with "Você entrou em {Ministério}".
+                  coverage: harness
+              - when: The offer changed after you opened the page (for example the Church access was raised)
+                leaf:
+                  id: ministry-invitation.accept.offer-changed
+                  outcome: >-
+                    Nothing is granted; "Este convite mudou" shows above the refreshed offer, and
+                    "Aceitar" then accepts the new offer and lands you on that Church's Home.
+                  coverage:
+                    spec: tests/identity/redemption-church-offer.spec.ts
+                    test: "#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › opens the Church link, signs in, sees every grant, is refused after an access change, and accepts the refreshed offer by keyboard on a phone"
+              - when: You are an active Volunteer in another Church
+                leaf:
+                  id: ministry-invitation.accept.volunteer-elsewhere
+                  outcome: >-
+                    The Church part is accepted but the Ministry part waits; you see "Você é membro de
+                    {Igreja}" with the choice to move your Volunteer profile or continue as a member
+                    (see volunteer-transfer).
+                  coverage:
+                    spec: tests/identity/volunteer-transfer-journey.spec.ts
+                    test: "#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat"
+              - when: It was already accepted a moment ago (another tab or a double tap)
+                leaf:
+                  id: ministry-invitation.accept.already-accepted
+                  outcome: You land on Home of that Church, as if this tap had worked.
+                  coverage: harness
+              - when: The invitation stopped working meanwhile
+                leaf:
+                  id: ministry-invitation.accept.unavailable
+                  outcome: >-
+                    "Este convite não está disponível" shows and "Aceitar" is disabled.
+                  coverage: harness
+              - when: Something failed for a moment
+                leaf:
+                  id: ministry-invitation.accept.retryable
+                  outcome: >-
+                    "Algo deu errado" shows and "Aceitar" can be tapped again.
+                  coverage: harness
+          - when: You tap "Recusar"
+            branches:
+              - when: You cancel
+                leaf:
+                  id: ministry-invitation.decline.cancel
+                  outcome: The warning closes and the invitation is unchanged.
+                  coverage: harness
+              - when: You confirm "Sim, recusar" and you belong to a Church
+                leaf:
+                  id: ministry-invitation.decline.to-home
+                  outcome: >-
+                    You land on Home with "Convite recusado". For a whole offer the Church invitation
+                    is declined too; for a single Ministry your Church access stays as it is.
+                  coverage: harness
+              - when: You confirm "Sim, recusar" and you belong to no Church
+                personas: [no-church]
+                leaf:
+                  id: ministry-invitation.decline.no-church
+                  outcome: >-
+                    The whole offer is declined and you land on "Sem acesso à Igreja".
+                  coverage: harness
+              - when: The invitation turns out to be for another login
+                leaf:
+                  id: ministry-invitation.decline.wrong-login
+                  outcome: >-
+                    "Este convite foi enviado para outro login" shows on the review; nothing is
+                    declined.
+                  coverage: harness
+              - when: The invitation stopped working meanwhile
+                leaf:
+                  id: ministry-invitation.decline.unavailable
+                  outcome: >-
+                    "Este convite não está disponível" shows on the review.
+                  coverage: harness
+notes:
+  - >-
+    ministry-invitation.accept.ministry-only: after a single-Ministry acceptance the app goes to Home
+    without choosing the Church, so a person in several Churches whose Active Church is a different
+    one lands on that other Church's Home with "Você entrou em {Ministério}". Owner to confirm.
+  - >-
+    ministry-invitation.decline.no-church: the "Convite recusado" message is lost because the person
+    has no Church Home to land on. Owner to confirm.
+  - >-
+    Accepting can also report "sent to another login"; the review then shows the generic
+    "Este convite não está disponível" text, merged into ministry-invitation.accept.unavailable.

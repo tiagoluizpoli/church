@@ -1,0 +1,116 @@
+journey: create-event-template
+title: Create an Event template
+area: planning
+summary: >-
+  A Church admin describes a recurring gathering (name, when it repeats, its time blocks) so it can
+  be applied to Cycles later.
+routes: [/app/event-templates, /app/event-templates/new]
+tree:
+  - when: You are a Church admin and choose "Novo modelo" (a dialog on a computer, a bottom drawer on a phone; the form starts weekly on Sunday with one block)
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The form is complete and it collides with no other template
+        branches:
+          - when: It repeats weekly on chosen weekdays with ordinary blocks
+            leaf:
+              id: create-event-template.weekly
+              outcome: '"Modelo criado"; you are back on the list and the template shows there.'
+              coverage:
+                spec: tests/scheduling/us1-admin-plan.spec.ts
+                test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+          - when: A block ends before it starts (it crosses midnight)
+            leaf:
+              id: create-event-template.overnight
+              outcome: >-
+                The block reads e.g. "Dura 4 h · termina no dia seguinte" and saves as an overnight block.
+              coverage:
+                spec: tests/scheduling/event-templates.spec.ts
+                test: church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation
+          - when: It repeats monthly ("Todo mês") on chosen days (Nth weekday, day of month, last day of the month)
+            leaf:
+              id: create-event-template.monthly
+              outcome: '"Modelo criado"; the list shows it, e.g. "1º domingo do mês".'
+              coverage: harness
+      - when: It shares days and times with templates it has no Template Precedence with
+        branches:
+          - when: >-
+              In "Escolha qual modelo vence" you answer each pair ("Manter os dois", "Este vence" or "O
+              outro vence") and choose "Salvar com estas respostas"
+            leaf:
+              id: create-event-template.collision.answered
+              outcome: >-
+                The template and your answers are saved; the next Apply follows them.
+              coverage:
+                spec: tests/scheduling/template-precedence.spec.ts
+                test: a ChurchAdmin lets a 1st-Sunday template win over the weekly Sunday one and Apply generates the 1st Sunday from it only
+          - when: You cancel the question
+            leaf:
+              id: create-event-template.collision.cancelled
+              outcome: >-
+                Back to the form; nothing is saved. Answers you already gave are remembered for the next
+                try.
+              coverage: harness
+      - when: The name, a block's name, start or end is missing
+        leaf:
+          id: create-event-template.incomplete
+          outcome: >-
+            "Criar modelo" is disabled with "Preencha o nome do modelo e o nome, o início e o término de
+            cada bloco."
+          coverage: harness
+      - when: A block starts and ends at the same time
+        leaf:
+          id: create-event-template.equal-times
+          outcome: '"Os horários de início e término devem ser diferentes."'
+          coverage: harness
+      - when: Two blocks have the same name
+        leaf:
+          id: create-event-template.duplicate-block-names
+          outcome: '"Dois blocos têm o mesmo rótulo. Dê a cada bloco um rótulo único."'
+          coverage: harness
+      - when: You try to untick the only weekday
+        leaf:
+          id: create-event-template.last-weekday
+          outcome: 'It stays ticked with "Escolha ao menos um dia."'
+          coverage: harness
+      - when: Another template already has this name
+        leaf:
+          id: create-event-template.name-taken
+          outcome: >-
+            "Já existe outro modelo de evento nesta igreja com este nome. Escolha um nome diferente."
+            beside the name; nothing is saved.
+          coverage: harness
+      - when: The save fails for another reason
+        leaf:
+          id: create-event-template.failed
+          outcome: The reason shows on the form; everything you entered is kept.
+          coverage: harness
+      - when: You close or go back
+        branches:
+          - when: Nothing was changed
+            leaf:
+              id: create-event-template.leave.clean
+              outcome: The dialog closes back to the list.
+              coverage: harness
+          - when: You changed something and choose "Descartar e sair"
+            leaf:
+              id: create-event-template.leave.discard
+              outcome: '"Sair sem salvar?" then the dialog closes and nothing is saved.'
+              coverage: harness
+          - when: You changed something and choose "Continuar editando"
+            leaf:
+              id: create-event-template.leave.stay
+              outcome: You stay in the form with your entries.
+              coverage: harness
+          - when: A save is still running
+            leaf:
+              id: create-event-template.leave.saving
+              outcome: '"Salvando este modelo de evento. Espere o resultado antes de sair."'
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - >-
+    "No time block" cannot happen: "Remover" shows only while a template has two or more blocks.
+    The rule exists in the save check but the screen never reaches it.
+  - >-
+    Each block can also be marked "Público" ("Aparece na programação da página pública") with a place;
+    this changes nothing in this flow.

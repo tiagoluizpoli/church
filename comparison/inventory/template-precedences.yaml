@@ -1,0 +1,39 @@
+journey: template-precedences
+title: Change which Event template wins on shared days
+area: planning
+summary: >-
+  A Church admin reviews a template's Template Precedences and changes the answer for a pair that
+  shares days and times.
+routes: [/app/event-templates]
+tree:
+  - when: You are a Church admin and choose "Precedências" in a template's ⋯ menu
+    personas: [church-owner, church-admin]
+    branches:
+      - when: They cannot load
+        leaf:
+          id: template-precedences.load-failed
+          outcome: '"Não foi possível carregar as precedências." with a retry.'
+          coverage: harness
+      - when: The template has none
+        leaf:
+          id: template-precedences.empty
+          outcome: >-
+            "Nenhuma precedência ainda. Elas são perguntadas quando este modelo coincide com outro."
+          coverage: harness
+      - when: It lists each colliding template with its answer
+        branches:
+          - when: You pick another answer ("Manter os dois", "Este vence", "O outro vence")
+            leaf:
+              id: template-precedences.changed
+              outcome: >-
+                "Precedência atualizada". Neither template is edited and Events already in Cycles stay;
+                the next Apply follows the new answer.
+              coverage: harness
+          - when: The change fails
+            leaf:
+              id: template-precedences.change-failed
+              outcome: '"Não foi possível mudar a precedência." The old answer stays.'
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - The effect of an answer on Apply is in apply-event-templates.

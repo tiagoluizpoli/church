@@ -1,0 +1,418 @@
+journey: assign-volunteers
+title: Assign Volunteers on the Schedule board
+area: schedules
+summary: >-
+  A Ministry leader or a ChurchAdmin opens "Montar escala" for one Schedule and places
+  Volunteers into each Shift's Roles, by hand or from a suggestion, and moves, swaps or
+  removes them until each Shift starts.
+routes: [/app/schedules/$ministryId/$cycleId/assign, /app/schedules, /app/schedules/$ministryId/$cycleId]
+tree:
+  - when: You are not signed in and open the board's link
+    personas: [signed-out]
+    leaf:
+      id: assign-volunteers.open.signed-out
+      outcome: You are taken to sign in, and come back to the board afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: assign-volunteers.open.no-church
+      outcome: You land on the "Sem acesso à Igreja" page and never see the board.
+      coverage: harness
+  - when: You are a Volunteer or a plain Church Member and open the board's link
+    personas: [volunteer, leader, member]
+    leaf:
+      id: assign-volunteers.open.no-leader-authority
+      outcome: >-
+        The board never shows, nor its "Publicar escala" button; you are sent to the
+        "Sem acesso à Igreja" page.
+      coverage:
+        spec: tests/scheduling/planning-role-guard-matrix.spec.ts
+        test: "Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder"
+  - when: You lead a different Ministry and open this Ministry's board link
+    personas: [ministry-admin]
+    leaf:
+      id: assign-volunteers.open.other-ministry
+      outcome: You see the not-found screen, exactly as for a Schedule that does not exist.
+      coverage: harness
+  - when: The link names a Cycle or Ministry that does not exist in your Church
+    personas: [church-owner, church-admin, ministry-admin]
+    leaf:
+      id: assign-volunteers.open.unknown
+      outcome: You see the not-found screen.
+      coverage: harness
+  - when: You are a ChurchAdmin or this Ministry's leader
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: How you get to the board
+        branches:
+          - when: You open the Schedule's link directly
+            personas: [church-owner, church-admin]
+            leaf:
+              id: assign-volunteers.open.admin-direct
+              outcome: The board loads with its Shifts, the Volunteer list and the work bar.
+              coverage:
+                spec: tests/scheduling/planning-role-guard-matrix.spec.ts
+                test: "ChurchAdmin direct access to the other scheduling routes › a ChurchAdmin can load /schedules and the cycle builder directly"
+          - when: You open the Schedule's link directly as the Ministry's leader
+            personas: [ministry-admin]
+            leaf:
+              id: assign-volunteers.open.leader-direct
+              outcome: >-
+                The board loads with the date filters, the Shifts per date with their
+                staffing percentage, the Volunteer list (below the board on a phone) and
+                "Publicar escala".
+              coverage:
+                spec: tests/scheduling/smoke.spec.ts
+                test: builder renders the cycle board, volunteer rail, and publish control
+          - when: You press "Montar escala" on the Schedule's row in Escalas
+            leaf:
+              id: assign-volunteers.open.from-list
+              outcome: The board for that Schedule opens.
+              coverage:
+                spec: tests/scheduling/us4-schedule-publish.spec.ts
+                test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: You switch between the Schedule page and "Montar escala" with the screen switch
+            leaf:
+              id: assign-volunteers.open.screen-switch
+              outcome: >-
+                Each screen opens in turn and the switch marks the current one; going
+                back or reloading keeps you on the screen you chose.
+              coverage:
+                spec: tests/scheduling/smoke.spec.ts
+                test: prepare lets a leader reach the cycle builder
+      - when: What the board shows
+        branches:
+          - when: The Cycle has no dates with Events
+            leaf:
+              id: assign-volunteers.board.no-dates
+              outcome: >-
+                The board says "Ainda não há datas neste ciclo" and asks to add Events to
+                the Cycle.
+              coverage: harness
+          - when: Your date filter leaves no date
+            leaf:
+              id: assign-volunteers.board.filtered-empty
+              outcome: >-
+                The board says "Nenhuma data corresponde a estes filtros" with "Limpar
+                filtros", which brings every date back.
+              coverage: harness
+          - when: The Cycle is already over
+            leaf:
+              id: assign-volunteers.board.past-cycle
+              outcome: >-
+                The header says "Este ciclo já terminou. A escala fica só para consulta.";
+                there is no "Sugerir escalas", "Publicar escala" or "Enviar atualizações",
+                and every Shift is read-only.
+              coverage: harness
+          - when: Nobody in the Ministry is qualified for any Role a Shift needs
+            leaf:
+              id: assign-volunteers.board.no-candidates
+              outcome: >-
+                The Volunteer list says "Ainda não há voluntários elegíveis para este
+                ciclo."
+              coverage: harness
+          - when: Nobody holds one Role a Shift needs
+            leaf:
+              id: assign-volunteers.board.no-role-holder
+              outcome: >-
+                That Role's cell says "Ninguém possui a função <Role>" with links to
+                Pessoas and Convites; filtering the list by that Role says "Nenhum
+                voluntário é qualificado para <Role>."
+              coverage: harness
+          - when: A Ministry member holds no Role a Shift needs
+            leaf:
+              id: assign-volunteers.board.unqualified-hidden
+              outcome: >-
+                That member never appears in the Volunteer list or as a candidate; only
+                the qualified members do.
+              coverage:
+                spec: tests/scheduling/qualification.spec.ts
+                test: "qualification governs candidacy › a ministry member with no role qualification is never offered as a candidate"
+          - when: You read a candidate's card in the Volunteer list
+            leaf:
+              id: assign-volunteers.board.card-roles
+              outcome: >-
+                The card names the Roles the person is qualified for, their answer
+                (Disponível, Indisponível, Ainda sem resposta, Não perguntado) and how many
+                times they already serve.
+              coverage:
+                spec: tests/scheduling/qualification.spec.ts
+                test: "qualification governs candidacy › the volunteer rail states which roles each candidate is qualified for"
+          - when: An Event or Time block was cancelled
+            leaf:
+              id: assign-volunteers.board.cancelled
+              outcome: >-
+                It shows struck through with "Cancelado"; nobody can be added, moved or
+                removed there.
+              coverage: harness
+          - when: A Shift has already started
+            leaf:
+              id: assign-volunteers.board.started
+              outcome: >-
+                Its cells say "<Shift> começou às <hora> e está somente para leitura."; its
+                Assignments are fixed and nobody can be added.
+              coverage: harness
+          - when: A Role already has all the people it needs
+            leaf:
+              id: assign-volunteers.board.full
+              outcome: >-
+                The cell shows its count (e.g. "2/2") with no "Adicionar" and does not
+                accept a dropped card; its people can still be changed or removed.
+              coverage: harness
+      - when: You place a Volunteer in a Role of a Shift that has not started and has room
+        branches:
+          - when: You press "Adicionar" in the cell and pick someone from the list
+            leaf:
+              id: assign-volunteers.add.picker
+              outcome: >-
+                The person shows in the cell at once, a message says "<Nome> foi
+                escalado(a) para <horário>", and it is still there after reloading.
+              coverage:
+                spec: tests/scheduling/smoke.spec.ts
+                test: a draft assignment persists through publish and can be reassigned
+          - when: You focus the Role in the cell and press "Escolher" on a promoted card
+            leaf:
+              id: assign-volunteers.add.focus-card
+              outcome: >-
+                The person is placed without opening the list, the focus clears and the
+                cell's count goes up.
+              coverage:
+                spec: tests/scheduling/builder-event-time-block-focus.spec.ts
+                test: "time block focus drives the volunteer rail › assigns a focused candidate straight from their card, no popover"
+          - when: You select someone in the Volunteer list and press "Escalar <Nome>" on a highlighted cell, or drag their card onto it
+            leaf:
+              id: assign-volunteers.add.rail-select
+              outcome: >-
+                Cells where they fit are highlighted; the person is placed in the cell you
+                chose and a message confirms it.
+              coverage: harness
+          - when: On a phone or narrow screen you tap a Role
+            leaf:
+              id: assign-volunteers.add.narrow-tap
+              outcome: The cell's list of people opens straight away, since the Volunteer list sits far below.
+              coverage: harness
+          - when: The person said they are unavailable for that Shift
+            branches:
+              - when: You confirm "Designar mesmo assim"
+                leaf:
+                  id: assign-volunteers.add.unavailable-confirmed
+                  outcome: >-
+                    The dialog "Designar mesmo assim?" names the person and Shift; after
+                    confirming they are placed and their chip is marked "Indisponível".
+                  coverage: harness
+              - when: You press "Cancelar"
+                leaf:
+                  id: assign-volunteers.add.unavailable-cancelled
+                  outcome: Nobody is placed.
+                  coverage: harness
+          - when: The person already serves a Shift at an overlapping time, in any Ministry
+            leaf:
+              id: assign-volunteers.add.double-booked-blocked
+              outcome: >-
+                Their card and list entry are greyed out with "Já está servindo em
+                <Ministério> <início>–<fim>" and cannot be picked or dragged.
+              coverage: harness
+          - when: Where the Schedule stands when you place someone
+            branches:
+              - when: You have not asked for availability yet
+                leaf:
+                  id: assign-volunteers.add.while-preparing
+                  outcome: The person is placed and the Schedule stays preparing ("A preparar" on Escalas).
+                  coverage: harness
+              - when: Availability was asked
+                leaf:
+                  id: assign-volunteers.add.while-asking
+                  outcome: The first placement moves the Schedule to assigning ("Escalando" on Escalas); answers are still accepted.
+                  coverage: harness
+              - when: The Schedule is already published
+                leaf:
+                  id: assign-volunteers.add.after-publish
+                  outcome: >-
+                    A person never told about this Schedule gets "Escala de <Ministério>
+                    publicada" at once; for anyone already told, the change waits for
+                    "Enviar atualizações".
+                  coverage: harness
+          - when: The save is refused because the board changed meanwhile
+            branches:
+              - when: The Role filled up in the meantime
+                leaf:
+                  id: assign-volunteers.add.refused-full
+                  outcome: >-
+                    A message says the person could not be placed because "Este Turno já tem
+                    todas as pessoas necessárias. Aumente as pessoas necessárias antes de
+                    escalar."; a "Não salvo" chip offers "Tentar novamente" or dismiss.
+                  coverage: harness
+              - when: The Shift started in the meantime
+                leaf:
+                  id: assign-volunteers.add.refused-started
+                  outcome: >-
+                    The message says "Este Turno já começou e não pode mais ser alterado.",
+                    with the "Não salvo" chip.
+                  coverage: harness
+              - when: The Event or Time block was cancelled in the meantime
+                leaf:
+                  id: assign-volunteers.add.refused-cancelled
+                  outcome: >-
+                    The message says the Event (or Time block) was cancelled and nobody can
+                    be placed there, with the "Não salvo" chip.
+                  coverage: harness
+              - when: The person was placed elsewhere at the same time, or lost the Role or left the Ministry
+                leaf:
+                  id: assign-volunteers.add.refused-conflict
+                  outcome: >-
+                    The message says "Isso deixaria um voluntário em dois turnos ao mesmo
+                    tempo ou quebraria uma regra obrigatória.", with the "Não salvo" chip.
+                  coverage: harness
+          - when: The connection fails while saving
+            leaf:
+              id: assign-volunteers.add.network-failed
+              outcome: The message says "Atribuição falhou" and the "Não salvo" chip offers "Tentar novamente".
+              coverage: harness
+      - when: You change someone already placed, before their Shift starts
+        branches:
+          - when: You open their chip and pick someone else
+            branches:
+              - when: The Schedule is not published yet
+                leaf:
+                  id: assign-volunteers.change.reassign-draft
+                  outcome: The new person takes the spot and a message confirms it.
+                  coverage: harness
+              - when: The Schedule is published
+                leaf:
+                  id: assign-volunteers.change.reassign-published
+                  outcome: >-
+                    The new person takes the spot and stays after reloading; the change
+                    counts toward "Enviar atualizações".
+                  coverage:
+                    spec: tests/scheduling/smoke.spec.ts
+                    test: a draft assignment persists through publish and can be reassigned
+          - when: You choose "Mover" on their chip, or drag it, to another Sector's cell for the same Role in the same Shift
+            leaf:
+              id: assign-volunteers.change.move
+              outcome: The person moves to that cell and a message says "<Nome> foi movido".
+              coverage: harness
+          - when: You choose "Remover escala" on their chip
+            branches:
+              - when: You confirm "Remover escala" in "Remover esta escala?"
+                leaf:
+                  id: assign-volunteers.change.remove
+                  outcome: >-
+                    The spot opens again and a message says "<Nome> foi removido(a) desta
+                    função".
+                  coverage: harness
+              - when: You press "Manter escala"
+                leaf:
+                  id: assign-volunteers.change.remove-kept
+                  outcome: Nothing changes.
+                  coverage: harness
+              - when: The Shift started before you confirmed
+                leaf:
+                  id: assign-volunteers.change.remove-refused-started
+                  outcome: >-
+                    A message says "Não foi possível remover <Nome>: Este Turno já começou e
+                    não pode mais ser alterado."
+                  coverage: harness
+      - when: You press "Sugerir escalas"
+        branches:
+          - when: You have not asked for availability yet
+            leaf:
+              id: assign-volunteers.suggest.not-asked
+              outcome: The button is marked unavailable and says "Peça a disponibilidade antes de sugerir escalas".
+              coverage: harness
+          - when: The Schedule is published
+            leaf:
+              id: assign-volunteers.suggest.published
+              outcome: There is no "Sugerir escalas" button.
+              coverage: harness
+          - when: The suggestion cannot be made (for example it was published in another tab)
+            leaf:
+              id: assign-volunteers.suggest.error
+              outcome: A message says "Não foi possível criar a sugestão. Tente novamente." and the board refreshes.
+              coverage: harness
+          - when: There is nothing to suggest
+            branches:
+              - when: Every place is already filled
+                leaf:
+                  id: assign-volunteers.suggest.empty-full
+                  outcome: >-
+                    "Sugestão de escalas" says every place is filled and there is nothing to
+                    suggest; there is no apply button.
+                  coverage: harness
+              - when: Nobody has confirmed availability yet
+                leaf:
+                  id: assign-volunteers.suggest.empty-no-confirmed
+                  outcome: It says nobody confirmed yet and suggests reminding the team; no apply button.
+                  coverage: harness
+              - when: Nobody who confirmed can fill the open places
+                leaf:
+                  id: assign-volunteers.suggest.empty-no-eligible
+                  outcome: >-
+                    It says nobody with confirmed availability can fill them and to check
+                    Roles, unavailable Shifts and overlapping Assignments; no apply button.
+                  coverage: harness
+          - when: The suggestion has picks
+            branches:
+              - when: You press "Descartar" without changing anything
+                leaf:
+                  id: assign-volunteers.suggest.discard
+                  outcome: The review closes and the board is unchanged.
+                  coverage:
+                    spec: tests/scheduling/us4-schedule-publish.spec.ts
+                    test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+              - when: You left some picks out and then close it
+                leaf:
+                  id: assign-volunteers.suggest.discard-confirm
+                  outcome: >-
+                    "Descartar esta revisão?" warns your choices are lost; "Continuar
+                    revisando" goes back, discarding closes with nothing saved.
+                  coverage: harness
+              - when: You apply every pick
+                leaf:
+                  id: assign-volunteers.suggest.apply-all
+                  outcome: >-
+                    A message says "Atribuições adicionadas: <n>. A escala ainda não foi
+                    publicada."; the picks appear on the board, briefly highlighted, and
+                    nobody is notified.
+                  coverage:
+                    spec: tests/scheduling/us4-schedule-publish.spec.ts
+                    test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+              - when: You leave some picks out and apply the rest
+                leaf:
+                  id: assign-volunteers.suggest.apply-some
+                  outcome: Only the picks you kept are added; the ones left out stay open places.
+                  coverage: harness
+              - when: You leave every pick out
+                leaf:
+                  id: assign-volunteers.suggest.all-excluded
+                  outcome: The apply button is disabled.
+                  coverage: harness
+              - when: The board changed after the suggestion was made
+                leaf:
+                  id: assign-volunteers.suggest.stale
+                  outcome: >-
+                    Nothing is added; the review says the suggestion is out of date and
+                    offers "Revisar nova sugestão", which keeps the picks you left out.
+                  coverage: harness
+              - when: The answer is lost while applying
+                leaf:
+                  id: assign-volunteers.suggest.unknown
+                  outcome: >-
+                    The review says it could not confirm whether the suggestion was applied
+                    and offers "Tentar de novo"; trying again never adds anything twice.
+                  coverage: harness
+notes:
+  - >-
+    Moving, removing or reassigning an Assignment that has an open Swap request covers that
+    request and tells the requester (and the new person) at once; this is drawn in
+    resolve-swap-request, not repeated here.
+  - >-
+    A Volunteer, the "Líder"-Role Volunteer and a plain Member are refused by the server and
+    the board then sends them to /app/no-access ("Sem acesso à Igreja"), a Church-level
+    message. Owner may want a gentler landing; the E2E only asserts the board never shows.
+  - >-
+    Every server refusal on a placement shows the server's own message; double-booking,
+    lost qualification and leaving the Ministry all share one message today.
+  - >-
+    tests/scheduling/us5-leader-reassign.spec.ts reassigns after publishing only through
+    the API, so it is not cited for the board leaf.

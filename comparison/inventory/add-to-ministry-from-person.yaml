@@ -1,0 +1,128 @@
+journey: add-to-ministry-from-person
+title: Add a person to a Ministry from their page
+area: people
+summary: >-
+  From a person's Ministérios tab, a Church admin or a Ministry leader adds that Church
+  Member to a Ministry at once ("Adicionar a um ministério"), with a short window to undo it.
+routes: [/app/people/$memberId/]
+tree:
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: add-to-ministry-from-person.no-access
+      outcome: "The person's page shows “Você não tem acesso a esta página.”; there is nothing to add."
+      coverage: harness
+  - when: "The button is not offered"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The person volunteers in another Church"
+        leaf:
+          id: add-to-ministry-from-person.volunteers-elsewhere
+          outcome: "“Esta pessoa participa como voluntária em outra igreja, então não dá para adicionar aqui. Só ela pode pedir a transferência.” shows instead of the button."
+          coverage: harness
+      - when: "The person is already in every Ministry you may add to"
+        leaf:
+          id: add-to-ministry-from-person.in-all
+          outcome: "“Já está em todos os ministérios em que você pode adicionar.” shows instead of the button."
+          coverage: harness
+  - when: "You open “Adicionar a um ministério”"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You are a Church admin"
+        personas: [church-owner, church-admin]
+        branches:
+          - when: "You pick a Ministry, keep Voluntário and tick at least one Role"
+            leaf:
+              id: add-to-ministry-from-person.admin.volunteer
+              outcome: "“Adicionar” adds them at once; the message “… agora faz parte de …” says “… recebe um aviso em N segundos.” with “Desfazer”; the new Ministry row appears on the page."
+              coverage: harness
+          - when: "You pick a Ministry and choose Líder do ministério (Roles optional)"
+            leaf:
+              id: add-to-ministry-from-person.admin.leader
+              outcome: "They are added as leader of that Ministry, with the same message and “Desfazer”."
+              coverage: harness
+          - when: "It is your own page"
+            leaf:
+              id: add-to-ministry-from-person.admin.self
+              outcome: "“Você agora faz parte de ….” shows with “Ninguém recebe aviso.” and “Desfazer”."
+              coverage: harness
+      - when: "You are a Ministry leader"
+        personas: [ministry-admin]
+        leaf:
+          id: add-to-ministry-from-person.leader.volunteer
+          outcome: "Only the Ministries you lead that they are not in are offered; the level is fixed (“Entra como voluntário.”); after ticking Roles, “Adicionar” adds them with the same message and “Desfazer”."
+          coverage: harness
+      - when: "No Role is ticked for a Volunteer"
+        leaf:
+          id: add-to-ministry-from-person.no-role
+          outcome: "“Adicionar” stays disabled with “Marque pelo menos uma função.”"
+          coverage: harness
+      - when: "The chosen Ministry has no Roles"
+        leaf:
+          id: add-to-ministry-from-person.ministry-without-roles
+          outcome: "“Este ministério ainda não tem funções. Crie as funções em Estrutura.” shows; they can only be added as leader (admin only)."
+          coverage: harness
+      - when: "The Roles cannot be loaded"
+        leaf:
+          id: add-to-ministry-from-person.roles-failed
+          outcome: "“Não foi possível carregar ministérios ou funções.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "You cancel"
+        leaf:
+          id: add-to-ministry-from-person.cancel
+          outcome: "Nothing changes and the form is cleared."
+          coverage: harness
+  - when: "After adding, the “Desfazer” window"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You do not use Desfazer"
+        leaf:
+          id: add-to-ministry-from-person.undo.not-used
+          outcome: "The window ends; the person stays in the Ministry and gets a bell and e-mail notice (none if you added yourself)."
+          coverage: harness
+      - when: "You use Desfazer in time"
+        leaf:
+          id: add-to-ministry-from-person.undo.used
+          outcome: "The add is taken back, no notice is sent, and the Ministry row disappears from the page."
+          coverage: harness
+      - when: "You use Desfazer too late, or the person was already put on a schedule"
+        leaf:
+          id: add-to-ministry-from-person.undo.refused
+          outcome: "“Não deu para desfazer: o tempo acabou ou … já tem uma escala. Nada foi alterado.” (or “… você já tem uma escala …” for yourself); they stay in the Ministry."
+          coverage: harness
+      - when: "Desfazer fails for another reason"
+        leaf:
+          id: add-to-ministry-from-person.undo.failed
+          outcome: "“Não foi possível desfazer. Tente de novo.” shows and the page refreshes."
+          coverage: harness
+  - when: "The add is refused"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "Someone else added them to that Ministry meanwhile"
+        leaf:
+          id: add-to-ministry-from-person.refused.already-member
+          outcome: "The form stays open with “Esta pessoa já faz parte deste ministério.” and the page refreshes."
+          coverage: harness
+      - when: "They became a Volunteer in another Church meanwhile"
+        leaf:
+          id: add-to-ministry-from-person.refused.volunteers-elsewhere
+          outcome: "The form stays open with “Esta pessoa participa como voluntária em outra igreja e não pode ser adicionada aqui. Só ela pode pedir a transferência.”"
+          coverage: harness
+      - when: "A ticked Role was archived meanwhile"
+        leaf:
+          id: add-to-ministry-from-person.refused.role-archived
+          outcome: "The form stays open with “Uma ou mais funções selecionadas não podem ser concedidas neste ministério.”"
+          coverage: harness
+      - when: "The Ministry was archived, or the person left the Church, meanwhile"
+        leaf:
+          id: add-to-ministry-from-person.refused.not-found
+          outcome: "The form stays open with “Não encontramos o que você pediu.” and the page refreshes."
+          coverage: harness
+      - when: "It fails for another reason"
+        leaf:
+          id: add-to-ministry-from-person.refused.failed
+          outcome: "The form stays open with “Não foi possível adicionar a pessoa. Tente de novo.”"
+          coverage: harness
+notes:
+  - "Adding from the Ministry's Membros tab is the same server action but belongs to the Ministries inventory (covered there by “the admin adds a Church Member from the Membros tab…”); that test does not walk this person-page dialog."
+  - "Someone who served in the Ministry before and was removed can be added again; it is a fresh membership (same outcome as a first add)."

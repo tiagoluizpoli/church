@@ -1,0 +1,47 @@
+journey: sign-out
+title: Sign out
+area: access
+summary: >-
+  A signed-in person leaves the app with "Sair", from the account menu or from one of the screens
+  shown before a Church is open.
+routes: [/app, /app/select-church, /app/no-access, /app/invitations/church/$invitationId/review, /app/invitations/ministry/$invitationId]
+tree:
+  - when: You open the account menu (your initials at the top) inside a Church and choose "Sair"
+    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+    leaf:
+      id: sign-out.account-menu
+      outcome: >-
+        You land on the sign-in page. What the app kept for you on this device (notifications, the
+        saved copy of My schedule) is cleared, and going back to an app page asks you to sign in
+        again.
+      coverage: harness
+  - when: You are in the Church lobby on the way in (no Church open yet) and tap "Sair"
+    leaf:
+      id: sign-out.church-lobby
+      outcome: You land on the sign-in page.
+      coverage: harness
+  - when: You are on "Sem acesso à Igreja" and tap "Sair"
+    personas: [no-church]
+    leaf:
+      id: sign-out.no-access
+      outcome: You land on the sign-in page.
+      coverage: harness
+  - when: An invitation says it was sent to another login and you tap "Sair"
+    leaf:
+      id: sign-out.wrong-login-invitation
+      outcome: >-
+        You land on the sign-in page; signing in with the right login brings you back to that
+        invitation.
+      coverage: harness
+  - when: The server cannot be reached when you tap "Sair"
+    leaf:
+      id: sign-out.server-unreachable
+      outcome: Nothing happens; you stay signed in on the same page.
+      coverage: harness
+notes:
+  - >-
+    The Church lobby shows "Sair" only on the way in. When opened from inside a Church it shows
+    "Voltar para {Igreja}" instead, and signing out is in the account menu.
+  - >-
+    sign-out.server-unreachable comes from the code (nothing handles a failed sign-out, no message is
+    shown). Owner to confirm whether a message is wanted.

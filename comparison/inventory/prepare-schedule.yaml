@@ -1,0 +1,223 @@
+journey: prepare-schedule
+title: Prepare a Schedule
+area: schedules
+summary: >-
+  A Ministry leader (or a ChurchAdmin) goes through the time blocks of their Ministry's
+  Schedule, choosing which ones the Ministry serves, how each splits into Shifts and how
+  many people each Shift needs per Sector and Role.
+routes:
+  - /app/schedules/$ministryId/$cycleId
+  - /app/schedules/$ministryId/$cycleId/slots/$timeSlotId
+tree:
+  - when: "Nobody is signed in"
+    personas: [signed-out]
+    leaf:
+      id: prepare-schedule.signed-out
+      outcome: "You are sent to sign in, and come back to the Schedule afterwards."
+      coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    leaf:
+      id: prepare-schedule.no-church
+      outcome: "You are sent to the page saying you have no access to a Church."
+      coverage: harness
+  - when: "You lead no Ministry and are not a ChurchAdmin"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: prepare-schedule.not-a-leader
+      outcome: "The page shows “Você não tem acesso a esta página.” and no time blocks."
+      coverage: harness
+  - when: "You lead another Ministry, not this one"
+    personas: [ministry-admin]
+    leaf:
+      id: prepare-schedule.other-ministry
+      outcome: "The page shows a not-found message, with no screen switch and no time blocks."
+      coverage:
+        spec: tests/scheduling/capability-index.spec.ts
+        test: "a Ministry leader sees only their led Ministry workspace"
+  - when: "You lead this Ministry or are a ChurchAdmin"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The link names a Schedule that does not exist (unknown, still a Draft Cycle, or an archived Ministry)"
+        leaf:
+          id: prepare-schedule.unknown-schedule
+          outcome: "The page shows “Não encontramos o que você pediu.”"
+          coverage: harness
+      - when: "The Schedule cannot be loaded"
+        leaf:
+          id: prepare-schedule.load-failed
+          outcome: "The page says “Não foi possível carregar esta Escala. Tente novamente.” with a retry button."
+          coverage: harness
+      - when: "The Schedule has no time blocks at all"
+        leaf:
+          id: prepare-schedule.no-time-blocks
+          outcome: "The list says “Nenhum Horário nesta Escala.”"
+          coverage: harness
+      - when: "You browse the list of time blocks"
+        branches:
+          - when: "You filter by day, name or time window and some time blocks match"
+            leaf:
+              id: prepare-schedule.filter.matches
+              outcome: "Only matching time blocks show, with how many match, the filters in use and “Limpar filtros”."
+              coverage: harness
+          - when: "You filter and nothing matches"
+            leaf:
+              id: prepare-schedule.filter.no-match
+              outcome: "The list says no time block matches the filters in use."
+              coverage: harness
+          - when: "Some served time block has a Shift with no people needed and you press “Horários precisando de atenção”"
+            leaf:
+              id: prepare-schedule.filter.needs-attention
+              outcome: "Only the flagged time blocks show, each marked “Pessoas necessárias não definidas”."
+              coverage: harness
+          - when: "You switch to “Montar escala” and back"
+            leaf:
+              id: prepare-schedule.switch-screen
+              outcome: "The screen switch moves between the Schedule page and the board; back and reload keep the screen you chose."
+              coverage:
+                spec: tests/scheduling/smoke.spec.ts
+                test: "prepare lets a leader reach the cycle builder"
+      - when: "The Cycle has ended"
+        leaf:
+          id: prepare-schedule.past-cycle
+          outcome: "The list says “Este ciclo foi encerrado. A preparação está disponível apenas para consulta.”, there is no “Pedir disponibilidade”, and an opened time block shows its setup without any way to save."
+          coverage: harness
+      - when: "The time block (or its Event) was cancelled"
+        leaf:
+          id: prepare-schedule.cancelled-block
+          outcome: "Its row is struck through and cannot be opened; following a link to it shows the setup read-only with “Este horário foi cancelado. A preparação está disponível apenas para consulta.”"
+          coverage: harness
+      - when: "The link names a time block that is not in this Schedule"
+        leaf:
+          id: prepare-schedule.unknown-block
+          outcome: "The editor shows “Não encontramos o que você pediu.” beside the list."
+          coverage: harness
+      - when: "You open a time block of a Cycle still running"
+        branches:
+          - when: "Moving around the editor"
+            branches:
+              - when: "On a wide screen you open a row, then another row without changing anything"
+                leaf:
+                  id: prepare-schedule.panel.wide-open-switch
+                  outcome: "The editor opens beside the list with its title focused and the row marked as current; the second row replaces it in place."
+                  coverage:
+                    spec: tests/scheduling/us2-leader-prepare.spec.ts
+                    test: "leader prepares one Time block and sees its saved Schedule summary"
+              - when: "On a narrow screen you open a row, then close it with “Cancelar” or the X"
+                leaf:
+                  id: prepare-schedule.panel.narrow-close
+                  outcome: "The editor takes the whole screen as the page title; closing returns to the list with that row in view, below the top bar, and focused."
+                  coverage:
+                    spec: tests/scheduling/prepare-panel.spec.ts
+                    test: "narrow editor has an h1 and returning leaves the row below the sticky top bar"
+              - when: "You use the previous / next arrows"
+                leaf:
+                  id: prepare-schedule.panel.step
+                  outcome: "The neighbouring time block of the list as filtered opens; one the Ministry does not serve is named with “Não atende”."
+                  coverage: harness
+              - when: "You have unsaved changes and close, press Escape or go to another block, then choose “Continuar editando”"
+                leaf:
+                  id: prepare-schedule.panel.dirty-stay
+                  outcome: "“Sair sem salvar?” asks first; staying keeps the editor and your changes."
+                  coverage:
+                    spec: tests/scheduling/prepare-panel.spec.ts
+                    test: "panel closes with a slide-out, X is guarded, and has an h2 at xl"
+              - when: "You have unsaved changes and choose “Descartar alterações e sair”"
+                leaf:
+                  id: prepare-schedule.panel.dirty-leave
+                  outcome: "The changes are dropped and the editor slides out (on a wide screen), leaving the list."
+                  coverage:
+                    spec: tests/scheduling/prepare-panel.spec.ts
+                    test: "panel closes with a slide-out, X is guarded, and has an h2 at xl"
+          - when: "The Ministry has no Sectors or no Roles yet"
+            leaf:
+              id: prepare-schedule.no-catalog
+              outcome: "Ticking “Serve neste horário” shows that Sectors or Roles are missing, with links to set them up in a new tab; Save stays off."
+              coverage: harness
+          - when: "The time block is not served and you tick “Serve neste horário”"
+            branches:
+              - when: "You save without changing anything else, and the Ministry's Usual setup serves this block"
+                leaf:
+                  id: prepare-schedule.opt-in.from-usual-setup
+                  outcome: "“Preparação do horário salva.”; the block is served with the Shifts and people needed of the Usual setup, and you return to its row."
+                  coverage: harness
+              - when: "You save without changing anything else, and the Usual setup has nothing for this block"
+                leaf:
+                  id: prepare-schedule.opt-in.flagged
+                  outcome: "The block is served with one Shift for the whole block and no people needed; its row says “Pessoas necessárias não definidas” and it counts among the time blocks needing attention, which keeps “Pedir disponibilidade” from going out."
+                  coverage: harness
+              - when: "You set the Shifts and people needed yourself and save"
+                leaf:
+                  id: prepare-schedule.opt-in.custom
+                  outcome: "The block is saved as served with those Shifts and people; its row shows the count of Shifts and people."
+                  coverage: harness
+          - when: "The time block is served and you change it"
+            branches:
+              - when: "You split it into equal Shifts, set people needed per Sector and Role and press “Salvar”"
+                leaf:
+                  id: prepare-schedule.edit.equal-split
+                  outcome: "“Preparação do horário salva.”; the editor closes and the row, focused and in view, shows the new count of Shifts and people."
+                  coverage:
+                    spec: tests/scheduling/us2-leader-prepare.spec.ts
+                    test: "leader prepares one Time block and sees its saved Schedule summary"
+              - when: "You set Shifts with your own times (“Turnos com horários definidos”) and save"
+                leaf:
+                  id: prepare-schedule.edit.manual-split
+                  outcome: "The Shifts are saved with their own times and labels; the row shows the new counts."
+                  coverage: harness
+              - when: "You press “Salvar e próximo”"
+                leaf:
+                  id: prepare-schedule.edit.save-next
+                  outcome: "The block is saved and the next time block of the list opens straight away."
+                  coverage: harness
+              - when: "The split is not valid (a count outside the allowed range, a Shift outside the block, overlapping, with no length or missing a time, or no Shift at all)"
+                leaf:
+                  id: prepare-schedule.edit.invalid-split
+                  outcome: "The problem shows next to the Shift (for example “Este Turno deve começar depois que o anterior terminar.”) and Save stays off."
+                  coverage: harness
+              - when: "Every people-needed count is 0"
+                leaf:
+                  id: prepare-schedule.edit.nobody-needed
+                  outcome: "The editor says “Informe pelo menos uma pessoa necessária ou desative Serve.” and Save stays off."
+                  coverage: harness
+              - when: "You lower people needed below the Volunteers already assigned there"
+                leaf:
+                  id: prepare-schedule.edit.below-assigned
+                  outcome: "The cell says “Pelo menos N: já atribuídos.” and Save stays off; if someone was assigned meanwhile, saving is refused with “Já escalados: N. Pessoas necessárias não pode ficar abaixo desse número.” linking to the cell."
+                  coverage: harness
+              - when: "Availability was already asked and you change the block's Shifts"
+                leaf:
+                  id: prepare-schedule.edit.after-ask
+                  outcome: "The change is saved and the row is marked “As respostas dadas antes desta alteração não a abrangem”."
+                  coverage: harness
+          - when: "The time block is served and you untick “Serve neste horário”"
+            branches:
+              - when: "You press “Cancelar” in “Deixar de servir neste horário?”"
+                leaf:
+                  id: prepare-schedule.opt-out.cancel
+                  outcome: "Nothing changes; the block stays served."
+                  coverage: harness
+              - when: "You confirm “Deixar de servir” and save, and no Volunteer answered or is assigned there"
+                leaf:
+                  id: prepare-schedule.opt-out.saved
+                  outcome: "Its Shifts and people needed are discarded and the row says “Não atende”."
+                  coverage: harness
+          - when: "You stop serving or re-split a block whose Shifts already have answers or Assignments"
+            leaf:
+              id: prepare-schedule.refused.has-responses
+              outcome: "Saving is refused with a message, how many Volunteers answered or are assigned per Shift, and the list “Turnos salvos afetados”; your draft stays in the editor."
+              coverage: harness
+          - when: "The Cycle ended, or the block or its Event was cancelled, while you were editing"
+            leaf:
+              id: prepare-schedule.refused.changed-meanwhile
+              outcome: "Saving is refused with a message and the list refreshes to show the current state."
+              coverage: harness
+          - when: "The Schedule is already published and you include a block (for example of an Event added later)"
+            leaf:
+              id: prepare-schedule.published.include
+              outcome: "The page says the Schedule is published but blocks can still be included; the save works as before and there is no “Pedir disponibilidade”."
+              coverage: harness
+notes:
+  - "Opening the page as a Volunteer, Church Member or no-leader shows an inline “no access” message rather than sending you to Home or the no-access page (only Montar escala redirects). Confirm this is intended."
+  - "A Shift with no people needed can only come from opting in with no Usual setup entry (or from Send's seeding); the editor itself never saves an empty Shift."
+  - "Whether a block included after publishing becomes part of the published Schedule (and reaches Volunteers through “Enviar atualizações”) was not traced here; it belongs to publish/send-updates."

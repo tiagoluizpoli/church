@@ -1,0 +1,204 @@
+journey: notifications
+title: Read my notifications
+area: serving
+summary: >-
+  Anyone signed in to a Church checks the bell for what is new, opens a notification to go where it
+  points, or reads the full history on the Notifications page.
+routes:
+  - /app/notifications
+tree:
+  - when: You are not signed in
+    personas: [signed-out]
+    leaf:
+      id: notifications.signed-out
+      outcome: You are sent to sign in and come back to the Notifications page afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: notifications.no-church
+      outcome: You are sent to the page that says you have no access to a Church yet.
+      coverage: harness
+  - when: You belong to the Church (any role)
+    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+    branches:
+      - when: You open the bell
+        branches:
+          - when: Nothing is unread
+            leaf:
+              id: notifications.bell.all-read
+              outcome: >-
+                The bell has no count; it opens on "Tudo lido" with "Ver todas".
+              coverage: harness
+          - when: The unread list cannot be loaded
+            leaf:
+              id: notifications.bell.load-error
+              outcome: '"Não foi possível carregar as suas notificações." with "Tentar novamente".'
+              coverage: harness
+          - when: Some are unread
+            branches:
+              - when: You only look
+                leaf:
+                  id: notifications.bell.unread
+                  outcome: >-
+                    The bell shows the unread count; it opens (a panel on a computer, a drawer on a phone) with
+                    the unread notifications, newest first, each with its kind, words and when, and "Ver todas"
+                    to the Notifications page. The four kinds that need you carry their verb: "Responder"
+                    (availability asked or reminded), "Aceitar" (Ministry invitation), "Resolver" (someone asked
+                    for a swap) and "Preparar" (a Cycle is ready to prepare).
+                  coverage:
+                    spec: tests/volunteer-dashboard/us-notification-bell.spec.ts
+                    test: "US2: bell shows unread count, opens dropdown, deep-links, and views full history"
+              - when: You click one
+                branches:
+                  - when: It is a Ministry invitation
+                    leaf:
+                      id: notifications.open.ministry-invitation
+                      outcome: It is marked read, the count drops, and the invitation opens.
+                      coverage:
+                        spec: tests/volunteer-dashboard/us-notification-bell.spec.ts
+                        test: "US2: bell shows unread count, opens dropdown, deep-links, and views full history"
+                  - when: It asks for or reminds you of availability
+                    leaf:
+                      id: notifications.open.availability
+                      outcome: It is marked read and that availability request opens (or the list, if it names none).
+                      coverage: harness
+                  - when: A Schedule was published or updated, or one of your Events was cancelled
+                    leaf:
+                      id: notifications.open.schedule
+                      outcome: It is marked read and "Minha escala" opens.
+                      coverage:
+                        spec: tests/scheduling/us4-schedule-publish.spec.ts
+                        test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+                  - when: Your swap request was covered
+                    leaf:
+                      id: notifications.open.swap-covered
+                      outcome: It is marked read and "Minha escala" opens.
+                      coverage:
+                        spec: tests/scheduling/j9-swap-request.spec.ts
+                        test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+                  - when: Your swap request was answered, or you were placed in someone's spot
+                    leaf:
+                      id: notifications.open.swap-shift
+                      outcome: It is marked read and that Shift's page opens.
+                      coverage:
+                        spec: tests/scheduling/j9-swap-request.spec.ts
+                        test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+                  - when: A Volunteer asked for a swap (you lead that Ministry or are an admin)
+                    personas: [church-owner, church-admin, ministry-admin]
+                    leaf:
+                      id: notifications.open.swap-request
+                      outcome: It is marked read and "Montar escala" opens with that request's balloon.
+                      coverage:
+                        spec: tests/scheduling/j9-swap-request.spec.ts
+                        test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+                  - when: A Cycle is ready to prepare, or an Event changed in a Cycle you schedule
+                    personas: [church-owner, church-admin, ministry-admin]
+                    leaf:
+                      id: notifications.open.cycle
+                      outcome: >-
+                        It is marked read and the Schedule opens when one Ministry is named, or the Schedules list
+                        filtered to that Cycle and those Ministries when several are.
+                      coverage: harness
+                  - when: You were added to or removed from a Ministry, or your leader level changed
+                    leaf:
+                      id: notifications.open.ministry
+                      outcome: It is marked read and Home opens.
+                      coverage:
+                        spec: tests/people/people-journey.spec.ts
+                        test: "J2 — maintain People after joining › the admin adds a Church Member from the Membros tab, and they see it in the bell"
+                  - when: It is a kind this app version does not know
+                    leaf:
+                      id: notifications.open.unknown
+                      outcome: >-
+                        It is marked read, the Notifications page opens, and a message says "Esse item não está
+                        mais disponível, então mostramos as suas notificações."
+                      coverage: harness
+                  - when: Where it points is gone (request withdrawn, Shift removed)
+                    leaf:
+                      id: notifications.open.target-gone
+                      outcome: >-
+                        It is marked read and the destination shows its own not-found message (for example
+                        "Não encontramos o que você pediu." or "Turno não encontrado").
+                      coverage: harness
+      - when: You open the Notifications page
+        branches:
+          - when: It cannot be loaded
+            leaf:
+              id: notifications.page.load-error
+              outcome: '"Não foi possível carregar as suas notificações." with a retry button.'
+              coverage: harness
+          - when: You have no notifications at all
+            leaf:
+              id: notifications.page.empty
+              outcome: '"Nenhuma notificação ainda · As mensagens da sua Igreja aparecerão aqui."'
+              coverage: harness
+          - when: You have notifications
+            branches:
+              - when: You look at the history
+                leaf:
+                  id: notifications.page.history
+                  outcome: >-
+                    Every notification, read or not, grouped under a row per day, newest first, with the unread
+                    count and "Marcar todas como lidas"; more load with "Carregar mais".
+                  coverage:
+                    spec: tests/volunteer-dashboard/us-notification-bell.spec.ts
+                    test: "US2: bell shows unread count, opens dropdown, deep-links, and views full history"
+              - when: You expand a row with "Ver detalhes"
+                branches:
+                  - when: It is a Schedule or swap notice
+                    leaf:
+                      id: notifications.page.expand
+                      outcome: >-
+                        The full words open in place (the Shifts added, removed or changed, the leader's message)
+                        and the row is marked read.
+                      coverage:
+                        spec: tests/scheduling/j9-swap-request.spec.ts
+                        test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+                  - when: It says you were added to a Ministry that has open requests or published Schedules
+                    leaf:
+                      id: notifications.page.expand-added-links
+                      outcome: >-
+                        The details list "Responda sua disponibilidade para <Cycle>" and "A escala de <Cycle> já
+                        está publicada", each opening its page.
+                      coverage: harness
+              - when: You open a row (the eye)
+                leaf:
+                  id: notifications.page.open
+                  outcome: It is marked read and its target opens, as from the bell; "Voltar" returns to the same filtered list.
+                  coverage: harness
+              - when: You use "Marcar como lida" on one row
+                leaf:
+                  id: notifications.page.mark-one
+                  outcome: That row turns read and the count drops; nothing opens.
+                  coverage: harness
+              - when: You press "Marcar todas como lidas"
+                leaf:
+                  id: notifications.page.mark-all
+                  outcome: Every row turns read, the count says "Tudo lido" and the bell's count clears.
+                  coverage: harness
+              - when: You filter by Tipo, Ministério, Período or "Só não lidas"
+                branches:
+                  - when: Something matches
+                    leaf:
+                      id: notifications.page.filtered
+                      outcome: >-
+                        Only matching notifications show and the filters stay in the address; under "Só não
+                        lidas" a row you read stays, dimmed, until the filters change.
+                      coverage: harness
+                  - when: Nothing matches
+                    leaf:
+                      id: notifications.page.filtered-empty
+                      outcome: '"Nenhuma notificação com esses filtros." with "Limpar filtros".'
+                      coverage: harness
+notes:
+  - >-
+    A ChurchAdmin or leader receives the leader-side kinds (swap asked, Cycle ready, Event changed);
+    Volunteers receive the serving kinds. The tree does not split the history view by persona since
+    the page behaves the same for everyone.
+  - >-
+    The Ministério filter lists only Ministries your own notifications name; a "Até" before "De" in the
+    address is dropped silently.
+  - >-
+    A plain Church Member gets the bell too; the kinds that reach them today are mainly Ministry
+    invitations and Ministry added/removed.

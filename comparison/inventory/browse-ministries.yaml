@@ -1,0 +1,101 @@
+journey: browse-ministries
+title: Find and open a Ministry
+area: ministries
+summary: >-
+  A Church admin or a Ministry leader opens the Ministries page, searches or
+  filters the list, and opens one Ministry or jumps to a Usual setup that needs review.
+routes: [/app/ministries]
+tree:
+  - when: "You are signed out and open the Ministries page"
+    personas: [signed-out]
+    leaf:
+      id: browse-ministries.signed-out
+      outcome: "You are sent to sign in, and after signing in you come back to the Ministries page."
+      coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    leaf:
+      id: browse-ministries.no-church
+      outcome: "You are sent to the page that says you have no access to any Church."
+      coverage: harness
+  - when: "You are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin)"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: browse-ministries.no-access
+      outcome: "The page shows “Você não tem acesso a esta página.” and no list."
+      coverage: harness
+  - when: "You are a Church admin or a Ministry leader"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The list cannot be loaded"
+        leaf:
+          id: browse-ministries.load-failed
+          outcome: "“Não foi possível carregar os ministérios.” shows with “Tentar novamente”; trying again reloads the list."
+          coverage: harness
+      - when: "There is no Ministry at all"
+        personas: [church-owner, church-admin]
+        leaf:
+          id: browse-ministries.admin.none
+          outcome: "“Nenhum ministério ainda.” shows; the “Novo ministério” button is there to create the first one."
+          coverage: harness
+      - when: "You are a Church admin and the Church has Ministries"
+        personas: [church-owner, church-admin]
+        branches:
+          - when: "You just look"
+            leaf:
+              id: browse-ministries.admin.all
+              outcome: "Every active Ministry is listed with its Sector and Role counts, the header counts (Ministérios, Precisa revisar, Sem setores) cover the whole Church, and “Novo ministério” is offered."
+              coverage: harness
+          - when: "You type part of a name and press Enter (or stop typing)"
+            leaf:
+              id: browse-ministries.admin.search
+              outcome: "Only matching Ministries stay listed; the search is kept in the address; the header counts still cover every Ministry."
+              coverage:
+                spec: tests/ministries/ministries-directory.spec.ts
+                test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
+          - when: "You pick a Situação (“Precisa revisar” or “Sem setores”)"
+            leaf:
+              id: browse-ministries.admin.status
+              outcome: "Only Ministries in that situation are listed, and the choice is kept in the address."
+              coverage:
+                spec: tests/ministries/ministries-directory.spec.ts
+                test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
+          - when: "Your search and Situação together match nothing"
+            leaf:
+              id: browse-ministries.admin.no-match
+              outcome: "“Nenhum ministério corresponde aos filtros.” shows with “Limpar filtros”, which brings every Ministry back."
+              coverage:
+                spec: tests/ministries/ministries-directory.spec.ts
+                test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
+      - when: "You are a Ministry leader"
+        personas: [ministry-admin]
+        leaf:
+          id: browse-ministries.leader.led-only
+          outcome: "Only the Ministries you lead are listed (even just one, it is not opened for you); there is no “Novo ministério” button, and the counts cover only your Ministries."
+          coverage: harness
+      - when: "There are more Ministries than one page holds"
+        branches:
+          - when: "You press “Carregar mais”"
+            leaf:
+              id: browse-ministries.load-more
+              outcome: "The next Ministries are added below the ones already shown."
+              coverage: harness
+          - when: "Loading the next page fails"
+            leaf:
+              id: browse-ministries.load-more-failed
+              outcome: "The shown rows stay, and “Não foi possível carregar os ministérios.” shows with “Tentar novamente” for the next page."
+              coverage: harness
+      - when: "You open a Ministry with its eye button (“Ver …”)"
+        leaf:
+          id: browse-ministries.open
+          outcome: "The Ministry opens on its “Estrutura” tab."
+          coverage:
+            spec: tests/ministries/ministries-directory.spec.ts
+            test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
+      - when: "A Ministry's row is highlighted because its Usual setup needs review, and you choose “Revisar a configuração padrão de …” in its ⋯ menu"
+        leaf:
+          id: browse-ministries.review
+          outcome: "That Ministry opens on its “Configuração padrão” tab, where the block needing review is marked."
+          coverage: harness
+notes:
+  - "A failed read of the caller's own capabilities also shows “Você não tem acesso a esta página.” (the gate fails closed); confirm that is the intended outcome."

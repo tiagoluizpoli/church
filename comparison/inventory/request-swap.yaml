@@ -1,0 +1,219 @@
+journey: request-swap
+title: Ask for a swap
+area: serving
+summary: >-
+  A Volunteer who cannot serve an upcoming Shift asks their Ministry leader for a swap from that
+  Shift's page, follows the request, and may withdraw it or ask again.
+routes:
+  - /app/my-schedule/$assignmentId
+tree:
+  - when: You are not signed in
+    personas: [signed-out]
+    leaf:
+      id: request-swap.signed-out
+      outcome: You are sent to sign in and come back to the Shift page afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: request-swap.no-church
+      outcome: You are sent to the page that says you have no access to a Church yet.
+      coverage: harness
+  - when: You belong to the Church but do not serve in any Ministry
+    personas: [member, church-owner, church-admin]
+    leaf:
+      id: request-swap.not-serving
+      outcome: The Shift page shows only "Você ainda não serve em nenhum ministério."
+      coverage: harness
+  - when: You serve and open one of your Shifts
+    personas: [volunteer, leader, ministry-admin]
+    branches:
+      - when: The Shift is happening now or already ended
+        leaf:
+          id: request-swap.not-offered.started
+          outcome: No "Pedir troca" button is offered.
+          coverage: harness
+      - when: A cover already took you off this Shift
+        leaf:
+          id: request-swap.not-offered.left
+          outcome: >-
+            "Você saiu desta escala" with the leader's message, read-only until the Shift ends; after that
+            the page says "Turno não encontrado".
+          coverage: harness
+      - when: You are offline
+        leaf:
+          id: request-swap.offline
+          outcome: '"Pedir troca" is shown but disabled; the offline banner says why.'
+          coverage: harness
+      - when: The Shift is ahead and has no open request
+        branches:
+          - when: You press "Pedir troca" and write fewer than 10 characters
+            leaf:
+              id: request-swap.reason-too-short
+              outcome: >-
+                "Continuar" stays disabled and the hint says "Escreva pelo menos 10 caracteres · faltam N".
+              coverage: harness
+          - when: You press "Cancelar" (or close the sheet)
+            leaf:
+              id: request-swap.cancel
+              outcome: Nothing is sent and the page is as before.
+              coverage: harness
+          - when: You give a reason, press "Continuar", then "Voltar"
+            leaf:
+              id: request-swap.back
+              outcome: You are back on the reason with your text kept.
+              coverage: harness
+          - when: You give a reason, press "Continuar" and "Enviar pedido"
+            branches:
+              - when: It is accepted
+                leaf:
+                  id: request-swap.sent
+                  outcome: >-
+                    The sheet closes and the page shows "Pedido de troca enviado" with the steps "Enviado →
+                    Decisão do líder", "Você continua escalado até <leader> mudar a escala.", your reason and
+                    "Desistir do pedido"; the Ministry's leaders (or admins) are alerted; the list marks the
+                    Shift "Troca pedida".
+                  coverage:
+                    spec: tests/scheduling/j9-swap-request.spec.ts
+                    test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+              - when: A request is already open for this Shift (sent from another tab)
+                leaf:
+                  id: request-swap.refused.already-open
+                  outcome: >-
+                    A message "Já existe um pedido de troca aberto nesta Escala.", the sheet closes and the page
+                    shows the open request.
+                  coverage: harness
+              - when: The Shift started meanwhile
+                leaf:
+                  id: request-swap.refused.started
+                  outcome: >-
+                    A message "Este Turno já começou, então não é mais possível enviar um pedido de troca.",
+                    the sheet closes and "Pedir troca" is gone.
+                  coverage: harness
+              - when: The Shift was cancelled or taken off the schedule meanwhile
+                leaf:
+                  id: request-swap.refused.gone
+                  outcome: >-
+                    A message saying the Schedule cannot be swapped or was not found, the sheet closes and the
+                    page shows "Turno não encontrado".
+                  coverage: harness
+              - when: Sending fails for another reason
+                leaf:
+                  id: request-swap.send-error
+                  outcome: >-
+                    The sheet stays open with "Não foi possível enviar seu pedido. Tente novamente."
+                  coverage: harness
+      - when: Your request is open
+        branches:
+          - when: A leader is looking at it but did not share that with you
+            leaf:
+              id: request-swap.open.looking-unshared
+              outcome: 'The steps stay "Enviado → Decisão do líder".'
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: A leader pressed "Vou ver" and chose to let you know
+            leaf:
+              id: request-swap.open.looking-shared
+              outcome: >-
+                The steps read "Enviado → <leader> está vendo → Decisão do líder", and that leader is named
+                as the one who will decide.
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: The leader answered and the undo window is still running
+            leaf:
+              id: request-swap.open.answer-in-undo-window
+              outcome: The request still reads as sent until the window ends; you are not told yet.
+              coverage: harness
+          - when: The leader kept you on but pressed "Desfazer" within the window
+            leaf:
+              id: request-swap.open.kept-undone
+              outcome: The request is open again exactly as before and you are never told about the kept answer.
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+          - when: You press "Desistir do pedido"
+            branches:
+              - when: You choose "Manter pedido"
+                leaf:
+                  id: request-swap.withdraw.keep
+                  outcome: The dialog closes and the request stays open.
+                  coverage: harness
+              - when: You confirm "Desistir"
+                leaf:
+                  id: request-swap.withdraw.done
+                  outcome: >-
+                    The request closes without telling the leader, the banner goes and "Pedir troca" is offered
+                    again.
+                  coverage: harness
+              - when: The leader already decided meanwhile
+                leaf:
+                  id: request-swap.withdraw.already-decided
+                  outcome: The dialog closes and the page shows the leader's decision instead.
+                  coverage: harness
+              - when: Withdrawing fails for another reason
+                leaf:
+                  id: request-swap.withdraw.error
+                  outcome: >-
+                    The dialog stays open with "Não foi possível retirar seu pedido. Tente novamente."
+                  coverage: harness
+          - when: The Shift starts before the leader decides
+            leaf:
+              id: request-swap.expired
+              outcome: >-
+                "Pedido de troca vencido · o turno já começou"; you stay on the Shift and can no longer withdraw.
+              coverage: harness
+          - when: The Event is cancelled while the request is open
+            leaf:
+              id: request-swap.event-cancelled
+              outcome: >-
+                The request closes without an answer and the Shift shows as "Cancelado" in your list with
+                nothing to open.
+              coverage:
+                spec: tests/scheduling/j10-admin-cancel.spec.ts
+                test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+          - when: An admin moves the Event while the request is open
+            leaf:
+              id: request-swap.event-moved
+              outcome: The request stays open and the Shift keeps its place at the new time.
+              coverage:
+                spec: tests/scheduling/j11-admin-edit-event.spec.ts
+                test: "J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
+      - when: The leader decided
+        branches:
+          - when: The leader kept you on the Shift
+            branches:
+              - when: You leave it at that
+                leaf:
+                  id: request-swap.kept
+                  outcome: >-
+                    "<leader> manteve você na escala" with "Mantido" and the leader's message if any; below,
+                    "Ainda não vai dar? Você pode pedir de novo." with "Pedir troca".
+                  coverage: harness
+              - when: You ask again
+                leaf:
+                  id: request-swap.kept.ask-again
+                  outcome: >-
+                    A new open request, whose banner adds "Seu pedido anterior foi mantido em <date>."
+                  coverage: harness
+          - when: The leader put someone else in (or just took you off)
+            leaf:
+              id: request-swap.covered
+              outcome: >-
+                You are told after the undo window; the notice opens "Minha escala", where the Shift is gone,
+                and the Shift page (while it has not ended) says "Você saiu desta escala" with the leader's message.
+              coverage:
+                spec: tests/scheduling/j9-swap-request.spec.ts
+                test: "J9 swap request: ask with a reason, alert, Manter undone, cover from the list, both told after the window"
+notes:
+  - >-
+    10 and 500 are today's configured minimum and maximum reason lengths; the field stops typing at the
+    maximum, so "too long" never shows as an error.
+  - >-
+    J9 covers the covered outcome up to the notice landing on "Minha escala"; it does not open the
+    "Você saiu desta escala" page itself.
+  - >-
+    The server also has a "Pedido de troca atendido · seu líder fez a alteração" state for a covered
+    request whose requester is still on the Shift; no path in the UI seems to reach it. Confirm whether
+    it can happen.

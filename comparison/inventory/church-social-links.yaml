@@ -1,0 +1,72 @@
+journey: church-social-links
+title: Keep the Church's social links
+area: church
+summary: >-
+  A Church admin adds, changes, orders and removes the Church's Social Links (Instagram,
+  YouTube, …). They are always public; the network is recognised from the link. Changes
+  wait in the save bar until “Salvar alterações”.
+routes: [/app/church-identity]
+tree:
+  - when: "You are a Church admin on Identidade da igreja, section “Redes sociais”"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "The Church has no Social Links yet"
+        leaf:
+          id: church-social-links.empty
+          outcome: "“Nenhuma rede social ainda. Os links aparecem sempre na página pública da igreja.” with the “+ Rede social” menu."
+          coverage: harness
+      - when: "You add a link from “+ Rede social” (a network, which fills its address start, or “Colar um link…”) or change one, and save"
+        branches:
+          - when: "The link belongs to a supported network"
+            leaf:
+              id: church-social-links.saved
+              outcome: "“Configurações salvas”; the row shows the network it recognised, https:// is added if missing, and the link appears on the public page with its optional description."
+              coverage: harness
+          - when: "It is a wa.me or WhatsApp chat link"
+            leaf:
+              id: church-social-links.use-contact
+              outcome: "Nothing is saved; the row says “Links wa.me são números de telefone: adicione como Contato.”"
+              coverage: harness
+          - when: "It is a site the app does not support"
+            leaf:
+              id: church-social-links.unsupported
+              outcome: "The row shows “Rede não detectada”; on save nothing is saved and it says “Rede não suportada, fale com o suporte.”"
+              coverage: harness
+          - when: "It is empty, has spaces or is not a web address"
+            leaf:
+              id: church-social-links.invalid
+              outcome: "Nothing is saved; the row says “Informe um endereço válido, como https://instagram.com/suaigreja.”"
+              coverage: harness
+          - when: "The link is longer than 2048 characters or the description longer than 80"
+            leaf:
+              id: church-social-links.too-long
+              outcome: "Nothing is saved; the field says “Este campo está longo demais.”"
+              coverage: harness
+          - when: "The “Pessoa ou ministério” name is longer than 60 characters"
+            leaf:
+              id: church-social-links.group-too-long
+              outcome: "Nothing is saved; the row says “O nome da pessoa ou ministério pode ter no máximo 60 caracteres.”"
+              coverage: harness
+      - when: "You pick another network in a row's “Rede”"
+        leaf:
+          id: church-social-links.network-switched
+          outcome: "An empty or untouched link takes the new network's address start; a handle typed after the old start moves to the new one; anything else stays as typed."
+          coverage: harness
+      - when: "You fill “Pessoa ou ministério” on a link and save"
+        leaf:
+          id: church-social-links.grouped
+          outcome: "The link shows on the public page under that Contact Group, next to its contacts; empty means “Da igreja”."
+          coverage: harness
+      - when: "You move a link up or down and save"
+        leaf:
+          id: church-social-links.reordered
+          outcome: "The public page lists the links in the new order within their group."
+          coverage: harness
+      - when: "You delete a link and save"
+        leaf:
+          id: church-social-links.removed
+          outcome: "The link is gone from the public page; deleting the last one brings back the empty note."
+          coverage: harness
+notes:
+  - "Renaming, merging and ordering Contact Groups is shared with contacts; see church-contacts."
+  - "Supported networks (server): Instagram, YouTube, Facebook, TikTok, Spotify, X, Threads, Telegram, WhatsApp channel and group, LinkedIn, Apple Podcasts, Deezer and Kwai. At most 50 links (over that the server answers “Valor inválido.”)."

@@ -1,0 +1,66 @@
+journey: move-sent-event
+title: Move a sent Event or one of its time blocks
+area: planning
+summary: >-
+  After a Cycle is sent, a Church admin moves an upcoming Event (or just one time block) to a new
+  start, previewing which Volunteers would clash before confirming.
+routes: [/app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin on a Sent Cycle
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Event is cancelled, or the Cycle is a Draft or closed
+        leaf:
+          id: move-sent-event.not-offered
+          outcome: '"Prever alteração de horário" is not offered (a Draft Event is changed on its page).'
+          coverage: harness
+      - when: You choose "Prever alteração de horário" on an Event or on one of its active time blocks, pick a new start and choose "Prever"
+        branches:
+          - when: The Event or block has already started, or the new start is not in the future
+            leaf:
+              id: move-sent-event.window-closed
+              outcome: >-
+                "Só é possível alterar o horário antes do início, e apenas para um início no futuro."
+                Nothing changes.
+              coverage: harness
+          - when: The Event would then start on a day outside the Cycle
+            leaf:
+              id: move-sent-event.outside-cycle
+              outcome: '"O evento deve começar em um dia dentro do ciclo…" Nothing changes.'
+              coverage: harness
+          - when: The preview shows the current and new times and every time block
+            branches:
+              - when: No Volunteer would clash, and you confirm
+                leaf:
+                  id: move-sent-event.confirmed.no-clash
+                  outcome: >-
+                    "Alterado para {range}." and "Nenhuma escala foi retirada." Assignments, Unavailable
+                    marks and open Swap requests move with their Shifts. Leaders of the affected
+                    Ministries get an "Event changed" notice (the Church admins when a Ministry has no
+                    leader); Volunteers learn when their leader sends updates.
+                  coverage: harness
+              - when: Some Volunteers would clash with another Assignment ("N voluntários teriam conflito"), and you confirm
+                leaf:
+                  id: move-sent-event.confirmed.clash
+                  outcome: >-
+                    The move happens and the clashing Assignments are withdrawn, rechecked at that moment:
+                    "N escalas em conflito foram retiradas" lists them. An open Swap request on a
+                    withdrawn Assignment is closed. Leaders are notified as above.
+                  coverage: harness
+              - when: You moved only one time block
+                leaf:
+                  id: move-sent-event.block-only
+                  outcome: >-
+                    Only that block moves; the Event stretches to contain it and never shrinks.
+                  coverage: harness
+              - when: You close without confirming
+                leaf:
+                  id: move-sent-event.closed
+                  outcome: Nothing changes.
+                  coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - No E2E test moves an Event through the screen today.
+  - >-
+    The menu item still shows after the Event has started (the screen checks only that the Cycle is
+    Sent and the Event scheduled), so the window-closed refusal can be reached by clicking.

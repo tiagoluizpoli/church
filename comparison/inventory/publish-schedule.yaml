@@ -1,0 +1,123 @@
+journey: publish-schedule
+title: Publish a Schedule
+area: schedules
+summary: >-
+  A Ministry leader or a ChurchAdmin publishes the Schedule from "Montar escala", full or
+  with places still open, so its Volunteers see their Assignments and are told.
+routes: [/app/schedules/$ministryId/$cycleId/assign]
+tree:
+  - when: You are a ChurchAdmin or this Ministry's leader on the Schedule board
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: The Schedule has not asked for availability yet
+        leaf:
+          id: publish-schedule.not-asked
+          outcome: >-
+            There is no "Publicar escala" button; the Schedule must ask for availability
+            first, even if you already placed people.
+          coverage: harness
+      - when: The Cycle is already over
+        leaf:
+          id: publish-schedule.past-cycle
+          outcome: There is no "Publicar escala" button; the board is read-only.
+          coverage: harness
+      - when: The Schedule is already published
+        leaf:
+          id: publish-schedule.already-published
+          outcome: >-
+            "Publicar escala" and "Sugerir escalas" are gone; later changes go out through
+            "Enviar atualizações".
+          coverage: harness
+      - when: The Schedule is asking for availability or being assigned, and you press "Publicar escala"
+        branches:
+          - when: You press "Cancelar" in "Publicar esta escala?"
+            leaf:
+              id: publish-schedule.cancel
+              outcome: The dialog closes and nothing is published.
+              coverage: harness
+          - when: Nobody is placed in any Shift yet
+            leaf:
+              id: publish-schedule.no-assignments
+              outcome: >-
+                A message says "Escale pelo menos uma pessoa voluntária antes de publicar."
+                and nothing is published.
+              coverage: harness
+          - when: Every place is filled
+            leaf:
+              id: publish-schedule.full
+              outcome: >-
+                The dialog says "Todos os turnos incluídos atingiram a meta de voluntários."
+                and that assigned Volunteers get a notification and an email and publishing
+                cannot be undone. After "Publicar escala" a message says "Escala publicada";
+                "Publicar escala" and "Sugerir escalas" leave the board.
+              coverage: harness
+          - when: Some places are still open
+            branches:
+              - when: You confirm "Publicar escala"
+                leaf:
+                  id: publish-schedule.below-full
+                  outcome: >-
+                    The dialog says "<n> vaga(s) ainda precisa(m) de pessoas. Publicar mesmo
+                    assim?" (plus how many people have not answered, if any); after
+                    confirming, "Escala publicada" shows and the open places stay open.
+                  coverage:
+                    spec: tests/scheduling/us4-schedule-publish.spec.ts
+                    test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: The dialog said every place was filled, but a place opened meanwhile
+            leaf:
+              id: publish-schedule.gaps-recounted
+              outcome: >-
+                Nothing is published yet; the dialog stays open and now says how many places
+                are open, and confirming again publishes below full.
+              coverage: harness
+          - when: The Schedule was published meanwhile, from another tab or by someone else
+            leaf:
+              id: publish-schedule.published-meanwhile
+              outcome: A message says "Esta escala já foi publicada."
+              coverage: harness
+          - when: The Cycle ended or its state changed meanwhile
+            leaf:
+              id: publish-schedule.state-changed
+              outcome: A message says "Esta mudança não é permitida no estado atual." and nothing is published.
+              coverage: harness
+          - when: The connection fails
+            leaf:
+              id: publish-schedule.network-failed
+              outcome: A message says "Publicação falhou"; you can try again.
+              coverage: harness
+  - when: What happens once it is published
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: For each Volunteer with at least one Assignment in it
+        leaf:
+          id: publish-schedule.notice-assigned
+          outcome: >-
+            They get "Escala de <Ministério> publicada" in the bell and by email, listing
+            their Shifts; opening it takes them to Minha escala, which shows those
+            Assignments.
+          coverage:
+            spec: tests/scheduling/us4-schedule-publish.spec.ts
+            test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+      - when: For a Ministry member with no Assignment in it
+        leaf:
+          id: publish-schedule.notice-unassigned
+          outcome: They are not notified, but can see the published Schedule in the Ministry.
+          coverage: harness
+      - when: For another Ministry serving the same Events
+        leaf:
+          id: publish-schedule.other-ministry-untouched
+          outcome: Its Schedule keeps its own stage and is not published.
+          coverage:
+            spec: tests/scheduling/us4-schedule-publish.spec.ts
+            test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+notes:
+  - >-
+    The cannot-open-the-board paths (signed out, Volunteer, Member, leader of another
+    Ministry, unknown link) are the same as in assign-volunteers and are not repeated.
+  - >-
+    tests/scheduling/smoke.spec.ts "a draft assignment persists through publish and can be
+    reassigned" also publishes below full through the same dialog (one Usher place left open).
+  - >-
+    Cancelled Events are left out of publishing. The server would re-send "published" to
+    everyone if a Schedule ever held both published and unpublished Events; new Events join
+    a Schedule at its stage, so this should only happen with old data. Owner to confirm.

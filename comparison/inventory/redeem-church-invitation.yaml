@@ -1,0 +1,169 @@
+journey: redeem-church-invitation
+title: Join a Church from an invitation link
+area: access
+summary: >-
+  Someone opens the link of a Church Invitation they received ("Participar de {Igreja}"). A new
+  person proves their e-mail with a code, creates their login and joins; someone who already has a
+  login is sent to sign in and review it; anyone can decline. This is also how the first ChurchAdmin
+  of a newly set-up Church gets in.
+routes: [/invitations/church/$invitationId]
+tree:
+  - when: The link no longer works (cancelled, expired, already used or declined, or unknown)
+    leaf:
+      id: redeem-church-invitation.unavailable
+      outcome: >-
+        You see "Este convite não está mais disponível" with an "Entrar" link and nothing about the
+        offer.
+      coverage:
+        spec: tests/identity/redemption-church-offer.spec.ts
+        test: "#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › a wrong login sees no offer details, and a revoked Church link grants nothing"
+  - when: Too many attempts came from your connection
+    leaf:
+      id: redeem-church-invitation.too-many-on-open
+      outcome: You see "Muitas solicitações. Tente novamente em instantes."
+      coverage: harness
+  - when: You are already signed in with the invited e-mail and the invitation is for the Church only
+    leaf:
+      id: redeem-church-invitation.signed-in-as-invitee
+      outcome: >-
+        You are taken straight to the signed-in review of the invitation (see
+        review-church-invitation).
+      coverage: harness
+  - when: The invitation opens (Church name, "Membro" or "Administrador", each Ministry with its access and Roles, when it expires, and the invited e-mail)
+    branches:
+      - when: You already have a login and follow "Já tem uma conta?"
+        branches:
+          - when: The invitation is for the Church only ("Entrar para aceitar")
+            leaf:
+              id: redeem-church-invitation.existing-login.church-only
+              outcome: >-
+                You sign in and land on the signed-in review of the Church invitation.
+              coverage:
+                spec: tests/identity/redemption-church-only-sign-in.spec.ts
+                test: "#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A"
+          - when: The invitation also brings Ministries ("Entre para revisar e aceitar")
+            leaf:
+              id: redeem-church-invitation.existing-login.with-ministries
+              outcome: >-
+                You sign in and land on the Ministry invitation review, which covers the whole offer
+                (see ministry-invitation).
+              coverage:
+                spec: tests/identity/redemption-church-offer.spec.ts
+                test: "#861 — a signed-up recipient reviews and accepts exactly the bundled Church offer › opens the Church link, signs in, sees every grant, is refused after an access change, and accepts the refreshed offer by keyboard on a phone"
+      - when: You tap "Recusar"
+        branches:
+          - when: You cancel in the confirmation
+            leaf:
+              id: redeem-church-invitation.decline.cancel
+              outcome: The confirmation closes and the invitation is unchanged.
+              coverage: harness
+          - when: You confirm "Sim, recusar"
+            leaf:
+              id: redeem-church-invitation.decline.done
+              outcome: >-
+                You see "Convite recusado". The Church invitation and any Ministry invitation that
+                came with it are declined and cannot be accepted without a new invitation.
+              coverage: harness
+          - when: You confirm but the invitation stopped working meanwhile
+            leaf:
+              id: redeem-church-invitation.decline.unavailable
+              outcome: You see "Este convite não está mais disponível".
+              coverage: harness
+          - when: You confirm but too many attempts came from your connection
+            leaf:
+              id: redeem-church-invitation.decline.too-many
+              outcome: >-
+                "Muitas solicitações. Tente novamente em instantes." shows and the invitation stays.
+              coverage: harness
+      - when: You tap "Enviar código"
+        branches:
+          - when: The invitation stopped working meanwhile
+            leaf:
+              id: redeem-church-invitation.code.unavailable
+              outcome: You see "Este convite não está mais disponível".
+              coverage: harness
+          - when: Too many codes were asked for
+            leaf:
+              id: redeem-church-invitation.code.too-many
+              outcome: >-
+                "Muitas solicitações. Tente novamente em instantes." shows and no code is sent.
+              coverage: harness
+          - when: The code is sent ("Enviamos um código para {e-mail}.") and you fill code, name and password
+            branches:
+              - when: A field is not filled correctly (code is not 6 digits, name empty, password under 8 characters)
+                leaf:
+                  id: redeem-church-invitation.join.form-invalid
+                  outcome: The field says what is wrong and nothing is sent.
+                  coverage: harness
+              - when: You ask for a new code
+                leaf:
+                  id: redeem-church-invitation.join.resend
+                  outcome: >-
+                    The link reads "Reenviar em {N}s" until the wait is over, then "Enviar um novo
+                    código" sends another code.
+                  coverage: harness
+              - when: The code is wrong or expired
+                leaf:
+                  id: redeem-church-invitation.join.bad-code
+                  outcome: >-
+                    "Esse código não funcionou" shows, the code field is cleared and you can try
+                    again.
+                  coverage: harness
+              - when: The e-mail already has a login
+                leaf:
+                  id: redeem-church-invitation.join.email-registered
+                  outcome: >-
+                    "Este email já tem uma conta" shows with a link to sign in and review the
+                    invitation; "Participar" is disabled.
+                  coverage: harness
+              - when: The invitation stopped working meanwhile
+                leaf:
+                  id: redeem-church-invitation.join.unavailable
+                  outcome: >-
+                    "Este convite não está mais disponível" shows and "Participar" is disabled.
+                  coverage: harness
+              - when: Something failed for a moment
+                leaf:
+                  id: redeem-church-invitation.join.retryable
+                  outcome: >-
+                    "Algo deu errado" shows with "Tente novamente"; nothing was created, so sending
+                    again is safe.
+                  coverage: harness
+              - when: You join and the invitation is for the Church only as "Membro"
+                leaf:
+                  id: redeem-church-invitation.join.member
+                  outcome: >-
+                    Your login is created, you become a Church Member and land on Home with that
+                    Church active.
+                  coverage: harness
+              - when: You join and the invitation is for the Church only as "Administrador" (for example the first ChurchAdmin of a newly set-up Church, from the printed link)
+                leaf:
+                  id: redeem-church-invitation.join.admin
+                  outcome: >-
+                    Your login is created, you become a ChurchAdmin and land on Home with that Church
+                    active, as its only Church.
+                  coverage:
+                    spec: tests/identity/first-admin-onboarding.spec.ts
+                    test: "J0→J1 — the first ChurchAdmin joins a provisioned Church › opens the printed link, verifies a code, joins and lands on Home with the Church active"
+              - when: You join and the invitation also brings Ministries
+                leaf:
+                  id: redeem-church-invitation.join.with-ministries
+                  outcome: >-
+                    Your login is created, you become a Church Member and a Volunteer (or leader) of
+                    each Ministry with the offered Roles, and land on Home with that Church active.
+                  coverage:
+                    spec: tests/identity/redemption-new-user.spec.ts
+                    test: "DL#100 — a new person redeems a chained invitation › signs up, verifies a code, becomes a Volunteer, and lands on Home with the invitation Church active"
+notes:
+  - >-
+    The code also has a "joined the Church but not the Ministry" result for a new person (Home then
+    warns "Você entrou em {Igreja}, mas não conseguimos adicionar você ao Ministério…"). It is only
+    reached when the new login is already an active Volunteer in another Church, which a brand-new
+    login cannot be, so no leaf was drafted. Owner to confirm.
+  - >-
+    A signed-in person whose e-mail differs from the invited one sees the normal join page; following
+    "Já tem uma conta?" takes them to the review, which says the invitation was sent to another login
+    (see review-church-invitation and ministry-invitation).
+  - >-
+    J4 (invitation-journey.spec.ts) also walks redeem-church-invitation.join.with-ministries for a
+    leader and a Volunteer.

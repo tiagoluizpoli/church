@@ -1,0 +1,76 @@
+journey: create-cycle
+title: Create a Cycle
+area: planning
+summary: >-
+  A Church admin creates the next Cycle from the Cycles list, usually the next month, to start
+  planning its Events.
+routes: [/app/cycles, /app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin on the Cycles list
+    personas: [church-owner, church-admin]
+    branches:
+      - when: >-
+          You open the dialog ("Criar {mês}" when the next month to plan starts within two months,
+          otherwise "Novo ciclo")
+        branches:
+          - when: You keep the suggested days and name
+            leaf:
+              id: create-cycle.suggested
+              outcome: >-
+                The dialog already holds the day after the latest Cycle (or this month) through one month
+                later, named after its start month, e.g. "Outubro 2026". "Criar ciclo" shows "Ciclo
+                criado" and opens the new Draft Cycle on its own page.
+              coverage: harness
+          - when: You type your own name and pick the days
+            branches:
+              - when: The days overlap no other Cycle
+                leaf:
+                  id: create-cycle.own.created
+                  outcome: >-
+                    "Ciclo criado"; the new Draft Cycle opens on its own address, and back returns to
+                    the list.
+                  coverage:
+                    spec: tests/scheduling/planning-nav-restructure.spec.ts
+                    test: "New cycle is a plain dialog over /cycles, and the new Cycle gets its own URL with working back/forward (FR-015, FR-016, SC-007)"
+              - when: The days overlap an existing Cycle
+                leaf:
+                  id: create-cycle.own.overlap
+                  outcome: >-
+                    The dialog stays open with "Este ciclo se sobrepõe a um ciclo existente. Conflita com
+                    {nome} (dd/mm/aaaa – dd/mm/aaaa)." Nothing is created.
+                  coverage:
+                    spec: tests/scheduling/us1-admin-plan.spec.ts
+                    test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+              - when: The end day is before the start day
+                leaf:
+                  id: create-cycle.own.reversed
+                  outcome: >-
+                    "A data de término não pode ser anterior à data de início." and "Criar ciclo" stays
+                    disabled.
+                  coverage: harness
+              - when: The name is longer than 255 characters
+                leaf:
+                  id: create-cycle.own.name-too-long
+                  outcome: '"Use no máximo 255 caracteres." and "Criar ciclo" stays disabled.'
+                  coverage: harness
+              - when: The name is blank or a day is missing
+                leaf:
+                  id: create-cycle.own.incomplete
+                  outcome: '"Criar ciclo" stays disabled.'
+                  coverage: harness
+              - when: The connection fails
+                leaf:
+                  id: create-cycle.own.failed
+                  outcome: >-
+                    The dialog stays open with your entries and "Algo deu errado. Tente novamente."
+                  coverage: harness
+          - when: You cancel or close the dialog
+            leaf:
+              id: create-cycle.cancelled
+              outcome: Nothing is created and you stay on the list.
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - >-
+    Two admins creating overlapping Cycles at the same moment: the second gets the overlap message
+    (the server serialises Cycle writes per Church).

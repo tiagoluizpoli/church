@@ -1,0 +1,76 @@
+journey: select-church
+title: Choose a Church in the Church lobby
+area: access
+summary: >-
+  Someone who belongs to two or more Churches picks which one to open, either on the way in after
+  signing in or from "Abrir lista de igrejas" inside the app.
+routes: [/app/select-church]
+tree:
+  - when: The list of your Churches cannot be loaded
+    leaf:
+      id: select-church.list-failed
+      outcome: >-
+        "Não foi possível carregar suas igrejas." shows with "Tentar novamente", which loads the list
+        again.
+      coverage: harness
+  - when: You are on the way in (no Church open yet)
+    branches:
+      - when: You pick a Church card (each shows logo, name, place, "Administrador" or "Membro" and "última visita …" or "Ainda não abriu")
+        branches:
+          - when: The Church opens
+            leaf:
+              id: select-church.way-in.opened
+              outcome: >-
+                The card's logo grows into "Abrindo {Igreja}" and you land on that Church's Home with
+                it as your Active Church.
+              coverage:
+                spec: tests/identity/active-church-switching.spec.ts
+                test: "#67 — Active Church selection and switching › a dual-membership User selects Church A, switches to Church B, and Church A leaves no remnant"
+          - when: Opening the Church fails
+            leaf:
+              id: select-church.way-in.failed
+              outcome: >-
+                You are back on the lobby with "Não foi possível trocar de igreja. Tente novamente."
+                and the chosen card focused.
+              coverage: harness
+          - when: Opening takes longer than about 8 seconds
+            leaf:
+              id: select-church.way-in.slow
+              outcome: >-
+                The opening screen adds "Está demorando mais que o normal. Recarregue a página para
+                ver em qual igreja você está." with "Recarregar a página", which reloads the app.
+              coverage: harness
+  - when: You opened the lobby from inside a Church ("Abrir lista de igrejas" in the sidebar Church menu)
+    branches:
+      - when: You pick the Church you are in (marked "Você está aqui") or tap "Voltar para {Igreja}"
+        leaf:
+          id: select-church.from-app.stay
+          outcome: You go back to the page you were on, still in the same Church.
+          coverage: harness
+      - when: You pick another Church
+        branches:
+          - when: The page you came from also exists for that Church (Home, Painel, or the Ciclos, Modelos de evento and Escalas lists when that Church plans schedules)
+            leaf:
+              id: select-church.from-app.same-page
+              outcome: The app reopens in the new Church on the same page.
+              coverage: harness
+          - when: The page you came from belongs to the old Church (one Cycle, Event, person, Ministry and so on) or the new Church does not offer it
+            leaf:
+              id: select-church.from-app.home
+              outcome: The app reopens on the new Church's Home.
+              coverage: harness
+          - when: Opening the Church fails
+            leaf:
+              id: select-church.from-app.failed
+              outcome: >-
+                You stay on the lobby with "Não foi possível trocar de igreja. Tente novamente."
+              coverage: harness
+notes:
+  - >-
+    "Sair" on the lobby is in sign-out; the removed-access notice above the list is in
+    open-app-entry.
+  - >-
+    The lobby is only offered to people with two or more Churches; its one-Church wording ("Escolha
+    sua igreja para continuar.") exists but no path in the app leads a one-Church person there.
+  - >-
+    "Opening takes too long" also applies when choosing from inside the app; drafted only once here.

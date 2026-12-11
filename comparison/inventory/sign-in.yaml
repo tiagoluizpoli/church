@@ -1,0 +1,118 @@
+journey: sign-in
+title: Sign in
+area: access
+summary: >-
+  Someone who already has an account opens the sign-in page ("Bem-vindo de volta"), types their
+  e-mail and password and is taken into the app, to the Church lobby, to the no-Church page, or back
+  to the page a link sent them to.
+routes: [/login]
+tree:
+  - when: You arrive from a finished password reset
+    personas: [signed-out]
+    leaf:
+      id: sign-in.after-password-reset
+      outcome: >-
+        Above the form you see "Senha alterada. Entre com a sua nova senha." and sign in as usual.
+      coverage: harness
+  - when: You tap "Esqueceu a senha?"
+    personas: [signed-out]
+    leaf:
+      id: sign-in.forgot-password-link
+      outcome: You go to the "Esqueceu a senha?" page to ask for a reset link.
+      coverage: harness
+  - when: The e-mail is not an e-mail or the password is shorter than 8 characters
+    personas: [signed-out]
+    leaf:
+      id: sign-in.form-invalid
+      outcome: >-
+        The field says what is wrong ("Informe um e-mail válido." or "A senha deve ter pelo menos 8
+        caracteres.") and nothing is sent.
+      coverage: harness
+  - when: The e-mail or the password is wrong, or no account has that e-mail
+    personas: [signed-out]
+    leaf:
+      id: sign-in.wrong-credentials
+      outcome: >-
+        "E-mail ou senha incorretos." shows under the form and you stay on the sign-in page.
+      coverage: harness
+  - when: The server cannot finish the sign-in for any other reason
+    personas: [signed-out]
+    leaf:
+      id: sign-in.server-failure
+      outcome: >-
+        "Algo deu errado. Tente novamente." shows under the form and you stay on the sign-in page.
+      coverage: harness
+  - when: The e-mail and password are right
+    branches:
+      - when: You opened the sign-in page yourself (no page to return to)
+        branches:
+          - when: You belong to one Church
+            personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+            leaf:
+              id: sign-in.direct.one-church
+              outcome: You land on Home inside your Church, which becomes your Active Church.
+              coverage: harness
+          - when: You belong to two or more Churches
+            leaf:
+              id: sign-in.direct.several-churches
+              outcome: >-
+                You land in the Church lobby "Em qual igreja você quer entrar?" to choose a Church.
+              coverage:
+                spec: tests/identity/active-church-switching.spec.ts
+                test: "#67 — Active Church selection and switching › a dual-membership User selects Church A, switches to Church B, and Church A leaves no remnant"
+          - when: You belong to no Church
+            personas: [no-church]
+            leaf:
+              id: sign-in.direct.no-church
+              outcome: >-
+                You land on "Sem acesso à Igreja", which says your account is not linked to an active
+                Church and offers "Sair".
+              coverage: harness
+      - when: A link sent you to sign in first (the sign-in page remembers the page)
+        branches:
+          - when: The page is inside a Church and you belong to one Church
+            leaf:
+              id: sign-in.return.one-church
+              outcome: You land on exactly the page the link pointed to.
+              coverage:
+                spec: tests/identity/route-protection.spec.ts
+                test: "#66 — route protection and deep-link return › signed out › an unauthenticated deep link to a scheduling page returns to that exact page after sign-in"
+          - when: The page is inside a Church and you belong to two or more Churches
+            leaf:
+              id: sign-in.return.several-churches
+              outcome: >-
+                You land in the Church lobby first; after choosing a Church you land on that Church's
+                Home, not on the page the link pointed to.
+              coverage: harness
+          - when: The page is inside a Church and you belong to no Church
+            personas: [no-church]
+            leaf:
+              id: sign-in.return.no-church
+              outcome: You land on "Sem acesso à Igreja".
+              coverage: harness
+          - when: The page is an invitation page (Church or Ministry invitation)
+            leaf:
+              id: sign-in.return.invitation
+              outcome: >-
+                You land back on that invitation, whether you belong to no Church, one or several.
+              coverage:
+                spec: tests/identity/redemption-church-only-sign-in.spec.ts
+                test: "#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A"
+          - when: The remembered address points outside the app
+            leaf:
+              id: sign-in.return.outside-address
+              outcome: >-
+                The address is ignored and you continue as if you had opened the sign-in page
+                yourself (Home, lobby or "Sem acesso à Igreja").
+              coverage: harness
+notes:
+  - >-
+    The sign-in page offers no "create an account". Public sign-up is switched off on the server; the
+    only way to get an account is to redeem a Church Invitation (see redeem-church-invitation). An
+    unused sign-up form still exists in the code. So no sign-up journey was drafted.
+  - >-
+    The server does not require a verified e-mail to sign in, so the "E-mail não verificado" message
+    mapped in the app is never reached today and has no leaf.
+  - >-
+    sign-in.return.several-churches: the Church lobby is not handed the remembered page, so after
+    choosing a Church the person lands on Home. Owner to confirm this is intended.

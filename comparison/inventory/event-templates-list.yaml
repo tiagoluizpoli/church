@@ -1,0 +1,79 @@
+journey: event-templates-list
+title: Look through and delete Event templates
+area: planning
+summary: >-
+  A Church admin opens Event templates to see the Church's reusable gatherings, then opens, deletes
+  or manages the precedences of one.
+routes: [/app/event-templates]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The templates cannot load
+        leaf:
+          id: event-templates-list.load-failed
+          outcome: '"Não foi possível carregar os modelos de evento." with "Tentar novamente".'
+          coverage: harness
+      - when: The Church has no templates
+        leaf:
+          id: event-templates-list.empty
+          outcome: >-
+            "Nenhum modelo de evento ainda. Crie seu primeiro encontro reutilizável." with "Novo modelo".
+          coverage: harness
+      - when: There are templates
+        branches:
+          - when: You are on a computer
+            leaf:
+              id: event-templates-list.filled.computer
+              outcome: >-
+                A "Modelos salvos" table with Nome (and a "Público" badge when a block is public), Quando
+                (e.g. "Toda quarta-feira", "1º domingo do mês") and Blocos. Each row has "Ver" and a ⋯
+                menu with "Precedências", then "Excluir".
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles table view — desktop (US1/US2) › template library renders as a table on desktop with reachable actions"
+          - when: You are on a phone
+            leaf:
+              id: event-templates-list.filled.phone
+              outcome: >-
+                Each template is a row with its name, when it repeats and its block count, plus the same
+                actions. The page is reached from the menu drawer under "Escala de voluntários".
+              coverage:
+                spec: tests/scheduling/event-templates.spec.ts
+                test: church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation
+          - when: You choose "Excluir" in a row's ⋯ menu
+            branches:
+              - when: You confirm "Excluir modelo"
+                leaf:
+                  id: event-templates-list.delete.confirmed
+                  outcome: >-
+                    The dialog first said how many Ministries' Usual setup and how many public items go
+                    with it. After confirming: "Modelo excluído" and it leaves the list. Existing Events
+                    and their schedules stay as they are.
+                  coverage:
+                    spec: tests/scheduling/event-templates.spec.ts
+                    test: church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation
+              - when: You choose "Cancelar"
+                leaf:
+                  id: event-templates-list.delete.cancelled
+                  outcome: The template stays.
+                  coverage:
+                    spec: tests/scheduling/event-templates.spec.ts
+                    test: church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation
+              - when: The usage check fails
+                leaf:
+                  id: event-templates-list.delete.usage-failed
+                  outcome: >-
+                    "Não foi possível verificar quais ministérios usam este modelo. Nada foi excluído." with
+                    a retry; "Excluir modelo" stays disabled.
+                  coverage: harness
+              - when: The delete fails
+                leaf:
+                  id: event-templates-list.delete.failed
+                  outcome: >-
+                    "Não foi possível excluir o modelo. Nada foi excluído; tente novamente." The dialog
+                    stays open.
+                  coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - Creating, editing and "Precedências" have their own journeys.

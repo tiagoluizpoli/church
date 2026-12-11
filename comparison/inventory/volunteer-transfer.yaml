@@ -1,0 +1,98 @@
+journey: volunteer-transfer
+title: Move my Volunteer profile to another Church
+area: access
+summary: >-
+  A Volunteer of one Church accepts a Ministry invitation from another Church. Their Volunteer
+  profile can only be active in one Church, so they either continue in the new Church as a plain
+  member or walk three confirmation steps to move their Volunteer profile there.
+routes: [/app/invitations/ministry/$invitationId]
+tree:
+  - when: You accepted a Ministry invitation of another Church while being a Volunteer in your current Church
+    personas: [volunteer, leader, ministry-admin]
+    branches:
+      - when: On "Você é membro de {nova Igreja}" you choose "Continuar para {nova Igreja} como membro"
+        leaf:
+          id: volunteer-transfer.continue-as-member
+          outcome: >-
+            You land on the new Church's Home as a Church Member. You stay a Volunteer in your former
+            Church, and the Ministry invitation keeps waiting; reopening it later brings you back to
+            this choice.
+          coverage:
+            spec: tests/identity/volunteer-transfer-journey.spec.ts
+            test: "#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat"
+      - when: You choose "Transferir meu perfil de voluntário"
+        branches:
+          - when: The transfer details cannot be loaded (the invitation stopped working, is for another login, or there is nothing to move)
+            leaf:
+              id: volunteer-transfer.review.load-failed
+              outcome: >-
+                You see "Não foi possível carregar os detalhes da transferência. Este convite pode não
+                estar mais disponível." with "Voltar" to the choice.
+              coverage: harness
+          - when: You see what ends (Ministries you leave, future Assignments that will be cancelled, or "Nenhuma …" when there are none)
+            branches:
+              - when: You tap "Voltar"
+                leaf:
+                  id: volunteer-transfer.review.back
+                  outcome: You return to the "Você é membro de {Igreja}" choice.
+                  coverage: harness
+              - when: You have not ticked "Entendo que essas participações terminam…"
+                leaf:
+                  id: volunteer-transfer.review.not-acknowledged
+                  outcome: "\"Continuar\" stays disabled."
+                  coverage: harness
+              - when: You tick it and tap "Continuar", reaching "Confirmar transferência de voluntário" (your password and the new Church's name typed exactly)
+                branches:
+                  - when: The name does not match or the password is shorter than 8 characters
+                    leaf:
+                      id: volunteer-transfer.confirm.not-ready
+                      outcome: The confirm button stays disabled.
+                      coverage: harness
+                  - when: The password is wrong
+                    leaf:
+                      id: volunteer-transfer.confirm.wrong-password
+                      outcome: >-
+                        "Essa senha não confere. Tente novamente." shows; nothing moves.
+                      coverage: harness
+                  - when: The invitation is for another login
+                    leaf:
+                      id: volunteer-transfer.confirm.wrong-login
+                      outcome: >-
+                        "Este convite pertence a outra conta." shows; nothing moves.
+                      coverage: harness
+                  - when: You are no longer a Volunteer anywhere else
+                    leaf:
+                      id: volunteer-transfer.confirm.nothing-to-move
+                      outcome: >-
+                        "Não há nada para transferir." shows; nothing moves.
+                      coverage: harness
+                  - when: The invitation stopped working meanwhile
+                    leaf:
+                      id: volunteer-transfer.confirm.unavailable
+                      outcome: >-
+                        "Este convite não está mais disponível." shows; nothing moves.
+                      coverage: harness
+                  - when: You tap "Voltar"
+                    leaf:
+                      id: volunteer-transfer.confirm.back
+                      outcome: You return to the review of what ends.
+                      coverage: harness
+                  - when: The transfer goes through (or had already gone through)
+                    leaf:
+                      id: volunteer-transfer.confirm.moved
+                      outcome: >-
+                        Your Volunteer profile now lives in the new Church with the invited Ministry,
+                        and you land on its Home. In the former Church your Ministries end, your
+                        future Assignments are withdrawn and their seats open again, and that
+                        Church's leaders are told. The former Church cannot stop it.
+                      coverage:
+                        spec: tests/identity/volunteer-transfer-journey.spec.ts
+                        test: "#65 — a Volunteer transfers between Churches › a Church B Volunteer accepts only the Church half of a Church A invitation, later reopens its pending Ministry half, walks all three confirmation layers, and Church B is left with the vacated seat"
+notes:
+  - >-
+    The server also refuses when the typed Church name does not match (for example the Church was
+    renamed while the page was open): "O nome da igreja não confere exatamente." The screen already
+    blocks a mismatched name, so no separate leaf was drafted.
+  - >-
+    A new person joining from the public link cannot reach this flow (they have no Volunteer profile
+    elsewhere); it starts only from the signed-in Ministry invitation review.

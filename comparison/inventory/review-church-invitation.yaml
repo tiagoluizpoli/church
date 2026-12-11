@@ -1,0 +1,117 @@
+journey: review-church-invitation
+title: Review and accept a Church invitation while signed in
+area: access
+summary: >-
+  Someone who already has a login reviews a Church Invitation addressed to them ("Convite para
+  {Igreja}") and accepts or declines it. It opens inside their current Church when they have one,
+  or on its own when they belong to no Church yet.
+routes: [/app/invitations/church/$invitationId/review]
+tree:
+  - when: You are signed out
+    personas: [signed-out]
+    leaf:
+      id: review-church-invitation.signed-out
+      outcome: You go to the sign-in page and come back to this review after signing in.
+      coverage:
+        spec: tests/identity/redemption-church-only-sign-in.spec.ts
+        test: "#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A"
+  - when: You are signed in
+    branches:
+      - when: Too many attempts were made
+        leaf:
+          id: review-church-invitation.throttled
+          outcome: >-
+            You see "Aguarde um instante e tente novamente." with "Tentar novamente".
+          coverage: harness
+      - when: The invitation is not available (cancelled, expired, declined or unknown)
+        leaf:
+          id: review-church-invitation.unavailable
+          outcome: >-
+            You see "Este convite não está disponível" ("Ele pode ter vencido, sido cancelado ou já ter
+            sido usado…") with a way back.
+          coverage: harness
+      - when: The invitation also brings Ministries
+        leaf:
+          id: review-church-invitation.has-ministries
+          outcome: >-
+            You are sent to the Ministry invitation review, which covers the whole offer (see
+            ministry-invitation).
+          coverage: harness
+      - when: The invitation was sent to another login
+        leaf:
+          id: review-church-invitation.wrong-login
+          outcome: >-
+            You see "Este convite foi enviado para outro login" with the invited e-mail partly hidden
+            and "Sair", which signs you out and brings you back here after you sign in again. No offer
+            details are shown.
+          coverage: harness
+      - when: You already accepted it
+        leaf:
+          id: review-church-invitation.already-accepted
+          outcome: >-
+            You see "Você já aceitou este convite" with "Ir para o início", which opens Home in that
+            Church.
+          coverage: harness
+      - when: It is waiting for you (Church, access "Membro" or "Administrador", when it expires)
+        branches:
+          - when: You tap "Aceitar"
+            branches:
+              - when: It works
+                leaf:
+                  id: review-church-invitation.accept.done
+                  outcome: >-
+                    You join the Church with the offered access and land on its Home with it as your
+                    Active Church.
+                  coverage:
+                    spec: tests/identity/redemption-church-only-sign-in.spec.ts
+                    test: "#945 — an existing member accepts a Church-only invitation signed in › opens the link signed out, signs in to accept, lands in Church B and can switch back to Church A"
+              - when: The access offered changed after you opened the page
+                leaf:
+                  id: review-church-invitation.accept.offer-changed
+                  outcome: >-
+                    Nothing is granted; "Este convite mudou" shows above the refreshed details and
+                    "Aceitar" accepts the new offer.
+                  coverage: harness
+              - when: It was already accepted a moment ago (another tab or a double tap)
+                leaf:
+                  id: review-church-invitation.accept.already-accepted
+                  outcome: You land on Home of that Church, as if this tap had worked.
+                  coverage: harness
+              - when: The invitation stopped working meanwhile
+                leaf:
+                  id: review-church-invitation.accept.unavailable
+                  outcome: >-
+                    "Este convite não está disponível" shows and "Aceitar" is disabled.
+                  coverage: harness
+              - when: Something failed for a moment
+                leaf:
+                  id: review-church-invitation.accept.retryable
+                  outcome: >-
+                    "Algo deu errado" shows and "Aceitar" can be tapped again.
+                  coverage: harness
+          - when: You tap "Recusar"
+            branches:
+              - when: You cancel
+                leaf:
+                  id: review-church-invitation.decline.cancel
+                  outcome: The warning closes and the invitation is unchanged.
+                  coverage: harness
+              - when: You confirm "Sim, recusar"
+                leaf:
+                  id: review-church-invitation.decline.done
+                  outcome: >-
+                    You see "Convite recusado"; the invitation cannot be accepted without a new one.
+                  coverage: harness
+              - when: You confirm but the invitation stopped working meanwhile
+                leaf:
+                  id: review-church-invitation.decline.unavailable
+                  outcome: >-
+                    "Este convite não está disponível" shows on the review.
+                  coverage: harness
+notes:
+  - >-
+    The access-change refusal tested end to end (#861) happens on the Ministry invitation review, not
+    here, so review-church-invitation.accept.offer-changed is harness.
+  - >-
+    Accepting can also report "sent to another login" when the login changed in another tab; it shows
+    the same wrong-login notice as review-church-invitation.wrong-login, so it was merged.

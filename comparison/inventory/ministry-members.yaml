@@ -1,0 +1,61 @@
+journey: ministry-members
+title: See who serves in a Ministry
+area: ministries
+summary: >-
+  A Church admin or the Ministry's leader opens the Membros tab to see who is in
+  the Ministry, at which level and with which Roles, and to find someone.
+routes: [/app/ministries/$ministryId/members]
+tree:
+  - when: "You cannot open this Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: ministry-members.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry): “Você não tem acesso a esta página.” or “Este ministério não está disponível.”"
+      coverage: harness
+  - when: "You are a Church admin or lead this Ministry"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "Nobody is in the Ministry yet"
+        leaf:
+          id: ministry-members.empty
+          outcome: "“Ninguém neste ministério ainda.” shows; “Adicionar pessoa” and “Convidar pessoa” are above."
+          coverage: harness
+      - when: "The Ministry has members"
+        branches:
+          - when: "You just look"
+            leaf:
+              id: ministry-members.list
+              outcome: "Each member shows name (with “você” on your own row), Roles (or “Sem função”, archived ones flagged), and “Voluntário” or “Líder do ministério”, with an eye to open the person and a ⋯ menu."
+              coverage: harness
+          - when: "You search by name or email, or filter by “Entra como” or “Função”"
+            leaf:
+              id: ministry-members.filtered
+              outcome: "Only matching members are listed; the filters are kept in the address, so coming back from a person restores them."
+              coverage: harness
+          - when: "Your filters match nobody"
+            leaf:
+              id: ministry-members.no-match
+              outcome: "“Ninguém deste ministério com esses filtros.” shows with “Limpar filtros”, which brings everyone back."
+              coverage: harness
+          - when: "You open a link whose Role filter is an archived or unknown Role"
+            leaf:
+              id: ministry-members.stale-role-filter
+              outcome: "That Role filter is dropped and the list shows every Role."
+              coverage: harness
+          - when: "There are more members than one page holds and you press “Carregar mais”"
+            leaf:
+              id: ministry-members.load-more
+              outcome: "The next members are added below; if that fails, “Não foi possível carregar os membros.” shows with “Tentar novamente” and the shown rows stay."
+              coverage: harness
+          - when: "You press a member's eye (on a phone, the card itself)"
+            leaf:
+              id: ministry-members.open-person
+              outcome: "That person's page opens in People."
+              coverage: harness
+      - when: "The list cannot be loaded"
+        leaf:
+          id: ministry-members.load-failed
+          outcome: "“Não foi possível carregar os membros.” shows with “Tentar novamente”."
+          coverage: harness
+notes:
+  - "Adding someone and changing someone's place from the ⋯ menu are separate journeys (add-ministry-member, change-ministry-member)."

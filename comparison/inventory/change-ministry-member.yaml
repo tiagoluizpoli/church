@@ -1,0 +1,114 @@
+journey: change-ministry-member
+title: Change someone's place in a Ministry
+area: ministries
+summary: >-
+  From a member's ⋯ menu on a Ministry's Membros tab, a Church admin or the
+  Ministry's leader changes their Roles, makes them leader or Volunteer, or
+  removes them from the Ministry.
+routes: [/app/ministries/$ministryId/members]
+tree:
+  - when: "You cannot open this Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: change-ministry-member.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry), so nobody can be changed."
+      coverage: harness
+  - when: "You open a member's ⋯ menu"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "What you may do cannot be loaded"
+        leaf:
+          id: change-ministry-member.menu-failed
+          outcome: "“Não foi possível carregar as ações. Tente de novo.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "You lead this Ministry and the row is another leader"
+        personas: [ministry-admin]
+        leaf:
+          id: change-ministry-member.leader.no-actions
+          outcome: "The menu says “Nenhuma ação disponível”."
+          coverage: harness
+      - when: "You choose “Editar funções” (a Church admin on anyone; a Ministry leader on a Volunteer or on their own row)"
+        branches:
+          - when: "You change the ticked Roles and press “Salvar funções”"
+            leaf:
+              id: change-ministry-member.roles.saved
+              outcome: "“As funções de … foram salvas.” shows and the row shows the new Roles; a leader-level member may be left with none."
+              coverage: harness
+          - when: "A Volunteer would be left with no Role"
+            leaf:
+              id: change-ministry-member.roles.required
+              outcome: "“Um voluntário deste ministério precisa manter pelo menos uma função.” shows and nothing is saved."
+              coverage: harness
+          - when: "You removed a Role an upcoming Assignment still needs"
+            leaf:
+              id: change-ministry-member.roles.blocked
+              outcome: "Nothing is saved; “Escalas futuras precisam de uma função que você removeu” lists each Assignment with a link to its Assign board in a new tab."
+              coverage: harness
+          - when: "A ticked Role was archived meanwhile"
+            leaf:
+              id: change-ministry-member.roles.invalid
+              outcome: "“Uma ou mais funções selecionadas não podem ser concedidas neste ministério.” shows; the dialog keeps your edits."
+              coverage: harness
+      - when: "You are a Church admin and choose “Tornar líder” on a Volunteer"
+        personas: [church-owner, church-admin]
+        leaf:
+          id: change-ministry-member.make-leader
+          outcome: "“… agora é líder de ….” shows; Roles and Schedules stay; the person is told."
+          coverage: harness
+      - when: "You are a Church admin and choose “Tornar voluntário” on a leader"
+        personas: [church-owner, church-admin]
+        branches:
+          - when: "They hold an active Role and you confirm"
+            leaf:
+              id: change-ministry-member.make-volunteer
+              outcome: "“… agora é voluntário em ….” shows; they stop managing the Ministry and are told."
+              coverage: harness
+          - when: "They hold no active Role"
+            branches:
+              - when: "You tick at least one Role and confirm"
+                leaf:
+                  id: change-ministry-member.make-volunteer-with-roles
+                  outcome: "The dialog asked for Roles in place; they become a Volunteer with those Roles and are told."
+                  coverage: harness
+              - when: "You confirm with no Role ticked"
+                leaf:
+                  id: change-ministry-member.make-volunteer-role-required
+                  outcome: "“Um voluntário deste ministério precisa manter pelo menos uma função.” shows and nothing changes."
+                  coverage: harness
+          - when: "The row is your own"
+            leaf:
+              id: change-ministry-member.make-self-volunteer
+              outcome: "“Tornar você voluntário em …?” asks first; then “Você agora é voluntário em ….” shows, nobody is told, and your screens refresh with your new reach."
+              coverage: harness
+      - when: "You choose “Remover do ministério” (a Church admin on anyone; a Ministry leader on a Volunteer)"
+        branches:
+          - when: "You optionally write a message and press “Remover”"
+            leaf:
+              id: change-ministry-member.removed
+              outcome: "“… não faz mais parte de ….” shows; their open availability checks in this Ministry are withdrawn, past service stays, and they are told at once (with your message), with no undo."
+              coverage: harness
+          - when: "You are a Church admin removing yourself"
+            personas: [church-owner, church-admin]
+            leaf:
+              id: change-ministry-member.removed-self
+              outcome: "You leave the Ministry, nobody is told, and your screens refresh."
+              coverage: harness
+          - when: "An upcoming Assignment still needs them in this Ministry"
+            leaf:
+              id: change-ministry-member.remove-blocked
+              outcome: "Nothing changes; “Escalas futuras ainda precisam de … neste ministério” lists each Assignment with a link to its Assign board."
+              coverage: harness
+          - when: "Removing fails for another reason"
+            leaf:
+              id: change-ministry-member.remove-failed
+              outcome: "“Não foi possível remover do ministério. Tente novamente.” shows in the dialog."
+              coverage: harness
+      - when: "The person already left the Ministry, or your permission changed, while the dialog was open"
+        leaf:
+          id: change-ministry-member.stale
+          outcome: "A message such as “Esta pessoa não faz mais parte deste ministério…” or “Você não tem permissão para fazer isso.” shows, the dialog closes and the list refreshes."
+          coverage: harness
+notes:
+  - "These are the same dialogs as on a person's page in People; tests/people/people-journey.spec.ts edits Roles from the person's page, not from the Membros tab, so it is not counted here."
+  - "A Ministry leader never sees “Tornar líder” / “Tornar voluntário”, and cannot remove another leader or themselves."
+  - "Saving other changes (level failure) shows “Não foi possível alterar o nível no ministério. Tente novamente.”; merged into the generic failures."

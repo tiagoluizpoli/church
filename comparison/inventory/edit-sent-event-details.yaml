@@ -1,0 +1,60 @@
+journey: edit-sent-event-details
+title: Correct a sent Event's title, location or public details
+area: planning
+summary: >-
+  On a sent Event's page, a Church admin fixes its title or location and each time block's "Público"
+  flag and place, without touching times or telling anyone.
+routes: [/app/cycles/$cycleId/events/$eventId]
+tree:
+  - when: You are a Church admin and open a scheduled Event of a Sent Cycle by its address
+    personas: [church-owner, church-admin]
+    branches:
+      - when: You change the title or location and choose "Salvar detalhes"
+        leaf:
+          id: edit-sent-event-details.saved
+          outcome: >-
+            "Detalhes do evento atualizados." You are back on the Cycle with the Event shown. Times,
+            Shifts and Assignments are unchanged and nobody is notified.
+          coverage: harness
+      - when: You change a time block's "Público" or place before that block starts, and save
+        leaf:
+          id: edit-sent-event-details.public-saved
+          outcome: >-
+            Saved the same way; the block shows on, or leaves, the Church's public Programação with its
+            place.
+          coverage: harness
+      - when: A time block has already started
+        leaf:
+          id: edit-sent-event-details.block-locked
+          outcome: Its "Público" and place are locked; the other fields still save.
+          coverage: harness
+      - when: A time block started while the page was open and you changed its public details
+        leaf:
+          id: edit-sent-event-details.block-started-meanwhile
+          outcome: '"Público e local só podem ser alterados antes do início do horário." Nothing is saved.'
+          coverage: harness
+      - when: The title is blank
+        leaf:
+          id: edit-sent-event-details.blank-title
+          outcome: '"Salvar detalhes" stays disabled.'
+          coverage: harness
+      - when: The Cycle closed meanwhile, or the save fails
+        leaf:
+          id: edit-sent-event-details.refused
+          outcome: >-
+            The reason shows (e.g. "Esta mudança não é permitida no estado atual."); after a state change
+            the page reloads to the real state.
+          coverage: harness
+      - when: The Event has not started yet
+        leaf:
+          id: edit-sent-event-details.cancel-offered
+          outcome: The page header also offers "Cancelar evento" (see cancel-sent-event).
+          coverage:
+            spec: tests/scheduling/j10-admin-cancel.spec.ts
+            test: "J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates"
+notes:
+  - Refused personas and an Event not in the Cycle are listed in planning-access.
+  - >-
+    The Sent review has no "Ver" link, so this page is reached only by address, a breadcrumb, or by
+    being sent here when a Draft Event's save loses a race with Send (edit-draft-event.sent-meanwhile).
+    Is a link from the Sent review missing?

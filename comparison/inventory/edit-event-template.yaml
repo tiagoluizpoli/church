@@ -1,0 +1,86 @@
+journey: edit-event-template
+title: Change an Event template
+area: planning
+summary: >-
+  A Church admin opens a saved Event template to rename it or change when it repeats and its time
+  blocks.
+routes: [/app/event-templates, /app/event-templates/$templateId]
+tree:
+  - when: You are a Church admin and choose "Ver" on a template (its own address; a reload reopens it)
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The template no longer exists or belongs to another Church
+        leaf:
+          id: edit-event-template.not-found
+          outcome: >-
+            "Este modelo de evento não existe ou não está mais disponível." with "Voltar aos modelos de
+            evento".
+          coverage: harness
+      - when: The template cannot load
+        leaf:
+          id: edit-event-template.load-failed
+          outcome: '"Não foi possível carregar este modelo de evento." with a retry.'
+          coverage: harness
+      - when: It opens filled in
+        branches:
+          - when: You change the name, days or add blocks, keeping every existing block, and save
+            leaf:
+              id: edit-event-template.saved
+              outcome: >-
+                "Modelo atualizado"; back on the list with the new name, days and block count. Events
+                already in Cycles are not changed.
+              coverage:
+                spec: tests/scheduling/event-templates.spec.ts
+                test: church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation
+          - when: You remove blocks that no Ministry has Usual setup for, and save
+            leaf:
+              id: edit-event-template.removed-unused
+              outcome: Saved straight away, without the removed blocks.
+              coverage: harness
+          - when: You remove blocks that some Ministries have Usual setup for, and save
+            branches:
+              - when: You confirm "Remover e salvar"
+                leaf:
+                  id: edit-event-template.removed-used.confirmed
+                  outcome: >-
+                    "Remover blocos com configuração padrão?" first listed "{bloco}: a configuração padrão
+                    de N ministérios será removida". After confirming the template is saved and that Usual
+                    setup is gone; existing Events stay as they are.
+                  coverage: harness
+              - when: You back out
+                leaf:
+                  id: edit-event-template.removed-used.cancelled
+                  outcome: Back to the form; nothing is saved.
+                  coverage: harness
+          - when: The usage check for removed blocks fails
+            leaf:
+              id: edit-event-template.usage-failed
+              outcome: >-
+                "Não foi possível verificar quais ministérios usam os blocos removidos. Nada foi salvo."
+                Saving again retries.
+              coverage: harness
+          - when: The change makes it collide with a template it has no Template Precedence with
+            leaf:
+              id: edit-event-template.collision
+              outcome: >-
+                The same "Escolha qual modelo vence" question as when creating; answering saves, cancelling
+                saves nothing. Pairs already answered are never asked again.
+              coverage: harness
+          - when: The name is taken or a field is invalid
+            leaf:
+              id: edit-event-template.invalid
+              outcome: >-
+                The same messages as when creating (name taken, equal times, repeated block names,
+                incomplete form); nothing is saved.
+              coverage: harness
+          - when: You leave with unsaved changes
+            leaf:
+              id: edit-event-template.leave-dirty
+              outcome: '"Sair sem salvar?" with "Continuar editando" or "Descartar e sair".'
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - Delete is not in this dialog; it lives in the list row's ⋯ menu (event-templates-list).
+  - >-
+    us1-admin-plan also renames a template through this dialog (same leaf as
+    edit-event-template.saved).

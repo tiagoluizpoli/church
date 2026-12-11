@@ -1,0 +1,119 @@
+journey: church-contacts
+title: Keep the Church's contacts
+area: church
+summary: >-
+  A Church admin adds, changes, orders and removes Church Contacts (mobile, landline or
+  email), decides which ones visitors may see, and groups them by person or Ministry
+  (Contact Groups). Changes wait in the save bar until “Salvar alterações”.
+routes: [/app/church-identity]
+tree:
+  - when: "You are a Church admin on Identidade da igreja, section “Contatos”"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "The Church has no contacts yet"
+        leaf:
+          id: church-contacts.empty
+          outcome: "“Nenhum contato ainda. Contatos começam privados: só admins os veem até você torná-los públicos.” and the “+ Contato” button."
+          coverage: harness
+      - when: "You add a contact with “+ Contato” (or change an existing one) and save"
+        branches:
+          - when: "It is a valid Brazilian phone with area code (Celular or Fixo) or a valid email, left private"
+            leaf:
+              id: church-contacts.saved-private
+              outcome: "“Configurações salvas”; the contact is kept (phones in full international form, emails in lower case), counts under “Só admins” and never shows on the public page."
+              coverage: harness
+          - when: "It is a phone marked “WhatsApp”"
+            leaf:
+              id: church-contacts.saved-whatsapp
+              outcome: "Saved as a WhatsApp number; when public, the public page opens a WhatsApp chat from it and offers “Ligar” too."
+              coverage: harness
+          - when: "The phone is not a valid Brazilian number with area code"
+            leaf:
+              id: church-contacts.phone-invalid
+              outcome: "Nothing is saved; the row says “Informe um telefone brasileiro válido, com DDD.”"
+              coverage: harness
+          - when: "The email is not a valid address"
+            leaf:
+              id: church-contacts.email-invalid
+              outcome: "Nothing is saved; the row says “Informe um e-mail válido.”"
+              coverage: harness
+          - when: "The description is longer than 80 characters"
+            leaf:
+              id: church-contacts.description-too-long
+              outcome: "Nothing is saved; the row says “A descrição pode ter no máximo 80 caracteres.”"
+              coverage: harness
+          - when: "The “Pessoa ou ministério” name is longer than 60 characters"
+            leaf:
+              id: church-contacts.group-too-long
+              outcome: "Nothing is saved; the row says “O nome da pessoa ou ministério pode ter no máximo 60 caracteres.”"
+              coverage: harness
+      - when: "You turn “Público” on for a contact"
+        branches:
+          - when: "You press “Tornar público” in “Tornar este contato público?”"
+            leaf:
+              id: church-contacts.made-public
+              outcome: "The contact turns public; after saving it shows on the public page under its group and counts under “Visíveis ao público”."
+              coverage: harness
+          - when: "You press “Manter privado”"
+            leaf:
+              id: church-contacts.kept-private
+              outcome: "The dialog closes and the contact stays private."
+              coverage: harness
+      - when: "You turn “Público” off for a contact and save"
+        leaf:
+          id: church-contacts.made-private
+          outcome: "No question asked; after saving the contact disappears from the public page."
+          coverage: harness
+      - when: "You move a contact up or down and save"
+        leaf:
+          id: church-contacts.reordered
+          outcome: "The new order is kept and the public page lists the contacts in it."
+          coverage: harness
+      - when: "You remove a contact and save"
+        leaf:
+          id: church-contacts.removed
+          outcome: "The contact is gone everywhere; removing the last one brings back the empty note."
+          coverage: harness
+      - when: "You fill “Pessoa ou ministério” on a contact and save"
+        branches:
+          - when: "Left empty"
+            leaf:
+              id: church-contacts.group.church
+              outcome: "The contact sits in “Da igreja”, which always comes first."
+              coverage: harness
+          - when: "A new name, or one already in use (any capitalisation)"
+            leaf:
+              id: church-contacts.group.assigned
+              outcome: "A new name creates a Contact Group after the existing ones; a name already in use joins that group. The preview and the public page show the contact under that group."
+              coverage: harness
+      - when: "You manage Contact Groups in the preview “Como sua igreja aparece”"
+        branches:
+          - when: "You rename a group to a new name"
+            leaf:
+              id: church-contacts.group.renamed
+              outcome: "Every contact and Social Link in the group takes the new name; saved with the rest."
+              coverage: harness
+          - when: "You rename a group to a name another group already has"
+            leaf:
+              id: church-contacts.group.merged
+              outcome: "The two groups become one."
+              coverage: harness
+          - when: "You clear the group's name"
+            leaf:
+              id: church-contacts.group.rename-blank
+              outcome: "Refused quietly: the group keeps its name."
+              coverage: harness
+          - when: "You move a group up or down and save"
+            leaf:
+              id: church-contacts.group.reordered
+              outcome: "The public page shows the groups in the new order (“Da igreja” stays first)."
+              coverage: harness
+      - when: "A group ends up with no contact or Social Link and you save"
+        leaf:
+          id: church-contacts.group.emptied
+          outcome: "The group is deleted."
+          coverage: harness
+notes:
+  - "A group holding only private contacts shows “Nenhum contato público neste grupo.” in the preview and does not show on the public page."
+  - "More than 50 contacts would be refused by the server with “Valor inválido.”; the screen has no limit of its own. Not listed as a leaf; confirm whether it matters."
+  - "Whether the phone type (Celular/Fixo) must match the number is not checked by the server; only validity in Brazil is."

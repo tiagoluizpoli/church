@@ -1,0 +1,113 @@
+journey: usual-setup
+title: Set a Ministry's Usual setup
+area: ministries
+summary: >-
+  A Church admin or the Ministry's leader says, for each Time block of the
+  Event templates, whether the Ministry usually serves there, how the block
+  splits into Shifts, and how many people each Sector and Role needs.
+routes: [/app/ministries/$ministryId/usual-setup, /app/ministries/$ministryId/usual-setup/$blockId]
+tree:
+  - when: "You cannot open this Ministry"
+    personas: [volunteer, leader, member, ministry-admin]
+    leaf:
+      id: usual-setup.cannot-open
+      outcome: "The Ministry does not open (see Open a Ministry)."
+      coverage: harness
+  - when: "You are a Church admin or lead this Ministry, on the Configuração padrão tab"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The Church has no Event template yet"
+        branches:
+          - when: "You are a Church admin"
+            personas: [church-owner, church-admin]
+            leaf:
+              id: usual-setup.no-templates.admin
+              outcome: "“Ainda não há modelos de evento…” shows with an “Abrir modelos de evento” link."
+              coverage:
+                spec: tests/ministries/ministries-directory.spec.ts
+                test: "a ChurchAdmin searches and filters the Ministries page, then opens a Ministry"
+          - when: "You lead the Ministry"
+            personas: [ministry-admin]
+            leaf:
+              id: usual-setup.no-templates.leader
+              outcome: "The same message with “Peça a um administrador da igreja para criar um modelo de evento.” and no link."
+              coverage: harness
+      - when: "The setup cannot be loaded"
+        leaf:
+          id: usual-setup.load-failed
+          outcome: "“Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "There are Event templates"
+        branches:
+          - when: "You look at the list"
+            leaf:
+              id: usual-setup.list
+              outcome: "Time blocks are grouped by template (with its weekday); each shows its time and “Não serve” or “N turnos · M pessoas necessárias”; a block whose manual Shifts no longer fit is marked “Precisa de revisão”."
+              coverage: harness
+          - when: "You open a Time block"
+            branches:
+              - when: "The block no longer exists (old link)"
+                leaf:
+                  id: usual-setup.block-gone
+                  outcome: "“Este horário não existe mais.” shows with “Voltar para a configuração padrão”."
+                  coverage: harness
+              - when: "The block or its Sectors and Roles cannot be loaded"
+                leaf:
+                  id: usual-setup.block-load-failed
+                  outcome: "“Não foi possível carregar a configuração padrão.” shows with “Tentar novamente”."
+                  coverage: harness
+              - when: "The block needs review"
+                leaf:
+                  id: usual-setup.block-needs-review
+                  outcome: "A note explains that until fixed, sending uses one whole-block Shift with summed headcounts, and asks to adjust the saved Shifts to fit the block and save; saving a fitting split clears the mark."
+                  coverage: harness
+              - when: "You untick “Serve neste horário” and press “Salvar”"
+                leaf:
+                  id: usual-setup.not-served
+                  outcome: "“Configuração padrão salva” shows, you are back on the list, and the block reads “Não serve”."
+                  coverage: harness
+              - when: "“Serve neste horário” is ticked"
+                branches:
+                  - when: "The Ministry has no Sector or no Role"
+                    leaf:
+                      id: usual-setup.missing-catalogs
+                      outcome: "“Ainda não há setores…” / “Ainda não há funções…” shows with a link opening Estrutura in a new tab; “Salvar” stays disabled and your draft stays."
+                      coverage: harness
+                  - when: "The Shift split has a problem (count outside 1 to the maximum, a Shift missing a time, zero length, outside the block, or overlapping the previous one)"
+                    leaf:
+                      id: usual-setup.split-invalid
+                      outcome: "The problem shows beside the Shift, the counts are hidden behind “Corrija os horários dos Turnos para informar as pessoas necessárias.”, and “Salvar” stays disabled."
+                      coverage: harness
+                  - when: "A count is not a whole number of 0 or more"
+                    leaf:
+                      id: usual-setup.count-invalid
+                      outcome: "“Informe um número inteiro, 0 ou mais.” marks the cell, “Corrija as contagens destacadas antes de salvar.” shows, and “Salvar” stays disabled."
+                      coverage: harness
+                  - when: "Every count is empty or 0"
+                    leaf:
+                      id: usual-setup.counts-missing
+                      outcome: "“Informe pelo menos uma pessoa necessária ou desative Serve.” shows and “Salvar” stays disabled."
+                      coverage: harness
+                  - when: "You keep “Um Turno para todo o Horário”, fill counts per Sector and Role, and save"
+                    leaf:
+                      id: usual-setup.saved-whole
+                      outcome: "“Configuração padrão salva” shows; the block reads “1 turno · N pessoas necessárias”; Cycles sent from now on use it."
+                      coverage: harness
+                  - when: "You choose “Turnos iguais” or “Turnos com horários definidos”, fill counts for each Shift, and save"
+                    leaf:
+                      id: usual-setup.saved-split
+                      outcome: "“Configuração padrão salva” shows; the block reads “N turnos · M pessoas necessárias”, with counts kept per Shift."
+                      coverage: harness
+                  - when: "The save is refused (for example a Sector or Role was archived, or the Ministry archived, meanwhile)"
+                    leaf:
+                      id: usual-setup.save-refused
+                      outcome: "The reason, or “Não foi possível salvar. Seus dados foram mantidos; tente novamente.”, shows; the form keeps your draft."
+                      coverage: harness
+              - when: "You press “Cancelar”"
+                leaf:
+                  id: usual-setup.cancel
+                  outcome: "You are back on the list and nothing is saved."
+                  coverage: harness
+notes:
+  - "The missing Sector/Role links point to the old …/sectors and …/roles addresses, which open the Estrutura tab."
+  - "Several specs save a Usual setup through the server directly (us2, us3, us5, j6, prepare-panel); none walks this screen."

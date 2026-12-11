@@ -1,0 +1,104 @@
+journey: send-schedule-updates
+title: Send Schedule updates after publishing
+area: schedules
+summary: >-
+  After a Schedule is published, a Ministry leader or a ChurchAdmin keeps changing it and
+  then tells the affected Volunteers what changed with "Enviar atualizações".
+routes: [/app/schedules/$ministryId/$cycleId/assign, /app/schedules]
+tree:
+  - when: You are a ChurchAdmin or this Ministry's leader
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: The Schedule is not published yet
+        leaf:
+          id: send-schedule-updates.not-published
+          outcome: >-
+            There is no "Enviar atualizações"; every change so far goes out with the
+            publish notice.
+          coverage: harness
+      - when: The Cycle is already over
+        leaf:
+          id: send-schedule-updates.past-cycle
+          outcome: >-
+            "Enviar atualizações" never shows, even with changes nobody was told about.
+          coverage: harness
+      - when: The Schedule is published and you change who serves
+        branches:
+          - when: You place someone who was never told about this Schedule
+            leaf:
+              id: send-schedule-updates.first-placement
+              outcome: >-
+                They get "Escala de <Ministério> publicada" at once, by bell and email; they
+                are not counted as an update to send.
+              coverage:
+                spec: tests/scheduling/us4-schedule-publish.spec.ts
+                test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: You add, move or remove someone who was already told
+            leaf:
+              id: send-schedule-updates.pending
+              outcome: >-
+                The work bar shows "Enviar atualizações (<n> pessoas)", the header counts
+                "Alterações não enviadas", and the Schedule's row in Escalas reads
+                "Publicada · <n> alterações não enviadas". Nobody is told yet.
+              coverage:
+                spec: tests/scheduling/us4-schedule-publish.spec.ts
+                test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: You undo a change before sending, putting the person back where they were told
+            leaf:
+              id: send-schedule-updates.netted-out
+              outcome: >-
+                That person drops out of the count, since nothing changed for them; anyone
+                else touched on the way still counts.
+              coverage:
+                spec: tests/scheduling/us4-schedule-publish.spec.ts
+                test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: The change is on a Shift that has already started
+            leaf:
+              id: send-schedule-updates.started-ignored
+              outcome: It is never counted or listed in an update.
+              coverage: harness
+          - when: The change came from covering a Swap request
+            leaf:
+              id: send-schedule-updates.swap-cover
+              outcome: >-
+                The requester and the Replacement are told by the Swap request's own
+                notices; it is never listed in an update.
+              coverage: harness
+          - when: A ChurchAdmin moved an Event or Time block after the Cycle was sent
+            leaf:
+              id: send-schedule-updates.admin-move
+              outcome: >-
+                The moved Assignments count as changes; their Volunteers learn of it only
+                when updates are sent.
+              coverage: harness
+      - when: There are changes to send and you press "Enviar atualizações (<n> pessoas)"
+        branches:
+          - when: The changes are still there
+            leaf:
+              id: send-schedule-updates.sent
+              outcome: >-
+                A message says "Atualizações da escala enviadas." and the button leaves.
+                Each affected Volunteer gets "Escala de <Ministério> atualizada" by bell and
+                email listing only their own net changes (Adicionado, Removido, or moved);
+                opening it takes them to Minha escala.
+              coverage:
+                spec: tests/scheduling/us4-schedule-publish.spec.ts
+                test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: They were already sent from another tab, or all undone meanwhile
+            leaf:
+              id: send-schedule-updates.nothing-to-send
+              outcome: A message says "Não há alterações de escala pendentes de envio."
+              coverage: harness
+          - when: The connection fails
+            leaf:
+              id: send-schedule-updates.failed
+              outcome: >-
+                A message says "Não foi possível enviar as atualizações da escala."; the
+                button stays so you can try again.
+              coverage: harness
+notes:
+  - >-
+    There is no confirmation step before sending, and the button is disabled while a board
+    change is still saving.
+  - >-
+    The cannot-open-the-board paths are the same as in assign-volunteers and are not repeated.

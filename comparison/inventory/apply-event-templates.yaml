@@ -1,0 +1,99 @@
+journey: apply-event-templates
+title: Fill a Draft Cycle from Event templates
+area: planning
+summary: >-
+  A Church admin applies some or all Event templates to a Draft Cycle so its recurring Events and
+  time blocks appear without typing them one by one.
+routes: [/app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Cycle is Sent or closed
+        leaf:
+          id: apply-event-templates.not-draft
+          outcome: >-
+            "Aplicar modelo" is not offered. New Events reach a Sent Cycle only through "Adicionar
+            evento".
+          coverage:
+            spec: tests/scheduling/us1-admin-plan.spec.ts
+            test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+      - when: The Cycle is a Draft and you choose "Aplicar modelo"
+        branches:
+          - when: The templates cannot load
+            leaf:
+              id: apply-event-templates.load-failed
+              outcome: >-
+                "Não foi possível carregar os modelos de evento. Tente novamente." with "Tentar
+                novamente".
+              coverage: harness
+          - when: The Church has no Event templates
+            leaf:
+              id: apply-event-templates.no-templates
+              outcome: >-
+                "Nenhum modelo de evento ainda. Crie um e volte para aplicá-lo aqui." with "Abrir modelos
+                de evento", which opens in a new tab; coming back to this tab refreshes the list.
+              coverage: harness
+          - when: There are templates (all ticked when the dialog opens)
+            branches:
+              - when: You untick every template
+                leaf:
+                  id: apply-event-templates.none-ticked
+                  outcome: '"Aplicar modelos selecionados" is disabled.'
+                  coverage: harness
+              - when: You apply and something is new
+                leaf:
+                  id: apply-event-templates.added
+                  outcome: >-
+                    "Adicionado: N eventos, M horários"; the dialog closes and the review shows the new
+                    Events. Events and blocks already in the Cycle stay as they are.
+                  coverage:
+                    spec: tests/scheduling/us1-admin-plan.spec.ts
+                    test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+              - when: You apply and everything is already there
+                leaf:
+                  id: apply-event-templates.nothing-new
+                  outcome: '"Nada novo para adicionar"; the dialog closes.'
+                  coverage: harness
+              - when: Two ticked templates share days and one wins by Template Precedence
+                leaf:
+                  id: apply-event-templates.precedence.winner
+                  outcome: >-
+                    On the shared days only the winning template's Event and blocks are added; the other
+                    template fills its remaining days as usual.
+                  coverage:
+                    spec: tests/scheduling/template-precedence.spec.ts
+                    test: a ChurchAdmin lets a 1st-Sunday template win over the weekly Sunday one and Apply generates the 1st Sunday from it only
+              - when: Two ticked templates share days and their answer is "Manter os dois"
+                leaf:
+                  id: apply-event-templates.precedence.both
+                  outcome: Both templates add their Events and blocks on the shared days.
+                  coverage: harness
+              - when: Blocks already in the Cycle now lose to a Template Precedence
+                leaf:
+                  id: apply-event-templates.leftovers
+                  outcome: >-
+                    The dialog stays open with "Blocos que agora perdem para uma Precedência de modelo",
+                    listing each block, Event, time and which template wins. Nothing is deleted; you
+                    remove them yourself. "Fechar" closes it.
+                  coverage: harness
+              - when: The Cycle was sent or closed meanwhile
+                leaf:
+                  id: apply-event-templates.no-longer-draft
+                  outcome: >-
+                    "Esta mudança não é permitida no estado atual." in the dialog; the review refreshes
+                    to the real state. Nothing is added.
+                  coverage: harness
+              - when: A ticked template was deleted meanwhile
+                leaf:
+                  id: apply-event-templates.template-gone
+                  outcome: '"Não encontramos o que você pediu." Nothing is added.'
+                  coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - >-
+    The brief mentioned applying to a Sent Cycle: the screen offers "Aplicar modelo" only on a Draft
+    and the server refuses Apply on anything else, so there is no Sent branch.
+  - >-
+    The leftover text says "cancele-os (enviado)", but a Sent Cycle can never reach Apply. Is that copy
+    stale?

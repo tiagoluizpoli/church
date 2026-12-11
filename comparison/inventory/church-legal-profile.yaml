@@ -1,0 +1,48 @@
+journey: church-legal-profile
+title: Keep the Church's legal details
+area: church
+summary: >-
+  A Church admin fills the Church Legal Profile (“Dados jurídicos”: razão social and CNPJ)
+  and decides whether visitors see it. Changes wait in the save bar until “Salvar alterações”.
+routes: [/app/church-identity]
+tree:
+  - when: "You are a Church admin on Identidade da igreja, section “Dados jurídicos”"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "You fill both razão social and a valid CNPJ (with or without the mask) and save"
+        branches:
+          - when: "“Público” is off"
+            leaf:
+              id: church-legal-profile.saved-private
+              outcome: "“Configurações salvas”; the CNPJ shows masked, the details count under “Só admins” and the public page shows no “Dados jurídicos”."
+              coverage: harness
+          - when: "“Público” is on"
+            leaf:
+              id: church-legal-profile.saved-public
+              outcome: "“Configurações salvas”; the public page shows “Dados jurídicos” with the razão social and the masked CNPJ."
+              coverage: harness
+      - when: "You fill only one of the two and save"
+        leaf:
+          id: church-legal-profile.one-missing
+          outcome: "Nothing is saved; the blank one says “Informe a razão social.” or “Informe o CNPJ.”"
+          coverage: harness
+      - when: "The CNPJ has the wrong shape or check digits"
+        leaf:
+          id: church-legal-profile.cnpj-invalid
+          outcome: "Nothing is saved; the CNPJ says “CNPJ inválido.”"
+          coverage: harness
+      - when: "Another Church already holds this CNPJ"
+        leaf:
+          id: church-legal-profile.cnpj-taken
+          outcome: "Nothing is saved; the CNPJ says “Este CNPJ já está cadastrado; fale com o suporte.” without naming the other Church."
+          coverage: harness
+      - when: "The razão social is longer than 150 characters"
+        leaf:
+          id: church-legal-profile.name-too-long
+          outcome: "Nothing is saved; it says “A razão social deve ter até 150 caracteres.”"
+          coverage: harness
+      - when: "You clear both fields and save"
+        leaf:
+          id: church-legal-profile.cleared
+          outcome: "The legal details are removed; the section reads “Nenhum dado jurídico” and the public page loses “Dados jurídicos”."
+          coverage: harness

@@ -1,0 +1,227 @@
+journey: answer-availability
+title: Answer my availability
+area: serving
+summary: >-
+  A Volunteer opens the availability requests their Ministries sent for a Cycle and says which Shifts
+  they cannot serve, then sends the answer (or changes it later).
+routes:
+  - /app/availability
+  - /app/availability/$checkId
+tree:
+  - when: You are not signed in
+    personas: [signed-out]
+    leaf:
+      id: answer-availability.signed-out
+      outcome: You are sent to sign in and come back to the page you asked for afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: answer-availability.no-church
+      outcome: You are sent to the page that says you have no access to a Church yet.
+      coverage: harness
+  - when: You belong to the Church but do not serve in any Ministry
+    personas: [member, church-owner, church-admin]
+    leaf:
+      id: answer-availability.not-serving
+      outcome: Both pages show only "Você ainda não serve em nenhum ministério."
+      coverage: harness
+  - when: You serve in at least one Ministry
+    personas: [volunteer, leader, ministry-admin]
+    branches:
+      - when: You open "Disponibilidade" (the list)
+        branches:
+          - when: The list cannot be loaded
+            leaf:
+              id: answer-availability.list.load-error
+              outcome: >-
+                "Não foi possível carregar as consultas de disponibilidade. Verifique sua conexão." with a retry button.
+              coverage: harness
+          - when: No Ministry has asked you (or the requests were withdrawn, or their Cycle is over)
+            leaf:
+              id: answer-availability.list.empty
+              outcome: '"Nada para responder agora. Seu líder vai avisar você."'
+              coverage: harness
+          - when: You have requests
+            branches:
+              - when: Some are not answered yet
+                leaf:
+                  id: answer-availability.list.pending
+                  outcome: >-
+                    "Você tem N consultas para responder." with counters (Consultas, Pendentes, Confirmadas);
+                    unanswered ones come first by Deadline, marked "Pendente" with the Cycle's Shift count and
+                    the Deadline ("Responda até…", amber from three days before, "Responda hoje",
+                    "Sem prazo"); answered ones follow, marked "Confirmada" with what you said.
+                  coverage: harness
+              - when: Every one is answered
+                leaf:
+                  id: answer-availability.list.all-answered
+                  outcome: >-
+                    "Você já respondeu todas as consultas. Se algo mudar, revise sua resposta." and each row
+                    opens to review ("Revisar…").
+                  coverage: harness
+              - when: A Deadline has passed and you have not answered
+                leaf:
+                  id: answer-availability.list.overdue
+                  outcome: >-
+                    The row says "Prazo passou (<date>) · ainda dá para responder" in amber and still opens
+                    to answer.
+                  coverage: harness
+      - when: You open one request
+        branches:
+          - when: It was withdrawn, is someone else's, or does not exist
+            leaf:
+              id: answer-availability.detail.not-found
+              outcome: '"Não encontramos o que você pediu." with "Voltar para Disponibilidade".'
+              coverage: harness
+          - when: It cannot be loaded for another reason
+            leaf:
+              id: answer-availability.detail.load-error
+              outcome: >-
+                "Não foi possível carregar a disponibilidade. Tente novamente." with a retry button.
+              coverage: harness
+          - when: Its Cycle is already over (reached by an old link)
+            leaf:
+              id: answer-availability.detail.read-only
+              outcome: >-
+                "Esta disponibilidade é somente leitura." and each Shift shows the answer as it stood;
+                nothing can be sent.
+              coverage: harness
+          - when: Every day still ahead is already on the published Schedule (nothing left to answer)
+            leaf:
+              id: answer-availability.detail.all-published
+              outcome: >-
+                "Turnos com cadeado já estão na escala publicada e não mudam por aqui.", a "Escala publicada ·
+                Ver Minha escala" link, each Shift locked as "Você está na escala" or "Não escalado"; no send button.
+              coverage: harness
+          - when: It is not answered yet ("Não confirmada")
+            branches:
+              - when: You leave every Shift on and send
+                leaf:
+                  id: answer-availability.pending.all-available
+                  outcome: >-
+                    "Enviar resposta" sends it; you land on the list with "Sua resposta para <Ministry> foi
+                    enviada. Obrigado!", the row marked "Enviada agora", "Confirmada" and
+                    "Disponível em todos os turnos".
+                  coverage:
+                    spec: tests/scheduling/us3-volunteer-availability.spec.ts
+                    test: "J7: volunteers answer overlapping Ministry checks"
+              - when: You switch off one or more Shifts and send
+                leaf:
+                  id: answer-availability.pending.some-unavailable
+                  outcome: >-
+                    The counters follow your switches ("Turnos disponíveis 3/4"); after sending, the list row
+                    says "Disponível em 3 de 4 turnos".
+                  coverage:
+                    spec: tests/scheduling/us3-volunteer-availability.spec.ts
+                    test: "J7: volunteers answer overlapping Ministry checks"
+              - when: You use "Dia todo indisponível" on a day with several Shifts and send
+                leaf:
+                  id: answer-availability.pending.whole-day
+                  outcome: >-
+                    Every open Shift that day turns off and the day says "Indisponível o dia todo"; the button
+                    turns into "Dia todo disponível" to undo it; the answer is sent as before.
+                  coverage: harness
+              - when: You use "Disponível para tudo" after switching some off
+                branches:
+                  - when: You keep it
+                    leaf:
+                      id: answer-availability.pending.all-available-shortcut
+                      outcome: Every mark is cleared; sending says you are available everywhere.
+                      coverage: harness
+                  - when: You press "Desfazer" before any other change
+                    leaf:
+                      id: answer-availability.pending.all-available-undo
+                      outcome: Your previous marks come back.
+                      coverage: harness
+              - when: The Deadline has passed
+                leaf:
+                  id: answer-availability.pending.overdue
+                  outcome: >-
+                    The Deadline chip says "Prazo passou" and the page adds "Você ainda pode enviar sua
+                    resposta."; sending still works.
+                  coverage: harness
+              - when: The Schedule was published for some days before you answered
+                leaf:
+                  id: answer-availability.pending.after-publish
+                  outcome: >-
+                    Published days fold under "Já publicados (N dias)" with locked Shifts; only Shifts with an
+                    unfilled spot on a published day stay open to answer, marked "Escala publicada"; the rest
+                    is answered as usual.
+                  coverage: harness
+              - when: You serve in two Ministries that asked for the same Cycle with Shifts at the same time
+                leaf:
+                  id: answer-availability.pending.two-ministries
+                  outcome: >-
+                    Each Ministry's request is answered on its own and both are accepted; overlapping Shifts
+                    are not refused here.
+                  coverage:
+                    spec: tests/scheduling/us3-volunteer-availability.spec.ts
+                    test: "J7: volunteers answer overlapping Ministry checks"
+          - when: It is already answered ("Confirmada em <date>")
+            branches:
+              - when: You change nothing
+                leaf:
+                  id: answer-availability.confirmed.unchanged
+                  outcome: '"Nada mais a fazer" instead of a send button.'
+                  coverage: harness
+              - when: You change some Shifts
+                branches:
+                  - when: You send them with "Enviar alterações"
+                    leaf:
+                      id: answer-availability.confirmed.save-changes
+                      outcome: The new answer replaces the old one and you land on the list with the thank-you line.
+                      coverage: harness
+                  - when: You press "Desfazer alterações"
+                    leaf:
+                      id: answer-availability.confirmed.discard
+                      outcome: The page goes back to the answer you had sent.
+                      coverage: harness
+              - when: The Schedule was published for some days since you answered
+                leaf:
+                  id: answer-availability.confirmed.after-publish
+                  outcome: >-
+                    Every Shift on a published day is locked ("Você está na escala" / "Não escalado"), even
+                    those with an unfilled spot; only unpublished days can still change.
+                  coverage: harness
+          - when: The Schedule gets published while you are answering and you send
+            leaf:
+              id: answer-availability.detail.published-meanwhile
+              outcome: >-
+                "Alguns turnos foram publicados. Revise as alterações restantes e tente novamente."; the
+                Shifts now locked drop out of your marks and the rest stay for you to send again.
+              coverage: harness
+          - when: Sending fails for another reason
+            leaf:
+              id: answer-availability.detail.send-error
+              outcome: '"Não foi possível enviar. Suas marcações foram mantidas; tente de novo."'
+              coverage: harness
+          - when: You try to leave with switches you have not sent
+            branches:
+              - when: You choose "Continuar editando"
+                leaf:
+                  id: answer-availability.leave.stay
+                  outcome: You stay on the page with your marks.
+                  coverage: harness
+              - when: You choose "Sair sem enviar"
+                leaf:
+                  id: answer-availability.leave.exit
+                  outcome: >-
+                    You leave; your unsent marks are kept on this device, and next time you open the request it
+                    says "Suas alterações não enviadas foram restauradas" with "Descartar".
+                  coverage: harness
+              - when: You choose to send from the dialog
+                leaf:
+                  id: answer-availability.leave.send
+                  outcome: The answer is sent and you land on the list, as with the main button.
+                  coverage: harness
+notes:
+  - >-
+    Leaders (ministry-admin) answer their own requests exactly like a Volunteer; J7 runs as a Ministry
+    leader who serves in two Ministries.
+  - >-
+    The server does not refuse answers past the Deadline; only a Cycle that is over makes a request
+    read-only. Confirm that is intended.
+  - >-
+    A Shift that has already ended is shown under "Dias que já passaram" and cannot change; folded into
+    the general view rather than its own leaf.

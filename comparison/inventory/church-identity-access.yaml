@@ -1,0 +1,68 @@
+journey: church-identity-access
+title: Open the Church Identity screen
+area: church
+summary: >-
+  Someone tries to open “Identidade da igreja” (/app/church-identity). Only a Church admin
+  gets the screen; everyone else is sent elsewhere or told they have no access.
+routes: [/app/church-identity, /login, /app/no-access, /app/select-church]
+tree:
+  - when: "Nobody is signed in"
+    personas: [signed-out]
+    branches:
+      - when: "You open the address directly"
+        leaf:
+          id: church-identity-access.signed-out
+          outcome: "You are sent to the sign-in page; after signing in you come back to the Church Identity screen (or are refused there as below)."
+          coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    branches:
+      - when: "You open the address directly"
+        leaf:
+          id: church-identity-access.no-church
+          outcome: "You are sent to the page that says you have no access to any Church."
+          coverage: harness
+  - when: "You belong to several Churches and none is chosen yet"
+    branches:
+      - when: "You open the address directly"
+        leaf:
+          id: church-identity-access.choose-church-first
+          outcome: "You are sent to choose a Church first."
+          coverage: harness
+  - when: "You are a Church admin"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "The Church Identity loads"
+        leaf:
+          id: church-identity-access.admin.opens
+          outcome: "The menu shows “Identidade da igreja”; the screen opens with Informações, Contatos, Endereço, Redes sociais and Dados jurídicos, the preview “Como sua igreja aparece”, the counts “Visíveis ao público” and “Só admins”, and “Ver página pública”."
+          coverage:
+            spec: tests/church-identity/church-identity-journey.spec.ts
+            test: "Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen"
+      - when: "The Church Identity cannot be read"
+        leaf:
+          id: church-identity-access.admin.load-failed
+          outcome: "“Não foi possível carregar a identidade da igreja.” with “Tentar de novo”, which reads it again."
+          coverage: harness
+  - when: "You lead a Ministry but are not a Church admin"
+    personas: [ministry-admin]
+    branches:
+      - when: "You open the address directly"
+        leaf:
+          id: church-identity-access.ministry-leader.refused
+          outcome: "No menu entry; the page says “Você não tem acesso a esta página.” and shows none of the settings."
+          coverage:
+            spec: tests/church-identity/church-identity-journey.spec.ts
+            test: "Church Identity › a ChurchAdmin uploads a logo and saves the settings; a Member cannot reach the screen"
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [leader, volunteer, member]
+    branches:
+      - when: "You open the address directly"
+        leaf:
+          id: church-identity-access.member.refused
+          outcome: "No menu entry; the page says “Você não tem acesso a esta página.” and shows none of the settings."
+          coverage: harness
+notes:
+  - "The no-access message is the same for a Ministry leader, a Volunteer and a plain Member; the E2E test walks only the Ministry leader, so the other personas are a separate harness leaf."
+  - "The server also refuses every Church Identity read and save to non-admins; the screen never gets that far because it checks first."
+  - "“Choose a Church first” applies to any signed-in person with several Churches and none active; it is the general Active Church gate, not specific to this screen."

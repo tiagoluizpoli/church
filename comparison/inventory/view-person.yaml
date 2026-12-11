@@ -1,0 +1,84 @@
+journey: view-person
+title: Look at one person
+area: people
+summary: >-
+  A Church admin or a Ministry leader opens a person from Pessoas to see where they
+  serve, their Roles and (for an admin) their Church access.
+routes: [/app/people/$memberId, /app/people/$memberId/]
+tree:
+  - when: "You are signed out and open a person's link"
+    personas: [signed-out]
+    leaf:
+      id: view-person.signed-out
+      outcome: "You are sent to sign in, and after signing in you come back to that person."
+      coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    leaf:
+      id: view-person.no-church
+      outcome: "You are sent to the page that says you have no access to any Church."
+      coverage: harness
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: view-person.no-access
+      outcome: "The page shows “Você não tem acesso a esta página.”"
+      coverage: harness
+  - when: "You are a Church admin or a Ministry leader"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The person cannot be loaded"
+        leaf:
+          id: view-person.load-failed
+          outcome: "“Não foi possível carregar este membro.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "The link is wrong, or the person left the Church or is in another Church"
+        leaf:
+          id: view-person.not-found
+          outcome: "“Este membro não foi encontrado.” shows with “Voltar para Pessoas”; no name appears in the breadcrumb."
+          coverage: harness
+      - when: "You are a Church admin"
+        personas: [church-owner, church-admin]
+        branches:
+          - when: "The person serves in one or more Ministries"
+            leaf:
+              id: view-person.admin.volunteer
+              outcome: "Name, e-mail and the chips Ministérios, Lidera (two names, then +N) and Acesso (Administrador da Igreja / Membro da Igreja); the Ministérios tab lists every Ministry with level and Roles (archived ones marked “Arquivada”), each row with the eye to that Ministry's Membros and a ⋯ menu (Editar funções, Tornar líder / Tornar voluntário, Remover do ministério); the “Acesso e configurações” tab is there."
+              coverage:
+                spec: tests/people/people-journey.spec.ts
+                test: "J2 — maintain People after joining › the admin adds a Volunteer's Role and makes the leader a ChurchAdmin"
+          - when: "The person serves in no Ministry (a plain Church Member, or a Volunteer whose profile was retired)"
+            leaf:
+              id: view-person.admin.plain-member
+              outcome: "“Não serve em nenhum ministério que você possa ver.” shows; Ministérios is 0, Lidera “Nenhum”; “Adicionar a um ministério” is offered when the Church has a Ministry."
+              coverage: harness
+          - when: "The person volunteers in another Church"
+            leaf:
+              id: view-person.admin.volunteers-elsewhere
+              outcome: "“Esta pessoa participa como voluntária em outra igreja, então não dá para adicionar aqui. Só ela pode pedir a transferência.” shows and there is no “Adicionar a um ministério”."
+              coverage: harness
+          - when: "The person already serves in every Ministry"
+            leaf:
+              id: view-person.admin.in-all
+              outcome: "“Já está em todos os ministérios em que você pode adicionar.” shows instead of the add button."
+              coverage: harness
+      - when: "You are a Ministry leader"
+        personas: [ministry-admin]
+        branches:
+          - when: "The person serves in a Ministry you lead"
+            leaf:
+              id: view-person.leader.in-scope
+              outcome: "Only the Ministries you lead appear (as cards and in the chips); there is no Acesso chip and no “Acesso e configurações” tab; the ⋯ menu offers only what you may do (Editar funções and Remover do ministério on Volunteers, Editar funções on your own card, nothing on another leader)."
+              coverage: harness
+          - when: "The person serves in none of the Ministries you lead (including admins and plain Church Members)"
+            leaf:
+              id: view-person.leader.out-of-scope
+              outcome: "“Este membro não foi encontrado.” shows with “Voltar para Pessoas”."
+              coverage: harness
+      - when: "You click the eye on a Ministry row"
+        leaf:
+          id: view-person.open-ministry
+          outcome: "That Ministry's Membros tab opens."
+          coverage: harness
+notes:
+  - "A 403 from the server shows “Você não tem acesso a esta página.” with “Voltar para Pessoas”; it would only happen if your authority changed while the page was open. Not given its own leaf."

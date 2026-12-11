@@ -1,0 +1,107 @@
+journey: browse-people
+title: Find someone in People
+area: people
+summary: >-
+  A Church admin or a Ministry leader opens Pessoas (tab "Membros"), searches or
+  filters the people they may see, and opens one person or the Convites tab.
+routes: [/app/people]
+tree:
+  - when: "You are signed out and open Pessoas"
+    personas: [signed-out]
+    leaf:
+      id: browse-people.signed-out
+      outcome: "You are sent to sign in, and after signing in you come back to Pessoas."
+      coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    leaf:
+      id: browse-people.no-church
+      outcome: "You are sent to the page that says you have no access to any Church."
+      coverage: harness
+  - when: "You are a Volunteer or a plain Church Member (you lead no Ministry and are not an admin)"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: browse-people.no-access
+      outcome: "The page shows “Você não tem acesso a esta página.” and no list."
+      coverage: harness
+  - when: "You are a Church admin or a Ministry leader"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The list cannot be loaded"
+        leaf:
+          id: browse-people.load-failed
+          outcome: "“Não foi possível carregar as pessoas.” shows with “Tentar novamente”; trying again reloads the list."
+          coverage: harness
+      - when: "You are a Church admin"
+        personas: [church-owner, church-admin]
+        branches:
+          - when: "You just look"
+            leaf:
+              id: browse-people.admin.all
+              outcome: "Every Church Member is listed by name with e-mail, an “Administrador” badge where it applies and their Ministries (with “· Líder” where they lead); people in no Ministry say so. The header counts (Pessoas, Administradores, Líderes, Voluntários, Sem ministério) cover the whole Church; “Convidar pessoa” is offered."
+              coverage: harness
+          - when: "You type part of a name or e-mail and press Enter (or stop typing)"
+            leaf:
+              id: browse-people.admin.search
+              outcome: "Only matching people stay listed, the search is kept in the address, and each row's “Ver …” opens that person."
+              coverage:
+                spec: tests/people/people-journey.spec.ts
+                test: "J2 — maintain People after joining › the admin adds a Volunteer's Role and makes the leader a ChurchAdmin"
+          - when: "You pick one Ministry in “Ministério”"
+            leaf:
+              id: browse-people.admin.ministry
+              outcome: "Only people serving in that Ministry are listed; the header counts do not change."
+              coverage: harness
+          - when: "You pick “Sem ministério” in “Ministério”"
+            leaf:
+              id: browse-people.admin.without-ministry
+              outcome: "Only people who serve in no Ministry are listed (combined with Acesso Líder or Voluntário this matches nobody)."
+              coverage: harness
+          - when: "You pick an “Acesso” (Administrador, Líder or Voluntário)"
+            leaf:
+              id: browse-people.admin.access
+              outcome: "Only people with that access are listed; it combines with the search and the Ministry."
+              coverage: harness
+      - when: "You are a Ministry leader"
+        personas: [ministry-admin]
+        branches:
+          - when: "You just look"
+            leaf:
+              id: browse-people.leader.scope
+              outcome: "Only people serving in the Ministries you lead are listed, showing only those Ministries; the “Ministério” filter offers only your Ministries (no “Sem ministério”), and “Sem ministério” counts 0."
+              coverage: harness
+          - when: "You search or filter"
+            leaf:
+              id: browse-people.leader.filter
+              outcome: "The matching people within your Ministries are listed."
+              coverage: harness
+      - when: "Your filters match nobody"
+        leaf:
+          id: browse-people.filtered-empty
+          outcome: "“Nenhum membro corresponde a estes filtros.” shows with “Limpar filtros”, which brings the full list back."
+          coverage: harness
+      - when: "There are more people than one page holds"
+        leaf:
+          id: browse-people.load-more
+          outcome: "“Carregar mais” adds the next people below; if that fails, “Não foi possível carregar as pessoas.” shows with “Tentar novamente” and the rows already shown stay."
+          coverage: harness
+      - when: "You open a link whose filters are no longer valid (unknown Ministry, access or too-long search)"
+        leaf:
+          id: browse-people.bad-link-filters
+          outcome: "The bad filter is quietly dropped and the list shows as if it were not there."
+          coverage: harness
+      - when: "You open a person and come back"
+        leaf:
+          id: browse-people.return-keeps-filters
+          outcome: "The person's page opens; going back restores Pessoas with the same search and filters."
+          coverage: harness
+      - when: "You switch to the “Convites” tab"
+        leaf:
+          id: browse-people.to-invitations
+          outcome: "The Convites list opens (its tab shows how many invitations are waiting, when there are any)."
+          coverage:
+            spec: tests/identity/invitation-journey.spec.ts
+            test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
+notes:
+  - "“Nenhum membro ainda.” (empty, no filters) exists in the code but looks unreachable: an admin always sees at least themselves, and a leader at least themselves in the Ministry they lead. Left out of the tree."
+  - "The header counts for a leader cover only their Ministries; confirm whether “Administradores” should show for a leader at all."

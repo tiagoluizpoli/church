@@ -1,0 +1,195 @@
+journey: export-schedule
+title: Export a Schedule
+area: schedules
+summary: >-
+  A Ministry leader or a ChurchAdmin opens "Exportar" on a Schedule's board to get it as
+  images, one PDF or an Excel workbook, choosing dates, how it is split, its layout and
+  names, under a live preview, and then downloads or shares the files.
+routes: [/app/schedules/$ministryId/$cycleId/assign, /app/ministries/$ministryId/event-groups]
+tree:
+  - when: You are a ChurchAdmin or the Ministry's leader and open "Exportar" on the Schedule board (the work bar button or "Mais ações")
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: The Schedule was never published
+        branches:
+          - when: You keep the defaults (Ciclo inteiro, "Datas em colunas", Imagem) and press "Baixar"
+            leaf:
+              id: export-schedule.draft.default-image
+              outcome: >-
+                The preview shows the first image; the footer says the Schedule was never
+                published so the file is marked Rascunho and shows the open spots. "Baixar"
+                saves one image named "Escala - <Ministry> - <Cycle> - Rascunho.png" at once
+                and Exportar closes.
+              coverage:
+                spec: tests/scheduling/schedule-export.spec.ts
+                test: a leader opens Exportar on the schedule builder, sees the preview and downloads a Datas em colunas image
+      - when: The Schedule is published
+        branches:
+          - when: Every change was already sent to the Volunteers
+            leaf:
+              id: export-schedule.published.all-sent
+              outcome: The preview and the file show the Schedule without the Rascunho mark and without a notice.
+              coverage: harness
+          - when: There are changes not yet sent ("Enviar atualizações" still pending)
+            leaf:
+              id: export-schedule.published.unsent-changes
+              outcome: >-
+                A notice says "Há mudanças ainda não enviadas aos voluntários"; the export
+                still shows the board as it is now.
+              coverage: harness
+      - when: Two Volunteers in the export have the same name
+        leaf:
+          id: export-schedule.duplicate-names
+          outcome: A notice "Dois voluntários com o mesmo nome" lists them, so the leader can tell them apart.
+          coverage: harness
+      - when: You choose the dates ("Datas")
+        branches:
+          - when: Today is inside the Cycle and you choose "De hoje em diante"
+            leaf:
+              id: export-schedule.dates.from-today
+              outcome: The preview and the files cover only today to the end of the Cycle.
+              coverage: harness
+          - when: The Cycle is not the current one
+            leaf:
+              id: export-schedule.dates.no-from-today
+              outcome: '"De hoje em diante" is not offered; only Ciclo inteiro and "Escolher".'
+              coverage: harness
+          - when: You choose "Escolher" and set De and Até inside the Cycle
+            leaf:
+              id: export-schedule.dates.pick
+              outcome: The pickers only allow days of the Cycle; the preview and the files cover the chosen days.
+              coverage: harness
+          - when: You choose "Escolher" with De after Até
+            leaf:
+              id: export-schedule.dates.pick-reversed
+              outcome: A message says the dates are out of order; no preview or file is made until they are fixed.
+              coverage: harness
+      - when: You look at the Event groups line ("Grupos")
+        branches:
+          - when: The Ministry has no Event groups
+            leaf:
+              id: export-schedule.groups.none
+              outcome: '"Grupos" reads "Uma lista só" and splitting by Grupo is not offered.'
+              coverage: harness
+          - when: The Ministry has Event groups
+            leaf:
+              id: export-schedule.groups.some
+              outcome: >-
+                "Grupos" lists the groups in order with the catch-all group last ("Outros"
+                unless renamed), and "Separar" offers Grupo.
+              coverage: harness
+          - when: You follow "Organizar na página do ministério", then "← Voltar à escala e exportar"
+            leaf:
+              id: export-schedule.groups.organize-and-back
+              outcome: >-
+                The Ministry's Event groups tab opens; coming back lands on the Schedule board
+                with Exportar already open, starting over at the whole Cycle, unsplit.
+              coverage: harness
+      - when: You split the export ("Separar" by Grupo, Semana, Setor or Função)
+        branches:
+          - when: Each part follows the other ("Juntas")
+            leaf:
+              id: export-schedule.split.together
+              outcome: The parts come one after another, each with its name, in the same files; a new image or page starts only when space runs out.
+              coverage: harness
+          - when: Each part starts a new image ("Por imagem", or "Por página" for a PDF)
+            leaf:
+              id: export-schedule.split.per-image
+              outcome: Each part starts on a new image or PDF page.
+              coverage: harness
+          - when: Each part is its own file ("Por arquivo")
+            branches:
+              - when: You pick a part above the preview and press "Baixar esta parte"
+                leaf:
+                  id: export-schedule.split.per-file.one-part
+                  outcome: The preview shows the chosen part; only that part's files are saved, named after it.
+                  coverage: harness
+              - when: You press "Baixar todas as partes"
+                leaf:
+                  id: export-schedule.split.per-file.all-parts
+                  outcome: Every part is prepared and saved as it would download alone (asking .zip or separate files when there are several).
+                  coverage: harness
+          - when: You add a second split ("+ Separar também por…")
+            leaf:
+              id: export-schedule.split.second-level
+              outcome: >-
+                Each part is split again by the second choice; the second level can never be
+                more separate than the first ("Não dá para separar mais do que a escolha de cima").
+              coverage: harness
+      - when: You change the look ("Como fica")
+        branches:
+          - when: You choose another Layout ("Datas em linhas", "Mural de cartões" or "Cartões para celular")
+            leaf:
+              id: export-schedule.look.layout
+              outcome: After a short pause the preview follows the new layout and the image count updates.
+              coverage: harness
+          - when: You choose "Nome e sobrenome"
+            leaf:
+              id: export-schedule.look.short-names
+              outcome: Only first and last names show; anyone who would then look like someone else keeps the full name.
+              coverage: harness
+      - when: You choose the file ("Arquivo") and download
+        branches:
+          - when: Imagem gives more than 3 images
+            leaf:
+              id: export-schedule.file.many-images
+              outcome: A notice suggests the PDF; "Usar PDF" switches Arquivo to PDF.
+              coverage: harness
+          - when: Several files would be saved
+            branches:
+              - when: You choose "Um arquivo .zip" or "Arquivos separados"
+                leaf:
+                  id: export-schedule.file.several.saved
+                  outcome: The files are saved as one .zip or one by one, and Exportar closes.
+                  coverage: harness
+              - when: You choose "Cancelar"
+                leaf:
+                  id: export-schedule.file.several.cancel
+                  outcome: Nothing is saved and Exportar stays open.
+                  coverage: harness
+          - when: You choose PDF
+            leaf:
+              id: export-schedule.file.pdf
+              outcome: One PDF with one page per image is saved at once.
+              coverage: harness
+          - when: You choose Excel
+            leaf:
+              id: export-schedule.file.excel
+              outcome: >-
+                Layout and Nomes are switched off (full names always), the preview shows the
+                sheets, and "Baixar" saves one workbook; sharing is not offered.
+              coverage: harness
+          - when: On a phone whose share sheet takes the files, you press "Compartilhar"
+            branches:
+              - when: You send them from the share sheet
+                leaf:
+                  id: export-schedule.file.share.sent
+                  outcome: The files themselves (never a .zip) go to the chosen app and Exportar closes; closing the share sheet just returns to Exportar.
+                  coverage: harness
+              - when: Sharing fails
+                leaf:
+                  id: export-schedule.file.share.failed
+                  outcome: A message says the Schedule could not be shared; Exportar stays open.
+                  coverage: harness
+      - when: Something goes wrong
+        branches:
+          - when: You are offline
+            leaf:
+              id: export-schedule.offline
+              outcome: '"Sem conexão: não há prévia nem exportação." No preview and "Baixar" stays off.'
+              coverage: harness
+          - when: The preview cannot be made
+            leaf:
+              id: export-schedule.preview-failed
+              outcome: The preview says "Não foi possível gerar a prévia. Tente novamente."
+              coverage: harness
+          - when: The files cannot be prepared or saved
+            leaf:
+              id: export-schedule.download-failed
+              outcome: A message under the summary says the Schedule could not be downloaded; nothing is saved.
+              coverage: harness
+notes:
+  - Exportar lives only on the Schedule board (assign route); who cannot open that board is listed under assign-volunteers, so refused personas are not repeated here.
+  - The server refuses an export for a Ministry with no Schedule in the Cycle ("EXPORT_SCHEDULE_NOT_FOUND"); I found no screen path that reaches it, since the board itself needs the Schedule. Confirm whether a leaf is wanted.
+  - '"Separar" offers Função only when the Ministry has more than one Role, and Grupo only with Event groups; I folded that into the split leaves rather than separate leaves.'
+  - Chosen dates with no Events in them render what the server returns; I did not find a distinct empty message, so no leaf.

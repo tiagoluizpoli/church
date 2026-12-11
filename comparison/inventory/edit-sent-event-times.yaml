@@ -1,0 +1,85 @@
+journey: edit-sent-event-times
+title: Change a sent Event's times and time blocks
+area: planning
+summary: >-
+  After a Cycle is sent, a Church admin changes an Event's start or end and its time blocks (rename,
+  retime, add, remove) with "Editar horários", previewing the effect on Assignments first.
+routes: [/app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin on a Sent Cycle
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Event has ended or is cancelled, or the Cycle is a Draft or closed
+        leaf:
+          id: edit-sent-event-times.not-offered
+          outcome: '"Editar horários" is not offered.'
+          coverage: harness
+      - when: You choose "Editar horários" on a scheduled Event that has not ended, change the form and choose "Prever"
+        branches:
+          - when: Nothing actually changed
+            leaf:
+              id: edit-sent-event-times.unchanged
+              outcome: '"Sem alterações. Mude um horário ou um nome e preveja de novo." There is nothing to confirm.'
+              coverage: harness
+          - when: A time is wrong (end before start, block outside the Event, start outside the Cycle) or two blocks share a name
+            leaf:
+              id: edit-sent-event-times.invalid
+              outcome: The rule's message shows beside that field; nothing can be confirmed.
+              coverage: harness
+          - when: You removed a time block that has Volunteers assigned
+            leaf:
+              id: edit-sent-event-times.staffed-block-removed
+              outcome: >-
+                "Este horário tem voluntários escalados. Cancele-o em vez de removê-lo na edição." Nothing
+                changes.
+              coverage: harness
+          - when: The Event ended meanwhile
+            leaf:
+              id: edit-sent-event-times.ended
+              outcome: '"Só é possível editar o evento até o seu término." Nothing changes.'
+              coverage: harness
+          - when: The preview shows each before → after and no Volunteer would clash, and you confirm
+            leaf:
+              id: edit-sent-event-times.confirmed.no-clash
+              outcome: >-
+                "Editado para {range}." and "Nenhuma escala foi retirada." Assignments stay on their
+                Shifts at the new times, with their open Swap requests. Leaders of the affected Ministries
+                get an "Event changed" notice; Volunteers learn the new times when their leader sends
+                updates.
+              coverage:
+                spec: tests/scheduling/j11-admin-edit-event.spec.ts
+                test: "J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
+          - when: Some Volunteers would clash, and you confirm
+            leaf:
+              id: edit-sent-event-times.confirmed.clash
+              outcome: >-
+                The edit is saved and the clashing Assignments (rechecked at that moment) are withdrawn,
+                listed under "N escalas em conflito foram retiradas"; their open Swap requests close.
+              coverage: harness
+          - when: You removed a time block nobody is assigned to, and you confirm
+            leaf:
+              id: edit-sent-event-times.unstaffed-block-removed
+              outcome: That block is cancelled, not deleted, and its Ministries are told.
+              coverage: harness
+          - when: The Event is already running, and you confirm
+            leaf:
+              id: edit-sent-event-times.running
+              outcome: >-
+                The edit is saved; what already happened keeps its times (an ended Shift keeps its times,
+                a running one keeps its start) and only what is still to come follows the new times.
+              coverage: harness
+          - when: You change anything after previewing
+            leaf:
+              id: edit-sent-event-times.changed-after-preview
+              outcome: The confirm button goes away until you preview again.
+              coverage: harness
+          - when: You close without confirming
+            leaf:
+              id: edit-sent-event-times.closed
+              outcome: Nothing changes.
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - >-
+    The leaders told are those of every Ministry of the Event when its own start/end changed, and only
+    those of the changed blocks otherwise.

@@ -1,0 +1,116 @@
+journey: edit-draft-event
+title: Change or remove a Draft Event
+area: planning
+summary: >-
+  Before a Cycle is sent, a Church admin corrects one of its Events on the Event's page, deletes it,
+  or deletes one of its time blocks from the review.
+routes: [/app/cycles/$cycleId, /app/cycles/$cycleId/events/$eventId]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: You open an Event page of a closed Cycle, or a cancelled Event (only by address)
+        leaf:
+          id: edit-draft-event.not-draft
+          outcome: >-
+            "Só é possível editar um evento rascunho enquanto o ciclo é um rascunho." with "Voltar ao
+            ciclo".
+          coverage: harness
+      - when: The Cycle is a Draft and you choose "Ver" on an Event
+        branches:
+          - when: You change the title, times or a time block and choose "Salvar evento"
+            leaf:
+              id: edit-draft-event.saved
+              outcome: >-
+                "Evento atualizado." You are back on the Cycle with the Event shown and opened. Saved time
+                blocks keep their link to the template they came from.
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+          - when: You add a time block ("Adicionar horário") and save
+            leaf:
+              id: edit-draft-event.block-added
+              outcome: The Event is saved with the new time block, which shows on its card.
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles mobile add/edit/delete (US1, 021) › draft cycle supports mobile add, nested edit and delete for Events and time blocks; sent cycle shows no controls"
+          - when: You remove a time block ("Remover horário N", only with two or more) and save
+            leaf:
+              id: edit-draft-event.block-removed
+              outcome: The Event is saved without that time block.
+              coverage: harness
+          - when: The form has a problem
+            leaf:
+              id: edit-draft-event.invalid
+              outcome: >-
+                The same messages as on "Novo evento" (end before start, start outside the Cycle, block
+                outside the Event, repeated labels); blank text just keeps Save disabled.
+              coverage: harness
+          - when: The Cycle was sent while the page was open
+            leaf:
+              id: edit-draft-event.sent-meanwhile
+              outcome: >-
+                The save is refused and the page reloads as the Sent Event's details page (title,
+                location, Público and place only). Nothing you typed is applied.
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles mobile add/edit/delete (US1, 021) › a send that races a mobile edit refuses the save, reloads the Sent Cycle and applies no change (FR-010)"
+          - when: The save fails for another reason
+            leaf:
+              id: edit-draft-event.failed
+              outcome: The message shows beside the field or for the form; your entries are kept.
+              coverage: harness
+          - when: You choose "Cancelar"
+            leaf:
+              id: edit-draft-event.cancelled
+              outcome: Back on the Cycle; nothing changes.
+              coverage: harness
+          - when: You choose "Excluir"
+            branches:
+              - when: You confirm "Excluir evento"
+                leaf:
+                  id: edit-draft-event.delete.confirmed
+                  outcome: >-
+                    "Evento excluído." You are back on the Cycle without it; its time blocks and draft
+                    staffing are gone and the header counts drop. Nobody is told.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+              - when: You choose "Manter evento"
+                leaf:
+                  id: edit-draft-event.delete.kept
+                  outcome: Nothing is deleted.
+                  coverage: harness
+              - when: The Cycle was sent meanwhile, or the delete fails
+                leaf:
+                  id: edit-draft-event.delete.refused
+                  outcome: >-
+                    The dialog stays open with the reason (e.g. "Esta mudança não é permitida no estado
+                    atual."); after a send the page reloads as the Sent Event.
+                  coverage: harness
+      - when: The Cycle is a Draft and you open a time block's ⋯ menu in the review
+        branches:
+          - when: The Event has another time block and you confirm "Excluir horário"
+            leaf:
+              id: edit-draft-event.block-delete.confirmed
+              outcome: '"Horário excluído." The block disappears; the Event and its other blocks stay.'
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+          - when: It is the Event's only time block
+            leaf:
+              id: edit-draft-event.block-delete.last
+              outcome: '"Excluir horário" is disabled.'
+              coverage:
+                spec: tests/scheduling/cycles-table-view.spec.ts
+                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+          - when: The Cycle was sent meanwhile, or the delete fails
+            leaf:
+              id: edit-draft-event.block-delete.refused
+              outcome: A message with the reason; nothing is deleted.
+              coverage: harness
+notes:
+  - Refused personas, a foreign Cycle and an Event not in the Cycle are listed in planning-access.
+  - >-
+    Phone and computer reach the same Event page; the phone path is covered by cycles-table-view
+    "draft cycle supports mobile add, nested edit and delete...".

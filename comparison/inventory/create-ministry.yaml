@@ -1,0 +1,45 @@
+journey: create-ministry
+title: Create a Ministry
+area: ministries
+summary: >-
+  A Church admin creates a new Ministry by giving it a name, then lands on its
+  Estrutura tab to add Sectors and Roles.
+routes: [/app/ministries, /app/ministries/$ministryId/sectors, /app/ministries/$ministryId/operational]
+tree:
+  - when: "You are a Ministry leader, a Volunteer or a plain Church Member"
+    personas: [ministry-admin, volunteer, leader, member]
+    leaf:
+      id: create-ministry.not-offered
+      outcome: "There is no “Novo ministério” button for you (or the Ministries page is refused), so you cannot create one."
+      coverage: harness
+  - when: "You are a Church admin and press “Novo ministério”"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "You type a new name and press “Criar ministério”"
+        leaf:
+          id: create-ministry.created
+          outcome: "“Ministério criado” shows and the new Ministry opens on its Estrutura tab, with the setup guide (add Sectors, Roles, then the Usual setup) unless you dismissed it before."
+          coverage: harness
+      - when: "You leave the name empty (or only spaces)"
+        leaf:
+          id: create-ministry.name-required
+          outcome: "“Informe um nome.” shows beside the field and nothing is created."
+          coverage: harness
+      - when: "Another active Ministry of the Church already has that name (ignoring case)"
+        leaf:
+          id: create-ministry.name-in-use
+          outcome: "“Outro ministério ativo desta igreja já tem este nome. Escolha outro nome.” shows beside the field; the typed name is kept."
+          coverage: harness
+      - when: "Saving fails for another reason"
+        leaf:
+          id: create-ministry.failed
+          outcome: "“Não foi possível salvar. Tente novamente.” shows under the field; the typed name is kept."
+          coverage: harness
+      - when: "You press “Cancelar” or close the dialog"
+        leaf:
+          id: create-ministry.cancel
+          outcome: "The dialog closes and nothing is created."
+          coverage: harness
+notes:
+  - "The name of an archived Ministry can be reused (only active names must be unique)."
+  - "After creating, the app goes to the old …/sectors address, which forwards to the Estrutura tab."

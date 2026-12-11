@@ -1,0 +1,132 @@
+journey: switch-church
+title: Switch the Active Church
+area: access
+summary: >-
+  Someone who belongs to two or more Churches moves from one Church to another with the sidebar
+  Church menu, through a link that names another Church, or because another browser tab switched.
+routes: [/app, /app/switch-church-confirm]
+tree:
+  - when: You belong to only one Church
+    personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+    leaf:
+      id: switch-church.one-church
+      outcome: The sidebar shows your Church's name with no "Trocar de igreja" menu.
+      coverage: harness
+  - when: You open "Trocar de igreja" in the sidebar and pick from "Suas igrejas"
+    branches:
+      - when: You pick the Church you are in
+        leaf:
+          id: switch-church.menu.current
+          outcome: The menu closes and nothing changes.
+          coverage: harness
+      - when: You pick another Church
+        branches:
+          - when: The page you are on also exists for that Church (Home, Painel, or the Ciclos, Modelos de evento and Escalas lists when that Church plans schedules)
+            leaf:
+              id: switch-church.menu.same-page
+              outcome: >-
+                "Abrindo {Igreja}" covers the screen, then the app reopens in the new Church on the
+                same page.
+              coverage: harness
+          - when: The page belongs to the old Church (one Cycle, Event, person, Ministry and so on) or the new Church does not offer it
+            leaf:
+              id: switch-church.menu.home
+              outcome: >-
+                The app reopens on the new Church's Home; nothing from the old Church is left on
+                screen.
+              coverage:
+                spec: tests/identity/active-church-switching.spec.ts
+                test: "#67 — Active Church selection and switching › a dual-membership User selects Church A, switches to Church B, and Church A leaves no remnant"
+          - when: The switch fails
+            leaf:
+              id: switch-church.menu.failed
+              outcome: >-
+                The opening screen closes and a message says "Não foi possível trocar de igreja. Tente
+                novamente."; you stay in the current Church.
+              coverage: harness
+          - when: The switch takes longer than about 8 seconds
+            leaf:
+              id: switch-church.menu.slow
+              outcome: >-
+                The opening screen adds "Está demorando mais que o normal…" with "Recarregar a
+                página"; after the reload a message says which Church you are in.
+              coverage: harness
+  - when: Another browser tab of yours switched to a different Church
+    branches:
+      - when: You tap "Continuar" and this page also exists for the new Church
+        leaf:
+          id: switch-church.other-tab.same-page
+          outcome: >-
+            This tab first stops and shows "Igreja ativa alterada" ("Outra aba trocou a Igreja ativa
+            para {Igreja}…"), which cannot be closed any other way; after "Continuar" it stays on the
+            same page, now in the new Church.
+          coverage: harness
+      - when: You tap "Continuar" and this page belongs to the old Church
+        leaf:
+          id: switch-church.other-tab.home
+          outcome: After "Continuar" this tab moves to the new Church's Home.
+          coverage: harness
+  - when: You open a link that names a specific Church
+    branches:
+      - when: The link names the Church you are in
+        leaf:
+          id: switch-church.link.same-church
+          outcome: The page opens normally.
+          coverage: harness
+      - when: The link names a Church you do not belong to
+        leaf:
+          id: switch-church.link.not-member
+          outcome: >-
+            You land on Home of your current Church with "Este link não está disponível para sua
+            conta. Você continua na sua igreja atual."
+          coverage: harness
+      - when: The link names another of your Churches and you have not chosen a Church yet
+        leaf:
+          id: switch-church.link.auto-select
+          outcome: That Church becomes active without asking and the linked page opens.
+          coverage: harness
+      - when: The link names another of your Churches while you are in a Church
+        branches:
+          - when: Your Churches cannot be loaded
+            leaf:
+              id: switch-church.link.confirm.load-failed
+              outcome: >-
+                "Não foi possível carregar suas igrejas." shows with "Tentar novamente".
+              coverage: harness
+          - when: Your access to either Church changed before the screen loaded
+            leaf:
+              id: switch-church.link.confirm.access-changed
+              outcome: >-
+                You land on Home of your current Church with "Este link não está disponível para sua
+                conta. Você continua na sua igreja atual."
+              coverage: harness
+          - when: You see "Este link é de outra igreja" and tap "Permanecer em {Igreja atual}"
+            leaf:
+              id: switch-church.link.confirm.stay
+              outcome: You land on Home of your current Church.
+              coverage: harness
+          - when: You tap "Trocar para {Outra igreja}" and it works
+            leaf:
+              id: switch-church.link.confirm.switch
+              outcome: >-
+                The app reopens in the other Church, on the linked page when it is a page that Church
+                has (Home, Painel or a list), otherwise on its Home.
+              coverage: harness
+          - when: You tap "Trocar para {Outra igreja}" and the switch fails
+            leaf:
+              id: switch-church.link.confirm.failed
+              outcome: >-
+                You stay on the screen with "Não foi possível trocar de igreja. Tente novamente."
+              coverage: harness
+notes:
+  - >-
+    Church-naming links: the app knows how to handle a link carrying a Church, but no screen,
+    e-mail or notification builds such a link today. Owner to confirm whether to keep these branches
+    in the inventory.
+  - >-
+    switch-church.link.confirm.switch: the same page rule as the menu switch applies, so a link to a
+    single item (one Cycle, one Schedule) lands on the other Church's Home rather than on the item.
+    Owner to confirm this is intended.
+  - >-
+    The #945 E2E test also switches Church through the menu from Home but only checks the Active
+    Church on the server, not where the page lands, so it is not counted for switch-church.menu.same-page.

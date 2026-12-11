@@ -1,0 +1,95 @@
+journey: browse-cycles
+title: Look through the Cycles
+area: planning
+summary: >-
+  A Church admin opens Cycles to see the current and upcoming Cycles, narrow them by name, state
+  or dates, and open one.
+routes: [/app/cycles]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The list cannot load
+        leaf:
+          id: browse-cycles.load-failed
+          outcome: You see "Não foi possível carregar os ciclos." with "Tentar novamente".
+          coverage: harness
+      - when: You keep the default view, "Atuais e futuros"
+        branches:
+          - when: The Church has no Cycle at all
+            leaf:
+              id: browse-cycles.default.none
+              outcome: >-
+                You see "Nenhum ciclo atual ou futuro. Crie o próximo para começar a planejar." and the
+                button to create one.
+              coverage: harness
+          - when: There is no current or upcoming Cycle, only closed ones
+            leaf:
+              id: browse-cycles.default.only-past
+              outcome: >-
+                You see "Só 1 ciclo encerrado corresponde a estes filtros." (or "Só N ciclos
+                encerrados…") with "Ver encerrados", which switches the list to closed Cycles.
+              coverage: harness
+          - when: There are current or upcoming Cycles
+            branches:
+              - when: You are on a computer
+                leaf:
+                  id: browse-cycles.default.filled.computer
+                  outcome: >-
+                    A table lists each Cycle newest first with Nome, Datas, Eventos (e.g. "Nenhum
+                    evento", "3 eventos") and Situação ("Rascunho" or "Enviado", plus "Em andamento"
+                    on the Cycle running today). Clicking the row text does nothing; its "Ver" opens it.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles table view — desktop (US1/US2) › cycles index renders as a table on desktop"
+              - when: You are on a phone
+                leaf:
+                  id: browse-cycles.default.filled.phone
+                  outcome: >-
+                    Each Cycle is a card with its name, days, Event count, state and a "Ver" button.
+                    Name, state and dates filters sit behind a "Período" toggle.
+                  coverage:
+                    spec: tests/scheduling/cycles-table-view.spec.ts
+                    test: "Cycles table view — mobile no-regression (US3) › all three screens keep their card/list layout below the desktop breakpoint"
+              - when: Closed Cycles also exist
+                leaf:
+                  id: browse-cycles.default.filled.past-hidden
+                  outcome: >-
+                    Below the list you see "N ciclos encerrados não aparecem aqui." with "Ver
+                    encerrados". A Draft or Sent Cycle whose last day has passed counts as closed
+                    ("Encerrado") from then on.
+                  coverage: harness
+      - when: You narrow the list by name, Situação (Todos, Rascunhos, Enviados, Encerrados) or dates
+        branches:
+          - when: Some Cycles match
+            leaf:
+              id: browse-cycles.filtered.match
+              outcome: >-
+                Only the matching Cycles show, with "Limpar filtros". The filters stay in the address,
+                so reload and back keep them.
+              coverage: harness
+          - when: Nothing current or upcoming matches, but closed Cycles do
+            leaf:
+              id: browse-cycles.filtered.only-past
+              outcome: >-
+                You see "Só N ciclos encerrados correspondem a estes filtros." with "Ver encerrados".
+              coverage: harness
+          - when: Nothing matches at all
+            leaf:
+              id: browse-cycles.filtered.none
+              outcome: >-
+                You see "Nenhum ciclo corresponde a estes filtros." with "Limpar filtros", which brings
+                back the default view.
+              coverage: harness
+      - when: You choose "Ver" on a Cycle
+        leaf:
+          id: browse-cycles.open
+          outcome: The Cycle opens on its own page (see review-cycle).
+          coverage:
+            spec: tests/scheduling/cycles-table-view.spec.ts
+            test: "Cycles table view — desktop (US1/US2) › cycles index renders as a table on desktop"
+notes:
+  - Refused personas are listed in planning-access.
+  - >-
+    Another Church's Cycles never appear in the list (cross-cutting "DL4-X1 church isolation › a
+    churchB admin never sees churchA cycles..." checks this on a phone).

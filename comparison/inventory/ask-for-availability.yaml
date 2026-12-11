@@ -1,0 +1,149 @@
+journey: ask-for-availability
+title: Ask for availability
+area: schedules
+summary: >-
+  A Ministry leader (or a ChurchAdmin) asks the Ministry's Volunteers for their availability
+  for a prepared Schedule, optionally with a deadline, then follows the answers, moves the
+  deadline and reminds who has not confirmed yet.
+routes:
+  - /app/schedules/$ministryId/$cycleId
+  - /app/schedules/$ministryId/$cycleId/assign
+tree:
+  - when: "You lead no Ministry and are not a ChurchAdmin"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: ask-for-availability.not-a-leader
+      outcome: "There is no way to ask: the Schedule page says “Você não tem acesso a esta página.” and “Montar escala” sends you to the no-access page."
+      coverage: harness
+  - when: "You lead another Ministry, not this one"
+    personas: [ministry-admin]
+    leaf:
+      id: ask-for-availability.other-ministry
+      outcome: "The Schedule page shows a not-found message with no actions."
+      coverage:
+        spec: tests/scheduling/capability-index.spec.ts
+        test: "a Ministry leader sees only their led Ministry workspace"
+  - when: "You lead this Ministry or are a ChurchAdmin"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "Asking, with “Pedir disponibilidade” on the Schedule page"
+        branches:
+          - when: "Availability was already asked, the Schedule is published, or the Cycle has ended"
+            leaf:
+              id: ask-for-availability.ask.not-offered
+              outcome: "There is no “Pedir disponibilidade”; the action row holds only the screen switch."
+              coverage: harness
+          - when: "The preview of the ask cannot load"
+            leaf:
+              id: ask-for-availability.ask.preview-failed
+              outcome: "The button stays off and a message says “Não foi possível carregar a prévia do pedido. Tente novamente.” with a retry button."
+              coverage: harness
+          - when: "The Ministry serves no time block (no Shift to ask about)"
+            leaf:
+              id: ask-for-availability.ask.nothing-served
+              outcome: "The button reads as unavailable and the page says “Não há nenhum Turno ativo neste Ciclo, então não há o que perguntar.”"
+              coverage: harness
+          - when: "A served Shift has no people needed (flagged)"
+            leaf:
+              id: ask-for-availability.ask.flagged
+              outcome: "The button stays off; the page says “Defina a quantidade de pessoas nos turnos sinalizados antes de pedir disponibilidade.” and lists each flagged time block by its day and time, each opening that block's editor."
+              coverage: harness
+          - when: "You open the ask"
+            branches:
+              - when: "No Volunteer holds a Role the Shifts need"
+                leaf:
+                  id: ask-for-availability.ask.nobody-eligible
+                  outcome: "The dialog says “Nenhum Voluntário tem as Funções necessárias para estes Turnos.” and its “Pedir disponibilidade” stays off."
+                  coverage: harness
+              - when: "You press “Cancelar”"
+                leaf:
+                  id: ask-for-availability.ask.cancel
+                  outcome: "The dialog closes and nothing is sent."
+                  coverage: harness
+              - when: "Some needed Role is held by nobody, and you ask anyway"
+                leaf:
+                  id: ask-for-availability.ask.role-without-holders
+                  outcome: "Before asking, the dialog warns “Ninguém tem a Função X, necessária em N Turnos.” with links to Pessoas and Convites; the ask goes out to those who do hold a needed Role."
+                  coverage: harness
+              - when: "You pick a deadline (“Prazo (opcional)”) and ask"
+                leaf:
+                  id: ask-for-availability.ask.with-deadline
+                  outcome: "The dialog shows how many Volunteers, Shifts and Events it covers; after asking, “Disponibilidade solicitada.”, the stage becomes Disponibilidade solicitada, the Ask button goes away, each Volunteer holding a needed Role gets an availability notice, and Montar escala's Respostas meter shows 0 of N with “até dd/mm”."
+                  coverage:
+                    spec: tests/scheduling/j6-leader-availability.spec.ts
+                    test: "J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)"
+              - when: "You ask without a deadline"
+                leaf:
+                  id: ask-for-availability.ask.without-deadline
+                  outcome: "Same as with a deadline, but Volunteers see no deadline and the Respostas meter shows only the count."
+                  coverage: harness
+              - when: "Something changed meanwhile (it was already asked elsewhere, a Shift became flagged, nobody holds a needed Role any more, the Cycle ended)"
+                leaf:
+                  id: ask-for-availability.ask.refused
+                  outcome: "The ask is refused with a message in the dialog (flagged time blocks listed as links), and the page refreshes to the current state."
+                  coverage: harness
+      - when: "Following the answers on Montar escala"
+        branches:
+          - when: "Availability has not been asked yet"
+            leaf:
+              id: ask-for-availability.answers.not-asked
+              outcome: "The Respostas meter is dashed and says “não pedida”, with an info button explaining it; there is no “Ver respostas” or “Lembrar”."
+              coverage: harness
+          - when: "You press “Ver respostas”"
+            leaf:
+              id: ask-for-availability.answers.view
+              outcome: "A panel lists the asked Volunteers grouped as Pendentes, Disponíveis and Disponíveis parcialmente, with a name search."
+              coverage:
+                spec: tests/scheduling/j6-leader-availability.spec.ts
+                test: "J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)"
+      - when: "Changing the deadline (“Editar prazo” in Ver respostas)"
+        branches:
+          - when: "The Schedule is still asking or being assigned, and you set, move or clear the deadline"
+            leaf:
+              id: ask-for-availability.deadline.change
+              outcome: "The new deadline (or “Sem prazo”) is saved; “Alterar o prazo não envia notificações.” Once it passes with people still pending, it shows “Prazo vencido” and the meter “venceu dd/mm”."
+              coverage: harness
+          - when: "Saving the deadline fails"
+            leaf:
+              id: ask-for-availability.deadline.failed
+              outcome: "The panel says “Não foi possível salvar o prazo. Tente novamente.”"
+              coverage: harness
+          - when: "The Schedule is published or the Cycle has ended"
+            leaf:
+              id: ask-for-availability.deadline.read-only
+              outcome: "The deadline is shown but there is no “Editar prazo”."
+              coverage: harness
+      - when: "Reminding who has not confirmed (“Lembrar”)"
+        branches:
+          - when: "The Cycle has ended, or nobody it would reach is left (everyone confirmed, or after publishing nobody pending could fill an open spot)"
+            leaf:
+              id: ask-for-availability.remind.not-offered
+              outcome: "There is no “Lembrar” button."
+              coverage: harness
+          - when: "Before publishing, some Volunteers have not confirmed, and you press “Lembrar (N)”"
+            leaf:
+              id: ask-for-availability.remind.before-publish
+              outcome: "Each not-confirmed Volunteer gets a reminder (anyone who became eligible since gets the availability notice instead); the button becomes “Lembrar às HH:MM”, unavailable until then, and stays so after a reload."
+              coverage:
+                spec: tests/scheduling/j6-leader-availability.spec.ts
+                test: "J6: leader prepares, asks with a Deadline and reminds pending Volunteers (desktop)"
+          - when: "After publishing, some not-confirmed Volunteers could still fill an unfilled spot, and you press “Lembrar (N)”"
+            leaf:
+              id: ask-for-availability.remind.after-publish
+              outcome: "Only those Volunteers are reminded, for Shifts not started that still have an unfilled spot; no new availability sheet opens. The cooldown starts as before."
+              coverage: harness
+          - when: "You try again before the cooldown ends"
+            leaf:
+              id: ask-for-availability.remind.cooldown
+              outcome: "Nothing is sent; the button says “Lembrar às HH:MM” and “Lembrete enviado · próximo a partir de HH:MM”."
+              coverage: harness
+          - when: "Sending the reminders fails"
+            leaf:
+              id: ask-for-availability.remind.failed
+              outcome: "A message says “Não foi possível enviar os lembretes. Tente novamente.”"
+              coverage: harness
+notes:
+  - "After asking, the Schedule page no longer shows answers or the deadline: both live on Montar escala (Respostas meter and Ver respostas)."
+  - "If everyone asked later leaves the Ministry, the meter says “ninguém consultado” and Ver respostas / Lembrar disappear; not listed as its own leaf."
+  - "There is no re-ask: a second ask is refused; Volunteers who become eligible later get their sheet automatically or with the next Lembrar."
+  - "Any calendar day can be picked as deadline, including a past one; the server does not refuse it. Confirm this is intended."

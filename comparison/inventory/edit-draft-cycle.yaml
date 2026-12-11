@@ -1,0 +1,95 @@
+journey: edit-draft-cycle
+title: Rename, re-date or delete a Draft Cycle
+area: planning
+summary: >-
+  A Church admin fixes a Draft Cycle's name or days, or throws the whole Draft away with its
+  Events, before it is sent.
+routes: [/app/cycles/$cycleId, /app/cycles]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Cycle is Sent or closed
+        leaf:
+          id: edit-draft-cycle.not-draft
+          outcome: '"Editar ciclo" and "Excluir rascunho" are not offered.'
+          coverage: harness
+      - when: The Cycle is a Draft and you choose "Editar ciclo"
+        branches:
+          - when: The new name or days keep every Event's start inside and overlap no other Cycle
+            leaf:
+              id: edit-draft-cycle.edit.saved
+              outcome: >-
+                "Ciclo atualizado"; the page header shows the new name and period. Events are never moved.
+              coverage: harness
+          - when: The new days overlap another Cycle
+            leaf:
+              id: edit-draft-cycle.edit.overlap
+              outcome: >-
+                The dialog stays open with "Este ciclo se sobrepõe a um ciclo existente. Conflita com
+                {nome} (…)." Nothing changes.
+              coverage: harness
+          - when: The new days would leave an Event starting outside the Cycle
+            leaf:
+              id: edit-draft-cycle.edit.event-outside
+              outcome: >-
+                The dialog stays open with "O evento deve começar em um dia dentro do ciclo…" and "Eventos
+                que começariam fora destas datas:" listing each Event and its time. Nothing changes.
+              coverage: harness
+          - when: The end day is before the start, the name is too long or blank
+            leaf:
+              id: edit-draft-cycle.edit.invalid
+              outcome: >-
+                The same messages as in New cycle ("A data de término não pode ser anterior…", "Use no
+                máximo 255 caracteres.") and "Salvar alterações" stays disabled.
+              coverage: harness
+          - when: The Cycle was sent or closed meanwhile (another tab or admin)
+            leaf:
+              id: edit-draft-cycle.edit.no-longer-draft
+              outcome: >-
+                "Esta mudança não é permitida no estado atual." The page refreshes to the Cycle's real
+                state and the Draft buttons disappear.
+              coverage: harness
+          - when: The connection fails
+            leaf:
+              id: edit-draft-cycle.edit.failed
+              outcome: The dialog stays open with your entries and "Algo deu errado. Tente novamente."
+              coverage: harness
+          - when: You cancel
+            leaf:
+              id: edit-draft-cycle.edit.cancelled
+              outcome: Nothing changes.
+              coverage: harness
+      - when: The Cycle is a Draft and you choose "Excluir rascunho"
+        branches:
+          - when: You confirm "Excluir ciclo"
+            leaf:
+              id: edit-draft-cycle.delete.confirmed
+              outcome: >-
+                The confirmation first said "Este ciclo não tem eventos." or "N eventos serão excluídos,
+                com seus blocos de horário e a participação dos ministérios." After confirming: "Ciclo
+                excluído" and you are back on the Cycles list. Event templates, Usual setup and Ministries
+                stay; nobody is notified.
+              coverage: harness
+          - when: You choose "Manter rascunho"
+            leaf:
+              id: edit-draft-cycle.delete.kept
+              outcome: Nothing is deleted.
+              coverage: harness
+          - when: The Cycle was sent or closed meanwhile
+            leaf:
+              id: edit-draft-cycle.delete.no-longer-draft
+              outcome: >-
+                "Esta mudança não é permitida no estado atual." in the dialog; the page refreshes to the
+                real state. Nothing is deleted.
+              coverage: harness
+          - when: The connection fails
+            leaf:
+              id: edit-draft-cycle.delete.failed
+              outcome: >-
+                "Não foi possível excluir o ciclo. Nada foi alterado. Tente novamente." The dialog stays
+                open to retry.
+              coverage: harness
+notes:
+  - Refused personas are listed in planning-access.
+  - No E2E test edits or deletes a Cycle through the screen today.

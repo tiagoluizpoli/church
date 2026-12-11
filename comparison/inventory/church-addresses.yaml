@@ -1,0 +1,150 @@
+journey: church-addresses
+title: Keep the Church's addresses
+area: church
+summary: >-
+  A Church admin adds, edits, orders and removes Church Addresses, picks the Main Address
+  and decides which addresses visitors see. Addresses are found by CEP, by Google search
+  when the app has it, or typed by hand. Changes wait in the save bar until “Salvar alterações”.
+routes: [/app/church-identity]
+tree:
+  - when: "You are a Church admin on Identidade da igreja, section “Endereço”"
+    personas: [church-owner, church-admin]
+    branches:
+      - when: "The Church has no address yet"
+        leaf:
+          id: church-addresses.empty
+          outcome: "“Nenhum endereço ainda. O primeiro que você adicionar será o endereço principal.” and “Adicionar endereço”."
+          coverage: harness
+      - when: "You press “Adicionar endereço” and search in “Novo endereço”"
+        branches:
+          - when: "You type a CEP with 8 digits"
+            branches:
+              - when: "The CEP is found"
+                leaf:
+                  id: church-addresses.search.cep-found
+                  outcome: "Street, bairro, city and UF are filled with “Endereço preenchido pelo CEP. Confira os campos antes de confirmar.”; you add number and complement (and, when the map is on, a suggested pin)."
+                  coverage: harness
+              - when: "The CEP does not exist"
+                leaf:
+                  id: church-addresses.search.cep-not-found
+                  outcome: "“CEP não encontrado. Preencha o endereço manualmente.”"
+                  coverage: harness
+              - when: "The CEP services cannot be reached"
+                leaf:
+                  id: church-addresses.search.cep-failed
+                  outcome: "“Não foi possível consultar o CEP agora. Preencha o endereço manualmente.”"
+                  coverage: harness
+          - when: "You type part of a CEP and press Enter"
+            leaf:
+              id: church-addresses.search.cep-incomplete
+              outcome: "“Digite um CEP com 8 números.”"
+              coverage: harness
+          - when: "The app has Google search, and you type a street or place name"
+            branches:
+              - when: "You pick one of the suggestions"
+                leaf:
+                  id: church-addresses.search.maps-picked
+                  outcome: "The fields and a pin “Sugerido pelo resultado do Google” are filled; you confirm the number and complement."
+                  coverage: harness
+              - when: "Nothing matches"
+                leaf:
+                  id: church-addresses.search.maps-none
+                  outcome: "“Nada encontrado. Confira o que digitou ou adicione o endereço manualmente.”"
+                  coverage: harness
+              - when: "Google search or the map does not load"
+                leaf:
+                  id: church-addresses.search.maps-failed
+                  outcome: "“A busca e o mapa do Google não carregaram. Use o CEP ou preencha o endereço.”"
+                  coverage: harness
+          - when: "The app has no Google search, and you type something that is not a CEP"
+            leaf:
+              id: church-addresses.search.cep-only
+              outcome: "“Digite o CEP com 8 números ou adicione o endereço manualmente.”"
+              coverage: harness
+          - when: "You press “Adicionar endereço manualmente”"
+            leaf:
+              id: church-addresses.search.manual
+              outcome: "The empty fields open; “Adicionar” stays off until street, number (or “Sem número”), bairro, city and UF are filled."
+              coverage: harness
+          - when: "You press “Cancelar”"
+            leaf:
+              id: church-addresses.add.cancelled
+              outcome: "Nothing is added."
+              coverage: harness
+      - when: "You complete the fields, press “Adicionar” and save"
+        branches:
+          - when: "It is the Church's first address"
+            leaf:
+              id: church-addresses.add.first-main
+              outcome: "“Configurações salvas”; it becomes the Main Address (“Principal”), public unless you turned “Público” off."
+              coverage: harness
+          - when: "The Church already has addresses"
+            leaf:
+              id: church-addresses.add.another
+              outcome: "“Configurações salvas”; it is added at the end, not main."
+              coverage: harness
+      - when: "You edit an address (pencil), change fields or the map pin (“Confirmar pino”, drag, “Remover pino”), press “Aplicar” and save"
+        leaf:
+          id: church-addresses.edited
+          outcome: "The address is updated; a Google match is dropped when street, number or city no longer match what was picked."
+          coverage: harness
+      - when: "You turn “Público” on or off for an address and save"
+        branches:
+          - when: "Public"
+            leaf:
+              id: church-addresses.made-public
+              outcome: "It shows on the public page under “Endereço” with directions."
+              coverage: harness
+          - when: "Private"
+            leaf:
+              id: church-addresses.made-private
+              outcome: "It counts under “Só admins” and leaves the public page; for the Main Address the public page still shows its bairro and city/UF under the Church name."
+              coverage: harness
+      - when: "You press “Tornar principal” on another address and save"
+        leaf:
+          id: church-addresses.main-changed
+          outcome: "That address becomes the Main Address; it leads the public list and holds the map there when public."
+          coverage: harness
+      - when: "You move an address up or down and save"
+        leaf:
+          id: church-addresses.reordered
+          outcome: "The new order is kept."
+          coverage: harness
+      - when: "You delete an address"
+        branches:
+          - when: "It is the Main Address and other addresses exist"
+            leaf:
+              id: church-addresses.delete.main-blocked
+              outcome: "Delete is off with “Escolha outro endereço como principal antes de excluir este.”"
+              coverage: harness
+          - when: "No Event Template or upcoming Event uses it (or it was never saved)"
+            leaf:
+              id: church-addresses.delete.unused
+              outcome: "It leaves the list at once and is deleted on save."
+              coverage: harness
+          - when: "Event Templates or upcoming Events use it"
+            branches:
+              - when: "You pick what replaces it (Main Address by default, another address or “Sem local”) and press “Excluir e substituir”, then save"
+                leaf:
+                  id: church-addresses.delete.replaced
+                  outcome: "“Excluir {name}?” listed the templates and Events using it; after saving the address is gone and those templates and Events point to the replacement."
+                  coverage: harness
+              - when: "You press “Cancelar”"
+                leaf:
+                  id: church-addresses.delete.in-use-cancelled
+                  outcome: "The address stays."
+                  coverage: harness
+          - when: "The app cannot tell where it is used"
+            leaf:
+              id: church-addresses.delete.usage-failed
+              outcome: "“Não foi possível ver onde este endereço é usado. Tente de novo.”; the address stays."
+              coverage: harness
+      - when: "You save and the server refuses an address field (required, too long, UF, CEP not 8 digits, pin)"
+        leaf:
+          id: church-addresses.save.refused
+          outcome: "Nothing is saved; the row shows “1 erro neste endereço” (or more) and the edit dialog shows the messages on the fields."
+          coverage: harness
+notes:
+  - "The server can also refuse “Este endereço é usado em modelos ou em eventos públicos futuros. Escolha um substituto antes de excluí-lo.” when an address gets used between the delete and the save, and “Escolha outro endereço como principal antes de excluir o principal.” / “Só um endereço pode ser o principal.”; the screen prevents these itself, so they are not leaves. Confirm."
+  - "Started Event time blocks keep their old place; only templates and blocks not yet started are listed and replaced."
+  - "Google search and the map show only when the deployment has a Google Maps key; without it the search is CEP-only and there is no pin."

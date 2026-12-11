@@ -1,0 +1,255 @@
+journey: browse-schedules
+title: Browse the Schedules list
+area: schedules
+summary: >-
+  A ChurchAdmin or a Ministry leader opens "Escalas dos ministérios" to see one row per
+  Ministry and sent Cycle with its stage, filter the list, and open either screen of a
+  Schedule ("Horários" or "Montar escala").
+routes: [/app/schedules]
+tree:
+  - when: You are not signed in
+    personas: [signed-out]
+    leaf:
+      id: browse-schedules.signed-out
+      outcome: You are sent to the sign-in page, which brings you back to the list afterwards.
+      coverage: harness
+  - when: You are signed in but belong to no Church
+    personas: [no-church]
+    leaf:
+      id: browse-schedules.no-church
+      outcome: >-
+        You are sent to "Sem acesso à Igreja" and never see the list.
+      coverage: harness
+  - when: You are a Volunteer or plain Church Member, leading no Ministry
+    personas: [volunteer, leader, member]
+    branches:
+      - when: You look at the side menu
+        leaf:
+          id: browse-schedules.non-leader.no-menu-entry
+          outcome: >-
+            "Escalas dos ministérios" is not in the menu (you see "Minha escala" and
+            "Disponibilidade" instead when you are a Volunteer).
+          coverage: harness
+      - when: You open /app/schedules by its address
+        leaf:
+          id: browse-schedules.non-leader.refused
+          outcome: >-
+            The page stays at the address but shows only "Você não tem acesso a esta página.";
+            no Schedule, filter or count is shown.
+          coverage:
+            spec: tests/scheduling/planning-role-guard-matrix.spec.ts
+            test: "Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder"
+  - when: You are a ChurchAdmin or lead at least one Ministry
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: No Cycle has been sent to your Ministries yet
+        leaf:
+          id: browse-schedules.empty
+          outcome: >-
+            The stage counts all read 0 and the page says "Nenhum Ciclo enviado aos seus
+            Ministérios ainda."
+          coverage: harness
+      - when: The list cannot be loaded
+        leaf:
+          id: browse-schedules.load-error
+          outcome: >-
+            A message says the Schedules could not be loaded, with "Tentar novamente" to load
+            them again.
+          coverage: harness
+      - when: Schedules exist for sent Cycles
+        branches:
+          - when: You are a ChurchAdmin
+            personas: [church-owner, church-admin]
+            branches:
+              - when: You open the list
+                leaf:
+                  id: browse-schedules.admin.every-ministry
+                  outcome: >-
+                    You see one row per active Ministry and sent Cycle ("Kids · Outubro 2026"),
+                    with the counts "A preparar", "Consultando", "Escalando" and "Publicadas"
+                    over the current Schedules, and the "Ministério" filter listing every
+                    active Ministry.
+                  coverage: harness
+              - when: You choose "Horários" on a row
+                leaf:
+                  id: browse-schedules.admin.open-prepare
+                  outcome: The Schedule opens on its time blocks (Horários) for that Ministry and Cycle.
+                  coverage:
+                    spec: tests/scheduling/us2-leader-prepare.spec.ts
+                    test: leader prepares one Time block and sees its saved Schedule summary
+              - when: You choose "Montar escala" on a row
+                leaf:
+                  id: browse-schedules.admin.open-assign
+                  outcome: The Schedule opens on its assignment board for that Ministry and Cycle.
+                  coverage:
+                    spec: tests/scheduling/us4-schedule-publish.spec.ts
+                    test: DL4-US4 leader applies a proposal over realistic availability, publishes below full, volunteer sees published slice, sibling ministry stays unpublished
+          - when: You lead one Ministry only
+            personas: [ministry-admin]
+            branches:
+              - when: You open the list
+                leaf:
+                  id: browse-schedules.leader.one-ministry
+                  outcome: >-
+                    Only your Ministry's Schedules are listed; rows of Ministries you do not lead
+                    never appear, and the "Ministério" filter is not shown.
+                  coverage:
+                    spec: tests/scheduling/capability-index.spec.ts
+                    test: a Ministry leader sees only their led Ministry workspace
+              - when: You choose "Horários" on your row
+                leaf:
+                  id: browse-schedules.leader.open-prepare
+                  outcome: >-
+                    Your Schedule opens on its time blocks; the menu shows "Escalas dos
+                    ministérios" but not Ciclos or Modelos de evento.
+                  coverage:
+                    spec: tests/scheduling/capability-index.spec.ts
+                    test: a Ministry leader sees only their led Ministry workspace
+              - when: You choose "Montar escala" on your row
+                leaf:
+                  id: browse-schedules.leader.open-assign
+                  outcome: Your Schedule opens on its assignment board.
+                  coverage: harness
+          - when: You lead several Ministries
+            personas: [ministry-admin]
+            leaf:
+              id: browse-schedules.leader.several-ministries
+              outcome: >-
+                Rows of every Ministry you lead are listed, and the "Ministério" filter lists
+                just those Ministries.
+              coverage: harness
+      - when: You read a row's status
+        personas: [church-owner, church-admin, ministry-admin]
+        branches:
+          - when: The Ministry opted into no time block of the Cycle
+            leaf:
+              id: browse-schedules.row.not-serving
+              outcome: The row reads "Não serve neste Ciclo" and is listed after the others.
+              coverage: harness
+          - when: The Schedule is still being prepared
+            leaf:
+              id: browse-schedules.row.to-prepare
+              outcome: The row reads "A preparar".
+              coverage: harness
+          - when: Availability has been asked
+            leaf:
+              id: browse-schedules.row.asking
+              outcome: >-
+                The row reads "Consultando (N/M confirmados)", counting confirmed availability
+                checks against those asked.
+              coverage: harness
+          - when: Assignments are being made
+            leaf:
+              id: browse-schedules.row.assigning
+              outcome: The row reads "Escalando".
+              coverage: harness
+          - when: The Schedule is published with nothing left to send
+            leaf:
+              id: browse-schedules.row.published
+              outcome: The row reads "Publicada".
+              coverage: harness
+          - when: The Schedule is published and changed since Volunteers were last told
+            leaf:
+              id: browse-schedules.row.published-unsent
+              outcome: The row reads "Publicada · N alterações não enviadas".
+              coverage: harness
+          - when: A published Schedule has open Swap requests
+            leaf:
+              id: browse-schedules.row.published-swap-requests
+              outcome: >-
+                The row adds "· 1 pedido de troca" (or "· N pedidos de troca") to its status.
+              coverage: harness
+          - when: Volunteers marked themselves unavailable after being assigned
+            leaf:
+              id: browse-schedules.row.late-marks
+              outcome: >-
+                A badge "N indisponibilidades após a escala" shows before the stage.
+              coverage: harness
+      - when: You filter the list
+        personas: [church-owner, church-admin, ministry-admin]
+        branches:
+          - when: You search by Ministry or Cycle name, pick a Ministry or a "Situação"
+            leaf:
+              id: browse-schedules.filter.match
+              outcome: >-
+                Only matching rows stay; the stage counts keep showing every current Schedule.
+              coverage: harness
+          - when: You pick "Precisa de atenção"
+            leaf:
+              id: browse-schedules.filter.attention
+              outcome: >-
+                Only current Schedules waiting on you stay: not yet published ones that serve,
+                and published ones with an open Swap request.
+              coverage: harness
+          - when: You switch "Período" to "Passados" or "Todos"
+            leaf:
+              id: browse-schedules.filter.past
+              outcome: >-
+                Schedules of past Cycles appear (after the current ones when "Todos").
+              coverage: harness
+          - when: Nothing matches your search, Ministry or status
+            leaf:
+              id: browse-schedules.filter.no-match
+              outcome: >-
+                The page says "Nenhuma escala corresponde aos filtros." with "Limpar filtros",
+                which brings back every Schedule of the chosen period.
+              coverage: harness
+          - when: You only switched the period and it has no Schedules
+            leaf:
+              id: browse-schedules.filter.empty-period
+              outcome: >-
+                The page says "Nenhuma escala corresponde aos filtros." without "Limpar filtros".
+              coverage: harness
+      - when: There are more Schedules than one page holds
+        personas: [church-owner, church-admin, ministry-admin]
+        branches:
+          - when: You choose "Carregar mais"
+            leaf:
+              id: browse-schedules.load-more
+              outcome: The next Schedules are added below the ones already shown.
+              coverage: harness
+          - when: Loading more fails
+            leaf:
+              id: browse-schedules.load-more-error
+              outcome: >-
+                The rows already shown stay, with a message and "Tentar novamente" under them.
+              coverage: harness
+  - when: You open a Cycle-ready notice that names several of your Ministries
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: You still lead some of the Ministries it names
+        leaf:
+          id: browse-schedules.picker.choose
+          outcome: >-
+            "Escolha um ministério para preparar" lists those Ministries; choosing one opens its
+            Schedule for that Cycle.
+          coverage: harness
+      - when: You no longer lead any of them
+        leaf:
+          id: browse-schedules.picker.none-left
+          outcome: The page says "Você não lidera mais nenhum destes ministérios."
+          coverage: harness
+      - when: You lead no Ministry in this Church any more
+        personas: [ministry-admin]
+        leaf:
+          id: browse-schedules.picker.forbidden
+          outcome: The page says "Você não lidera nenhum ministério nesta igreja."
+          coverage: harness
+      - when: Your Ministries cannot be loaded
+        leaf:
+          id: browse-schedules.picker.load-error
+          outcome: >-
+            A message says your Ministries could not be loaded, with "Tentar novamente".
+          coverage: harness
+notes:
+  - >-
+    A Volunteer or plain member at /app/schedules is not redirected: the page frame renders and
+    shows "Você não tem acesso a esta página." in place of the list. The cited guard-matrix test
+    checks only that no Schedule data shows and the address stays; it does not assert the
+    message text.
+  - >-
+    The "Ministério" filter shows for a ChurchAdmin, or for a leader whose list offers more than
+    one Ministry; a single-Ministry leader never sees it.
+  - >-
+    The picker's "lead no Ministry" leaf depends on the Ministry list answering "no access" for
+    someone who stopped leading; a ChurchAdmin always gets every named active Ministry.

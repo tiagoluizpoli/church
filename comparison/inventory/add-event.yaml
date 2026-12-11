@@ -1,0 +1,108 @@
+journey: add-event
+title: Add an Event to a Cycle
+area: planning
+summary: >-
+  A Church admin adds a one-off Event (a retreat, a special service) to a Draft or Sent Cycle on its
+  "Novo evento" page, with the time blocks Ministries will prepare.
+routes: [/app/cycles/$cycleId, /app/cycles/$cycleId/events/new]
+tree:
+  - when: You are a Church admin
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Cycle is closed (only reachable by address)
+        leaf:
+          id: add-event.past-cycle
+          outcome: >-
+            "Não é possível adicionar eventos a um ciclo passado." with "Voltar ao ciclo".
+          coverage: harness
+      - when: >-
+          The Cycle is a Draft or Sent and you choose "Adicionar evento" (the form starts on the Cycle's
+          first day, 19:00–21:00 in the Church Timezone, with one time block that follows the Event
+          until you edit it)
+        branches:
+          - when: You choose "Cancelar"
+            leaf:
+              id: add-event.cancelled
+              outcome: You are back on the Cycle and nothing is saved.
+              coverage:
+                spec: tests/scheduling/single-create-event-ui.spec.ts
+                test: "a Draft Cycle has exactly one create-Event entry: its nested New Event page"
+          - when: The form is valid and you choose "Salvar evento"
+            branches:
+              - when: The Cycle is a Draft
+                branches:
+                  - when: Your device is in the Church Timezone
+                    leaf:
+                      id: add-event.saved.draft
+                      outcome: >-
+                        "Evento adicionado ao ciclo." You are back on the Cycle with the new Event shown
+                        and opened. It stays a Draft Event and nobody is told.
+                      coverage:
+                        spec: tests/scheduling/us1-admin-plan.spec.ts
+                        test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+                  - when: Your device is set to another time zone
+                    leaf:
+                      id: add-event.saved.draft.other-timezone
+                      outcome: The Event lands on the day and times you picked in the Church Timezone.
+                      coverage:
+                        spec: tests/scheduling/single-create-event-ui.spec.ts
+                        test: "the New Event page stores church-local Instants (#149) › the saved Event appears on the picked CalendarDay in the Church Timezone"
+              - when: The Cycle is Sent (also when it was sent while you were filling the form)
+                leaf:
+                  id: add-event.saved.sent
+                  outcome: >-
+                    "Evento adicionado ao ciclo." The Event is scheduled at once. Leaders of the Ministries
+                    taking part get an "Event added" notice (the Church admins, when a Ministry has no
+                    leader), and Ministries can prepare it.
+                  coverage: harness
+              - when: The Cycle closed while you were filling the form
+                leaf:
+                  id: add-event.saved.cycle-closed
+                  outcome: >-
+                    "Esta mudança não é permitida no estado atual." The page reloads and shows "Não é
+                    possível adicionar eventos a um ciclo passado."
+                  coverage: harness
+          - when: The title or a time block's label is blank
+            leaf:
+              id: add-event.invalid.blank
+              outcome: '"Salvar evento" stays disabled.'
+              coverage: harness
+          - when: An end is not after its start (the Event or a time block)
+            leaf:
+              id: add-event.invalid.end-before-start
+              outcome: '"O término deve ser depois do início." beside it; Save stays disabled.'
+              coverage: harness
+          - when: The Event starts on a day outside the Cycle
+            leaf:
+              id: add-event.invalid.outside-cycle
+              outcome: >-
+                "O evento deve começar em um dia dentro do ciclo. Ele pode terminar depois do último dia
+                do ciclo." Save stays disabled.
+              coverage: harness
+          - when: A time block runs outside the Event's start and end
+            leaf:
+              id: add-event.invalid.block-outside-event
+              outcome: '"Este horário deve ficar dentro do início e do término do evento." beside the block.'
+              coverage: harness
+          - when: Two time blocks share a label
+            leaf:
+              id: add-event.invalid.duplicate-labels
+              outcome: '"Dois horários deste evento têm o mesmo rótulo. Dê a cada um rótulo único."'
+              coverage: harness
+          - when: The save is refused for another reason (e.g. a chosen place is no longer a Church address) or the connection fails
+            leaf:
+              id: add-event.refused
+              outcome: >-
+                The message shows beside the field it concerns (e.g. "O local precisa ser um dos endereços
+                desta igreja.") or for the whole form ("Algo deu errado. Tente novamente."). Everything you
+                typed is kept.
+              coverage: harness
+notes:
+  - Refused personas and a foreign Cycle id are listed in planning-access.
+  - >-
+    Extra time blocks ("Adicionar horário"), each with "Público" and a place (a Church address, free
+    text or none), can be added before saving. "Remover horário N" only shows while there are two or
+    more, so an Event can never be saved without a time block.
+  - >-
+    A Draft page left open while another admin sends the Cycle saves the Event as already scheduled and
+    notifies leaders. Is that intended?

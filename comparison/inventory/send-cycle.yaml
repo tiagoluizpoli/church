@@ -1,0 +1,96 @@
+journey: send-cycle
+title: Send a Cycle to the Ministries
+area: planning
+summary: >-
+  When a Draft Cycle is ready, a Church admin sends it with "Enviar aos ministérios": its Events
+  become scheduled and every Ministry leader is told to start preparing.
+routes: [/app/cycles/$cycleId]
+tree:
+  - when: You are a Church admin on a Draft Cycle
+    personas: [church-owner, church-admin]
+    branches:
+      - when: The Cycle has no Events
+        leaf:
+          id: send-cycle.empty
+          outcome: >-
+            "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes de enviar
+            este ciclo."
+          coverage: harness
+      - when: You choose "Enviar aos ministérios"
+        branches:
+          - when: The counts cannot load (connection problem)
+            leaf:
+              id: send-cycle.summary-failed
+              outcome: >-
+                "Não foi possível carregar o que será enviado." with "Tentar novamente"; the send button
+                stays disabled.
+              coverage: harness
+          - when: Some saved Events break the Event rules
+            leaf:
+              id: send-cycle.invalid-events
+              outcome: >-
+                "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles.
+                Nothing is sent.
+              coverage: harness
+          - when: The Cycle was already sent or closed elsewhere
+            leaf:
+              id: send-cycle.no-longer-draft
+              outcome: >-
+                "Esta mudança não é permitida no estado atual." and the page refreshes to the real state.
+              coverage: harness
+          - when: >-
+              The dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos
+              serão agendados." and how many Ministries the Usual setup pre-fills
+            branches:
+              - when: You choose "Cancelar"
+                leaf:
+                  id: send-cycle.cancelled
+                  outcome: The dialog closes and the Cycle stays a Draft.
+                  coverage: harness
+              - when: You confirm and the Church has Ministry leaders
+                leaf:
+                  id: send-cycle.sent
+                  outcome: >-
+                    "Ciclo enviado aos ministérios". The Cycle reads "Enviado" and becomes read-only; its
+                    Events are scheduled; staffing is pre-filled from each Ministry's Usual setup; each
+                    leader of an active Ministry gets a "Cycle ready" notice that opens that Ministry's
+                    Schedule for the Cycle.
+                  coverage:
+                    spec: tests/scheduling/us1-admin-plan.spec.ts
+                    test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+              - when: You confirm and no Ministry has a leader
+                leaf:
+                  id: send-cycle.sent.no-leaders
+                  outcome: The Cycle is sent all the same; nobody is notified (no fallback to admins).
+                  coverage: harness
+              - when: The Draft already holds staffing from an earlier preparation
+                leaf:
+                  id: send-cycle.has-staffing
+                  outcome: >-
+                    "Este ciclo já tem turnos e pessoas necessárias de uma preparação anterior… nada foi
+                    alterado." The Cycle stays a Draft.
+                  coverage: harness
+              - when: The connection fails
+                leaf:
+                  id: send-cycle.network-failure
+                  outcome: >-
+                    "Não foi possível enviar o ciclo. Tente novamente." The dialog stays open to retry and
+                    the Cycle is still a Draft.
+                  coverage:
+                    spec: tests/scheduling/cross-cutting.spec.ts
+                    test: "DL4-X2 network failure on send › a network failure on send shows an error and leaves the cycle in draft"
+              - when: Another send of the same Cycle went through first (second tab, second admin)
+                leaf:
+                  id: send-cycle.double
+                  outcome: >-
+                    Only one send happens. The later one is refused with "Esta mudança não é permitida no
+                    estado atual." and the page refreshes to "Enviado".
+                  coverage:
+                    spec: tests/scheduling/cross-cutting.spec.ts
+                    test: "DL4-X3 double-submit has no duplicate side effect › two concurrent send requests for the same cycle produce exactly one success"
+notes:
+  - Refused personas are listed in planning-access. Sent and closed Cycles show no send button.
+  - >-
+    send-cycle.double: the X3 test fires the two sends at the server directly, not through the dialog.
+    It proves exactly one send happens but not the message the second tab shows.
+  - A double click in one dialog cannot send twice; the button is disabled while sending.

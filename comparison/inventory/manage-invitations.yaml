@@ -1,0 +1,191 @@
+journey: manage-invitations
+title: Follow up on invitations
+area: people
+summary: >-
+  A Church admin or a Ministry leader opens Pessoas → Convites to see the invitations
+  still on the way in, opens one, and resends or revokes it where allowed.
+routes: [/app/people/invitations, /app/people/invitations_/$invitationKind/$invitationId]
+tree:
+  - when: "You are signed out and open Convites or an invitation"
+    personas: [signed-out]
+    leaf:
+      id: manage-invitations.signed-out
+      outcome: "You are sent to sign in, and after signing in you come back to that page."
+      coverage: harness
+  - when: "You are signed in but belong to no Church"
+    personas: [no-church]
+    leaf:
+      id: manage-invitations.no-church
+      outcome: "You are sent to the page that says you have no access to any Church."
+      coverage: harness
+  - when: "You are a Volunteer or a plain Church Member"
+    personas: [volunteer, leader, member]
+    leaf:
+      id: manage-invitations.no-access
+      outcome: "The page shows “Você não tem acesso a esta página.”"
+      coverage: harness
+  - when: "You are a Church admin or a Ministry leader on the Convites list"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The list cannot be loaded"
+        leaf:
+          id: manage-invitations.list.load-failed
+          outcome: "“Não foi possível carregar os convites.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "Nothing is waiting and no filter is set"
+        branches:
+          - when: "You are a Church admin"
+            personas: [church-owner, church-admin]
+            leaf:
+              id: manage-invitations.list.admin-empty
+              outcome: "“Nenhum convite pendente. Convites oferecem acesso à igreja ou a um ministério.” shows; Pendentes and Expirados count 0."
+              coverage: harness
+          - when: "You are a Ministry leader (for example, after everyone you invited joined)"
+            personas: [ministry-admin]
+            leaf:
+              id: manage-invitations.list.leader-empty
+              outcome: "“Nenhum convite pendente. …” shows; accepted invitations are never listed."
+              coverage:
+                spec: tests/identity/invitation-journey.spec.ts
+                test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
+      - when: "Invitations are waiting"
+        branches:
+          - when: "You are a Church admin"
+            personas: [church-owner, church-admin]
+            leaf:
+              id: manage-invitations.list.admin-filled
+              outcome: "Pendente and Expirado invitations are listed, expired ones first: Administrador offers and every Ministry invitation (one row per Ministry), each with what it grants and its expiry; member-level Church Invitations are not listed on their own. Header shows Pendentes and Expirados."
+              coverage:
+                spec: tests/identity/invitation-journey.spec.ts
+                test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
+          - when: "You are a Ministry leader"
+            personas: [ministry-admin]
+            leaf:
+              id: manage-invitations.list.leader-filled
+              outcome: "Only Ministry invitations of the Ministries you lead are listed (no Administrador offers); leader-level rows have only the eye, no ⋯ actions."
+              coverage: harness
+      - when: "You filter (Situação, Ministério, Convidado como, E-mail)"
+        branches:
+          - when: "Something matches"
+            leaf:
+              id: manage-invitations.list.filtered
+              outcome: "Only matching invitations are listed and the filters are kept in the address; “Encerrado” brings in declined and revoked ones (newest first). Ministério shows for an admin, or for a leader of two or more Ministries; “Administrador” is offered in Convidado como only to an admin."
+              coverage: harness
+          - when: "Nothing matches"
+            leaf:
+              id: manage-invitations.list.filtered-empty
+              outcome: "“Nenhum convite corresponde a estes filtros.” shows with “Limpar filtros”."
+              coverage: harness
+      - when: "There are more invitations than one page holds"
+        leaf:
+          id: manage-invitations.list.load-more
+          outcome: "“Carregar mais” adds the next invitations; a failure shows “Não foi possível carregar os convites.” with “Tentar novamente” and keeps the rows."
+          coverage: harness
+  - when: "You open one invitation"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The link is wrong, the invitation is in another Church, or it is outside what you may see (a leader opening an Administrador offer or another Ministry's invitation)"
+        leaf:
+          id: manage-invitations.detail.not-found
+          outcome: "“Convite não encontrado” — “Ele pode não existir ou não estar ao seu alcance.” with “Voltar para Convites”."
+          coverage: harness
+      - when: "It cannot be loaded"
+        leaf:
+          id: manage-invitations.detail.load-failed
+          outcome: "“Não foi possível carregar o convite.” shows with “Tentar novamente”."
+          coverage: harness
+      - when: "It is Pendente or Expirado"
+        leaf:
+          id: manage-invitations.detail.open
+          outcome: "The page shows the e-mail, status, what it grants, Roles, who invited, created, expiry, e-mail state (Na fila / Enviado em … / Falhou) and last resend, with “Reenviar” and “Revogar” where you may use them."
+          coverage: harness
+      - when: "It was accepted (reached by a saved link)"
+        leaf:
+          id: manage-invitations.detail.accepted
+          outcome: "It reads “Aceito” with its Roles and “Aceito por … em …”; there is no Reenviar or Revogar."
+          coverage:
+            spec: tests/identity/invitation-journey.spec.ts
+            test: "J4 — invite a leader, who invites a Volunteer, and both join › the admin invites a leader; the leader invites a Volunteer with Roles; both join with the intended authority"
+      - when: "It was declined"
+        leaf:
+          id: manage-invitations.detail.declined
+          outcome: "It reads “Recusado” with “Recusado por … em …” (or “Recusado pelo link do convite em …”); read-only."
+          coverage: harness
+      - when: "It was revoked"
+        leaf:
+          id: manage-invitations.detail.revoked
+          outcome: "It reads “Revogado” with who and when and the reason (“Revogado manualmente” or “Revogado: Ministério arquivado”); read-only."
+          coverage: harness
+  - when: "You resend (⋯ “Reenviar” in the list, or the button on the invitation)"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "The person already joined the Church but this Ministry invitation is still waiting"
+        leaf:
+          id: manage-invitations.resend.church-half-accepted
+          outcome: "Only Revogar is offered; there is no Reenviar."
+          coverage: harness
+      - when: "It is Pendente or Expirado and allowed"
+        leaf:
+          id: manage-invitations.resend.sent
+          outcome: "“E-mail do convite para … na fila” shows; the invitation's validity restarts (with every waiting invitation of the same offer), an expired one becomes Pendente again, and “Último reenvio” updates."
+          coverage: harness
+      - when: "You resent it less than a minute ago"
+        leaf:
+          id: manage-invitations.resend.cooldown
+          outcome: "“Aguarde um minuto antes de reenviar.” shows; nothing is sent."
+          coverage: harness
+      - when: "It was resent too many times today"
+        leaf:
+          id: manage-invitations.resend.daily-cap
+          outcome: "“Limite de reenvios atingido por hoje.” shows; nothing is sent."
+          coverage: harness
+      - when: "Meanwhile it was accepted, declined or revoked"
+        leaf:
+          id: manage-invitations.resend.no-longer-pending
+          outcome: "“Este convite não está mais pendente. Atualize a lista.” shows and the list refreshes."
+          coverage: harness
+      - when: "Resending fails for another reason"
+        leaf:
+          id: manage-invitations.resend.failed
+          outcome: "“Não foi possível reenviar o convite. Tente novamente.” shows."
+          coverage: harness
+  - when: "You revoke (⋯ “Revogar” or the button) and see “Revogar o convite para …?”"
+    personas: [church-owner, church-admin, ministry-admin]
+    branches:
+      - when: "You cancel"
+        leaf:
+          id: manage-invitations.revoke.cancel
+          outcome: "Nothing changes."
+          coverage: harness
+      - when: "It is a Ministry invitation and you confirm “Revogar convite”"
+        branches:
+          - when: "Other invitations of the same offer are still waiting"
+            leaf:
+              id: manage-invitations.revoke.ministry.siblings-remain
+              outcome: "“Convite para … revogado” shows; only this row becomes Encerrado; the joining link still works for the other Ministry invitations."
+              coverage: harness
+          - when: "It was the last waiting invitation of the offer"
+            leaf:
+              id: manage-invitations.revoke.ministry.last-half
+              outcome: "“Convite para … revogado” shows; the Church Invitation it rode on is revoked too, so the joining link stops working (an Administrador offer is revoked with it as well)."
+              coverage: harness
+      - when: "It is an Administrador offer and you confirm"
+        personas: [church-owner, church-admin]
+        leaf:
+          id: manage-invitations.revoke.church-offer
+          outcome: "The dialog warns that every waiting Ministry invitation of this offer is revoked too; after confirming, “Convite para … revogado” shows and they all become Encerrado; Roles and memberships already accepted stay."
+          coverage: harness
+      - when: "Meanwhile it was accepted, declined or revoked"
+        leaf:
+          id: manage-invitations.revoke.no-longer-pending
+          outcome: "“Este convite não está mais pendente. Atualize a lista.” shows, the dialog closes and the list refreshes."
+          coverage: harness
+      - when: "Revoking fails for another reason"
+        leaf:
+          id: manage-invitations.revoke.failed
+          outcome: "“Não foi possível revogar o convite. Tente novamente.” shows, the dialog closes and the list refreshes."
+          coverage: harness
+notes:
+  - "A Ministry invitation row whose Ministry is no longer known shows no actions (isAddressable). Unclear when this happens in practice; not given its own leaf."
+  - "Revocation reason “Revogado: substituído por adição direta” has a label but no server code path sets it today; left out."
+  - "Confirm: when the last Ministry invitation of an upgraded (Administrador) offer is revoked, the Administrador Church Invitation is revoked too (invitation-revocation.ts says “admin-upgraded parents too”)."

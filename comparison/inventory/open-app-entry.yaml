@@ -1,0 +1,98 @@
+journey: open-app-entry
+title: Open the app
+area: access
+summary: >-
+  Someone opens the site address, the app or a saved link and is taken where they belong given
+  whether they are signed in and how many Churches they belong to.
+routes: [/, /app, /app/no-access, /login]
+tree:
+  - when: You are signed out
+    personas: [signed-out]
+    branches:
+      - when: You open the site address
+        leaf:
+          id: open-app-entry.signed-out.root
+          outcome: You land on the sign-in page.
+          coverage: harness
+      - when: You open a link to a page inside the app
+        leaf:
+          id: open-app-entry.signed-out.deep-link
+          outcome: >-
+            You land on the sign-in page, which remembers the page and takes you there after you sign
+            in.
+          coverage:
+            spec: tests/identity/route-protection.spec.ts
+            test: "#66 — route protection and deep-link return › signed out › an unauthenticated deep link to a scheduling page returns to that exact page after sign-in"
+  - when: You are signed in
+    branches:
+      - when: You open the sign-in page
+        leaf:
+          id: open-app-entry.signed-in.login-page
+          outcome: >-
+            You are sent on into the app (or to the page the sign-in link remembered) without seeing
+            the form.
+          coverage:
+            spec: tests/identity/route-protection.spec.ts
+            test: "#66 — route protection and deep-link return › already signed in › an authenticated visitor to sign-in is redirected onward"
+      - when: You open the site address or the app and belong to one Church
+        personas: [church-owner, church-admin, ministry-admin, leader, member, volunteer]
+        leaf:
+          id: open-app-entry.signed-in.one-church
+          outcome: You land on Home in your Church.
+          coverage:
+            spec: tests/identity/route-protection.spec.ts
+            test: "#66 — route protection and deep-link return › already signed in › the root route sends a signed-in visitor to Home"
+      - when: You open the app and belong to two or more Churches
+        branches:
+          - when: You already chose a Church since signing in
+            leaf:
+              id: open-app-entry.signed-in.several.chosen
+              outcome: You land in the Church you chose last, on the page you opened.
+              coverage: harness
+          - when: You have not chosen a Church since signing in
+            leaf:
+              id: open-app-entry.signed-in.several.not-chosen
+              outcome: You land in the Church lobby "Em qual igreja você quer entrar?".
+              coverage: harness
+      - when: You open the app and belong to no Church
+        personas: [no-church]
+        leaf:
+          id: open-app-entry.signed-in.no-church
+          outcome: >-
+            You land on "Sem acesso à Igreja" ("Sua conta não está vinculada a uma Igreja ativa. Peça
+            ao administrador para restaurar o acesso.") with "Sair".
+          coverage: harness
+      - when: Your access to the Church you were in was removed since your last visit
+        branches:
+          - when: You belong to no other Church
+            leaf:
+              id: open-app-entry.removed.no-other
+              outcome: >-
+                You land on "Sem acesso à Igreja" saying "Você não tem mais acesso a {Igreja}. Seu
+                acesso à Igreja foi removido."
+              coverage: harness
+          - when: You belong to exactly one other Church
+            leaf:
+              id: open-app-entry.removed.one-other
+              outcome: >-
+                You land on Home of your other Church, which becomes active, with the same "Você não
+                tem mais acesso a {Igreja}" notice on top.
+              coverage: harness
+          - when: You belong to two or more other Churches
+            leaf:
+              id: open-app-entry.removed.several-others
+              outcome: >-
+                You land in the Church lobby with the "Você não tem mais acesso a {Igreja}" notice
+                above the list.
+              coverage: harness
+      - when: You open an app address that does not exist
+        leaf:
+          id: open-app-entry.signed-in.unknown-page
+          outcome: You see "Esta página não existe" with "Ir para o início".
+          coverage: harness
+notes:
+  - >-
+    When the server cannot be reached while the app opens, the full-screen reconnecting state takes
+    over; that path is in app-shell-resilience.
+  - >-
+    A removed-access notice is shown once: the next visit no longer mentions the removed Church.

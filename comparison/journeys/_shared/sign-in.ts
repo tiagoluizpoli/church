@@ -16,8 +16,13 @@ export async function signInByForm(
   const { page } = input;
   await page.context().clearCookies();
   await input.open('/login');
+  await fillSignIn(page, email);
+  await page.waitForURL((url) => url.pathname.startsWith('/app'));
+}
+
+/** Fills and sends the sign-in form already on screen. */
+export async function fillSignIn(page: Page, email: string) {
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
   await page.getByLabel('Senha', { exact: true }).fill(seedPassword(ROOT));
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await page.waitForURL((url) => url.pathname.startsWith('/app'));
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 }

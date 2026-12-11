@@ -1826,6 +1826,124 @@ describe('Church Settings addresses', () => {
     );
   });
 
+  it('asks again for a replacement when the chosen replacement is deleted too', async () => {
+    const user = userEvent.setup();
+    const ANEXO = {
+      ...CASA,
+      id: 'a3',
+      label: 'Anexo',
+      street: 'Avenida Brasil',
+    };
+    withAddresses(SEDE, CASA, ANEXO);
+    getChurchAddressUsage.mockImplementation(async (id: string) =>
+      id === 'a2'
+        ? { templates: [{ id: 't1', name: 'Domingo' }], events: [] }
+        : { templates: [], events: [] },
+    );
+    renderSettings();
+    await nameField();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),
+      }),
+    );
+    const first = await screen.findByRole('dialog');
+    await user.click(
+      within(first).getByRole('combobox', {
+        name: m.church_settings_address_replacement_label(),
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Anexo' }));
+    await user.click(
+      within(first).getByRole('button', {
+        name: m.church_settings_address_in_use_confirm(),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(
+      screen.getByRole('button', {
+        name: m.church_settings_address_delete({ name: 'Anexo' }),
+      }),
+    );
+    const second = await screen.findByRole('dialog');
+    expect(
+      within(second).getByText(
+        m.church_settings_address_in_use_template({ name: 'Domingo' }),
+      ),
+    ).toBeVisible();
+    await user.click(
+      within(second).getByRole('button', {
+        name: m.church_settings_address_in_use_confirm(),
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() =>
+      expect(updateChurchSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          addressReplacements: [
+            { addressId: 'a2', replacementAddressId: 'a1' },
+            { addressId: 'a3', replacementAddressId: 'a1' },
+          ],
+        }),
+      ),
+    );
+  });
+
+  it('names the deleted address whose replacement the server refused, and counts it', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    getChurchAddressUsage.mockResolvedValue({
+      templates: [{ id: 't1', name: 'Domingo' }],
+      events: [],
+    });
+    updateChurchSettings.mockRejectedValue(
+      refusedSave([
+        {
+          field: 'addressReplacements.0.replacementAddressId',
+          code: 'INVALID',
+          message: 'Valor inválido.',
+        },
+      ]),
+    );
+    renderSettings();
+    await nameField();
+    await user.click(
+      screen.getByRole('button', {
+        name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: m.church_settings_address_in_use_confirm(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(m.church_settings_section_address()),
+      }),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    expect(
+      await screen.findByText(
+        m.church_settings_address_replacement_refused({
+          name: 'Casa do Marcos',
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.church_settings_section_errors_one()),
+    ).toBeInTheDocument();
+  });
+
   it('marks the refused row, counts the errors in the section and reopens it', async () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);

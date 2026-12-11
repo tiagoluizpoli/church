@@ -10,6 +10,7 @@ import type {
   IChurchAccessManager,
   IChurchSettingsManager,
   ICycleManager,
+  IElapsedCycleResolver,
   IEventGroupManager,
   IEventManager,
   IEventTemplateManager,
@@ -177,6 +178,7 @@ export interface CompositionRootDependencies {
   redemptionManager: IRedemptionManager;
   volunteerTransferManager: IVolunteerTransferManager;
   outboxDrainer: IOutboxDrainer;
+  elapsedCycleResolver: IElapsedCycleResolver;
   /** The shared undo window (UI: Desfazer) every undoable action holds its
    * Notifications under and its undo endpoint cancels. */
   undoWindows: IUndoWindows;
